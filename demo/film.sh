@@ -9,7 +9,7 @@
 # full speed. record.sh does the recording, counts the staged fleet and ends it.
 #
 # Refuses on battery power: a laptop under low power drops frames however calm it looks.
-# FILM_ALLOW_BATTERY=1 films anyway (the owner's call, 2026-11-27); takecheck.py still rejects any
+# FILM_ALLOW_BATTERY=1 and FILM_ALLOW_LOWPOWER=1 film anyway; takecheck.py still rejects any
 # take that dropped frames. CALM_BELOW (default 5) is the load a take waits for.
 set -euo pipefail
 
@@ -127,6 +127,12 @@ on_ac() {
   batt=$(pmset -g batt 2>/dev/null) || return 0
   case "$batt" in *"AC Power"*) return 0 ;; *) return 1 ;; esac
 }
+# macOS Low Power Mode (pmset's powermode 1) throttles the CPU: with it on, every take plays at
+# about half speed even on AC power with the CPU idle. No pmset, no Low Power Mode.
+low_power() {
+  [ "$(pmset -g 2>/dev/null | awk '/powermode/ { print $2 }')" = 1 ]
+}
+
 # Two recorders in one checkout would end each other's fleet, and film_one deletes a clip's old
 # take before record.sh would refuse: so look first, and touch nothing if one is running.
 owner="$here/.work/record.pid"
@@ -136,6 +142,10 @@ if [ -f "$owner" ] && kill -0 "$(cat "$owner" 2>/dev/null)" 2>/dev/null; then
 fi
 if command -v pmset >/dev/null && [ "${FILM_ALLOW_BATTERY:-}" != 1 ] && ! on_ac; then
   echo "film.sh: not on AC power; a take on battery drops frames (FILM_ALLOW_BATTERY=1 films anyway)" >&2
+  exit 1
+fi
+if command -v pmset >/dev/null && [ "${FILM_ALLOW_LOWPOWER:-}" != 1 ] && low_power; then
+  echo "film.sh: macOS Low Power Mode is on, which throttles the CPU so takes play at half speed (System Settings > Battery > Low Power Mode > Never; FILM_ALLOW_LOWPOWER=1 films anyway)" >&2
   exit 1
 fi
 for clip in "$@"; do

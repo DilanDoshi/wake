@@ -179,6 +179,7 @@ class TheWatchdog(unittest.TestCase):
                         **os.environ,
                         "MARK": mark,
                         "FILM_ALLOW_BATTERY": "1",
+                        "FILM_ALLOW_LOWPOWER": "1",
                         "CALM_BELOW": "100000",
                         "FILM_TRIES": "1",
                         "FILM_LIMIT": "1",
@@ -221,6 +222,7 @@ class Workspace:
         return {
             **os.environ,
             "FILM_ALLOW_BATTERY": "1",
+            "FILM_ALLOW_LOWPOWER": "1",
             "CALM_BELOW": "100000",
             "FILM_TRIES": "1",
             "FILM_POLL": "0.2",
@@ -380,14 +382,22 @@ class ThePowerCheck(unittest.TestCase):
     """film.sh against a stub pmset, asked for a clip that has no tape: it gets past the power
     check or says it did not, and nothing is ever filmed."""
 
-    def run_film(self, battery: bool, **env):
+    def run_film(self, battery: bool, low_power: bool = False, **env):
         import tempfile
 
         with tempfile.TemporaryDirectory() as tmp:
             source = "Battery Power" if battery else "AC Power"
+            mode = 1 if low_power else 0
             stub = os.path.join(tmp, "pmset")
             with open(stub, "w", encoding="utf-8") as fh:
-                fh.write(f"#!/bin/sh\necho \"Now drawing from '{source}'\"\n")
+                fh.write(
+                    "#!/bin/sh\n"
+                    'if [ "$*" = "-g batt" ]; then\n'
+                    f"  echo \"Now drawing from '{source}'\"\n"
+                    "else\n"
+                    f'  echo " sleep 0"; echo " powermode            {mode}"\n'
+                    "fi\n"
+                )
             os.chmod(stub, 0o755)
             path = tmp + os.pathsep + os.environ["PATH"]
             return subprocess.run(
@@ -401,6 +411,22 @@ class ThePowerCheck(unittest.TestCase):
         got = self.run_film(battery=True)
         self.assertEqual(got.returncode, 1)
         self.assertIn("not on AC power", got.stderr)
+
+    def test_low_power_mode_on_ac_is_refused_too(self):
+        # macOS Low Power Mode throttles the CPU: every take plays at about half speed even
+        # with the CPU idle (found 2026-11-28, after a night of failed takes).
+        got = self.run_film(battery=False, low_power=True)
+        self.assertEqual(got.returncode, 1)
+        self.assertIn("Low Power Mode", got.stderr)
+
+    def test_the_owner_can_allow_low_power_mode(self):
+        got = self.run_film(battery=False, low_power=True, FILM_ALLOW_LOWPOWER="1")
+        self.assertNotIn("Low Power Mode", got.stderr)
+        self.assertIn("no tape tapes/no-such-clip.tape", got.stderr)
+
+    def test_normal_power_mode_on_ac_goes_on_to_the_clip(self):
+        got = self.run_film(battery=False, low_power=False)
+        self.assertNotIn("Low Power Mode", got.stderr)
 
     def test_only_the_value_one_allows_battery(self):
         for value in ("0", "no", "false"):
