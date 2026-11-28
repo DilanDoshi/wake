@@ -19,8 +19,9 @@ import tempfile
 HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.join(HERE, ".work", "out")
 
-# The banner draws v0.1.N; `wake --version` and `wake status` say "wake 0.1.N".
-VERSION = re.compile(r"(?:\bv|\bwake )(0\.\d+\.\d+)\b")
+# The banner draws v0.1.N; `wake --version` and `wake status` say "wake 0.1.N". Any case and any
+# major version: OCR changes a letter's case, and a stale number is stale whatever it starts with.
+VERSION = re.compile(r"(?:\bv|\bwake\s+)(\d+\.\d+\.\d+)\b", re.I)
 HOME_PATH = re.compile(r"/(?:Users|home)/[A-Za-z0-9._-]+")
 
 
@@ -46,6 +47,22 @@ def path_problems(ocr: dict, forbidden: list) -> list:
     return problems
 
 
+def ocr_problems(ocr: dict) -> list:
+    """A clip whose frames all read empty passed nothing: a failed OCR must not look clean."""
+    if not any(text.strip() for text in ocr.values()):
+        return ["no text was read from any frame (OCR failed, or the clip is blank)"]
+    return []
+
+
+def read_text(path: str) -> str:
+    done = subprocess.run(["tesseract", path, "stdout"], capture_output=True, text=True)
+    if done.returncode:
+        raise RuntimeError(
+            "tesseract failed on %s: %s" % (path, done.stderr.strip()[:200])
+        )
+    return done.stdout
+
+
 def read_frames(clip: str, tmp: str) -> dict:
     """OCR text of a frame a second from the clip, by frame name."""
     src = os.path.join(OUT, clip + ".mp4")
@@ -64,12 +81,7 @@ def read_frames(clip: str, tmp: str) -> dict:
     )
     text = {}
     for name in sorted(os.listdir(tmp)):
-        done = subprocess.run(
-            ["tesseract", os.path.join(tmp, name), "stdout"],
-            capture_output=True,
-            text=True,
-        )
-        text["%s/%s" % (clip, name)] = done.stdout
+        text["%s/%s" % (clip, name)] = read_text(os.path.join(tmp, name))
     return text
 
 
@@ -96,7 +108,8 @@ def main(argv: list) -> int:
     for clip in argv:
         with tempfile.TemporaryDirectory() as tmp:
             frames = read_frames(clip, tmp)
-        found = version_problems(frames, want) + path_problems(frames, forbidden)
+        found = ocr_problems(frames) + version_problems(frames, want)
+        found += path_problems(frames, forbidden)
         print("%-18s %d frames, %d problems" % (clip, len(frames), len(found)))
         problems += found
     for line in problems:

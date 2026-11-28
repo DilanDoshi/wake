@@ -101,6 +101,36 @@ class TheSweep(unittest.TestCase):
             len(sweep.version_problems({"s.png": "v0.1.180"}, "0.1.18")), 1
         )
 
+    def test_other_spellings_of_an_old_version_are_caught_too(self):
+        for text in ("V0.1.17", "Wake 0.1.17", "v1.0.0", "WAKE 0.1.17+f603a09"):
+            with self.subTest(text=text):
+                self.assertEqual(
+                    len(sweep.version_problems({"s.png": text}, "0.1.18")), 1
+                )
+
+    def test_a_clip_whose_frames_all_read_empty_is_a_problem_not_a_clean_pass(self):
+        self.assertEqual(
+            len(sweep.ocr_problems({"c/f1.png": "", "c/f2.png": "  \n"})), 1
+        )
+        self.assertEqual(len(sweep.ocr_problems({})), 1)
+        self.assertEqual(
+            sweep.ocr_problems({"c/f1.png": "", "c/f2.png": "Wake v0.1.18"}), []
+        )
+
+    def test_a_failing_tesseract_is_an_error_not_empty_text(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            stub = os.path.join(tmp, "tesseract")
+            with open(stub, "w", encoding="utf-8") as fh:
+                fh.write("#!/bin/sh\necho 'no tessdata' >&2\nexit 1\n")
+            os.chmod(stub, 0o755)
+            old = os.environ["PATH"]
+            os.environ["PATH"] = tmp + os.pathsep + old
+            try:
+                with self.assertRaises(RuntimeError):
+                    sweep.read_text("frame.png")
+            finally:
+                os.environ["PATH"] = old
+
     def test_a_home_path_in_a_frame_is_a_problem(self):
         for text in ("cd /Users/someone/project", "cat /home/someone/x"):
             with self.subTest(text=text):
@@ -126,11 +156,13 @@ class TheWatchdog(unittest.TestCase):
             open(os.path.join(tmp, "tapes", "fake.tape"), "w").close()
             shutil.copy(FILM_SH, os.path.join(tmp, "film.sh"))
             mark = os.path.join(tmp, "cleaned")
+            # A sleep length no other run shares, so a parallel run's cleanup cannot find it.
+            nap = 20000 + os.getpid()
             with open(os.path.join(tmp, "record.sh"), "w", encoding="utf-8") as fh:
                 fh.write(
                     "#!/usr/bin/env bash\n"
                     "trap 'echo cleaned > \"$MARK\"' EXIT\n"
-                    "sleep 7311 &\n"
+                    f"sleep {nap} &\n"
                     "wait\n"
                 )
             os.chmod(os.path.join(tmp, "record.sh"), 0o755)
@@ -154,7 +186,7 @@ class TheWatchdog(unittest.TestCase):
                 )
             finally:
                 left = subprocess.run(
-                    ["pgrep", "-f", "sleep 7311"], capture_output=True, text=True
+                    ["pgrep", "-f", f"sleep {nap}"], capture_output=True, text=True
                 ).stdout.split()
                 for pid in left:  # only the test's own uniquely-timed sleep, by PID
                     os.kill(int(pid), signal.SIGKILL)
