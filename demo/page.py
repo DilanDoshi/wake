@@ -3,7 +3,7 @@
 
     python3 page.py /path/to/wake-landing
 
-writes index.html (the story), features.html (every beat and the build notes),
+writes index.html (the story), features.html (the cards), keys.html (the shortcuts),
 releases.html (the GitHub releases, rendered at build time), media/ (one
 mp4 and one poster per beat), what a search engine reads first (robots.txt,
 sitemap.xml) and the icons a browser asks for (favicon.svg and its PNGs, built
@@ -11,7 +11,7 @@ by favicon.py) into that checkout. --pages-only does all of it but the media; a
 full run also removes the clips and posters no page links to any more.
 The site is served under a CSP that allows same-origin media and no external
 hosts but fonts, so clips are files beside the pages and the release notes are
-baked in rather than fetched. Edit this file and pagecopy.py, never the output.
+baked in rather than fetched. Edit this file and pagecopy.py, cardcopy.py or keycopy.py, never the output.
 """
 
 import html
@@ -614,7 +614,8 @@ def encode_media(dest: str) -> int:
 
 def wanted_media() -> set:
     """The file names a page links to: a clip and its poster, for every cut."""
-    return {cut.clip + ext for cut in cuts() for ext in (".mp4", ".jpg")}
+    wanted = {cut.clip + ext for cut in cuts() for ext in (".mp4", ".jpg")}
+    return wanted | {SHARE_IMAGE + ".jpg"}  # og:image, whichever clip leads
 
 
 def prune_media(dest: str, keep: set) -> list:
@@ -622,7 +623,7 @@ def prune_media(dest: str, keep: set) -> list:
     leaves the site; the names removed. Only .mp4 and .jpg files directly in media/ are
     candidates: nothing else, nothing below it and no link is touched."""
     media = os.path.join(dest, "media")
-    if not os.path.isdir(media):
+    if os.path.islink(media) or not os.path.isdir(media):
         return []
     gone = []
     for name in sorted(os.listdir(media)):

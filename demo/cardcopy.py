@@ -302,11 +302,11 @@ CARD_GROUPS = [
         [
             card(
                 "Every key, one keystroke away",
-                "<code>/wake-help</code> lists every key Wake uses, every command it "
+                "<code>/wake-help</code> lists the keys Wake uses, every command it "
                 "provides, the ways to address agents and the shell commands, in the pane "
                 "where you typed it. Typing narrows the list, and "
                 "<code>/wake-help park</code> opens it already narrowed. The list is read "
-                "from the bindings Wake itself runs on, so it is never out of date, and "
+                "from the bindings Wake itself runs on, so it follows each release, and "
                 'nothing is sent, so it costs no turn. The <a href="keys.html">keyboard '
                 "shortcuts page</a> lists the main keys, with a search.",
                 "31-wake-help",

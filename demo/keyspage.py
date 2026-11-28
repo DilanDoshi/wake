@@ -1,7 +1,7 @@
 """The keys page: the shortcuts as a static list, and the finder that filters it.
 
 The list is complete HTML a reader sees with no JavaScript; the finder is hidden until a
-script shows it. The words are pagecopy.py's, the page frame is page.py's.
+script shows it. The words are keycopy.py's, the page frame is page.py's.
 """
 
 import html
@@ -264,7 +264,7 @@ def group_html(title: str, rows: list) -> str:
 
 
 def data_json() -> str:
-    """The groups as the finder reads them; `</` is escaped so no row can end the script tag."""
+    """The groups as the finder reads them; every `<` is escaped so no row can end or reopen the script tag."""
     data = [
         [
             title,
@@ -280,7 +280,7 @@ def data_json() -> str:
         ]
         for title, rows in KEY_GROUPS
     ]
-    return json.dumps(data, ensure_ascii=False).replace("</", "<\\/")
+    return json.dumps(data, ensure_ascii=False).replace("<", "\\u003c")
 
 
 def keys_body() -> str:

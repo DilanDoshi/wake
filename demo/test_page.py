@@ -591,6 +591,13 @@ class TheKeysPage(unittest.TestCase):
         ]
         self.assertEqual(json.loads(found.group(1)), expected)
 
+    def test_the_embedded_data_cannot_end_or_reopen_the_script_block(self):
+        row = keycopy.KeyRow(("x",), (("x",),), "name", "</script><!--<script>alert(1)")
+        with mock.patch.object(keyspage, "KEY_GROUPS", [("group", [row])]):
+            data = keyspage.data_json()
+        self.assertNotIn("<", data)
+        self.assertEqual(json.loads(data)[0][1][0]["desc"], row.desc)
+
     def test_the_page_claims_no_more_than_it_lists(self):
         words = (page.keys_page() + " ".join(pagecopy.META["keys.html"])).lower()
         self.assertNotIn("every key wake reads", words)
@@ -669,6 +676,23 @@ class ThePrune(unittest.TestCase):
         )
         self.assertEqual(page.prune_media(dest, set()), [])
         self.assertTrue(os.path.exists(os.path.join(dest, "outside.mp4")))
+
+    def test_it_never_follows_a_media_directory_that_is_a_link(self):
+        # A linked media/ would send the deletes outside the checkout.
+        with tempfile.TemporaryDirectory() as root:
+            elsewhere = os.path.join(root, "elsewhere")
+            os.makedirs(elsewhere)
+            with open(os.path.join(elsewhere, "a.mp4"), "wb") as fh:
+                fh.write(b"x")
+            dest = os.path.join(root, "site")
+            os.makedirs(dest)
+            os.symlink(elsewhere, os.path.join(dest, "media"))
+            self.assertEqual(page.prune_media(dest, set()), [])
+            self.assertEqual(os.listdir(elsewhere), ["a.mp4"])
+
+    def test_the_share_images_poster_is_always_wanted(self):
+        with mock.patch.object(page, "SHARE_IMAGE", "99-share"):
+            self.assertIn("99-share.jpg", page.wanted_media())
 
     def test_it_touches_nothing_without_a_media_directory(self):
         with tempfile.TemporaryDirectory() as dest:

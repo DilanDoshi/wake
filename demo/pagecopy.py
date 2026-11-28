@@ -52,7 +52,7 @@ SHARE_IMAGE = "33-jump"
 # SHOTS and falls inside its dur.
 POSTERS: dict[str, float] = {
     # The finder open over the whole fleet, the agents waiting on you ranked first:
-    # the share card (og:image is the first clip's poster).
+    # the share card (og:image, named by SHARE_IMAGE below).
     "33-jump": 3.2,
     # Mid-drag: the agent's tag at the pointer and the drop zone outlined.
     "34-drag": 6.6,
@@ -235,7 +235,7 @@ SHOTS = [
             "selected agent in a new column, as clicking its row does; <code>⌃B</code> opens it "
             "below the current pane and <code>⌃D</code> in it. An agent already on screen is only "
             "focused, never moved. <code>/jump blu</code> opens the finder with the letters "
-            "already typed. Forking has moved to <code>/fork</code>."
+            "already typed. To fork a conversation, use <code>/fork</code>."
         ),
     ),
 ]

@@ -1,7 +1,7 @@
-"""The keys the landing site lists, read from Wake's Go source at each build.
+"""The keys the landing site lists, read from Wake's Go source (test_keys.py reads it again whenever the tests run).
 
 Only *which keys exist* is read: the legend's glyphs, as favicon.py reads the banner's ring.
-Their words are the site's own (pagecopy.py). An unreadable source is an error, never a
+Their words are the site's own (keycopy.py). An unreadable source is an error, never a
 fallback; test_keys.py holds the result to a golden.
 """
 
