@@ -683,6 +683,16 @@ class ThePrune(unittest.TestCase):
         self.assertEqual(len(want), 2 * len(CLIPS))
 
 
+class TheNav(unittest.TestCase):
+    # Brand, four links and a button need about 420 px at the phone size, and a phone is 375
+    # (320 on a small one): measured in a browser on 2026-11-27, when the Keys link was added.
+    def test_the_nav_tightens_for_a_phone(self):
+        self.assertRegex(page.CSS, r"@media \(max-width:420px\)[^@]*nav\.top \.wrap")
+
+    def test_the_nav_drops_the_github_link_on_a_small_phone(self):
+        self.assertRegex(page.CSS, r"@media \(max-width:340px\)[^@]*nav\.top a\[href")
+
+
 class TheFiles(unittest.TestCase):
     # CLAUDE.md: 800 lines is the hard maximum for a source file.
     HARD_MAX = 800

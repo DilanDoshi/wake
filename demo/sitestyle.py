@@ -144,6 +144,9 @@ footer a:hover,footer a:focus-visible,.note a:hover,.note a:focus-visible{border
 
 @media (max-width:640px){ body{font-size:17.5px} section{padding:56px 0} .wrap{padding:0 20px}
   nav.top .wrap{gap:14px;font-size:12px} }
+@media (max-width:420px){ nav.top .wrap{gap:9px;font-size:11px;padding:0 14px}
+  nav.top .brand{letter-spacing:.12em} nav.top .dl{padding:5px 10px} }
+@media (max-width:340px){ nav.top a[href$="/wake"]{display:none} }
 @media (prefers-reduced-motion:reduce){ .screen video{outline:none} .cta .card{transition:none} }
 """
 
