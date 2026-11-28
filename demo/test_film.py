@@ -113,6 +113,95 @@ class TheSweep(unittest.TestCase):
         self.assertIn("q.png", got[0])
 
 
+class TheFleetSize(unittest.TestCase):
+    """How many agents record.sh must find staged: what the tape's own staging brings up."""
+
+    def sizes(self, clips: list) -> dict:
+        body = subprocess.run(
+            ["awk", "/^agents_for\\(\\)/,/^}/", FILM_SH],
+            capture_output=True,
+            text=True,
+            check=True,
+        ).stdout
+        script = f'here="{HERE}"\n{body}\n' + "".join(
+            f'echo "{c} $(agents_for {c})"\n' for c in clips
+        )
+        out = subprocess.run(
+            ["bash", "-c", script], capture_output=True, text=True, check=True
+        )
+        return {
+            line.split()[0]: int(line.split()[1]) for line in out.stdout.splitlines()
+        }
+
+    def test_a_clip_gets_the_fleet_its_tape_stages(self):
+        got = self.sizes(
+            [
+                "37-mention",
+                "38-sidebar",
+                "33-jump",
+                "34-drag",
+                "36-boxes",
+                "35-search",
+                "03-broadcast",
+                "24-teams",
+                "14-workflow-view",
+                "32-friends",
+            ]
+        )
+        self.assertEqual(
+            got,
+            {
+                "37-mention": 7,
+                "38-sidebar": 22,
+                "33-jump": 22,
+                "34-drag": 22,
+                "36-boxes": 22,
+                "35-search": 22,
+                "03-broadcast": 7,
+                "24-teams": 7,
+                "14-workflow-view": 2,
+                "32-friends": 7,
+            },
+        )
+
+
+class ThePowerCheck(unittest.TestCase):
+    """film.sh against a stub pmset, asked for a clip that has no tape: it gets past the power
+    check or says it did not, and nothing is ever filmed."""
+
+    def run_film(self, battery: bool, **env):
+        import tempfile
+
+        with tempfile.TemporaryDirectory() as tmp:
+            source = "Battery Power" if battery else "AC Power"
+            stub = os.path.join(tmp, "pmset")
+            with open(stub, "w", encoding="utf-8") as fh:
+                fh.write(f"#!/bin/sh\necho \"Now drawing from '{source}'\"\n")
+            os.chmod(stub, 0o755)
+            path = tmp + os.pathsep + os.environ["PATH"]
+            return subprocess.run(
+                ["bash", FILM_SH, "no-such-clip"],
+                capture_output=True,
+                text=True,
+                env={**os.environ, "PATH": path, **env},
+            )
+
+    def test_on_battery_it_refuses_before_looking_for_the_clip(self):
+        got = self.run_film(battery=True)
+        self.assertEqual(got.returncode, 1)
+        self.assertIn("not on AC power", got.stderr)
+
+    def test_on_ac_it_goes_on_to_the_clip(self):
+        got = self.run_film(battery=False)
+        self.assertNotIn("not on AC power", got.stderr)
+        self.assertIn("no tape tapes/no-such-clip.tape", got.stderr)
+
+    def test_the_owner_can_allow_battery_and_it_goes_on_to_the_clip(self):
+        got = self.run_film(battery=True, FILM_ALLOW_BATTERY="1")
+        self.assertNotIn("not on AC power", got.stderr)
+        self.assertIn("no tape tapes/no-such-clip.tape", got.stderr)
+
+
 class TheFilmScript(unittest.TestCase):
     def source(self) -> str:
         with open(FILM_SH, encoding="utf-8") as fh:

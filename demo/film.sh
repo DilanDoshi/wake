@@ -9,6 +9,8 @@
 # full speed. record.sh does the recording, counts the staged fleet and ends it.
 #
 # Refuses on battery power: a laptop under low power drops frames however calm it looks.
+# FILM_ALLOW_BATTERY=1 films anyway (the owner's call, 2026-11-27); takecheck.py still rejects any
+# take that dropped frames. CALM_BELOW (default 5) is the load a take waits for.
 set -euo pipefail
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -16,13 +18,12 @@ tries=${FILM_TRIES:-3}
 calm_below=${CALM_BELOW:-5}
 limit=${FILM_LIMIT:-900} # seconds one attempt may run before it is ended
 
-# The fleet each clip is staged with (record.sh's own default is 7).
+# The fleet record.sh must find staged: 22 (the big fleet's 21 and the manager) when the tape
+# sources stage-fleet.tape, 2 for the workflow view, else record.sh's own 7.
 agents_for() {
-  case "$1" in
-    33-jump|34-drag|35-search|36-boxes|37-mention|38-sidebar) echo 22 ;;
-    14-workflow-view) echo 2 ;;
-    *) echo 7 ;;
-  esac
+  if grep -q 'stage-fleet\.tape' "$here/tapes/$1.tape" 2>/dev/null; then echo 22
+  elif [ "$1" = 14-workflow-view ]; then echo 2
+  else echo 7; fi
 }
 
 load1() { # the one-minute load average
@@ -95,8 +96,8 @@ on_ac() {
   batt=$(pmset -g batt 2>/dev/null) || return 0
   case "$batt" in *"AC Power"*) return 0 ;; *) return 1 ;; esac
 }
-if command -v pmset >/dev/null && ! on_ac; then
-  echo "film.sh: not on AC power; a take on battery drops frames" >&2
+if command -v pmset >/dev/null && [ -z "${FILM_ALLOW_BATTERY:-}" ] && ! on_ac; then
+  echo "film.sh: not on AC power; a take on battery drops frames (FILM_ALLOW_BATTERY=1 films anyway)" >&2
   exit 1
 fi
 for clip in "$@"; do
