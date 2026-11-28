@@ -69,7 +69,7 @@ NOTE = (
 KEYS_LOGIC_JS = r"""
 const MODIFIER_KEYS = ["Control", "Alt", "Shift", "Meta"];
 const NAMED = {
-  Escape: "esc", Tab: "⇥", Enter: "↵", ArrowUp: "↑", ArrowDown: "↓",
+  Escape: "esc", Enter: "↵", ArrowUp: "↑", ArrowDown: "↓",
   ArrowLeft: "←", ArrowRight: "→", PageUp: "⇞", PageDown: "⇟",
 };
 const NAMED_KEYS = new Set(Object.values(NAMED));
@@ -94,6 +94,14 @@ function labelOf(e) {
 // command-key combination belongs to the browser.
 function chordOf(e) {
   if (e.metaKey || MODIFIER_KEYS.includes(e.key)) return null;
+  // Tab is never taken: capturing it would trap keyboard focus in the box.
+  if (e.key === "Tab") return null;
+  // AltGr (ctrl and alt together on Windows, the AltGraph state elsewhere) types a character
+  // on many layouts. A Mac's Option-typed characters cannot be told from option keys by
+  // event.key alone, so they are read as option keys.
+  if ((e.ctrlKey && e.altKey) || (e.getModifierState && e.getModifierState("AltGraph"))) {
+    return null;
+  }
   const label = labelOf(e);
   if (!label) return null;
   if (!NAMED_KEYS.has(label) && !e.ctrlKey && !e.altKey) return null;
@@ -174,10 +182,10 @@ KEYS_JS = r"""
   let state = { chips: [], lastAt: 0, capture: true, text: "" };
 
   function hintText(filtering) {
-    if (!state.capture) return "Key capture is off: ⇥ moves focus as usual.";
+    if (!state.capture) return "Key capture is off: keys type as normal.";
     if (state.chips.length) return "Keys you pressed. ⌫ removes the last one; another key starts over.";
     if (filtering) return "Matching names and descriptions.";
-    return "Press a key such as ⌃F, esc or ⇧⇥, or type a word such as park, pane or send.";
+    return "Press a key such as ⌃F or esc, or type a word such as park, pane or send. ⇥ moves focus as usual; find it by name.";
   }
 
   function render() {

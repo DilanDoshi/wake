@@ -53,7 +53,11 @@ class TheChords(NodeCase):
         # A Mac: with option held, event.key is the symbol and only the code names the key.
         (ev("ƒ", "KeyF", altKey=True), "⌥F"),
         (ev("]", "BracketRight", ctrlKey=True), "⌃]"),
-        (ev("Tab", "Tab", shiftKey=True), "⇧⇥"),
+        # Tab is never taken, or the box would trap keyboard focus.
+        (ev("Tab", "Tab", shiftKey=True), None),
+        (ev("Tab", "Tab"), None),
+        # AltGr is ctrl and alt together on Windows: it types a character on many layouts.
+        (ev("@", "KeyQ", ctrlKey=True, altKey=True), None),
         (ev("Enter", "Enter", altKey=True), "⌥↵"),
         (ev("Escape", "Escape"), "esc"),
         (ev("ArrowUp", "ArrowUp", shiftKey=True), "⇧↑"),
@@ -70,6 +74,26 @@ class TheChords(NodeCase):
         for (event, want), have in zip(self.CASES, got):
             with self.subTest(event=event):
                 self.assertEqual(have, want)
+
+
+class TheTextKeys(NodeCase):
+    def test_altgr_reported_by_the_modifier_state_is_text_not_a_chord(self):
+        got = run("""
+const altgr = {key: "@", code: "KeyQ", altKey: true, getModifierState: (m) => m === "AltGraph"};
+const plain = {key: "f", code: "KeyF", altKey: true, getModifierState: () => false};
+out = [L.chordOf(altgr), L.chordOf(plain)];
+""")
+        self.assertEqual(got, [None, "⌥F"])
+
+    def test_tab_leaves_the_box_with_capture_on(self):
+        for event in (ev("Tab", "Tab"), ev("Tab", "Tab", shiftKey=True)):
+            with self.subTest(shift=bool(event.get("shiftKey"))):
+                got = pressed([(event, 0)])
+                self.assertEqual(got["prevents"], [False])
+                self.assertEqual(got["chips"], [])
+
+    def test_the_idle_hint_says_tab_moves_focus_as_usual(self):
+        self.assertIn("⇥ moves focus as usual; find it by name", keyspage.KEYS_JS)
 
 
 def pressed(presses):

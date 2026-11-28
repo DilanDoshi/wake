@@ -142,7 +142,7 @@ The list is complete and readable with no JavaScript; the script only filters it
 Behaviour, proven in the throwaway prototype `docs/superpowers/notes/2026-11-27-keys-page-prototype.html`
 (drive it with real keys; the logic was tested in a headless browser):
 
-- Capture is active only while the box has focus. A **chord** is a named key (`esc`, `⇥`, `↵`, arrows,
+- Capture is active only while the box has focus. A **chord** is a named key (`esc`, `↵`, arrows,
   `⇞`, `⇟`) or any key held with `⌃` or `⌥`. A bare letter, or a letter with `⇧`, is text. A `⌘`
   combination is the browser's: never captured, never prevented, so `⌘R`, `⌘L` and `⌘V` keep working.
 - Label a letter or digit from `event.key` when that is a single letter or digit, so a non-QWERTY layout
@@ -155,8 +155,10 @@ Behaviour, proven in the throwaway prototype `docs/superpowers/notes/2026-11-27-
   sequence, "…keep pressing"), or hidden; empty groups hide. No match says "No Wake binding for ⌃Z."
 - A browser cannot see `⌃W` or `⌃T` on Windows and Linux; the page says so in one sentence and the word
   search ("close pane") is the way round.
-- **Focus trap (author's call):** capturing `⇥` would trap keyboard focus, so the box carries a visible
-  capture on/off switch, and with capture off `⇥` leaves the box.
+- **No focus trap:** `⇥` and `⇧⇥` are never captured, so the box can always be left from the keyboard;
+  those two rows are found by typing a word. AltGr (ctrl and alt together, or the AltGraph state) is
+  text, not a chord, so characters such as `@` can be typed on other layouts; a Mac's Option-typed
+  characters cannot be told from `⌥` keys and are read as `⌥` keys. A visible switch turns capture off.
 - Dark mode follows the site's tokens.
 
 Data: `keys.py` (new, beside `favicon.py`) reads only *which keys exist* from `legendEntries` (their
