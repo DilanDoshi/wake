@@ -26,6 +26,7 @@ sys.path.insert(0, HERE)
 
 import page  # noqa: E402
 import keycopy  # noqa: E402
+import keyspage  # noqa: E402
 import pagecopy  # noqa: E402
 import shiftkeys  # noqa: E402
 
@@ -466,6 +467,12 @@ class TheKeysPage(unittest.TestCase):
 
     def test_the_finder_is_hidden_until_the_script_runs(self):
         self.assertIn('class="k-finder" hidden', page.keys_page())
+
+    def test_the_page_carries_the_script_after_the_data_it_reads(self):
+        html = page.keys_page()
+        self.assertIn(keyspage.KEYS_LOGIC_JS + keyspage.KEYS_JS, html)
+        self.assertLess(html.index('id="keys-data"'), html.index(keyspage.KEYS_JS))
+        self.assertIn('<input type="checkbox" id="k-capture" checked>', html)
 
     def test_the_embedded_data_is_the_key_groups(self):
         found = re.search(

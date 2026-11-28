@@ -23,8 +23,9 @@ KEYS_CSS = """
 .k-x{font-family:"JetBrains Mono",monospace;font-size:12px;color:var(--muted);border:1px solid var(--rule);
   background:transparent;border-radius:999px;padding:3px 10px;cursor:pointer}
 .k-hint{font-family:"JetBrains Mono",monospace;font-size:12.5px;color:var(--muted);margin-top:10px;
-  display:flex;gap:20px;flex-wrap:wrap;min-height:20px}
+  display:flex;gap:20px;flex-wrap:wrap;align-items:center;min-height:20px}
 .k-hint b{color:var(--accent);font-weight:500}
+.k-cap{margin-left:auto;display:flex;gap:8px;align-items:center;cursor:pointer}
 .k-count{font-family:"JetBrains Mono",monospace;font-size:12.5px;color:var(--muted);margin:26px 0 0}
 .k-group{padding:30px 0 6px}
 .k-group[hidden]{display:none}
@@ -57,13 +58,182 @@ FINDER = """
       <input id="k-input" type="text" autocomplete="off" spellcheck="false" placeholder="Press a key, or type what you want to do" aria-label="Find a Wake shortcut">
       <button class="k-x" id="k-clear" type="button" hidden>clear</button>
     </label>
-    <div class="k-hint" id="k-hint"></div>
+    <div class="k-hint"><span id="k-hint"></span><label class="k-cap"><input type="checkbox" id="k-capture" checked> Capture keys</label></div>
   </div>"""
 
 NOTE = (
     "A browser keeps some keys for itself (on Windows and Linux, ⌃W and ⌃T), so this "
     "page cannot see them. Type a word such as “close” to find those."
 )
+
+KEYS_LOGIC_JS = r"""
+const MODIFIER_KEYS = ["Control", "Alt", "Shift", "Meta"];
+const NAMED = {
+  Escape: "esc", Tab: "⇥", Enter: "↵", ArrowUp: "↑", ArrowDown: "↓",
+  ArrowLeft: "←", ArrowRight: "→", PageUp: "⇞", PageDown: "⇟",
+};
+const NAMED_KEYS = new Set(Object.values(NAMED));
+const SYMBOLS = {
+  BracketRight: "]", BracketLeft: "[", Backslash: "\\", Slash: "/",
+  Period: ".", Comma: ",", Space: "space",
+};
+const SEQUENCE_MS = 1500;
+
+// A letter or digit is what the key says (so a non-QWERTY layout reads right); only when
+// event.key is no letter, as on a Mac with option held, does the key's position name it.
+function labelOf(e) {
+  if (NAMED[e.key]) return NAMED[e.key];
+  if (typeof e.key === "string" && /^[a-z0-9]$/i.test(e.key)) return e.key.toUpperCase();
+  const code = e.code || "";
+  if (/^Key[A-Z]$/.test(code)) return code.slice(3);
+  if (/^Digit[0-9]$/.test(code)) return code.slice(5);
+  return SYMBOLS[code] || null;
+}
+
+// A chord is a named key, or any key held with ctrl or alt. A bare letter is text, and a
+// command-key combination belongs to the browser.
+function chordOf(e) {
+  if (e.metaKey || MODIFIER_KEYS.includes(e.key)) return null;
+  const label = labelOf(e);
+  if (!label) return null;
+  if (!NAMED_KEYS.has(label) && !e.ctrlKey && !e.altKey) return null;
+  return (e.ctrlKey ? "⌃" : "") + (e.altKey ? "⌥" : "") + (e.shiftKey ? "⇧" : "") + label;
+}
+
+// Every prefix, space-joined, of every way to press a row's key: what a second key may continue.
+function buildPrefixes(groups) {
+  const out = new Set();
+  for (const [, rows] of groups) {
+    for (const row of rows) {
+      for (const seq of row.seqs) {
+        for (let n = 1; n <= seq.length; n++) out.add(seq.slice(0, n).join(" "));
+      }
+    }
+  }
+  return out;
+}
+
+// One keydown: the next state and whether the page takes the key from the browser.
+function step(state, e, nowMs, prefixes) {
+  if (!state.capture) return { state, prevent: false };
+  const chord = chordOf(e);
+  if (e.repeat && chord) return { state, prevent: true };
+  if (e.key === "Backspace" && state.text === "" && state.chips.length) {
+    return { state: { ...state, chips: state.chips.slice(0, -1) }, prevent: true };
+  }
+  if (!chord) return { state, prevent: false };
+  const next = [...state.chips, chord];
+  const continues = state.chips.length > 0 && nowMs - state.lastAt <= SEQUENCE_MS && prefixes.has(next.join(" "));
+  return { state: { ...state, chips: continues ? next : [chord], text: "", lastAt: nowMs }, prevent: true };
+}
+
+function typeText(state, text) {
+  return { ...state, text, chips: text === "" ? state.chips : [] };
+}
+
+// "hit" a complete match, "partial" the start of a longer sequence, "all" nothing asked, null no match.
+function stateOf(row, state) {
+  if (state.chips.length) {
+    let best = null;
+    for (const seq of row.seqs) {
+      if (state.chips.length > seq.length || !state.chips.every((c, i) => c === seq[i])) continue;
+      if (state.chips.length === seq.length) return "hit";
+      best = "partial";
+    }
+    return best;
+  }
+  const words = state.text.toLowerCase().split(/\s+/).filter(Boolean);
+  if (!words.length) return "all";
+  const hay = (row.name + " " + row.desc + " " + row.show.join(" ")).toLowerCase();
+  return words.every((w) => hay.includes(w)) ? "hit" : null;
+}
+
+if (typeof module !== "undefined") {
+  module.exports = { labelOf, chordOf, buildPrefixes, step, typeText, stateOf };
+}
+"""
+
+KEYS_JS = r"""
+(function () {
+  const dataEl = document.getElementById("keys-data");
+  const finder = document.querySelector(".k-finder");
+  if (!dataEl || !finder) return;
+  const groups = JSON.parse(dataEl.textContent);
+  const prefixes = buildPrefixes(groups);
+  const rows = groups.flatMap(([, list]) => list);
+  const rowEls = [...document.querySelectorAll(".k-row")];
+  const groupEls = [...document.querySelectorAll(".k-group")];
+  const input = document.getElementById("k-input");
+  const chipsEl = document.getElementById("k-chips");
+  const clearBtn = document.getElementById("k-clear");
+  const hint = document.getElementById("k-hint");
+  const count = document.getElementById("k-count");
+  const empty = document.getElementById("k-empty");
+  const capture = document.getElementById("k-capture");
+  const idleCount = count.textContent;
+  let state = { chips: [], lastAt: 0, capture: true, text: "" };
+
+  function hintText(filtering) {
+    if (!state.capture) return "Key capture is off: ⇥ moves focus as usual.";
+    if (state.chips.length) return "Keys you pressed. ⌫ removes the last one; another key starts over.";
+    if (filtering) return "Matching names and descriptions.";
+    return "Press a key such as ⌃F, esc or ⇧⇥, or type a word such as park, pane or send.";
+  }
+
+  function render() {
+    chipsEl.replaceChildren(...state.chips.map((c) => {
+      const chip = document.createElement("code");
+      chip.textContent = c;
+      return chip;
+    }));
+    input.placeholder = state.chips.length ? "" : "Press a key, or type what you want to do";
+    const filtering = state.chips.length > 0 || state.text.trim() !== "";
+    clearBtn.hidden = !filtering;
+    let shown = 0;
+    rowEls.forEach((el, i) => {
+      const st = stateOf(rows[i], state);
+      el.hidden = st === null;
+      el.classList.toggle("hit", filtering && st === "hit");
+      el.classList.toggle("partial", st === "partial");
+      if (st !== null) shown++;
+    });
+    groupEls.forEach((g) => {
+      g.hidden = ![...g.querySelectorAll(".k-row")].some((r) => !r.hidden);
+    });
+    const asked = state.chips.length ? state.chips.join(" ") : state.text.trim();
+    count.textContent = filtering ? shown + (shown === 1 ? " shortcut" : " shortcuts") + " for " + asked : idleCount;
+    empty.classList.toggle("show", filtering && shown === 0);
+    empty.textContent = filtering && shown === 0 ? "No Wake shortcut for " + asked + "." : "";
+    hint.textContent = hintText(filtering);
+  }
+
+  input.addEventListener("keydown", (e) => {
+    const result = step(state, e, Date.now(), prefixes);
+    state = result.state;
+    if (result.prevent) e.preventDefault();
+    if (input.value !== state.text) input.value = state.text;
+    render();
+  });
+  input.addEventListener("input", () => {
+    state = typeText(state, input.value);
+    render();
+  });
+  clearBtn.addEventListener("click", (e) => {
+    e.preventDefault();
+    state = { ...state, chips: [], text: "" };
+    input.value = "";
+    render();
+    input.focus();
+  });
+  capture.addEventListener("change", () => {
+    state = { ...state, capture: capture.checked };
+    render();
+  });
+  document.getElementById("k-box").addEventListener("click", () => input.focus());
+  finder.hidden = false;
+  render();
+})();
+"""
 
 
 def row_html(row) -> str:
@@ -115,4 +285,5 @@ def keys_body() -> str:
   <div class="k-empty" id="k-empty"></div>
   <p class="k-note">{html.escape(NOTE)}</p>
   <script type="application/json" id="keys-data">{data_json()}</script>
+  <script>{KEYS_LOGIC_JS}{KEYS_JS}</script>
 </main>"""
