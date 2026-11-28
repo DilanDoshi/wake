@@ -35,7 +35,7 @@ load1() { # the one-minute load average
 
 # Load under calm_below for three samples in a row; gives up after half an hour.
 wait_calm() {
-  local calm=0 deadline=$((SECONDS + 1800))
+  local calm=0 deadline=$((SECONDS + ${FILM_CALM_WAIT:-1800}))
   until [ "$calm" -ge 3 ]; do
     if awk -v l="$(load1)" -v t="$calm_below" 'BEGIN { exit !(l < t) }'; then calm=$((calm + 1)); else calm=0; fi
     [ "$calm" -ge 3 ] && break
@@ -61,8 +61,35 @@ end_hung() {
   for pid in $(descendants "$1"); do kill -9 "$pid" 2>/dev/null || true; done
 }
 
+# Waits for record.sh to finish its cleanup, but not for ever: after FILM_GRACE seconds (60) it
+# is asked to stop (TERM runs its EXIT trap) and, a moment later, made to.
+settle() {
+  local pid=$1 until=$((SECONDS + ${FILM_GRACE:-60}))
+  while kill -0 "$pid" 2>/dev/null && [ "$SECONDS" -lt "$until" ]; do sleep "$poll"; done
+  if kill -0 "$pid" 2>/dev/null; then
+    kill -TERM "$pid" 2>/dev/null || true
+    sleep "$poll"
+    kill -KILL "$pid" 2>/dev/null || true
+  fi
+  wait "$pid" 2>/dev/null
+}
+
+# On Ctrl-C or TERM: end what the take started, ask record.sh to clean up after itself (it ends
+# the staged fleet), and leave. Without this the recorder and its fleet outlive film.sh.
+rec=""
+stop_all() {
+  trap '' INT TERM
+  if [ -n "$rec" ] && kill -0 "$rec" 2>/dev/null; then
+    end_hung "$rec"
+    kill -TERM "$rec" 2>/dev/null || true
+    settle "$rec" || true
+  fi
+  exit 130
+}
+trap stop_all INT TERM
+
 film_one() {
-  local clip=$1 out="$here/.work/out/$1.mp4" attempt rec started status
+  local clip=$1 out="$here/.work/out/$1.mp4" attempt started status
   [ -f "$here/tapes/$clip.tape" ] || { echo "film.sh: no tape tapes/$clip.tape" >&2; return 1; }
   for attempt in $(seq 1 "$tries"); do
     wait_calm || return 1
@@ -81,7 +108,8 @@ film_one() {
       sleep "$poll"
     done
     status=0
-    wait "$rec" || status=$?
+    settle "$rec" || status=$?
+    rec=""
     if [ -f "$out" ] && python3 "$here/takecheck.py" "$clip"; then
       echo "$clip: kept (attempt $attempt)"
       return 0
@@ -99,7 +127,14 @@ on_ac() {
   batt=$(pmset -g batt 2>/dev/null) || return 0
   case "$batt" in *"AC Power"*) return 0 ;; *) return 1 ;; esac
 }
-if command -v pmset >/dev/null && [ -z "${FILM_ALLOW_BATTERY:-}" ] && ! on_ac; then
+# Two recorders in one checkout would end each other's fleet, and film_one deletes a clip's old
+# take before record.sh would refuse: so look first, and touch nothing if one is running.
+owner="$here/.work/record.pid"
+if [ -f "$owner" ] && kill -0 "$(cat "$owner" 2>/dev/null)" 2>/dev/null; then
+  echo "film.sh: another recording is running in this checkout (pid $(cat "$owner"))" >&2
+  exit 1
+fi
+if command -v pmset >/dev/null && [ "${FILM_ALLOW_BATTERY:-}" != 1 ] && ! on_ac; then
   echo "film.sh: not on AC power; a take on battery drops frames (FILM_ALLOW_BATTERY=1 films anyway)" >&2
   exit 1
 fi

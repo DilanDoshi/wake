@@ -11,6 +11,7 @@ import signal
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -198,6 +199,131 @@ class TheWatchdog(unittest.TestCase):
             self.assertEqual(left, [], "the recorder's child was left running")
 
 
+class Workspace:
+    """A scratch copy of film.sh beside a fake record.sh and takecheck.py, so film.sh runs for
+    real without VHS: record_body is what the fake recorder does, takecheck_exit its verdict.
+    """
+
+    def __init__(self, tmp: str, record_body: str, takecheck_exit: int = 1):
+        self.dir = tmp
+        os.makedirs(os.path.join(tmp, "tapes"))
+        os.makedirs(os.path.join(tmp, ".work", "out"))
+        open(os.path.join(tmp, "tapes", "fake.tape"), "w").close()
+        shutil.copy(FILM_SH, os.path.join(tmp, "film.sh"))
+        record = os.path.join(tmp, "record.sh")
+        with open(record, "w", encoding="utf-8") as fh:
+            fh.write("#!/usr/bin/env bash\n" + record_body)
+        os.chmod(record, 0o755)
+        with open(os.path.join(tmp, "takecheck.py"), "w", encoding="utf-8") as fh:
+            fh.write(f"import sys\nsys.exit({takecheck_exit})\n")
+
+    def env(self, **extra):
+        return {
+            **os.environ,
+            "FILM_ALLOW_BATTERY": "1",
+            "CALM_BELOW": "100000",
+            "FILM_TRIES": "1",
+            "FILM_POLL": "0.2",
+            **extra,
+        }
+
+    def start(self, **extra):
+        return subprocess.Popen(
+            ["bash", os.path.join(self.dir, "film.sh"), "fake"],
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+            env=self.env(**extra),
+        )
+
+    def run(self, timeout: int = 30, **extra):
+        proc = self.start(**extra)
+        try:
+            out, err = proc.communicate(timeout=timeout)
+        except subprocess.TimeoutExpired:
+            proc.kill()
+            out, err = proc.communicate()
+            err += "\n[film.sh did not finish in %ds]" % timeout
+        return proc.returncode, out, err
+
+
+class TheFilmLoop(unittest.TestCase):
+    def test_it_will_not_delete_a_kept_take_while_another_recorder_runs(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            ws = Workspace(tmp, 'echo should-not-run > "$MARK"\n')
+            kept = os.path.join(tmp, ".work", "out", "fake.mp4")
+            open(kept, "w").write("a kept take")
+            other = subprocess.Popen(
+                ["sleep", "60"]
+            )  # a live process standing in for the recorder
+            try:
+                with open(os.path.join(tmp, ".work", "record.pid"), "w") as fh:
+                    fh.write(str(other.pid))
+                code, _, err = ws.run(MARK=os.path.join(tmp, "ran"))
+            finally:
+                other.kill()
+                other.wait()
+            self.assertEqual(code, 1, err)
+            self.assertIn("another recording is running", err)
+            self.assertTrue(os.path.exists(kept), "the kept take was deleted")
+            self.assertFalse(os.path.exists(os.path.join(tmp, "ran")))
+
+    def test_a_signalled_film_sh_ends_its_recorder_cleanly(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            nap = 30000 + os.getpid()
+            body = (
+                "trap 'exit 143' TERM\n"
+                "trap 'echo cleaned > \"$MARK\"' EXIT\n"
+                f"sleep {nap} &\n"
+                'echo up > "$UP"\n'
+                "wait\n"
+            )
+            ws = Workspace(tmp, body)
+            up, mark = os.path.join(tmp, "up"), os.path.join(tmp, "cleaned")
+            proc = ws.start(MARK=mark, UP=up, FILM_LIMIT="600")
+            try:
+                for _ in range(100):
+                    if os.path.exists(up):
+                        break
+                    time.sleep(0.1)
+                self.assertTrue(os.path.exists(up), "the fake recorder never started")
+                proc.terminate()
+                proc.communicate(timeout=20)
+            finally:
+                if proc.poll() is None:
+                    proc.kill()
+                left = subprocess.run(
+                    ["pgrep", "-f", f"sleep {nap}"], capture_output=True, text=True
+                ).stdout.split()
+                for pid in left:
+                    os.kill(int(pid), signal.SIGKILL)
+            self.assertTrue(os.path.exists(mark), "record.sh's EXIT trap never ran")
+            self.assertEqual(left, [], "the recorder's child was left running")
+
+    def test_a_machine_that_never_calms_fails_the_clip_without_recording(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            ws = Workspace(tmp, 'echo ran > "$MARK"\n')
+            code, _, err = ws.run(
+                timeout=20,
+                MARK=os.path.join(tmp, "ran"),
+                CALM_BELOW="0",
+                FILM_CALM_WAIT="1",
+            )
+            self.assertEqual(code, 1, err)
+            self.assertIn("never calmed", err)
+            self.assertFalse(os.path.exists(os.path.join(tmp, "ran")))
+
+    def test_a_take_is_kept_only_if_takecheck_passes(self):
+        record = "touch .work/out/fake.mp4\n"
+        for verdict, want_code, want_text in ((0, 0, "kept"), (1, 1, "FAILED")):
+            with self.subTest(takecheck=verdict):
+                with tempfile.TemporaryDirectory() as tmp:
+                    ws = Workspace(tmp, record, takecheck_exit=verdict)
+                    code, out, err = ws.run()
+                    self.assertEqual(code, want_code, err)
+                    self.assertIn(want_text, out + err)
+
+
 class TheFleetSize(unittest.TestCase):
     """How many agents record.sh must find staged: what the tape's own staging brings up."""
 
@@ -275,6 +401,13 @@ class ThePowerCheck(unittest.TestCase):
         got = self.run_film(battery=True)
         self.assertEqual(got.returncode, 1)
         self.assertIn("not on AC power", got.stderr)
+
+    def test_only_the_value_one_allows_battery(self):
+        for value in ("0", "no", "false"):
+            with self.subTest(value=value):
+                got = self.run_film(battery=True, FILM_ALLOW_BATTERY=value)
+                self.assertEqual(got.returncode, 1)
+                self.assertIn("not on AC power", got.stderr)
 
     def test_on_ac_it_goes_on_to_the_clip(self):
         got = self.run_film(battery=False)
