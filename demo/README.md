@@ -8,6 +8,7 @@ say.
     ./setup.sh          # build the workspace: Harbor, the PATH shim, a scratch HOME
     ./record.sh tapes/03-broadcast.tape   # record one beat
     WANT_AGENTS=22 ./record.sh tapes/33-jump.tape   # a beat on the big fleet
+    ./film.sh 03-broadcast 24-teams   # film clips one at a time, keeping only full-speed takes
     ./build.sh          # caption, stitch, master out
     python3 -m unittest discover -s .     # the relay's and the page's tests
 
@@ -81,6 +82,10 @@ manager that only *drew* those calls would be a lie on camera.
     keycopy.py          the keys page's words: each shortcut's name and what it does
     keyspage.py         the keys page: the static list, the finder's markup and its style
     test_keys_js.py     the finder's logic (chords, sequences, row states), run under node
+    film.sh             films clips through record.sh: calm-load gate, hung-VHS watchdog, take check
+    takecheck.py        did a take play at full speed: its length over its tape's scripted length
+    sweep.py            what no frame may show (an old version, a home path), read with tesseract
+    test_film.py        their tests; VHS, ffmpeg and tesseract are not run
     test_keys.py        its tests: a golden of the legend's glyphs and the two keys pinned beside them
     favicon.py          the site's icon, built by every run but `--releases-only` from the banner's ring
                         (internal/ui/banner.go) and Accent (theme.go): the SVG, two PNGs and the

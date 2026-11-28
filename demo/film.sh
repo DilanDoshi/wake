@@ -1,0 +1,97 @@
+#!/usr/bin/env bash
+# Films clips one at a time and keeps a take only if it played at full speed.
+#
+#   ./film.sh 03-broadcast 24-teams            WANT_AGENTS overrides a clip's fleet size
+#
+# A take filmed under load drops frames and plays fast, so before every attempt this waits
+# for a calm machine, deletes the clip's old recording (a failed attempt must never pass on a
+# stale mp4), ends a VHS that hangs, and keeps the take only if takecheck.py says it ran at
+# full speed. record.sh does the recording, counts the staged fleet and ends it.
+#
+# Refuses on battery power: a laptop under low power drops frames however calm it looks.
+set -euo pipefail
+
+here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+tries=${FILM_TRIES:-3}
+calm_below=${CALM_BELOW:-5}
+limit=${FILM_LIMIT:-900} # seconds one attempt may run before it is ended
+
+# The fleet each clip is staged with (record.sh's own default is 7).
+agents_for() {
+  case "$1" in
+    33-jump|34-drag|35-search|36-boxes|37-mention|38-sidebar) echo 22 ;;
+    14-workflow-view) echo 2 ;;
+    *) echo 7 ;;
+  esac
+}
+
+load1() { # the one-minute load average
+  if [ -r /proc/loadavg ]; then cut -d' ' -f1 /proc/loadavg
+  else sysctl -n vm.loadavg | awk '{print $2}'; fi
+}
+
+# Load under calm_below for three samples in a row; gives up after half an hour.
+wait_calm() {
+  local calm=0 waited=0
+  until [ "$calm" -ge 3 ]; do
+    if awk -v l="$(load1)" -v t="$calm_below" 'BEGIN { exit !(l < t) }'; then calm=$((calm + 1)); else calm=0; fi
+    [ "$calm" -ge 3 ] && break
+    waited=$((waited + 5))
+    [ "$waited" -le 1800 ] || { echo "film.sh: the machine never calmed (load stayed at $calm_below or over)" >&2; return 1; }
+    sleep 5
+  done
+}
+
+# Every PID under $1, children before their parents.
+descendants() {
+  local child
+  for child in $(pgrep -P "$1" 2>/dev/null || true); do
+    descendants "$child"
+    echo "$child"
+  done
+}
+
+# Ends what a hung recorder started (its vhs and that vhs's ttyd), by the PIDs listed under
+# it: never by name, which could reach another session's. record.sh then sees vhs fail and
+# ends its fleet on the way out.
+end_hung() {
+  local pid
+  for pid in $(descendants "$1"); do kill -9 "$pid" 2>/dev/null || true; done
+}
+
+film_one() {
+  local clip=$1 out="$here/.work/out/$1.mp4" attempt rec started status
+  [ -f "$here/tapes/$clip.tape" ] || { echo "film.sh: no tape tapes/$clip.tape" >&2; return 1; }
+  for attempt in $(seq 1 "$tries"); do
+    wait_calm || return 1
+    rm -f "$out"
+    started=$SECONDS
+    (cd "$here" && WANT_AGENTS=${WANT_AGENTS:-$(agents_for "$clip")} ./record.sh "tapes/$clip.tape") &
+    rec=$!
+    while kill -0 "$rec" 2>/dev/null; do
+      if [ $((SECONDS - started)) -gt "$limit" ]; then
+        echo "$clip: attempt $attempt ran past ${limit}s, ending it" >&2
+        end_hung "$rec"
+        break
+      fi
+      sleep 5
+    done
+    status=0
+    wait "$rec" || status=$?
+    if [ -f "$out" ] && python3 "$here/takecheck.py" "$clip"; then
+      echo "$clip: kept (attempt $attempt)"
+      return 0
+    fi
+    echo "$clip: attempt $attempt of $tries gave no full-speed take (the recorder exited $status)" >&2
+  done
+  return 1
+}
+
+[ "$#" -gt 0 ] || { echo "usage: film.sh <clip>..." >&2; exit 2; }
+if command -v pmset >/dev/null && ! pmset -g batt | grep -q 'AC Power'; then
+  echo "film.sh: not on AC power; a take on battery drops frames" >&2
+  exit 1
+fi
+for clip in "$@"; do
+  film_one "$clip" || { echo "$clip: FAILED after $tries attempts" >&2; exit 1; }
+done
