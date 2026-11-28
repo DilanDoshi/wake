@@ -6,8 +6,11 @@ and tesseract, are not run here.
 """
 
 import os
+import shutil
+import signal
 import subprocess
 import sys
+import tempfile
 import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -111,6 +114,56 @@ class TheSweep(unittest.TestCase):
         got = sweep.path_problems({"q.png": "hello SecretName"}, ["secretname"])
         self.assertEqual(len(got), 1)
         self.assertIn("q.png", got[0])
+
+
+class TheWatchdog(unittest.TestCase):
+    """A hung take ends what the recorder started and lets the recorder clean up after itself:
+    record.sh's EXIT trap is what ends the staged fleet, so it must not be killed."""
+
+    def test_a_hung_take_loses_its_children_but_the_recorder_runs_its_exit_trap(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            os.makedirs(os.path.join(tmp, "tapes"))
+            open(os.path.join(tmp, "tapes", "fake.tape"), "w").close()
+            shutil.copy(FILM_SH, os.path.join(tmp, "film.sh"))
+            mark = os.path.join(tmp, "cleaned")
+            with open(os.path.join(tmp, "record.sh"), "w", encoding="utf-8") as fh:
+                fh.write(
+                    "#!/usr/bin/env bash\n"
+                    "trap 'echo cleaned > \"$MARK\"' EXIT\n"
+                    "sleep 7311 &\n"
+                    "wait\n"
+                )
+            os.chmod(os.path.join(tmp, "record.sh"), 0o755)
+            with open(os.path.join(tmp, "takecheck.py"), "w", encoding="utf-8") as fh:
+                fh.write("import sys\nsys.exit(1)\n")
+            try:
+                done = subprocess.run(
+                    ["bash", os.path.join(tmp, "film.sh"), "fake"],
+                    capture_output=True,
+                    text=True,
+                    timeout=90,
+                    env={
+                        **os.environ,
+                        "MARK": mark,
+                        "FILM_ALLOW_BATTERY": "1",
+                        "CALM_BELOW": "100000",
+                        "FILM_TRIES": "1",
+                        "FILM_LIMIT": "1",
+                        "FILM_POLL": "0.2",
+                    },
+                )
+            finally:
+                left = subprocess.run(
+                    ["pgrep", "-f", "sleep 7311"], capture_output=True, text=True
+                ).stdout.split()
+                for pid in left:  # only the test's own uniquely-timed sleep, by PID
+                    os.kill(int(pid), signal.SIGKILL)
+            self.assertEqual(done.returncode, 1, done.stderr)
+            self.assertIn("ran past 1s", done.stderr)
+            self.assertTrue(
+                os.path.exists(mark), "record.sh was killed before its EXIT trap ran"
+            )
+            self.assertEqual(left, [], "the recorder's child was left running")
 
 
 class TheFleetSize(unittest.TestCase):

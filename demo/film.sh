@@ -14,9 +14,11 @@
 set -euo pipefail
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+cd "$here"
 tries=${FILM_TRIES:-3}
 calm_below=${CALM_BELOW:-5}
 limit=${FILM_LIMIT:-900} # seconds one attempt may run before it is ended
+poll=${FILM_POLL:-5}    # seconds between looks at the load, and at a running take
 
 # The fleet record.sh must find staged: 22 (the big fleet's 21 and the manager) when the tape
 # sources stage-fleet.tape, 2 for the workflow view, else record.sh's own 7.
@@ -33,13 +35,12 @@ load1() { # the one-minute load average
 
 # Load under calm_below for three samples in a row; gives up after half an hour.
 wait_calm() {
-  local calm=0 waited=0
+  local calm=0 deadline=$((SECONDS + 1800))
   until [ "$calm" -ge 3 ]; do
     if awk -v l="$(load1)" -v t="$calm_below" 'BEGIN { exit !(l < t) }'; then calm=$((calm + 1)); else calm=0; fi
     [ "$calm" -ge 3 ] && break
-    waited=$((waited + 5))
-    [ "$waited" -le 1800 ] || { echo "film.sh: the machine never calmed (load stayed at $calm_below or over)" >&2; return 1; }
-    sleep 5
+    [ "$SECONDS" -lt "$deadline" ] || { echo "film.sh: the machine never calmed (load stayed at $calm_below or over)" >&2; return 1; }
+    sleep "$poll"
   done
 }
 
@@ -67,7 +68,9 @@ film_one() {
     wait_calm || return 1
     rm -f "$out"
     started=$SECONDS
-    (cd "$here" && WANT_AGENTS=${WANT_AGENTS:-$(agents_for "$clip")} ./record.sh "tapes/$clip.tape") &
+    # Started directly, not in a subshell: $rec is record.sh itself, so a hung take ends only
+    # what record.sh started and its EXIT trap still ends the staged fleet.
+    WANT_AGENTS=${WANT_AGENTS:-$(agents_for "$clip")} ./record.sh "tapes/$clip.tape" &
     rec=$!
     while kill -0 "$rec" 2>/dev/null; do
       if [ $((SECONDS - started)) -gt "$limit" ]; then
@@ -75,7 +78,7 @@ film_one() {
         end_hung "$rec"
         break
       fi
-      sleep 5
+      sleep "$poll"
     done
     status=0
     wait "$rec" || status=$?
