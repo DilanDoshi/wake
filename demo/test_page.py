@@ -574,6 +574,19 @@ class TheKeysPage(unittest.TestCase):
     def test_the_finder_is_hidden_until_the_script_runs(self):
         self.assertIn('class="k-finder" hidden', page.keys_page())
 
+    def test_every_element_the_script_looks_up_is_in_the_page(self):
+        body = keyspage.keys_body()
+        ids = re.findall(r'getElementById\("([^"]+)"\)', keyspage.KEYS_JS)
+        self.assertGreaterEqual(len(ids), 8)
+        for found in ids:
+            with self.subTest(id=found):
+                self.assertIn(f'id="{found}"', body)
+        for cls in re.findall(
+            r'querySelector(?:All)?\("\.([A-Za-z0-9_-]+)"\)', keyspage.KEYS_JS
+        ):
+            with self.subTest(cls=cls):
+                self.assertIn(cls, body)
+
     def test_the_page_carries_the_script_after_the_data_it_reads(self):
         html = page.keys_page()
         self.assertIn(keyspage.KEYS_LOGIC_JS + keyspage.KEYS_JS, html)
@@ -706,6 +719,14 @@ class ThePrune(unittest.TestCase):
         with mock.patch.object(page, "SHARE_IMAGE", "99-share"):
             self.assertIn("99-share.jpg", page.wanted_media())
 
+    def test_a_directory_named_like_a_clip_is_left_alone_and_does_not_stop_the_run(
+        self,
+    ):
+        dest = self.site([])
+        os.makedirs(os.path.join(dest, "media", "x.mp4"))
+        self.assertEqual(page.prune_media(dest, set()), [])
+        self.assertIn("x.mp4", self.listing(dest))
+
     def test_it_touches_nothing_without_a_media_directory(self):
         with tempfile.TemporaryDirectory() as dest:
             self.assertEqual(page.prune_media(dest, set()), [])
@@ -717,6 +738,23 @@ class ThePrune(unittest.TestCase):
             self.assertIn(clip + ".mp4", want)
             self.assertIn(clip + ".jpg", want)
         self.assertEqual(len(want), 2 * len(CLIPS))
+
+
+class TheMedia(unittest.TestCase):
+    def test_every_clip_is_played_with_its_mp4_and_its_poster(self):
+        html = page.index_page() + page.features_page()
+        for cut in page.cuts():
+            with self.subTest(clip=cut.clip):
+                self.assertIn(f'src="media/{cut.clip}.mp4"', html)
+                self.assertIn(f'poster="media/{cut.clip}.jpg"', html)
+
+    def test_every_media_link_a_page_emits_is_a_file_the_build_keeps(self):
+        # prune_media keeps only wanted_media(): a link outside it is a 404 the next build
+        # makes worse by deleting the file.
+        html = page.index_page() + page.features_page() + page.keys_page()
+        links = set(re.findall(r"media/([A-Za-z0-9._-]+\.(?:mp4|jpg))", html))
+        self.assertTrue(links)
+        self.assertLessEqual(links, page.wanted_media())
 
 
 class TheNav(unittest.TestCase):

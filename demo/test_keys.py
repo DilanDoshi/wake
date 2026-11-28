@@ -4,6 +4,7 @@ python3 -m unittest discover -s demo
 """
 
 import os
+import re
 import shutil
 import sys
 import tempfile
@@ -171,6 +172,23 @@ class TheKeyRows(unittest.TestCase):
             [(title, len(group)) for title, group in keycopy.KEY_GROUPS],
             [("Sending", 10), ("Finding and moving", 7), ("Panes", 4), ("Leaving", 4)],
         )
+
+    @staticmethod
+    def ways_to_press(chip: str) -> set:
+        """The chord sequences a drawn chip stands for: ↑↓ is two keys, esc esc one sequence."""
+        two = re.fullmatch(r"([⌃⌥⇧]*)([↑↓←→⇞⇟])([↑↓←→⇞⇟])", chip)
+        if two:
+            return {(two.group(1) + two.group(2),), (two.group(1) + two.group(3),)}
+        pair = re.fullmatch(r"(⌃[A-Z])(⌃[A-Z])", chip)
+        if pair:
+            return {(pair.group(1), pair.group(2))}
+        return {tuple(chip.split(" "))}
+
+    def test_a_rows_chords_are_exactly_what_its_chips_say_to_press(self):
+        for row in self.rows():
+            with self.subTest(keys=row.show):
+                want = set().union(*(self.ways_to_press(chip) for chip in row.show))
+                self.assertEqual(set(row.seqs), want)
 
     def test_every_row_has_a_name_and_a_sentence_and_a_chord_per_key(self):
         for row in self.rows():

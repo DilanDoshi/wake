@@ -235,6 +235,14 @@ out = out0;
         got = self.states(text="close pane")
         self.assertEqual([k for k, v in got.items() if v], ["Close pane"])
 
+    def test_words_match_a_description_alone(self):
+        got = self.states(text="completes that word")
+        self.assertEqual([k for k, v in got.items() if v], ["Next pane"])
+
+    def test_words_match_the_keys_a_row_shows(self):
+        got = self.states(text="⌃F")
+        self.assertEqual(got["Find an agent"], "hit")
+
     def test_nothing_typed_shows_everything(self):
         self.assertEqual(set(self.states().values()), {"all"})
 
