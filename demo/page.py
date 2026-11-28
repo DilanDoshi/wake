@@ -21,6 +21,7 @@ import sys
 from typing import Callable
 
 import favicon
+from keycopy import KEYS_SUB, KEYS_TITLE
 from pagecopy import (
     ALSO,
     FRIENDS,
@@ -32,6 +33,7 @@ from pagecopy import (
     Friend,
     Shot,
 )
+from keyspage import KEYS_CSS, keys_body
 from sitestyle import CSS, JS
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -224,6 +226,7 @@ def nav(active: str) -> str:
   <a class="brand" href="index.html">WAKE</a>
   {link("features.html", "Features")}
   {link("releases.html", "Releases")}
+  {link("keys.html", "Keys")}
   <a href="{GITHUB}">GitHub</a>
   <a class="dl" href="{LATEST}">Download</a>
 </div></nav>"""
@@ -522,6 +525,19 @@ def features_page() -> str:
     )
 
 
+def keys_page() -> str:
+    return page(
+        "keys.html",
+        subhead(
+            'keys <span class="lbl">&lt;&gt; press one to find it</span>',
+            KEYS_TITLE,
+            KEYS_SUB,
+        )
+        + keys_body(),
+        f"\n<style>{KEYS_CSS}</style>",
+    )
+
+
 def write_crawl_files(dest: str, icons: dict) -> None:
     """What a crawler reads before any page, and the icons a browser asks for."""
     urls = "".join(f"  <url><loc>{url_of(p)}</loc></url>\n" for p in META)
@@ -609,6 +625,7 @@ def main() -> None:
 
     write(os.path.join(dest, "index.html"), index_page())
     write(os.path.join(dest, "features.html"), features_page())
+    write(os.path.join(dest, "keys.html"), keys_page())
     write_releases(dest, rels)
     write_crawl_files(dest, icons)
 

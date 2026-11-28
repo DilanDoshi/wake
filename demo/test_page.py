@@ -12,17 +12,20 @@ RETIRED is where each sentence one caught goes so it cannot come back.
 
 import contextlib
 import io
+import json
 import os
 import re
 import sys
 import tempfile
 import unittest
+from html import escape
 from unittest import mock
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 
 import page  # noqa: E402
+import keycopy  # noqa: E402
 import pagecopy  # noqa: E402
 import shiftkeys  # noqa: E402
 
@@ -303,6 +306,7 @@ class TheIcon(unittest.TestCase):
         pages = {
             "index": page.index_page(),
             "features": page.features_page(),
+            "keys": page.keys_page(),
             "releases": page.page("releases.html", ""),
         }
         for name, html in pages.items():
@@ -386,6 +390,7 @@ class TheBuild(unittest.TestCase):
             "index.html",
             "features.html",
             "releases.html",
+            "keys.html",
             "robots.txt",
             "sitemap.xml",
         ):
@@ -443,6 +448,79 @@ class TheBuild(unittest.TestCase):
             run = self.build("--pages-only", root=empty_root)
         self.assertIn("icon", str(run.exit))
         self.assertEqual(run.written, ["media/"])
+
+
+class TheKeysPage(unittest.TestCase):
+    def outside_scripts(self) -> str:
+        return re.sub(r"<script.*?</script>", "", page.keys_page(), flags=re.S)
+
+    def test_the_list_is_in_the_page_without_javascript(self):
+        body = self.outside_scripts()
+        for _, rows in keycopy.KEY_GROUPS:
+            for row in rows:
+                with self.subTest(keys=row.show):
+                    for chip in row.show:
+                        self.assertIn(f"<code>{escape(chip)}</code>", body)
+                    self.assertIn(escape(row.name), body)
+                    self.assertIn(escape(row.desc), body)
+
+    def test_the_finder_is_hidden_until_the_script_runs(self):
+        self.assertIn('class="k-finder" hidden', page.keys_page())
+
+    def test_the_embedded_data_is_the_key_groups(self):
+        found = re.search(
+            r'<script type="application/json" id="keys-data">(.*?)</script>',
+            page.keys_page(),
+            re.S,
+        )
+        expected = [
+            [
+                title,
+                [
+                    {
+                        "show": list(r.show),
+                        "seqs": [list(s) for s in r.seqs],
+                        "name": r.name,
+                        "desc": r.desc,
+                    }
+                    for r in rows
+                ],
+            ]
+            for title, rows in keycopy.KEY_GROUPS
+        ]
+        self.assertEqual(json.loads(found.group(1)), expected)
+
+    def test_the_page_claims_no_more_than_it_lists(self):
+        words = (page.keys_page() + " ".join(pagecopy.META["keys.html"])).lower()
+        self.assertNotIn("every key wake reads", words)
+
+    def test_every_page_links_keys_after_releases(self):
+        pages = (
+            page.index_page(),
+            page.features_page(),
+            page.keys_page(),
+            page.page("releases.html", ""),
+        )
+        for html in pages:
+            nav = re.search(r'<nav class="top">.*?</nav>', html, re.S).group(0)
+            self.assertEqual(
+                re.findall(r'<a [^>]*href="([a-z]+\.html)"', nav),
+                ["index.html", "features.html", "releases.html", "keys.html"],
+            )
+
+    def test_the_keys_page_is_current_only_on_itself(self):
+        self.assertIn('<a href="keys.html" aria-current="page">', page.keys_page())
+        self.assertNotIn('aria-current="page">Keys', page.index_page())
+
+    def test_the_sitemap_lists_the_keys_page(self):
+        with tempfile.TemporaryDirectory() as dest:
+            page.write_crawl_files(dest, {})
+            with open(os.path.join(dest, "sitemap.xml"), encoding="utf-8") as fh:
+                self.assertIn(f"<loc>{page.SITE}/keys</loc>", fh.read())
+
+    def test_the_keys_style_is_on_the_keys_page_alone(self):
+        self.assertIn(".k-finder", page.keys_page())
+        self.assertNotIn(".k-finder", page.index_page())
 
 
 class TheFiles(unittest.TestCase):

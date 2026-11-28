@@ -76,6 +76,8 @@ manager that only *drew* those calls would be a lie on camera.
     sitestyle.py        the site's CSS and JS, kept apart from page.py's builders
     keys.py             the keys the keys page lists, read from the Go source (internal/ui/legend.go):
                         only which keys exist; the words are pagecopy.py's
+    keycopy.py          the keys page's words: each shortcut's name and what it does
+    keyspage.py         the keys page: the static list, the finder's markup and its style
     test_keys.py        its tests: a golden of the legend's glyphs and the two keys pinned beside them
     favicon.py          the site's icon, built by every run but `--releases-only` from the banner's ring
                         (internal/ui/banner.go) and Accent (theme.go): the SVG, two PNGs and the

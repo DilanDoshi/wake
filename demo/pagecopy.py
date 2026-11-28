@@ -34,6 +34,11 @@ META = {
         "What changed in each Wake release, the terminal for a fleet of Claude Code "
         "sessions, with the one-line installer.",
     ),
+    "keys.html": (
+        "Wake keyboard shortcuts — find a key by pressing it",
+        "The keys for Wake's group chat and conversations, and what each one does. "
+        "Press a key to find it, or search by word.",
+    ),
 }
 
 # Where in a clip's cut (seconds in) its poster is taken, for a clip whose

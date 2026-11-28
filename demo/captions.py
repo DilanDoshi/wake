@@ -123,8 +123,13 @@ def caption(path, lines, chip=None, top=False):
         tw = d.textlength(chip, font=cf)
         cw, ch = tw + pad_x * 2, 40 + pad_y * 2
         cx, cy = W - cw - 120, y0 + (BAND - ch) // 2
-        d.rounded_rectangle([cx, cy, cx + cw, cy + ch], radius=12,
-                            fill=(*ACCENT, 46), outline=(*ACCENT, 200), width=3)
+        d.rounded_rectangle(
+            [cx, cy, cx + cw, cy + ch],
+            radius=12,
+            fill=(*ACCENT, 46),
+            outline=(*ACCENT, 200),
+            width=3,
+        )
         d.text((cx + pad_x, cy + pad_y - 3), chip, font=cf, fill=ACCENT)
 
     img.save(path)
@@ -212,8 +217,9 @@ def main():
     )
 
     for name, (lines, chip) in CAPTIONS.items():
-        caption(os.path.join(OUT, "cap-%s.png" % name), lines, chip,
-                top=name == "leaving")
+        caption(
+            os.path.join(OUT, "cap-%s.png" % name), lines, chip, top=name == "leaving"
+        )
 
     print("cards written to", OUT)
 

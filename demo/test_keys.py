@@ -14,6 +14,7 @@ ROOT = os.path.dirname(HERE)
 sys.path.insert(0, HERE)
 
 import keys  # noqa: E402
+import keycopy  # noqa: E402
 
 # legendEntries as of v0.1.18, in the order the legend draws them.
 LEGEND = [
@@ -153,6 +154,30 @@ class ThePinnedKeys(unittest.TestCase):
         )
         with self.assertRaises(ValueError):
             keys.glyphs(root)
+
+
+class TheKeyRows(unittest.TestCase):
+    def rows(self):
+        return [row for _, group in keycopy.KEY_GROUPS for row in group]
+
+    def test_every_legend_glyph_has_a_row_and_no_row_names_another_key(self):
+        shown = {key for row in self.rows() for key in row.show}
+        self.assertEqual(
+            shown, set(keys.glyphs(ROOT)) | set(keycopy.KEYS_BEYOND_THE_LEGEND)
+        )
+
+    def test_the_groups_are_the_four_the_page_draws_in_order(self):
+        self.assertEqual(
+            [(title, len(group)) for title, group in keycopy.KEY_GROUPS],
+            [("Sending", 10), ("Finding and moving", 7), ("Panes", 4), ("Leaving", 4)],
+        )
+
+    def test_every_row_has_a_name_and_a_sentence_and_a_chord_per_key(self):
+        for row in self.rows():
+            with self.subTest(keys=row.show):
+                self.assertTrue(row.name.strip())
+                self.assertGreaterEqual(len(row.desc), 20)
+                self.assertTrue(row.seqs and all(seq for seq in row.seqs))
 
 
 if __name__ == "__main__":
