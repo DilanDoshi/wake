@@ -133,6 +133,11 @@ class TheFilmScript(unittest.TestCase):
         text = self.source()
         self.assertLess(text.index('rm -f "$out"'), text.index('./record.sh "tapes'))
 
+    def test_the_power_check_is_not_a_pipe_into_grep_q(self):
+        # Under pipefail, grep -q exiting on its first match can fail the pipeline, so a
+        # machine on AC power would be refused.
+        self.assertNotIn("pmset -g batt |", self.source())
+
     def test_it_waits_for_a_calm_machine_and_checks_every_take(self):
         text = self.source()
         self.assertIn("loadavg", text)

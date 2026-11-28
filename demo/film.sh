@@ -88,7 +88,14 @@ film_one() {
 }
 
 [ "$#" -gt 0 ] || { echo "usage: film.sh <clip>..." >&2; exit 2; }
-if command -v pmset >/dev/null && ! pmset -g batt | grep -q 'AC Power'; then
+# On AC power? A machine with no pmset (Linux) is taken to be; the output is captured first,
+# since grep -q in a pipe under pipefail can fail the pipeline when it exits on a match.
+on_ac() {
+  local batt
+  batt=$(pmset -g batt 2>/dev/null) || return 0
+  case "$batt" in *"AC Power"*) return 0 ;; *) return 1 ;; esac
+}
+if command -v pmset >/dev/null && ! on_ac; then
   echo "film.sh: not on AC power; a take on battery drops frames" >&2
   exit 1
 fi
