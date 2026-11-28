@@ -73,6 +73,7 @@ manager that only *drew* those calls would be a lie on camera.
                         `--releases-only` just releases.html
     pagecopy.py         its words — one entry per beat, the build notes, each page's title
                         and description
+    sitestyle.py        the site's CSS and JS, kept apart from page.py's builders
     favicon.py          the site's icon, built by every run but `--releases-only` from the banner's ring
                         (internal/ui/banner.go) and Accent (theme.go): the SVG, two PNGs and the
                         apple-touch-icon

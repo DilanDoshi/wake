@@ -445,5 +445,18 @@ class TheBuild(unittest.TestCase):
         self.assertEqual(run.written, ["media/"])
 
 
+class TheFiles(unittest.TestCase):
+    # CLAUDE.md: 800 lines is the hard maximum for a source file.
+    HARD_MAX = 800
+
+    def test_no_demo_source_file_crosses_the_hard_max(self):
+        for name in sorted(os.listdir(HERE)):
+            if not name.endswith(".py"):
+                continue
+            with self.subTest(file=name):
+                with open(os.path.join(HERE, name), encoding="utf-8") as fh:
+                    self.assertLessEqual(sum(1 for _ in fh), self.HARD_MAX)
+
+
 if __name__ == "__main__":
     unittest.main()
