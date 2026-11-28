@@ -1,0 +1,368 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MOCKUP — Wake keys page</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,300..600;1,6..72,300..500&family=JetBrains+Mono:wght@400;500;700&display=swap">
+<style>
+/* Tokens, body, code chip and nav are copied from the live releases page. */
+:root{
+  --ground:#faf8f6; --surface:#fffdfc; --ink:#1a1614; --muted:#6f655f;
+  --rule:#e8dfd9; --accent:#c2603f; --accent-soft:#f0d9cf; --shadow:24px 24px 0 -12px #efe6e0;
+}
+@media (prefers-color-scheme:dark){
+  :root{
+    --ground:#141313; --surface:#1b1918; --ink:#f2efec; --muted:#9a918b;
+    --rule:#2e2a28; --accent:#d77757; --accent-soft:#3a2620; --shadow:24px 24px 0 -12px #201d1b;
+  }
+}
+*{box-sizing:border-box}
+html{scroll-padding-top:150px}
+body{margin:0;background:var(--ground);color:var(--ink);
+  font-family:Newsreader,Georgia,"Times New Roman",serif;font-size:19px;line-height:1.62;
+  -webkit-font-smoothing:antialiased}
+code{font-family:"JetBrains Mono",ui-monospace,Menlo,monospace;font-size:.86em;
+  background:var(--accent-soft);color:var(--accent);padding:.1em .35em;border-radius:3px}
+.wrap{max-width:1080px;margin:0 auto;padding:0 32px}
+nav.top{position:sticky;top:0;z-index:6;border-bottom:1px solid var(--rule);
+  background:color-mix(in srgb,var(--ground) 90%,transparent);backdrop-filter:blur(8px)}
+nav.top .wrap{display:flex;align-items:center;gap:24px;height:58px;
+  font-family:"JetBrains Mono",monospace;font-size:13px;letter-spacing:.04em}
+nav.top a{color:var(--muted);text-decoration:none}
+nav.top a[aria-current]{color:var(--ink)}
+nav.top .brand{color:var(--ink);font-weight:700;letter-spacing:.22em;margin-right:auto}
+nav.top .dl{color:var(--ground);background:var(--accent);padding:6px 14px;border-radius:999px}
+header.subhead{padding:64px 0 36px}
+.attr{font-family:"JetBrains Mono",monospace;font-size:13.5px;letter-spacing:.04em;color:var(--accent);margin-bottom:18px}
+.attr .glyph{opacity:.85;margin-right:.5em}
+.attr .lbl{color:var(--muted)}
+h1.title{font-size:clamp(34px,4.6vw,54px);line-height:1.15;margin:0;font-weight:500;text-wrap:balance;max-width:22ch}
+.sub{color:var(--muted);max-width:62ch;margin:22px 0 0}
+
+/* Mock-only bar: not part of the site. */
+.mockbar{font-family:"JetBrains Mono",monospace;font-size:12px;background:var(--accent-soft);color:var(--ink);
+  border-bottom:1px dashed var(--accent);padding:10px 16px;display:flex;gap:16px;flex-wrap:wrap;align-items:center}
+.mockbar b{color:var(--accent)}
+.mockbar button{font:inherit;border:1px solid var(--accent);background:var(--surface);color:var(--ink);
+  border-radius:999px;padding:3px 12px;cursor:pointer}
+.mockbar button.on{background:var(--accent);color:var(--ground)}
+.mockbar .sep{opacity:.4}
+
+/* The finder: chips the page has seen you press, then a text box. */
+.finder{position:sticky;top:58px;z-index:5;padding:18px 0 14px;border-bottom:1px solid var(--rule);
+  background:color-mix(in srgb,var(--ground) 94%,transparent);backdrop-filter:blur(8px)}
+.box{display:flex;align-items:center;gap:12px;border:1.5px solid var(--rule);background:var(--surface);
+  border-radius:12px;padding:12px 16px;cursor:text}
+.box:focus-within{border-color:var(--accent)}
+.box .g{font-family:"JetBrains Mono",monospace;color:var(--muted)}
+.chips{display:flex;gap:8px}
+.chips code{font-size:19px;padding:.18em .55em;border-radius:5px}
+.box input{flex:1;min-width:0;border:0;outline:0;background:transparent;font:inherit;font-size:19px;color:var(--ink)}
+.box .x{font-family:"JetBrains Mono",monospace;font-size:12px;color:var(--muted);border:1px solid var(--rule);
+  background:transparent;border-radius:999px;padding:3px 10px;cursor:pointer}
+.hint{font-family:"JetBrains Mono",monospace;font-size:12.5px;color:var(--muted);margin-top:10px;
+  display:flex;gap:20px;flex-wrap:wrap;min-height:20px}
+.hint b{color:var(--accent);font-weight:500}
+
+/* Layout B only: a keyboard that lights up the keys bound under the held modifier. */
+.kbd{display:none;margin:28px 0 4px;padding:22px 22px 18px;border:1px solid var(--rule);border-radius:12px;background:var(--surface)}
+body[data-layout=b] .kbd{display:block}
+.kmods{display:flex;gap:8px;align-items:center;margin-bottom:16px;font-family:"JetBrains Mono",monospace;font-size:12.5px;color:var(--muted)}
+.km{font:inherit;color:var(--ink);border:1px solid var(--rule);background:var(--ground);border-radius:7px;padding:5px 12px;cursor:pointer}
+.km.on{background:var(--accent);border-color:var(--accent);color:var(--ground)}
+.kline{display:flex;gap:6px;margin-bottom:6px}
+.kline.i1{padding-left:0}.kline.i2{padding-left:26px}.kline.i3{padding-left:52px}
+.kc{font-family:"JetBrains Mono",monospace;font-size:15px;min-width:46px;height:46px;padding:0 10px;
+  border:1px solid var(--rule);border-radius:7px;background:var(--ground);color:var(--ink);cursor:pointer}
+.kc.dim{opacity:.34}
+.kc.bound{background:var(--accent-soft);color:var(--accent);border-color:var(--accent)}
+.kc.pressed{background:var(--accent);color:var(--ground);border-color:var(--accent)}
+.kcap{font-family:"JetBrains Mono",monospace;font-size:12px;color:var(--muted);margin-top:12px}
+
+/* The list: the releases page's chip, one row per binding. */
+.count{font-family:"JetBrains Mono",monospace;font-size:12.5px;color:var(--muted);margin:26px 0 0}
+.group{padding:30px 0 6px}
+.group h3{font-family:"JetBrains Mono",monospace;font-weight:400;font-size:13.5px;letter-spacing:.04em;
+  color:var(--accent);margin:0 0 6px}
+.group h3 .lbl{color:var(--muted)}
+.row{display:grid;grid-template-columns:230px 1fr;gap:24px;padding:15px 12px;margin:0 -12px;
+  border-top:1px solid var(--rule);align-items:baseline;border-radius:6px}
+.row[hidden]{display:none}
+.group[hidden]{display:none}
+.ks{display:flex;gap:8px;flex-wrap:wrap;align-items:baseline}
+.ks .or{font-family:"JetBrains Mono",monospace;font-size:12px;color:var(--muted)}
+.what b{font-weight:500}
+.what span{display:block;color:var(--muted);font-size:17px;line-height:1.5}
+.row.hit{background:linear-gradient(90deg,var(--accent-soft),transparent 75%)}
+.row.hit .ks code{background:var(--accent);color:var(--ground)}
+.row.partial .ks code{outline:1px dashed var(--accent)}
+.row.partial .what b::after{content:"  …keep pressing";font-family:"JetBrains Mono",monospace;font-weight:400;font-size:12px;color:var(--accent)}
+.empty{display:none;margin:36px 0;padding:26px;border:1px dashed var(--rule);border-radius:12px;color:var(--muted)}
+.empty.show{display:block}
+.more{margin:34px 0 0;padding:18px 20px;border:1px dashed var(--rule);border-radius:10px;color:var(--muted);font-size:17px}
+.foot{margin:34px 0 90px;color:var(--muted);font-size:16px}
+@media(max-width:720px){.row{grid-template-columns:1fr;gap:6px}}
+</style>
+</head>
+<body data-layout="a">
+
+<div class="mockbar">
+  <b>MOCKUP</b> keys page — a working prototype: click the box and press real keys.
+  <span class="sep">|</span>
+  layout:
+  <button id="la" class="on" type="button">A · list</button>
+  <button id="lb" type="button">B · list + keyboard</button>
+  <span class="sep">|</span>
+  try:
+  <button type="button" data-try="⌃F">⌃F</button>
+  <button type="button" data-try="esc">esc</button>
+  <button type="button" data-try="esc esc">esc esc</button>
+  <button type="button" data-try="⌃C ⌃C">⌃C ⌃C</button>
+  <button type="button" data-try="⌃Z">⌃Z (no binding)</button>
+  <button type="button" data-text="fork">type: fork</button>
+</div>
+
+<nav class="top"><div class="wrap">
+  <a class="brand" href="#">WAKE</a>
+  <a href="#">Features</a>
+  <a href="#">Releases</a>
+  <a href="#" aria-current="page">Keys</a>
+  <a href="#">GitHub</a>
+  <a class="dl" href="#">Download</a>
+</div></nav>
+
+<header class="subhead">
+  <div class="wrap">
+    <div class="attr"><span class="glyph">·</span>keys <span class="lbl">&lt;&gt; press one to find it</span></div>
+    <h1 class="title">Every key Wake reads.</h1>
+    <p class="sub">Click the box and press a key. The list below is the one <code>/wake-help</code> draws inside Wake, narrowed to what that key does. Or type a word instead.</p>
+  </div>
+</header>
+
+<main class="wrap">
+  <div class="finder">
+    <label class="box" id="box">
+      <span class="g">⌕</span>
+      <span class="chips" id="chips"></span>
+      <input id="inp" type="text" autocomplete="off" spellcheck="false" placeholder="Press a key, or type what you want to do" aria-label="Find a Wake key">
+      <button class="x" id="clear" type="button" hidden>clear</button>
+    </label>
+    <div class="hint" id="hint"></div>
+  </div>
+
+  <div class="kbd" id="kbd">
+    <div class="kmods" id="kmods">
+      <span>layer:</span>
+      <button class="km" data-m="⌃" type="button">⌃ ctrl</button>
+      <button class="km" data-m="⌥" type="button">⌥ option</button>
+      <button class="km" data-m="⇧" type="button">⇧ shift</button>
+      <span>— hold one on your keyboard, or click it. Lit keys are bound to something in Wake.</span>
+    </div>
+    <div id="krows"></div>
+    <div class="kcap">Click any key to look it up — useful for the few a browser won't let a page see (⌃W and ⌃T on Windows and Linux).</div>
+  </div>
+
+  <div class="count" id="count"></div>
+  <div id="groups"></div>
+  <div class="empty" id="empty"></div>
+
+  <div class="more">Menus and views have their own keys — the jump picker, <code>/resume</code>, question and permission cards, <code>/workflows</code>, the board. They would follow as further groups below (not drawn in this mock).</div>
+  <p class="foot">Keys are read from Wake's own source, so this list cannot drift from <code>/wake-help</code>.</p>
+</main>
+
+<script>
+const B=(show,seqs,name,desc)=>({show,seqs,name,desc});
+const GROUPS=[
+ ["Sending",[
+  B(["↵"],[["↵"]],"Send","Send the draft. On an empty one, open the agent or channel the roster is on."),
+  B(["⌃]"],[["⌃]"]],"Send now","Take your queued messages back and send them with the draft at once, as one message."),
+  B(["⌥↵","⌃J"],[["⌥↵"],["⌃J"]],"Newline","A newline in the draft, rather than sending it."),
+  B(["esc"],[["esc"]],"Interrupt","Interrupt the running turn."),
+  B(["esc esc"],[["esc","esc"]],"Clear the draft · rewind","Clear the draft — or, on an idle empty conversation, open the rewind picker."),
+  B(["↑↓"],[["↑"],["↓"]],"Prompt history","Recall earlier prompts. In a multi-line draft they move the cursor; ↑ takes queued messages back."),
+  B(["⇥"],[["⇥"]],"Next chat","Move the keys to the next open pane. Over a slash or @ word it completes the word instead."),
+  B(["⇧⇥"],[["⇧⇥"]],"Permissions","Cycle the picked agent's permission mode, in Claude Code's own order."),
+  B(["⌃T"],[["⌃T"]],"Mention mode","Flip the mention mode — how far an @name reaches."),
+  B(["⌃A"],[["⌃A"]],"Show all","Widen a room a lone @name or @team narrowed back to every agent's lines; again to narrow.")
+ ]],
+ ["Finding and moving",[
+  B(["⌃F"],[["⌃F"]],"Jump to agent","Open the jump picker: type a few letters of an agent's name, ↵ opens it in a new pane, ⌃B below, ⌃D here."),
+  B(["⇧↑↓"],[["⇧↑"],["⇧↓"]],"Pick agent or channel","Move the roster cursor over agents and channel headers."),
+  B(["⇧←→"],[["⇧←"],["⇧→"]],"Move focus","Move the keys to the pane drawn beside this one."),
+  B(["⌃X"],[["⌃X"]],"Next blocked","Jump to the next agent waiting on an answer from you."),
+  B(["⌃R"],[["⌃R"]],"Activity","Show or hide the activity sidebar."),
+  B(["⇞⇟"],[["⇞"],["⇟"]],"Scroll","Scroll the pane a page."),
+  B(["⌃E"],[["⌃E"]],"Expand","Open what the pane folded — tool results, long messages, card descriptions — and fold it again.")
+ ]],
+ ["Panes",[
+  B(["⌃D"],[["⌃D"]],"Open here","Open the picked agent in the focused pane."),
+  B(["⌃Y"],[["⌃Y"]],"Open right","Open the picked agent in a new column."),
+  B(["⌃B"],[["⌃B"]],"Open below","Open the picked agent below the focused pane."),
+  B(["⌃W"],[["⌃W"]],"Close pane","Close the open conversation; the room stays.")
+ ]],
+ ["Leaving",[
+  B(["⌃C"],[["⌃C"]],"Park","Park the agent in front of you; /resume brings it back."),
+  B(["⌃O"],[["⌃O"]],"Detach","Arm a detach — close Wake, every agent keeps working. ↵ confirms, ⌃O again cancels."),
+  B(["⌃Q"],[["⌃Q"]],"Quit and park all","Park every agent and quit; a second ⌃Q confirms."),
+  B(["⌃C⌃C"],[["⌃C","⌃C"]],"Emergency exit","If Wake stops answering: it closes at once and every agent keeps running.")
+ ]]
+];
+const KROWS=[["esc","Q","W","E","R","T","Y","U","I","O","P","]"],["⇥","A","S","D","F","G","H","J","K","L","↵"],["Z","X","C","V","B","N","M","←","↑","↓","→","⇞","⇟"]];
+const NAMED={Escape:"esc",Tab:"⇥",Enter:"↵",ArrowUp:"↑",ArrowDown:"↓",ArrowLeft:"←",ArrowRight:"→",PageUp:"⇞",PageDown:"⇟"};
+const NAMEDSET=new Set(Object.values(NAMED));
+const SYMS={BracketRight:"]",BracketLeft:"[",Backslash:"\\",Slash:"/",Period:".",Comma:",",Space:"space"};
+const MODS=["⌃","⌥","⇧","⌘"];
+const $=s=>document.querySelector(s);
+const inp=$("#inp"),chipsEl=$("#chips"),hint=$("#hint");
+let chips=[],text="",lastAt=0,held=new Set(),sticky=new Set();
+
+const BOUND=new Set(),PREFIXES=new Set();
+GROUPS.forEach(([,rows])=>rows.forEach(r=>r.seqs.forEach(s=>{
+  BOUND.add(s[0]);
+  for(let n=1;n<=s.length;n++)PREFIXES.add(s.slice(0,n).join(" "));
+})));
+
+const lead=c=>{let m="";for(const ch of c){if(MODS.includes(ch))m+=ch;else break}return m};
+const labelOf=e=>{
+  if(NAMED[e.key])return NAMED[e.key];
+  if(/^Key[A-Z]$/.test(e.code))return e.code.slice(3);
+  if(/^Digit\d$/.test(e.code))return e.code.slice(5);
+  return SYMS[e.code]||null;
+};
+// A chord is a named key, or any key held with ⌃ ⌥ or ⌘. A bare letter is text.
+const chordOf=e=>{
+  if(["Control","Alt","Shift","Meta"].includes(e.key))return null;
+  const k=labelOf(e);if(!k)return null;
+  if(!NAMEDSET.has(k)&&!e.ctrlKey&&!e.altKey&&!e.metaKey)return null;
+  return(e.ctrlKey?"⌃":"")+(e.altKey?"⌥":"")+(e.shiftKey?"⇧":"")+(e.metaKey?"⌘":"")+k;
+};
+
+function stateOf(r){
+  if(chips.length){
+    let best=null;
+    for(const s of r.seqs){
+      if(chips.length>s.length||!chips.every((c,i)=>c===s[i]))continue;
+      if(chips.length===s.length)return"hit";
+      best="partial";
+    }
+    return best;
+  }
+  const words=text.toLowerCase().split(/\s+/).filter(Boolean);
+  if(!words.length)return"all";
+  const hay=(r.name+" "+r.desc+" "+r.show.join(" ")).toLowerCase();
+  return words.every(w=>hay.includes(w))?"hit":null;
+}
+
+function build(){
+  const g=$("#groups");
+  GROUPS.forEach(([title,rows])=>{
+    const sec=document.createElement("section");sec.className="group";
+    const h=document.createElement("h3");h.innerHTML='<span class="lbl">·</span> '+title;sec.append(h);
+    rows.forEach(r=>{
+      const row=document.createElement("div");row.className="row";row._r=r;
+      const ks=document.createElement("div");ks.className="ks";
+      r.show.forEach((k,i)=>{
+        if(i){const o=document.createElement("span");o.className="or";o.textContent="or";ks.append(o)}
+        const c=document.createElement("code");c.textContent=k;ks.append(c);
+      });
+      const w=document.createElement("div");w.className="what";
+      const b=document.createElement("b");b.textContent=r.name;
+      const d=document.createElement("span");d.textContent=r.desc;
+      w.append(b,d);row.append(ks,w);sec.append(row);
+    });
+    g.append(sec);
+  });
+  KROWS.forEach((keys,i)=>{
+    const line=document.createElement("div");line.className="kline i"+(i+1);
+    keys.forEach(k=>{
+      const b=document.createElement("button");b.type="button";b.className="kc";b.dataset.k=k;b.textContent=k;
+      b.addEventListener("click",()=>{pushChord(curMods().join("")+k);inp.focus()});
+      line.append(b);
+    });
+    $("#krows").append(line);
+  });
+}
+
+const curMods=()=>{
+  const s=new Set([...sticky,...held]);
+  if(chips.length)for(const m of lead(chips[chips.length-1]))s.add(m);
+  return MODS.filter(m=>s.has(m));
+};
+
+function renderKbd(){
+  const M=curMods().join("");
+  document.querySelectorAll(".kc").forEach(k=>{
+    const chord=M+k.dataset.k,bound=BOUND.has(chord);
+    k.classList.toggle("bound",bound);
+    k.classList.toggle("dim",!bound);
+    k.classList.toggle("pressed",chips.length>0&&chips[chips.length-1]===chord);
+  });
+  document.querySelectorAll(".km").forEach(b=>b.classList.toggle("on",M.includes(b.dataset.m)));
+}
+
+function render(){
+  chipsEl.replaceChildren(...chips.map(c=>{const e=document.createElement("code");e.textContent=c;return e}));
+  inp.placeholder=chips.length?"":"Press a key, or type what you want to do";
+  $("#clear").hidden=!(chips.length||text);
+  let shown=0,filtering=chips.length>0||text.trim()!=="";
+  document.querySelectorAll(".row").forEach(row=>{
+    const st=stateOf(row._r);
+    row.hidden=st===null;
+    row.classList.toggle("hit",st==="hit"&&filtering);
+    row.classList.toggle("partial",st==="partial");
+    if(st!==null)shown++;
+  });
+  document.querySelectorAll(".group").forEach(g=>{g.hidden=![...g.querySelectorAll(".row")].some(r=>!r.hidden)});
+  const q=chips.length?chips.join(" "):text.trim();
+  $("#count").textContent=filtering?(shown+" "+(shown===1?"binding":"bindings")+" for "+q):GROUPS.reduce((n,g)=>n+g[1].length,0)+" keys, grouped by what you're doing";
+  const em=$("#empty");
+  em.classList.toggle("show",filtering&&shown===0);
+  em.innerHTML="";
+  if(filtering&&shown===0){em.append("No Wake binding for ");const c=document.createElement("code");c.textContent=q;em.append(c,".")}
+  hint.innerHTML=chips.length
+    ?"<span><b>keys</b> — what you pressed; <b>⌫</b> removes the last, the next key starts over</span>"
+    :text.trim()
+      ?"<span><b>words</b> — matching names and descriptions</span>"
+      :"<span>Press <b>⌃F</b>, <b>esc esc</b>, <b>⇧⇥</b>… and the list narrows to that key</span><span>or type <b>park</b>, <b>pane</b>, <b>send</b></span>";
+  renderKbd();
+}
+
+function pushChord(c){
+  // A key continues the sequence only if, quickly, the pair is the start of a real one (esc esc, ⌃C ⌃C); else it starts over.
+  const now=Date.now(),next=[...chips,c];
+  chips=chips.length&&now-lastAt<=1500&&PREFIXES.has(next.join(" "))?next:[c];
+  lastAt=now;text="";inp.value="";render();
+}
+
+inp.addEventListener("keydown",e=>{
+  if(e.repeat){e.preventDefault();return}
+  if(e.key==="Backspace"&&!inp.value&&chips.length){e.preventDefault();chips.pop();render();return}
+  const c=chordOf(e);
+  if(!c)return;
+  e.preventDefault();pushChord(c);
+});
+inp.addEventListener("input",()=>{text=inp.value;if(text)chips=[];render()});
+$("#clear").addEventListener("click",e=>{e.preventDefault();chips=[];text="";inp.value="";sticky.clear();render();inp.focus()});
+$("#box").addEventListener("click",()=>inp.focus());
+const mods=e=>{
+  held=new Set([e.ctrlKey&&"⌃",e.altKey&&"⌥",e.shiftKey&&"⇧",e.metaKey&&"⌘"].filter(Boolean));renderKbd();
+};
+addEventListener("keydown",mods,true);addEventListener("keyup",mods,true);
+document.querySelectorAll(".km").forEach(b=>b.addEventListener("click",()=>{
+  sticky.has(b.dataset.m)?sticky.delete(b.dataset.m):sticky.add(b.dataset.m);renderKbd();
+}));
+const setLayout=l=>{document.body.dataset.layout=l;$("#la").classList.toggle("on",l==="a");$("#lb").classList.toggle("on",l==="b")};
+$("#la").onclick=()=>setLayout("a");$("#lb").onclick=()=>setLayout("b");
+document.querySelectorAll("[data-try]").forEach(b=>b.addEventListener("click",()=>{
+  chips=b.dataset.try.split(" ");text="";inp.value="";lastAt=Date.now();render();
+}));
+document.querySelectorAll("[data-text]").forEach(b=>b.addEventListener("click",()=>{
+  chips=[];text=b.dataset.text;inp.value=text;render();
+}));
+build();render();inp.focus();
+</script>
+</body>
+</html>
