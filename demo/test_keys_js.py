@@ -85,6 +85,34 @@ out = [L.chordOf(altgr), L.chordOf(plain)];
 """)
         self.assertEqual(got, [None, "⌥F"])
 
+    def test_a_chord_no_row_uses_is_shown_but_left_to_the_browser(self):
+        # Paste, undo, reload: the page has no row for them, so it must not take them.
+        for key in "vzul":  # ⌃X and ⌃R are Wake keys, so they are not in this list
+            with self.subTest(key=key):
+                got = pressed([(ev(key, "Key" + key.upper(), ctrlKey=True), 0)])
+                self.assertEqual(got["prevents"], [False])
+                self.assertEqual(got["chips"], ["⌃" + key.upper()])
+
+    def test_a_chord_a_row_uses_is_still_taken(self):
+        for event in (CF, ESC, ev("c", "KeyC", ctrlKey=True)):
+            with self.subTest(key=event["key"]):
+                self.assertEqual(pressed([(event, 0)])["prevents"], [True])
+
+    def test_a_held_unknown_chord_is_not_taken_either(self):
+        got = pressed([(ev("v", "KeyV", ctrlKey=True, repeat=True), 0)])
+        self.assertEqual(got["prevents"], [False])
+
+    def test_input_method_composition_is_text_not_a_chord(self):
+        for event in (
+            ev("Enter", "Enter", isComposing=True),
+            ev("ArrowDown", "ArrowDown", isComposing=True),
+            ev("Escape", "Escape", keyCode=229),
+        ):
+            with self.subTest(key=event["key"]):
+                got = pressed([(event, 0)])
+                self.assertEqual(got["prevents"], [False])
+                self.assertEqual(got["chips"], [])
+
     def test_tab_leaves_the_box_with_capture_on(self):
         for event in (ev("Tab", "Tab"), ev("Tab", "Tab", shiftKey=True)):
             with self.subTest(shift=bool(event.get("shiftKey"))):

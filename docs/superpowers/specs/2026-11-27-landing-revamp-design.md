@@ -155,6 +155,8 @@ Behaviour, proven in the throwaway prototype `docs/superpowers/notes/2026-11-27-
   sequence, "…keep pressing"), or hidden; empty groups hide. No match says "No Wake binding for ⌃Z."
 - A browser cannot see `⌃W` or `⌃T` on Windows and Linux; the page says so in one sentence and the word
   search ("close pane") is the way round.
+- A chord no row uses (paste, undo, reload) is shown as "No Wake shortcut" but never prevented, and input-method
+  composition is never read as a chord, so paste and Japanese or Chinese typing work in the box.
 - **No focus trap:** `⇥` and `⇧⇥` are never captured, so the box can always be left from the keyboard;
   those two rows are found by typing a word. AltGr (ctrl and alt together, or the AltGraph state) is
   text, not a chord, so characters such as `@` can be typed on other layouts; a Mac's Option-typed

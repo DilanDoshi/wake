@@ -124,15 +124,19 @@ function buildPrefixes(groups) {
 // One keydown: the next state and whether the page takes the key from the browser.
 function step(state, e, nowMs, prefixes) {
   if (!state.capture) return { state, prevent: false };
+  // Composing text with an input method: Enter, the arrows and Esc belong to the composition.
+  if (e.isComposing || e.keyCode === 229) return { state, prevent: false };
   const chord = chordOf(e);
-  if (e.repeat && chord) return { state, prevent: true };
+  // A chord the page has no row for (paste, undo, reload) is shown but left to the browser.
+  if (e.repeat && chord) return { state, prevent: prefixes.has(chord) };
   if (e.key === "Backspace" && state.text === "" && state.chips.length) {
     return { state: { ...state, chips: state.chips.slice(0, -1) }, prevent: true };
   }
   if (!chord) return { state, prevent: false };
   const next = [...state.chips, chord];
   const continues = state.chips.length > 0 && nowMs - state.lastAt <= SEQUENCE_MS && prefixes.has(next.join(" "));
-  return { state: { ...state, chips: continues ? next : [chord], text: "", lastAt: nowMs }, prevent: true };
+  const chips = continues ? next : [chord];
+  return { state: { ...state, chips, text: "", lastAt: nowMs }, prevent: prefixes.has(chips.join(" ")) };
 }
 
 function typeText(state, text) {
