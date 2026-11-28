@@ -123,10 +123,11 @@ SHOTS = [
         "the room",
         "One message. Six agents.",
         (
-            "<code>@all</code> reaches every agent in the room at once. They pick up their own "
-            "piece of the work and answer in one conversation, and they stay quiet unless they "
-            "have something to say, which is what keeps a room of fifty readable. A message with "
-            "no address goes to the manager, not to everyone."
+            "<code>@all</code> sends your message to every live agent at once, one turn each, "
+            "and the line under the message box says what that costs. They all answer in the "
+            "same conversation, so a message that gives each agent its own piece of the work, "
+            "as in this clip, keeps a room of fifty useful. A message with no address goes to "
+            "the manager, not to everyone."
         ),
     ),
     Shot(

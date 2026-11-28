@@ -74,8 +74,9 @@ CARD_GROUPS = [
                 "Rewind with esc esc",
                 "With the agent idle and your message box empty, pressing <code>esc</code> "
                 "twice opens a list of your earlier messages. Choose one to rewind the "
-                "conversation to that point, and, if you want, restore the files the agent "
-                "changed since.",
+                "conversation to that point and, if you want, restore the files the agent "
+                "edited with Claude Code's file tools since (changes made by shell commands "
+                "are not tracked).",
             ),
             card(
                 "Earlier messages with ↑ and ↓",
@@ -94,7 +95,7 @@ CARD_GROUPS = [
             card(
                 "/clear in the group chat",
                 "<code>/clear</code> in the group chat empties that window's view of it and "
-                "is sent to no agent. When a chat grows past 3,000 messages, Wake also drops "
+                "is sent to no agent. When a chat reaches 3,000 messages, Wake also drops "
                 "the oldest 1,000 from the window by itself, so a long-running room stays "
                 "quick.",
             ),
@@ -191,9 +192,11 @@ CARD_GROUPS = [
             card(
                 "Close the terminal, they keep working",
                 "Press <code>⌃O</code> to start a detach and <code>↵</code> to confirm. Wake "
-                "closes but every agent keeps running, and <code>wake status</code> from any "
-                "shell still lists them. Run <code>wake</code> again and the group chat "
-                "returns, rebuilt from Claude's own transcripts. To stop on purpose, "
+                "closes but every agent keeps running, and the line it prints gives the "
+                "commands for that fleet: <code>wake --fleet &lt;name&gt;</code> brings the "
+                "group chat back, rebuilt from Claude's own transcripts, and "
+                "<code>wake --fleet &lt;name&gt; status</code> lists the agents from any "
+                "shell. To stop on purpose, "
                 "<code>⌃Q</code> twice parks every agent and quits, and "
                 "<code>/resume</code> brings any of them back later.",
                 "11-leaving",
@@ -205,8 +208,8 @@ CARD_GROUPS = [
                 "<code>/quit</code> ends one agent: it is interrupted, stopped, and "
                 "everything it started is cleaned up, normally within a second or two. Its "
                 "conversation stays on disk and <code>/resume</code> can reopen it. "
-                "<code>/login</code> checks your sign-in and, when needed, hands the terminal "
-                "to Claude Code's own sign-in.",
+                "<code>/login</code> shows whether you are signed in and, if you are not, "
+                "the command to run in a terminal.",
             ),
             card(
                 "Find any session with /resume",
@@ -291,8 +294,8 @@ CARD_GROUPS = [
             card(
                 "Your claude.ai connectors",
                 "Agents start with Claude's own handshake, so the connectors you have signed "
-                "in to on claude.ai are available to every agent Wake starts, not only to "
-                "sessions you run by hand.",
+                "in to on claude.ai are available to the agents Wake starts, apart from the "
+                "manager, and not only to sessions you run by hand.",
             ),
         ],
     ),

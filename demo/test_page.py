@@ -74,6 +74,18 @@ RETIRED = [
     "an attention-ranked roster",
     "drawn as records",
     "Mention one. Open one",
+    # The adversarial review of the revamp (2026-11-27), each checked against the Go source:
+    # a bare `wake` starts a NEW fleet, so the way back is `wake --fleet <name>`.
+    "Run <code>wake</code> again",
+    "<code>wake status</code> from any",
+    # /login shows the status and the command to run; Wake never runs `claude auth login`.
+    "hands the terminal to Claude Code's own sign-in",
+    # Wake sends @all unchanged to every live agent, one turn each; nothing keeps them quiet.
+    "they stay quiet unless they have something to say",
+    # The manager runs with no connectors; Bash edits are not checkpointed; the trim fires at 3,000.
+    "available to every agent Wake starts",
+    "restore the files the agent changed since",
+    "grows past 3,000 messages",
 ]
 
 
