@@ -210,6 +210,23 @@ class TheTapes(unittest.TestCase):
                     last_hide = len(lines) - 1 - lines[::-1].index("Hide")
                     self.assertIn("Show", lines[last_hide:])
 
+    def test_the_two_new_clips_have_tapes_that_record_and_end_after_a_show(self):
+        # Task 10 lists them in SHOTS, after which the checks above cover them too.
+        for clip in ("37-mention", "38-sidebar"):
+            with self.subTest(clip=clip):
+                self.assertIn(f"Output .work/out/{clip}.mp4", tape(clip))
+                lines = [line.split()[0] for line in tape(clip)]
+                self.assertIn("Show", lines)
+                last_hide = len(lines) - 1 - lines[::-1].index("Hide")
+                self.assertIn("Show", lines[last_hide:])
+
+    def test_a_retired_clip_has_no_tape(self):
+        for clip in ("12-filter", "25-done"):
+            with self.subTest(clip=clip):
+                self.assertFalse(
+                    os.path.exists(os.path.join(HERE, "tapes", clip + ".tape"))
+                )
+
     def test_no_clip_is_listed_twice(self):
         self.assertEqual(len(CLIPS), len(set(CLIPS)))
 

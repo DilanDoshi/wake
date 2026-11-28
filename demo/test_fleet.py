@@ -25,6 +25,9 @@ BUSY = {
     "web-usage-panel",
     "docs-changelog",
 }
+# Idle until the sidebar clip (38-sidebar) sends each a message, and each then shows a
+# different kind of row under its name: a shell, a subagent, a workflow.
+NESTED = {"pay-refunds", "infra-alerts", "web-errors"}
 
 
 def setup_text() -> str:
@@ -70,7 +73,7 @@ class TheTable(unittest.TestCase):
 
 
 class TheScenarios(unittest.TestCase):
-    def test_the_blocked_and_busy_agents_are_in_the_fleet_and_no_one_else_is_scripted(
+    def test_the_blocked_busy_and_nested_agents_are_in_the_fleet_and_no_one_else_is_scripted(
         self,
     ):
         names = {name for name, _, _ in fleet()}
@@ -79,11 +82,11 @@ class TheScenarios(unittest.TestCase):
             for f in os.listdir(os.path.join(HERE, "scenarios"))
             if f.endswith(".json") and not f.startswith("_")
         }
-        self.assertEqual(scripted & names, BLOCKED | BUSY)
+        self.assertEqual(scripted & names, BLOCKED | BUSY | NESTED)
 
     def test_each_opens_in_the_directory_the_table_puts_it_in(self):
         for name, directory, _ in fleet():
-            if name in BLOCKED | BUSY:
+            if name in BLOCKED | BUSY | NESTED:
                 with self.subTest(name=name):
                     text = scenario(name)["opening"]["steps"][0]["text"]
                     self.assertIn(f"`{directory}/`", text)
@@ -101,6 +104,30 @@ class TheScenarios(unittest.TestCase):
                 tool = scenario(name)["autostart"]["steps"][-1]["tool"]
                 self.assertGreaterEqual(tool["takes"], 600)
                 self.assertIn("result", tool)
+
+    def steps(self, name: str) -> list:
+        return [step for turn in scenario(name)["turns"] for step in turn["steps"]]
+
+    def test_the_nested_agents_between_them_show_a_shell_a_subagent_and_a_workflow(
+        self,
+    ):
+        kinds = {key for name in NESTED for step in self.steps(name) for key in step}
+        self.assertLessEqual({"shell", "dispatch", "workflow"}, kinds)
+
+    def test_each_nested_agent_answers_a_message_and_none_starts_on_its_own(self):
+        for name in NESTED:
+            with self.subTest(name=name):
+                self.assertNotIn("autostart", scenario(name))
+                self.assertTrue(
+                    all(turn.get("match") for turn in scenario(name)["turns"])
+                )
+
+    def test_a_workflow_a_scenario_runs_is_one_it_defines(self):
+        for name in NESTED:
+            for step in self.steps(name):
+                if "workflow" in step:
+                    with self.subTest(name=name):
+                        self.assertIn(step["workflow"], scenario(name)["workflows"])
 
     def test_the_rest_take_a_pool_variant(self):
         self.assertTrue(os.path.exists(os.path.join(HERE, "scenarios", "_pool.json")))

@@ -111,8 +111,10 @@ between stagings, so a gesture grabs an agent that is blocked or working, which 
 
 `setup.sh` also generates `stage-fleet.tape`: 21 agents and the manager in five teams, three of
 them blocked on an ask and six mid-tool for the length of a take (`scenarios/<name>.json`; the
-rest take a variant of `_pool.json`), which is what the agent finder, the sidebar's search bar,
-dragging an agent out of it and its team boxes are filmed against. A take on it is recorded with
+rest take a variant of `_pool.json`; three idle ones, `pay-refunds`, `infra-alerts` and `web-errors`,
+are scripted to start a shell, a subagent and a workflow when a message reaches them), which is what the
+agent finder, the sidebar's search bar, dragging an agent out of it, its team boxes and the sidebar's
+agent list (`38-sidebar`) are filmed against. A take on it is recorded with
 `WANT_AGENTS=22`, or `record.sh`'s count of 7 passes a half-staged fleet.
 
 A tape must end after a `Show`: VHS runs a tape that never calls it a second time, and the second
