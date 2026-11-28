@@ -22,9 +22,15 @@ import sys
 from typing import Callable
 
 import favicon
+from cardcopy import (
+    CARD_GROUPS,
+    FEATURES_EYEBROW,
+    FEATURES_SUB,
+    FEATURES_TITLE,
+    Card,
+)
 from keycopy import KEYS_SUB, KEYS_TITLE
 from pagecopy import (
-    ALSO,
     FRIENDS,
     FRIENDS_HEADING,
     FRIENDS_PROSE,
@@ -32,6 +38,7 @@ from pagecopy import (
     POSTERS,
     SHOTS,
     Friend,
+    Cut,
     Shot,
 )
 from keyspage import KEYS_CSS, keys_body
@@ -89,13 +96,22 @@ def recorded_length(clip: str) -> float:
     return float(out)
 
 
+def clip_cuts() -> list:
+    """Every cut of a clip a page plays beside its words: the home sections' and the cards'."""
+    cards = [c.cut for _, _, group in CARD_GROUPS for c in group if c.cut]
+    return [Cut(s.clip, s.start, s.dur) for s in SHOTS] + cards
+
+
+def cuts() -> list:
+    """Every cut the site carries: the clips and the friends."""
+    return clip_cuts() + [Cut(f.clip, f.start, f.dur) for f in FRIENDS]
+
+
 def short_cuts(length_of: Callable[[str], float]) -> list[str]:
     """The cuts a recording cannot cover: ffmpeg would write a short clip and no
     poster frame, or leave an old poster in place, and the page would not say."""
-    cuts = [(s.clip, s.start, s.dur) for s in SHOTS]
-    cuts += [(f.clip, f.start, f.dur) for f in FRIENDS]
     problems = []
-    for clip, start, dur in cuts:
+    for clip, start, dur in cuts():
         try:
             have = length_of(clip)
         except (FileNotFoundError, subprocess.CalledProcessError):
@@ -332,7 +348,7 @@ def subhead(eyebrow: str, title: str, sub: str, extra: str = "") -> str:
 
 
 def more_section() -> str:
-    count = len(SHOTS) + len(FRIENDS)
+    count = len(cuts())
     return f"""
   <section>
     <div class="attr"><span class="glyph">·</span>there's more <span class="lbl">&lt;&gt; {count} recordings in all</span></div>
@@ -381,17 +397,6 @@ def requirements_section() -> str:
             "end, which they cannot do unaided.",
         )
     }
-    </div>
-  </section>"""
-
-
-def also_section() -> str:
-    notes = "".join(note(t, p) for t, p in ALSO)
-    return f"""
-  <section>
-    <div class="attr"><span class="glyph">·</span>also in the build</div>
-    <h2>The rest of what landed.</h2>
-    <div class="notes dense">{notes}
     </div>
   </section>"""
 
@@ -503,7 +508,7 @@ def write_releases(dest: str, rels: list[dict]) -> None:
 
 
 def index_page() -> str:
-    home = "".join(shot_section(s) for s in SHOTS if s.home) + friends_section()
+    home = "".join(shot_section(s) for s in SHOTS) + friends_section()
     return page(
         "index.html",
         hero()
@@ -512,17 +517,42 @@ def index_page() -> str:
     )
 
 
+def card_html(c: Card) -> str:
+    """One feature: its title and words, and under them its small clip if it has one."""
+    clip = anchor = ""
+    if c.cut:
+        anchor = f' id="{c.cut.clip}"'
+        clip = f"""
+        <figure class="mini">
+          <div class="screen">
+            <video muted loop playsinline preload="none" poster="media/{c.cut.clip}.jpg">
+              <source src="media/{c.cut.clip}.mp4" type="video/mp4">
+            </video>
+          </div>
+        </figure>"""
+    return f"""
+      <div class="feat"{anchor}>
+        <h3>{c.title}</h3>
+        <p>{c.prose}</p>{clip}
+      </div>"""
+
+
+def feature_group(slug: str, title: str, cards: list) -> str:
+    body = "".join(card_html(c) for c in cards)
+    return f"""
+    <section id="{slug}">
+      <h2>{title}</h2>
+      <div class="fgrid">{body}
+      </div>
+    </section>"""
+
+
 def features_page() -> str:
-    every = "".join(shot_section(s) for s in SHOTS)
+    groups = "".join(feature_group(*g) for g in CARD_GROUPS)
     return page(
         "features.html",
-        subhead(
-            'features <span class="lbl">&lt;&gt; every recording</span>',
-            "Everything Wake does, recorded.",
-            "Each clip is the real <code>wake</code> binary in a real terminal, driving a "
-            "scripted fleet. Click one to watch it full screen.",
-        )
-        + f'<main class="wrap">{every}{friends_section()}{also_section()}</main>',
+        subhead(FEATURES_EYEBROW, FEATURES_TITLE, FEATURES_SUB)
+        + f'<main class="wrap">{groups}</main>',
     )
 
 
@@ -565,10 +595,10 @@ def encode_media(dest: str) -> int:
     media = os.path.join(dest, "media")
     os.makedirs(media, exist_ok=True)
     total = 0
-    for shot in SHOTS:
-        size = encode(shot.clip, shot.start, shot.dur, media)
+    for cut in clip_cuts():
+        size = encode(cut.clip, cut.start, cut.dur, media)
         total += size
-        print("  %-18s %7.1f KB" % (shot.clip, size / 1024))
+        print("  %-18s %7.1f KB" % (cut.clip, size / 1024))
     for friend in FRIENDS:
         size = encode(friend.clip, friend.start, friend.dur, media, friend.crop)
         total += size
@@ -578,8 +608,7 @@ def encode_media(dest: str) -> int:
 
 def wanted_media() -> set:
     """The file names a page links to: a clip and its poster, for every cut."""
-    clips = [s.clip for s in SHOTS] + [f.clip for f in FRIENDS]
-    return {clip + ext for clip in clips for ext in (".mp4", ".jpg")}
+    return {cut.clip + ext for cut in cuts() for ext in (".mp4", ".jpg")}
 
 
 def prune_media(dest: str, keep: set) -> list:
@@ -665,7 +694,7 @@ def main() -> None:
         return
     print(
         "\nsite: %s — %d beats, %.1f MB of media, %d releases"
-        % (dest, len(SHOTS) + len(FRIENDS), total / 1e6, len(rels))
+        % (dest, len(cuts()), total / 1e6, len(rels))
     )
 
 

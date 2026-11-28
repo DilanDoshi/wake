@@ -100,6 +100,15 @@ figcaption{max-width:64ch;font-family:"JetBrains Mono",monospace;font-size:12px;
 .notes.dense .note p{font-size:16px}
 .note code{font-size:.8em}
 
+/* The features page: groups of cards in two columns, a small clip under a few. */
+.fgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:46px 52px;margin-top:34px}
+.feat h3{font-family:"JetBrains Mono",monospace;font-size:14px;letter-spacing:.04em;font-weight:500;
+  margin:0 0 8px}
+.feat p{font-size:17px;color:var(--muted);margin:0 0 18px;max-width:46ch}
+.feat code{font-size:.8em}
+.mini .screen:not(:fullscreen){width:100%;margin-left:0;transform:none;box-shadow:none}
+@media (max-width:820px){ .fgrid{grid-template-columns:1fr;gap:38px} }
+
 .disclosure{border-left:2px solid var(--accent);padding:4px 0 4px 20px;margin-top:44px}
 .disclosure p{font-size:17px;color:var(--muted);max-width:66ch;margin:0}
 

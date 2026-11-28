@@ -72,11 +72,12 @@ manager that only *drew* those calls would be a lie on camera.
                         `--pages-only` rewrites every page and icon but leaves media/ alone (a full run removes the
                         clips and posters no page links to), and
                         `--releases-only` just releases.html
-    pagecopy.py         its words — one entry per beat, the build notes, each page's title
+    pagecopy.py         its words — one entry per home section, each page's title
                         and description
     sitestyle.py        the site's CSS and JS, kept apart from page.py's builders
     keys.py             the keys the keys page lists, read from the Go source (internal/ui/legend.go):
                         only which keys exist; the words are pagecopy.py's
+    cardcopy.py         the features page's words: 32 cards in six groups, seven with a small clip
     keycopy.py          the keys page's words: each shortcut's name and what it does
     keyspage.py         the keys page: the static list, the finder's markup and its style
     test_keys_js.py     the finder's logic (chords, sequences, row states), run under node

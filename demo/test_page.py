@@ -25,19 +25,20 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 
 import page  # noqa: E402
+import cardcopy  # noqa: E402
 import keycopy  # noqa: E402
 import keyspage  # noqa: E402
 import pagecopy  # noqa: E402
 import shiftkeys  # noqa: E402
 
-CLIPS = [s.clip for s in pagecopy.SHOTS] + [f.clip for f in pagecopy.FRIENDS]
+CLIPS = [c.clip for c in page.cuts()]
 
-# The owner's call (wake-orch, 2026-11-22): the front page leads with the new work
-# and carries eleven sections; leaving is on the features page alone.
+# The owner's list (2026-11-27) leads with the mention-and-narrowing clip and has the sidebar
+# sixth; both are filmed in Task 9 and listed in Task 10. Until then the front page is the
+# clips that exist, in the order they keep.
 FRONT_PAGE = [
     "33-jump",
     "34-drag",
-    "35-search",
     "24-teams",
     "29-channels",
     "03-broadcast",
@@ -75,10 +76,18 @@ def sections(html: str) -> list[str]:
     return re.findall(r'<section id="([^"]+)"', html)
 
 
+def cards() -> list:
+    return [c for _, _, group in cardcopy.CARD_GROUPS for c in group]
+
+
+def card_prose(title: str) -> str:
+    return next(c.prose for c in cards() if c.title == title)
+
+
 def prose() -> str:
     """Every word of copy the site carries, for a claim to be searched for."""
     parts = [s.heading + " " + s.prose + " " + s.label for s in pagecopy.SHOTS]
-    parts += [t + " " + p for t, p in pagecopy.ALSO]
+    parts += [c.title + " " + c.prose for c in cards()]
     parts += [pagecopy.FRIENDS_PROSE] + [d for _, d in pagecopy.META.values()]
     return " ".join(parts)
 
@@ -96,7 +105,7 @@ def tape(clip: str) -> list[str]:
 
 
 class TheFrontPage(unittest.TestCase):
-    def test_it_is_the_eleven_the_owner_chose_in_their_order(self):
+    def test_it_carries_the_home_sections_in_the_owners_order(self):
         self.assertEqual(
             [c for c in sections(page.index_page()) if c != "friends"], FRONT_PAGE
         )
@@ -104,13 +113,14 @@ class TheFrontPage(unittest.TestCase):
     def test_it_leads_with_the_finder_then_the_drag(self):
         self.assertEqual(sections(page.index_page())[:2], ["33-jump", "34-drag"])
 
-    def test_it_carries_exactly_the_shots_marked_for_it(self):
-        home = [s.clip for s in pagecopy.SHOTS if s.home]
-        self.assertEqual(home, FRONT_PAGE)
+    def test_it_carries_every_shot_in_order(self):
+        self.assertEqual([s.clip for s in pagecopy.SHOTS], FRONT_PAGE)
 
-    def test_leaving_is_for_the_features_page_alone(self):
-        self.assertNotIn("11-leaving", sections(page.index_page()))
-        self.assertIn("11-leaving", sections(page.features_page()))
+    def test_a_clip_on_the_features_page_is_not_also_on_the_front_page(self):
+        home = page.index_page()
+        for card in cards():
+            if card.cut:
+                self.assertNotIn(f'src="media/{card.cut.clip}.mp4"', home)
 
     def test_the_hero_names_the_finder_and_the_drag_to_place_panes(self):
         hero = page.hero()
@@ -124,23 +134,60 @@ class TheFrontPage(unittest.TestCase):
 
 
 class TheFeaturesPage(unittest.TestCase):
-    def test_it_carries_every_shot_in_order_then_the_friends(self):
-        got = sections(page.features_page())
-        self.assertEqual(got, [s.clip for s in pagecopy.SHOTS] + ["friends"])
+    SEVEN = (
+        "11-leaving",
+        "14-workflow-view",
+        "26-question",
+        "30-bang",
+        "31-wake-help",
+        "35-search",
+        "36-boxes",
+    )
 
-    def test_it_carries_every_also_note_with_its_words(self):
+    def test_it_has_thirty_two_cards_in_groups_of_10_7_8_3_3_1(self):
+        self.assertEqual(
+            [len(group) for _, _, group in cardcopy.CARD_GROUPS], [10, 7, 8, 3, 3, 1]
+        )
+        self.assertEqual(len(cards()), 32)
+
+    def test_seven_cards_carry_a_clip_and_they_are_the_named_seven(self):
+        self.assertEqual(sorted(c.cut.clip for c in cards() if c.cut), list(self.SEVEN))
+
+    def test_every_card_is_drawn_with_its_title_and_words(self):
         html = page.features_page()
-        for title, words in pagecopy.ALSO:
-            with self.subTest(title=title):
-                self.assertIn(f"<h3>{title}</h3>", html)
-                self.assertGreater(len(words), 30)
+        for card in cards():
+            with self.subTest(title=card.title):
+                self.assertIn(f"<h3>{card.title}</h3>", html)
+                self.assertIn(card.prose, html)
+                self.assertGreaterEqual(len(card.prose), 30)
 
-    def test_every_section_plays_its_clip_and_shows_its_poster(self):
-        html = rendered()
-        for clip in CLIPS:
-            with self.subTest(clip=clip):
-                self.assertIn(f'src="media/{clip}.mp4"', html)
-                self.assertIn(f'poster="media/{clip}.jpg"', html)
+    def test_a_card_with_a_clip_plays_it_small_under_its_words(self):
+        html = page.features_page()
+        self.assertEqual(html.count('<figure class="mini">'), len(self.SEVEN))
+        for clip in self.SEVEN:
+            card = re.search(
+                rf'<div class="feat" id="{clip}">(.*?)</figure>', html, re.S
+            )
+            self.assertIsNotNone(card, clip)
+            self.assertLess(card.group(1).index("<p>"), card.group(1).index("<video"))
+
+    def test_no_clip_is_on_both_the_front_page_and_the_features_page(self):
+        home = {s.clip for s in pagecopy.SHOTS} | {f.clip for f in pagecopy.FRIENDS}
+        self.assertEqual(home & {c.cut.clip for c in cards() if c.cut}, set())
+
+    def test_it_points_to_the_front_page_and_the_keys_page(self):
+        html = page.features_page()
+        self.assertIn('<a href="index.html">home page</a>', html)
+        self.assertIn('<a href="keys.html">', html)
+
+    def test_it_is_six_groups_and_has_no_friends_section(self):
+        self.assertEqual(
+            sections(page.features_page()),
+            ["talking", "seeing", "running", "trouble", "beyond", "keys"],
+        )
+
+    def test_the_keys_card_links_the_keys_page(self):
+        self.assertIn('href="keys.html"', card_prose("Every key, one keystroke away"))
 
 
 class TheTapes(unittest.TestCase):
@@ -219,14 +266,21 @@ class TheWords(unittest.TestCase):
         self.assertIn("<code>/fork</code>", fork.prose)
         self.assertIn("<code>/fork @maya</code>", fork.prose)
 
-    def test_the_selection_note_names_both_places_a_press_does_not_select(self):
-        note = dict(pagecopy.ALSO)["Drag, double- and triple-click"]
+    def test_the_selection_card_names_both_places_a_press_does_not_select(self):
+        note = card_prose("Select and copy with the mouse")
         self.assertIn("agent's own row", note)
         self.assertIn("search bar", note)
 
-    def test_the_search_note_says_where_esc_clears_the_filter(self):
-        search = next(s for s in pagecopy.SHOTS if s.clip == "35-search")
-        self.assertIn("click the bar again", search.prose)
+    def test_the_search_card_says_where_esc_clears_the_filter(self):
+        self.assertIn("click the bar again", card_prose("Search the sidebar in place"))
+
+    def test_no_card_or_key_row_says_lone(self):
+        # CLAUDE.md's word for a bare @name; a reader takes it for nonsense (the owner, 2026-11-27).
+        words = " ".join(c.title + " " + c.prose for c in cards())
+        words += " ".join(
+            r.name + " " + r.desc for _, g in keycopy.KEY_GROUPS for r in g
+        )
+        self.assertIsNone(re.search(r"\blone\b", words, re.I))
 
     def test_every_search_description_fits_a_results_page(self):
         for page_name, (title, description) in pagecopy.META.items():
@@ -416,9 +470,7 @@ class TheBuild(unittest.TestCase):
     def test_a_full_run_still_encodes_every_clip_and_writes_the_icons(self):
         run = self.build(media=False)
         self.assertIsNone(run.exit)
-        self.assertEqual(
-            run.stubs["encode"].call_count, len(pagecopy.SHOTS) + len(pagecopy.FRIENDS)
-        )
+        self.assertEqual(run.stubs["encode"].call_count, len(page.cuts()))
         self.assertTrue(any(w.startswith("media/") for w in run.written))
         self.assertEqual(sorted(run.icons), sorted(ICON_FILES))
 
