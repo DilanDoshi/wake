@@ -74,6 +74,9 @@ manager that only *drew* those calls would be a lie on camera.
     pagecopy.py         its words — one entry per beat, the build notes, each page's title
                         and description
     sitestyle.py        the site's CSS and JS, kept apart from page.py's builders
+    keys.py             the keys the keys page lists, read from the Go source (internal/ui/legend.go):
+                        only which keys exist; the words are pagecopy.py's
+    test_keys.py        its tests: a golden of the legend's glyphs and the two keys pinned beside them
     favicon.py          the site's icon, built by every run but `--releases-only` from the banner's ring
                         (internal/ui/banner.go) and Accent (theme.go): the SVG, two PNGs and the
                         apple-touch-icon
