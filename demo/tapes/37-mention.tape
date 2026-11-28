@@ -3,7 +3,8 @@
 # the name and the chat widens again. `@priya …` sent narrows to priya and her answer lands in
 # her conversation; the roster's cursor (⇧↓, sent as Ctrl+G through shiftkeys.py) and ↵ open
 # it, and it is Claude Code's own: the session's commands advertised on its init frame. This
-# replaces 07-grid and 12-filter; placing panes is 33-jump's and 34-drag's now.
+# replaces 07-grid and 12-filter on the site (07-grid's tape stays for build.sh's film);
+# placing panes is 33-jump's and 34-drag's now.
 Output .work/out/37-mention.mp4
 Source .work/head.tape
 Hide

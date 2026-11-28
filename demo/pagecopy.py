@@ -22,9 +22,8 @@ Friend = namedtuple("Friend", "clip start dur crop caption")
 META = {
     "index.html": (
         "Wake — run a fleet of Claude Code sessions as a group chat",
-        "Wake is a terminal app for running up to 50 Claude Code sessions at once: one "
-        "group chat, @name routing, team channels, a ⌃F agent finder and an "
-        "attention-ranked roster.",
+        "Run up to 50 Claude Code sessions as one group chat: @name messaging, team "
+        "channels, a ⌃F agent finder and a sidebar that ranks agents by who needs you.",
     ),
     "features.html": (
         "Wake features — a group chat for your Claude Code agents",
@@ -44,6 +43,10 @@ META = {
     ),
 }
 
+# The clip whose poster is the share card (og:image), named here so a reorder of the front
+# page cannot change it.
+SHARE_IMAGE = "33-jump"
+
 # Where in a clip's cut (seconds in) its poster is taken, for a clip whose
 # three-fifths mark is not the frame that should stand for it. Names a clip in
 # SHOTS and falls inside its dur.
@@ -57,40 +60,23 @@ POSTERS: dict[str, float] = {
 
 SHOTS = [
     Shot(
-        "33-jump",
+        "37-mention",
         1.0,
-        34,
+        24,
         "●",
         "you",
-        "⌃F · blu",
-        "Find any agent in three letters.",
-        "<code>⌃F</code> opens a finder over the composer. Type a few letters of an "
-        "agent's name — its start, a run inside it, or its letters in order — and the "
-        "box narrows to the agents that match. A better match always comes first, and "
-        "among equal ones an agent waiting on you comes ahead of an idle one. "
-        "<code>↵</code> puts the cursored agent on screen in a new column, as a click "
-        "on its sidebar row does; <code>⌃B</code> opens it below the pane you are in "
-        "and <code>⌃D</code> in that pane. An agent already on screen is only "
-        "focused, never moved. <code>/jump blu</code> opens the box with the filter "
-        "typed. Fork has moved to <code>/fork</code> to make room.",
-    ),
-    Shot(
-        "34-drag",
-        1.0,
-        18,
-        "○",
-        "gw-timeouts",
-        "drag to place",
-        "Drag an agent out of the sidebar. Drop it where you want it.",
-        "Click an agent in the sidebar and it opens in a new column at the right end. "
-        "Press and drag instead and its name follows the pointer as a small tag "
-        "while the drop zone is outlined where the pane will land, to the cell: on the "
-        "lower half of a pane that can still split it opens <em>below</em> that pane, "
-        "anywhere else in a new column. An agent already open is focused, never moved. "
-        "<code>esc</code>, any other key, or letting go back on the sidebar cancels — "
-        "and <code>esc</code> is nothing else there, so it never interrupts the agent "
-        "you are working with. In a window one column wide a click shows the agent "
-        "in place of what is on screen instead of piling columns off its edge.",
+        "group chat › @omar",
+        "Mention one agent, and the chat shows only that agent. Open it, and you're in Claude Code.",
+        (
+            "Start a message with <code>@omar</code> and the group chat shows only omar's "
+            "conversation: what omar has said, every broadcast, what you have said to omar, and "
+            "anything sent to or from omar. Use a team name instead and the chat shows that "
+            "team's live members. Delete the name, or send the message, and the full chat "
+            "returns. Select an agent in the sidebar with <code>⇧↓</code> and press "
+            "<code>↵</code> to open it as the real Claude Code conversation, with the same slash "
+            "commands, the same rendering, and a status bar showing the branch, model, effort and "
+            "remaining context."
+        ),
     ),
     Shot(
         "24-teams",
@@ -100,15 +86,14 @@ SHOTS = [
         "backend",
         "maya · nora · alex",
         "Name a team. Talk to all of it.",
-        "<code>/team</code> files an agent under a name you choose. The roster "
-        "draws each team as a box, the board sets them apart under their own "
-        "dividers, and "
-        "<code>@backend</code> reaches every live member at once — only they "
-        "receive it. A lone <code>@backend</code> in the composer narrows the room "
-        "to the team's thread while you write to it. A team is a tag, not a "
-        "directory: agents in three repos can be one team, and moving one is a "
-        "single command. The manager can sort the fleet into teams and address "
-        "one with its own tool.",
+        (
+            "<code>/team</code> files an agent under a name you choose. The sidebar draws each "
+            "team as a box, and <code>@backend</code> reaches every live member at once, and only "
+            "them. While your draft starts with <code>@backend</code>, the group chat shows just "
+            "that team's conversation. A team is a label, not a directory: agents in three "
+            "repositories can be one team, and moving one is a single command. The manager can "
+            "sort the fleet into teams and message a team too."
+        ),
     ),
     Shot(
         "29-channels",
@@ -118,15 +103,16 @@ SHOTS = [
         "backend",
         "channel",
         "Pick a team. The room is theirs.",
-        "Every team header on the roster is a channel. Put the cursor on "
-        "<code>backend</code> and press <code>↵</code>, or click it, and the group "
-        "chat shows only that team's messages, titled <code>backend</code> instead "
-        "of <code>group chat</code>, until you pick <code>all</code> or "
-        "another team. The manager has a seat in every channel, so you can ask it "
-        "from whichever one you are in. Inside a channel the room works as it "
-        "always does: a lone <code>@name</code> narrows further, <code>⌃A</code> "
-        "widens back, and routing is unchanged. A channel belongs to the window, "
-        "so two windows can watch two teams.",
+        (
+            "Every team heading in the sidebar is a channel. Put the cursor on "
+            "<code>backend</code> and press <code>↵</code>, or click it, and the group chat shows "
+            "only that team's messages, titled <code>backend</code> instead of <code>group "
+            "chat</code>, until you pick <code>all</code> or another team. The manager has a seat "
+            "in every channel, so you can ask it from whichever one you are in. Inside a channel "
+            "everything else works as usual: starting a draft with an <code>@name</code> narrows "
+            "it further, <code>⌃A</code> shows the whole channel again, and messages are routed "
+            "as before. A channel belongs to one window, so two windows can watch two teams."
+        ),
     ),
     Shot(
         "03-broadcast",
@@ -136,12 +122,12 @@ SHOTS = [
         "you",
         "the room",
         "One message. Six agents.",
-        "<code>@all</code> reaches every agent in the room at once. They pick up "
-        "their own piece of the work and answer in one thread — and they stay "
-        "quiet unless they have something to say, which is the only reason a room "
-        "of fifty is readable at all. An unaddressed message goes to the manager "
-        "instead, deliberately: a manager told to report on the fleet by a message "
-        "it also received has been given the same job twice.",
+        (
+            "<code>@all</code> reaches every agent in the room at once. They pick up their own "
+            "piece of the work and answer in one conversation, and they stay quiet unless they "
+            "have something to say, which is what keeps a room of fifty readable. A message with "
+            "no address goes to the manager, not to everyone."
+        ),
     ),
     Shot(
         "09-manager",
@@ -151,48 +137,33 @@ SHOTS = [
         "manager",
         "feat/rate-limit",
         "Tell the agents working on the api to…",
-        "Every room seats a manager, and a bare <code>wake</code> opens with it "
-        "alone — ask it for agents and it starts them. Its verbs are deliberately "
-        "few: send, interrupt, spawn, and sort agents into teams. “Tell the agents "
-        "working on the api” is the manager listing the fleet, deciding which rows "
-        "match by their labels, and sending to each one — real tool calls against "
-        "a real server, which is why the roster rows light up underneath them. "
-        "When the agents are already a team, it addresses the team in one call. "
-        "Other Claude sessions know it as <code>manager-&lt;fleet&gt;</code>, and "
-        "the end of that name is yours.",
+        (
+            "Every room seats a manager, and a bare <code>wake</code> opens with the manager "
+            "alone: ask it for agents and it starts them. It has only a few abilities on purpose: "
+            "send messages, interrupt, start agents, and sort agents into teams. “Tell the agents "
+            "working on the api” makes the manager list the fleet, decide which agents match from "
+            "their labels, and message each one, using real tool calls against a real server, "
+            "which is why the sidebar rows light up underneath it. When the agents already form a "
+            "team, it messages the team in one call. Other Claude sessions know it as "
+            "<code>manager-&lt;fleet&gt;</code>, and the end of that name is yours to choose."
+        ),
     ),
     Shot(
-        "07-grid",
-        1.0,
-        38,
-        "○",
-        "priya",
-        "cli · --rate-limit flag",
-        "Mention one. Open one, and you're in Claude Code.",
-        "<code>@priya</code> reaches one agent, and the reply comes back into the "
-        "room. Open that agent and the conversation is the real thing: the same "
-        "slash commands (the ones that session advertised, not a guess), the same "
-        "rendering, and a status bar naming the branch, the model, the effort and "
-        "the context left — each read back off the wire rather than assumed. Panes "
-        "are columns, each splittable once — bounded on purpose — and an agent is "
-        "placed by a key, a click, or a drag out of the sidebar. Wake is not trying "
-        "to become a multiplexer; the group chat is the product and the panes are "
-        "substrate.",
-    ),
-    Shot(
-        "05-blocked",
-        0,
-        23,
-        "▲",
-        "omar",
-        "web · 429 client state",
-        "The one that needs you, found for you.",
-        "Agents rank themselves by whether they need you. When one blocks on a "
-        "permission or a question, it goes to the top of the roster and turns amber "
-        "without anyone watching for it. <code>⌃X</code> jumps to the next agent "
-        "that needs you, wherever it is — press it again for the one after. The ask "
-        "is answered <em>in the pane that raised it</em>, with the turn that led to "
-        "it still on screen, never in a modal thrown over everything.",
+        "38-sidebar",
+        2.0,
+        30,
+        "✔",
+        "pay-refunds",
+        "api · refund gate",
+        "The sidebar shows who is busy, who is waiting, and what each one started.",
+        (
+            "Every agent is a row in the sidebar, with its state beside its name: working, idle, "
+            "waiting on you, or done. Whatever an agent starts shows up underneath it: a "
+            "background shell, a subagent or a workflow. Here three idle agents are each sent a "
+            "message and each starts a different kind of work. The rows leave as the work ends, "
+            "and the agent that ran the shell is marked done. The line under the chat counts how "
+            "many agents need you, are working, are idle and are done."
+        ),
     ),
     Shot(
         "10-board",
@@ -202,45 +173,82 @@ SHOTS = [
         "the fleet",
         "live tiles",
         "Fifty agents don't fit in panes.",
-        "<code>/board</code> is the overview: one row per agent with its state, its "
-        "label and its own last line, sectioned by team. <code>⇥</code> turns it "
-        "into a wall of tiles, three across, showing every agent's live transcript "
-        "at once, shelved by team. A fleet taller than the screen scrolls instead "
-        "of shrinking the tiles, and the selection always stays in view. Both views "
-        "are view-only. The board is for triage, so it carries the triage verbs and "
-        "nothing else: jump to one, park one, leave.",
+        (
+            "<code>/board</code> is the overview: one row per agent with its state, its label and "
+            "its latest line, grouped by team. <code>⇥</code> turns it into a wall of tiles, "
+            "three across, showing every agent's live conversation at once. A fleet taller than "
+            "the screen scrolls instead of shrinking the tiles, and the selection always stays in "
+            "view. Both views are for looking only. The board is for triage, so it has only the "
+            "keys for that: jump to an agent, park one, or leave."
+        ),
     ),
     Shot(
-        "08-fork",
-        0.5,
-        17,
+        "05-blocked",
+        0,
+        23,
+        "▲",
+        "omar",
+        "web · 429 client state",
+        "The one that needs you, found for you.",
+        (
+            "Agents rank themselves by whether they need you. When one is blocked on a permission "
+            "or a question, it moves to the top of the sidebar and turns amber without anyone "
+            "watching for it. <code>⌃X</code> jumps to the next agent that needs you, wherever it "
+            "is, and pressing it again goes to the one after. You answer in the pane that raised "
+            "the question, with the turn that led to it still on screen, not in a pop-up covering "
+            "everything."
+        ),
+    ),
+    Shot(
+        "34-drag",
+        1.0,
+        18,
         "○",
-        "juno",
-        "fork of maya",
-        "Branch a conversation. Keep both.",
-        "<code>/fork</code> forks the conversation you are in — <code>/fork "
-        "@maya</code> forks that agent from anywhere: a new session that carries the "
-        "conversation so far and works beside the original — a second approach "
-        "without losing the first, and Wake says so as it opens: nothing the "
-        "original does next reaches it. A fork is a snapshot made with Claude's own "
-        "fork, the one way "
-        "to branch that never leaves two processes writing one conversation, and "
-        "<code>wake import</code> adopts a session you started by hand the same "
-        "way.",
+        "gw-timeouts",
+        "drag to place",
+        "Drag an agent out of the sidebar. Drop it where you want it.",
+        (
+            "Click an agent in the sidebar and it opens in a new column at the right-hand end. "
+            "Press and drag instead and the agent's name follows the pointer as a small tag, with "
+            "the spot where the pane will land outlined: dropped on the lower half of a pane that "
+            "can still be split, it opens <em>below</em> that pane; anywhere else, in a new "
+            "column. An agent that is already open is focused, never moved. <code>esc</code>, any "
+            "other key, or letting go back over the sidebar cancels the drag, and "
+            "<code>esc</code> does nothing else there, so it never interrupts the agent you are "
+            "working with. In a window only one column wide, a click shows the agent in place of "
+            "what is on screen instead of piling columns up off the edge."
+        ),
+    ),
+    Shot(
+        "33-jump",
+        1.0,
+        34,
+        "●",
+        "you",
+        "⌃F · blu",
+        "Find any agent in three letters.",
+        (
+            "<code>⌃F</code> opens a finder above the message box. Type a few letters of an "
+            "agent's name, whether its start, a run inside it, or its letters in order, and the "
+            "list narrows to the agents that match. A better match comes first, and among equal "
+            "matches an agent waiting on you comes ahead of an idle one. <code>↵</code> opens the "
+            "selected agent in a new column, as clicking its row does; <code>⌃B</code> opens it "
+            "below the current pane and <code>⌃D</code> in it. An agent already on screen is only "
+            "focused, never moved. <code>/jump blu</code> opens the finder with the letters "
+            "already typed. Forking has moved to <code>/fork</code>."
+        ),
     ),
 ]
 
 # The friends on the usage bar: minor, so near the bottom of both pages.
 FRIENDS_HEADING = "A friend on the usage bar."
 FRIENDS_PROSE = (
-    "Under the roster sits the account's five-hour session usage — what Claude "
-    "Code's <code>/usage</code> calls Current session — and a friend stands on it: "
-    "Skip the tug, Ollie the otter, Bo the whale or Puff the pufferfish. "
-    "<code>/friends</code> opens a "
-    "picker whose cursor previews each one in the corner, and <code>↵</code> keeps "
-    "it for this machine, or none. In Kitty, Ghostty and cmux the friend is a picture "
-    "that moves while an agent works, on the same heartbeat as the working line, so "
-    "an idle fleet schedules nothing."
+    "Under the sidebar is the account's five-hour session usage, which Claude Code's "
+    "<code>/usage</code> calls Current session, and a friend stands on it: Skip the tug, "
+    "Ollie the otter, Bo the whale or Puff the pufferfish. <code>/friends</code> opens a "
+    "picker that previews each one in the corner, and <code>↵</code> keeps your choice for "
+    "this machine, or none. In Kitty, Ghostty and cmux the friend is a picture that moves "
+    "while an agent works, and an idle fleet does no work to animate it."
 )
 FRIENDS = [
     Friend(

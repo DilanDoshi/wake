@@ -36,6 +36,7 @@ from pagecopy import (
     FRIENDS_PROSE,
     META,
     POSTERS,
+    SHARE_IMAGE,
     SHOTS,
     Friend,
     Cut,
@@ -197,7 +198,7 @@ def shot_section(shot: Shot) -> str:
             <source src="media/{shot.clip}.mp4" type="video/mp4">
           </video>
         </div>
-        <figcaption>Recorded from the running binary — real daemon, real room, real protocol. Click to enlarge.</figcaption>
+        <figcaption>Recorded from the real Wake running in a real terminal. Click to enlarge.</figcaption>
       </figure>
     </section>"""
 
@@ -293,7 +294,7 @@ def page(active: str, body: str, head: str = "") -> str:
 <meta property="og:title" content="{title}">
 <meta property="og:description" content="{description}">
 <meta property="og:url" content="{url}">
-<meta property="og:image" content="{SITE}/media/{SHOTS[0].clip}.jpg">
+<meta property="og:image" content="{SITE}/media/{SHARE_IMAGE}.jpg">
 <meta property="og:image:alt" content="Wake's ⌃F finder over the room: a few letters of a name and any agent in the fleet is one key away">
 <meta name="twitter:card" content="summary_large_image">{head}
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -319,12 +320,12 @@ def hero() -> str:
   <div class="wrap">
     <h1 class="mark">Wake</h1>
     <p class="thesis">A terminal for running a fleet of Claude&nbsp;Code sessions.</p>
-    <p class="sub">Fifty agents is not fifty terminal tabs. Wake turns the fleet into a room:
-      one group chat as the primary surface, <code>@name</code> to reach one, <code>@team</code> to
-      reach a group, team channels that show one team's messages, a manager that acts on the fleet
-      for you, a roster that ranks agents by whether they need you and marks the ones that are done,
-      <code>⌃F</code> to find any agent on the roster in a few letters of its name, drag-to-place panes, and any
-      agent openable as a full conversation at Claude&nbsp;Code fidelity. Wake V1 is out.</p>
+    <p class="sub">Fifty agents is not fifty terminal tabs. Wake turns the fleet into one group chat:
+      <code>@name</code> reaches one agent, <code>@team</code> a group and <code>@all</code> everyone.
+      Team channels show one team's messages, a manager agent can act on the fleet for you, and the
+      sidebar ranks agents by who needs you and marks the ones that are done. <code>⌃F</code> finds
+      any agent from a few letters of its name, drag-to-place panes put agents where you want
+      them, and any agent opens as a full Claude&nbsp;Code conversation. Wake V1 is out.</p>
     <div class="meta">
       <a class="pill" href="{LATEST}"><b>Download</b> — latest release&nbsp;→</a>
       <span class="pill req"><b>requires Claude&nbsp;Code</b> — installed and signed in</span>
@@ -355,9 +356,12 @@ def more_section() -> str:
     <h2>Everything else Wake does.</h2>
     <div class="cta">
       <a class="card" href="features.html"><h3>Features →</h3>
-        <p>Every recording, including narrowing the room, done marks, questions, <code>!cmd</code>,
-           <code>/wake-help</code> and workflows — and the smaller things that landed with no clip
-           of their own.</p></a>
+        <p>More of what Wake does, with a short clip under the ones that are easier to see than
+           to read: questions, <code>!cmd</code>, team boxes, sidebar search, workflows, parking
+           and resuming.</p></a>
+      <a class="card" href="keys.html"><h3>Keys →</h3>
+        <p>The main shortcuts for the group chat and conversations, with a search: press a key to
+           see what it does.</p></a>
       <a class="card" href="releases.html"><h3>Releases →</h3>
         <p>What changed in each version, newest first, straight from the release notes.</p></a>
     </div>
@@ -391,7 +395,7 @@ def requirements_section() -> str:
     }{
         note(
             "Any terminal",
-            "Wake is not a multiplexer and asks nothing of the terminal but a tty. "
+            "Wake is not a terminal multiplexer and needs nothing from your terminal beyond an ordinary session. "
             "<code>wake setup-terminal</code> teaches Ghostty, Kitty and Alacritty to send "
             "<code>⇧↵</code> as a newline and <code>⌘←</code>/<code>⌘→</code> as line start and "
             "end, which they cannot do unaided.",
@@ -415,22 +419,24 @@ def built_section() -> str:
         )
     }{
         note(
-            "One airlock",
-            "Exactly eight files are allowed to know Claude's JSON. Everything above them sees Wake's "
-            "own event type, and a test holds the file set so another cannot be added quietly.",
+            "One place reads Claude's output",
+            "Only eight files in Wake are allowed to read Claude Code's JSON. Everything built on "
+            "top of them sees Wake's own event type, and a test pins the list of those files so a "
+            "ninth cannot be added quietly.",
         )
     }{
         note(
             "Cheap to leave open",
-            "No work per frame that could be work per change, and no polling. A streamed answer is a "
-            "preview, never a record — re-rendering each token measured 65× the cost.",
+            "Wake does no work per frame that could be done once per change, and it never polls. "
+            "A streamed answer is shown as a preview and recorded only when it finishes, because "
+            "re-rendering every token measured 65 times the cost.",
         )
     }{
         note(
             "Wake owns almost no state",
-            "Claude persists the transcripts; Wake reads one back when a conversation opens. It keeps "
-            "only a roster, a park book, groups, layout and the friend you picked — so it can crash "
-            "and lose nothing.",
+            "Claude keeps the transcripts, and Wake reads one back when a conversation opens. Wake "
+            "itself keeps only the list of agents, the parked sessions, team groups, the layout and "
+            "the friend you picked, so it can crash and lose nothing.",
         )
     }
     </div>

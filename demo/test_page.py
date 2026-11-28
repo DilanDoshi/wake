@@ -33,20 +33,19 @@ import shiftkeys  # noqa: E402
 
 CLIPS = [c.clip for c in page.cuts()]
 
-# The owner's list (2026-11-27) leads with the mention-and-narrowing clip and has the sidebar
-# sixth; both are filmed in Task 9 and listed in Task 10. Until then the front page is the
-# clips that exist, in the order they keep.
+# The owner's list (2026-11-27): the mention-and-narrowing clip leads and the sidebar is sixth;
+# friends follows, as its own section.
 FRONT_PAGE = [
-    "33-jump",
-    "34-drag",
+    "37-mention",
     "24-teams",
     "29-channels",
     "03-broadcast",
     "09-manager",
-    "07-grid",
-    "05-blocked",
+    "38-sidebar",
     "10-board",
-    "08-fork",
+    "05-blocked",
+    "34-drag",
+    "33-jump",
 ]
 
 # Sentences found false or misleading in review, each as a phrase that must not
@@ -68,6 +67,13 @@ RETIRED = [
     # Fork is /fork; ⌃F is the finder.
     "<code>⌃F</code> forks",
     "⌃F forks",
+    # The owner's plain-language rule (2026-11-27): words from CLAUDE.md, not a reader's.
+    "a roster that ranks agents",
+    "at Claude&nbsp;Code fidelity",
+    "One airlock",
+    "an attention-ranked roster",
+    "drawn as records",
+    "Mention one. Open one",
 ]
 
 
@@ -110,8 +116,16 @@ class TheFrontPage(unittest.TestCase):
             [c for c in sections(page.index_page()) if c != "friends"], FRONT_PAGE
         )
 
-    def test_it_leads_with_the_finder_then_the_drag(self):
-        self.assertEqual(sections(page.index_page())[:2], ["33-jump", "34-drag"])
+    def test_it_leads_with_the_mention_and_narrowing_clip(self):
+        self.assertEqual(sections(page.index_page())[0], "37-mention")
+
+    def test_the_first_section_says_what_the_clip_shows(self):
+        first = pagecopy.SHOTS[0]
+        self.assertEqual(first.clip, "37-mention")
+        self.assertIn("Mention one agent", first.heading)
+        self.assertIn("Claude Code", first.heading)
+        for words in ("<code>@omar</code>", "Delete the name, or send the message"):
+            self.assertIn(words, first.prose)
 
     def test_it_carries_every_shot_in_order(self):
         self.assertEqual([s.clip for s in pagecopy.SHOTS], FRONT_PAGE)
@@ -210,17 +224,8 @@ class TheTapes(unittest.TestCase):
                     last_hide = len(lines) - 1 - lines[::-1].index("Hide")
                     self.assertIn("Show", lines[last_hide:])
 
-    def test_the_two_new_clips_have_tapes_that_record_and_end_after_a_show(self):
-        # Task 10 lists them in SHOTS, after which the checks above cover them too.
-        for clip in ("37-mention", "38-sidebar"):
-            with self.subTest(clip=clip):
-                self.assertIn(f"Output .work/out/{clip}.mp4", tape(clip))
-                lines = [line.split()[0] for line in tape(clip)]
-                self.assertIn("Show", lines)
-                last_hide = len(lines) - 1 - lines[::-1].index("Hide")
-                self.assertIn("Show", lines[last_hide:])
-
     def test_a_retired_clip_has_no_tape(self):
+        # 07-grid and 08-fork leave the site too, but build.sh's film still stitches their beats.
         for clip in ("12-filter", "25-done"):
             with self.subTest(clip=clip):
                 self.assertFalse(
@@ -261,6 +266,16 @@ class TheGestures(unittest.TestCase):
 
 
 class TheWords(unittest.TestCase):
+    def test_no_copy_on_the_site_says_lone(self):
+        # CLAUDE.md's word for a bare @name; a reader takes it for nonsense (the owner,
+        # 2026-11-27). Whole word, so "alone" is fine.
+        words = (
+            rendered()
+            + prose()
+            + " ".join(r.name + " " + r.desc for _, g in keycopy.KEY_GROUPS for r in g)
+        )
+        self.assertIsNone(re.search(r"\blone\b", words, re.I))
+
     def test_no_sentence_a_review_proved_false_has_come_back(self):
         text = rendered() + prose()
         for phrase in RETIRED:
@@ -278,10 +293,10 @@ class TheWords(unittest.TestCase):
                 '"^F"', fh.read(), "the film's fork caption still names ^F"
             )
 
-    def test_the_fork_section_names_the_commands_that_fork(self):
-        fork = next(s for s in pagecopy.SHOTS if s.clip == "08-fork")
-        self.assertIn("<code>/fork</code>", fork.prose)
-        self.assertIn("<code>/fork @maya</code>", fork.prose)
+    def test_the_fork_card_names_the_commands_that_fork(self):
+        fork = card_prose("/fork")
+        self.assertIn("<code>/fork</code>", fork)
+        self.assertIn("<code>/fork @name</code>", fork)
 
     def test_the_selection_card_names_both_places_a_press_does_not_select(self):
         note = card_prose("Select and copy with the mouse")
@@ -291,25 +306,17 @@ class TheWords(unittest.TestCase):
     def test_the_search_card_says_where_esc_clears_the_filter(self):
         self.assertIn("click the bar again", card_prose("Search the sidebar in place"))
 
-    def test_no_card_or_key_row_says_lone(self):
-        # CLAUDE.md's word for a bare @name; a reader takes it for nonsense (the owner, 2026-11-27).
-        words = " ".join(c.title + " " + c.prose for c in cards())
-        words += " ".join(
-            r.name + " " + r.desc for _, g in keycopy.KEY_GROUPS for r in g
-        )
-        self.assertIsNone(re.search(r"\blone\b", words, re.I))
-
     def test_every_search_description_fits_a_results_page(self):
         for page_name, (title, description) in pagecopy.META.items():
             with self.subTest(page=page_name):
                 self.assertLessEqual(len(description), 170)
                 self.assertLessEqual(len(title), 70)
 
-    def test_the_share_image_is_the_first_clips_poster_and_is_described_as_the_finder(
-        self,
-    ):
+    def test_the_share_image_is_the_finders_poster_whichever_clip_leads(self):
         head = page.page("index.html", "")
-        self.assertIn(f"/media/{pagecopy.SHOTS[0].clip}.jpg", head)
+        self.assertEqual(pagecopy.SHARE_IMAGE, "33-jump")
+        self.assertIn(f"/media/{pagecopy.SHARE_IMAGE}.jpg", head)
+        self.assertNotEqual(pagecopy.SHOTS[0].clip, pagecopy.SHARE_IMAGE)
         self.assertIn("finder", head.split("og:image:alt")[1].split(">")[0])
 
 
