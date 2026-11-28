@@ -69,7 +69,8 @@ manager that only *drew* those calls would be a lie on camera.
     build.sh            trims, captions, stitches, masters
     page.py             the landing site (index, features, releases, and the robots.txt,
                         sitemap.xml and icons a crawler and a browser read): `page.py <wake-landing>`;
-                        `--pages-only` rewrites every page and icon but leaves media/ alone, and
+                        `--pages-only` rewrites every page and icon but leaves media/ alone (a full run removes the
+                        clips and posters no page links to), and
                         `--releases-only` just releases.html
     pagecopy.py         its words — one entry per beat, the build notes, each page's title
                         and description

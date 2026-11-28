@@ -7,7 +7,8 @@ writes index.html (the story), features.html (every beat and the build notes),
 releases.html (the GitHub releases, rendered at build time), media/ (one
 mp4 and one poster per beat), what a search engine reads first (robots.txt,
 sitemap.xml) and the icons a browser asks for (favicon.svg and its PNGs, built
-by favicon.py) into that checkout. --pages-only does all of it but the media.
+by favicon.py) into that checkout. --pages-only does all of it but the media; a
+full run also removes the clips and posters no page links to any more.
 The site is served under a CSP that allows same-origin media and no external
 hosts but fonts, so clips are files beside the pages and the release notes are
 baked in rather than fetched. Edit this file and pagecopy.py, never the output.
@@ -575,6 +576,33 @@ def encode_media(dest: str) -> int:
     return total
 
 
+def wanted_media() -> set:
+    """The file names a page links to: a clip and its poster, for every cut."""
+    clips = [s.clip for s in SHOTS] + [f.clip for f in FRIENDS]
+    return {clip + ext for clip in clips for ext in (".mp4", ".jpg")}
+
+
+def prune_media(dest: str, keep: set) -> list:
+    """Removes the clips and posters in dest/media no page links to, so a retired clip
+    leaves the site; the names removed. Only .mp4 and .jpg files directly in media/ are
+    candidates: nothing else, nothing below it and no link is touched."""
+    media = os.path.join(dest, "media")
+    if not os.path.isdir(media):
+        return []
+    gone = []
+    for name in sorted(os.listdir(media)):
+        path = os.path.join(media, name)
+        if (
+            name.endswith((".mp4", ".jpg"))
+            and name not in keep
+            and os.path.isfile(path)
+            and not os.path.islink(path)
+        ):
+            os.remove(path)
+            gone.append(name)
+    return gone
+
+
 USAGE = "usage: page.py <wake-landing checkout> [--releases-only | --pages-only]"
 
 
@@ -628,6 +656,9 @@ def main() -> None:
     write(os.path.join(dest, "keys.html"), keys_page())
     write_releases(dest, rels)
     write_crawl_files(dest, icons)
+    if not pages_only:
+        for name in prune_media(dest, wanted_media()):
+            print("  removed %s" % name)
 
     if pages_only:
         print("\npages only: %s — media untouched, %d releases" % (dest, len(rels)))

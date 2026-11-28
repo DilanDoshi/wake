@@ -331,7 +331,7 @@ class Built:
 
 
 class TheBuild(unittest.TestCase):
-    def build(self, *flags, media=True, root=None, target=lambda d: d):
+    def build(self, *flags, media=True, root=None, target=lambda d: d, stale=()):
         """Run main() into a scratch checkout with the slow parts stubbed out.
 
         Reading a recording or calling ffmpeg is an AssertionError wherever the test
@@ -340,6 +340,9 @@ class TheBuild(unittest.TestCase):
         with tempfile.TemporaryDirectory() as dest:
             if media:
                 os.mkdir(os.path.join(dest, "media"))
+                for name in stale:
+                    with open(os.path.join(dest, "media", name), "wb") as fh:
+                        fh.write(b"x")
             out, stubs, caught = io.StringIO(), {}, None
             with contextlib.ExitStack() as stack:
                 stack.enter_context(
@@ -418,6 +421,21 @@ class TheBuild(unittest.TestCase):
         )
         self.assertTrue(any(w.startswith("media/") for w in run.written))
         self.assertEqual(sorted(run.icons), sorted(ICON_FILES))
+
+    def test_a_full_run_prunes_media_no_page_links_and_says_what_it_removed(self):
+        run = self.build(stale=("99-retired.mp4", "99-retired.jpg", "33-jump.mp4"))
+        self.assertIsNone(run.exit)
+        # media/ is listed as one entry: only the linked file is left in it.
+        self.assertIn("media/33-jump.mp4", run.written)
+        self.assertIn("removed 99-retired.jpg", run.stdout)
+        self.assertIn("removed 99-retired.mp4", run.stdout)
+        self.assertNotIn("removed 33-jump", run.stdout)
+
+    def test_pages_only_and_releases_only_runs_never_prune(self):
+        stale = ("99-retired.mp4", "99-retired.jpg")
+        kept = "media/99-retired.jpg,99-retired.mp4"
+        self.assertIn(kept, self.build("--pages-only", stale=stale).written)
+        self.assertIn(kept, self.build("--releases-only", stale=stale).written)
 
     def test_a_releases_only_run_writes_the_releases_page_and_nothing_else(self):
         run = self.build("--releases-only", media=False)
@@ -528,6 +546,65 @@ class TheKeysPage(unittest.TestCase):
     def test_the_keys_style_is_on_the_keys_page_alone(self):
         self.assertIn(".k-finder", page.keys_page())
         self.assertNotIn(".k-finder", page.index_page())
+
+
+class ThePrune(unittest.TestCase):
+    def site(self, files, others=()):
+        """A scratch site checkout: media/ holding files, and `others` beside and below it."""
+        root = tempfile.TemporaryDirectory()
+        self.addCleanup(root.cleanup)
+        dest = os.path.join(root.name, "site")
+        os.makedirs(os.path.join(dest, "media", "sub"))
+        for rel in [os.path.join("media", f) for f in files] + list(others):
+            with open(os.path.join(dest, rel), "wb") as fh:
+                fh.write(b"x")
+        return dest
+
+    def listing(self, dest, sub="media"):
+        return sorted(os.listdir(os.path.join(dest, sub)))
+
+    def test_it_removes_an_unreferenced_clip_and_its_poster(self):
+        dest = self.site(["a.mp4", "a.jpg", "b.mp4", "b.jpg"])
+        gone = page.prune_media(dest, {"b.mp4", "b.jpg"})
+        self.assertEqual(gone, ["a.jpg", "a.mp4"])
+        self.assertEqual(self.listing(dest), ["b.jpg", "b.mp4", "sub"])
+
+    def test_it_keeps_every_referenced_file(self):
+        dest = self.site(["a.mp4", "a.jpg"])
+        self.assertEqual(page.prune_media(dest, {"a.mp4", "a.jpg"}), [])
+        self.assertEqual(self.listing(dest), ["a.jpg", "a.mp4", "sub"])
+
+    def test_it_removes_only_clips_and_posters_directly_in_media(self):
+        # A note, a file in a subdirectory, and files beside media/ all survive.
+        dest = self.site(
+            ["a.mp4", "notes.txt", "sub/c.mp4"], others=["favicon.svg", "index.html"]
+        )
+        self.assertEqual(page.prune_media(dest, set()), ["a.mp4"])
+        self.assertEqual(self.listing(dest), ["notes.txt", "sub"])
+        self.assertEqual(self.listing(dest, "media/sub"), ["c.mp4"])
+        self.assertEqual(
+            self.listing(dest, "."), ["favicon.svg", "index.html", "media"]
+        )
+
+    def test_it_never_follows_a_link_out_of_media(self):
+        dest = self.site([], others=["outside.mp4"])
+        os.symlink(
+            os.path.join(dest, "outside.mp4"), os.path.join(dest, "media", "link.mp4")
+        )
+        self.assertEqual(page.prune_media(dest, set()), [])
+        self.assertTrue(os.path.exists(os.path.join(dest, "outside.mp4")))
+
+    def test_it_touches_nothing_without_a_media_directory(self):
+        with tempfile.TemporaryDirectory() as dest:
+            self.assertEqual(page.prune_media(dest, set()), [])
+            self.assertEqual(os.listdir(dest), [])
+
+    def test_the_wanted_files_are_a_clip_and_a_poster_for_every_cut(self):
+        want = page.wanted_media()
+        for clip in CLIPS:
+            self.assertIn(clip + ".mp4", want)
+            self.assertIn(clip + ".jpg", want)
+        self.assertEqual(len(want), 2 * len(CLIPS))
 
 
 class TheFiles(unittest.TestCase):
