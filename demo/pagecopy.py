@@ -62,7 +62,7 @@ SHOTS = [
     Shot(
         "37-mention",
         1.0,
-        24,
+        28.5,
         "●",
         "you",
         "group chat › @omar",
@@ -152,7 +152,7 @@ SHOTS = [
     Shot(
         "38-sidebar",
         2.0,
-        30,
+        36.5,
         "✔",
         "pay-refunds",
         "api · refund gate",
@@ -162,8 +162,8 @@ SHOTS = [
             "waiting on you, or done. Whatever an agent starts shows up underneath it: a "
             "background shell, a subagent or a workflow. Here three idle agents are each sent a "
             "message and each starts a different kind of work. The rows leave as the work ends, "
-            "and the agent that ran the shell is marked done. The line under the chat counts how "
-            "many agents need you, are working, are idle and are done."
+            "and each agent is marked done once its work is over. The line under the chat counts "
+            "how many agents need you, are working, are idle and are done."
         ),
     ),
     Shot(
