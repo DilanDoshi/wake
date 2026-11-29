@@ -6,12 +6,15 @@
 # A take filmed under load drops frames and plays fast, so before every attempt this waits
 # for a calm machine, deletes the clip's old recording (a failed attempt must never pass on a
 # stale mp4), ends a VHS that hangs, and keeps the take only if takecheck.py passes it: as
-# filmed at 94% of its script or more, stretched back to its script's length from 60% (the
-# frames VHS dropped under load), redone below that. record.sh does the recording, counts the staged fleet and ends it.
+# filmed at 94% of its script or more; under that it is filmed again, and on the last attempt
+# a take of 60% or more is stretched back to its script's length (--retime; it assumes the
+# dropped frames were spread evenly, so look at the result), anything shorter fails.
+# record.sh does the recording, counts the staged fleet and ends it.
 #
-# Refuses on battery power: a laptop under low power drops frames however calm it looks.
-# FILM_ALLOW_BATTERY=1 and FILM_ALLOW_LOWPOWER=1 film anyway; takecheck.py still rejects any
-# take that dropped frames. CALM_BELOW (default 5) is the load a take waits for.
+# Refuses on battery power, and under macOS Low Power Mode: either drops frames however calm the
+# machine looks. FILM_ALLOW_BATTERY=1 and FILM_ALLOW_LOWPOWER=1 film anyway, and takes then
+# come out short, so expect the last attempt to stretch one. CALM_BELOW (default 5) is the
+# load a take waits for.
 set -euo pipefail
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -90,7 +93,7 @@ stop_all() {
 trap stop_all INT TERM
 
 film_one() {
-  local clip=$1 out="$here/.work/out/$1.mp4" attempt started status
+  local clip=$1 out="$here/.work/out/$1.mp4" attempt started status stretch
   [ -f "$here/tapes/$clip.tape" ] || { echo "film.sh: no tape tapes/$clip.tape" >&2; return 1; }
   for attempt in $(seq 1 "$tries"); do
     wait_calm || return 1
@@ -111,7 +114,9 @@ film_one() {
     status=0
     settle "$rec" || status=$?
     rec=""
-    if [ -f "$out" ] && python3 "$here/takecheck.py" --retime "$clip"; then
+    stretch=""
+    [ "$attempt" -eq "$tries" ] && stretch=--retime
+    if [ -f "$out" ] && python3 "$here/takecheck.py" $stretch "$clip"; then
       echo "$clip: kept (attempt $attempt)"
       return 0
     fi
@@ -131,7 +136,7 @@ on_ac() {
 # macOS Low Power Mode (pmset's powermode 1) throttles the CPU: with it on, every take plays at
 # about half speed even on AC power with the CPU idle. No pmset, no Low Power Mode.
 low_power() {
-  [ "$(pmset -g 2>/dev/null | awk '/powermode/ { print $2 }')" = 1 ]
+  [ "$(pmset -g 2>/dev/null | awk '$1 == "powermode" || $1 == "lowpowermode" { print $2; exit }')" = 1 ]
 }
 
 # Two recorders in one checkout would end each other's fleet, and film_one deletes a clip's old

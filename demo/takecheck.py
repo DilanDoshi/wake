@@ -91,35 +91,43 @@ def retime(clip: str, scripted: float, recorded: float) -> None:
     """Stretches a short take to its script's length. Under load VHS drops frames and plays
     the survivors at a fixed rate, so the video is short by about the same factor all the way
     through; stretched by it the clip runs at its real pace, at a lower frame rate. The take
-    as recorded stays beside it as <clip>.raw.mp4."""
+    as recorded stays beside it as <clip>.raw.mp4. The stretch is encoded beside the clip and
+    moved into place only when ffmpeg succeeds, so a failure leaves the take as it was."""
     src = os.path.join(OUT, clip + ".mp4")
     raw = os.path.join(OUT, clip + ".raw.mp4")
+    work = os.path.join(OUT, clip + ".retiming.mp4")
+    try:
+        subprocess.run(
+            [
+                "ffmpeg",
+                "-v",
+                "error",
+                "-y",
+                "-i",
+                src,
+                "-vf",
+                "setpts=PTS*%.6f" % (scripted / recorded),
+                "-r",
+                "25",
+                "-an",
+                "-c:v",
+                "libx264",
+                "-crf",
+                "14",
+                "-preset",
+                "veryfast",
+                "-pix_fmt",
+                "yuv420p",
+                work,
+            ],
+            check=True,
+        )
+    except BaseException:
+        if os.path.exists(work):
+            os.remove(work)
+        raise
     os.replace(src, raw)
-    subprocess.run(
-        [
-            "ffmpeg",
-            "-v",
-            "error",
-            "-y",
-            "-i",
-            raw,
-            "-vf",
-            "setpts=PTS*%.6f" % (scripted / recorded),
-            "-r",
-            "25",
-            "-an",
-            "-c:v",
-            "libx264",
-            "-crf",
-            "14",
-            "-preset",
-            "veryfast",
-            "-pix_fmt",
-            "yuv420p",
-            src,
-        ],
-        check=True,
-    )
+    os.replace(work, src)
 
 
 def check(clip: str, retime_ok: bool = False) -> bool:
@@ -128,14 +136,22 @@ def check(clip: str, retime_ok: bool = False) -> bool:
         scripted = scripted_length(fh.read())
     try:
         recorded = recorded_length(clip)
-    except (OSError, ValueError, FileNotFoundError) as err:
+    except (OSError, ValueError, subprocess.CalledProcessError) as err:
         print("%-18s no recording (%s)" % (clip, err))
         return False
     value = ratio(recorded, scripted)
     band = verdict(value)
     note = {"ok": "ok", "retime": "TOO SHORT: redo", "redo": "TOO SHORT: redo"}[band]
     if band == "retime" and retime_ok:
-        retime(clip, scripted, recorded)
+        try:
+            retime(clip, scripted, recorded)
+            stretched = recorded_length(clip)
+        except (OSError, ValueError, subprocess.CalledProcessError) as err:
+            print("%-18s retime failed (%s); the take stays as recorded" % (clip, err))
+            return False
+        if not passes(ratio(stretched, scripted)):
+            print("%-18s retime gave %.1fs, not the script's %.1fs" % (clip, stretched, scripted))
+            return False
         note = "retimed x%.2f to the script's %.1fs" % (scripted / recorded, scripted)
     print(
         "%-18s recorded %6.1fs  scripted %6.1fs  %5.1f%%  %s"

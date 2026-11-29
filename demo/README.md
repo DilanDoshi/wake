@@ -8,8 +8,10 @@ say.
     ./setup.sh          # build the workspace: Harbor, the PATH shim, a scratch HOME
     ./record.sh tapes/03-broadcast.tape   # record one beat
     WANT_AGENTS=22 ./record.sh tapes/33-jump.tape   # a beat on the big fleet
-    ./film.sh 03-broadcast 24-teams   # film clips one at a time, keeping only full-speed takes
-    # film.sh: FILM_ALLOW_BATTERY=1 films on battery; CALM_BELOW (load to wait for, 5), FILM_TRIES (3),
+    ./film.sh 03-broadcast 24-teams   # film clips one at a time; a take under 94% of its script is filmed again
+    # and the last attempt stretches one of 60% or more back to its script (raw take kept as <clip>.raw.mp4)
+    # film.sh refuses on battery and in macOS Low Power Mode (FILM_ALLOW_BATTERY=1 / FILM_ALLOW_LOWPOWER=1 film anyway);
+    # CALM_BELOW (load to wait for, 5), FILM_TRIES (3),
     # FILM_LIMIT (seconds before a hung take is ended, 900) and FILM_POLL (seconds between looks, 5) tune it
     ./build.sh          # caption, stitch, master out
     python3 -m unittest discover -s .     # the relay's and the page's tests

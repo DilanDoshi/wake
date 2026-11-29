@@ -18,6 +18,7 @@ from unittest import mock
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 
+import page  # noqa: E402
 import sweep  # noqa: E402
 import takecheck  # noqa: E402
 
@@ -138,15 +139,25 @@ class TheRetime(unittest.TestCase):
             self.assertAlmostEqual(length, 2.5, delta=0.15)
             self.assertTrue(os.path.exists(os.path.join(tmp, "x.raw.mp4")))
 
-    def check_with(self, ratio: float, retime_ok: bool):
-        clip = "03-broadcast"
-        with open(os.path.join(HERE, "tapes", clip + ".tape"), encoding="utf-8") as fh:
-            scripted = takecheck.scripted_length(fh.read())
+    CLIP = "03-broadcast"
+
+    def scripted(self) -> float:
+        with open(
+            os.path.join(HERE, "tapes", self.CLIP + ".tape"), encoding="utf-8"
+        ) as fh:
+            return takecheck.scripted_length(fh.read())
+
+    def check_with(self, ratio: float, retime_ok: bool, after: float = 1.0, **retime_kw):
+        """check() on a clip recorded at `ratio` of its script; `after` is what the stretched
+        clip then measures, as a share of the script."""
+        scripted = self.scripted()
         with mock.patch.object(
-            takecheck, "recorded_length", return_value=scripted * ratio
+            takecheck,
+            "recorded_length",
+            side_effect=[scripted * ratio, scripted * after],
         ):
-            with mock.patch.object(takecheck, "retime") as retime:
-                return takecheck.check(clip, retime_ok=retime_ok), retime
+            with mock.patch.object(takecheck, "retime", **retime_kw) as retime:
+                return takecheck.check(self.CLIP, retime_ok=retime_ok), retime
 
     def test_a_take_in_the_retime_band_is_retimed_only_when_asked(self):
         kept, retime = self.check_with(0.80, retime_ok=True)
@@ -155,6 +166,78 @@ class TheRetime(unittest.TestCase):
         kept, retime = self.check_with(0.80, retime_ok=False)
         self.assertFalse(kept)
         retime.assert_not_called()
+
+    def test_the_stretch_is_by_the_script_over_the_recording_not_the_other_way(self):
+        _, retime = self.check_with(0.80, retime_ok=True)
+        scripted = self.scripted()
+        retime.assert_called_once_with(self.CLIP, scripted, scripted * 0.80)
+
+    def test_a_stretch_that_comes_out_short_is_not_kept(self):
+        kept, _ = self.check_with(0.80, retime_ok=True, after=0.64)
+        self.assertFalse(kept)
+
+    def test_a_stretch_that_fails_is_not_kept_and_says_so(self):
+        err = subprocess.CalledProcessError(1, "ffmpeg")
+        with mock.patch("builtins.print") as printed:
+            kept, _ = self.check_with(0.80, retime_ok=True, side_effect=err)
+        self.assertFalse(kept)
+        self.assertIn("retime failed", str(printed.call_args_list))
+
+    def test_a_clip_ffprobe_cannot_read_is_no_recording(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            with open(os.path.join(tmp, self.CLIP + ".mp4"), "wb") as fh:
+                fh.write(b"not a video")
+            with mock.patch.object(takecheck, "OUT", tmp), mock.patch.object(
+                page, "OUT", tmp
+            ), mock.patch("builtins.print") as printed:
+                kept = takecheck.check(self.CLIP, retime_ok=True)
+        self.assertFalse(kept)
+        self.assertIn("no recording", str(printed.call_args_list))
+
+    def test_a_failed_encode_leaves_the_take_where_it_was(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            out = os.path.join(tmp, "out")
+            stubs = os.path.join(tmp, "stubs")
+            os.makedirs(out)
+            os.makedirs(stubs)
+            # An ffmpeg that writes part of its output, then fails.
+            stub = os.path.join(stubs, "ffmpeg")
+            with open(stub, "w", encoding="utf-8") as fh:
+                fh.write('#!/bin/sh\nfor last; do :; done\necho partial > "$last"\nexit 1\n')
+            os.chmod(stub, 0o755)
+            clip = os.path.join(out, "x.mp4")
+            with open(clip, "wb") as fh:
+                fh.write(b"original")
+            env = {**os.environ, "PATH": stubs + os.pathsep + os.environ["PATH"]}
+            with mock.patch.dict(os.environ, env), mock.patch.object(
+                takecheck, "OUT", out
+            ):
+                with self.assertRaises(subprocess.CalledProcessError):
+                    takecheck.retime("x", scripted=2.5, recorded=2.0)
+            self.assertEqual(os.listdir(out), ["x.mp4"])
+            with open(clip, "rb") as fh:
+                self.assertEqual(fh.read(), b"original")
+
+    @unittest.skipUnless(
+        shutil.which("ffmpeg") and shutil.which("ffprobe"), "needs ffmpeg"
+    )
+    def test_check_stretches_a_real_clip_and_measures_the_result(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            subprocess.run(
+                [
+                    "ffmpeg", "-v", "error", "-f", "lavfi", "-i",
+                    "testsrc=size=320x180:rate=25", "-t", "2", "-pix_fmt", "yuv420p",
+                    os.path.join(tmp, self.CLIP + ".mp4"),
+                ],
+                check=True,
+            )  # fmt: skip
+            with mock.patch.object(takecheck, "OUT", tmp), mock.patch.object(
+                page, "OUT", tmp
+            ), mock.patch.object(takecheck, "scripted_length", return_value=2.5):
+                kept = takecheck.check(self.CLIP, retime_ok=True)
+                length = page.recorded_length(self.CLIP)
+        self.assertTrue(kept)
+        self.assertAlmostEqual(length, 2.5, delta=0.15)
 
     def test_a_take_below_the_floor_is_redone_not_retimed(self):
         kept, retime = self.check_with(0.50, retime_ok=True)
@@ -166,9 +249,28 @@ class TheRetime(unittest.TestCase):
         self.assertTrue(kept)
         retime.assert_not_called()
 
-    def test_film_sh_asks_takecheck_to_retime(self):
-        with open(FILM_SH, encoding="utf-8") as fh:
-            self.assertRegex(fh.read(), r'takecheck\.py"? --retime "\$clip"')
+
+
+class TheMain(unittest.TestCase):
+    def test_no_clip_or_an_unknown_flag_is_a_usage_error(self):
+        with mock.patch("sys.stderr"):
+            self.assertEqual(takecheck.main([]), 2)
+            self.assertEqual(takecheck.main(["--retime"]), 2)
+            self.assertEqual(takecheck.main(["--bogus", "x"]), 2)
+
+    def test_the_retime_flag_reaches_every_clip_and_its_absence_does_not(self):
+        with mock.patch.object(takecheck, "check", return_value=True) as check:
+            takecheck.main(["--retime", "a", "b"])
+            takecheck.main(["a"])
+        self.assertEqual(
+            check.call_args_list,
+            [mock.call("a", True), mock.call("b", True), mock.call("a", False)],
+        )
+
+    def test_one_failing_clip_fails_the_run_and_the_rest_are_still_checked(self):
+        with mock.patch.object(takecheck, "check", side_effect=[False, True]) as check:
+            self.assertEqual(takecheck.main(["a", "b"]), 1)
+        self.assertEqual(check.call_count, 2)
 
 
 class TheSweep(unittest.TestCase):
@@ -310,7 +412,13 @@ class Workspace:
             fh.write("#!/usr/bin/env bash\n" + record_body)
         os.chmod(record, 0o755)
         with open(os.path.join(tmp, "takecheck.py"), "w", encoding="utf-8") as fh:
-            fh.write(f"import sys\nsys.exit({takecheck_exit})\n")
+            fh.write(
+                "import os, sys\n"
+                "log = os.environ.get('ARGV_LOG')\n"
+                "if log:\n"
+                "    open(log, 'a').write(' '.join(sys.argv[1:]) + '\\n')\n"
+                f"sys.exit({takecheck_exit})\n"
+            )
 
     def env(self, **extra):
         return {
@@ -409,6 +517,18 @@ class TheFilmLoop(unittest.TestCase):
             self.assertIn("never calmed", err)
             self.assertFalse(os.path.exists(os.path.join(tmp, "ran")))
 
+    def test_only_the_last_attempt_may_stretch_a_short_take(self):
+        # A calmer retry gives a true-speed take; a stretch is the last resort.
+        with tempfile.TemporaryDirectory() as tmp:
+            log = os.path.join(tmp, "argv.log")
+            ws = Workspace(os.path.join(tmp, "ws"), "touch .work/out/fake.mp4\n")
+            code, _, err = ws.run(ARGV_LOG=log, FILM_TRIES="3")
+            self.assertEqual(code, 1, err)
+            with open(log, encoding="utf-8") as fh:
+                self.assertEqual(
+                    fh.read().splitlines(), ["fake", "fake", "--retime fake"]
+                )
+
     def test_a_take_is_kept_only_if_takecheck_passes(self):
         record = "touch .work/out/fake.mp4\n"
         for verdict, want_code, want_text in ((0, 0, "kept"), (1, 1, "FAILED")):
@@ -477,35 +597,37 @@ class ThePowerCheck(unittest.TestCase):
     tape: it gets past the power check or says it did not, and nothing is ever filmed.
     """
 
-    def run_film(self, battery: bool, low_power: bool = False, **env):
+    def run_film(self, battery: bool, low_power: bool = False, pmset_lines=None, **env):
         with tempfile.TemporaryDirectory() as tmp:
             ws = Workspace(
                 os.path.join(tmp, "ws"), "exit 0\n"
             )  # never reached: no such clip
             source = "Battery Power" if battery else "AC Power"
-            mode = 1 if low_power else 0
+            lines = pmset_lines or [" sleep 0", " powermode            %d" % low_power]
             stubs = os.path.join(tmp, "stubs")
             os.makedirs(stubs)
             stub = os.path.join(stubs, "pmset")
+            # Only the two calls film.sh may make: any other fails, as an unknown pmset would.
             with open(stub, "w", encoding="utf-8") as fh:
                 fh.write(
                     "#!/bin/sh\n"
-                    'if [ "$*" = "-g batt" ]; then\n'
-                    f"  echo \"Now drawing from '{source}'\"\n"
-                    "else\n"
-                    f'  echo " sleep 0"; echo " powermode            {mode}"\n'
-                    "fi\n"
+                    'case "$*" in\n'
+                    f"  \"-g batt\") echo \"Now drawing from '{source}'\" ;;\n"
+                    f'  "-g") printf "%s\\n" {" ".join(repr(x) for x in lines)} ;;\n'
+                    "  *) echo \"pmset: unexpected call: $*\" >&2; exit 64 ;;\n"
+                    "esac\n"
                 )
             os.chmod(stub, 0o755)
+            host = {
+                k: v
+                for k, v in os.environ.items()
+                if k not in ("FILM_ALLOW_BATTERY", "FILM_ALLOW_LOWPOWER")
+            }
             return subprocess.run(
                 ["bash", os.path.join(ws.dir, "film.sh"), "no-such-clip"],
                 capture_output=True,
                 text=True,
-                env={
-                    **os.environ,
-                    "PATH": stubs + os.pathsep + os.environ["PATH"],
-                    **env,
-                },
+                env={**host, "PATH": stubs + os.pathsep + host["PATH"], **env},
             )
 
     def test_on_battery_it_refuses_before_looking_for_the_clip(self):
@@ -519,6 +641,47 @@ class ThePowerCheck(unittest.TestCase):
         got = self.run_film(battery=False, low_power=True)
         self.assertEqual(got.returncode, 1)
         self.assertIn("Low Power Mode", got.stderr)
+        self.assertNotIn("no tape", got.stderr)  # it stopped, it did not carry on
+
+    def test_only_the_value_one_allows_low_power_mode(self):
+        for value in ("0", "no", "false"):
+            with self.subTest(value=value):
+                got = self.run_film(
+                    battery=False, low_power=True, FILM_ALLOW_LOWPOWER=value
+                )
+                self.assertEqual(got.returncode, 1)
+                self.assertIn("Low Power Mode", got.stderr)
+
+    def test_the_profile_in_force_is_the_one_asked_about(self):
+        # pmset -g is the profile in force; the stub fails any other call, so a check that
+        # asked for another (pmset -g custom lists both profiles) would let a take through.
+        got = self.run_film(battery=False, low_power=True)
+        self.assertNotIn("unexpected call", got.stderr)
+        self.assertIn("Low Power Mode", got.stderr)
+
+    def test_a_listing_that_names_powermode_twice_is_still_refused(self):
+        got = self.run_film(
+            battery=False,
+            pmset_lines=[" lowpowermode         1", " powermode            1"],
+        )
+        self.assertEqual(got.returncode, 1)
+        self.assertIn("Low Power Mode", got.stderr)
+
+    def test_other_power_modes_are_not_low_power_mode(self):
+        for lines in ([" powermode            2"], [" highpowermode        1"]):
+            with self.subTest(lines=lines):
+                got = self.run_film(battery=False, pmset_lines=lines)
+                self.assertNotIn("Low Power Mode", got.stderr)
+                self.assertIn("no tape tapes/no-such-clip.tape", got.stderr)
+
+    def test_the_overrides_the_owner_exports_for_filming_do_not_change_the_tests(self):
+        with mock.patch.dict(
+            os.environ, {"FILM_ALLOW_LOWPOWER": "1", "FILM_ALLOW_BATTERY": "1"}
+        ):
+            low = self.run_film(battery=False, low_power=True)
+            batt = self.run_film(battery=True)
+        self.assertIn("Low Power Mode", low.stderr)
+        self.assertIn("not on AC power", batt.stderr)
 
     def test_the_owner_can_allow_low_power_mode(self):
         got = self.run_film(battery=False, low_power=True, FILM_ALLOW_LOWPOWER="1")
