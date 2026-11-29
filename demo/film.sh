@@ -5,8 +5,9 @@
 #
 # A take filmed under load drops frames and plays fast, so before every attempt this waits
 # for a calm machine, deletes the clip's old recording (a failed attempt must never pass on a
-# stale mp4), ends a VHS that hangs, and keeps the take only if takecheck.py says it ran at
-# full speed. record.sh does the recording, counts the staged fleet and ends it.
+# stale mp4), ends a VHS that hangs, and keeps the take only if takecheck.py passes it: as
+# filmed at 94% of its script or more, stretched back to its script's length from 60% (the
+# frames VHS dropped under load), redone below that. record.sh does the recording, counts the staged fleet and ends it.
 #
 # Refuses on battery power: a laptop under low power drops frames however calm it looks.
 # FILM_ALLOW_BATTERY=1 and FILM_ALLOW_LOWPOWER=1 film anyway; takecheck.py still rejects any
@@ -110,7 +111,7 @@ film_one() {
     status=0
     settle "$rec" || status=$?
     rec=""
-    if [ -f "$out" ] && python3 "$here/takecheck.py" "$clip"; then
+    if [ -f "$out" ] && python3 "$here/takecheck.py" --retime "$clip"; then
       echo "$clip: kept (attempt $attempt)"
       return 0
     fi

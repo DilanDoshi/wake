@@ -5,21 +5,26 @@
 
 Under load VHS drops frames and the take plays fast: the recording comes out shorter than
 its tape says it should. This compares a clip's recorded length (.work/out/<clip>.mp4) to
-its tape's scripted length, and a ratio under MIN_RATIO is a take to redo. Exit status 1 if
-any clip fails or has no recording.
+its tape's scripted length. At MIN_RATIO or more the take is as filmed. Under it, with
+--retime, a take down to RETIME_MIN is stretched back to its script's length (see retime) and
+anything shorter is to redo; without --retime anything under MIN_RATIO is to redo. Exit status
+1 if any clip fails or has no recording.
 """
 
 import os
 import re
+import subprocess
 import sys
 
-from page import recorded_length
+from page import OUT, recorded_length
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 
 # Calibrated against the v0.1.17 refresh, whose good takes read 97% to 101% of their script
 # and whose frame-dropping ones 67% to 87%.
 MIN_RATIO = 0.94
+# Below this a take dropped too much to stretch: at 60% it would play at 15 frames a second.
+RETIME_MIN = 0.60
 # The typing speed in force when a tape's visible part starts: the staging tapes end on it.
 DEFAULT_TYPING_SECONDS = 0.055
 # What one key press adds beyond its own Sleep: VHS pauses a moment after every command.
@@ -75,8 +80,50 @@ def passes(value: float) -> bool:
     return value >= MIN_RATIO
 
 
-def check(clip: str) -> bool:
-    """Print one clip's verdict line; whether it passes."""
+def verdict(value: float) -> str:
+    """ok (as filmed), retime (short, but evenly enough to stretch) or redo."""
+    if passes(value):
+        return "ok"
+    return "retime" if value >= RETIME_MIN else "redo"
+
+
+def retime(clip: str, scripted: float, recorded: float) -> None:
+    """Stretches a short take to its script's length. Under load VHS drops frames and plays
+    the survivors at a fixed rate, so the video is short by about the same factor all the way
+    through; stretched by it the clip runs at its real pace, at a lower frame rate. The take
+    as recorded stays beside it as <clip>.raw.mp4."""
+    src = os.path.join(OUT, clip + ".mp4")
+    raw = os.path.join(OUT, clip + ".raw.mp4")
+    os.replace(src, raw)
+    subprocess.run(
+        [
+            "ffmpeg",
+            "-v",
+            "error",
+            "-y",
+            "-i",
+            raw,
+            "-vf",
+            "setpts=PTS*%.6f" % (scripted / recorded),
+            "-r",
+            "25",
+            "-an",
+            "-c:v",
+            "libx264",
+            "-crf",
+            "14",
+            "-preset",
+            "veryfast",
+            "-pix_fmt",
+            "yuv420p",
+            src,
+        ],
+        check=True,
+    )
+
+
+def check(clip: str, retime_ok: bool = False) -> bool:
+    """Print one clip's verdict line; whether it is kept (retimed in place when allowed)."""
     with open(os.path.join(HERE, "tapes", clip + ".tape"), encoding="utf-8") as fh:
         scripted = scripted_length(fh.read())
     try:
@@ -85,19 +132,25 @@ def check(clip: str) -> bool:
         print("%-18s no recording (%s)" % (clip, err))
         return False
     value = ratio(recorded, scripted)
-    ok = passes(value)
+    band = verdict(value)
+    note = {"ok": "ok", "retime": "TOO SHORT: redo", "redo": "TOO SHORT: redo"}[band]
+    if band == "retime" and retime_ok:
+        retime(clip, scripted, recorded)
+        note = "retimed x%.2f to the script's %.1fs" % (scripted / recorded, scripted)
     print(
         "%-18s recorded %6.1fs  scripted %6.1fs  %5.1f%%  %s"
-        % (clip, recorded, scripted, value * 100, "ok" if ok else "TOO SHORT: redo")
+        % (clip, recorded, scripted, value * 100, note)
     )
-    return ok
+    return band == "ok" or (band == "retime" and retime_ok)
 
 
 def main(argv: list) -> int:
-    if not argv:
-        print("usage: takecheck.py <clip>...", file=sys.stderr)
+    flags = [a for a in argv if a.startswith("--")]
+    clips = [a for a in argv if not a.startswith("--")]
+    if not clips or [f for f in flags if f != "--retime"]:
+        print("usage: takecheck.py [--retime] <clip>...", file=sys.stderr)
         return 2
-    return 0 if all([check(clip) for clip in argv]) else 1
+    return 0 if all([check(c, "--retime" in flags) for c in clips]) else 1
 
 
 if __name__ == "__main__":

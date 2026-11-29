@@ -13,6 +13,7 @@ import sys
 import tempfile
 import time
 import unittest
+from unittest import mock
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -75,6 +76,99 @@ class TheVerdict(unittest.TestCase):
         self.assertFalse(takecheck.passes(takecheck.ratio(93, 100)))
         self.assertTrue(takecheck.passes(takecheck.ratio(94, 100)))
         self.assertTrue(takecheck.passes(takecheck.ratio(101, 100)))
+
+
+class TheRetime(unittest.TestCase):
+    """VHS under load drops frames and plays the survivors at a fixed rate, so a take comes out
+    short by about the same factor throughout: stretched by it, the clip runs at its real pace.
+    """
+
+    def test_the_verdict_has_three_bands(self):
+        self.assertEqual(takecheck.verdict(0.94), "ok")
+        self.assertEqual(takecheck.verdict(1.02), "ok")
+        self.assertEqual(takecheck.verdict(0.939), "retime")
+        self.assertEqual(takecheck.verdict(0.60), "retime")
+        self.assertEqual(takecheck.verdict(0.599), "redo")
+        self.assertEqual(takecheck.RETIME_MIN, 0.60)
+
+    @unittest.skipUnless(
+        shutil.which("ffmpeg") and shutil.which("ffprobe"), "needs ffmpeg"
+    )
+    def test_a_short_take_is_stretched_to_its_scripted_length_and_the_original_kept(
+        self,
+    ):
+        with tempfile.TemporaryDirectory() as tmp:
+            src = os.path.join(tmp, "x.mp4")
+            subprocess.run(
+                [
+                    "ffmpeg",
+                    "-v",
+                    "error",
+                    "-f",
+                    "lavfi",
+                    "-i",
+                    "testsrc=size=320x180:rate=25",
+                    "-t",
+                    "2",
+                    "-pix_fmt",
+                    "yuv420p",
+                    src,
+                ],
+                check=True,
+            )
+            with mock.patch.object(takecheck, "OUT", tmp):
+                takecheck.retime("x", scripted=2.5, recorded=2.0)
+            length = float(
+                subprocess.run(
+                    [
+                        "ffprobe",
+                        "-v",
+                        "error",
+                        "-show_entries",
+                        "format=duration",
+                        "-of",
+                        "csv=p=0",
+                        src,
+                    ],
+                    capture_output=True,
+                    text=True,
+                    check=True,
+                ).stdout
+            )
+            self.assertAlmostEqual(length, 2.5, delta=0.15)
+            self.assertTrue(os.path.exists(os.path.join(tmp, "x.raw.mp4")))
+
+    def check_with(self, ratio: float, retime_ok: bool):
+        clip = "03-broadcast"
+        with open(os.path.join(HERE, "tapes", clip + ".tape"), encoding="utf-8") as fh:
+            scripted = takecheck.scripted_length(fh.read())
+        with mock.patch.object(
+            takecheck, "recorded_length", return_value=scripted * ratio
+        ):
+            with mock.patch.object(takecheck, "retime") as retime:
+                return takecheck.check(clip, retime_ok=retime_ok), retime
+
+    def test_a_take_in_the_retime_band_is_retimed_only_when_asked(self):
+        kept, retime = self.check_with(0.80, retime_ok=True)
+        self.assertTrue(kept)
+        retime.assert_called_once()
+        kept, retime = self.check_with(0.80, retime_ok=False)
+        self.assertFalse(kept)
+        retime.assert_not_called()
+
+    def test_a_take_below_the_floor_is_redone_not_retimed(self):
+        kept, retime = self.check_with(0.50, retime_ok=True)
+        self.assertFalse(kept)
+        retime.assert_not_called()
+
+    def test_a_full_speed_take_is_left_alone(self):
+        kept, retime = self.check_with(0.98, retime_ok=True)
+        self.assertTrue(kept)
+        retime.assert_not_called()
+
+    def test_film_sh_asks_takecheck_to_retime(self):
+        with open(FILM_SH, encoding="utf-8") as fh:
+            self.assertRegex(fh.read(), r'takecheck\.py"? --retime "\$clip"')
 
 
 class TheSweep(unittest.TestCase):
@@ -379,16 +473,20 @@ class TheFleetSize(unittest.TestCase):
 
 
 class ThePowerCheck(unittest.TestCase):
-    """film.sh against a stub pmset, asked for a clip that has no tape: it gets past the power
-    check or says it did not, and nothing is ever filmed."""
+    """film.sh, copied beside a fake recorder and given a stub pmset, asked for a clip that has no
+    tape: it gets past the power check or says it did not, and nothing is ever filmed.
+    """
 
     def run_film(self, battery: bool, low_power: bool = False, **env):
-        import tempfile
-
         with tempfile.TemporaryDirectory() as tmp:
+            ws = Workspace(
+                os.path.join(tmp, "ws"), "exit 0\n"
+            )  # never reached: no such clip
             source = "Battery Power" if battery else "AC Power"
             mode = 1 if low_power else 0
-            stub = os.path.join(tmp, "pmset")
+            stubs = os.path.join(tmp, "stubs")
+            os.makedirs(stubs)
+            stub = os.path.join(stubs, "pmset")
             with open(stub, "w", encoding="utf-8") as fh:
                 fh.write(
                     "#!/bin/sh\n"
@@ -399,12 +497,15 @@ class ThePowerCheck(unittest.TestCase):
                     "fi\n"
                 )
             os.chmod(stub, 0o755)
-            path = tmp + os.pathsep + os.environ["PATH"]
             return subprocess.run(
-                ["bash", FILM_SH, "no-such-clip"],
+                ["bash", os.path.join(ws.dir, "film.sh"), "no-such-clip"],
                 capture_output=True,
                 text=True,
-                env={**os.environ, "PATH": path, **env},
+                env={
+                    **os.environ,
+                    "PATH": stubs + os.pathsep + os.environ["PATH"],
+                    **env,
+                },
             )
 
     def test_on_battery_it_refuses_before_looking_for_the_clip(self):
