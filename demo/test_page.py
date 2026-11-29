@@ -52,6 +52,12 @@ FRONT_PAGE = [
 # come back: what it claimed, and what the code does (the adversarial review of
 # the v0.1.17 refresh, checked against #249-#257).
 RETIRED = [
+    # A conversation is Wake's drawing of a headless session, so it looks and works like
+    # Claude Code; it is not Claude Code itself (the owner's pick, 2026-11-28).
+    "Open it, and you're in Claude Code",
+    "Open it, and you&#x27;re in Claude Code",
+    "as the real Claude Code conversation",
+    "opens as a full Claude&nbsp;Code conversation",
     # ↵ opens as a click does; ⌃B and ⌃D are placements of their own.
     "exactly as a click on its row does",
     # An agent with no /color draws its drag tag in Wake's accent.

@@ -66,16 +66,16 @@ SHOTS = [
         "●",
         "you",
         "group chat › @omar",
-        "Mention one agent, and the chat shows only that agent. Open it, and you're in Claude Code.",
+        "Mention one agent, and the chat shows only that agent. Open it, and it looks and works like Claude Code.",
         (
             "Start a message with <code>@omar</code> and the group chat shows only omar's "
             "conversation: what omar has said, every broadcast, what you have said to omar, and "
             "anything sent to or from omar. Use a team name instead and the chat shows that "
             "team's live members. Delete the name, or send the message, and the full chat "
             "returns. Select an agent in the sidebar with <code>⇧↓</code> and press "
-            "<code>↵</code> to open it as the real Claude Code conversation, with the same slash "
-            "commands, the same rendering, and a status bar showing the branch, model, effort and "
-            "remaining context."
+            "<code>↵</code> to open it as a full one-to-one conversation, drawn the way Claude Code "
+            "draws it, with the agent's own slash commands, the same rendering, and a status bar "
+            "showing the branch, model, effort and remaining context."
         ),
     ),
     Shot(

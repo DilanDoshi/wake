@@ -325,7 +325,7 @@ def hero() -> str:
       Team channels show one team's messages, a manager agent can act on the fleet for you, and the
       sidebar ranks agents by who needs you and marks the ones that are done. <code>⌃F</code> finds
       any agent from a few letters of its name, drag-to-place panes put agents where you want
-      them, and any agent opens as a full Claude&nbsp;Code conversation. Wake V1 is out.</p>
+      them, and any agent opens as a full conversation, drawn like Claude&nbsp;Code's. Wake V1 is out.</p>
     <div class="meta">
       <a class="pill" href="{LATEST}"><b>Download</b> — latest release&nbsp;→</a>
       <span class="pill req"><b>requires Claude&nbsp;Code</b> — installed and signed in</span>
