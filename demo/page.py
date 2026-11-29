@@ -17,6 +17,7 @@ baked in rather than fetched. Edit this file and pagecopy.py, cardcopy.py or key
 import html
 import json
 import os
+import re
 import subprocess
 import sys
 from typing import Callable
@@ -226,6 +227,12 @@ def friends_section() -> str:
     </section>"""
 
 
+def breakable(command: str) -> str:
+    """The command with a place to break after every path slash, so a long URL wraps inside
+    its column; <wbr> adds no character, so a copy reads as written."""
+    return re.sub(r"(?<=[^/])/(?=[^/])", "/<wbr>", command).replace("://", "://<wbr>")
+
+
 def note(title: str, prose: str) -> str:
     return f"""
       <div class="note">
@@ -387,7 +394,7 @@ def requirements_section() -> str:
     }{
         note(
             "Install",
-            f'<code>{INSTALL}</code> installs the <a href="{LATEST}">latest release</a> for macOS or '
+            f'<code>{breakable(INSTALL)}</code> installs the <a href="{LATEST}">latest release</a> for macOS or '
             "Linux and puts <code>wake</code> on your <code>PATH</code>; <code>wake upgrade</code> keeps "
             "it current. Run <code>wake</code> in a project: a daemon starts and the room opens "
             "with the manager alone — ask it for agents, or start one with <code>/new</code>.",

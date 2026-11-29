@@ -138,8 +138,10 @@ pre.install code{background:none;color:var(--ink);padding:0;font-size:inherit}
 
 footer{padding:64px 0 96px}
 footer p{max-width:66ch}
-footer a,.note a{color:var(--accent);text-decoration:none;border-bottom:1px solid var(--accent-soft)}
-footer a:hover,footer a:focus-visible,.note a:hover,.note a:focus-visible{border-bottom-color:var(--accent)}
+footer a,.note a,.sub a,.feat a{color:var(--accent);text-decoration:none;border-bottom:1px solid var(--accent-soft)}
+footer a:hover,footer a:focus-visible,.note a:hover,.note a:focus-visible,.sub a:hover,.sub a:focus-visible,
+.feat a:hover,.feat a:focus-visible{border-bottom-color:var(--accent)}
+.note code,.feat code{overflow-wrap:anywhere}
 :focus-visible{outline:2px solid var(--accent);outline-offset:3px}
 
 @media (max-width:640px){ body{font-size:17.5px} section{padding:56px 0} .wrap{padding:0 20px}
