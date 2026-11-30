@@ -1,0 +1,142 @@
+{
+  "_note": "One of the big fleet's agents (setup.sh's stage-fleet.tape), idle until 38-sidebar sends it a message; then it runs a workflow (a workflow row), so the sidebar draws a row under its name.",
+  "model": "claude-opus-5",
+  "opening": {
+    "tokens": 260,
+    "steps": [
+      {
+        "after": 0.4,
+        "text": "Ready, in `web/`."
+      }
+    ]
+  },
+  "turns": [
+    {
+      "match": "triage",
+      "tokens": 420,
+      "steps": [
+        {
+          "after": 0.8,
+          "text": "Fanning it out as a workflow: one agent per log, then one to rank the routes."
+        },
+        {
+          "after": 0.6,
+          "workflow": "triage-errors"
+        },
+        {
+          "after": 0.7,
+          "text": "`triage-errors` is running in the background. I will report the ranking when it lands."
+        }
+      ]
+    }
+  ],
+  "default": {
+    "tokens": 300,
+    "steps": [
+      {
+        "after": 0.9,
+        "text": "Noted."
+      }
+    ]
+  },
+  "workflows": {
+    "triage-errors": {
+      "description": "Group the client errors by route, then rank the routes",
+      "script": "export const meta = {\n  name: 'triage-errors',\n  description: 'Group the client errors by route, then rank the routes',\n  phases: [{ title: 'Group', detail: 'one agent per log' }, { title: 'Rank', detail: 'order the routes' }],\n}\nconst ROUTE = { type: 'object', properties: { route: { type: 'string' }, n: { type: 'number' } }, required: ['route', 'n'] }\nconst LOGS = ['errors-am.log', 'errors-pm.log', 'errors-edge.log']\nphase('Group')\nconst tops = await parallel(LOGS.map(f => () =>\n  agent(`Find the route with the most client errors in ./${f}. Return the route and its count.`, { label: `group ${f}`, phase: 'Group', model: 'haiku', schema: ROUTE })))\nphase('Rank')\nawait agent(`Rank these routes by error count: ${JSON.stringify(tops)}`, { label: 'rank', phase: 'Rank' })\n",
+      "phases": [
+        "Group",
+        "Rank"
+      ],
+      "agents": [
+        {
+          "label": "group errors-am.log",
+          "phase": 1,
+          "at": 0.3,
+          "takes": 3.8,
+          "tokens": 16480,
+          "prompt": "Find the route with the most client errors in ./errors-am.log. Return the route and its count.",
+          "tools": [
+            {
+              "name": "Bash",
+              "input": {
+                "command": "sort errors-am.log | uniq -c | sort -rn | head -1",
+                "description": "Top route in errors-am.log"
+              },
+              "result": "      41 /billing/invoices"
+            }
+          ],
+          "output": {
+            "route": "/billing/invoices",
+            "n": 41
+          }
+        },
+        {
+          "label": "group errors-pm.log",
+          "phase": 1,
+          "at": 0.5,
+          "takes": 4.6,
+          "tokens": 16520,
+          "prompt": "Find the route with the most client errors in ./errors-pm.log. Return the route and its count.",
+          "tools": [
+            {
+              "name": "Bash",
+              "input": {
+                "command": "sort errors-pm.log | uniq -c | sort -rn | head -1",
+                "description": "Top route in errors-pm.log"
+              },
+              "result": "      27 /usage/panel"
+            }
+          ],
+          "output": {
+            "route": "/usage/panel",
+            "n": 27
+          }
+        },
+        {
+          "label": "group errors-edge.log",
+          "phase": 1,
+          "at": 0.7,
+          "takes": 4.1,
+          "tokens": 16390,
+          "prompt": "Find the route with the most client errors in ./errors-edge.log. Return the route and its count.",
+          "tools": [
+            {
+              "name": "Bash",
+              "input": {
+                "command": "sort errors-edge.log | uniq -c | sort -rn | head -1",
+                "description": "Top route in errors-edge.log"
+              },
+              "result": "      19 /billing/invoices"
+            }
+          ],
+          "output": {
+            "route": "/billing/invoices",
+            "n": 19
+          }
+        },
+        {
+          "label": "rank",
+          "phase": 2,
+          "at": 5.6,
+          "takes": 2.8,
+          "tokens": 15310,
+          "prompt": "Rank these routes by error count: /billing/invoices 41, /usage/panel 27, /billing/invoices 19.",
+          "output": {
+            "top": "/billing/invoices",
+            "total": 87
+          }
+        }
+      ],
+      "settle": 0.8,
+      "then": {
+        "tokens": 60,
+        "steps": [
+          {
+            "after": 1.0,
+            "text": "`/billing/invoices` leads with 60 of the 87 errors; `/usage/panel` follows with 27."
+          }
+        ]
+      }
+    }
+  }
+}

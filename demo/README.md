@@ -8,6 +8,11 @@ say.
     ./setup.sh          # build the workspace: Harbor, the PATH shim, a scratch HOME
     ./record.sh tapes/03-broadcast.tape   # record one beat
     WANT_AGENTS=22 ./record.sh tapes/33-jump.tape   # a beat on the big fleet
+    ./film.sh 03-broadcast 24-teams   # film clips one at a time; a take under 94% of its script is filmed again
+    # and the last attempt stretches one of 60% or more back to its script (raw take kept as <clip>.raw.mp4)
+    # film.sh refuses on battery and in macOS Low Power Mode (FILM_ALLOW_BATTERY=1 / FILM_ALLOW_LOWPOWER=1 film anyway);
+    # CALM_BELOW (load to wait for, 5), FILM_TRIES (3),
+    # FILM_LIMIT (seconds before a hung take is ended, 900) and FILM_POLL (seconds between looks, 5) tune it
     ./build.sh          # caption, stitch, master out
     python3 -m unittest discover -s .     # the relay's and the page's tests
 
@@ -67,12 +72,25 @@ manager that only *drew* those calls would be a lie on camera.
     captions.py         title cards and caption bands, in Wake's own palette
     setup.sh            builds .work/ (and generates .work/stage.tape)
     build.sh            trims, captions, stitches, masters
-    page.py             the landing site (index, features, releases, and the robots.txt,
+    page.py             the landing site (index, features, keys, releases, and the robots.txt,
                         sitemap.xml and icons a crawler and a browser read): `page.py <wake-landing>`;
-                        `--pages-only` rewrites every page and icon but leaves media/ alone, and
+                        `--pages-only` rewrites every page and icon but leaves media/ alone (a full run removes the
+                        clips and posters no page links to), and
                         `--releases-only` just releases.html
-    pagecopy.py         its words — one entry per beat, the build notes, each page's title
+    pagecopy.py         its words — one entry per home section, each page's title
                         and description
+    sitestyle.py        the site's CSS and JS, kept apart from page.py's builders
+    keys.py             the keys the keys page lists, read from the Go source (internal/ui/legend.go):
+                        only which keys exist; the words are keycopy.py's
+    cardcopy.py         the features page's words: 32 cards in six groups, seven with a small clip
+    keycopy.py          the keys page's words: each shortcut's name and what it does
+    keyspage.py         the keys page: the static list, the finder's markup and its style
+    test_keys_js.py     the finder's logic (chords, sequences, row states), run under node
+    film.sh             films clips through record.sh: calm-load gate, hung-VHS watchdog, take check
+    takecheck.py        did a take play at full speed: its length over its tape's scripted length
+    sweep.py            what no frame may show (an old version, a home path), read with tesseract
+    test_film.py        their tests; VHS, ffmpeg and tesseract are not run
+    test_keys.py        its tests: a golden of the legend's glyphs and the two keys pinned beside them
     favicon.py          the site's icon, built by every run but `--releases-only` from the banner's ring
                         (internal/ui/banner.go) and Accent (theme.go): the SVG, two PNGs and the
                         apple-touch-icon
@@ -97,8 +115,10 @@ between stagings, so a gesture grabs an agent that is blocked or working, which 
 
 `setup.sh` also generates `stage-fleet.tape`: 21 agents and the manager in five teams, three of
 them blocked on an ask and six mid-tool for the length of a take (`scenarios/<name>.json`; the
-rest take a variant of `_pool.json`), which is what the agent finder, the sidebar's search bar,
-dragging an agent out of it and its team boxes are filmed against. A take on it is recorded with
+rest take a variant of `_pool.json`; three idle ones, `pay-refunds`, `infra-alerts` and `web-errors`,
+are scripted to start a shell, a subagent and a workflow when a message reaches them), which is what the
+agent finder, the sidebar's search bar, dragging an agent out of it, its team boxes and the sidebar's
+agent list (`38-sidebar`) are filmed against. A take on it is recorded with
 `WANT_AGENTS=22`, or `record.sh`'s count of 7 passes a half-staged fleet.
 
 A tape must end after a `Show`: VHS runs a tape that never calls it a second time, and the second
