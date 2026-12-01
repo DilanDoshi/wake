@@ -197,7 +197,7 @@ Manual and machine-bound; run strictly one clip at a time.
 
 ### Task 11: Verify and ship
 
-- [ ] **Step 1: Build into a scratch site checkout.** In `~/Documents/wake-landing`: `git fetch origin`, `git worktree add .worktrees/landing-revamp-site -b feat/landing-revamp-site origin/main`, then `python3 demo/page.py <that worktree>` (full run; needs `gh`). Expected: the four retired clips' files are reported removed; `index.html`, `features.html`, `releases.html`, `keys.html` written.
+- [ ] **Step 1: Build into a scratch site checkout.** In `<wake-landing checkout>`: `git fetch origin`, `git worktree add .worktrees/landing-revamp-site -b feat/landing-revamp-site origin/main`, then `python3 demo/page.py <that worktree>` (full run; needs `gh`). Expected: the four retired clips' files are reported removed; `index.html`, `features.html`, `releases.html`, `keys.html` written.
 - [ ] **Step 2: Check in a real browser** (serve the worktree without the mp4s for poster stills): nav on all four pages; the keys page at 1280 px and **375 px** (rows stack, finder usable); JavaScript disabled shows the full list (**Review Focus 5**); in the finder, `⌃F`, `esc`, `esc esc`, `⌃C ⌃C`, `⇧⇥`, `⌥↵` and `⌃Z` give the results the Task 4 tests state; `⌘R` still reloads; `og:image` is the `33-jump` poster. Take stills.
 - [ ] **Step 3: Two reviews** of the wake branch (code review, and an adversarial one that tries to make a copy claim false or a test pass when it should fail), fold in findings.
 - [ ] **Step 4: Open the wake PR** (base `feat/landing-ring-favicon`, retarget to `main` once #267 merges): body with the Python test result, no Go change, which reviews ran, screenshots and the clips on orphan branch `pr-assets/feat/landing-revamp`.
