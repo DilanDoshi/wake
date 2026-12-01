@@ -64,11 +64,9 @@ type aim struct {
 	members []core.Addressee
 }
 
-// aimAt resolves the one word /park and /quit take - `@who` or bare, as /resume
-// does - in core.Resolve's order: a live agent, a team with a live member, a
-// parked agent, then a team at rest; it reports why when there is nothing to aim
-// at. A lone `@` names nobody: read as the team "", it would be every agent
-// with no team.
+// aimAt resolves the one word /park and /quit take, `@who` or bare, in core.Resolve's
+// order (a live agent, a team with a live member, a parked agent), then a team at
+// rest. A lone `@` is usage: read as the team "", it would be every agent with no team.
 func (a App) aimAt(fields []string, usage string) (aim, bool) {
 	if len(fields) != 1 || fields[0] == agentPrefix {
 		notice.Report("%s", usage)

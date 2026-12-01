@@ -132,7 +132,8 @@ live. Older than the window. *Closes with:* `completionUp` declining when no men
   **A bare name** (2026-12-01, the `@` made optional): a word after `/park ` or `/quit ` is offered nothing
   (`TestABareNameAfterParkOrQuitOffersNoMenu`); `/resume`'s menu is keyed on parked sessions and teams only. A menu
   for them would mirror `aimAt`'s order (live agent, live team, parked, team at rest) beside `resumeArgMenu`, a
-  second resolver, so it waits for the owner's ask.
+  second resolver, so it waits for the owner's ask. Meanwhile `⇥` over such a word moves the keys, as it does over
+  any word with no menu.
 
 ---
 

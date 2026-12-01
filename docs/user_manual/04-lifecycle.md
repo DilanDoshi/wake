@@ -59,8 +59,9 @@ names who would end, with its cursor on **never mind**: `↓` then `↵` quits t
 does nothing. Members already parked stay parked. Each row leaves your roster once its ending lands.
 
 The `@` is optional on all three: `/park backend`, `/quit backend` and `/resume backend` do what the `@`
-spellings do. A word that is no live agent, team or parked session says so (`all` is none of them, so
-neither verb ever reaches the whole fleet), and a lone `@` shows the usage line.
+spellings do. A word that names no live agent, team or parked session says so, and a lone `@` shows the
+usage line. `all` is no agent or team, so `/park all` and `/quit all` say so too and touch nobody;
+`/resume all` is the one that wakes every parked session.
 
 In the room, `@backend /park` and `@backend /quit` do the same. A live agent that happens to share the
 team's name wins it, as it does for `@backend` messages. The manager is never part of a team's verbs:

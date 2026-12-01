@@ -6906,6 +6906,8 @@ The owner asked whether `/quit <team-name>` was possible. `/quit @team` was; the
 - **A bare `all` names nobody**, since `/resume all` makes it the word somebody will try. `/quit all`, `/park all`
   and every case of `@all` say `no live agent answers to that handle`, list the live ones, write no frame and open no
   confirm, so no spelling of either verb reaches the whole fleet (`⌃Q⌃Q` and `wake stop` stay the fleet-wide forms).
+  `aimAt` has no case for `all`: it leans on the daemon's fence, `all` being a reserved name no agent or team can take
+  (`reservedNames`, `daemon/names.go`, `team.go`), so a report naming one would be resolved like any other.
 - **A lone `@` is usage.** `aimAt` read its empty handle as the team called "", which is every live agent with no team;
   `/quit @` fell through to one stop frame with an empty session id and `/park @` to a park frame with one (the daemon
   refuses both). Found while reading `aimAt` for this change; it is the one input a spelling could change, so it went
@@ -6914,6 +6916,8 @@ The owner asked whether `/quit <team-name>` was possible. `/quit @team` was; the
   A menu mirroring `aimAt` for it would be a second resolver beside `resumeArgMenu`, so it is in `deferred.md`.
 - Held by `internal/ui/teamverbsbare_test.go` (every way a target resolves, both verbs, both spellings compared;
   `all`; a lone or doubled target; the bare team confirm; no menu) and the pty journey in
-  `cmd/wake/teamverbsscreen_unix_test.go`, where the second quit is the bare spelling. Each was checked by a mutation
-  that turns it red: `aimAt` requiring the `@` again, no empty-handle guard, extra words allowed, a bare `all` meaning
-  the fleet, a team name not lower-cased, the confirm opening on its quit row, `/quit` taking `/resume`'s menu.
+  `cmd/wake/teamverbsscreen_unix_test.go`, where the quits are bare as well as `@`. The table runs from the room and
+  from a conversation. Each test was checked by a mutation that turns it red: `aimAt` requiring the `@` again, no
+  empty-handle guard, extra words allowed, a bare `all` meaning the fleet, a team name not lower-cased, a bare parked
+  agent beating a live team, a bare word aiming at the conversation's own agent, the confirm opening on its quit
+  row, and `/park` or `/quit` each taking `/resume`'s menu.
