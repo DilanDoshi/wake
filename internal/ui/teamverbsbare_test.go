@@ -36,7 +36,9 @@ type aimed struct {
 
 func typedInto(t *testing.T, a App, draft string) aimed {
 	t.Helper()
-	next, cmd, handled := a.withDraft(draft).slash(draft)
+	a = a.withDraft(draft)
+	notice.Reset() // what it says is only what the command said, never what building the room did
+	next, cmd, handled := a.slash(draft)
 	if !handled {
 		t.Fatalf("the router did not take %q", draft)
 	}
@@ -88,6 +90,13 @@ func aimCases() []aimCase {
 		return backendRoom(t).withRoster(rpc.SessionStatus{ID: "s2", Name: "thea", Team: "backend", State: rpc.StateBlocked})
 	}
 	nobody := map[string]aimWant{parkVerb: {said: noSuchAgent}, quitVerb: {said: noSuchAgent}}
+	theManager := map[string]aimWant{quitVerb: {said: quitIsTheManager}}
+	drawnManager := func(t *testing.T) App { a, _ := namedManagerRoom(t); return a }
+	inSydneysConversation := func(t *testing.T) App {
+		fresh(t)
+		return dmApp(newRecorder(t), Stream{}, "s1", "sydney").withSize(200, 40).
+			applyFrame(rpc.Frame{Kind: rpc.FrameStatusPush, Status: backendReport()})
+	}
 	return []aimCase{
 		{"a live agent", room(), "sydney", map[string]aimWant{
 			parkVerb: {frames: []string{frameFor(parkVerb, "s1")}},
@@ -117,10 +126,32 @@ func aimCases() []aimCase {
 			parkVerb: {said: "blocked"},
 			quitVerb: {frames: []string{frameFor(quitVerb, "s2")}},
 		}},
-		{"the manager", room(), core.ManagerName, map[string]aimWant{quitVerb: {said: quitIsTheManager}}},
+		{"a live team over a parked agent of its name", room(rpc.SessionStatus{ID: "s6", Name: "backend", State: rpc.StateParked}), "backend", map[string]aimWant{
+			parkVerb: {frames: []string{frameFor(parkVerb, "s1"), frameFor(parkVerb, "s2")}},
+			quitVerb: {picker: true},
+		}},
+		{"the manager", room(), core.ManagerName, theManager},
+		{"the manager under the name claude knows it by", drawnManager, harborManager, theManager},
+		{"the manager typed as the drawn row", drawnManager, core.ManagerName, theManager},
 		{"an agent that has ended", room(rpc.SessionStatus{ID: "s6", Name: "otto", State: rpc.StateEnded}), "otto", nobody},
 		{"nobody", room(), "nobody", nobody},
 		{"all", room(), core.BroadcastName, nobody},
+
+		// The keys are in a conversation, not the room: the word still names who it names,
+		// never the pane's own agent by default.
+		{"from a conversation, another agent", inSydneysConversation, "thea", map[string]aimWant{
+			parkVerb: {frames: []string{frameFor(parkVerb, "s2")}},
+			quitVerb: {frames: []string{frameFor(quitVerb, "s2")}},
+		}},
+		{"from a conversation, its own agent", inSydneysConversation, "sydney", map[string]aimWant{
+			parkVerb: {frames: []string{frameFor(parkVerb, "s1")}},
+			quitVerb: {frames: []string{frameFor(quitVerb, "s1")}},
+		}},
+		{"from a conversation, its team", inSydneysConversation, "backend", map[string]aimWant{
+			parkVerb: {frames: []string{frameFor(parkVerb, "s1"), frameFor(parkVerb, "s2")}},
+			quitVerb: {picker: true},
+		}},
+		{"from a conversation, all", inSydneysConversation, core.BroadcastName, nobody},
 	}
 }
 
@@ -263,8 +294,14 @@ func TestABareTeamQuitAsksBeforeItStopsAnyone(t *testing.T) {
 // a menu that mirrors aimAt's resolution for the bare one is deferred
 // (deferred.md, 2026-11-09's "menus offer what the team verbs refuse").
 func TestABareNameAfterParkOrQuitOffersNoMenu(t *testing.T) {
-	a := backendRoom(t, rpc.SessionStatus{ID: "s6", Name: "otto", Team: "ops", State: rpc.StateParked})
 	for _, draft := range []string{quitVerb + " ot", parkVerb + " ot", quitVerb + " back", parkVerb + " syd"} {
+		// A room of its own per draft: typing into a reused one would pile the drafts up. Parked
+		// sessions answer to each partial, so a menu that offered a bare name would show them.
+		a := backendRoom(t,
+			rpc.SessionStatus{ID: "s6", Name: "otto", Team: "ops", State: rpc.StateParked},
+			rpc.SessionStatus{ID: "s7", Name: "sydra", State: rpc.StateParked},
+			rpc.SessionStatus{ID: "s8", Name: "bram", Team: "backend", State: rpc.StateParked},
+		)
 		if offers := a.withDraft(draft).completion.offers; len(offers) != 0 {
 			t.Errorf("%q offered %v, want no menu for a bare name", draft, offers)
 		}

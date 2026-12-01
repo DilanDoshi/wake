@@ -90,7 +90,17 @@ func TestATeamIsParkedResumedAndQuitOnTheRealScreen(t *testing.T) {
 		"w1": isRunning, "w2": isRunning,
 	}, "after ↵ on never mind")
 
-	s.send("/quit backend\r") // the @ is optional: both spellings reach the same confirm
+	// The @ is optional: the bare spelling reaches the same confirm, on the same row.
+	s.send("/quit backend\r")
+	s.await("never mind")
+	s.send("\r")
+	s.awaitGone("never mind")
+	s.settle()
+	awaitTeamStates(t, s, map[string]func(rpc.SessionStatus) bool{
+		"w1": isRunning, "w2": isRunning,
+	}, "after ↵ on never mind, typed without the @")
+
+	s.send("/quit backend\r")
 	s.await("never mind")
 	s.send("\x1b[B") // ↓ onto the quit row
 	s.settle()

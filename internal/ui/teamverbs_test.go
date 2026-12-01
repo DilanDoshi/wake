@@ -22,6 +22,12 @@ import (
 // never reaches, so no team verb may either.
 func backendRoom(t *testing.T, sessions ...rpc.SessionStatus) App {
 	t.Helper()
+	return newRoomApp(t).withSize(200, 40).applyFrame(rpc.Frame{Kind: rpc.FrameStatusPush, Status: backendReport(sessions...)})
+}
+
+// backendReport is backendRoom's fleet as the daemon reports it, for a surface
+// other than the room.
+func backendReport(sessions ...rpc.SessionStatus) *rpc.Status {
 	base := []rpc.SessionStatus{
 		{ID: "s1", Name: "sydney", Team: "backend", State: rpc.StateIdle},
 		{ID: "s2", Name: "thea", Team: "backend", State: rpc.StateWorking},
@@ -30,9 +36,7 @@ func backendRoom(t *testing.T, sessions ...rpc.SessionStatus) App {
 		{ID: "s5", Name: core.ManagerName, Team: "backend", State: rpc.StateIdle},
 	}
 	// Teams is the daemon's order, which the @ menu offers teams from.
-	return newRoomApp(t).withSize(200, 40).applyFrame(rpc.Frame{Kind: rpc.FrameStatusPush, Status: &rpc.Status{
-		Running: true, Sessions: append(base, sessions...), Teams: []string{"backend", "frontend"},
-	}})
+	return &rpc.Status{Running: true, Sessions: append(base, sessions...), Teams: []string{"backend", "frontend"}}
 }
 
 // kindIDs is the session each frame of one kind names, in the order written.
