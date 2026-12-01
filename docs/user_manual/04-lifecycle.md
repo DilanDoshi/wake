@@ -58,6 +58,10 @@ in this daemon or it came back from a `⌃Q`.
 names who would end, with its cursor on **never mind**: `↓` then `↵` quits them, and `↵` alone or `esc`
 does nothing. Members already parked stay parked. Each row leaves your roster once its ending lands.
 
+The `@` is optional on all three: `/park backend`, `/quit backend` and `/resume backend` do what the `@`
+spellings do. A word that is no live agent, team or parked session says so (`all` is none of them, so
+neither verb ever reaches the whole fleet), and a lone `@` shows the usage line.
+
 In the room, `@backend /park` and `@backend /quit` do the same. A live agent that happens to share the
 team's name wins it, as it does for `@backend` messages. The manager is never part of a team's verbs:
 `/manager` parks it and `/manager-stop` ends it.

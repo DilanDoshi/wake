@@ -129,6 +129,10 @@ live. Older than the window. *Closes with:* `completionUp` declining when no men
   sessions, `@agent-…`), so it offers no team after `/park @` or `/quit @`, though those forms work there.
   The room's `@` menu offers `@all` and parked agents after them; `/park @all` says no such agent, and
   `/park @parked` says it is parked already.
+  **A bare name** (2026-12-01, the `@` made optional): a word after `/park ` or `/quit ` is offered nothing
+  (`TestABareNameAfterParkOrQuitOffersNoMenu`); `/resume`'s menu is keyed on parked sessions and teams only. A menu
+  for them would mirror `aimAt`'s order (live agent, live team, parked, team at rest) beside `resumeArgMenu`, a
+  second resolver, so it waits for the owner's ask.
 
 ---
 

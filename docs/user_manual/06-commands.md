@@ -138,8 +138,8 @@ command that ships without a line here fails the build; `/wake-help` draws the s
 /task [@who] <what it is on>        set the label beside its name
 /color [@who] <colour>|none         an identity hue — seven named colours, or none to clear
 /team [@who] <name>|none            group a session under a named team, or none to clear
-/park [@who|@team]                  park one session, as ⌃C does, or every live one of a team
-/quit [@who|@team]                  end one session and what it started and drop its row (transcript stays for /resume), or a team's after a confirm
+/park [[@]who|[@]team]              park one session, as ⌃C does, or every live one of a team
+/quit [[@]who|[@]team]              end one session and what it started and drop its row (transcript stays for /resume), or a team's after a confirm
 /adopt                              adopt a claude session this machine already has, from the room
 /manager                            the switch: start one, wake a parked one, or park a running one
 /manager-stop                       end the manager for good (a fresh /manager starts a new one)
@@ -193,7 +193,7 @@ and a window opened later starts with it. In Kitty, Ghostty and cmux the friend 
 in other terminals, and under tmux or an editor's terminal, it is a small block drawing in the same cells.
 `WAKE_FRIEND_ART=blocks` asks for the block drawing anywhere.
 
-`/park`, `/quit` and `/resume` take a **team** as well as one agent - see
+`/park`, `/quit` and `/resume` take a **team** as well as one agent, with or without the `@` - see
 [Parking or quitting a team](04-lifecycle.md#parking-or-quitting-a-team). In the room, `@backend /park`
 and `@backend /quit` mean the same; every other `@team /command` of Wake's is refused, since it is
 per-agent.

@@ -6893,3 +6893,27 @@ tool boundary the way Esc does, so by the time anything is killed the agent had 
 - Held by `internal/daemon/quit_unix_test.go`, `shutdownstop_test.go`, `crashpark_unix_test.go` and
   `world_unix_test.go`, each checked by a mutation that turns it red (no re-note, no grace goroutine, a grace armed
   behind the interrupt, no interrupt, no once-guard, no fence, no note before the stop).
+
+## 2026-12-01 — `/park` and `/quit` take their target without the `@` (the owner, via wake-orch)
+
+The owner asked whether `/quit <team-name>` was possible. `/quit @team` was; the bare word was refused, because
+`aimAt` - the one resolver `/park` and `/quit` share - required the `@`, while `/resume` has always taken either.
+
+- **Ruling: the `@` is optional on both verbs.** `/quit backend` is `/quit @backend` and `/park sydney` is
+  `/park @sydney`: the same `aimAt`, so the same order (a live agent, a team with a live member, a parked agent, a
+  team at rest), the same confirm (cursor on `never mind`), the same manager and parked refusals. It adds no reach:
+  `/quit @sydney` never asked before stopping one agent, and a team's confirm does not depend on how it was spelled.
+- **A bare `all` names nobody**, since `/resume all` makes it the word somebody will try. `/quit all`, `/park all`
+  and every case of `@all` say `no live agent answers to that handle`, list the live ones, write no frame and open no
+  confirm, so no spelling of either verb reaches the whole fleet (`⌃Q⌃Q` and `wake stop` stay the fleet-wide forms).
+- **A lone `@` is usage.** `aimAt` read its empty handle as the team called "", which is every live agent with no team;
+  `/quit @` fell through to one stop frame with an empty session id and `/park @` to a park frame with one (the daemon
+  refuses both). Found while reading `aimAt` for this change; it is the one input a spelling could change, so it went
+  in with it.
+- **No menu for a bare word.** The `@` form keeps its menu; a word after `/park ` or `/quit ` offers nothing, as before.
+  A menu mirroring `aimAt` for it would be a second resolver beside `resumeArgMenu`, so it is in `deferred.md`.
+- Held by `internal/ui/teamverbsbare_test.go` (every way a target resolves, both verbs, both spellings compared;
+  `all`; a lone or doubled target; the bare team confirm; no menu) and the pty journey in
+  `cmd/wake/teamverbsscreen_unix_test.go`, where the second quit is the bare spelling. Each was checked by a mutation
+  that turns it red: `aimAt` requiring the `@` again, no empty-handle guard, extra words allowed, a bare `all` meaning
+  the fleet, a team name not lower-cased, the confirm opening on its quit row, `/quit` taking `/resume`'s menu.

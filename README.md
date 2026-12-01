@@ -137,7 +137,7 @@ a team is refused). `/quit` interrupts the agent as `esc` does, stops it and end
 seconds, on a blocked agent too (its question is withdrawn, not answered no); the transcript stays for `/resume`,
 and `wake stop` interrupts first as well. `/park`, `/quit` and
 `/resume` take a team as well as one agent: `/park @backend` parks every live agent on the team (one waiting on a question is left, and named),
-`/quit @backend` ends them after a confirm, and `/resume backend` wakes the parked ones. `/wake-name <name>`
+`/quit @backend` ends them after a confirm, and `/resume backend` wakes the parked ones; the `@` is optional on all three. `/wake-name <name>`
 renames the fleet you are in, so `wake --fleet <name>` and `wake fleets` know it by the new name; the
 agents already running keep reaching it, and every open window says so. A bare `/wake-name` says what
 the fleet is called. The unnamed fleet keeps its name. Every window titles its terminal tab with the
