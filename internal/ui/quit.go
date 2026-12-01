@@ -56,10 +56,10 @@ const (
 	quitAsked = "quitting %s%s…"
 
 	// quitUsage is what /quit takes: nothing (the conversation you are in) or one
-	// @who, an agent or a team. No value, unlike /name and /color - the target is
-	// the whole of it.
-	quitUsage = quitVerb + " ends the conversation you are in, or " + quitVerb + " " + agentPrefix +
-		"<who> ends that agent, or every live agent of that team after a confirm"
+	// who, an agent or a team, with or without its @. No value, unlike /name and
+	// /color - the target is the whole of it.
+	quitUsage = quitVerb + " ends the conversation you are in, or " + quitVerb + " [" + agentPrefix +
+		"]<who> ends that agent, or every live agent of that team after a confirm"
 
 	// noQuitTarget is /quit in the room with no handle. The room is not one
 	// conversation and a quit ends the live agent, so it may not be aimed by the

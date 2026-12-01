@@ -7,8 +7,9 @@ package ui
 // wearing the tag, never the manager - so a verb and a message cannot disagree
 // about who is on a team. The fan-out is this window's, N one-agent frames in
 // one write as /reauth and /resume all write theirs; the daemon has no team verb
-// and needs none. A typed `@who` resolves the way core.Resolve routes one: a live
-// agent, then a team with a live member, then a parked agent.
+// and needs none. A typed `@who` (`/park` and `/quit` take it bare too) resolves
+// the way core.Resolve routes one: a live agent, then a team with a live member,
+// then a parked agent.
 
 import (
 	"fmt"
@@ -24,8 +25,8 @@ import (
 )
 
 const (
-	parkUsage = parkVerb + " parks the conversation you are in, or " + parkVerb + " " + agentPrefix +
-		"<who> parks that agent, or every live agent of that team"
+	parkUsage = parkVerb + " parks the conversation you are in, or " + parkVerb + " [" + agentPrefix +
+		"]<who> parks that agent, or every live agent of that team"
 	noParkCommandTarget = "which one? " + parkUsage
 
 	// teamParking is said on the keypress; teamParkConfirmed when the reports show
@@ -63,11 +64,13 @@ type aim struct {
 	members []core.Addressee
 }
 
-// aimAt resolves `@who` for /park and /quit in core.Resolve's order - a live
-// agent, a team with a live member, a parked agent - then a team at rest, and
-// reports why when there is nothing to aim at.
+// aimAt resolves the one word /park and /quit take - `@who` or bare, as /resume
+// does - in core.Resolve's order: a live agent, a team with a live member, a
+// parked agent, then a team at rest; it reports why when there is nothing to aim
+// at. A lone `@` names nobody: read as the team "", it would be every agent
+// with no team.
 func (a App) aimAt(fields []string, usage string) (aim, bool) {
-	if len(fields) != 1 || !strings.HasPrefix(fields[0], agentPrefix) {
+	if len(fields) != 1 || fields[0] == agentPrefix {
 		notice.Report("%s", usage)
 		return aim{}, false
 	}
@@ -121,7 +124,7 @@ func (a App) sayAtRest(team string) {
 	notice.Report(teamAtRest, agentPrefix, team, plural(n, "agent"), agentPrefix, team)
 }
 
-// parkAgent is /park: bare, ⌃C's target; `@who`, that agent or team.
+// parkAgent is /park: bare, ⌃C's target; `who` or `@who`, that agent or team.
 func (a App) parkAgent(arg string) (App, tea.Cmd) {
 	fields := strings.Fields(arg)
 	if len(fields) == 0 {

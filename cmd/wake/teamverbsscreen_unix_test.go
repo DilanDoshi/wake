@@ -1,7 +1,7 @@
 //go:build unix
 
 // A team's verbs on a real screen: /park @backend, /resume backend, and
-// /quit @backend through its confirm, typed into the real binary through a pty
+// /quit @backend and /quit backend through its confirm, typed into the real binary through a pty
 // and checked against the daemon's own report. internal/ui holds the rules in
 // process; this is the journey a person takes.
 
@@ -90,7 +90,7 @@ func TestATeamIsParkedResumedAndQuitOnTheRealScreen(t *testing.T) {
 		"w1": isRunning, "w2": isRunning,
 	}, "after ↵ on never mind")
 
-	s.send("/quit @backend\r")
+	s.send("/quit backend\r") // the @ is optional: both spellings reach the same confirm
 	s.await("never mind")
 	s.send("\x1b[B") // ↓ onto the quit row
 	s.settle()
