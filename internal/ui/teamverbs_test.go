@@ -63,9 +63,8 @@ func TestParkIsAWakeCommand(t *testing.T) {
 	}
 }
 
-// A lone `@` is no handle. It used to resolve as team "", which every live agent
-// wearing no team belongs to, so `/park @` parked them and `/quit @` opened the
-// confirm over them.
+// A lone `@` is no handle. It used to resolve as team "", the single-agent
+// sentinel, so `/park @` and `/quit @` wrote a frame naming no session.
 func TestALoneAtSignAimsParkAndQuitAtNobody(t *testing.T) {
 	for _, verb := range []string{parkVerb, quitVerb} {
 		notice.Reset()
@@ -509,6 +508,27 @@ func TestResumeOfATeamWithNothingParkedSaysNotParked(t *testing.T) {
 	}
 	if note := latestNotice(t); !strings.Contains(note, "is not parked") {
 		t.Errorf("the notice %q does not say nothing of backend is parked", note)
+	}
+}
+
+// A lone `@` is no handle here either: as team "" it is every parked session
+// wearing no team, which `/resume @` would wake all at once.
+func TestResumeOfALoneAtSignWakesNobody(t *testing.T) {
+	a := backendRoom(t,
+		rpc.SessionStatus{ID: "s6", Name: "otto", State: rpc.StateParked},
+		rpc.SessionStatus{ID: "s7", Name: "pablo", State: rpc.StateParked},
+	)
+
+	next, cmd, handled := a.slash(resumeVerb + " @")
+
+	if !handled {
+		t.Fatal("/resume @ went to the agent as a message")
+	}
+	if cmd != nil {
+		t.Errorf("/resume @ wrote %+v: an empty handle names no session", sentFrames(t, next, cmd))
+	}
+	if note := latestNotice(t); !strings.Contains(note, "otto") || !strings.Contains(note, "is not parked") {
+		t.Errorf("/resume @ said %q, want it to say nothing is named and list what is parked", note)
 	}
 }
 
