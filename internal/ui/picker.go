@@ -155,8 +155,9 @@ func (a App) closePicker() App {
 	return a
 }
 
-// pickerKeys is what pickerKey reads, which the picker draws no line of: it is
-// /wake-help that tells somebody.
+// pickerKeys is what pickerKey reads, which the /effort and /model menus draw no
+// line of: it is /wake-help that tells somebody. The /quit @team confirm draws
+// its own (quitConfirmKeys).
 const pickerKeys = "↑↓ move · ↵ choose · esc cancel · ⌃C close and park"
 
 // pickerKey is ↑↓ to move, ↵ to choose and esc to cancel, and ⌃C closes it and

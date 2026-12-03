@@ -454,6 +454,23 @@ func TestTheNewCommandsHelpNamesEveryFlagItsParserTakes(t *testing.T) {
 	}
 }
 
+// The /quit @team confirm takes ⌃C as every picker does - it closes and parks -
+// and its own rows say so: another picker's row naming ⌃C does not tell a reader
+// of this one.
+func TestTheHelpNamesWhatCtrlCDoesInTheQuitConfirm(t *testing.T) {
+	var rows strings.Builder
+	for _, s := range helpSurfaces() {
+		if strings.HasPrefix(s.name, quitVerb+" "+agentPrefix+"team confirm") {
+			rows.WriteString(s.keys + " ")
+		}
+	}
+	for _, want := range []string{quitConfirmKeys, helpParkKey} {
+		if !strings.Contains(rows.String(), want) {
+			t.Errorf("the /quit @team confirm's rows do not carry %q: %q", want, rows.String())
+		}
+	}
+}
+
 // ⌃C parks from every view and menu but one, and the one is named: in the workflow
 // save dialog it closes the dialog alone, so a reader who trusts "⌃C parks" is
 // told where it does not.

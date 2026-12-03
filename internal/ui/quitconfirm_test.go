@@ -97,17 +97,24 @@ func TestEachQuitOptionHasItsDescriptionUnderIt(t *testing.T) {
 		ends    string
 	}{{1, quitEndsOne}, {3, quitEndsMany}} {
 		rows := append(confirmRows(confirmOver(t, tc.members), 94), "", "") // a missing row reads as empty, not as a panic
+		neverMinds, quits := 0, 0
 		for i, row := range rows {
 			switch {
 			case strings.Contains(row, quitNeverMind):
+				neverMinds++
 				if !strings.Contains(rows[i+1], quitNeverMindDetail) {
 					t.Errorf("%d members: under %q is %q, want its description", tc.members, quitNeverMind, rows[i+1])
 				}
 			case strings.Contains(row, fmt.Sprintf(quitTeamOption, plural(tc.members, "agent"))):
+				quits++
 				if !strings.Contains(rows[i+1], tc.ends) {
 					t.Errorf("%d members: under the quit option is %q, want %q", tc.members, rows[i+1], tc.ends)
 				}
 			}
+		}
+		if neverMinds != 1 || quits != 1 {
+			t.Errorf("%d members: %d never mind rows and %d quit rows, want one of each (a loop that matched none checked nothing)",
+				tc.members, neverMinds, quits)
 		}
 	}
 }
@@ -211,31 +218,225 @@ func TestAShortPaneKeepsTheQuitRowAndTheKeyLine(t *testing.T) {
 	}
 }
 
-// The pane gives the confirm its room: across heights, the quit row and the key
-// line are on the screen whenever the short form fits, and the frame is never
-// taller than the window.
-func TestAPaneGivesTheQuitConfirmItsRoom(t *testing.T) {
-	a := quitConfirmApp(t, ottoParked())
-	p := a.picker
-	p.room = 1
-	short := lipgloss.Height(p.View(80))
-	sawShort := false
-	for h := 14; h <= 44; h++ {
-		pane := a.withSize(200, h)
-		if lipgloss.Height(pane.View()) > h {
-			t.Errorf("height %d: the frame is %d rows", h, lipgloss.Height(pane.View()))
+// The ask and the quit row agree with the count: one member is "the live member"
+// and "quit 1 agent", never "members" or "1 agents".
+func TestTheQuitConfirmReadsInTheSingularForOneMember(t *testing.T) {
+	one := strings.Join(strings.Fields(stripANSI(confirmOver(t, 1).View(94))), " ")
+	for _, want := range []string{"the live member of @backend?", "quit 1 agent for good"} {
+		if !strings.Contains(one, want) {
+			t.Errorf("one member: the card does not say %q:\n%s", want, one)
 		}
-		if room := pane.menuRoom("", 100, h); room >= short {
-			out := shown(pane)
-			if !strings.Contains(out, quitConfirmKeys) || !strings.Contains(out, "quit 2 agents for good") {
-				t.Errorf("height %d (room %d): the quit row or the key line is gone:\n%s", h, room, out)
-			}
-			if !strings.Contains(out, quitNeverMindDetail) {
-				sawShort = true
+	}
+	for _, not := range []string{"members", "1 agents"} {
+		if strings.Contains(one, not) {
+			t.Errorf("one member: the card says %q:\n%s", not, one)
+		}
+	}
+	three := strings.Join(strings.Fields(stripANSI(confirmOver(t, 3).View(94))), " ")
+	if !strings.Contains(three, "the live members of @backend?") {
+		t.Errorf("three members: the card does not say \"the live members\":\n%s", three)
+	}
+}
+
+// The team is named in the headline and again in the question: each is read on
+// its own (the headline is cut first on a narrow card, the question never).
+func TestTheQuitConfirmNamesTheTeamInTheHeadlineAndTheQuestion(t *testing.T) {
+	rows := confirmRows(confirmOver(t, 2), 94)
+	if !strings.Contains(rows[0], agentPrefix+"backend") {
+		t.Errorf("the headline %q does not name the team", rows[0])
+	}
+	if body := strings.Join(rows[1:len(rows)-1], "\n"); !strings.Contains(body, agentPrefix+"backend") {
+		t.Errorf("the question does not name the team:\n%s", body)
+	}
+}
+
+// The key line is the card's: the move pair, then esc, said in words. Written
+// out, so a reworded line is a decision and not a rename.
+func TestTheQuitConfirmsKeyLineSaysWhatTheKeysDo(t *testing.T) {
+	rows := confirmRows(confirmOver(t, 2), 94)
+	last := rows[len(rows)-1]
+	for _, want := range []string{"↑↓ move", "↵ choose", "esc cancel"} {
+		if !strings.Contains(last, want) {
+			t.Errorf("the key line %q does not say %q", last, want)
+		}
+	}
+}
+
+// A key line too long for the edge drops esc whole, as the card's does, and is
+// never cut mid-word: it is the last row, so it is what a narrow pane cuts first.
+func TestTheQuitConfirmsKeyLineIsNeverCutMidWord(t *testing.T) {
+	p := confirmOver(t, 2)
+	first := 0
+	for w := 30; w <= 120; w++ {
+		rows := confirmRows(p, w)
+		last := rows[len(rows)-1]
+		if strings.Contains(last, ellipsis) {
+			t.Errorf("at %d the key line is cut: %q", w, last)
+		}
+		if !strings.Contains(last, cardMoveKeys) {
+			t.Errorf("at %d the key line lost the keys that answer: %q", w, last)
+		}
+		has := strings.Contains(last, escGlyph+" cancel")
+		switch {
+		case has && first == 0:
+			first = w
+		case !has && first != 0:
+			t.Errorf("at %d esc is gone, though it was drawn at %d: a wider card must never show less", w, first)
+		}
+	}
+	if first == 0 || first == 30 {
+		t.Errorf("esc cancel first appears at width %d: this sweep reaches no narrow form of the line", first)
+	}
+}
+
+// A card is never narrower than a card can be, whatever width it is asked for.
+func TestTheQuitConfirmIsNeverNarrowerThanACardCanBe(t *testing.T) {
+	p := confirmOver(t, 2)
+	for w := 1; w < minBlockWidth; w++ {
+		for i, row := range confirmRows(p, w) {
+			if got := lipgloss.Width(row); got != minBlockWidth {
+				t.Errorf("asked for %d columns, row %d is %d wide, want the floor %d: %q", w, i, got, minBlockWidth, row)
 			}
 		}
 	}
-	if !sawShort {
-		t.Error("no height drew the short form, so the room is not what the pane hands the confirm")
+}
+
+// Who stays parked is wrapped, never cut: it is the half of the card that says
+// what the quit does not reach.
+func TestTheParkedLineIsWrappedNotCut(t *testing.T) {
+	p := confirmOver(t, 2)
+	p.Parked = []string{"otto", "pia", "quincy", "ravi", "sol", "tove"}
+	for _, w := range []int{40, 52, 94} {
+		out := stripANSI(p.View(w))
+		if strings.Contains(out, ellipsis) {
+			t.Errorf("at %d something is cut:\n%s", w, out)
+		}
+		flat := strings.Join(strings.Fields(out), " ")
+		for _, name := range p.Parked {
+			if !strings.Contains(flat, agentPrefix+name) {
+				t.Errorf("at %d the parked line lost %s:\n%s", w, name, out)
+			}
+		}
+	}
+}
+
+// --- a pane too short for the whole card ------------------------------------
+
+// quitHeights is a card's height in each tier at one width.
+func quitHeights(p Picker, w int) (whole, short, count int) {
+	return lipgloss.Height(p.quitCard(w, quitWhole)), lipgloss.Height(p.quitCard(w, quitShort)), lipgloss.Height(p.quitCard(w, quitCount))
+}
+
+// A team too long to name in the room a pane has falls back to its count, so the
+// quit row and the key line stay on screen: the tiers are ordered, each is drawn
+// exactly when it fits, and nothing taller than the room is drawn once the count
+// fits.
+func TestALongTeamFallsBackToItsCountBeforeTheQuitRowIsCut(t *testing.T) {
+	p := confirmOver(t, 45)
+	quitRow := fmt.Sprintf(quitTeamOption, plural(45, "agent"))
+	for _, w := range []int{40, 94} {
+		whole, short, count := quitHeights(p, w)
+		if count >= short || short >= whole {
+			t.Fatalf("at %d the tiers are %d, %d and %d rows: this team does not reach all three", w, whole, short, count)
+		}
+		for room := 1; room <= whole+2; room++ {
+			p.room = room
+			out := stripANSI(p.View(w))
+			if room >= count {
+				if h := lipgloss.Height(out); h > room {
+					t.Errorf("at %d room %d draws %d rows", w, room, h)
+				}
+				if !strings.Contains(out, quitRow) || !strings.Contains(out, cardMoveKeys) {
+					t.Errorf("at %d room %d lost the quit row or the key line:\n%s", w, room, out)
+				}
+			}
+			if got, want := strings.Contains(out, agentPrefix+p.Names[0]), room >= short; got != want {
+				t.Errorf("at %d room %d: names drawn %v, want %v (the tiers are %d, %d, %d rows)", w, room, got, want, whole, short, count)
+			}
+			if got, want := strings.Contains(out, quitNeverMindDetail), room >= whole; got != want {
+				t.Errorf("at %d room %d: descriptions drawn %v, want %v", w, room, got, want)
+			}
+			if got, want := strings.Contains(out, plural(45, "live agent")), room < short; got != want {
+				t.Errorf("at %d room %d: count drawn %v, want %v", w, room, got, want)
+			}
+		}
+	}
+}
+
+// quitHost is the same confirm over a team of n, typed in the room and typed in
+// one member's conversation: each pane gives it its room by its own rule.
+type quitHost struct {
+	name string
+	app  App
+	pane func(a App, width, height int) string
+}
+
+func quitHosts(t *testing.T, n int) []quitHost {
+	t.Helper()
+	extra := make([]rpc.SessionStatus, 0, n)
+	for i := 2; i < n; i++ {
+		extra = append(extra, rpc.SessionStatus{ID: fmt.Sprintf("b%02d", i), Name: fmt.Sprintf("bot%02d", i), Team: "backend", State: rpc.StateIdle})
+	}
+	extra = append(extra, ottoParked())
+	room := backendRoom(t, extra...)
+	dm := pick(room, "s1").openDMWith("s1", "sydney").applyGeometry()
+	hosts := []quitHost{
+		{"the room", room, func(a App, w, h int) string { return a.roomPane(w, h) }},
+		{"a conversation", dm, func(a App, w, h int) string { return a.dmPane("s1", w, h) }},
+	}
+	for i, host := range hosts {
+		next, _, _ := host.app.slash(quitVerb + " @backend")
+		if !next.picker.Open() {
+			t.Fatalf("%s: /quit @backend opened no confirm", host.name)
+		}
+		hosts[i].app = next
+	}
+	return hosts
+}
+
+// The pane hands the confirm exactly the rows it has: across pane heights, in the
+// room and in a conversation, for a small team and a team of 45, the pane is
+// never taller than the same pane with no confirm, each tier is drawn exactly when
+// the room holds it, and the quit row and the key line are on screen whenever the
+// count fits.
+func TestAPaneGivesTheQuitConfirmItsRoom(t *testing.T) {
+	for _, n := range []int{2, 45} {
+		for _, host := range quitHosts(t, n) {
+			sweepTheConfirm(t, fmt.Sprintf("%s, %d members", host.name, n), host)
+		}
+	}
+}
+
+func sweepTheConfirm(t *testing.T, name string, host quitHost) {
+	t.Helper()
+	const width = 100
+	a := host.app
+	bare := a
+	bare.picker = Picker{}
+	whole, short, count := quitHeights(a.picker, width)
+	quitRow := fmt.Sprintf(quitTeamOption, plural(len(a.picker.Targets), "agent"))
+	sawWhole, sawShort, sawCount := false, false, false
+	for h := 10; h <= 60; h++ {
+		pane := host.pane(a, width, h)
+		out := stripANSI(pane)
+		if got, want := lipgloss.Height(pane), lipgloss.Height(host.pane(bare, width, h)); got != want {
+			t.Errorf("%s, pane height %d: %d rows with the confirm and %d without", name, h, got, want)
+		}
+		room := a.menuRoom(a.focus, width, h)
+		if room < count {
+			continue
+		}
+		if !strings.Contains(out, quitRow) || !strings.Contains(out, cardMoveKeys) {
+			t.Errorf("%s, pane height %d (room %d, count tier %d rows): the quit row or the key line is gone:\n%s", name, h, room, count, out)
+		}
+		hasDetail, hasNames := strings.Contains(out, quitNeverMindDetail), strings.Contains(out, agentPrefix+a.picker.Names[0])
+		if hasDetail != (room >= whole) || hasNames != (room >= short) {
+			t.Errorf("%s, pane height %d: room %d, descriptions %v, names %v, want the tiers of %d, %d and %d rows",
+				name, h, room, hasDetail, hasNames, whole, short, count)
+		}
+		sawWhole, sawShort, sawCount = sawWhole || hasDetail, sawShort || (hasNames && !hasDetail), sawCount || !hasNames
+	}
+	if !sawWhole || (len(a.picker.Targets) > 2 && (!sawShort || !sawCount)) {
+		t.Errorf("%s: the sweep drew whole=%v short=%v count=%v, so it is not exercising the tiers", name, sawWhole, sawShort, sawCount)
 	}
 }

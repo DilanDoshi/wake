@@ -370,7 +370,8 @@ calls. Built in `internal/ui/teamverbs.go`.
   - Its targets are resolved when it opens and held. Only the ones still live are stopped; one parked
     since is left alone, and a member who joined afterwards is not touched.
   - Blocked members are stopped, as `/quit` stops one (a stop has no wake).
-  - Parked members stay parked, and a notice names them.
+  - Parked members stay parked, and a notice names them. *Amended 2026-12-01: the confirm's card names them, and
+    the notice is gone.*
   - Rows drop per window through `awaitingQuit` and `departedQuit`.
   - This reverses the teams design's "never team-wide `/quit`", on the owner's yes, with the confirm as the
     answer to "a set is worse than a cursor".
@@ -6913,15 +6914,25 @@ shares the card's drawing and none of its lifecycle.
 - **Who stays parked is on the card**, held from the open (`Picker.Parked`), and the timed notice that used to say
   it is gone: two lines saying one thing is one too many, and the card is where the choice is made.
 - **A short pane keeps the quit row and the key line.** The pane clips a menu from the bottom, which on a 10-row
-  card would take them first. `pickerView` hands the room (`menuRoom`, as `resumeView` does) and the card drops
-  its descriptions and the parked line, then is the question and two options. `TestAShortPaneKeepsTheQuitRowAndTheKeyLine`
-  and `TestAPaneGivesTheQuitConfirmItsRoom`.
+  card would take them first. `pickerView` hands the room (`menuRoom`, as `resumeView` does) and the card is
+  drawn in the fullest of three forms that fits (`quitView`): everything; the question and the two options (no
+  descriptions, no parked line); the same with the members counted, not named. The last is for a team whose
+  names alone would fill the pane (45 members at 94 columns are five rows of question). The names are on the
+  card whenever the pane can hold them with the options. `TestAShortPaneKeepsTheQuitRowAndTheKeyLine`,
+  `TestALongTeamFallsBackToItsCountBeforeTheQuitRowIsCut` and `TestAPaneGivesTheQuitConfirmItsRoom` (the room
+  and a conversation, 2 members and 45).
+- **The key line drops `esc cancel` whole when the edge is narrow** (`quitKeys`), as the card's own does: the
+  bottom edge keeps `titleMinBorder` of border beside its label, so a line that fits the card's inner width can
+  still be cut mid-word. `TestTheQuitConfirmsKeyLineIsNeverCutMidWord`.
 - **Keys and behaviour are unchanged**: the cursor opens on `never mind`, ↓ ↵ quits, targets are held, esc closes it,
   ⌃C closes it and parks, it yields to a card in its pane and closes on a focus change. The drawn key line is in
   `/wake-help` (`quitConfirmKeys`).
-- **A lone `@` names nobody.** `/park @` and `/quit @` resolved the empty handle as team "", which every live agent
-  wearing no team belongs to: `/park @` parked them and `/quit @` opened the confirm over them. `aimAt` now answers
-  the usage line (`TestALoneAtSignAimsParkAndQuitAtNobody`). On a real screen `↵` over `/park @` completes the
-  first offer instead of sending, so the pty cannot reach it; only a submit that skips the completion would.
+- **A lone `@` names nobody.** `/park @` and `/quit @` resolved the empty handle as team "", which is `aim`'s
+  single-agent sentinel: they took the single-agent branch with a zero `Agent` and wrote a frame naming no
+  session. `aimAt` now answers the usage line (`TestALoneAtSignAimsParkAndQuitAtNobody`). `/resume @` had the
+  same hole one verb over - team "" is every parked session wearing no team, and it woke them all - and now
+  says nothing is named and lists what is parked (`TestResumeOfALoneAtSignWakesNobody`). On a real screen `↵`
+  over `/park @` with no trailing space completes the first offer instead of sending; with one it reaches
+  `aimAt`, which the in-process tests hold.
 - **Not done, and why:** the card clips its right wall. See `deferred.md` (2026-12-02): every card is affected, so it
   is its own change.
