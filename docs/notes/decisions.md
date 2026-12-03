@@ -6893,3 +6893,35 @@ tool boundary the way Esc does, so by the time anything is killed the agent had 
 - Held by `internal/daemon/quit_unix_test.go`, `shutdownstop_test.go`, `crashpark_unix_test.go` and
   `world_unix_test.go`, each checked by a mutation that turns it red (no re-note, no grace goroutine, a grace armed
   behind the interrupt, no interrupt, no once-guard, no fence, no note before the stop).
+
+## 2026-12-01 — the team-quit confirm is drawn as a question card (the owner, via wake-orch)
+
+The owner's ask: "the /quit @team confirmation menu should look like the askUserQuestion menu, not the small one
+that it is now". It is still a `Picker` (`Cards.Reconcile` would delete a card it cannot find in a report), so it
+shares the card's drawing and none of its lifecycle.
+
+- **One frame.** `Cards.draw`'s geometry became `cardFrame`, which both the card and `Picker.quitView` call: the
+  warn-coloured box, the `⚠` headline in the top edge, the key line in the bottom. The question is wrapped by
+  `questionText` (the card's own, never cut), each option is `optionRow` with its description under it
+  (`detailBlock`, wrapped rather than cut: a description is what the quit does). The owner chose every option
+  carrying its own description over the card's habit of one slot under the list (variant A of the mockups); with
+  two options the height never moves with the cursor.
+- **The wording was wrong and is fixed.** The old header said "a quit cannot be resumed". A quit ends the live
+  process and leaves the transcript, which `/resume` can reopen (`quit.go`, decisions 2026-11-22). The card says
+  "Ends them now. Their conversations stay; /resume can reopen one.", and "for good" appears once, on the option
+  that ends the live agents. `TestTheQuitConfirmClaimsNothingAQuitDoesNotDo` holds both.
+- **Who stays parked is on the card**, held from the open (`Picker.Parked`), and the timed notice that used to say
+  it is gone: two lines saying one thing is one too many, and the card is where the choice is made.
+- **A short pane keeps the quit row and the key line.** The pane clips a menu from the bottom, which on a 10-row
+  card would take them first. `pickerView` hands the room (`menuRoom`, as `resumeView` does) and the card drops
+  its descriptions and the parked line, then is the question and two options. `TestAShortPaneKeepsTheQuitRowAndTheKeyLine`
+  and `TestAPaneGivesTheQuitConfirmItsRoom`.
+- **Keys and behaviour are unchanged**: the cursor opens on `never mind`, ↓ ↵ quits, targets are held, esc closes it,
+  ⌃C closes it and parks, it yields to a card in its pane and closes on a focus change. The drawn key line is in
+  `/wake-help` (`quitConfirmKeys`).
+- **A lone `@` names nobody.** `/park @` and `/quit @` resolved the empty handle as team "", which every live agent
+  wearing no team belongs to: `/park @` parked them and `/quit @` opened the confirm over them. `aimAt` now answers
+  the usage line (`TestALoneAtSignAimsParkAndQuitAtNobody`). On a real screen `↵` over `/park @` completes the
+  first offer instead of sending, so the pty cannot reach it; only a submit that skips the completion would.
+- **Not done, and why:** the card clips its right wall. See `deferred.md` (2026-12-02): every card is affected, so it
+  is its own change.

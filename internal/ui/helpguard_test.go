@@ -151,6 +151,7 @@ func TestTheHelpCarriesTheKeyLinesTheSurfacesDraw(t *testing.T) {
 	check("the board (tiles)", boardKeyLineTiles)
 	check("/status", statusHint)
 	check("the completion menu", completionKeys)
+	check("the /quit @team confirm", quitConfirmKeys)
 	check("the save dialog", saveDialogKeys)
 	for _, level := range []mcpLevel{mcpList, mcpDetail, mcpTools} {
 		check("/mcp", MCPMenu{Level: level}.keyHint())

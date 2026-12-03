@@ -20,7 +20,8 @@ package ui
 // So the lifecycle is the opposite of a card's in every respect: Wake creates
 // it, Wake settles it, and the daemon never hears about it until the command it
 // builds goes out as text. What it shares is the drawing - optionRow and
-// detailRow below are cards_blocks.go's, not a second bordered list.
+// detailRow below are cards_blocks.go's, not a second bordered list, and the
+// team-quit confirm is drawn in the card's own frame (quitconfirm.go).
 
 import (
 	"fmt"
@@ -65,8 +66,15 @@ type Picker struct {
 	// does not reverse-map to an alias, so it is a line only. See App.pickerCurrent.
 	Current string
 
-	// Team is the team a quit confirm is over (teamverbs.go), "" otherwise.
-	Team string
+	// Team is the team a quit confirm is over (teamverbs.go), "" otherwise, and
+	// Parked the names of its parked members, held from the open like Names: the
+	// confirm says they stay parked.
+	Team   string
+	Parked []string
+
+	// room is the rows the pane can give the menu, set at draw time like
+	// ResumePicker.windowBlurred; 0 draws the confirm whole.
+	room int
 
 	Options []string
 	Cursor  int
@@ -257,9 +265,6 @@ func (a App) confirmPicker() (App, tea.Cmd) {
 // One name when there is one and a count when there are more - bringBack's rule
 // and its reason, that "1 agents" is worse than a name.
 func (p Picker) Header() string {
-	if p.Word == quitCommand {
-		return fmt.Sprintf(quitTeamHeader, agentPrefix, p.Team, agentPrefix+strings.Join(p.Names, " "+agentPrefix))
-	}
 	switch len(p.Names) {
 	case 0:
 		return p.Word
@@ -275,8 +280,11 @@ func (p Picker) View(width int) string {
 	if !p.Open() {
 		return ""
 	}
-	if p.Word == friendsCommand {
+	switch p.Word {
+	case friendsCommand:
 		return p.friendsView(width)
+	case quitCommand:
+		return p.quitView(width)
 	}
 	rows := make([]string, 0, len(p.Options)+2)
 	rows = append(rows, detailRow(p.Header(), width))

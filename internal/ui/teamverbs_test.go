@@ -9,6 +9,7 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 
 	"github.com/DilanDoshi/wake/internal/core"
+	"github.com/DilanDoshi/wake/internal/notice"
 	"github.com/DilanDoshi/wake/internal/rpc"
 )
 
@@ -59,6 +60,31 @@ func TestParkIsAWakeCommand(t *testing.T) {
 	a := backendRoom(t)
 	if _, _, handled := a.slash(parkVerb + " @backend"); !handled {
 		t.Fatal("the router did not take /park, so it went to the agent as a message")
+	}
+}
+
+// A lone `@` is no handle. It used to resolve as team "", which every live agent
+// wearing no team belongs to, so `/park @` parked them and `/quit @` opened the
+// confirm over them.
+func TestALoneAtSignAimsParkAndQuitAtNobody(t *testing.T) {
+	for _, verb := range []string{parkVerb, quitVerb} {
+		notice.Reset()
+		a := backendRoom(t)
+
+		next, cmd, handled := a.slash(verb + " @")
+
+		if !handled {
+			t.Fatalf("%s @ went to the agent as a message", verb)
+		}
+		if cmd != nil {
+			t.Errorf("%s @ wrote %+v: an empty handle names nobody", verb, sentFrames(t, next, cmd))
+		}
+		if next.picker.Open() {
+			t.Errorf("%s @ opened the confirm over %v", verb, next.picker.Targets)
+		}
+		if note := latestNotice(t); !strings.Contains(note, verb+" "+agentPrefix+"<who>") {
+			t.Errorf("%s @ said %q, want the usage line", verb, note)
+		}
 	}
 }
 
@@ -396,16 +422,20 @@ func TestCtrlCOverTheQuitConfirmClosesItAndParks(t *testing.T) {
 	}
 }
 
-func TestQuitATeamSaysItsParkedMembersStayParked(t *testing.T) {
+func TestQuitATeamSaysItsParkedMembersStayParkedInsideTheConfirm(t *testing.T) {
+	notice.Reset()
 	a := backendRoom(t, rpc.SessionStatus{ID: "s6", Name: "otto", Team: "backend", State: rpc.StateParked})
 
-	_, _, _ = a.slash(quitVerb + " @backend")
+	next, _, _ := a.slash(quitVerb + " @backend")
 
-	note := latestNotice(t)
-	for _, want := range []string{"@otto", resumeVerb + " @backend"} {
-		if !strings.Contains(note, want) {
-			t.Errorf("the notice %q does not name %q", note, want)
+	card := stripANSI(next.picker.View(94))
+	for _, want := range []string{"@otto stays parked", resumeVerb + " @backend"} {
+		if !strings.Contains(card, want) {
+			t.Errorf("the confirm does not say %q:\n%s", want, card)
 		}
+	}
+	if n, raised := notice.Latest(); raised {
+		t.Errorf("the parked line is on the card, so no notice repeats it; got %q", n.String())
 	}
 }
 

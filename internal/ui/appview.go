@@ -431,7 +431,7 @@ func (a App) menuBlock(id string, width, height int) string {
 
 // menuAround is the menu block with card at its head.
 func (a App) menuAround(card, id string, width, height int) string {
-	stack := above(above(card, a.pickerView(width, id)), a.rewindView(width, id))
+	stack := above(above(card, a.pickerView(width, height, id)), a.rewindView(width, id))
 	stack = above(stack, a.resumeView(id, width, height, stack))
 	stack = above(stack, a.jumpView(id, width, height, stack))
 	stack = above(stack, a.mcpView(id, width, height, stack))
@@ -464,11 +464,17 @@ func (a App) resumeView(id string, width, height int, over string) string {
 // It is drawn over the composer that opened it, which is the pane holding the
 // keys - so a picker opened in a DM does not appear in the room, where its ↵
 // would go somewhere else.
-func (a App) pickerView(width int, id string) string {
+func (a App) pickerView(width, height int, id string) string {
 	if _, carded := a.cardOf(id); !a.picker.Open() || a.focus != id || carded {
 		return "" // a card is the pane's to answer first; the picker returns after it
 	}
-	return a.picker.View(width)
+	p := a.picker
+	if p.Word == quitCommand {
+		// Told the rows the pane has, as resumeView is: the pane clips a menu from the
+		// bottom, which would take the quit row and the key line first.
+		p.room = max(a.menuRoom(id, width, height), 1)
+	}
+	return p.View(width)
 }
 
 // rewindView is the rewind picker if it belongs to this pane, and ""
