@@ -58,8 +58,8 @@ in this daemon or it came back from a `⌃Q`.
 composer, drawn like a question from an agent, names who would end and says under each choice what it does,
 with its cursor on **never mind**: `↓` then `↵` quits them, and `↵` alone or `esc` does nothing. A quit ends
 the live agents; their conversations stay, and `/resume` can reopen one. Members already parked stay parked,
-and the card says so. In a short pane the card drops the descriptions first, then counts the members instead
-of naming them, so the choice and its keys stay on screen. Each row leaves your roster once its ending lands.
+and a card with room says so. In a short pane the card drops the descriptions and the parked line first, then
+counts the members instead of naming them, so the choice and its keys stay on screen. Each row leaves your roster once its ending lands.
 
 In the room, `@backend /park` and `@backend /quit` do the same. A live agent that happens to share the
 team's name wins it, as it does for `@backend` messages. The manager is never part of a team's verbs:

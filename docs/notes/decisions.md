@@ -6921,9 +6921,14 @@ shares the card's drawing and none of its lifecycle.
   card whenever the pane can hold them with the options. `TestAShortPaneKeepsTheQuitRowAndTheKeyLine`,
   `TestALongTeamFallsBackToItsCountBeforeTheQuitRowIsCut` and `TestAPaneGivesTheQuitConfirmItsRoom` (the room
   and a conversation, 2 members and 45).
-- **The key line drops `esc cancel` whole when the edge is narrow** (`quitKeys`), as the card's own does: the
-  bottom edge keeps `titleMinBorder` of border beside its label, so a line that fits the card's inner width can
-  still be cut mid-word. `TestTheQuitConfirmsKeyLineIsNeverCutMidWord`.
+- **The key line drops `esc cancel` whole when the edge is narrow** (`quitKeys`): the bottom edge keeps
+  `titleMinBorder` of border beside its label, so a line that fits the card's inner width can still be cut
+  mid-word. `quitKeys` budgets the edge's real room (`inner - 4`). The ask card's own `keyLine` is handed `inner`
+  and still cuts by up to four columns (`deferred.md`, 2026-12-02). Held from 30 columns up
+  (`TestTheQuitConfirmsKeyLineIsNeverCutMidWord`); a pane narrower than that cuts every card's key line.
+- **Who stays parked is drawn only in the fullest form.** With the descriptions it is the first thing a short pane
+  drops, and the timed notice that used to carry it is gone, so a pane that cannot hold the whole card says nothing
+  of parked members: the choice and its keys are what must stay on screen.
 - **Keys and behaviour are unchanged**: the cursor opens on `never mind`, ↓ ↵ quits, targets are held, esc closes it,
   ⌃C closes it and parks, it yields to a card in its pane and closes on a focus change. The drawn key line is in
   `/wake-help` (`quitConfirmKeys`).

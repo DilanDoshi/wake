@@ -52,6 +52,17 @@ closed) the edge is plainly ragged. A plan card shares `Cards.draw`, so it shoul
 confirm is drawn through `cardFrame`, so it has the same edge. *Closes with:* a clip that keeps the wall for a padded
 style (`titledBox`), with the card tests that pin row widths re-derived; its own change, as it touches every card.
 
+## KNOWN GAP, 2026-12-02 — an ask card's key line is budgeted `inner`, the bottom edge leaves it `inner - 4`
+
+`cardFrame` hands its `keys` function the card's inner width, but `titledEdge` truncates a bottom-edge label to
+`edge - titleMinBorder`, which is `inner - 4`. So an ask card whose key line is one to four columns under `inner` keeps
+its `esc` hint and has it cut mid-word (found by the light review of the team-quit card, read from the code, not run
+live). The team-quit confirm budgets the edge's real room itself (`quitKeys`), a second copy of the fitting that exists
+only so this change did not alter every card's output. Below 30 columns no card's key line fits at all: `minPaneWidth`
+is 24, and at 24 the confirm draws `↑↓ move  ↵ choo…`. *Closes with:* `cardFrame` passing the label's real room to
+`keys` once, `quitKeys` deleted, and the card tests that pin the key line re-derived; its own change, as it moves
+every card's bottom edge (with the right-wall gap above, ideally).
+
 ## FOLLOW-UP, 2026-11-21 — the sidebar's search bar has no key, matches names only, and the caret stays lit
 
 The bar (`sidebarsearch.go`) is focused by a click alone: `⌃F` is the jump box and the owner chose not to give the bar a

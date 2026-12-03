@@ -327,8 +327,8 @@ One line each; the full argument is in the named file or `docs/notes/decisions.m
   members but a blocked one and confirms once for the team; `/resume <team>` wakes its parked ones, the
   book's included; `/quit @team` opens a Picker whose cursor starts on `never mind` (↓ ↵ quits), drawn as
   a question card (owner's 2026-12-01 ask: the card's frame, a question naming the team and who it stops, a
-  description under each option, who stays parked, the card's key line, and the members counted when the pane
-  cannot hold their names; `quitconfirm.go`, through `cardFrame`), over targets held from the open, and stops
+  description under each option, who stays parked, the card's key line; a short pane drops the descriptions and
+  the parked line, then counts the members instead of naming them; `quitconfirm.go`, through `cardFrame`), over targets held from the open, and stops
   only those still live. A lone `@` is no handle for `/park`, `/quit` (`aimAt`) or `/resume`. Members are `@team`'s - `App.live`, never
   the manager - and `@who` resolves as `core.Resolve` routes: a live agent, a team, a parked agent. N
   one-agent frames in one write; no team frame. A picker reads keys only while drawn: it closes on a focus
