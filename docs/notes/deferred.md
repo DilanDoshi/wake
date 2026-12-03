@@ -6628,3 +6628,22 @@ An agent's `completed` ending is held while a task it owns runs, and drawn if no
   (`managerRefusal`). The refusal is drawn, so nothing is lost silently, but the keystroke does nothing and the
   words are off: the manager is starting, not running, and the next `/manager` parks it. *Closes with:* the model
   knowing the spawn `ensureManager` wrote, so `/manager` in that window says the manager is starting, or waits.
+
+## FROM the claude 2.1.335 audit, 2026-12-02
+
+Wake was audited against 2.1.335 on a reduced live set (CLAUDE.md, "Verified against"): every recording and transcript
+decoded with no error, no `KindUnknown` and no misread operator turn, and `make drift`'s core test over this machine's
+transcripts passed (its daemon discovery test was not run). Left out:
+
+- **Six scenarios were not re-run on 2.1.335**; their last live run is 2.1.332's, which was clean. *Closes with:* one
+  live run of each on Haiku with Wake's own argv, decoded through `core`, then the "Verified against" note stops
+  naming exceptions: a self-paced `/loop` wakeup, then a rewind declaring the tip (#255); a fixed `/loop`, then
+  `CronDelete`; a background subagent that hands back before its own shell ends (#256, one "finished" line); a
+  foreground fork; a permission deny, then an allow; a skill call and a hook (`PreSkillShellCommand`).
+- **New keys on 2.1.335's stdout that nothing reads.** `written_at` is 2.1.335's own (a 2.1.332 control sends none;
+  CLAUDE.md names the frames). Not attributed to a version, since the control ran one tool turn only:
+  `command_lifecycle.idle`, `task_notification.duration_ms`, an interrupted `result`'s
+  `model_usage_since_last_result` and `credential_expires_at`, and a conversation rewind's receipt
+  `removedUserMessageUuids`, `firstRemovedUuids` and `lastKeptUuids` beside `rewound`, `targetMessageUuid`,
+  `prefillText` and `precedingAssistantUuid`. *Closes with:* a 2.1.332 control of an interrupt and a rewind, if any of
+  them is ever wanted.

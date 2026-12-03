@@ -897,8 +897,13 @@ guards (ui `WithStatus` fold, mcp `agentAuthored`, mcp `notInTheStatusReport`).
 
 ## Claude Code CLI surface
 
-**Verified against v2.1.332** (re-checked 2026-11-25: every flag below but `--permission-prompt-tool` has
-its own `--help` row, identical to 2.1.330's, and Wake's own argv ran live); corpus captured at 2.1.226–2.1.329. A fixture's `init` names its version. Findings notes:
+**Verified against v2.1.335** (re-checked 2026-12-02: every flag below but `--permission-prompt-tool` has
+its own `--help` row, identical to 2.1.332's bar `doctor`'s description, and Wake's own argv ran live **on a reduced
+set**: init, a tool turn, a foreground interrupt, `/clear` with a background shell, interrupt then stdin close with a
+shell running, plain and `now` mid-turn sends, `rewind_files` preview and restore, a conversation rewind and the
+session registry. **The self-paced and fixed `/loop`, background-subagent hand-back, foreground fork, permission
+deny/allow and skill/hook scenarios were not re-run on 2.1.335** - their last live run is 2.1.332's, and
+`docs/notes/deferred.md` lists them); corpus captured at 2.1.226–2.1.329. A fixture's `init` names its version. Findings notes:
 `docs/superpowers/notes/`.
 
 | Need | Flag |
@@ -971,6 +976,9 @@ its own `--help` row, identical to 2.1.330's, and Wake's own argv ran live); cor
   `wireFrame.StreamEvent` stays raw and a stream event it cannot read is nothing (`ui-invalidate.jsonl:2`).
 - **2.1.332 adds `system/commands_changed`** (the whole command list, seen once in the audit's runs) **and
   `init.sandbox_enabled`**: both decode as generic system chatter and nothing reads them (recorded live, no fixture).
+- **2.1.335 stamps `written_at` (an ISO time) on `init`, `command_lifecycle`, `result`, `rate_limit_event` and the
+  `status`, `session_title_changed`, `background_tasks_changed` and `task_*` system frames**, never on `stream_event`,
+  `assistant`, `user` or `control_response`; a 2.1.332 control run sends none, and nothing reads it (recorded live, no fixture).
 - The checklist is `TaskCreate`/`TaskUpdate` keyed on a monotonic id. Claude Code offers those tools by default only on
   older models (its docs: "Task tool availability"), so a current-model agent keeps no list and its working label is a
   pool word; `CLAUDE_CODE_ENABLE_TODO_TOOLS=1` in the operator's environment brings them back, which Wake passes through
