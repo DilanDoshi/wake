@@ -297,12 +297,13 @@ func (a App) mentionMenu(draft, head, typed string) completion {
 	c := completion{pane: a.focus, draft: draft, head: head, paths: a.pathMenuFor(typed)}
 	switch {
 	case a.focus == "" && !a.behindAddressee(head, typed):
-		c.names, c.tags = a.addressees(typed)
+		leading := a.room.Composer().WireText(head) == ""
+		c.names, c.tags = a.addressees(typed, leading)
 		// Wake reads the leading mention (core.Resolve, exact, on the wire) and an
 		// @who command's target (on the raw draft, as the slash router splits it).
 		_, cmd := leadingRoomTargetCommand(head)
 		cmd = cmd && len(strings.Fields(head)) == 1 && !strings.ContainsFunc(head, otherSpace)
-		if typed == core.ManagerName && (a.room.Composer().WireText(head) == "" || cmd) {
+		if typed == core.ManagerName && (leading || cmd) {
 			c.routed = agentPrefix + a.fleet.shown(typed)
 		}
 		if a.relaysLeading(head, typed) {
@@ -345,21 +346,11 @@ func (a App) behindAddressee(head, typed string) bool {
 // and refuses with a sentence naming `/resume`, which is more use than a name
 // that is drawn and cannot be completed. Teams sit between the agents and the
 // broadcast - narrowest to broadest - and are the daemon's own order (teamOrder,
-// off the report), the roster sections' order one surface over.
-func (a App) addressees(typed string) (names []string, tags map[string]offerTag) {
+// off the report), the roster sections' order one surface over. The agent this
+// window last messaged leads the agents when leading (lastmessaged.go).
+func (a App) addressees(typed string, leading bool) (names []string, tags map[string]offerTag) {
 	lower := strings.ToLower(typed)
-	// A team is mentionable only when it has a live member, mirroring
-	// core.Resolve's teamMembers(mention, a.live()): a team stays in teamOrder
-	// while its members are all parked or ended (orderTeams counts them), but
-	// `@team` then fans out to nobody, so tagging it would promise a fan-out that
-	// does not happen. a.live() is the router's own live set (no parked, ended or
-	// manager), so this cannot drift from where `@name` actually routes.
-	liveTeam := make(map[string]bool)
-	for _, addr := range a.live() {
-		if addr.Team != "" {
-			liveTeam[agentPrefix+addr.Team] = true
-		}
-	}
+	liveTeam := a.liveTeamOffers()
 	// A name collision (the daemon does not yet refuse one, see deferred.md) is
 	// resolved the way core.Resolve routes it - live agent, then live team, then a
 	// parked/passthrough name - so the tag always matches where `@name` goes:
@@ -369,6 +360,7 @@ func (a App) addressees(typed string) (names []string, tags map[string]offerTag)
 	//     team (App.live excludes StateParked) and a plain row would lie.
 	names = make([]string, 0, completionRows)
 	live := make(map[string]bool)
+	last := ""
 	for _, agent := range a.fleet.OnRoster() {
 		if agent.Name == "" || !strings.HasPrefix(strings.ToLower(agent.Name), lower) {
 			continue
@@ -381,8 +373,12 @@ func (a App) addressees(typed string) (names []string, tags map[string]offerTag)
 		names = append(names, offer)
 		if routable {
 			live[offer] = true
+			if leading && agent.ID == a.lastMessaged {
+				last = offer
+			}
 		}
 	}
+	names = toFront(names, slices.Index(names, last))
 	// teamOrder for the daemon's order; liveTeam for whether it fans out at all.
 	for _, team := range a.fleet.teamOrder {
 		offer := agentPrefix + team
@@ -395,6 +391,23 @@ func (a App) addressees(typed string) (names []string, tags map[string]offerTag)
 		names = append(names, agentPrefix+core.BroadcastName)
 	}
 	return names, tags
+}
+
+// liveTeamOffers is the `@team` offers that fan out to someone. A team is
+// mentionable only when it has a live member, mirroring core.Resolve's
+// teamMembers(mention, a.live()): a team stays in teamOrder while its members
+// are all parked or ended (orderTeams counts them), but `@team` then fans out to
+// nobody, so tagging it would promise a fan-out that does not happen. a.live() is
+// the router's own live set (no parked, ended or manager), so this cannot drift
+// from where `@name` actually routes.
+func (a App) liveTeamOffers() map[string]bool {
+	liveTeam := make(map[string]bool)
+	for _, addr := range a.live() {
+		if addr.Team != "" {
+			liveTeam[agentPrefix+addr.Team] = true
+		}
+	}
+	return liveTeam
 }
 
 // teamArgMenu offers the fleet's existing teams to finish a `/team` argument, so
@@ -574,10 +587,7 @@ func (c completion) bounded() completion {
 	// on the word. Among the names only: the paths arrive later and rank their own
 	// exact match first, and promoting one over a live name would move row 0 under a
 	// cursor that stayed on it.
-	names := c.names
-	if i := slices.IndexFunc(names, c.typedAs); i > 0 {
-		names = slices.Concat(names[i:i+1], names[:i], names[i+1:])
-	}
+	names := toFront(c.names, slices.IndexFunc(c.names, c.typedAs))
 	matched := append(slices.Clone(names), paths...)
 	c.more, c.cut = rest, cut
 	if len(matched) > completionCeiling {

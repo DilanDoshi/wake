@@ -181,6 +181,7 @@ func (a App) deliverBang(m bangResultMsg) (App, tea.Cmd) {
 		notice.Report(bangNotSent, agentPrefix+a.agentName(m.To), gone)
 		return a, nil
 	}
+	a = a.withMessaged(m.To)
 	id := newShellSend(m.ID == "")
 	if !a.shouldQueue(m.To) {
 		a.fleet = a.fleet.sending(m.To, m.ID != "")

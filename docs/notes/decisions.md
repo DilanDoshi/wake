@@ -6893,3 +6893,50 @@ tool boundary the way Esc does, so by the time anything is killed the agent had 
 - Held by `internal/daemon/quit_unix_test.go`, `shutdownstop_test.go`, `crashpark_unix_test.go` and
   `world_unix_test.go`, each checked by a mutation that turns it red (no re-note, no grace goroutine, a grace armed
   behind the interrupt, no interrupt, no once-guard, no fence, no note before the stop).
+
+## 2026-12-02 — the room's `@` menu puts the agent last messaged first (the owner, via wake-orch)
+
+The owner's ask, approved as written: "bring the last agent in the list that I messaged to the top of the filtered
+list." The next message usually goes to the agent the last one did, so the room's addressing menu opens on it and
+the cursor starts there: `↵` or `⇥` is one press.
+
+- **Which menu.** The room's *leading* `@` only (`App.addressees`, asked with `leading`: nothing but chips before
+  the `@`). A mention in the middle of prose addresses nobody, and a conversation's menu (`conversationMenu`) is a
+  different surface; both keep today's order.
+- **What counts as messaging an agent** (`lastmessaged.go`): a room send that names one agent and reached it alone
+  (`roomRoute.messaged`); anything sent in that agent's own conversation (`sendDM`, after its refusals and the
+  `/model` and `/effort` pickers, so a send to a parked or ended agent counts for nothing; a busy agent's queued
+  message and `⌃]` count the same); a `!cmd` once `deliverBang` has written it to a live agent (the agent receives a
+  turn from the operator, 2026-10-25). **Not** a team (a team of one included), `@all` (a fleet of one included),
+  an unaddressed line (the manager by default: it goes to the manager with the text untouched, where `@manager hi`
+  strips the mention - the discriminator `roomBang` already reads), an open-mode mention that reached the fleet
+  (one that reached exactly one agent counts: the rule is where a send *actually* routed), a mention of a parked
+  agent (the manager relays it), or a Wake command (`@who /status`, `/color`, a bare `/model`: they reach no agent).
+  Claude's own command (`@who /compact`) is written to the agent and counts. The manager counts when named
+  (`@manager`, its drawn `@manager-<part>`) and when typed to in its own pane. **A draft with no words and no image
+  counts for nobody**: a bare `@alex` (or the `↵` a name typed in full takes) sends an empty message that core and
+  the daemon refuse, so alex was not messaged (found by the adversarial review; `messaged` reads `r.Text` and the
+  images). **Not counted: an answer typed into a question card or a deny's reason** (`FrameAnswer`/`FrameDeny`, not
+  `sendDM`) - a reply to what the agent asked, not a message; the one reading of "anything typed and sent in its
+  pane" this leaves out, raised with the owner. A `!cmd` counts when it is *delivered*, as the owner's rule says: a
+  slow one that lands after a later send takes the lead back, and an open menu catches up on the next key.
+- **What moves.** Only that one agent, to the top of the agents, and only when it matches what is typed and is live
+  (`State != parked`; an ended row is already off the roster). The agents keep the roster's order behind it, then the
+  teams, then `@all`. A bare `@` puts it first. A parked agent leaves the order alone; woken again, it is back on top,
+  since a park does not clear the memory (the owner's rule 5 only hides it while it is not live).
+- **A name typed in full still goes first, ahead of the agent last messaged.** `bounded()` hoists the exact word so
+  `↵` sends it (`typedAs`, 2026-10-12), and it runs after `addressees`. With `@cg` typed in full, an agent named `cg`
+  and cg-merge-agent last messaged, the other order would put cg-merge-agent under the cursor and `↵` would replace the
+  typed `@cg` with it instead of sending. The two now share one `toFront`; `TestAWordTypedInFullBeatsTheAgentLastMessaged`
+  holds it.
+- **Memory.** `App.lastMessaged`, a session id: per window, in memory, never in a frame or a file, so a new window
+  starts in the roster's order (a window orders the roster itself, so a fresh one is compared with another fresh one).
+  An id, not a name, because names are reissued; the menu draws its current name, so a rename follows. A `/clear` does
+  not change the roster's id; a wake after one files the agent under its conversation, and `rekeyed` moves the memory
+  with the pane and `sessionID`. A recall does not forget (it was messaged), a write that fails does not roll it back.
+  Nothing is added to `rpc`, so the `SessionStatus` guards are untouched; cost is one string compare per menu build.
+- Held by `internal/ui/completionlast_test.go`, `lastmessaged_test.go` and the pty `cmd/wake/atmenulastscreen_unix_test.go`
+  (one test per behaviour: from the room, from a conversation, a team/`@all`/unaddressed line, a matching and a
+  non-matching prefix, a parked agent, a fresh window, a conversation's menu), each checked by a mutation that turns it
+  red. The fresh-window test is evidence rather than a regression catch: nothing carries the memory between windows
+  (it messages an agent that does not already lead the early window's order, or it could pass for nothing).

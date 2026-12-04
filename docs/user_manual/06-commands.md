@@ -295,6 +295,16 @@ reaches the rest). The names appear at once and the
 paths a moment later, because the directory is read off the goroutine that draws: a file share that
 has stopped answering costs you the file list and never the window.
 
+**In the room the agent you messaged last comes first.** Start a message with `@` and the agent you last
+sent something to is at the top with the highlight on it, so `↵` or `⇥` addresses it again. It counts when
+you named it in the room (`@cg-orch …`), when you sent anything in its own conversation, and when a `!cmd` was
+delivered to it; a message to a team, to `@all`, or one with no `@name` (which goes to the manager) does not
+count, and neither does a message that reached the whole fleet in open mention mode. With a few letters typed it
+moves up only if it matches them (`@cg` puts `cg-merge-agent` above `cg-orch` if that was the last one), a
+name you typed out in full still goes first so `↵` sends it, and an agent that is parked or ended keeps its usual
+place. Each window remembers for itself while it is open; a new window starts in the usual order, and nothing is
+saved. A conversation's `@` menu and an `@` in the middle of a sentence are unchanged.
+
 ## `!…` — a shell line
 
 ```
