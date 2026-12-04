@@ -181,6 +181,7 @@ func (a App) sendDM(text string, images []core.ImageBlock, now bool) (tea.Model,
 		return next, cmd
 	}
 	id := a.focus
+	a = a.withMessaged(id)
 	// A message typed while this agent is busy is written now, stamped so its
 	// lifecycle can be tracked, and pinned until claude takes it up (queue.go).
 	// The echo keeps the chips (image markers and all); the wire text has them
@@ -298,7 +299,7 @@ func (a App) sendRoom(text string, images []core.ImageBlock, now bool) (tea.Mode
 			return next, cmd
 		}
 	}
-	a = a.clearDraft()
+	a = a.clearDraft().withMessaged(r.messaged(wire, len(images)))
 	a, frames, mirror := a.roomSends(r, text, images, now)
 	// Echoed as it was typed, mention and all: the room is the record of who you
 	// said it to, chips included, while the agents get r.Text - already routed

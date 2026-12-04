@@ -128,60 +128,66 @@ Flags on the verbs that start a session (`new`, `manager`):
 --debug <categories>      narrow those categories (refused without --debug-file)
 ```
 
-Inside the room, `/new` takes `--worktree`, `--add-dir`, `--debug-file` and `--debug` too. The other
-slash commands are `/resume`, `/park`, `/name`, `/task`, `/color`, `/team`, `/quit`, `/adopt`, `/mcp`, `/login`,
-`/reauth`, `/manager`, `/manager-stop`, `/board`, `/workflows`, `/status`, `/groupchat-filter`,
-`/wake-name`, `/wake-help`, `/jump`, `/fork` and `/friends`; `/effort` and `/model` configure the session they are addressed to.
-`/jump [filter]` is `⌃F`, and `/fork [@who]` branches the conversation you are in (`@who /fork` from the room;
-a team is refused). `/quit` interrupts the agent as `esc` does, stops it and ends everything it started, within
-seconds, on a blocked agent too (its question is withdrawn, not answered no); the transcript stays for `/resume`,
-and `wake stop` interrupts first as well. `/park`, `/quit` and
-`/resume` take a team as well as one agent: `/park @backend` parks every live agent on the team (one waiting on a question is left, and named),
-`/quit @backend` ends them after a confirm, and `/resume backend` wakes the parked ones. `/wake-name <name>`
-renames the fleet you are in, so `wake --fleet <name>` and `wake fleets` know it by the new name; the
-agents already running keep reaching it, and every open window says so. A bare `/wake-name` says what
-the fleet is called. The unnamed fleet keeps its name. Every window titles its terminal tab with the
-fleet's name, retitles it on a `/wake-name`, and gives the shell its own title back when you leave.
-`/status [@who]` shows an agent's own facts —
-state, ids, model, context, effort, permission mode, team, builds — without sending it anything, the
-manager's included. A bare `/clear` typed in the room is Wake's own: it empties this window's group chat
-and reaches no agent (conversations and `↑` history are kept); the room also drops its oldest 1,000
-messages itself whenever it holds 3,000, in this window only; `@name /clear`, and `/clear` in a conversation, still clear that agent. Everything else you type
-is passed to the agent byte for byte. A lone `@name` narrows the room to that agent's thread, and a lone `@team` to its members'; `⌃A` widens it
-back to everyone while still addressing them, and `/groupchat-filter off` flips that default. A leading `@"session name"`
-that names no agent in your fleet is relayed by the manager to that Claude session. `/team <name>`
-groups an agent under an operator-named team — heading a roster/board section, addressed as `@team` —
-and the manager can fan a message out to one with its own tool. An agent can see its team too: `wake
-status` prints each agent's `team <name>` (`--team <name>` lists one team), and every ordinary agent starts
-with a short note on how to ask. `/board` scrolls a fleet bigger than the screen (wheel, `PgUp`/`PgDn`,
-`Home`/`End`), three tiles across. Claude sessions know each fleet's manager as `manager-<fleet>`, so
-managers of several fleets are told apart in Claude's own peer list (`@manager /rename ops` makes it
-`manager-ops`), and the manager can pick a spawned agent's model and effort when you ask it to. A long message one Claude session sends another (`↪ sender →
-recipient`) folds at three rows in the room and in a conversation; `⌃E` or a click opens it, and a conversation
-draws its own agent's sends the same way. A question that takes several answers draws `[ ]` boxes you
-tick with `↵`, the option's digit or space, and Next or Submit walks on. When a usage limit stops agents,
-Wake resumes each once — when you sign in to another account anywhere, or at the reset the limit named —
-and draws it as `↻ resumed after the usage limit`, never as your words; the room folds an agent's repeated
-resumes into one line (`×3`), and a room narrowed to one agent or team shows only that agent's own. A turn an unreachable API stopped (a
-lost connection, a machine asleep mid-reply) is resumed the same way once another agent's turn goes through or
-the network changes, drawn `↻ resumed after the connection came back`. While claude is still retrying
-one, the agent's working line says so (`⚠ API unreachable · retrying in 38s (attempt 3 of 10)`) and its
-roster row reads `⚠`. Once an agent reports it, the account's
-five-hour session usage is a bar under the roster (`session · ↻ 4:09pm`), and a friend sits on it — Skip the
-tug, Ollie the otter, Bo the whale or Puff the pufferfish; `/friends` picks one, or none, for this machine. A table too narrow for its pane is
-drawn as records, `Header: value` a line, as Claude Code draws one. A conversation showing a question card
-scrolls as one page under the wheel; the wheel over the right sidebar scrolls a roster taller than its column,
-and over a query box a draft taller than the box. `⌃Q⌃Q` interrupts a turn in flight and parks it, so `/resume`
-and `continue` pick it up, and prints the words of any message an agent had not read yet as Wake exits. A
-SIGTERM or SIGINT to the daemon parks the fleet as `⌃Q⌃Q` does, and a
-fleet whose daemon crashed is parked by the next one, so `/resume` brings its agents back. A `!cmd` typed in a
-conversation runs, and its output then reaches that agent as Claude Code's own `!` does; in the room,
-`@name !cmd` runs it in that agent's directory and sends it there, and the room folds what it printed under
-the line (three rows, `⌃E` or a click opens it). A message that opens with a skill (`/init-orch you are …`) is
-drawn as your own turn, whole, with the skill's name in the skill colour. A window the terminal reports as
-unfocused draws no caret and no focus colour, so it no longer claims "type here". A `/loop`'s wakeup is no
-longer drawn as your turn when a conversation is reopened, and a subagent that hands its report back early
-says "finished" once.
+### Inside the room
+
+**Slash commands**
+
+- `/new` takes `--worktree`, `--add-dir`, `--debug-file` and `--debug` too.
+- The other slash commands are `/resume`, `/park`, `/name`, `/task`, `/color`, `/team`, `/quit`, `/adopt`, `/mcp`, `/login`, `/reauth`, `/manager`, `/manager-stop`, `/board`, `/workflows`, `/status`, `/groupchat-filter`, `/wake-name`, `/wake-help`, `/jump`, `/fork` and `/friends`.
+- `/effort` and `/model` configure the session they are addressed to.
+- `/jump [filter]` is `⌃F`.
+- `/fork [@who]` branches the conversation you are in (`@who /fork` from the room; a team is refused).
+- `/quit` interrupts the agent as `esc` does, stops it and ends everything it started, within seconds, on a blocked agent too (its question is withdrawn, not answered no). The transcript stays for `/resume`, and `wake stop` interrupts first as well.
+- `/park`, `/quit` and `/resume` take a team as well as one agent:
+  - `/park @backend` parks every live agent on the team (one waiting on a question is left, and named).
+  - `/quit @backend` ends them after a confirm.
+  - `/resume backend` wakes the parked ones.
+- `/wake-name <name>` renames the fleet you are in, so `wake --fleet <name>` and `wake fleets` know it by the new name. The agents already running keep reaching it, and every open window says so. A bare `/wake-name` says what the fleet is called. The unnamed fleet keeps its name.
+- Every window titles its terminal tab with the fleet's name, retitles it on a `/wake-name`, and gives the shell its own title back when you leave.
+- `/status [@who]` shows an agent's own facts — state, ids, model, context, effort, permission mode, team, builds — without sending it anything, the manager's included.
+- A bare `/clear` typed in the room is Wake's own: it empties this window's group chat and reaches no agent (conversations and `↑` history are kept). `@name /clear`, and `/clear` in a conversation, still clear that agent.
+- The room also drops its oldest 1,000 messages itself whenever it holds 3,000, in this window only.
+- Everything else you type is passed to the agent byte for byte.
+
+**Addressing and teams**
+
+- A lone `@name` narrows the room to that agent's thread, and a lone `@team` to its members'. `⌃A` widens it back to everyone while still addressing them, and `/groupchat-filter off` flips that default.
+- A leading `@"session name"` that names no agent in your fleet is relayed by the manager to that Claude session.
+- `/team <name>` groups an agent under an operator-named team — heading a roster/board section, addressed as `@team` — and the manager can fan a message out to one with its own tool.
+- An agent can see its team too: `wake status` prints each agent's `team <name>` (`--team <name>` lists one team), and every ordinary agent starts with a short note on how to ask.
+- Claude sessions know each fleet's manager as `manager-<fleet>`, so managers of several fleets are told apart in Claude's own peer list (`@manager /rename ops` makes it `manager-ops`).
+- The manager can pick a spawned agent's model and effort when you ask it to.
+
+**Shell commands**
+
+- A `!cmd` typed in a conversation runs, and its output then reaches that agent as Claude Code's own `!` does.
+- In the room, `@name !cmd` runs it in that agent's directory and sends it there, and the room folds what it printed under the line (three rows, `⌃E` or a click opens it).
+
+**What you see**
+
+- `/board` scrolls a fleet bigger than the screen (wheel, `PgUp`/`PgDn`, `Home`/`End`), three tiles across.
+- A long message one Claude session sends another (`↪ sender → recipient`) folds at three rows in the room and in a conversation; `⌃E` or a click opens it. A conversation draws its own agent's sends the same way.
+- A question that takes several answers draws `[ ]` boxes you tick with `↵`, the option's digit or space, and Next or Submit walks on.
+- A table too narrow for its pane is drawn as records, `Header: value` a line, as Claude Code draws one.
+- A conversation showing a question card scrolls as one page under the wheel. The wheel over the right sidebar scrolls a roster taller than its column, and over a query box a draft taller than the box.
+- Once an agent reports it, the account's five-hour session usage is a bar under the roster (`session · ↻ 4:09pm`), and a friend sits on it — Skip the tug, Ollie the otter, Bo the whale or Puff the pufferfish. `/friends` picks one, or none, for this machine.
+- A message that opens with a skill (`/init-orch you are …`) is drawn as your own turn, whole, with the skill's name in the skill colour.
+- A window the terminal reports as unfocused draws no caret and no focus colour, so it no longer claims "type here".
+- A `/loop`'s wakeup is no longer drawn as your turn when a conversation is reopened.
+- A subagent that hands its report back early says "finished" once.
+
+**Usage limits and lost connections**
+
+- When a usage limit stops agents, Wake resumes each once — when you sign in to another account anywhere, or at the reset the limit named — and draws it as `↻ resumed after the usage limit`, never as your words.
+- The room folds an agent's repeated resumes into one line (`×3`), and a room narrowed to one agent or team shows only that agent's own.
+- A turn an unreachable API stopped (a lost connection, a machine asleep mid-reply) is resumed the same way once another agent's turn goes through or the network changes, drawn `↻ resumed after the connection came back`.
+- While claude is still retrying one, the agent's working line says so (`⚠ API unreachable · retrying in 38s (attempt 3 of 10)`) and its roster row reads `⚠`.
+
+**Leaving, signals and crashes**
+
+- `⌃Q⌃Q` interrupts a turn in flight and parks it, so `/resume` and `continue` pick it up, and prints the words of any message an agent had not read yet as Wake exits.
+- A SIGTERM or SIGINT to the daemon parks the fleet as `⌃Q⌃Q` does.
+- A fleet whose daemon crashed is parked by the next one, so `/resume` brings its agents back.
 
 ## Development
 

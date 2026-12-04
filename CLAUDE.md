@@ -697,7 +697,12 @@ One line each; the full argument is in the named file or `docs/notes/decisions.m
   conversation's one bounded `git -c core.fsmonitor=false ls-files` per opening run off the draw
   goroutine, and the room keeps the one-directory listing (`completion.go`, `completionpath.go`,
   `completionindex.go`). The room's menu must mirror `core.Resolve` for the leading mention; a DM
-  routes nothing.
+  routes nothing. **The room's leading `@` menu opens on the agent this window last messaged** (owner's 2026-12-02
+  ask, `lastmessaged.go`): the one agent a room send named (with words or an image) and reached alone, anything sent in its own conversation,
+  a `!cmd` once written to it - never a team, `@all`, an unaddressed line or an open-mode mention that reached the
+  fleet. It moves to the top only when it matches the typed prefix and is live, the cursor starts on it, a name typed
+  in full still goes first (so `↵` sends it), and a mid-prose `@` and a conversation's menu keep their order. A session
+  id in memory per window, followed by a re-key, never written (`decisions.md`, 2026-12-02).
 
 **Cards and asks**
 - **An ask belongs to its agent's conversation; the room draws none** (`Cards.For`, `App.cardOf`).
@@ -821,7 +826,7 @@ yet says so in bold.**
 | DM | `internal/ui/dm.go` · `dm_blocks.go` · `dmtranscript.go` · `dmretention.go` · `dmbeat.go` · `partial.go` · `partialchunks.go` (the preview's finished blocks and the synced rule) · `previewrows.go` (the answer's rows under the transcript's last line) · `toolblocks.go` · `rollup.go` · `checklist.go`/`checklistpin.go` · `followbanner.go` · `compacting.go` · `loop.go` |
 | Working/done lines | `internal/ui/beat.go` (start here) · `heartbeat.go` · `shimmer.go` · `heartbeatwords.go` · `roomwords.go` · `donewords.go` · `apiretry.go` (the line while claude retries the API) · `turnoutcome.go` (how the last turn ended: `notDone`, the failed bit) |
 | Roster, strip, status bar | `internal/ui/roster.go` · `sidebarsearch.go` (the search bar over the roster: its filter, keys and the one `rosterAgents`) · `rosterscroll.go` (the window, the wheel over the sidebar; pty test `cmd/wake/sidebarwheelscreen_unix_test.go`) · `rostersubs.go` · `tasktree.go` (running dispatches as a tree) · `subtranscript.go` (a subagent's own file read on open; daemon: `workflowdisk.go`'s `AgentHistory`) · `rostersection.go` (`all`, item 0, and the no-team box; pty test `cmd/wake/sidebarallscreen_unix_test.go`) · `usagebar.go` (the session-usage bar under the roster) · `friends.go` (the friend on it: the corner, its rows), `friendsart_skip.go`/`_ollie.go`/`_bo.go`/`_puff.go` (the art), `kittyplace.go` (as Kitty images), `cmd/wake/friends.go` (the kept pick, detection) · `awareness.go` · `statusbar.go` · `attention.go` (not `internal/core/attention.go` as the spec says) |
-| Completion | `internal/ui/completion.go` · `completionwindow.go` (the window, its rows, the key line) · `completionpath.go` · `completionpeers.go` · `completionindex.go` · pty tests `cmd/wake/atmenuscreen_unix_test.go`, `completionscrollscreen_unix_test.go` (the window) · findings `docs/superpowers/notes/2026-09-27-at-menu-findings.md` |
+| Completion | `internal/ui/completion.go` · `completionwindow.go` (the window, its rows, the key line) · `completionpath.go` · `completionpeers.go` · `completionindex.go` · `lastmessaged.go` (the agent last messaged leads the room's `@` menu) · pty tests `cmd/wake/atmenuscreen_unix_test.go`, `completionscrollscreen_unix_test.go` (the window), `atmenulastscreen_unix_test.go` (the agent last messaged) · findings `docs/superpowers/notes/2026-09-27-at-menu-findings.md` |
 | Dynamic workflows | decode: `internal/core/workflow.go` · `encode.go`'s `workflowSnapshotOf`/`workflowOf`/`DecodeWorkflowRun`/`EncodeStopTask`/`DecodeSidechainLine` · `rawjson.go` · frames: `internal/rpc/workflow.go` · daemon: `taskreplay.go`'s `withProgress` · `workflowdisk.go` (runs and agent transcripts through an `os.Root`) · `workflowsave.go` · ui: `tasks.go` · `fleettasks.go` · `taskhold.go` (an agent's early ending, held) · `rostersubs.go`'s `workflowRow` · `taskline.go` · `workflowroom.go` · `workflowview.go` · `workflowdraw.go` · `workflowagent.go` (the agent level) · `workflowdata.go` · `workflowsave.go` · pty test `cmd/wake/workflowscreen_unix_test.go` · findings `docs/superpowers/notes/2026-09-23-workflow-findings.md` |
 | Board | `internal/ui/board.go` · `boardtile.go` · `boardtilesection.go` · `boardrows.go` · `boardscroll.go` (the window both views scroll under) · `boardtranscript.go` |
 | `!cmd` shell lines | `internal/ui/bang.go` · `bangout.go` · `bangapp.go` (dispatch, `@who !cmd`, delivery) · `roombang.go` (the room's line: message, folded output, read-back; pty test `cmd/wake/roombangscreen_unix_test.go`) · `bangproc_unix.go` · the record `core.EncodeShellRun`/`Session.SendShell`, read back by `localreply.go`'s `shellRecord` · the block `internal/core/fence.go` · findings `docs/superpowers/notes/2026-10-25-bang-to-agent-findings.md` |
@@ -831,7 +836,7 @@ yet says so in bold.**
 | Version, install, upgrade | `internal/version/` (release number + `Build()`, stamped by `.goreleaser.yaml`) · daemon build on `rpc.Status.Build`, compared in `cmd/wake/staledaemon.go` · `wake fleets` via `daemon.FleetStates` · `scripts/install.sh` · `internal/upgrade/` · `cmd/wake/upgrade.go` · the update check `updatecheck.go`, asked by the room on its first frame and on a keystroke an hour on, and named on the strip as `↑ wake X` (`internal/ui/updatecue.go`) · replaced-binary launch: `core.AgentLauncherMismatch` |
 | Git branch lookup | `internal/gitref/` |
 | Fixtures | `testdata/stream/` (stdout) · `testdata/transcript/` (on-disk, a different format) · `testdata/input/` (lines Wake writes) · `testdata/workflow/` (on-disk workflow run records) · `testdata/sessions/` (Claude's session registry) |
-| Demo film, landing site | `demo/` (Python stand-in agent, VHS tapes) · the site generator `demo/page.py`, its words `demo/pagecopy.py` → the wake-landing repo |
+| Demo film, landing site | `demo/` (Python stand-in agent, VHS tapes) · the site generator `demo/page.py` (`--pages-only`: every page and icon, no clips), its words `demo/pagecopy.py`, its CSS and JS `demo/sitestyle.py`, its filming tools `demo/film.sh`, `takecheck.py` and `sweep.py`, its features cards `demo/cardcopy.py`, the keys page `demo/keyspage.py`, its words `demo/keycopy.py`, the keys it lists `demo/keys.py` (read from `internal/ui/legend.go`) → the wake-landing repo · the site's icon `demo/favicon.py`, read from `internal/ui/banner.go` and `theme.go` and held to a golden by `demo/test_favicon.py` · tests `demo/test_*.py` (run `python3 -m unittest discover -s demo`; not part of `make ci`) |
 | Fixture scrubber | `scripts/scrub-fixtures.py` · guard `internal/core/corpus_test.go` |
 
 ## Toolchain
@@ -900,8 +905,13 @@ guards (ui `WithStatus` fold, mcp `agentAuthored`, mcp `notInTheStatusReport`).
 
 ## Claude Code CLI surface
 
-**Verified against v2.1.332** (re-checked 2026-11-25: every flag below but `--permission-prompt-tool` has
-its own `--help` row, identical to 2.1.330's, and Wake's own argv ran live); corpus captured at 2.1.226–2.1.329. A fixture's `init` names its version. Findings notes:
+**Verified against v2.1.335** (re-checked 2026-12-02: every flag below but `--permission-prompt-tool` has
+its own `--help` row, identical to 2.1.332's bar `doctor`'s description, and Wake's own argv ran live **on a reduced
+set**: init, a tool turn, a foreground interrupt, `/clear` with a background shell, interrupt then stdin close with a
+shell running, plain and `now` mid-turn sends, `rewind_files` preview and restore, a conversation rewind and the
+session registry. **The self-paced and fixed `/loop`, background-subagent hand-back, foreground fork, permission
+deny/allow and skill/hook scenarios were not re-run on 2.1.335** - their last live run is 2.1.332's, and
+`docs/notes/deferred.md` lists them); corpus captured at 2.1.226–2.1.329. A fixture's `init` names its version. Findings notes:
 `docs/superpowers/notes/`.
 
 | Need | Flag |
@@ -974,6 +984,9 @@ its own `--help` row, identical to 2.1.330's, and Wake's own argv ran live); cor
   `wireFrame.StreamEvent` stays raw and a stream event it cannot read is nothing (`ui-invalidate.jsonl:2`).
 - **2.1.332 adds `system/commands_changed`** (the whole command list, seen once in the audit's runs) **and
   `init.sandbox_enabled`**: both decode as generic system chatter and nothing reads them (recorded live, no fixture).
+- **2.1.335 stamps `written_at` (an ISO time) on `init`, `command_lifecycle`, `result`, `rate_limit_event` and the
+  `status`, `session_title_changed`, `background_tasks_changed` and `task_*` system frames**, never on `stream_event`,
+  `assistant`, `user` or `control_response`; a 2.1.332 control run sends none, and nothing reads it (recorded live, no fixture).
 - The checklist is `TaskCreate`/`TaskUpdate` keyed on a monotonic id. Claude Code offers those tools by default only on
   older models (its docs: "Task tool availability"), so a current-model agent keeps no list and its working label is a
   pool word; `CLAUDE_CODE_ENABLE_TODO_TOOLS=1` in the operator's environment brings them back, which Wake passes through

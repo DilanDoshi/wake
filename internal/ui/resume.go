@@ -194,6 +194,9 @@ func (a App) rekeyed(st *rpc.Status) App {
 		if a.sessionID == ag.ID {
 			a.sessionID = conv // what a hang-up reattaches to, and whose ending closes this window
 		}
+		if a.lastMessaged == ag.ID {
+			a.lastMessaged = conv
+		}
 		if _, asked := a.waking[ag.ID]; asked {
 			a = a.awaitingWake(conv)
 		}

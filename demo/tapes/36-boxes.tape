@@ -1,6 +1,6 @@
 # BEAT 36 — the sidebar's team boxes, on the big fleet: a team is a box with its
-# header for a top edge, the agents above the first team a box under the pinned
-# all. /team moves an agent from one box to another; a click on a header picks that
+# header for a top edge, the agents with no team a box of their own headed `no team`,
+# and `all` the roster's first row. /team moves an agent from one box to another; a click on a header picks that
 # team's channel and its box wears the pick. The clicks are mouse reports written
 # by shiftkeys.py (gestures/36-boxes.json). Record it with WANT_AGENTS=22.
 Output .work/out/36-boxes.mp4
