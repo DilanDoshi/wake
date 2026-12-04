@@ -115,7 +115,9 @@ func (p Picker) quitBody(inner, tier int) string {
 
 // quitSlot is the cursored option's description, drawn as the card's own detail
 // slot (detailBlock: wrapped, never cut, under the options) held to the height of
-// the tallest description, so a ↓ changes its words and moves nothing else.
+// the tallest description, so a ↓ changes its words and moves nothing else. The
+// rows that make up the difference are detailBlock's empty slot, not blank ones:
+// cardFrame trims a body's trailing blank rows.
 func quitSlot(details []string, cursor, inner int) string {
 	blocks := make([]string, len(details))
 	tallest := 0
@@ -123,5 +125,9 @@ func quitSlot(details []string, cursor, inner int) string {
 		blocks[i] = detailBlock(detail, inner)
 		tallest = max(tallest, lipgloss.Height(blocks[i]))
 	}
-	return strings.Join(padRows(strings.Split(blocks[cursor], "\n"), tallest), "\n")
+	rows := strings.Split(blocks[cursor], "\n")
+	for len(rows) < tallest {
+		rows = append(rows, detailBlock("", inner))
+	}
+	return strings.Join(rows, "\n")
 }

@@ -6905,7 +6905,9 @@ shares the card's drawing and none of its lifecycle.
   warn-coloured box, the `⚠` headline in the top edge, the key line in the bottom. The question is wrapped by
   `questionText` (the card's own, never cut), each option is `optionRow`, and the cursored one's description is
   in one slot under them (`quitSlot`: the card's `detailBlock`, wrapped rather than cut - a description is what
-  the quit does - held to the height of the taller of the two, so a ↓ changes its words and moves nothing).
+  the quit does - held to the height of the taller of the two, so a ↓ changes its words and moves nothing; the difference is
+  `detailBlock`'s empty slot row, never a blank one, because `cardFrame` trims a body's trailing blank rows and
+  a blank-padded slot goes short exactly when no parked line follows it).
   *Amended 2026-12-03:* the owner first chose every option carrying its own description (variant A of the
   mockups) and, seeing it with the cursor on `never mind`, said "the description at the bottom still says ends 3
   agents, which should show only when the user is on the choice that will quit the team". Variant B, the card's

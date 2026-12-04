@@ -154,9 +154,11 @@ func TestTheKeysSwapTheQuitConfirmsDescription(t *testing.T) {
 	read(up, 0)
 }
 
-// The card is as tall with the cursor on one option as on the other, in every form
-// and at every width, and the options stand on the same rows: the slot is fixed, so
-// a ↓ moves nothing but its words. Fixed means the tallest of the two descriptions
+// The drawn card is as tall with the cursor on one option as on the other, in every
+// form, at every width and whether or not anyone is parked: the slot is fixed, so a
+// ↓ changes its words and moves nothing. Measured on the card as drawn, after
+// cardFrame has trimmed the body's trailing blank rows, which is where an unpadded
+// or blank-padded slot goes short. Fixed means the tallest of the two descriptions
 // wrapped, so the sweep must reach widths where they wrap to different heights.
 func TestTheQuitConfirmDoesNotChangeHeightWithTheCursor(t *testing.T) {
 	unequal := 0
@@ -164,40 +166,54 @@ func TestTheQuitConfirmDoesNotChangeHeightWithTheCursor(t *testing.T) {
 		for _, parked := range [][]string{nil, {"otto", "pia"}} {
 			p := confirmOver(t, members)
 			p.Parked = parked
-			for inner := 20; inner <= 120; inner++ {
-				if lipgloss.Height(detailBlock(quitDetailOf(members, 0), inner)) != lipgloss.Height(detailBlock(quitDetailOf(members, 1), inner)) {
+			for w := minBlockWidth; w <= 124; w++ {
+				if inner := w - cardFrameWidth; lipgloss.Height(detailBlock(quitDetailOf(members, 0), inner)) != lipgloss.Height(detailBlock(quitDetailOf(members, 1), inner)) {
 					unequal++
 				}
 				for tier := quitWhole; tier <= quitCount; tier++ {
 					p.Cursor = 0
-					first := p.quitBody(inner, tier)
+					first := lipgloss.Height(p.quitCard(w, tier))
 					p.Cursor = 1
-					second := p.quitBody(inner, tier)
-					if h1, h2 := lipgloss.Height(first), lipgloss.Height(second); h1 != h2 {
-						t.Errorf("%d members, %d parked, inner %d, tier %d: %d rows with the cursor on never mind and %d on the quit row",
-							members, len(parked), inner, tier, h1, h2)
+					if second := lipgloss.Height(p.quitCard(w, tier)); first != second {
+						t.Errorf("%d members, %d parked, width %d, tier %d: %d rows with the cursor on never mind and %d on the quit row",
+							members, len(parked), w, tier, first, second)
 					}
-				}
-			}
-			for _, width := range []int{40, 66, 94} {
-				at := func(cursor int) int {
-					p.Cursor = cursor
-					for i, row := range confirmRows(p, width) {
-						if strings.Contains(row, fmt.Sprintf(quitTeamOption, plural(members, "agent"))) {
-							return i
-						}
-					}
-					t.Fatalf("no quit row at %d", width)
-					return -1
-				}
-				if a, b := at(0), at(1); a != b {
-					t.Errorf("%d members, width %d: the quit row is on row %d, then %d, as the cursor moves", members, width, a, b)
 				}
 			}
 		}
 	}
 	if unequal == 0 {
 		t.Error("the sweep never reaches a width where the two descriptions wrap to different heights, so it cannot see an unpadded slot")
+	}
+}
+
+// A pane too short for the whole card draws the same form wherever the cursor is:
+// the form is chosen by height, so a card that grew a row on ↓ would drop its slot
+// at the moment the operator moved onto the quit row.
+func TestTheQuitConfirmDrawsTheSameFormWhereverTheCursorIs(t *testing.T) {
+	checked := 0
+	for _, members := range []int{1, 3, 45} {
+		for _, parked := range [][]string{nil, {"otto"}} {
+			p := confirmOver(t, members)
+			p.Parked = parked
+			for _, w := range []int{40, 66, 94} {
+				whole, _, _ := quitHeights(p, w)
+				for room := 1; room <= whole+2; room++ {
+					p.room = room
+					p.Cursor = 0
+					first := lipgloss.Height(p.View(w))
+					p.Cursor = 1
+					if second := lipgloss.Height(p.View(w)); first != second {
+						t.Errorf("%d members, %d parked, width %d, room %d: %d rows at the first option, %d at the quit row",
+							members, len(parked), w, room, first, second)
+					}
+					checked++
+				}
+			}
+		}
+	}
+	if checked == 0 {
+		t.Error("checked nothing")
 	}
 }
 
@@ -504,6 +520,14 @@ func TestAPaneGivesTheQuitConfirmItsRoom(t *testing.T) {
 
 func sweepTheConfirm(t *testing.T, name string, host quitHost) {
 	t.Helper()
+	for cursor := range 2 {
+		host.app.picker.Cursor = cursor
+		sweepTheConfirmAt(t, fmt.Sprintf("%s, cursor %d", name, cursor), host)
+	}
+}
+
+func sweepTheConfirmAt(t *testing.T, name string, host quitHost) {
+	t.Helper()
 	const width = 100
 	a := host.app
 	bare := a
@@ -524,9 +548,9 @@ func sweepTheConfirm(t *testing.T, name string, host quitHost) {
 		if !strings.Contains(out, quitRow) || !strings.Contains(out, cardMoveKeys) {
 			t.Errorf("%s, pane height %d (room %d, count tier %d rows): the quit row or the key line is gone:\n%s", name, h, room, count, out)
 		}
-		hasDetail, hasNames := strings.Contains(out, quitNeverMindDetail), strings.Contains(out, agentPrefix+a.picker.Names[0])
+		hasDetail, hasNames := strings.Contains(out, quitDetailOf(len(a.picker.Targets), a.picker.Cursor)), strings.Contains(out, agentPrefix+a.picker.Names[0])
 		if hasDetail != (room >= whole) || hasNames != (room >= short) {
-			t.Errorf("%s, pane height %d: room %d, descriptions %v, names %v, want the tiers of %d, %d and %d rows",
+			t.Errorf("%s, pane height %d: room %d, slot %v, names %v, want the tiers of %d, %d and %d rows",
 				name, h, room, hasDetail, hasNames, whole, short, count)
 		}
 		sawWhole, sawShort, sawCount = sawWhole || hasDetail, sawShort || (hasNames && !hasDetail), sawCount || !hasNames
