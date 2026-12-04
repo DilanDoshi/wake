@@ -55,10 +55,10 @@ parked, the notice says `@backend is parked - /resume @backend brings it back`.
 in this daemon or it came back from a `⌃Q`.
 
 **`/quit @backend`** ends the team's live agents the way `/quit` ends one, so it asks first. A card over the
-composer, drawn like a question from an agent, names who would end and says under each choice what it does,
+composer, drawn like a question from an agent, names who would end and says, under the choices, what the one the cursor is on does,
 with its cursor on **never mind**: `↓` then `↵` quits them, and `↵` alone or `esc` does nothing. A quit ends
 the live agents; their conversations stay, and `/resume` can reopen one. Members already parked stay parked,
-and a card with room says so. In a short pane the card drops the descriptions and the parked line first, then
+and a card with room says so. In a short pane the card drops that line and the parked line first, then
 counts the members instead of naming them, so the choice and its keys stay on screen. Each row leaves your roster once its ending lands.
 
 In the room, `@backend /park` and `@backend /quit` do the same. A live agent that happens to share the

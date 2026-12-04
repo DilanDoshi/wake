@@ -326,8 +326,8 @@ One line each; the full argument is in the named file or `docs/notes/decisions.m
 - **A team's verbs** (owner's 2026-11-09 yes, `internal/ui/teamverbs.go`): `/park @team` parks its live
   members but a blocked one and confirms once for the team; `/resume <team>` wakes its parked ones, the
   book's included; `/quit @team` opens a Picker whose cursor starts on `never mind` (↓ ↵ quits), drawn as
-  a question card (owner's 2026-12-01 ask: the card's frame, a question naming the team and who it stops, a
-  description under each option, who stays parked, the card's key line; a short pane drops the descriptions and
+  a question card (owner's 2026-12-01 ask: the card's frame, a question naming the team and who it stops, the
+  cursored option's description in one fixed slot under them, who stays parked, the card's key line; a short pane drops the slot and
   the parked line, then counts the members instead of naming them; `quitconfirm.go`, through `cardFrame`), over targets held from the open, and stops
   only those still live. A lone `@` is no handle for `/park`, `/quit` (`aimAt`) or `/resume`. Members are `@team`'s - `App.live`, never
   the manager - and `@who` resolves as `core.Resolve` routes: a live agent, a team, a parked agent. N

@@ -1,10 +1,11 @@
 package ui
 
 // The team-quit confirm, drawn as a question card (owner's 2026-12-01 ask): the
-// card's frame and ⚠ lead, a question naming the team and who it stops, each
-// option with its own description, and the card's key line. It stays a Picker,
-// not a Card - picker.go says why - so it shares the card's drawing and none of
-// its lifecycle: cardFrame, optionRow, detailBlock.
+// card's frame and ⚠ lead, a question naming the team and who it stops, the two
+// options, the cursored one's description in one slot under them (owner's
+// 2026-12-03 pick), and the card's key line. It stays a Picker, not a Card -
+// picker.go says why - so it shares the card's drawing and none of its
+// lifecycle: cardFrame, optionRow, detailBlock.
 
 import (
 	"fmt"
@@ -23,7 +24,7 @@ const (
 	quitConfirmAsk      = "Stop %s, the live %s of %s%s?"
 	quitConfirmCountAsk = "Stop %s of %s%s?"
 
-	// What each option does, drawn under it. "for good" belongs to the quit
+	// What each option does, drawn when the cursor is on it. "for good" belongs to the quit
 	// option's label alone: the live process does not come back, but the
 	// conversation stays on disk (quit.go), so a description that claimed the
 	// quit "cannot be resumed" would be false.
@@ -36,7 +37,8 @@ const (
 )
 
 // The card's three forms, fullest first: everything; the question and the two
-// options; the same with the members counted, not named.
+// options, the description slot and the parked line gone; the same with the
+// members counted, not named.
 const (
 	quitWhole = iota
 	quitShort
@@ -72,8 +74,8 @@ func quitKeys(inner int) string {
 	return cardMoveKeys
 }
 
-// quitBody is the question, then each option with its description, then who stays
-// parked. The descriptions are wrapped, never cut: they are what the quit does.
+// quitBody is the question, the two options, the cursored option's description,
+// then who stays parked. The words are wrapped, never cut: they are what the quit does.
 func (p Picker) quitBody(inner, tier int) string {
 	n := len(p.Targets)
 	ask := fmt.Sprintf(quitConfirmCountAsk, plural(n, "live agent"), agentPrefix, p.Team)
@@ -88,7 +90,6 @@ func (p Picker) quitBody(inner, tier int) string {
 	if n == 1 {
 		ends = quitEndsOne
 	}
-	details := []string{quitNeverMindDetail, ends}
 	whole := tier == quitWhole
 	rows := []string{questionText(ask, inner)}
 	if whole {
@@ -96,9 +97,9 @@ func (p Picker) quitBody(inner, tier int) string {
 	}
 	for i, option := range p.Options {
 		rows = append(rows, optionRow(option, inner, i == p.Cursor, false, AccentStyle))
-		if whole {
-			rows = append(rows, detailBlock(details[i], inner))
-		}
+	}
+	if whole {
+		rows = append(rows, "", quitSlot([]string{quitNeverMindDetail, ends}, p.Cursor, inner))
 	}
 	if whole && len(p.Parked) > 0 {
 		stays, them := "stays", "it"
@@ -110,4 +111,17 @@ func (p Picker) quitBody(inner, tier int) string {
 		rows = append(rows, "", detailBlock(parked, inner))
 	}
 	return strings.Join(rows, "\n")
+}
+
+// quitSlot is the cursored option's description, drawn as the card's own detail
+// slot (detailBlock: wrapped, never cut, under the options) held to the height of
+// the tallest description, so a ↓ changes its words and moves nothing else.
+func quitSlot(details []string, cursor, inner int) string {
+	blocks := make([]string, len(details))
+	tallest := 0
+	for i, detail := range details {
+		blocks[i] = detailBlock(detail, inner)
+		tallest = max(tallest, lipgloss.Height(blocks[i]))
+	}
+	return strings.Join(padRows(strings.Split(blocks[cursor], "\n"), tallest), "\n")
 }

@@ -6903,10 +6903,14 @@ shares the card's drawing and none of its lifecycle.
 
 - **One frame.** `Cards.draw`'s geometry became `cardFrame`, which both the card and `Picker.quitView` call: the
   warn-coloured box, the `⚠` headline in the top edge, the key line in the bottom. The question is wrapped by
-  `questionText` (the card's own, never cut), each option is `optionRow` with its description under it
-  (`detailBlock`, wrapped rather than cut: a description is what the quit does). The owner chose every option
-  carrying its own description over the card's habit of one slot under the list (variant A of the mockups); with
-  two options the height never moves with the cursor.
+  `questionText` (the card's own, never cut), each option is `optionRow`, and the cursored one's description is
+  in one slot under them (`quitSlot`: the card's `detailBlock`, wrapped rather than cut - a description is what
+  the quit does - held to the height of the taller of the two, so a ↓ changes its words and moves nothing).
+  *Amended 2026-12-03:* the owner first chose every option carrying its own description (variant A of the
+  mockups) and, seeing it with the cursor on `never mind`, said "the description at the bottom still says ends 3
+  agents, which should show only when the user is on the choice that will quit the team". Variant B, the card's
+  own habit, replaced it. `TestOnlyTheCursoredQuitOptionsDescriptionIsDrawn`,
+  `TestTheKeysSwapTheQuitConfirmsDescription`, `TestTheQuitConfirmDoesNotChangeHeightWithTheCursor`.
 - **The wording was wrong and is fixed.** The old header said "a quit cannot be resumed". A quit ends the live
   process and leaves the transcript, which `/resume` can reopen (`quit.go`, decisions 2026-11-22). The card says
   "Ends them now. Their conversations stay; /resume can reopen one.", and "for good" appears once, on the option
@@ -6916,7 +6920,7 @@ shares the card's drawing and none of its lifecycle.
 - **A short pane keeps the quit row and the key line.** The pane clips a menu from the bottom, which on a 10-row
   card would take them first. `pickerView` hands the room (`menuRoom`, as `resumeView` does) and the card is
   drawn in the fullest of three forms that fits (`quitView`): everything; the question and the two options (no
-  descriptions, no parked line); the same with the members counted, not named. The last is for a team whose
+  description slot, no parked line); the same with the members counted, not named. The last is for a team whose
   names alone would fill the pane (45 members at 94 columns are five rows of question). The names are on the
   card whenever the pane can hold them with the options. `TestAShortPaneKeepsTheQuitRowAndTheKeyLine`,
   `TestALongTeamFallsBackToItsCountBeforeTheQuitRowIsCut` and `TestAPaneGivesTheQuitConfirmItsRoom` (the room
@@ -6926,7 +6930,7 @@ shares the card's drawing and none of its lifecycle.
   mid-word. `quitKeys` budgets the edge's real room (`inner - 4`). The ask card's own `keyLine` is handed `inner`
   and still cuts by up to four columns (`deferred.md`, 2026-12-02). Held from 30 columns up
   (`TestTheQuitConfirmsKeyLineIsNeverCutMidWord`); a pane narrower than that cuts every card's key line.
-- **Who stays parked is drawn only in the fullest form.** With the descriptions it is the first thing a short pane
+- **Who stays parked is drawn only in the fullest form.** With the description slot it is the first thing a short pane
   drops, and the timed notice that used to carry it is gone, so a pane that cannot hold the whole card says nothing
   of parked members: the choice and its keys are what must stay on screen.
 - **Keys and behaviour are unchanged**: the cursor opens on `never mind`, ↓ ↵ quits, targets are held, esc closes it,

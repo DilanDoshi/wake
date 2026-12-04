@@ -14,7 +14,8 @@ import (
 )
 
 // The team-quit confirm drawn as a question card: its frame, a question naming the
-// team and who it stops, a description under each option, the card's key line.
+// team and who it stops, the cursored option's description in one slot under the
+// list, the card's key line.
 // What it does when a key is pressed is teamverbs_test.go's; this is how it looks.
 
 // otto is parked on backend, so the confirm says he stays parked.
@@ -89,33 +90,114 @@ func TestTheQuitConfirmNamesTheTeamAndEveryMemberItStops(t *testing.T) {
 	}
 }
 
-// Each option has its own description, always drawn: the row under an option is
-// what choosing it does.
-func TestEachQuitOptionHasItsDescriptionUnderIt(t *testing.T) {
-	for _, tc := range []struct {
-		members int
-		ends    string
-	}{{1, quitEndsOne}, {3, quitEndsMany}} {
-		rows := append(confirmRows(confirmOver(t, tc.members), 94), "", "") // a missing row reads as empty, not as a panic
-		neverMinds, quits := 0, 0
-		for i, row := range rows {
-			switch {
-			case strings.Contains(row, quitNeverMind):
-				neverMinds++
-				if !strings.Contains(rows[i+1], quitNeverMindDetail) {
-					t.Errorf("%d members: under %q is %q, want its description", tc.members, quitNeverMind, rows[i+1])
-				}
-			case strings.Contains(row, fmt.Sprintf(quitTeamOption, plural(tc.members, "agent"))):
-				quits++
-				if !strings.Contains(rows[i+1], tc.ends) {
-					t.Errorf("%d members: under the quit option is %q, want %q", tc.members, rows[i+1], tc.ends)
+// quitDetailOf is the description the confirm draws with the cursor on an option,
+// written from the constants and not read back from the card, so a swapped pair
+// goes red.
+func quitDetailOf(members, cursor int) string {
+	switch {
+	case cursor == 0:
+		return quitNeverMindDetail
+	case members == 1:
+		return quitEndsOne
+	}
+	return quitEndsMany
+}
+
+// flatText is a view's words on one line, the box's walls left out, so a wrapped
+// description still reads whole.
+func flatText(view string) string {
+	return strings.Join(strings.Fields(strings.ReplaceAll(stripANSI(view), "│", " ")), " ")
+}
+
+// Only the cursored option's description is drawn, in one slot under the list
+// (owner's 2026-12-03 pick of variant B): "Ends 3 agents" beside the cursor on
+// never mind said a quit was coming that the cursor had not chosen.
+func TestOnlyTheCursoredQuitOptionsDescriptionIsDrawn(t *testing.T) {
+	drawn := 0
+	for _, members := range []int{1, 3} {
+		for _, parked := range [][]string{nil, {"otto"}} {
+			for cursor := range 2 {
+				p := confirmOver(t, members)
+				p.Parked, p.Cursor = parked, cursor
+				for _, width := range []int{40, 66, 94} {
+					out := flatText(p.View(width))
+					if !strings.Contains(out, quitDetailOf(members, cursor)) {
+						t.Errorf("%d members, cursor %d, width %d: the cursored option's description is not drawn:\n%s", members, cursor, width, out)
+					}
+					if other := quitDetailOf(members, 1-cursor); strings.Contains(out, other) {
+						t.Errorf("%d members, cursor %d, width %d: the other option's description %q is drawn:\n%s", members, cursor, width, other, out)
+					}
+					drawn++
 				}
 			}
 		}
-		if neverMinds != 1 || quits != 1 {
-			t.Errorf("%d members: %d never mind rows and %d quit rows, want one of each (a loop that matched none checked nothing)",
-				tc.members, neverMinds, quits)
+	}
+	if drawn != 24 {
+		t.Errorf("checked %d views, want 24 (a loop that ran short checked nothing)", drawn)
+	}
+}
+
+// ↓ and ↑ swap the slot's words: the keys the operator presses, not a Picker built by hand.
+func TestTheKeysSwapTheQuitConfirmsDescription(t *testing.T) {
+	a := quitConfirmApp(t) // sydney and thea
+	read := func(a App, cursor int) {
+		t.Helper()
+		out := flatText(a.picker.View(94))
+		if !strings.Contains(out, quitDetailOf(2, cursor)) || strings.Contains(out, quitDetailOf(2, 1-cursor)) {
+			t.Errorf("cursor %d: the slot reads wrong:\n%s", cursor, out)
 		}
+	}
+	read(a, 0)
+	down, _ := keyed(a, tea.KeyMsg{Type: tea.KeyDown})
+	read(down, 1)
+	up, _ := keyed(down, tea.KeyMsg{Type: tea.KeyUp})
+	read(up, 0)
+}
+
+// The card is as tall with the cursor on one option as on the other, in every form
+// and at every width, and the options stand on the same rows: the slot is fixed, so
+// a ↓ moves nothing but its words. Fixed means the tallest of the two descriptions
+// wrapped, so the sweep must reach widths where they wrap to different heights.
+func TestTheQuitConfirmDoesNotChangeHeightWithTheCursor(t *testing.T) {
+	unequal := 0
+	for _, members := range []int{1, 3, 45} {
+		for _, parked := range [][]string{nil, {"otto", "pia"}} {
+			p := confirmOver(t, members)
+			p.Parked = parked
+			for inner := 20; inner <= 120; inner++ {
+				if lipgloss.Height(detailBlock(quitDetailOf(members, 0), inner)) != lipgloss.Height(detailBlock(quitDetailOf(members, 1), inner)) {
+					unequal++
+				}
+				for tier := quitWhole; tier <= quitCount; tier++ {
+					p.Cursor = 0
+					first := p.quitBody(inner, tier)
+					p.Cursor = 1
+					second := p.quitBody(inner, tier)
+					if h1, h2 := lipgloss.Height(first), lipgloss.Height(second); h1 != h2 {
+						t.Errorf("%d members, %d parked, inner %d, tier %d: %d rows with the cursor on never mind and %d on the quit row",
+							members, len(parked), inner, tier, h1, h2)
+					}
+				}
+			}
+			for _, width := range []int{40, 66, 94} {
+				at := func(cursor int) int {
+					p.Cursor = cursor
+					for i, row := range confirmRows(p, width) {
+						if strings.Contains(row, fmt.Sprintf(quitTeamOption, plural(members, "agent"))) {
+							return i
+						}
+					}
+					t.Fatalf("no quit row at %d", width)
+					return -1
+				}
+				if a, b := at(0), at(1); a != b {
+					t.Errorf("%d members, width %d: the quit row is on row %d, then %d, as the cursor moves", members, width, a, b)
+				}
+			}
+		}
+	}
+	if unequal == 0 {
+		t.Error("the sweep never reaches a width where the two descriptions wrap to different heights, so it cannot see an unpadded slot")
 	}
 }
 
@@ -123,24 +205,34 @@ func TestEachQuitOptionHasItsDescriptionUnderIt(t *testing.T) {
 // reopen (quit.go). So nothing the card draws says it cannot be resumed, and
 // "for good" is said once, of the process, on the option that ends it.
 func TestTheQuitConfirmClaimsNothingAQuitDoesNotDo(t *testing.T) {
+	said := 0
 	for _, members := range []int{1, 3} {
 		for _, parked := range [][]string{nil, {"otto"}, {"otto", "pia"}} {
-			p := confirmOver(t, members)
-			p.Parked = parked
-			for _, width := range []int{40, 66, 94} {
-				out := strings.Join(strings.Fields(stripANSI(p.View(width))), " ")
-				if strings.Contains(out, "cannot be resumed") {
-					t.Errorf("%d members, %d parked, width %d: the card says a quit cannot be resumed:\n%s", members, len(parked), width, out)
-				}
-				if n := strings.Count(out, "for good"); n != 1 {
-					t.Errorf("%d members, %d parked, width %d: \"for good\" is drawn %d times, want once on the quit option:\n%s",
-						members, len(parked), width, n, out)
-				}
-				if !strings.Contains(out, resumeVerb) {
-					t.Errorf("%d members, width %d: the card never says %s can reopen a conversation:\n%s", members, width, resumeVerb, out)
+			for cursor := range 2 {
+				p := confirmOver(t, members)
+				p.Parked, p.Cursor = parked, cursor
+				for _, width := range []int{40, 66, 94} {
+					out := flatText(p.View(width))
+					if strings.Contains(out, "cannot be resumed") {
+						t.Errorf("%d members, %d parked, cursor %d, width %d: the card says a quit cannot be resumed:\n%s", members, len(parked), cursor, width, out)
+					}
+					if n := strings.Count(out, "for good"); n != 1 {
+						t.Errorf("%d members, %d parked, cursor %d, width %d: \"for good\" is drawn %d times, want once on the quit option:\n%s",
+							members, len(parked), cursor, width, n, out)
+					}
+					// The parked line names resume too, so only an empty one proves the quit's own words say it.
+					if cursor == 1 && len(parked) == 0 {
+						said++
+						if !strings.Contains(out, resumeVerb) {
+							t.Errorf("%d members, width %d: the quit's description never says %s can reopen a conversation:\n%s", members, width, resumeVerb, out)
+						}
+					}
 				}
 			}
 		}
+	}
+	if said != 6 {
+		t.Errorf("checked the quit's own words %d times, want 6", said)
 	}
 }
 
@@ -189,9 +281,9 @@ func TestTheQuitConfirmNamesWhoStaysParkedAndHoldsIt(t *testing.T) {
 	}
 }
 
-// A short pane keeps the quit row and the key line: the descriptions and the
-// parked line go first, then the card is the question and its two options. It
-// is never taller than the room it was given once that holds the short form.
+// A short pane keeps the quit row and the key line: the description slot and the
+// parked line go first, then the card is the question and its two options. It is
+// never taller than the room it was given once that holds the short form.
 func TestAShortPaneKeepsTheQuitRowAndTheKeyLine(t *testing.T) {
 	p := confirmOver(t, 3)
 	p.Parked = []string{"otto"}
@@ -203,17 +295,20 @@ func TestAShortPaneKeepsTheQuitRowAndTheKeyLine(t *testing.T) {
 	if short >= whole {
 		t.Fatalf("the short form is %d rows and the whole %d: nothing is dropped", short, whole)
 	}
-	for room := 1; room <= whole+3; room++ {
-		p.room = room
-		out := stripANSI(p.View(94))
-		if !strings.Contains(out, quitRow) || !strings.Contains(out, quitConfirmKeys) {
-			t.Errorf("room %d lost the quit row or the key line:\n%s", room, out)
-		}
-		if room >= short && lipgloss.Height(out) > room {
-			t.Errorf("room %d draws %d rows", room, lipgloss.Height(out))
-		}
-		if wholeDrawn := strings.Contains(out, quitNeverMindDetail); wholeDrawn != (room >= whole) {
-			t.Errorf("room %d: descriptions drawn %v, want %v (the whole card is %d rows)", room, wholeDrawn, room >= whole, whole)
+	for cursor := range 2 {
+		p.Cursor = cursor
+		for room := 1; room <= whole+3; room++ {
+			p.room = room
+			out := stripANSI(p.View(94))
+			if !strings.Contains(out, quitRow) || !strings.Contains(out, quitConfirmKeys) {
+				t.Errorf("cursor %d, room %d lost the quit row or the key line:\n%s", cursor, room, out)
+			}
+			if room >= short && lipgloss.Height(out) > room {
+				t.Errorf("cursor %d, room %d draws %d rows", cursor, room, lipgloss.Height(out))
+			}
+			if wholeDrawn := strings.Contains(out, quitDetailOf(3, cursor)); wholeDrawn != (room >= whole) {
+				t.Errorf("cursor %d, room %d: the slot is drawn %v, want %v (the whole card is %d rows)", cursor, room, wholeDrawn, room >= whole, whole)
+			}
 		}
 	}
 }
