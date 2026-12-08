@@ -72,7 +72,8 @@ screen-scrapes** — all state comes from structured JSON on stdout.
   arm detach (`↵` confirms, `⌃O` cancels) · `⌃C` park focused · `⌃Q` arm park-all & quit (second
   `⌃Q` confirms) · **`⌃C⌃C` emergency quit** (read off the tty before Bubble Tea) · `⇥` focus (completes
   over a `/` or `@` word) · `⇧⇥` permission mode · `⌃X` next blocked · `⌃F` jump to an agent by name · `⇧←→` move between drawn panes · `⌥↵`/`⌃J` newline ·
-  `⌃D` open here · `⌃Y` new column · `⌃B` open below · `⌃W` close pane · `⌃A` toggle the
+  `⌃D` open here · `⌃Y` new column · `⌃B` open below · `⌃W` close pane · `⌃R` show or hide the right
+  sidebar · `⇞⇟` scroll a page · `⌃A` toggle the
   lone-`@name`/`@team` narrowing · `⌃E` expand folded results / card descriptions.
 - **Wake's slash commands** (`internal/ui/slash.go`): `/resume`, `/new`, `/name`, `/task`, `/color`,
   `/team`, `/quit`, `/park`, `/adopt`, `/mcp`, `/login`, `/reauth`, `/manager`, `/manager-stop`, `/board`,
