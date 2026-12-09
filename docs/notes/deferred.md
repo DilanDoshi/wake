@@ -6659,3 +6659,8 @@ An agent on several teams shipped (`decisions.md`, 2026-12-08). Left out on purp
 - **A transcript no record names** (opened from `/resume`'s picker) has no team to restore.
 - **The `Team` field on the wire** stays beside `Teams` for other builds; remove it once no supported daemon or
   tool reads it.
+- **A team literally named `leave`** in a park book or `parkready.json` written before this branch is dropped when
+  its agent wakes (`leave` is reserved now, `rpc.NormalizeTeams` refuses it). The agent wakes on its other teams.
+- **A cap on teams per agent.** The owner's rule is no limit; the manager's `set_team` can add without bound, and the
+  fleet note names every team and teammate in `--append-system-prompt`, so a very long list could outgrow an
+  argument limit. Nothing a person types gets near it. Cap in the daemon's `setTeam` if it ever matters.

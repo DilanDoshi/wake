@@ -155,11 +155,13 @@ func (s *server) noteTeam(team string) {
 	s.teamOrder = append(s.teamOrder, team)
 }
 
-// orderTeams is the live teams in creation order, and where s.teamOrder grows.
+// orderTeams is the teams of the sessions it is given in creation order, and where
+// s.teamOrder grows. fleet() hands it the live sessions and the park book's, so a
+// team only a parked agent wears still ships.
 // Every path that tags a session - /team, and a woken session's restored tag -
 // shows up in the report's sessions, so appending here as a new team first
 // appears catches them all in one place rather than at each mutation site. The
-// result is that order filtered to the teams a live session still wears, so an
+// result is that order filtered to the teams one of them still wears, so an
 // emptied team stops shipping but keeps its rank for when a member returns.
 // Bounded by the distinct team names a human types. Under s.mu, which guards
 // teamOrder; the sessions are sorted, so a new team's rank is deterministic

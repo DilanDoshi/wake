@@ -270,10 +270,11 @@ func TestACrashHandOverKeepsEverySessionsTeams(t *testing.T) {
 	}
 }
 
-// A fresh daemon over a book of team-tagged sessions lists those teams, so a
-// client draws each parked agent in every box it was on and not under `no team`
-// (the report's Teams was built from live sessions alone). The order is stable:
-// each agent's own order of teams, agents by id.
+// A fresh daemon over a book of team-tagged sessions lists those teams (the
+// report's Teams was built from live sessions alone), so the headers and menus a
+// woken agent lands under exist before it does. A book-parked agent is no sidebar
+// row, so nothing here is drawn until a wake. The order is stable: each agent's own
+// order of teams, agents by id.
 func TestAFreshDaemonOverATeamTaggedBookListsThoseTeams(t *testing.T) {
 	sock := tempSocket(t)
 	for _, id := range []string{idAlpha, idBeta, idGamma} {
@@ -300,7 +301,7 @@ func TestAFreshDaemonOverATeamTaggedBookListsThoseTeams(t *testing.T) {
 
 	want := []string{"web", "api", "ops"}
 	if got := c.status().Teams; !slices.Equal(got, want) {
-		t.Fatalf("a fresh daemon over the book lists teams %v, want %v: a parked agent would be drawn under no team", got, want)
+		t.Fatalf("a fresh daemon over the book lists teams %v, want %v: the book's teams are missing from the report", got, want)
 	}
 	// A second client, and a later report, see the same order.
 	if got := attach(t, sock).status().Teams; !slices.Equal(got, want) {
@@ -310,7 +311,7 @@ func TestAFreshDaemonOverATeamTaggedBookListsThoseTeams(t *testing.T) {
 	// Waking one keeps the order its team held while it was parked.
 	woken := wakeOutcome(c, idBeta)
 	if !woken.woke {
-		t.Skipf("no wake to compare (%s)", woken.why)
+		t.Fatalf("the parked agent did not come back, so there is no order to compare: %s", woken.why)
 	}
 	if got := c.status().Teams; !slices.Equal(got, want) {
 		t.Errorf("after a wake the teams are %v, want %v", got, want)

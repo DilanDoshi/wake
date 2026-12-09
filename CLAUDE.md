@@ -460,7 +460,8 @@ One line each; the full argument is in the named file or `docs/notes/decisions.m
   row and state in each (`Fleet.sections`, one `Agent.boxed` copy per team), counted once in `all · N`, and the
   cursor is a session id plus the box it is in (`Roster.Box`), so `⇧↑↓` stops on each copy and a click or drag on either opens or moves
   the one agent; with it selected every copy is lit and the cursor's own brighter (two levels of the accent,
-  `copyStyle`; the board marks its rows and tiles the same way, `rowMark`); the agents with no team are a box
+  `copyStyle`; the board marks its rows and tiles the same way, `rowMark`); the box is re-homed where drawn when a report
+  moves the agent (`Roster.homed`), a dispatch row is selected under one copy only, and the board's title counts agents; the agents with no team are a box
   of their own headed `no team`, a header that picks nothing (it is no channel, so no click target and no `⇧↑↓` stop, and a
   space no team name can hold). It is never lit; the first row of the list is `all`, a plain rule, `all · N` (N is every
   non-ended roster row, the manager and parked agents included, the filter aside; the strip's state segments add up to it,

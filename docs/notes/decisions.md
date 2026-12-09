@@ -6966,9 +6966,15 @@ what is not obvious from the code.
   cursor's own is brighter**: two levels of the one accent (`AccentCopy` is the accent a level dimmer, `copyStyle` the
   row's fainter ink), no glyph. The predicate is "same id = lit, same id and same box = brighter"; board rows and
   tiles take the same two levels (`rowMark`: `markNone`, `markCopy`, `markCursor`). Golden tests at the sidebar's
-  23 columns hold both levels. A team header, an agent on one team and `no team` are never lit.
-- **Routing.** `@team` reaches every live agent with that team among its teams, **each written once** even when the
-  draft names two teams it is on; a team channel includes a multi-team agent's lines in each of its teams.
+  23 columns hold both levels. A team header, an agent on one team and `no team` are never lit. **The cursor is an id plus a box, and the box is
+  re-homed where the sidebar draws it** (`Roster.homed`): a report that moves the selected agent to another team leaves
+  `Roster.Box` naming a box it is no longer in, and its one row would be drawn as a faint copy of itself. A dispatch
+  row under an agent is selected only under the copy the cursor is in, in the sidebar and on the board, and opening
+  the second copy from the board puts the sidebar cursor on its box. The board's title counts agents (`BOARD - 3
+  agents` for three, one of them on two teams); a window is located by row, and says `of N rows` once a repeat makes
+  the rows more than the agents.
+- **Routing.** `@team` reaches every live agent with that team among its teams, **each written once** (the
+  fan-out walks the live agents, so a member of the team is one write however many teams it wears); a team channel includes a multi-team agent's lines in each of its teams.
   `/park @backend`, `/quit @backend` and `/resume backend` act on that team's live or parked members and nothing
   else: an agent on backend and frontend is parked by `/park @backend`, and stays on frontend's list.
 - **Park keeps the whole list.** `recordFor` copies every team into the park record, an in-process wake, a wake
@@ -6980,14 +6986,17 @@ what is not obvious from the code.
   everyone on it. The fleet note names each team the agent is on and its teammates, labels fenced as before.
 - **The manager's `set_team`** takes `team`, and with `leave: true` removes that one; `none` clears all. Its
   description spells the three out. `FrameTeamLeave` has its own verdict in `cmd/wake/mcpguard_test.go`'s
-  `managerVerbs` (allowed: it is the same authority as `set_team` and the daemon fences the name first), and it
-  fails closed: an unreadable reply leaves the teams as they were.
+  `managerVerbs` (allowed: it is the same authority as `set_team` and the daemon fences the name first), and a
+  leave the daemon refuses, or whose reply never arrives, is reported to the manager as an error and never as done (a
+  send whose reply was lost may still have taken effect: the same as every other verb on that connection).
 - **The quirk the owner saw and its true scope.** The ask said a parked agent after `⌃Q` and a reopen was drawn
   under `no team`. A book-parked agent is **no sidebar row by design** (`rpc.Status.Parked` is disjoint from
   `Sessions`; the reopened room draws the manager alone, `TestAnAgentOnSeveralTeamsKeepsItsBoxes...` holds it), so
-  the row itself was never drawn there; what was true is that the report's *team list* left out every team only a
-  book's agents wear, so the team's header, `/resume <team>`'s menu and the first row drawn for a woken agent had no
-  box until a live member existed. `report.go` now builds `st.Teams` from sessions **and** the book's parked records
+  the row itself was never drawn there. What can be said of the report is that its *team list* left out every team only
+  a book's agents wear; no wrongly drawn row was found that this causes (a woken agent's own row carries its teams in
+  the same report, and `/resume`'s menu reads the book's rows), so this is groundwork the owner's ask named rather
+  than a fix for a defect seen: `/team <partial>` completes a book-only team and its rank in the section order is
+  fixed before a member wakes. `wake status --team` names only the teams a session wears. `report.go` now builds `st.Teams` from sessions **and** the book's parked records
   (`orderTeams`), in the report's sorted order, so the list is deterministic for a given book. A ⌃C-parked agent
   *is* a row (state `parked`) and has always been drawn in its teams' boxes; it now is in every one. A team whose
   members are all parked is still a channel and still **not** an `@team` offer (`liveTeamOffers`: nobody would be
