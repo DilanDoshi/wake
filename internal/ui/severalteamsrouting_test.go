@@ -100,6 +100,25 @@ func TestQuitATeamNamesAnAgentOnSeveralTeamsOnce(t *testing.T) {
 	}
 }
 
+// The team-quit card says who stays parked for the team asked: an agent parked on
+// both teams once, one parked on another team's alone not at all.
+func TestTheQuitCardNamesWhoStaysParkedOnTheTeamAsked(t *testing.T) {
+	st := multiTeamStatus()
+	st.Sessions = append(st.Sessions,
+		onTeams("s4", "dana", rpc.StateParked, "backend", "frontend"),
+		onTeams("s5", "eve", rpc.StateParked, "backend"))
+	next, _, _ := newRoomApp(t).withSize(200, 40).applyStatus(&st).slash(quitVerb + " @frontend")
+	if !slices.Equal(next.picker.Parked, []string{"dana"}) {
+		t.Errorf("the confirm holds %v as staying parked, want dana alone", next.picker.Parked)
+	}
+	if n := strings.Count(shown(next), "@dana"); n != 1 {
+		t.Errorf("the card names dana %d times, want once:\n%s", n, shown(next))
+	}
+	if strings.Contains(shown(next), "@eve") {
+		t.Errorf("the card names eve, who is not on frontend:\n%s", shown(next))
+	}
+}
+
 // /resume <team> wakes every parked member of that team: an agent parked on
 // several teams comes back for either, and a team's other members are left alone.
 func TestResumeATeamWakesAnAgentParkedOnSeveralTeams(t *testing.T) {
