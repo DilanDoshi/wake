@@ -23,6 +23,7 @@ package ui
 import (
 	"math"
 	"slices"
+	"strings"
 
 	"github.com/DilanDoshi/wake/internal/rpc"
 )
@@ -33,8 +34,11 @@ func (a Agent) TeamList() []string { return rpc.SplitTeams(a.teams) }
 // Box is the team box this copy of the agent is drawn in, "" for the block of
 // agents on no team and for an agent that was never placed by Fleet.sections.
 func (a Agent) Box() string {
-	if teams := a.TeamList(); a.box > 0 && int(a.box) <= len(teams) {
-		return teams[a.box-1]
+	i := 0
+	for team := range strings.FieldsSeq(a.teams) { // in place: Box is asked per row and per hit-test
+		if i++; i == int(a.box) {
+			return team
+		}
 	}
 	return ""
 }

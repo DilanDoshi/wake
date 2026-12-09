@@ -216,6 +216,23 @@ func TestOpeningTheSecondCopyFromTheBoardPutsTheSidebarCursorOnIt(t *testing.T) 
 		}
 		t.Fatal("no board row is alex's in frontend")
 	})
+	t.Run("a click on a tile", func(t *testing.T) {
+		a := multiTeamBoard(t, true)
+		agents := a.boardAgents()
+		for y := range 100 {
+			for x := 0; x < 100; x += 4 {
+				if i, _, ok := a.boardHit(x, y, agents); !ok || agents[i].ID != "s1" || agents[i].Box() != "frontend" {
+					continue
+				}
+				next, _ := a.boardMouse(tea.MouseMsg{X: x, Y: y, Action: tea.MouseActionPress, Button: tea.MouseButtonLeft})
+				if next.roster.Selected != "s1" || next.roster.Box != "frontend" {
+					t.Errorf("a click on alex's frontend tile left the sidebar cursor on %q in %q", next.roster.Selected, next.roster.Box)
+				}
+				return
+			}
+		}
+		t.Fatal("no tile is alex's in frontend")
+	})
 	t.Run("enter", func(t *testing.T) {
 		a := multiTeamBoard(t, false)
 		a.board.Selected, a.board.Box = "s1", "frontend"

@@ -383,3 +383,21 @@ func TestOnlyTheCursorsOwnCopyOfASubagentRowIsSelected(t *testing.T) {
 		}
 	}
 }
+
+// Box is asked per row, per hit-test and per draw, so it reads the agent's team
+// list in place rather than splitting it into a new slice each time.
+func TestAnAgentsBoxIsReadWithoutAllocating(t *testing.T) {
+	agents := multiTeamAgents(t, multiTeamStatus())
+	var boxes []string
+	if n := testing.AllocsPerRun(100, func() {
+		boxes = boxes[:0]
+		for _, a := range agents {
+			boxes = append(boxes, a.Box())
+		}
+	}); n != 0 {
+		t.Errorf("Box allocated %v times over %d agents, want none", n, len(agents))
+	}
+	if want := []string{"backend", "backend", "frontend", "frontend"}; !slices.Equal(boxes, want) {
+		t.Errorf("boxes = %q, want %q", boxes, want)
+	}
+}
