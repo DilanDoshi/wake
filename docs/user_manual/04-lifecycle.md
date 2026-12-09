@@ -52,7 +52,8 @@ permission question is skipped, for the reason above, and the notice names it. O
 parked, the notice says `@backend is parked - /resume @backend brings it back`.
 
 **`/resume backend`** (or `@backend`) wakes every parked member of the team, whether you parked it
-in this daemon or it came back from a `⌃Q`.
+in this daemon or it came back from a `⌃Q`. A park keeps all of an agent's teams, so a member on several comes back
+on every one of them, however it is woken (`/resume <name>`, `/resume all` or a team's).
 
 **`/quit @backend`** ends the team's live agents the way `/quit` ends one, so it asks first. A menu over the composer
 names who would end, with its cursor on **never mind**: `↓` then `↵` quits them, and `↵` alone or `esc`

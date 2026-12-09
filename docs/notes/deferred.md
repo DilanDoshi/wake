@@ -6647,3 +6647,15 @@ transcripts passed (its daemon discovery test was not run). Left out:
   `removedUserMessageUuids`, `firstRemovedUuids` and `lastKeptUuids` beside `rewound`, `targetMessageUuid`,
   `prefillText` and `precedingAssistantUuid`. *Closes with:* a 2.1.332 control of an interrupt and a rewind, if any of
   them is ever wanted.
+
+## FROM `feat/agents-on-several-teams`, 2026-12-08 — what several teams left out
+
+An agent on several teams shipped (`decisions.md`, 2026-12-08). Left out on purpose:
+
+- **Team order across a reopen.** A fresh daemon discovers teams from the sorted report, so a reopened fleet's
+  sections follow first appearance, not the order the teams were made in; nothing persists creation order.
+- **A book-parked agent's own sidebar row.** `rpc.Status.Parked` stays disjoint from `Sessions`: the agent is
+  reached through `/resume`, and its teams now exist in the report (headers, menus) before it is woken.
+- **A transcript no record names** (opened from `/resume`'s picker) has no team to restore.
+- **The `Team` field on the wire** stays beside `Teams` for other builds; remove it once no supported daemon or
+  tool reads it.

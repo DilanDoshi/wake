@@ -111,7 +111,7 @@ wake setup-terminal     configure your terminal: Shift+Enter → a newline, Cmd+
 wake upgrade            install the newest release over this one
 wake --version          which build you have
 wake manager            start the manager from a shell (the room seats one by default)
-wake status             what is running, and each agent's team (`--team <name>`: one team's members)
+wake status             what is running, and each agent's teams (`--team <name>`: one team's members)
 wake stop               stop every session and the daemon, forget what was parked, and remove the fleet — the most final verb
 ```
 
@@ -153,8 +153,8 @@ Flags on the verbs that start a session (`new`, `manager`):
 
 - A lone `@name` narrows the room to that agent's thread, and a lone `@team` to its members'. `⌃A` widens it back to everyone while still addressing them, and `/groupchat-filter off` flips that default.
 - A leading `@"session name"` that names no agent in your fleet is relayed by the manager to that Claude session.
-- `/team <name>` groups an agent under an operator-named team — heading a roster/board section, addressed as `@team` — and the manager can fan a message out to one with its own tool.
-- An agent can see its team too: `wake status` prints each agent's `team <name>` (`--team <name>` lists one team), and every ordinary agent starts with a short note on how to ask.
+- `/team <name>` adds an agent to an operator-named team — heading a roster/board section, addressed as `@team` — and keeps its other teams; `/team leave <name>` takes it off one and `/team none` off all. An agent on several teams is drawn in each team's box, and the manager can fan a message out to one with its own tool.
+- An agent can see its team too: `wake status` prints each agent's `team <name>` (`--team <name>` lists everyone on one team), and every ordinary agent starts with a short note on how to ask.
 - Claude sessions know each fleet's manager as `manager-<fleet>`, so managers of several fleets are told apart in Claude's own peer list (`@manager /rename ops` makes it `manager-ops`).
 - The manager can pick a spawned agent's model and effort when you ask it to.
 

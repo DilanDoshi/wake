@@ -6940,3 +6940,59 @@ the cursor starts there: `↵` or `⇥` is one press.
   non-matching prefix, a parked agent, a fresh window, a conversation's menu), each checked by a mutation that turns it
   red. The fresh-window test is evidence rather than a regression catch: nothing carries the memory between windows
   (it messages an agent that does not already lead the early window's order, or it could pass for nothing).
+
+## 2026-12-08 — an agent can be on several teams (the owner, via wake-orch)
+
+The owner's ask: "agents can belong to multiple teams." Approved as nine rules and one drawing choice (B2); this is
+what is not obvious from the code.
+
+- **The words.** `/team <name>` *adds* and keeps the rest (it used to replace); `/team leave <name>` removes one
+  (`FrameTeamLeave`, its own frame, so a typo cannot make a team and a team called `leave-x` is still a name);
+  `/team none` clears all. `leave` and `none` are reserved (`rpc.NormalizeTeam` refuses both as names). A bare
+  `/team leave` is refused with the usage and writes nothing. There is no limit on teams per agent. `@who /team ...`
+  in the room is the same, and `/team leave ` completes the *aimed agent's own* teams.
+- **One truth on the wire.** `rpc.SessionStatus.Teams` is the list, in the order the agent joined; the old `Team` is
+  its first, written only by `SetTeams` and read only through `TeamList()` (which falls back to `Team` for a frame
+  from a daemon before this). The park book writes **both** `teams` and the old `team` (first), read `teams`-first,
+  so a book written before still loads and a downgrade loses only the extra teams. `parkready.json` is the same
+  record. `Team` stays because `wake status` and the manager's tools read it from other builds; nothing new should.
+- **Draw: one copy per team.** `Fleet.sections` hands each team its own copy of the agent (`Agent.boxed`), so the
+  roster, the board's rows and its tiles read one list and a click, `⇧↑↓` and the wheel cannot disagree about where
+  a row is. The copy's box is a 1-based position in `teams` held in a `uint16`, **not a name or a slice**, so `Agent`
+  stays comparable and the same size (`fleet_test.go`'s `WithStatus` fold guard excuses `Team`/`Teams`; the
+  allocation guard's budget is untouched). `all · N` counts a session once; the cursor is an id plus the box
+  (`Roster.Box`, `Board.Box`), so a re-rank that moves the first copy cannot hand the cursor to the second.
+- **B2, lit copies (the owner's pick of the mockups).** With a multi-team agent selected, **every copy is lit and the
+  cursor's own is brighter**: two levels of the one accent (`AccentCopy` is the accent a level dimmer, `copyStyle` the
+  row's fainter ink), no glyph. The predicate is "same id = lit, same id and same box = brighter"; board rows and
+  tiles take the same two levels (`rowMark`: `markNone`, `markCopy`, `markCursor`). Golden tests at the sidebar's
+  23 columns hold both levels. A team header, an agent on one team and `no team` are never lit.
+- **Routing.** `@team` reaches every live agent with that team among its teams, **each written once** even when the
+  draft names two teams it is on; a team channel includes a multi-team agent's lines in each of its teams.
+  `/park @backend`, `/quit @backend` and `/resume backend` act on that team's live or parked members and nothing
+  else: an agent on backend and frontend is parked by `/park @backend`, and stays on frontend's list.
+- **Park keeps the whole list.** `recordFor` copies every team into the park record, an in-process wake, a wake
+  from the book, a crash's hand-over (`parkready.json`) and `/resume all`, `/resume <name>` and `/resume <team>`
+  all put the agent back on every team. Held by the daemon contract tests (a fleet parked by `⌃Q` comes back on every
+  team of every agent; a single-`team` book still loads and wakes; a crash hand-over keeps the lists) and the pty
+  round trip (`cmd/wake/severalteamsscreen_unix_test.go`: add, leave, re-add, park, `⌃Q⌃Q`, reopen, `/resume all`).
+- **The fleet note and `wake status`.** Status prints every team (`team backend, frontend`); `--team backend` lists
+  everyone on it. The fleet note names each team the agent is on and its teammates, labels fenced as before.
+- **The manager's `set_team`** takes `team`, and with `leave: true` removes that one; `none` clears all. Its
+  description spells the three out. `FrameTeamLeave` has its own verdict in `cmd/wake/mcpguard_test.go`'s
+  `managerVerbs` (allowed: it is the same authority as `set_team` and the daemon fences the name first), and it
+  fails closed: an unreadable reply leaves the teams as they were.
+- **The quirk the owner saw and its true scope.** The ask said a parked agent after `⌃Q` and a reopen was drawn
+  under `no team`. A book-parked agent is **no sidebar row by design** (`rpc.Status.Parked` is disjoint from
+  `Sessions`; the reopened room draws the manager alone, `TestAnAgentOnSeveralTeamsKeepsItsBoxes...` holds it), so
+  the row itself was never drawn there; what was true is that the report's *team list* left out every team only a
+  book's agents wear, so the team's header, `/resume <team>`'s menu and the first row drawn for a woken agent had no
+  box until a live member existed. `report.go` now builds `st.Teams` from sessions **and** the book's parked records
+  (`orderTeams`), in the report's sorted order, so the list is deterministic for a given book. A ⌃C-parked agent
+  *is* a row (state `parked`) and has always been drawn in its teams' boxes; it now is in every one. A team whose
+  members are all parked is still a channel and still **not** an `@team` offer (`liveTeamOffers`: nobody would be
+  reached). Creation order is not persisted, so a reopened fleet's team order is first appearance in the sorted
+  report, not the order the teams were made in.
+- **Not done, on purpose.** `wake stop` forgets the park book, and with it every team of every parked agent (the
+  rule is unchanged). Reopening a transcript from `/resume`'s picker that no live or parked record names has no team:
+  nothing on disk says which. A second review round and `make ci` are the PR's, not this entry's.
