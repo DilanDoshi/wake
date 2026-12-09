@@ -7010,3 +7010,78 @@ what is not obvious from the code.
 - **Not done, on purpose.** `wake stop` forgets the park book, and with it every team of every parked agent (the
   rule is unchanged). Reopening a transcript from `/resume`'s picker that no live or parked record names has no team:
   nothing on disk says which. A second review round and `make ci` are the PR's, not this entry's.
+
+## 2026-12-09 — `wake --fleet` reopens the fleet as ⌃Q left it (the owner, via wake-orch)
+
+The owner's ask: "the room should not be empty, it should be populated like how I left it when I ctrl QQ it", and
+running agents "should continue running when they are brought back; if the agents are idle, they should stay like
+that." This **reverses 2026-09-29's "a daemon restores nothing"** (`6ca7e6b`) for a quit, and only for a quit.
+
+- **Who asks.** The daemon's start still wakes nothing. A verb that opens the room - bare `wake`, `--fleet <name>`,
+  `new`, `fork`, `import` - writes `rpc.FrameReopen` on its own connection, after `connect` has sent the cap and
+  before its first question (`cmd/wake/reopen.go`). `wake attach <who>` does too, for a name the fleet holds parked
+  (wake-orch's call: after a `⌃Q` nothing is live, so attach would otherwise fail on every name): `attachedTo` reads
+  the report, which counts the book's sessions among its sessions (`withParked`), and only then dials, reopens and
+  looks the name up again over that connection, so the answer is the fleet after the reopen. Any other name is looked
+  up as before and dials nothing: a typo must not wake a fleet. `status`, `stop` and `manager` write none, which is
+  the discriminator argument that kept restore out of the start (spec §6, 2026-08-11) still holding. The frame has no reply:
+  the verb's own `FrameStatus` or spawn confirmation stays the one answer it waits for, and a launch's own
+  confirmation goes to a throwaway client (`reopenOne`), so a refused wake is the only frame the window sees.
+- **The mark.** `shutdown` calls `markLeft` on every agent before it begins a park, from the state the roster draws:
+  idle is `idle`; working, blocked on an ask or silent is `working`; already parked is `parked`; ended is nothing.
+  `recordFor` writes it as `parkedRecord.Left`. **The mark is taken before the interrupt**, because the interrupt
+  turns a working agent idle within a moment (`TestTheMarkIsTakenBeforeAnAgentIsInterruptedOrStopped` reads the order
+  from the source: a behavioural test could not tell the mutant, the interrupt being asynchronous). `⌃Q`, SIGTERM and
+  SIGINT mark alike; `wake stop` marks nothing and clears the book.
+- **A crash marks nothing.** The reaper's `handOver` writes records with no mark, so a crashed fleet reopens empty and
+  `/resume all` brings it back (owner's call, 2026-12-09: a crash is not a choice the operator made, and a fleet that
+  woke itself after a power cut would start N turns nobody was watching). No "crashed" state is drawn.
+- **What comes back, in order.** `reopenOrder`: the manager, then `working`, then `idle`, then the oldest park first,
+  then what stays parked. A woken agent keeps its name, colour, teams, effort, model and spend. An `idle` agent
+  comes back idle and is sent **nothing**; a `working` one (a blocked ask included) is sent one `continue`, stamped
+  `rpc.MessageResumed|MessageReopened` and drawn `↻ <name> resumed after the fleet was reopened`; one parked by hand
+  stays parked and is **rehydrated into `s.agents` as a `▪` row**, in its teams' boxes. That is the one place this
+  supersedes 2026-12-08's "a book-parked agent is no sidebar row by design": a quit's `parked` mark makes it a row;
+  a book with no mark (a crash's, an older build's) still is not. The mark is spent as it is read - a woken record
+  leaves the book, a held one is rewritten with none - so a second window finds nothing to do.
+- **The cap applies to a reopen**, though a single wake is still exempt from it (`livecap_test.go`, 2026-10-20): a
+  fleet's worth at once is bounded by the cap the operator set, so what does not fit stays parked with one error frame
+  each, and `/resume <name>` wakes it later. The order above is what the slots go by.
+- **The `continue` waits for the window's history.** The room drops a session's whole restored past once anything of
+  it has been drawn since the ask (`roomHistoryArrived`), and a resume line is drawn at once - so a `continue` written
+  while the window's `FrameRoomHistory` was still in flight would cost the room that agent's history. The daemon holds
+  it (`agent.reopenFor`) until the reopening client's history reply is queued (`releaseReopened`), or the client goes
+  (`releaseReopenedBy`), then sends it through the usage limit's machinery (`usageStop.reopened`, `resumeReopened`):
+  one `continue` per stop, never on a turn in flight, never answering a newer stop. **No expiry**, and a message `⌃Q`
+  dropped is not re-delivered (the `⌃Q` window printed its words).
+- **Drawn.** `resumeCause` (`internal/ui/roomprovenance.go`) is a three-valued read of a uuid's marks - the usage limit,
+  the connection, the reopen - where the old `reconnected` was a bool. The room's fold keys each run on its cause, so a
+  reopen's line does not fold into a usage limit's `×N`, and the conversation's label reads `↻ resumed after the fleet
+  was reopened`.
+- **What the reviews changed** (code review and adversarial, 2026-12-09). *A session with no transcript is not
+  woken*: claude exits 1 resuming one, and `parkedStatuses` already offers none, so `reopen` spends its mark and keeps
+  the record (a manager nobody spoke to is started afresh by the verb's `ensureManager`; a hand-parked one draws no
+  row). *One reopen at a time* (`server.reopenMu`): two windows opening together would each take a snapshot of the book,
+  and the second was refused every record the first held and wrote its mark-cleared copy over a record the first was
+  waking (`TestTwoWindowsReopeningTogetherWakeEachAgentOnce`). *A quit that begins mid-reopen leaves what it had not
+  reached marked*, since the launches it refuses are no reason to spend a mark. *A manager that cannot have its name
+  back stays in the book* rather than becoming a parked row under a pooled name (it would wake as an ordinary agent
+  holding the manager's conversation). *An agent woken to continue whose history is not yet read is still `working`
+  at a second `⌃Q`* (`reopenFor`, `usageStop.reopened` in `markLeft`). *The crash hand-over clears any mark*, since a
+  late ready write inside a quit's grace can carry one and a SIGKILL then leaves it in `parkready.json`.
+- **Measured (2026-12-09, AC power, power mode 0): no stagger.** A reopen of 30 marked fake agents took 3.5 s from the
+  frame to the first report, 50 took 5.6 s: about 115 ms each of wall time (a process listing, an exec, two fsyncs and two
+  status reports per agent) and about 12 ms of CPU, so the pass is its own stagger and the load is the latency, not the
+  machine. Real claude starts in a scratch `HOME` with no MCP server cost 0.21 CPU-s each: 30 started together all
+  printed their first line within 1.6 s and 50 within 0.6 s, 30 started 115 ms apart (the reopen's own spacing) each
+  within 0.1 s. **Not measured:** an operator's MCP servers and claude.ai connectors, which each agent's `initialize`
+  handshake loads after the launch. A wave limit is not justified by these figures; the cost an operator sees is the
+  blank terminal while `awaitFleet` waits, about 3.5 s at 30 agents.
+- **`attach` reopens whenever the name is parked**, whether or not that session is itself one a reopen wakes: a
+  session parked by hand, or by a crash, is "parked" to `namesParkedSession`, so `wake attach` of one brings the rest of
+  the fleet back as `wake` would, then refuses with the `/resume` message. Knowing the record's mark would take a field
+  on `rpc.SessionStatus` for this one verb; the cost is a fleet reopened by a command that then fails.
+- **Not done, on purpose.** Panes and layout are not restored (the owner's scope), no stagger, `wake manager`
+  does not reopen: `deferred.md`, 2026-12-09. The two durability tests that compare a park record exactly
+  (`TestWakeRacingParkAllPreservesExactRecordAcrossRestart`, `TestParkAllRetriesDirtyParkAdditionBeforeRestart`) now
+  expect `Left: parked` on a row the quit found parked in memory; a book row with none stays unmarked.
