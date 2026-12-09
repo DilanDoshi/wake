@@ -60,14 +60,15 @@ func (a App) teamAgent(arg string) (App, tea.Cmd) {
 }
 
 // teamLeaveArg is whether a /team argument opens with the word leave, and what
-// follows it. The word is read before the spaces are hyphenated and only as a
-// whole word, so `leave-x` is a team's name, never a leave.
+// follows it. The word is read before the spaces are hyphenated, split on the same
+// spaces HyphenateName reads (a no-break space is one), and only as a whole word,
+// so `leave-x` is a team's name, never a leave.
 func teamLeaveArg(arg string) (leaving bool, named string) {
-	word, rest, _ := strings.Cut(strings.TrimSpace(arg), " ")
-	if !strings.EqualFold(word, rpc.TeamLeave) {
+	words := strings.Fields(arg)
+	if len(words) == 0 || !strings.EqualFold(words[0], rpc.TeamLeave) {
 		return false, ""
 	}
-	return true, strings.TrimSpace(rest)
+	return true, strings.Join(words[1:], " ")
 }
 
 // teamUsage names the shape rather than a set, because a team is operator-named

@@ -290,6 +290,9 @@ func (a App) boardMouse(m tea.MouseMsg) (App, tea.Cmd) {
 		if !ok {
 			return a, nil
 		}
+		// The sidebar's cursor goes with the row clicked: an agent drawn under two
+		// teams is two rows, and show keeps the box of the agent it opens.
+		a.roster = Roster{Selected: agents[i].ID, Box: agents[i].Box()}
 		a = a.closeBoard().openRight(agents[i].ID, agents[i].Name)
 		if dispatch != "" {
 			a = a.viewBoardDispatch(agents[i].ID, dispatch)
@@ -304,7 +307,7 @@ func (a App) boardMouse(m tea.MouseMsg) (App, tea.Cmd) {
 // by setting the cursor it reads. Both the placement keys and a click use it, so
 // the board opens a dispatch exactly one way - screensel.go's own pattern.
 func (a App) viewBoardDispatch(id, dispatch string) App {
-	a.roster = Roster{Selected: id, Box: a.boxOf(id, a.board.Box), SelectedTask: dispatch}
+	a.roster = Roster{Selected: id, Box: a.boxOf(id, a.roster.Box), SelectedTask: dispatch}
 	return a.viewingPicked(id)
 }
 
@@ -384,6 +387,7 @@ func (a App) openBoardRow(open func(App, string, string) App) (App, tea.Cmd, boo
 	if ag.ID == a.board.Selected {
 		dispatch = a.board.SelectedTask
 	}
+	a.roster = Roster{Selected: ag.ID, Box: ag.Box()}
 	a = open(a.closeBoard(), ag.ID, ag.Name)
 	if dispatch != "" {
 		// The cursor was on one of this agent's subagents: open the parent, then
@@ -485,7 +489,7 @@ func (a App) boardView(agents []Agent, width int) string {
 		}
 		lines = append(lines, boardRow(ag, a.fleet.done(ag.ID), nameW, stateW, width, mark))
 		for _, t := range b.subs {
-			cursored := a.board.SelectedTask != "" && ag.ID == a.board.Selected && t.Dispatch == a.board.SelectedTask
+			cursored := a.board.SelectedTask != "" && i == cursor && ag.ID == a.board.Selected && t.Dispatch == a.board.SelectedTask
 			lines = append(lines, boardSubRow(t, width, cursored))
 		}
 	}

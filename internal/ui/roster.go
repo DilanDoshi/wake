@@ -175,6 +175,7 @@ func (r Roster) View(agents []Agent, subs subsOf, width, height int) string {
 		return ""
 	}
 
+	r = r.homed(agents)
 	rows := sectionRows(agents)
 	w := r.window(rows, itemHeights(rows, subs), height)
 	lines := make([]string, 0, height)
@@ -330,7 +331,7 @@ func (r Roster) rows(a Agent, subs []Task, width int) []string {
 	// Under the tool call rather than above it: the tool is what this agent is
 	// doing itself, and a dispatch is work it handed to somebody else.
 	for _, t := range subs {
-		out = append(out, r.subStyle(a.ID, t).Render(subagentRow(t, width)))
+		out = append(out, r.subStyle(a, t).Render(subagentRow(t, width)))
 	}
 	for i, line := range out {
 		out[i] = clip(line, width)
@@ -349,9 +350,10 @@ func (r Roster) rows(a Agent, subs []Task, width int) []string {
 // only as sound as the ids being unique across the fleet, which is a fact about
 // claude's tool_use ids rather than anything this file can hold - and it made a
 // cursor that named two different agents draw as one selection under the wrong
-// one.
-func (r Roster) subStyle(agentID string, t Task) lipgloss.Style {
-	if r.SelectedTask != "" && r.Selected == agentID && t.Dispatch == r.SelectedTask {
+// one. The box is part of it too: an agent on several teams is drawn in each box
+// with its dispatches under it, and only the copy the cursor is in is selected.
+func (r Roster) subStyle(a Agent, t Task) lipgloss.Style {
+	if r.SelectedTask != "" && r.Selected == a.ID && a.Box() == r.Box && t.Dispatch == r.SelectedTask {
 		return AccentStyle
 	}
 	return HintStyle
@@ -392,6 +394,31 @@ func identityRowStyle(a Agent, cursored bool) lipgloss.Style {
 		}
 		return TextStyle
 	}
+}
+
+// homed is r with its Box where the cursor's agent has a row: Box when a copy
+// stands there, else the agent's first. A report that moves the agent between teams
+// leaves Box naming a box it is no longer in, and its row would be drawn as a copy
+// of itself, when it is the one the keys act on (cursorRow, Move and boardCursor
+// fall back the same way).
+func (r Roster) homed(agents []Agent) Roster {
+	if r.Selected == "" {
+		return r
+	}
+	first, found := "", false
+	for _, a := range agents {
+		switch {
+		case a.ID != r.Selected:
+		case a.Box() == r.Box:
+			return r
+		case !found:
+			first, found = a.Box(), true
+		}
+	}
+	if found {
+		r.Box = first
+	}
+	return r
 }
 
 // headStyle is the whole of what a roster row says in colour: where the cursor

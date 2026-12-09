@@ -187,6 +187,9 @@ func TestTeamLeaveWritesALeaveFrame(t *testing.T) {
 		{name: "leave for another agent", draft: "/team @sydney leave backend", session: "s2", text: "backend", kind: rpc.FrameTeamLeave},
 		{name: "leave from the room", draft: "@sydney /team leave backend", session: "s2", text: "backend", kind: rpc.FrameTeamLeave, room: true},
 		{name: "any case", draft: "/team Leave backend", session: "s1", text: "backend", kind: rpc.FrameTeamLeave},
+		// Option+Space types a no-break space, which HyphenateName reads as a space.
+		{name: "a no-break space after leave", draft: "/team leave\u00a0backend", session: "s1", text: "backend", kind: rpc.FrameTeamLeave},
+		{name: "an ideographic space after leave", draft: "/team leave\u3000backend", session: "s1", text: "backend", kind: rpc.FrameTeamLeave},
 		{name: "a multi-word team is hyphenated", draft: "/team leave front end", session: "s1", text: "front-end", kind: rpc.FrameTeamLeave},
 		{name: "a name that starts with leave is a name", draft: "/team leave-backend", session: "s1", text: "leave-backend", kind: rpc.FrameTeam},
 		{name: "none still clears every team", draft: "/team none", session: "s1", text: "none", kind: rpc.FrameTeam},

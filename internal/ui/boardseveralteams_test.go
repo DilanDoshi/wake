@@ -12,6 +12,7 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
 
+	"github.com/DilanDoshi/wake/internal/core"
 	"github.com/DilanDoshi/wake/internal/rpc"
 )
 
@@ -144,4 +145,83 @@ func TestTheTileCursorVisitsBothTilesOfAnAgentOnSeveralTeams(t *testing.T) {
 			t.Errorf("the tile cursor never stood on %s: %v", want, seen)
 		}
 	}
+}
+
+// The cursor on a dispatch is one row: alex's other box draws the same dispatch
+// under it, and that one is not selected too.
+func TestOnlyTheCursorsOwnCopyOfASubagentRowIsCursoredOnTheBoard(t *testing.T) {
+	forceTrueColour(t)
+	accent := escOf(t, AccentStyle)
+	for _, box := range []string{"backend", "frontend"} {
+		a := multiTeamBoard(t, false)
+		sub := started("t1", "d1", "counting lines", "general-purpose", core.TaskAgent)
+		a = a.applyFrame(rpc.Frame{Kind: rpc.FrameEvent, SessionID: "s1", Event: &sub})
+		a.board.Selected, a.board.Box, a.board.SelectedTask = "s1", box, "d1"
+		out := a.boardView(a.boardAgents(), 120)
+		if got := strings.Count(stripANSI(out), "general-purpose"); got != 2 {
+			t.Fatalf("the board draws %d dispatch rows, want one under each of alex's boxes:\n%s", got, stripANSI(out))
+		}
+		if n := litAs(out, accent, "general-purpose"); n != 1 {
+			t.Errorf("cursor on the dispatch in %s: %d dispatch rows are cursored, want 1\n%s", box, n, stripANSI(out))
+		}
+	}
+}
+
+// The title counts agents, as `all · N` does: alex on two teams is one of the three,
+// in rows and in tiles.
+func TestTheBoardTitleCountsAnAgentOnSeveralTeamsOnce(t *testing.T) {
+	for _, tiled := range []bool{false, true} {
+		a := multiTeamBoard(t, tiled)
+		out := stripANSI(a.boardView(a.boardAgents(), 120))
+		if !strings.Contains(out, boardTitle+" — 3 agents") {
+			t.Errorf("tiled=%v: the title does not say 3 agents:\n%s", tiled, strings.Split(out, "\n")[0])
+		}
+	}
+}
+
+// A window that starts on alex's second row says where it starts, in rows: the
+// first row of that name is the wrong place, and "of 4 rows" says why the figures
+// can pass the count of agents.
+func TestTheBoardTitleLocatesAWindowByRowWhenAgentsAreDrawnTwice(t *testing.T) {
+	agents := multiTeamAgents(t, multiTeamStatus()) // backend: alex bob; frontend: alex cora
+	got := stripANSI(boardTitleLine(agents, agents[2:], 120))
+	if !strings.Contains(got, "3 agents") || !strings.Contains(got, "showing 3–4 of 4 rows") {
+		t.Errorf("the title reads %q, want 3 agents, showing 3–4 of 4 rows", got)
+	}
+	// Without a repeat the title is what it was: rows are agents.
+	one := multiTeamAgents(t, rpc.Status{Running: true, Sessions: []rpc.SessionStatus{
+		onTeams("s1", "alex", rpc.StateIdle), onTeams("s2", "bob", rpc.StateIdle), onTeams("s3", "cora", rpc.StateIdle)}})
+	if got := stripANSI(boardTitleLine(one, one[1:], 120)); !strings.Contains(got, "3 agents · showing 2–3") || strings.Contains(got, "rows") {
+		t.Errorf("a fleet with no repeats reads %q, want 3 agents · showing 2–3", got)
+	}
+}
+
+// Opening a row of an agent drawn under two teams leaves the sidebar's cursor on
+// that row's box, not on the agent's first: a click on the board and ↵ on the
+// cursored row both.
+func TestOpeningTheSecondCopyFromTheBoardPutsTheSidebarCursorOnIt(t *testing.T) {
+	t.Run("a click", func(t *testing.T) {
+		a := multiTeamBoard(t, false)
+		agents := a.boardAgents()
+		for y := range 60 {
+			i, dispatch, ok := a.boardHit(5, y, agents)
+			if !ok || dispatch != "" || agents[i].ID != "s1" || agents[i].Box() != "frontend" {
+				continue
+			}
+			next, _ := a.boardMouse(tea.MouseMsg{X: 5, Y: y, Action: tea.MouseActionPress, Button: tea.MouseButtonLeft})
+			if next.roster.Selected != "s1" || next.roster.Box != "frontend" {
+				t.Errorf("a click on alex's frontend row left the sidebar cursor on %q in %q", next.roster.Selected, next.roster.Box)
+			}
+			return
+		}
+		t.Fatal("no board row is alex's in frontend")
+	})
+	t.Run("enter", func(t *testing.T) {
+		a := multiTeamBoard(t, false)
+		a.board.Selected, a.board.Box = "s1", "frontend"
+		next, _, _ := a.boardKey(tea.KeyMsg{Type: tea.KeyEnter})
+		if next.roster.Selected != "s1" || next.roster.Box != "frontend" {
+			t.Errorf("↵ on alex's frontend row left the sidebar cursor on %q in %q", next.roster.Selected, next.roster.Box)
+		}
+	})
 }

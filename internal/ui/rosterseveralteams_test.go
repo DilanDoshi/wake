@@ -16,6 +16,7 @@ import (
 	"github.com/charmbracelet/lipgloss"
 	"github.com/charmbracelet/x/ansi"
 
+	"github.com/DilanDoshi/wake/internal/core"
 	"github.com/DilanDoshi/wake/internal/rpc"
 )
 
@@ -319,5 +320,66 @@ func TestATeamOfOnlyParkedAgentsIsAChannelAndNotALiveAtTeam(t *testing.T) {
 	a = multiTeamApp(t, st).selectChannel("backend")
 	if a.room.channel != "backend" {
 		t.Errorf("the room's channel is %q after picking backend's header, want backend: its parked member is drawn under it", a.room.channel)
+	}
+}
+
+// litAs is how many rows draw text after an esc style opens.
+func litAs(view, esc, text string) (n int) {
+	for _, line := range strings.Split(view, "\n") {
+		if i := strings.Index(line, esc); i >= 0 && strings.Contains(stripANSI(line[i:]), text) {
+			n++
+		}
+	}
+	return n
+}
+
+// A report that moves the selected agent between teams leaves the cursor's box
+// naming a box it is no longer in. Its row is still the cursor's, so it is drawn
+// the brightest, not as a copy of itself: `/team x` on the agent you have selected.
+func TestTheCursorRowIsBrightWhenAReportMovesItsAgentToAnotherBox(t *testing.T) {
+	forceTrueColour(t)
+	lit := escOf(t, lipgloss.NewStyle().Foreground(Accent))
+	dim := escOf(t, lipgloss.NewStyle().Foreground(Accent).Faint(true))
+
+	for _, tc := range []struct {
+		name   string
+		cursor Roster
+		status rpc.Status
+	}{
+		{"an agent with no team gets one", Roster{Selected: "s1", Box: ""}, rpc.Status{Running: true, Teams: []string{"backend"},
+			Sessions: []rpc.SessionStatus{onTeams("s1", "alex", rpc.StateIdle, "backend"), onTeams("s2", "bob", rpc.StateIdle)}}},
+		{"an agent leaves the team the cursor is in", Roster{Selected: "s1", Box: "backend"}, rpc.Status{Running: true, Teams: []string{"backend", "frontend"},
+			Sessions: []rpc.SessionStatus{onTeams("s1", "alex", rpc.StateIdle, "frontend"), onTeams("s2", "bob", rpc.StateIdle, "backend")}}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			agents := multiTeamAgents(t, tc.status)
+			out := tc.cursor.View(agents, noSubsOf, boxedWidth, 14)
+			if n := litAs(out, lit, "\u25cb alex"); n != 1 {
+				t.Errorf("alex's one row is not the accent, bright: %d rows\n%s", n, stripANSI(out))
+			}
+			if n := litAs(out, dim, "\u25cb alex"); n != 0 {
+				t.Errorf("alex's one row is drawn as a copy of itself, faint\n%s", stripANSI(out))
+			}
+		})
+	}
+}
+
+// The cursor on a subagent row is one row: the same dispatch under the agent's
+// other box is not selected too.
+func TestOnlyTheCursorsOwnCopyOfASubagentRowIsSelected(t *testing.T) {
+	forceTrueColour(t)
+	accent := escOf(t, AccentStyle)
+	subs := func(id string) []Task {
+		if id != "s1" {
+			return nil
+		}
+		return []Task{{ID: "t1", Dispatch: "d1", Kind: core.TaskAgent, Name: "worker", Status: core.TaskRunning}}
+	}
+	agents := multiTeamAgents(t, multiTeamStatus())
+	for _, box := range []string{"backend", "frontend"} {
+		out := Roster{Selected: "s1", Box: box, SelectedTask: "d1"}.View(agents, subs, boxedWidth, 20)
+		if n := litAs(out, accent, "worker"); n != 1 {
+			t.Errorf("cursor on the dispatch in %s: %d dispatch rows are selected, want 1\n%s", box, n, stripANSI(out))
+		}
 	}
 }
