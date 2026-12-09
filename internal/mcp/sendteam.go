@@ -7,6 +7,7 @@ package mcp
 import (
 	"context"
 	"fmt"
+	"slices"
 	"strings"
 )
 
@@ -58,7 +59,7 @@ func sendToTeam() Tool {
 			}
 			var ids []string
 			for _, s := range liveSessions(st) {
-				if s.Team == team {
+				if slices.Contains(s.TeamList(), team) {
 					ids = append(ids, s.ID)
 				}
 			}

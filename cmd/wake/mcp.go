@@ -68,13 +68,19 @@ func (f socketFleet) Interrupt(_ context.Context, id string) error {
 	return f.act(rpc.Frame{Kind: rpc.FrameInterrupt, SessionID: id})
 }
 
-// SetTeam and SetColor carry a name (a team tag, a colour) on Frame.Text, the
-// same field send and spawn already use, so the daemon's own teamSession /
-// colorSession fences it - the reserved-word refusal, the colour set, the
-// parked-session refusal - and act's read-back surfaces that refusal to the
-// manager rather than reporting a grouping that did not happen.
+// SetTeam, LeaveTeam and SetColor carry a name (a team tag, a colour) on
+// Frame.Text, the same field send and spawn already use, so the daemon's own
+// teamSession / leaveTeamSession / colorSession fences it - the reserved-word
+// refusal, the colour set, the parked-session refusal - and act's read-back
+// surfaces that refusal to the manager rather than reporting a grouping that did
+// not happen. SetTeam adds a team (or clears every one for none); LeaveTeam takes
+// the agent off one.
 func (f socketFleet) SetTeam(_ context.Context, id, team string) error {
 	return f.act(rpc.Frame{Kind: rpc.FrameTeam, SessionID: id, Text: team})
+}
+
+func (f socketFleet) LeaveTeam(_ context.Context, id, team string) error {
+	return f.act(rpc.Frame{Kind: rpc.FrameTeamLeave, SessionID: id, Text: team})
 }
 
 func (f socketFleet) SetColor(_ context.Context, id, color string) error {

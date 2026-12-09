@@ -49,12 +49,13 @@ func statusFlags(args []string) (rest []string, team string, err error) {
 	return rest, team, nil
 }
 
-// onTeam is the sessions on a team, or all of them when none is asked for.
+// onTeam is the sessions on a team, or all of them when none is asked for. An
+// agent on several teams is on each of them, so it is listed under every one.
 func onTeam(sessions []rpc.SessionStatus, team string) []rpc.SessionStatus {
 	if team == "" {
 		return sessions
 	}
-	return slices.DeleteFunc(slices.Clone(sessions), func(s rpc.SessionStatus) bool { return s.Team != team })
+	return slices.DeleteFunc(slices.Clone(sessions), func(s rpc.SessionStatus) bool { return !slices.Contains(s.TeamList(), team) })
 }
 
 // noSessions is the line for a report with no row to print: a fleet with nobody

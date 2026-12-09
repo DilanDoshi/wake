@@ -174,8 +174,8 @@ func title(s rpc.SessionStatus) string {
 	// group and address them with send_to_team. Operator-chosen and fenced by
 	// NormalizeTeam, so unlike the name and label around it this is not an agent's
 	// own words - see agentAuthored.
-	if s.Team != "" {
-		name += " (" + s.Team + ")"
+	if teams := s.TeamList(); len(teams) > 0 {
+		name += " (" + strings.Join(teams, ", ") + ")"
 	}
 	if s.Label == "" {
 		return name
@@ -283,11 +283,11 @@ func statusReport(s rpc.SessionStatus) string {
 		// here a reader can take at face value.
 		lines = append(lines, "thinking at: "+s.Effort)
 	}
-	if s.Team != "" {
+	if teams := s.TeamList(); len(teams) > 0 {
 		// The operator's grouping, exposed on the owner's call so a manager can see
 		// which agents are one team and reach them with send_to_team. Operator's own
 		// (agentAuthored false), so it is a fact a reader can act on, not agent text.
-		lines = append(lines, "team: "+s.Team)
+		lines = append(lines, "team: "+strings.Join(teams, ", "))
 	}
 	if s.Color != "" {
 		// The identity hue, reported since the 2026-09-21 override gave the manager
