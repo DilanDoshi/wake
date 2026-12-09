@@ -134,4 +134,3 @@ func TestAfterALeaveTheAgentIsInTheOtherTeamAlone(t *testing.T) {
 		t.Errorf("@backend after alex left wrote to %v, want bob alone", got)
 	}
 }
-
