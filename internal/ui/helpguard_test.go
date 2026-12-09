@@ -151,6 +151,7 @@ func TestTheHelpCarriesTheKeyLinesTheSurfacesDraw(t *testing.T) {
 	check("the board (tiles)", boardKeyLineTiles)
 	check("/status", statusHint)
 	check("the completion menu", completionKeys)
+	check("the /quit @team confirm", quitConfirmKeys)
 	check("the save dialog", saveDialogKeys)
 	for _, level := range []mcpLevel{mcpList, mcpDetail, mcpTools} {
 		check("/mcp", MCPMenu{Level: level}.keyHint())
@@ -450,6 +451,23 @@ func TestTheNewCommandsHelpNamesEveryFlagItsParserTakes(t *testing.T) {
 	}
 	if len(newFlagTable) < 6 {
 		t.Fatalf("%d flags in newFlagTable: the scan is broken", len(newFlagTable))
+	}
+}
+
+// The /quit @team confirm takes ⌃C as every picker does - it closes and parks -
+// and its own rows say so: another picker's row naming ⌃C does not tell a reader
+// of this one.
+func TestTheHelpNamesWhatCtrlCDoesInTheQuitConfirm(t *testing.T) {
+	var rows strings.Builder
+	for _, s := range helpSurfaces() {
+		if strings.HasPrefix(s.name, quitVerb+" "+agentPrefix+"team confirm") {
+			rows.WriteString(s.keys + " ")
+		}
+	}
+	for _, want := range []string{quitConfirmKeys, helpParkKey} {
+		if !strings.Contains(rows.String(), want) {
+			t.Errorf("the /quit @team confirm's rows do not carry %q: %q", want, rows.String())
+		}
 	}
 }
 

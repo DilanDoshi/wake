@@ -152,6 +152,8 @@ func helpSurfaces() []helpSurface {
 		{"cardKey", "question ask, deny reason", denyModeKeys},
 		{"cardKey", "question ask, review", reviewKeys},
 		{"pickerKey", configureVerb(effortCommand) + " and " + configureVerb(modelCommand), pickerKeys},
+		{"pickerKey", quitVerb + " " + agentPrefix + "team confirm", quitConfirmKeys},
+		{"pickerKey", quitVerb + " " + agentPrefix + "team confirm also", helpParkKey},
 		{"rewindKey", "rewind picker", rewindKeys},
 		{"completionKey", "slash and " + agentPrefix + " menu", completionKeys + hintSep + completionAliases},
 		{"helpKey", wakeHelpVerb, helpKeys},

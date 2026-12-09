@@ -38,6 +38,31 @@ and the 2026-09-29 audit found over forty entries still reading as open that wer
 
 ---
 
+## KNOWN GAP, 2026-12-02 — every card's right wall is cut by `titledbox.go`'s clip
+
+A card is drawn with its right wall and one column of right padding cut off: each body row ends two columns short of
+the top edge's `╮`, and `joinBlock`/`JoinVertical` pads it back out with blanks. `titledBox` widens its clip to the
+full width only for a style with no horizontal padding (`BoxStyle.Padding(0)`: /friends, /jump, /status, /mcp,
+/resume draw their walls); `cardBoxStyle` has padding, so it clips to `edge` (width-2). Seen on the real binary
+(pty harness, fake claude) for a permission card and a question card with a preview panel, in a conversation pane
+(the room draws no card), at 80, 100, 140 and 200 columns. **It does not depend on kind, width or pane.** What hides
+it is the right sidebar: its left border sits in the very next column, directly against the card, so with the sidebar
+open the top edge reads `╮│` and the rows' `│` looks like the card's wall. With the sidebar hidden (80 columns, or `⌃R`
+closed) the edge is plainly ragged. A plan card shares `Cards.draw`, so it should too; not run live. The team-quit
+confirm is drawn through `cardFrame`, so it has the same edge. *Closes with:* a clip that keeps the wall for a padded
+style (`titledBox`), with the card tests that pin row widths re-derived; its own change, as it touches every card.
+
+## KNOWN GAP, 2026-12-02 — an ask card's key line is budgeted `inner`, the bottom edge leaves it `inner - 4`
+
+`cardFrame` hands its `keys` function the card's inner width, but `titledEdge` truncates a bottom-edge label to
+`edge - titleMinBorder`, which is `inner - 4`. So an ask card whose key line is one to four columns under `inner` keeps
+its `esc` hint and has it cut mid-word (found by the light review of the team-quit card, read from the code, not run
+live). The team-quit confirm budgets the edge's real room itself (`quitKeys`), a second copy of the fitting that exists
+only so this change did not alter every card's output. Below 30 columns no card's key line fits at all: `minPaneWidth`
+is 24, and at 24 the confirm draws `↑↓ move  ↵ choo…`. *Closes with:* `cardFrame` passing the label's real room to
+`keys` once, `quitKeys` deleted, and the card tests that pin the key line re-derived; its own change, as it moves
+every card's bottom edge (with the right-wall gap above, ideally).
+
 ## FOLLOW-UP, 2026-11-21 — the sidebar's search bar has no key, matches names only, and the caret stays lit
 
 The bar (`sidebarsearch.go`) is focused by a click alone: `⌃F` is the jump box and the owner chose not to give the bar a

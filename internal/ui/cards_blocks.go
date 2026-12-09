@@ -246,18 +246,22 @@ func (cs Cards) ViewCut(card Card, width int, by Agent) string {
 // draw frames the card's body under its headline, with the key line keys makes for
 // the room inside the frame.
 func (cs Cards) draw(card Card, width int, by Agent, keys func(inner int) string) string {
-	w := max(width, minBlockWidth)
 	// The body is laid out for the room *inside* the frame, which is narrower
-	// than the pane by the border and its padding. Sized here rather than
+	// than the pane by the border and its padding. Sized there rather than
 	// clipped afterwards, for questionBody's own reason: a row built for a
 	// column it is not in gets cut back to fit rather than laid out to fit.
-	inner := max(w-cardFrameWidth, 1)
+	return cardFrame(width, cardLead+speaker(by)+markerSep+card.headline(),
+		func(inner int) string { return cs.body(card, inner) }, keys)
+}
 
-	parts := []string{cs.body(card, inner)}
-	return titledBox(joinBlock(parts...), w, cardBoxStyle,
-		cardLead+speaker(by)+markerSep+card.headline(),
-		keys(inner),
-		warnStyle, HintStyle)
+// cardFrame is the box an ask is drawn in: the headline set into the top edge, the
+// key line into the bottom, and the body laid out for the room between the walls.
+// The one place that geometry lives - the team-quit confirm (quitconfirm.go) draws
+// through it too, so the two cannot come to frame themselves differently.
+func cardFrame(width int, headline string, body, keys func(inner int) string) string {
+	w := max(width, minBlockWidth)
+	inner := max(w-cardFrameWidth, 1)
+	return titledBox(joinBlock(body(inner)), w, cardBoxStyle, headline, keys(inner), warnStyle, HintStyle)
 }
 
 // body is the card's body, with a plan card's markdown served from the memo so
@@ -526,7 +530,7 @@ func (c Card) questionBody(width int) string {
 	// shortening of its own label, the count line is three words - and the
 	// question is the one string the operator cannot answer without. A panel
 	// beside it halves the room it has, which is what made a cut visible.
-	rows = append(rows, TextStyle.Width(options).MaxWidth(options).Render(q.Text), "")
+	rows = append(rows, questionText(q.Text, options), "")
 	for i, o := range q.Options {
 		rows = append(rows, c.optionRow(i, o.Label, options))
 	}
@@ -561,6 +565,12 @@ func (c Card) questionBody(width int) string {
 	// Too narrow for either. The options and the detail line survive, which is
 	// what a choice can be made on - see preview.go on why dropping is a tier.
 	return body
+}
+
+// questionText is a question's own words wrapped to the width, never cut: the one
+// string the operator cannot answer without. The team-quit confirm asks through it too.
+func questionText(text string, width int) string {
+	return TextStyle.Width(width).MaxWidth(width).Render(text)
 }
 
 // sample is the cursored option's preview, and "" when it has none or the

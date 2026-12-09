@@ -55,9 +55,12 @@ parked, the notice says `@backend is parked - /resume @backend brings it back`.
 in this daemon or it came back from a `⌃Q`. A park keeps all of an agent's teams, so a member on several comes back
 on every one of them, however it is woken (`/resume <name>`, `/resume all` or a team's).
 
-**`/quit @backend`** ends the team's live agents the way `/quit` ends one, so it asks first. A menu over the composer
-names who would end, with its cursor on **never mind**: `↓` then `↵` quits them, and `↵` alone or `esc`
-does nothing. Members already parked stay parked. Each row leaves your roster once its ending lands.
+**`/quit @backend`** ends the team's live agents the way `/quit` ends one, so it asks first. A card over the
+composer, drawn like a question from an agent, names who would end and says, under the choices, what the one the cursor is on does,
+with its cursor on **never mind**: `↓` then `↵` quits them, and `↵` alone or `esc` does nothing. A quit ends
+the live agents; their conversations stay, and `/resume` can reopen one. Members already parked stay parked,
+and a card with room says so. In a short pane the card drops that line and the parked line first, then
+counts the members instead of naming them, so the choice and its keys stay on screen. Each row leaves your roster once its ending lands.
 
 In the room, `@backend /park` and `@backend /quit` do the same. A live agent that happens to share the
 team's name wins it, as it does for `@backend` messages. The manager is never part of a team's verbs:
