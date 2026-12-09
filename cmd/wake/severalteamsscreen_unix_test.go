@@ -9,6 +9,7 @@ package main
 
 import (
 	"maps"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -106,4 +107,58 @@ func TestAnAgentOnSeveralTeamsKeepsItsBoxesThroughAParkAndAReopen(t *testing.T) 
 	again.send("/resume all\r")
 	again.awaitBoxes("after /resume all", map[string][]string{"backend": {"w1", "w2"}, "frontend": {"w1", "w3"}})
 	t.Logf("SCREENSHOT after /resume all, w1 back in both boxes:\n%s", again.dump())
+}
+
+// litRun is a sidebar row's name run as the binary writes it: an optional faint
+// attribute, then the true-colour foreground. The room's own `w1 <> main` header
+// has no glyph before the name, so the glyph anchors this to the sidebar's rows.
+var litRun = regexp.MustCompile(`\x1b\[(2;)?38;2;(\d+;\d+;\d+)m[●◐○▪·] w1`)
+
+// The roster's two lit levels, read off the bytes the binary writes (vt10x keeps no
+// faint, so the screen cannot say): with the agent selected, the copy the cursor is
+// on is in the accent and the other copy in the accent a level dimmer, and walking
+// ⇧↓ over the other box swaps them. An unselected agent is neither.
+func TestEveryCopyOfTheSelectedAgentIsLitAndTheCursorsIsBrighter(t *testing.T) {
+	withScriptedAgent(t, "")
+	t.Setenv("WAKE_SOCKET", tempSocket(t))
+
+	s := startWakeInAConversation(t, 120, 40)
+	teamedFleet(t, s)
+	s.send("@w1 /team frontend\r")
+	s.awaitBoxes("after @w1 /team frontend", map[string][]string{"backend": {"w1", "w2"}, "frontend": {"w1", "w3"}})
+
+	type run struct {
+		faint bool
+		rgb   string
+	}
+	var pairs [][]run // per step, w1's rows as written, top to bottom
+	for range len(s.rosterStops()) + 1 {
+		s.raw.mu.Lock()
+		from := len(s.raw.b)
+		s.raw.mu.Unlock()
+		s.send("\x1b[1;2B") // ⇧↓
+		s.settle()
+		s.raw.mu.Lock()
+		written := string(s.raw.b[from:])
+		s.raw.mu.Unlock()
+		var rows []run
+		for _, m := range litRun.FindAllStringSubmatch(written, -1) {
+			rows = append(rows, run{faint: m[1] != "", rgb: m[2]})
+		}
+		pairs = append(pairs, rows)
+	}
+
+	// brightest then dimmer, in the same colour, and the other way round later.
+	lit := func(a, b run) bool { return !a.faint && b.faint && a.rgb == b.rgb }
+	var topCursor, bottomCursor bool
+	for _, rows := range pairs {
+		if len(rows) != 2 {
+			continue
+		}
+		topCursor = topCursor || lit(rows[0], rows[1])
+		bottomCursor = bottomCursor || lit(rows[1], rows[0])
+	}
+	if !topCursor || !bottomCursor {
+		t.Fatalf("walking ⇧↓ over both w1 rows wrote %+v: want a step with the backend row bright and the frontend row dimmer, and one the other way round\n%s", pairs, s.dump())
+	}
 }
