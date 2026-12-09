@@ -103,6 +103,16 @@ func TestAnAgentOnSeveralTeamsKeepsItsBoxesThroughAParkAndAReopen(t *testing.T) 
 	again.send("\x1b\x1b") // clear the draft
 	again.awaitGone("@back")
 
+	// A team only the park book holds is still a team: with w2 woken (on backend),
+	// /team @w2 offers frontend, which nobody running wears. The report carries the
+	// book's teams, so joining one is a completion rather than a retype.
+	again.send("/resume w2\r")
+	again.awaitBoxes("after /resume w2", map[string][]string{"backend": {"w2"}})
+	again.send("@w2 /team fro")
+	again.await("frontend")
+	again.send("\x1b\x1b") // clear the draft
+	again.awaitGone("/team fro")
+
 	// /resume all wakes w1, and it comes back on every team it was on.
 	again.send("/resume all\r")
 	again.awaitBoxes("after /resume all", map[string][]string{"backend": {"w1", "w2"}, "frontend": {"w1", "w3"}})

@@ -6992,12 +6992,17 @@ what is not obvious from the code.
 - **The quirk the owner saw and its true scope.** The ask said a parked agent after `⌃Q` and a reopen was drawn
   under `no team`. A book-parked agent is **no sidebar row by design** (`rpc.Status.Parked` is disjoint from
   `Sessions`; the reopened room draws the manager alone, `TestAnAgentOnSeveralTeamsKeepsItsBoxes...` holds it), so
-  the row itself was never drawn there. What can be said of the report is that its *team list* left out every team only
-  a book's agents wear; no wrongly drawn row was found that this causes (a woken agent's own row carries its teams in
-  the same report, and `/resume`'s menu reads the book's rows), so this is groundwork the owner's ask named rather
-  than a fix for a defect seen: `/team <partial>` completes a book-only team and its rank in the section order is
-  fixed before a member wakes. `wake status --team` names only the teams a session wears. `report.go` now builds `st.Teams` from sessions **and** the book's parked records
-  (`orderTeams`), in the report's sorted order, so the list is deterministic for a given book. A ⌃C-parked agent
+  the row itself was never drawn there, and no wrongly drawn row was found. What the report *did* leave out was every
+  team only a book's agents wear. `report.go` now builds `st.Teams` from sessions **and** the book's parked records
+  (`orderTeams`, in the report's sorted order, so the list is deterministic for a given book), and that gives two
+  things, each pinned: a book-only team is offered by `/team @who <partial>` in a reopened room (the pty journey wakes
+  one agent and finds the team nobody running wears; red when the concat is dropped), and its rank in the section
+  order is fixed before a member wakes (`TestAFreshDaemonOverATeamTaggedBookListsThoseTeams`). The same journey holds
+  that the reopened room draws **no team box and no agent** before `/resume`. `wake status --team` names only the teams a
+  session wears (`teamsWorn`). **For a change that reopens the room with its parked agents drawn:** the book's teams
+  reach a client two ways, the report's `Teams` (order, with the book's) and each `Status.Parked` row's own list
+  (`TeamList()`); a parked row is not in `Sessions`, so a client that draws one must place it through `Fleet.sections`
+  as a session is, and `liveTeamOffers` must keep refusing a team with no live member. A ⌃C-parked agent
   *is* a row (state `parked`) and has always been drawn in its teams' boxes; it now is in every one. A team whose
   members are all parked is still a channel and still **not** an `@team` offer (`liveTeamOffers`: nobody would be
   reached). Creation order is not persisted, so a reopened fleet's team order is first appearance in the sorted

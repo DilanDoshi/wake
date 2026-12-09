@@ -81,8 +81,8 @@ func (s *server) fleet() rpc.Status {
 		}
 	}
 	sortSessions(st.Parked)
-	// The teams a book's parked agents wear count too, or a fresh daemon over a
-	// book would draw each of them under no team until it was woken.
+	// The teams a book's parked agents wear count too: /team completes one no
+	// running agent is on, and its rank is set before a member wakes.
 	st.Teams = s.orderTeams(slices.Concat(st.Sessions, st.Parked))
 	return st
 }
