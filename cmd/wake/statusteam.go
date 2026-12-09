@@ -58,6 +58,15 @@ func onTeam(sessions []rpc.SessionStatus, team string) []rpc.SessionStatus {
 	return slices.DeleteFunc(slices.Clone(sessions), func(s rpc.SessionStatus) bool { return !slices.Contains(s.TeamList(), team) })
 }
 
+// teamsWorn is the report's teams that some session in it is on, in its order: the
+// list also holds a team only a parked agent in the park book wears, which has no
+// row here.
+func teamsWorn(st rpc.Status) []string {
+	return slices.DeleteFunc(slices.Clone(st.Teams), func(team string) bool {
+		return !slices.ContainsFunc(st.Sessions, func(s rpc.SessionStatus) bool { return slices.Contains(s.TeamList(), team) })
+	})
+}
+
 // noSessions is the line for a report with no row to print: a fleet with nobody
 // in it, or a team nobody is on - which says which teams there are instead.
 func noSessions(team string, teams []string) string {

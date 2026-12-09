@@ -83,7 +83,7 @@ func formatStatus(st rpc.Status, team string) string {
 
 	rows := onTeam(st.Sessions, team)
 	if len(rows) == 0 {
-		b.WriteString(noSessions(team, st.Teams))
+		b.WriteString(noSessions(team, teamsWorn(st)))
 		return b.String()
 	}
 	// Built from the whole report, not the rows: a fork's parent can be on

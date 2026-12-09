@@ -110,6 +110,18 @@ func TestAFilterWithNoMembersSaysSoAndNamesTheTeamsThatExist(t *testing.T) {
 	}
 }
 
+// A team only a parked agent in the park book wears is in the report's team list but
+// has no row to print: it is not named as one of the teams there are, which would
+// contradict "No sessions on team old" in the line before it.
+func TestAFilterNamesOnlyTheTeamsASessionWears(t *testing.T) {
+	st := teamFleet()
+	st.Teams = []string{"backend", "docs", "old"} // old: worn by the book alone
+	got := formatStatus(st, "old")
+	if !strings.Contains(got, "No sessions on team old.") || !strings.Contains(got, "Teams: backend, docs.") {
+		t.Errorf("a book-only team reads as %q, want the teams the sessions wear", got)
+	}
+}
+
 // The filter narrows rows. It does not change what a missing daemon says.
 func TestAFilterDoesNotHideThatNoDaemonIsRunning(t *testing.T) {
 	if got := formatStatus(rpc.Status{}, "backend"); got != "No daemon is running.\n" {
