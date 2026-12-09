@@ -123,6 +123,12 @@ const (
 	// daemon's own memory, exactly as it is for FramePark.
 	FrameParkAll = "park_all"
 
+	// FrameReopen asks the daemon to bring back the fleet a ⌃Q or a signal parked:
+	// every agent it left, woken or listed as parked as it was left. A verb that
+	// opens the room writes it before its status request; it carries nothing, and
+	// a second one finds nothing left to do. A daemon never reopens on its own.
+	FrameReopen = "reopen"
+
 	// FrameSetMaxAgents sets how many sessions this fleet runs at once - the
 	// operator's `--max-agents` - to Frame.MaxAgents, 1 to MaxAgentsCeiling. It
 	// lasts the daemon's life and stops nothing already running.

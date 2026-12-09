@@ -96,9 +96,10 @@ const (
 
 	// NoticeAutoResumed rides the "continue" the daemon writes to an agent a
 	// usage limit stopped, once a login elsewhere or the reset lifts it, or an
-	// unreachable API stopped, once the connection is back - Wake's words, not the
-	// operator's. Authored above the airlock like the two above, live by the
-	// daemon and on restore from the uuid it stamped (rpc.MessageResumed, beside
-	// rpc.MessageReconnected for the second).
+	// unreachable API stopped, once the connection is back, or one a ⌃Q left
+	// mid-turn, once the fleet is reopened - Wake's words, not the operator's.
+	// Authored above the airlock like the two above, live by the daemon and on
+	// restore from the uuid it stamped (rpc.MessageResumed, beside
+	// rpc.MessageReconnected or rpc.MessageReopened for the others).
 	NoticeAutoResumed Notice = "auto_resumed"
 )
