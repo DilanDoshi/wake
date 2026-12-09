@@ -173,3 +173,67 @@ func TestTheTargetLineShowsATeamFanout(t *testing.T) {
 		t.Errorf("targetLine = %q, want it to name @backend and the turn count", line)
 	}
 }
+
+// `/team <name>` joins and keeps the agent's other teams; `/team leave <name>` is
+// its own frame, so a team called `leave-x` is still a name and a typo cannot make
+// one. The word is read before the spaces are hyphenated, case-insensitively.
+func TestTeamLeaveWritesALeaveFrame(t *testing.T) {
+	for _, tc := range []struct {
+		name, draft, session, text string
+		kind                       string
+		room                       bool
+	}{
+		{name: "leave one", draft: "/team leave backend", session: "s1", text: "backend", kind: rpc.FrameTeamLeave},
+		{name: "leave for another agent", draft: "/team @sydney leave backend", session: "s2", text: "backend", kind: rpc.FrameTeamLeave},
+		{name: "leave from the room", draft: "@sydney /team leave backend", session: "s2", text: "backend", kind: rpc.FrameTeamLeave, room: true},
+		{name: "any case", draft: "/team Leave backend", session: "s1", text: "backend", kind: rpc.FrameTeamLeave},
+		{name: "a multi-word team is hyphenated", draft: "/team leave front end", session: "s1", text: "front-end", kind: rpc.FrameTeamLeave},
+		{name: "a name that starts with leave is a name", draft: "/team leave-backend", session: "s1", text: "leave-backend", kind: rpc.FrameTeam},
+		{name: "none still clears every team", draft: "/team none", session: "s1", text: "none", kind: rpc.FrameTeam},
+		{name: "a plain name joins", draft: "/team backend", session: "s1", text: "backend", kind: rpc.FrameTeam},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			fresh(t)
+			conn, sent := pipeClient(t)
+			a := dmApp(conn, Stream{}, "s1", "alex").withAgents("alex", "sydney").withSize(200, 40)
+			if tc.room {
+				a = a.showRoom()
+			}
+			_, cmd := typeAndSubmit(a, tc.draft)
+			go func() { _ = runCmdQuietly(cmd) }()
+			f := awaitFrame(t, sent)
+			if f.Kind != tc.kind || f.SessionID != tc.session || f.Text != tc.text {
+				t.Errorf("%q wrote %s for %q with %q, want %s for %q with %q", tc.draft, f.Kind, f.SessionID, f.Text, tc.kind, tc.session, tc.text)
+			}
+		})
+	}
+}
+
+// A bare `leave` names no team to leave: it is told so, and nothing is written.
+func TestTeamLeaveWithNoTeamIsRefusedAndWritesNothing(t *testing.T) {
+	for _, draft := range []string{"/team leave", "/team leave  ", "/team @sydney leave"} {
+		fresh(t)
+		a := dmApp(newRecorder(t), Stream{}, "s1", "alex").withAgents("alex", "sydney").withSize(200, 40)
+		m, cmd := typeAndSubmit(a, draft)
+		if cmd != nil {
+			t.Fatalf("%q was acted on anyway: %+v", draft, sentFrames(t, m.(App), cmd))
+		}
+		if got := shown(m.(App)); !strings.Contains(got, teamLeaveUsage) {
+			t.Errorf("%q was refused without saying %q:\n%s", draft, teamLeaveUsage, got)
+		}
+	}
+}
+
+// The usage says all three verbs, so `/team` alone teaches add, leave and none.
+func TestTeamUsageSpellsOutAddLeaveAndNone(t *testing.T) {
+	for _, want := range []string{
+		teamVerb + " <name>",
+		teamVerb + " " + rpc.TeamLeave + " <name>",
+		teamVerb + " " + rpc.TeamNone,
+		"several",
+	} {
+		if !strings.Contains(teamUsage, want) {
+			t.Errorf("teamUsage %q does not mention %q", teamUsage, want)
+		}
+	}
+}

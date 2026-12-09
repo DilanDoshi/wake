@@ -559,13 +559,14 @@ func otherSpace(r rune) bool { return r != ' ' && unicode.IsSpace(r) }
 // the three forms `/team` runs in (teamUsage, roomTargetCommands): the bare
 // `/team <partial>`, the `/team @who <partial>` inline target, and the room's
 // `@who /team <partial>` bridge (bridge=true). who is the target's name for the
-// two `@who` forms, "" for the bare one. The word at the cursor is the first
-// argument, so a second token gets no menu.
+// two `@who` forms, "" for the bare one. Each form may carry the word leave
+// before the partial (leave=true): the team to take the agent off, not to join.
+// The word at the cursor is the first argument, so a second token gets no menu.
 //
 // It recognises; the caller in completion.go gates by context (which form runs
 // where) and offers - here for commandStem's reason, that recognising `/team` is
 // knowing what a leading slash means, and that is this file.
-func teamArgStem(draft string) (head, partial, who string, bridge, ok bool) {
+func teamArgStem(draft string) (head, partial, who string, bridge, leave, ok bool) {
 	at := strings.LastIndexAny(draft, wordBreak) + 1
 	if at == 0 {
 		return // the cursor word is the first token: no command before it
@@ -577,7 +578,7 @@ func teamArgStem(draft string) (head, partial, who string, bridge, ok bool) {
 	// strings.Fields below then splits exactly as the router does. The command word
 	// is matched case-insensitively, as the router looks it up.
 	if strings.IndexFunc(head, otherSpace) >= 0 {
-		return "", "", "", false, false
+		return "", "", "", false, false, false
 	}
 	cmd := SlashPrefix + teamCommand
 	fields := strings.Fields(head)
@@ -591,12 +592,21 @@ func teamArgStem(draft string) (head, partial, who string, bridge, ok bool) {
 			who, ok = fields[1][len(agentPrefix):], true
 		case strings.HasPrefix(fields[0], agentPrefix) && strings.EqualFold(fields[1], cmd): // @who /team <partial>
 			who, bridge, ok = fields[0][len(agentPrefix):], true, true
+		case strings.EqualFold(fields[0], cmd) && strings.EqualFold(fields[1], rpc.TeamLeave): // /team leave <partial>
+			leave, ok = true, true
+		}
+	case 3:
+		switch {
+		case strings.EqualFold(fields[0], cmd) && strings.HasPrefix(fields[1], agentPrefix) && strings.EqualFold(fields[2], rpc.TeamLeave): // /team @who leave <partial>
+			who, leave, ok = fields[1][len(agentPrefix):], true, true
+		case strings.HasPrefix(fields[0], agentPrefix) && strings.EqualFold(fields[1], cmd) && strings.EqualFold(fields[2], rpc.TeamLeave): // @who /team leave <partial>
+			who, bridge, leave, ok = fields[0][len(agentPrefix):], true, true, true
 		}
 	}
 	if !ok {
-		return "", "", "", false, false
+		return "", "", "", false, false, false
 	}
-	return head, partial, who, bridge, true
+	return head, partial, who, bridge, leave, true
 }
 
 // leadingCommand reports whether a draft body is addressed to the agent as a
