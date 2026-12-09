@@ -61,6 +61,12 @@ func liveSession(socket, sessionID string) (rpc.SessionStatus, rpc.Status, error
 	if err != nil {
 		return rpc.SessionStatus{}, rpc.Status{}, err
 	}
+	return live(sess, st)
+}
+
+// live is the states a conversation can be opened over, for a session already
+// found in the report st.
+func live(sess rpc.SessionStatus, st rpc.Status) (rpc.SessionStatus, rpc.Status, error) {
 	switch sess.State {
 	case rpc.StateEnded:
 		return rpc.SessionStatus{}, rpc.Status{}, fmt.Errorf("session %s has ended%s, so there is nothing to attach to", shortID(sess.ID), endedBecause(sess))
