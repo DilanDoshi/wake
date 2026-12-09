@@ -273,7 +273,7 @@ func TestNewParkGenerationSupersedesPendingDeletion(t *testing.T) {
 	}
 	s.completePark(a, nil)
 	newer, held := s.parked.record(old.ID)
-	if !held || newer == old || !newer.Parked.After(old.Parked) {
+	if !held || newer.same(old) || !newer.Parked.After(old.Parked) {
 		t.Fatalf("new park generation = %+v, %v; want a newer exact record than %+v", newer, held, old)
 	}
 	select {
@@ -376,7 +376,7 @@ func TestOldWakeCommitDoesNotDeleteNewParkGeneration(t *testing.T) {
 	a.mu.Unlock()
 	s.completePark(a, nil)
 	newer, held := s.parked.record(old.ID)
-	if !held || newer == old || !newer.Parked.After(old.Parked) {
+	if !held || newer.same(old) || !newer.Parked.After(old.Parked) {
 		t.Fatalf("completePark generation = %+v, %v; want a newer exact record than %+v", newer, held, old)
 	}
 
@@ -1115,7 +1115,7 @@ func assertExactRecord(t *testing.T, s *server, want parkedRecord) {
 func sameParkedRecord(a, b parkedRecord) bool {
 	aTime, bTime := a.Parked, b.Parked
 	a.Parked, b.Parked = time.Time{}, time.Time{}
-	return a == b && aTime.Equal(bTime)
+	return a.same(b) && aTime.Equal(bTime)
 }
 
 func assertNoRecordAfterRestart(t *testing.T, socket, id string) {

@@ -17,7 +17,6 @@ func (a *agent) snapshot() rpc.SessionStatus {
 		Name:           a.name,
 		Label:          a.label,
 		Color:          a.color,
-		Team:           a.team,
 		Dir:            a.dir,
 		Cwd:            a.runningIn(),
 		ParentID:       a.parent,
@@ -39,6 +38,7 @@ func (a *agent) snapshot() rpc.SessionStatus {
 		PID:            a.sess.Pgid(),
 		QuietMS:        time.Since(a.lastEvent).Milliseconds(),
 	}
+	st.SetTeams(a.teams)
 	if conv := a.conversationLocked(); conv != a.id {
 		st.Conversation = conv
 	}

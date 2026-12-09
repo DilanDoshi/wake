@@ -91,7 +91,7 @@ func (a *agent) markWakeable(rec parkedRecord, durable bool) {
 func (a *agent) markParkDurable(rec parkedRecord) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
-	if a.parked && a.wakeable && a.parkGeneration == rec {
+	if a.parked && a.wakeable && a.parkGeneration.same(rec) {
 		a.parkDurable = true
 	}
 }
@@ -260,11 +260,12 @@ func recordFor(a *agent) parkedRecord {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	rec := parkedRecord{
-		ID: a.conversationLocked(), Name: a.name, Label: a.label, Color: a.color, Team: a.team, Dir: a.dir,
+		ID: a.conversationLocked(), Name: a.name, Label: a.label, Color: a.color, Dir: a.dir,
 		Effort: a.effort, Model: a.model,
 		MaxBudgetUSD: a.budget, FallbackModel: a.fallback,
 		Parked: time.Now(),
 	}
+	rec.setTeams(a.teams)
 	if a.name == core.ManagerName {
 		rec.ClaudeName = a.claudeWant
 	}
@@ -471,7 +472,7 @@ func (s *server) unpark(ctx context.Context, c *client, f rpc.Frame) {
 		// The identity hue travels with the session, from the live agent this
 		// wake is bringing back. Display only, so it needs no narrowing.
 		Color: a.color,
-		Team:  a.team,
+		Teams: a.teamList(),
 		// What the park would have booked, so a rename survives a wake whether or
 		// not the book could be written.
 		ClaudeName: restoredClaudeName(s.recordOf(a)),
@@ -572,7 +573,7 @@ func (s *server) unparkRecord(c *client, id string) {
 		// only thing that carried the colour across the daemon restart. Display
 		// only, so it is taken as written, like the name.
 		Color:      rec.Color,
-		Team:       rec.Team,
+		Teams:      rec.teamList(),
 		ClaudeName: restoredClaudeName(rec),
 	}, "", nil, s.parkLaunchOutcome(rec, true))
 }

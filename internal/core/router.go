@@ -38,6 +38,7 @@ package core
 // a name and never an id, because it is for a person to read.
 
 import (
+	"slices"
 	"strings"
 	"unicode"
 )
@@ -96,12 +97,12 @@ type Addressee struct {
 	// reaches it. Empty for every other addressee.
 	Alias string
 
-	// Team is the operator's grouping this addressee belongs to, "" for none, and
-	// it is what `@team` fans out over: a mention that is no live name and no
-	// service reaches every addressee that shares it. Carried on the Addressee so
-	// Resolve stays pure - it groups the list it is handed rather than reaching
-	// for fleet state it does not have.
-	Team string
+	// Teams are the operator's groupings this addressee belongs to, none for
+	// none, and they are what `@team` fans out over: a mention that is no live
+	// name and no service reaches every addressee that has it among its teams,
+	// each once. Carried on the Addressee so Resolve stays pure - it groups the
+	// list it is handed rather than reaching for fleet state it does not have.
+	Teams []string
 }
 
 // Route is where a message is going and what will be sent.
@@ -243,15 +244,15 @@ func splitWord(s string) (word, rest string) {
 	return s[:i], strings.TrimLeftFunc(s[i:], unicode.IsSpace)
 }
 
-// teamMembers is the live ids that share a team tag, in the order live is given,
-// and nil when the tag names no live member. nil rather than a route means the
+// teamMembers is the live ids with a team tag among their teams, in the order live
+// is given and each once, and nil when the tag names no live member. nil rather than a route means the
 // mention was not a team, so the caller falls through to the service or the CLI -
 // the same shape an ended agent's name takes.
 func teamMembers(team string, live []Addressee) []string {
 	team = strings.ToLower(team)
 	var ids []string
 	for _, a := range live {
-		if a.Team == team {
+		if slices.Contains(a.Teams, team) {
 			ids = append(ids, a.ID)
 		}
 	}

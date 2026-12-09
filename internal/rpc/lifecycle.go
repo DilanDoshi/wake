@@ -4,7 +4,10 @@
 
 package rpc
 
-import "strings"
+import (
+	"slices"
+	"strings"
+)
 
 // Ending a session, and ending the daemon. Spec §5 names four verbs and they
 // are deliberately four: park, detach (nothing on the wire - the client just
@@ -358,11 +361,18 @@ type SessionStatus struct {
 	// no colour, which is every session before /color touches it.
 	Color string `json:"color,omitempty"`
 
-	// Team is this session's team tag - the operator's own grouping of the fleet,
-	// which heads a roster and board section and is addressed as `@team`.
-	// Client-chosen like Color and for the same reason: only the operator knows
-	// how they want the fleet grouped by hand. Empty means no team, which is
-	// where the manager and every un-tagged session sit, above the sections.
+	// Teams is this session's teams, in the order it joined them - the
+	// operator's own grouping of the fleet: each heads a roster and board section
+	// the session is drawn in, and each is addressed as `@team`. Client-chosen
+	// like Color and for the same reason: only the operator knows how they want
+	// the fleet grouped by hand. Empty means no team, which is where the manager
+	// and every un-tagged session sit, above the sections. Written by SetTeams
+	// and read by TeamList, never by field.
+	Teams []string `json:"teams,omitempty"`
+
+	// Team is the first of Teams, written for a client or a daemon from before a
+	// session could have several, which reads this one and no list. Only SetTeams
+	// writes it and only TeamList reads it.
 	Team string `json:"team,omitempty"`
 
 	// Dir is the absolute directory this session runs in, and it is the
@@ -613,4 +623,27 @@ func FleetCommand(fleet string, words ...string) string {
 		return line
 	}
 	return line + " " + FleetFlag + " " + fleet
+}
+
+// SetTeams is the one writer of a session's teams: the list, and its first as
+// the Team an older reader takes. It copies, so the report holds no slice a
+// caller still edits.
+func (s *SessionStatus) SetTeams(teams []string) {
+	s.Teams, s.Team = slices.Clone(teams), ""
+	if len(teams) > 0 {
+		s.Team = teams[0]
+	}
+}
+
+// TeamList is a session's teams, as a copy: Teams when a report has one, else the
+// one Team a daemon from before several teams sent, else none. The one reader of
+// both fields.
+func (s SessionStatus) TeamList() []string {
+	if len(s.Teams) > 0 {
+		return slices.Clone(s.Teams)
+	}
+	if s.Team != "" {
+		return []string{s.Team}
+	}
+	return nil
 }

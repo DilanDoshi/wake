@@ -653,6 +653,8 @@ func (s *server) dispatch(ctx context.Context, c *client, f rpc.Frame) {
 		s.colorSession(c, f)
 	case rpc.FrameTeam:
 		s.teamSession(c, f)
+	case rpc.FrameTeamLeave:
+		s.leaveTeamSession(c, f)
 	case rpc.FrameKill:
 		s.withAgent(c, f, func(a *agent) error { a.kill(); return nil })
 	case rpc.FrameQuit:

@@ -19,6 +19,7 @@ package daemon
 import (
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -26,7 +27,8 @@ import (
 	"github.com/DilanDoshi/wake/internal/rpc"
 )
 
-// setTeam changes which team one session is grouped under.
+// setTeam puts one session on a team, or off all of them: a name joins that team
+// and keeps the others, TeamNone and the empty string leave every one.
 //
 // The state verdict comes before the value check, relabel's order: a parked
 // session reports "parked" whatever team was typed, because the way round is to
@@ -41,13 +43,17 @@ func (a *agent) setTeam(requested string) error {
 	if err != nil {
 		return err
 	}
+	if team == "" {
+		a.teams = nil
+		return nil
+	}
 	// A team is addressed as `@team`, so it may not wear a word the router spends
 	// on something else: `@all` broadcasts and `@manager` reaches the service, and
 	// a team of either name would be a section nothing could address. reservedNames
 	// is the router's own set, so this cannot drift from what routing actually
 	// claims. (A team that collides with a live *agent* name is refused too, but
 	// that check needs the fleet registry and lands with teamOrder - see deferred.md.)
-	if team != "" && reservedNames[team] {
+	if reservedNames[team] {
 		return fmt.Errorf("%q is a reserved routing word, not a team name", team)
 	}
 	// Nor the manager's drawn name: the room offers @manager-<part> as the
@@ -55,13 +61,52 @@ func (a *agent) setTeam(requested string) error {
 	if strings.HasPrefix(team, core.ManagerPrefix) {
 		return fmt.Errorf("%q is how a fleet's manager is named, not a team name", team)
 	}
-	a.team = team
+	if !slices.Contains(a.teams, team) {
+		a.teams = append(slices.Clone(a.teams), team)
+	}
 	return nil
+}
+
+// leaveTeam takes one session off one team and keeps its others. A team it is not
+// on is a refusal that names the teams it is on, so a typo is read, not swallowed.
+func (a *agent) leaveTeam(requested string) error {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if why := renameableStates[a.stateLocked(time.Now())]; why != "" {
+		return errors.New(why)
+	}
+	team, err := rpc.NormalizeTeam(requested)
+	if err != nil {
+		return err
+	}
+	if team == "" {
+		return fmt.Errorf("name the team to leave, or %q to leave every one", rpc.TeamNone)
+	}
+	if !slices.Contains(a.teams, team) {
+		return fmt.Errorf("%s is not on team %s (it is on %s)", a.name, team, teamsPhrase(a.teams))
+	}
+	a.teams = slices.DeleteFunc(slices.Clone(a.teams), func(t string) bool { return t == team })
+	return nil
+}
+
+// teamsPhrase is a list of teams as a sentence part: the names, or "no team".
+func teamsPhrase(teams []string) string {
+	if len(teams) == 0 {
+		return "no team"
+	}
+	return strings.Join(teams, ", ")
+}
+
+// teamList is this session's teams, copied under its lock.
+func (a *agent) teamList() []string {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	return slices.Clone(a.teams)
 }
 
 // teamSession is the FrameTeam handler. Like colorSession it goes through
 // withAgent, where "unknown session" is answered once, and publishes on success
-// so the new tag reaches every other window and a `wake status` after this
+// so the new teams reach every other window and a `wake status` after this
 // daemon dies.
 func (s *server) teamSession(c *client, f rpc.Frame) {
 	s.withAgent(c, f, func(a *agent) error {
@@ -76,6 +121,17 @@ func (s *server) teamSession(c *client, f rpc.Frame) {
 		// NormalizeTeam reproduces the canonical name it stored.
 		if team, err := rpc.NormalizeTeam(f.Text); err == nil {
 			s.noteTeam(team)
+		}
+		s.published(a)
+		return nil
+	})
+}
+
+// leaveTeamSession is the FrameTeamLeave handler: one team off, the others kept.
+func (s *server) leaveTeamSession(c *client, f rpc.Frame) {
+	s.withAgent(c, f, func(a *agent) error {
+		if err := a.leaveTeam(f.Text); err != nil {
+			return err
 		}
 		s.published(a)
 		return nil
@@ -111,8 +167,8 @@ func (s *server) noteTeam(team string) {
 func (s *server) orderTeams(sessions []rpc.SessionStatus) []string {
 	present := make(map[string]bool)
 	for _, ss := range sessions {
-		if ss.Team != "" {
-			present[ss.Team] = true
+		for _, team := range ss.TeamList() {
+			present[team] = true
 		}
 	}
 	s.mu.Lock()
@@ -122,9 +178,11 @@ func (s *server) orderTeams(sessions []rpc.SessionStatus) []string {
 		seen[t] = true
 	}
 	for _, ss := range sessions {
-		if ss.Team != "" && !seen[ss.Team] {
-			s.teamOrder = append(s.teamOrder, ss.Team)
-			seen[ss.Team] = true
+		for _, team := range ss.TeamList() {
+			if !seen[team] {
+				s.teamOrder = append(s.teamOrder, team)
+				seen[team] = true
+			}
 		}
 	}
 	out := make([]string, 0, len(present))

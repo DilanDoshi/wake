@@ -68,6 +68,7 @@ var frameKinds = map[string]string{
 	"FrameRewindFiles":        FrameRewindFiles,
 	"FrameRewindBoth":         FrameRewindBoth,
 	"FrameTeam":               FrameTeam,
+	"FrameTeamLeave":          FrameTeamLeave,
 	"FrameMCPList":            FrameMCPList,
 	"FrameMCPReconnect":       FrameMCPReconnect,
 	"FrameMCPEnable":          FrameMCPEnable,
@@ -401,5 +402,73 @@ func TestAFleetCommandNamesTheFleet(t *testing.T) {
 		if got := FleetCommand(tc.fleet, tc.words...); got != tc.want {
 			t.Errorf("FleetCommand(%q, %q) = %q, want %q", tc.fleet, tc.words, got, tc.want)
 		}
+	}
+}
+
+// A session's teams ride as a list, and the first of them rides again as the
+// single `team` a client from before several teams reads: written together by
+// SetTeams, read back by TeamList alone.
+func TestSetTeamsWritesTheListAndTheFirstAsTheLegacyTeam(t *testing.T) {
+	var s SessionStatus
+	s.SetTeams([]string{"backend", "frontend"})
+	if s.Team != "backend" || !slices.Equal(s.Teams, []string{"backend", "frontend"}) {
+		t.Fatalf("SetTeams left Team=%q Teams=%v", s.Team, s.Teams)
+	}
+	raw, err := json.Marshal(s)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(raw), `"team":"backend"`) || !strings.Contains(string(raw), `"teams":["backend","frontend"]`) {
+		t.Errorf("the wire carries %s, want the first as team and the list as teams", raw)
+	}
+	var back SessionStatus
+	if err := json.Unmarshal(raw, &back); err != nil {
+		t.Fatal(err)
+	}
+	if got := back.TeamList(); !slices.Equal(got, []string{"backend", "frontend"}) {
+		t.Errorf("TeamList after a round trip = %v", got)
+	}
+
+	// It copies: a caller that edits its list afterwards does not edit the report.
+	given := []string{"a", "b"}
+	s.SetTeams(given)
+	given[0] = "x"
+	if s.Teams[0] != "a" || s.Team != "a" {
+		t.Errorf("SetTeams kept the caller's slice: Teams=%v Team=%q", s.Teams, s.Team)
+	}
+
+	s.SetTeams(nil)
+	if s.Team != "" || s.Teams != nil {
+		t.Errorf("SetTeams(nil) left Team=%q Teams=%v, want both clear", s.Team, s.Teams)
+	}
+	if raw, _ := json.Marshal(s); strings.Contains(string(raw), "team") {
+		t.Errorf("a session on no team carries %s, want neither key", raw)
+	}
+}
+
+// A report from a daemon that predates several teams names one and no list: it
+// reads as that one team. And the list wins when both are there, so a stale
+// `team` can never put a session on a team it left.
+func TestTeamListReadsALegacyTeamAndPrefersTheList(t *testing.T) {
+	var old SessionStatus
+	if err := json.Unmarshal([]byte(`{"id":"s1","team":"backend"}`), &old); err != nil {
+		t.Fatal(err)
+	}
+	if got := old.TeamList(); !slices.Equal(got, []string{"backend"}) {
+		t.Errorf("TeamList of an old report = %v, want [backend]", got)
+	}
+	both := SessionStatus{Team: "backend", Teams: []string{"frontend"}}
+	if got := both.TeamList(); !slices.Equal(got, []string{"frontend"}) {
+		t.Errorf("TeamList with both = %v, want the list's [frontend]", got)
+	}
+	if got := (SessionStatus{}).TeamList(); len(got) != 0 {
+		t.Errorf("TeamList of a session on no team = %v", got)
+	}
+	// The list is a copy: a caller that edits it does not edit the report.
+	src := SessionStatus{Teams: []string{"a", "b"}}
+	edited := src.TeamList()
+	edited[0] = "x"
+	if src.Teams[0] != "a" {
+		t.Errorf("editing TeamList's result edited the report: %v", src.Teams)
 	}
 }

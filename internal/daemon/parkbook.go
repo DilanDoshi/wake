@@ -52,6 +52,8 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"reflect"
+	"slices"
 	"sync"
 	"time"
 
@@ -125,11 +127,16 @@ type parkedRecord struct {
 	// is refused once it is parked (see color.go), so the record is the one writer.
 	Color string `json:"color,omitempty"`
 
-	// Team is the team tag this session was grouped under, here for Color's
-	// reason: an operator's grouping is operator intent, and a wake that dropped
-	// it would bring the session back ungrouped with nothing saying why. Written
-	// only by the park, like Color - a running session's /team is refused once it
-	// is parked - so the record is the one writer.
+	// Teams are the teams this session was grouped under, in the order it joined
+	// them, here for Color's reason: an operator's grouping is operator intent, and
+	// a wake that dropped it would bring the session back ungrouped with nothing
+	// saying why. Written only by the park, like Color - a running session's /team
+	// is refused once it is parked - so the record is the one writer.
+	Teams []string `json:"teams,omitempty"`
+
+	// Team is the first of Teams, written so a daemon from before a session could
+	// be on several teams, reading this book, keeps at least one. Read only when
+	// Teams is empty, which is a book that daemon wrote.
 	Team string `json:"team,omitempty"`
 
 	// ClaudeName is what claude calls the manager, manager-<part>, here for
@@ -138,6 +145,39 @@ type parkedRecord struct {
 	// chosen one would lose it. Only the manager's record has one; any other
 	// agent's claude name is its Name. Read back through restoredClaudeName.
 	ClaudeName string `json:"claude_name,omitempty"`
+}
+
+// setTeams books a session's teams: the list, and its first as the legacy Team.
+// The one writer of both fields, so a book never holds a Team its list lacks.
+func (r *parkedRecord) setTeams(teams []string) {
+	r.Teams, r.Team = slices.Clone(teams), ""
+	if len(teams) > 0 {
+		r.Team = teams[0]
+	}
+}
+
+// teamList is the teams a wake restores, the one reader of both fields: Teams
+// when the record has them, else the one Team an older daemon wrote. Fenced name
+// by name, since the book is a file somebody may have edited and a team reaches a
+// roster header.
+func (r parkedRecord) teamList() []string {
+	if len(r.Teams) > 0 {
+		return rpc.NormalizeTeams(r.Teams)
+	}
+	return rpc.NormalizeTeams([]string{r.Team})
+}
+
+// same is whether two records ask a wake for the same thing, field for field.
+// Not ==, which a list of teams makes a compile error: the book tells a record
+// from the one a reservation was made on by comparing them, and a teams list the
+// comparison skipped would bring an agent back on the old list. The lists compare
+// by element, so an empty one and a missing one (what the file gives back) agree.
+func (r parkedRecord) same(o parkedRecord) bool {
+	if !slices.Equal(r.Teams, o.Teams) {
+		return false
+	}
+	r.Teams, o.Teams = nil, nil
+	return reflect.DeepEqual(r, o)
 }
 
 // restoredClaudeName is the name a woken manager is to be called, from its
@@ -232,7 +272,7 @@ func (p *parkBook) reserveExact(expected parkedRecord) (bool, error) {
 		return false, errParkReservationHeld
 	}
 	rec, held := p.held[expected.ID]
-	if !held || rec != expected {
+	if !held || !rec.same(expected) {
 		return false, nil
 	}
 	p.reserved[expected.ID] = expected
@@ -254,12 +294,12 @@ func (p *parkBook) commit(expected parkedRecord) error {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	reserved, owns := p.reserved[expected.ID]
-	if !owns || reserved != expected {
+	if !owns || !reserved.same(expected) {
 		return nil
 	}
 	delete(p.reserved, expected.ID)
 	held, exists := p.held[expected.ID]
-	if !exists || held != expected {
+	if !exists || !held.same(expected) {
 		return nil
 	}
 	delete(p.held, expected.ID)
@@ -303,7 +343,7 @@ func (p *parkBook) isDurable(expected parkedRecord) bool {
 	defer p.mu.Unlock()
 	rec, held := p.held[expected.ID]
 	_, dirty := p.pending[expected.ID]
-	return held && rec == expected && !dirty
+	return held && rec.same(expected) && !dirty
 }
 
 // clear forgets every parked session. The quit verb is the one caller: spec §5's
@@ -435,11 +475,11 @@ func parkedStatus(rec parkedRecord) rpc.SessionStatus {
 		Name:   rec.Name,
 		Label:  rec.Label,
 		Color:  rec.Color,
-		Team:   rec.Team,
 		Dir:    rec.Dir,
 		Effort: rec.Effort,
 		State:  rpc.StateParked,
 	}
+	st.SetTeams(rec.teamList())
 	if !rec.Parked.IsZero() {
 		st.QuietMS = time.Since(rec.Parked).Milliseconds()
 	}
