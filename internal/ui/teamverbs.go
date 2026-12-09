@@ -45,8 +45,7 @@ const (
 	// the team. quitTeamOption is the row that does.
 	quitNeverMind  = "never mind"
 	quitTeamOption = "quit %s for good"
-	quitTeamHeader = "end %s%s for good: %s - a quit cannot be resumed"
-	quitTeamParked = "%s stay%s parked - " + resumeVerb + " %s%s, then " + quitVerb + " %s%s ends them too"
+	quitTeamParked = "%s %s parked - " + resumeVerb + " %s%s, then " + quitVerb + " %s%s ends %s too"
 	teamQuitting   = "quitting %s…"
 	teamQuitGone   = "none of the %s%s agents that confirm named is running any more"
 
@@ -67,11 +66,15 @@ type aim struct {
 // agent, a team with a live member, a parked agent - then a team at rest, and
 // reports why when there is nothing to aim at.
 func (a App) aimAt(fields []string, usage string) (aim, bool) {
-	if len(fields) != 1 || !strings.HasPrefix(fields[0], agentPrefix) {
+	// A lone `@` names nobody: as team "" it would reach every agent wearing no team.
+	who, mention := "", false
+	if len(fields) == 1 {
+		who, mention = strings.CutPrefix(fields[0], agentPrefix)
+	}
+	if !mention || who == "" {
 		notice.Report("%s", usage)
 		return aim{}, false
 	}
-	who := strings.TrimPrefix(fields[0], agentPrefix)
 	agent, named := a.fleet.ByName(who)
 	if named && agent.State != rpc.StateParked {
 		return aim{agent: agent}, true
@@ -246,26 +249,21 @@ func (a App) restingTeam(wire string) (team, text string, ok bool) {
 
 // confirmTeamQuit opens the quit confirm over the members, resolved now and held:
 // the fleet moves, and a confirm that re-resolved would stop somebody it never named.
+// Who stays parked is held with them and drawn on the card (quitconfirm.go).
 func (a App) confirmTeamQuit(team string, members []core.Addressee) (App, tea.Cmd) {
 	ids := make([]string, 0, len(members))
 	names := make([]string, 0, len(members))
 	for _, m := range members {
 		ids, names = append(ids, m.ID), append(names, m.Name)
 	}
-	a.picker = Picker{
-		Word: quitCommand, Team: team, Targets: ids, Names: names,
-		Options: []string{quitNeverMind, fmt.Sprintf(quitTeamOption, plural(len(ids), "agent"))},
+	parked := a.teamParked(team)
+	held := make([]string, 0, len(parked))
+	for _, p := range parked {
+		held = append(held, p.Name)
 	}
-	if parked := a.teamParked(team); len(parked) > 0 {
-		handles := make([]string, 0, len(parked))
-		for _, p := range parked {
-			handles = append(handles, agentPrefix+p.Name)
-		}
-		verb := "s"
-		if len(parked) > 1 {
-			verb = ""
-		}
-		notice.Report(quitTeamParked, strings.Join(handles, " "), verb, agentPrefix, team, agentPrefix, team)
+	a.picker = Picker{
+		Word: quitCommand, Team: team, Targets: ids, Names: names, Parked: held,
+		Options: []string{quitNeverMind, fmt.Sprintf(quitTeamOption, plural(len(ids), "agent"))},
 	}
 	return a.clearDraft(), nil
 }

@@ -95,7 +95,8 @@ func (a App) resume(arg string) (App, tea.Cmd) {
 		if agent, ok := a.parkedNamed(who); ok {
 			return a.bringBack([]Agent{agent})
 		}
-		if team := a.teamParked(strings.ToLower(who)); len(team) > 0 {
+		// A lone `@` is no team: as team "" it is every parked session wearing none.
+		if team := a.teamParked(strings.ToLower(who)); who != "" && len(team) > 0 {
 			return a.bringBackTeam(strings.ToLower(who), team)
 		}
 		notice.Report(notParked+"\n%s", agentPrefix, who, parkedList(parked))

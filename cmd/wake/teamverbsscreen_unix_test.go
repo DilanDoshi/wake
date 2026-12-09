@@ -82,6 +82,9 @@ func TestATeamIsParkedResumedAndQuitOnTheRealScreen(t *testing.T) {
 	s.send("/quit @backend\r")
 	s.await("never mind")
 	s.await("for good")
+	// Drawn as a question card: the ⚠ headline in its top edge, its key line in the bottom.
+	s.await("⚠ quit @backend")
+	s.await("↑↓ move")
 	t.Logf("SCREENSHOT the quit confirm:\n%s", s.dump())
 	s.send("\r")
 	s.awaitGone("never mind")
