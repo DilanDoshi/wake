@@ -134,6 +134,9 @@ var boardTakesNoArgument = boardVerb + " opens the fleet overview. It takes no a
 type Board struct {
 	Up       bool
 	Selected string
+	// Box is the team box the cursor's row or tile stands in, as Roster.Box says:
+	// an agent on several teams is drawn once under each.
+	Box string
 	// SelectedTask is the running dispatch the cursor is on under Selected, and
 	// "" for the agent's own row - the roster's own SelectedTask, for its own
 	// reason. Selected goes on naming the agent while the cursor is on one of its
@@ -253,7 +256,7 @@ func (a App) stepBoard(dir tileDir) App {
 		return a
 	}
 	if a.board.Tiled {
-		a.board.Selected = tileNavSection(a.boardTileLayout(agents).rows, a.board.Selected, dir)
+		a.board.Selected, a.board.Box = tileNavSection(a.boardTileLayout(agents).rows, a.board.Selected, a.board.Box, dir)
 		a.board.SelectedTask = "" // tiles have no subagent cursor
 		return a.revealBoardSelection(agents)
 	}
@@ -301,7 +304,7 @@ func (a App) boardMouse(m tea.MouseMsg) (App, tea.Cmd) {
 // by setting the cursor it reads. Both the placement keys and a click use it, so
 // the board opens a dispatch exactly one way - screensel.go's own pattern.
 func (a App) viewBoardDispatch(id, dispatch string) App {
-	a.roster = Roster{Selected: id, SelectedTask: dispatch}
+	a.roster = Roster{Selected: id, Box: a.boxOf(id, a.board.Box), SelectedTask: dispatch}
 	return a.viewingPicked(id)
 }
 
@@ -333,24 +336,29 @@ func (a App) boardHit(x, y int, agents []Agent) (int, string, bool) {
 // agent's, or the top for a selection that is empty or gone - an agent that
 // ended between frames must not strand the cursor off the list.
 func (a App) boardCursor(agents []Agent) int {
+	first := -1
 	for i, ag := range agents {
-		if ag.ID == a.board.Selected {
+		switch {
+		case ag.ID != a.board.Selected:
+		case ag.Box() == a.board.Box:
 			return i
+		case first < 0:
+			first = i
 		}
 	}
-	return 0
+	return max(first, 0)
 }
 
 // drawnBoardCursor is the tile the wall highlights and the action keys act on:
 // the selection when it still names a live agent, else the first agent -
 // boardCursor's "empty or gone -> top" recovery, so a fresh tiled open and row
 // mode agree on a default highlight where a raw a.board.Selected == "" lit
-// nothing. "" only when the fleet is empty.
-func (a App) drawnBoardCursor(agents []Agent) string {
+// nothing. The zero Agent only when the fleet is empty.
+func (a App) drawnBoardCursor(agents []Agent) Agent {
 	if len(agents) == 0 {
-		return ""
+		return Agent{}
 	}
-	return agents[a.boardCursor(agents)].ID
+	return agents[a.boardCursor(agents)]
 }
 
 // openBoardRow is the jump the dashboard exists for, with the room's own
@@ -425,8 +433,8 @@ func (a App) boardAgents() []Agent {
 // agent gets one, derived from the ordered (sectioned) slice the board walks, the
 // roster's sectionRows rule inlined for the board's index-based walk.
 func teamHeaderAt(agents []Agent, i int) string {
-	if agents[i].Team != "" && (i == 0 || agents[i-1].Team != agents[i].Team) {
-		return agents[i].Team
+	if agents[i].Box() != "" && (i == 0 || agents[i-1].Box() != agents[i].Box()) {
+		return agents[i].Box()
 	}
 	return ""
 }
@@ -458,14 +466,24 @@ func (a App) boardView(agents []Agent, width int) string {
 	l := a.boardRowLayout(agents)
 	nameW, stateW := boardColumns(agents)
 	cursor := a.boardCursor(agents)
+	cursorID := a.drawnBoardCursor(agents).ID
 	var lines []string
 	from, to := l.shown()
 	for i := from; i < to; i++ {
 		ag, b := agents[i], l.blocks[i]
 		if b.hdr > 0 {
-			lines = append(lines, sectionHeader(ag.Team, width, b.top+b.hdr >= l.off+l.view)...)
+			lines = append(lines, sectionHeader(ag.Box(), width, b.top+b.hdr >= l.off+l.view)...)
 		}
-		lines = append(lines, boardRow(ag, a.fleet.done(ag.ID), nameW, stateW, width, i == cursor && a.board.SelectedTask == ""))
+		mark := markNone
+		if a.board.SelectedTask == "" {
+			switch {
+			case i == cursor:
+				mark = markCursor
+			case ag.ID == cursorID:
+				mark = markCopy // the same agent in another team's box
+			}
+		}
+		lines = append(lines, boardRow(ag, a.fleet.done(ag.ID), nameW, stateW, width, mark))
 		for _, t := range b.subs {
 			cursored := a.board.SelectedTask != "" && ag.ID == a.board.Selected && t.Dispatch == a.board.SelectedTask
 			lines = append(lines, boardSubRow(t, width, cursored))
@@ -498,16 +516,30 @@ func boardColumns(agents []Agent) (name, state int) {
 // boardRow is one agent: cursor, liveness, name, state, and what it is doing
 // in its own words - the tool it wants or runs, then its last line of prose.
 // done marks the glyph only; the word stays the state, since done is not one.
-func boardRow(ag Agent, done bool, nameW, stateW, width int, cursored bool) string {
+// rowMark is how a board row stands to the selection: the cursor's own row, a copy
+// of the selected agent in another team's box (an agent on several teams is a row
+// in each), or neither.
+type rowMark int
+
+const (
+	markNone rowMark = iota
+	markCopy
+	markCursor
+)
+
+func boardRow(ag Agent, done bool, nameW, stateW, width int, mark rowMark) string {
 	lead := cardUnchosen
-	if cursored {
+	if mark == markCursor {
 		lead = cardCursor
 	}
 	head := fmt.Sprintf("%s%s %-*s  %-*s  ", lead, rowGlyph(ag, done), nameW, ag.Name, stateW, labelOf(ag.State))
 	// The roster's own precedence (identityRowStyle): blocked warns, the cursor
 	// bolds an identity hue or accents an uncoloured row, else the /color hue.
 	// The row is one rendered line, so the whole of it takes the style.
-	style := identityRowStyle(ag, cursored)
+	style := identityRowStyle(ag, mark == markCursor)
+	if mark == markCopy {
+		style = copyStyle(ag)
+	}
 	// oneLine over the assembled row, because half of it is agent-authored -
 	// Doing is a task item's label, Tool an argument, LastLine prose - and
 	// a control byte in any of them redraws or forges the row. mcp.oneLine's

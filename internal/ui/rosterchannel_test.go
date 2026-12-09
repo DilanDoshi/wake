@@ -61,8 +61,8 @@ func TestTheCursorWalksOntoChannelHeaders(t *testing.T) {
 	agents := gapFleet(t, gapSessions()...) // alex | backend: thea john | frontend: mara
 	want := []Roster{
 		{Header: core.BroadcastName}, {Selected: "s1"},
-		{Header: "backend"}, {Selected: "s2"}, {Selected: "s3"},
-		{Header: "frontend"}, {Selected: "s4"},
+		{Header: "backend"}, {Selected: "s2", Box: "backend"}, {Selected: "s3", Box: "backend"},
+		{Header: "frontend"}, {Selected: "s4", Box: "frontend"},
 	}
 	r := Roster{Header: core.BroadcastName}
 	for i := range want {
@@ -330,7 +330,7 @@ func TestPuttingTheCursorOnAnAgentTakesItOffTheHeader(t *testing.T) {
 		a.roster = Roster{Header: "backend"}
 		return a
 	}
-	if got := onHeader().openDMWith("s1", "sydney").roster; got != (Roster{Selected: "s1"}) {
+	if got := onHeader().openDMWith("s1", "sydney").roster; got != (Roster{Selected: "s1", Box: "backend"}) {
 		t.Errorf("opening sydney's conversation left the cursor %+v", got)
 	}
 	if got := onHeader().viewBoardDispatch("s1", "").roster; got.Header != "" {
@@ -338,7 +338,7 @@ func TestPuttingTheCursorOnAnAgentTakesItOffTheHeader(t *testing.T) {
 	}
 	a := onHeader()
 	a.rosterHit = rosterHit{id: "s2", name: "thea", ok: true}
-	if got := a.screenClick().roster; got != (Roster{Selected: "s2"}) {
+	if got := a.screenClick().roster; got != (Roster{Selected: "s2", Box: "backend"}) {
 		t.Errorf("a roster click on thea left the cursor %+v", got)
 	}
 
@@ -352,7 +352,7 @@ func TestPuttingTheCursorOnAnAgentTakesItOffTheHeader(t *testing.T) {
 // A conversation opens as it always did, and the channel stays.
 func TestOpeningAConversationKeepsTheChannel(t *testing.T) {
 	a := channelRoom(t).selectChannel("backend")
-	a, _ = pressKey(cursorTo(t, a, Roster{Selected: "s3"}), tea.KeyMsg{Type: tea.KeyEnter})
+	a, _ = pressKey(cursorTo(t, a, Roster{Selected: "s3", Box: "frontend"}), tea.KeyMsg{Type: tea.KeyEnter})
 	if a.focus != "s3" || a.room.channel != "backend" {
 		t.Errorf("↵ on delta: focus %q, channel %q; want delta's conversation over the backend channel", a.focus, a.room.channel)
 	}

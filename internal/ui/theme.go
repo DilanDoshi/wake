@@ -29,6 +29,12 @@ var (
 	Success       = lipgloss.AdaptiveColor{Light: "#2c7a39", Dark: "#4eba65"} // success
 	Error         = lipgloss.AdaptiveColor{Light: "#ab2b3f", Dark: "#ff6b80"} // error
 
+	// AccentCopy is the accent a level dimmer, Wake's own decision: the accent
+	// halfway to the greys. It marks a copy of the selected agent in a team box the
+	// cursor is not in, where the cursor's own row wears the accent (owner's
+	// 2026-12-08 pick). A border cannot be faint, so a board tile takes this.
+	AccentCopy = lipgloss.AdaptiveColor{Light: "#b8806c", Dark: "#b8806c"}
+
 	// Subtle is dimmer than Muted and sits below it: Claude uses it for rules
 	// and separators, things present but not read.
 	Subtle = lipgloss.AdaptiveColor{Light: "#afafaf", Dark: "#505050"} // subtle

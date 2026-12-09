@@ -95,7 +95,7 @@ func (a App) aimAt(fields []string, usage string) (aim, bool) {
 func (a App) teamLive(team string) []core.Addressee {
 	var out []core.Addressee
 	for _, addr := range a.live() {
-		if addr.Team == team {
+		if slices.Contains(addr.Teams, team) {
 			out = append(out, addr)
 		}
 	}
@@ -108,7 +108,7 @@ func (a App) teamLive(team string) []core.Addressee {
 func (a App) teamParked(team string) []Agent {
 	var out []Agent
 	for _, agent := range a.parkedAgents() {
-		if agent.Team == team && !a.fleet.isManager(agent.Name) {
+		if agent.OnTeam(team) && !a.fleet.isManager(agent.Name) {
 			out = append(out, agent)
 		}
 	}

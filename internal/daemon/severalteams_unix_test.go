@@ -269,3 +269,72 @@ func TestACrashHandOverKeepsEverySessionsTeams(t *testing.T) {
 		t.Errorf("a crashed agent on an old row's team is offered back on %v", got)
 	}
 }
+
+// A fresh daemon over a book of team-tagged sessions lists those teams, so a
+// client draws each parked agent in every box it was on and not under `no team`
+// (the report's Teams was built from live sessions alone). The order is stable:
+// each agent's own order of teams, agents by id.
+func TestAFreshDaemonOverATeamTaggedBookListsThoseTeams(t *testing.T) {
+	sock := tempSocket(t)
+	for _, id := range []string{idAlpha, idBeta, idGamma} {
+		plantTranscript(t, id)
+	}
+	dir := t.TempDir()
+	rec := func(id, name string, teams ...string) parkedRecord {
+		r := parkedRecord{ID: id, Name: name, Dir: dir, Parked: time.Now().UTC()}
+		r.setTeams(teams)
+		return r
+	}
+	book := newParkBook(parkBookPath(sock))
+	for _, r := range []parkedRecord{
+		rec(idAlpha, "alex", "web", "api"),
+		rec(idBeta, "sam", "ops"),
+		rec(idGamma, "riley"),
+	} {
+		if err := book.add(r); err != nil {
+			t.Fatal(err)
+		}
+	}
+	startDaemonOn(t, sock)
+	c := attach(t, sock)
+
+	want := []string{"web", "api", "ops"}
+	if got := c.status().Teams; !slices.Equal(got, want) {
+		t.Fatalf("a fresh daemon over the book lists teams %v, want %v: a parked agent would be drawn under no team", got, want)
+	}
+	// A second client, and a later report, see the same order.
+	if got := attach(t, sock).status().Teams; !slices.Equal(got, want) {
+		t.Errorf("a second window is told %v, want the same order %v", got, want)
+	}
+
+	// Waking one keeps the order its team held while it was parked.
+	woken := wakeOutcome(c, idBeta)
+	if !woken.woke {
+		t.Skipf("no wake to compare (%s)", woken.why)
+	}
+	if got := c.status().Teams; !slices.Equal(got, want) {
+		t.Errorf("after a wake the teams are %v, want %v", got, want)
+	}
+}
+
+// A team only the book holds is listed with no live member in the report, which
+// is what lets the room's @team completion refuse it as a live team.
+func TestAFreshDaemonListsABookTeamWithNoLiveMember(t *testing.T) {
+	sock := tempSocket(t)
+	plantTranscript(t, idAlpha)
+	r := parkedRecord{ID: idAlpha, Name: "alex", Dir: t.TempDir(), Parked: time.Now().UTC()}
+	r.setTeams([]string{"api"})
+	if err := newParkBook(parkBookPath(sock)).add(r); err != nil {
+		t.Fatal(err)
+	}
+	startDaemonOn(t, sock)
+	st := attach(t, sock).status()
+	if !slices.Equal(st.Teams, []string{"api"}) {
+		t.Fatalf("teams = %v, want [api]", st.Teams)
+	}
+	for _, s := range st.Sessions {
+		if slices.Contains(s.TeamList(), "api") && s.State != rpc.StateParked {
+			t.Errorf("%s is live on api in a fleet where every member is parked", s.Name)
+		}
+	}
+}

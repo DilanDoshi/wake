@@ -108,7 +108,7 @@ func (v viewport) settled(scroll int) viewport {
 type scrollable interface {
 	vp() viewport
 	selectBand(a App, i int) App
-	endpoint(last bool) (agent, task string) // the first or last stop, for Home and End
+	endpoint(last bool) (agent, box, task string) // the first or last stop, for Home and End
 }
 
 func (v viewport) vp() viewport { return v }
@@ -169,7 +169,7 @@ func (a App) jumpBoard(end bool) App {
 	if end {
 		a.board.Scroll = max(v.total-v.view, 0)
 	}
-	a.board.Selected, a.board.SelectedTask = s.endpoint(end)
+	a.board.Selected, a.board.Box, a.board.SelectedTask = s.endpoint(end)
 	return a
 }
 

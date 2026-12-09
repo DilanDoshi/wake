@@ -97,6 +97,12 @@ type Roster struct {
 	// found nothing to jump to.
 	Selected string
 
+	// Box is the team box the cursor's row stands in when Selected is on an agent
+	// on several teams (the box's team, "" for the no-team block): one agent is a
+	// row in each of its boxes, so an id alone does not say which. Every copy of
+	// the selected agent is drawn lit and the one in this box brighter (headStyle).
+	Box string
+
 	// SelectedTask is the dispatch the cursor is on under that agent, and ""
 	// for the agent's own row.
 	//
@@ -401,10 +407,24 @@ func identityRowStyle(a Agent, cursored bool) lipgloss.Style {
 // while the cursor is on one of its subagents - which is what ⌃C and ⎋ read -
 // so without that clause both rows wear the accent and the sidebar shows two
 // selections with nothing saying which one a key is about.
+//
+// An agent on several teams is a row in each box, and every copy of the selected
+// one is lit (owner's 2026-12-08 pick): the copy the cursor is on in today's lit
+// style, the others a level dimmer (copyStyle).
 func (r Roster) headStyle(a Agent) lipgloss.Style {
-	selected := r.Selected != "" && a.ID == r.Selected && r.SelectedTask == ""
-	return identityRowStyle(a, selected)
+	if r.Selected == "" || a.ID != r.Selected || r.SelectedTask != "" {
+		return identityRowStyle(a, false)
+	}
+	if a.Box() != r.Box {
+		return copyStyle(a)
+	}
+	return identityRowStyle(a, true)
 }
+
+// copyStyle is how a copy of the selected agent in a box the cursor is not in is
+// drawn: the cursor row's own style a level dimmer, so every box the agent is in
+// reads as lit and the cursor's row as the brightest of them.
+func copyStyle(a Agent) lipgloss.Style { return identityRowStyle(a, true).Faint(true) }
 
 // headLine is a row's first line: liveness (glyph, the caller's - rowGlyph's,
 // or retryGlyph while claude retries), name, the count of what you have not
@@ -585,7 +605,11 @@ func (r Roster) Move(agents []Agent, subs subsOf, delta int) Roster {
 		// - walkable is rebuilt from what is running. The cursor falls back to
 		// the agent it was under rather than to the top of the sidebar, which
 		// at thirty agents is somewhere nobody was looking.
-		at = stopIndex(stops, Roster{Selected: r.Selected})
+		at = stopIndex(stops, Roster{Selected: r.Selected, Box: r.Box})
+	}
+	if at < 0 && r.Selected != "" {
+		// Its box is gone (the agent left that team), so the agent's first row.
+		at = slices.IndexFunc(stops, func(s Roster) bool { return s.Selected == r.Selected && s.SelectedTask == "" })
 	}
 	if at < 0 {
 		// The cursor is on nobody, or on an agent or header that has left the
@@ -609,10 +633,10 @@ func (r Roster) Move(agents []Agent, subs subsOf, delta int) Roster {
 func walkable(agents []Agent, subs subsOf) []Roster {
 	out := make([]Roster, 0, len(agents))
 	for _, a := range agents {
-		out = append(out, Roster{Selected: a.ID})
+		out = append(out, Roster{Selected: a.ID, Box: a.Box()})
 		for _, t := range subsFor(subs, a.ID) {
 			if t.Selectable() {
-				out = append(out, Roster{Selected: a.ID, SelectedTask: t.Dispatch})
+				out = append(out, Roster{Selected: a.ID, Box: a.Box(), SelectedTask: t.Dispatch})
 			}
 		}
 	}
@@ -659,7 +683,8 @@ func stopIndex(stops []Roster, at Roster) int {
 func (r Roster) Next(agents []Agent) Roster {
 	blocked := make([]Agent, 0, len(agents))
 	for _, a := range agents {
-		if a.State == rpc.StateBlocked {
+		// An agent on several teams is a row in each box: one stop, its first.
+		if a.State == rpc.StateBlocked && indexOf(blocked, a.ID) < 0 {
 			blocked = append(blocked, a)
 		}
 	}
@@ -673,7 +698,8 @@ func (r Roster) Next(agents []Agent) Roster {
 	// -1 and lands on the first, rather than counting from a row that is no
 	// longer in the list.
 	at := indexOf(blocked, r.Selected)
-	return Roster{Selected: blocked[(at+1)%len(blocked)].ID}
+	next := blocked[(at+1)%len(blocked)]
+	return Roster{Selected: next.ID, Box: next.Box()}
 }
 
 // indexOf is where an id sits in a list, or -1.

@@ -68,7 +68,7 @@ func TestTileNavSectionMovesWithinAndAcrossShelves(t *testing.T) {
 		{"e", tileDown, "e"}, // last row, stays
 		{"a", tileUp, "a"},   // top, stays
 	} {
-		if got := tileNavSection(rows, tc.from, tc.dir); got != tc.want {
+		if got := tileNavSectionID(rows, tc.from, tc.dir); got != tc.want {
 			t.Errorf("nav(%q, %v) = %q, want %q", tc.from, tc.dir, got, tc.want)
 		}
 	}
@@ -95,14 +95,21 @@ func TestTileNavSectionSeedsFromAnEmptyCursor(t *testing.T) {
 		{"", tileLeft, "a"},      // seed at a, left edge, stays
 		{"gone", tileRight, "b"}, // a departed agent recovers the same way
 	} {
-		if got := tileNavSection(rows, tc.from, tc.dir); got != tc.want {
+		if got := tileNavSectionID(rows, tc.from, tc.dir); got != tc.want {
 			t.Errorf("nav(%q, %v) = %q, want %q (seed at the first tile)", tc.from, tc.dir, got, tc.want)
 		}
 	}
 	// No tiles at all: nothing to seed, so the cursor is returned unchanged.
-	if got := tileNavSection([]tileRow{{header: "backend"}}, "", tileDown); got != "" {
+	if got := tileNavSectionID([]tileRow{{header: "backend"}}, "", tileDown); got != "" {
 		t.Errorf("nav on a header-only wall = %q, want \"\" (no tile to land on)", got)
 	}
+}
+
+// tileNavSectionID is tileNavSection for a wall with no agent on two shelves: the
+// tile's id alone.
+func tileNavSectionID(rows []tileRow, from string, dir tileDir) string {
+	id, _ := tileNavSection(rows, from, "", dir)
+	return id
 }
 
 // shelvesOf is rows of one tile each, so a row is an agent and the arithmetic
@@ -113,7 +120,7 @@ func shelvesOf(sections ...Section) []tileRow { return tileShelves(sections, 1) 
 // row: here 92 lines of four rows in a 46-line frame, the last row selected.
 func TestTileLayoutScrollsToASelectionBelowTheWindow(t *testing.T) {
 	rows := shelvesOf(Section{Agents: []Agent{{ID: "a"}, {ID: "b"}, {ID: "c"}, {ID: "d"}}})
-	l := newTileLayout(rows, 1, 10, 46, 0, "d")
+	l := newTileLayout(rows, 1, 10, 46, 0, "d", "")
 	if l.cellH != 23 || l.total != 92 {
 		t.Fatalf("cellH=%d total=%d, want 23 and 92: two whole rows to the frame", l.cellH, l.total)
 	}
@@ -125,7 +132,7 @@ func TestTileLayoutScrollsToASelectionBelowTheWindow(t *testing.T) {
 	}
 	// Selected near the top with the same stored scroll: the window stays where it
 	// was put, because the selection is in it.
-	if l := newTileLayout(rows, 1, 10, 46, 0, "b"); l.off != 0 {
+	if l := newTileLayout(rows, 1, 10, 46, 0, "b", ""); l.off != 0 {
 		t.Errorf("off = %d with the selection in view, want the stored 0", l.off)
 	}
 }
@@ -134,7 +141,7 @@ func TestTileLayoutScrollsToASelectionBelowTheWindow(t *testing.T) {
 // frame can end mid-tile; it is the bands the window touches that are drawn.
 func TestTileLayoutDrawsTheRowsAFreeScrollTouches(t *testing.T) {
 	rows := shelvesOf(Section{Agents: []Agent{{ID: "a"}, {ID: "b"}, {ID: "c"}, {ID: "d"}}})
-	l := newTileLayout(rows, 1, 10, 46, 10, "a")
+	l := newTileLayout(rows, 1, 10, 46, 10, "a", "")
 	if got := idsOf(l.visibleAgents()); len(got) != 3 || got[0] != "a" || got[2] != "c" {
 		t.Errorf("visible = %v at scroll 10, want [a b c]: a is clipped at the top, c at the bottom", got)
 	}
@@ -150,7 +157,7 @@ func TestTileLayoutClampsTheScroll(t *testing.T) {
 		scroll, want int
 		selected     string
 	}{{-9, 0, "a"}, {0, 0, "a"}, {50, 46, "d"}, {500, 46, "d"}} {
-		if got := newTileLayout(rows, 1, 10, 46, tc.scroll, tc.selected).off; got != tc.want {
+		if got := newTileLayout(rows, 1, 10, 46, tc.scroll, tc.selected, "").off; got != tc.want {
 			t.Errorf("scroll %d -> off %d, want %d", tc.scroll, got, tc.want)
 		}
 	}
@@ -166,7 +173,7 @@ func TestTileLayoutBringsTheSelectionsOwnTeamHeaderIntoView(t *testing.T) {
 	)
 	// Scrolled to the bottom with a1 selected: a1 is off the top, so the window
 	// comes back for it and A's header is the first line.
-	l := newTileLayout(rows, 1, 10, 46, 1000, "a1")
+	l := newTileLayout(rows, 1, 10, 46, 1000, "a1", "")
 	if from, _ := l.shown(); !l.rows[from].isHeader() || l.rows[from].header != "A" {
 		t.Fatalf("the window starts on %+v, want team A's header above the selection", l.rows[from])
 	}
@@ -177,7 +184,7 @@ func TestTileLayoutBringsTheSelectionsOwnTeamHeaderIntoView(t *testing.T) {
 // band and a full cell, never an empty window.
 func TestTileLayoutTeamOnlyFreshBoardShowsATile(t *testing.T) {
 	rows := shelvesOf(Section{Team: "backend", Agents: []Agent{{ID: "w1"}}})
-	l := newTileLayout(rows, 1, 10, 8, 0, "")
+	l := newTileLayout(rows, 1, 10, 8, 0, "", "")
 	if got := idsOf(l.visibleAgents()); len(got) != 1 || got[0] != "w1" {
 		t.Fatalf("visible = %v, want [w1]: a team-only board with no selection drew no agent at a frame of 8", got)
 	}
@@ -191,7 +198,7 @@ func TestTileLayoutTeamOnlyFreshBoardShowsATile(t *testing.T) {
 // selection's row still shows - never an empty window.
 func TestTileLayoutAShortFrameStillShowsTheSelection(t *testing.T) {
 	rows := shelvesOf(Section{Agents: []Agent{{ID: "a"}, {ID: "b"}}})
-	l := newTileLayout(rows, 1, 10, 6, 0, "b")
+	l := newTileLayout(rows, 1, 10, 6, 0, "b", "")
 	if l.cellH != 6 {
 		t.Fatalf("cellH = %d, want the frame's 6", l.cellH)
 	}
@@ -205,7 +212,7 @@ func TestTileLayoutAShortFrameStillShowsTheSelection(t *testing.T) {
 func TestTileHitWalksTheScrolledWindow(t *testing.T) {
 	agents := []Agent{{ID: "x"}, {ID: "a"}, {ID: "b"}}
 	rows := shelvesOf(Section{Agents: agents[:1]}, Section{Team: "A", Agents: agents[1:]})
-	l := newTileLayout(rows, 1, 10, 46, 0, "x")
+	l := newTileLayout(rows, 1, 10, 46, 0, "x", "")
 	// 46 lines: x (22), A's header (2), a (22); b is below the window.
 	for _, tc := range []struct {
 		y, want int
@@ -225,7 +232,7 @@ func TestTileHitWalksTheScrolledWindow(t *testing.T) {
 		}
 	}
 	// Scrolled to the bottom the same pointer rows land on later agents.
-	s := newTileLayout(rows, 1, 10, 46, 1000, "b")
+	s := newTileLayout(rows, 1, 10, 46, 1000, "b", "")
 	if got := s.tileHit(2, boardChromeRows, agents); got != 1 && got != -1 {
 		t.Errorf("hit at the top of the scrolled window = %d, want a or A's header band", got)
 	}

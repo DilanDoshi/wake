@@ -403,8 +403,8 @@ func (a App) addressees(typed string, leading bool) (names []string, tags map[st
 func (a App) liveTeamOffers() map[string]bool {
 	liveTeam := make(map[string]bool)
 	for _, addr := range a.live() {
-		if addr.Team != "" {
-			liveTeam[agentPrefix+addr.Team] = true
+		for _, team := range addr.Teams {
+			liveTeam[agentPrefix+team] = true
 		}
 	}
 	return liveTeam

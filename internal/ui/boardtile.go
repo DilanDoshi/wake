@@ -90,7 +90,14 @@ func (a App) tileView(agents []Agent, width int) string {
 		for c := 0; c < l.cols; c++ {
 			if c < len(row.tiles) {
 				ag := row.tiles[c]
-				cells = append(cells, a.tile(ag, l.cellW, l.cellH, ag.ID == cursor))
+				mark := markNone
+				switch {
+				case ag.ID == cursor.ID && ag.Box() == cursor.Box():
+					mark = markCursor
+				case ag.ID == cursor.ID:
+					mark = markCopy
+				}
+				cells = append(cells, a.tile(ag, l.cellW, l.cellH, mark))
 			} else {
 				cells = append(cells, strings.Repeat(" ", l.cellW))
 			}
@@ -134,11 +141,13 @@ func joinTilesRow(cells []string) string {
 // blocked, else the receding grey - so "needs you" is legible in a wall of
 // thirty; the name wears the agent's own identity hue. The body text keeps the
 // ordinary Text foreground, which is what fills between the walls.
-func (a App) tile(ag Agent, width, height int, cursored bool) string {
+func (a App) tile(ag Agent, width, height int, mark rowMark) string {
 	border := Border
 	switch {
-	case cursored:
+	case mark == markCursor:
 		border = Accent
+	case mark == markCopy:
+		border = AccentCopy
 	case ag.State == rpc.StateBlocked:
 		border = Warn
 	}

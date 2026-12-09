@@ -36,7 +36,7 @@ func TestACursorTypedOntoStaysOnItsAgentThroughAReRank(t *testing.T) {
 		if ag.Name == "docs-bulk-upload" || ag.Name == "qa-visual-blur" {
 			state = rpc.StateBlocked // two more blocked agents now outrank the cursor's row
 		}
-		st.Sessions = append(st.Sessions, rpc.SessionStatus{ID: ag.ID, Name: ag.Name, Team: ag.Team, State: state})
+		st.Sessions = append(st.Sessions, rpc.SessionStatus{ID: ag.ID, Name: ag.Name, Teams: ag.TeamList(), State: state})
 	}
 	a = a.applyFrame(rpc.Frame{Kind: rpc.FrameStatusPush, Status: &st})
 	a, _ = pressKey(a, kmsg(tea.KeyEnter))
@@ -58,7 +58,7 @@ func TestACursorOnOpeningStaysOnItsAgentThroughAReRank(t *testing.T) {
 		case "notes":
 			state = rpc.StateBlocked
 		}
-		st.Sessions = append(st.Sessions, rpc.SessionStatus{ID: ag.ID, Name: ag.Name, Team: ag.Team, State: state})
+		st.Sessions = append(st.Sessions, rpc.SessionStatus{ID: ag.ID, Name: ag.Name, Teams: ag.TeamList(), State: state})
 	}
 	a = a.applyFrame(rpc.Frame{Kind: rpc.FrameStatusPush, Status: &st})
 	if first := a.jumpAgents()[0].Name; first != "notes" {

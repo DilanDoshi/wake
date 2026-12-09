@@ -93,8 +93,8 @@ func TestTheTeamOnAReportFoldsOntoTheAgent(t *testing.T) {
 	if !ok {
 		t.Fatal("Agent(s1) not found after WithStatus")
 	}
-	if got.Team != "backend" {
-		t.Errorf("Agent.Team = %q, want %q: the report's team did not fold onto the agent", got.Team, "backend")
+	if got.teams != "backend" {
+		t.Errorf("Agent.teams = %q, want %q: the report's team did not fold onto the agent", got.teams, "backend")
 	}
 }
 

@@ -95,7 +95,7 @@ func (a App) bangRoute(r core.Route, text string) (roomRoute, bool) {
 		return roomRoute{Route: core.Route{Targets: []string{agent.ID}, Text: rest, Resolved: agent.Name}, mentioned: true, mode: MentionDirect}, true
 	}
 	team := strings.ToLower(name)
-	if slices.ContainsFunc(a.fleet.Agents(), func(agent Agent) bool { return agent.Team == team }) {
+	if slices.ContainsFunc(a.fleet.Agents(), func(agent Agent) bool { return agent.OnTeam(team) }) {
 		return roomRoute{Route: core.Route{Text: rest, Team: team, Resolved: team}, mode: a.mention}, true
 	}
 	return roomRoute{}, false

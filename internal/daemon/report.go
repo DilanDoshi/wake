@@ -68,7 +68,6 @@ func (s *server) fleet() rpc.Status {
 	mgr, _ := managerIn(agents)
 	st.ManagerClaude = s.managerClaudeOf(mgr)
 	sortSessions(st.Sessions)
-	st.Teams = s.orderTeams(st.Sessions)
 
 	// The park book, on its own list. Read outside s.mu because it has its own
 	// lock and holds no agent - and reported by a *running* daemon rather than
@@ -82,6 +81,9 @@ func (s *server) fleet() rpc.Status {
 		}
 	}
 	sortSessions(st.Parked)
+	// The teams a book's parked agents wear count too, or a fresh daemon over a
+	// book would draw each of them under no team until it was woken.
+	st.Teams = s.orderTeams(slices.Concat(st.Sessions, st.Parked))
 	return st
 }
 

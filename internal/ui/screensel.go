@@ -72,6 +72,7 @@ func (a App) screenSelectedText() string {
 // window between the two.
 type rosterHit struct {
 	id, name, dispatch, header string
+	box                        string // the box of the row pressed
 	ok                         bool
 }
 
@@ -94,7 +95,7 @@ func (a App) pressRoster(x, y int) App {
 	}
 	a = a.startScreenSelection(x, y)
 	if spot, ok := a.clickedRow(y); ok {
-		a.rosterHit = rosterHit{id: spot.agent.ID, name: spot.agent.Name, dispatch: spot.dispatch, header: spot.header, ok: true}
+		a.rosterHit = rosterHit{id: spot.agent.ID, name: spot.agent.Name, dispatch: spot.dispatch, header: spot.header, box: spot.agent.Box(), ok: true}
 	}
 	return a
 }
@@ -124,7 +125,7 @@ func (a App) screenClick() App {
 	// Both fields together, always - the pair openDMWith's own comment argues:
 	// a click that resolved to no dispatch must not leave the previous agent's
 	// attached to this one.
-	a.roster.Selected, a.roster.SelectedTask = h.id, h.dispatch
+	a.roster.Selected, a.roster.Box, a.roster.SelectedTask = h.id, a.boxOf(h.id, h.box), h.dispatch
 	return a.viewingPicked(h.id)
 }
 

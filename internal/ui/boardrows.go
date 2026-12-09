@@ -5,6 +5,8 @@ package ui
 // one list the window scrolls over. One layout is computed per frame and read by
 // the draw, the click and the cursor, so they cannot disagree on where a line is.
 
+import "slices"
+
 // rowBlock is one agent's lines in the list: top is the first of them, its team
 // header band (hdr lines) included.
 type rowBlock struct {
@@ -60,14 +62,17 @@ func cursorStop(stops []Roster, at Roster) int {
 	}
 	i := stopIndex(stops, at)
 	if i < 0 && at.SelectedTask != "" {
-		i = stopIndex(stops, Roster{Selected: at.Selected})
+		i = stopIndex(stops, Roster{Selected: at.Selected, Box: at.Box})
+	}
+	if i < 0 && at.Selected != "" {
+		i = slices.IndexFunc(stops, func(s Roster) bool { return s.Selected == at.Selected && s.SelectedTask == "" })
 	}
 	return max(i, 0)
 }
 
 func (a App) boardRowLayout(agents []Agent) rowLayout {
 	return newRowLayout(agents, a.fleet.RunningTasks, a.boardRowsVisible(), a.board.Scroll,
-		Roster{Selected: a.board.Selected, SelectedTask: a.board.SelectedTask})
+		Roster{Selected: a.board.Selected, Box: a.board.Box, SelectedTask: a.board.SelectedTask})
 }
 
 // shown is the blocks the window touches, as a half-open run of agent indices.
@@ -90,18 +95,18 @@ func (l rowLayout) visibleAgents() []Agent {
 
 // selectBand puts the selection on a stop.
 func (l rowLayout) selectBand(a App, i int) App {
-	a.board.Selected, a.board.SelectedTask = l.stops[i].Selected, l.stops[i].SelectedTask
+	a.board.Selected, a.board.Box, a.board.SelectedTask = l.stops[i].Selected, l.stops[i].Box, l.stops[i].SelectedTask
 	return a
 }
 
 // endpoint is the list's first or last stop: a subagent row when the last agent
 // has one running.
-func (l rowLayout) endpoint(last bool) (agent, task string) {
+func (l rowLayout) endpoint(last bool) (agent, box, task string) {
 	stop := l.stops[0]
 	if last {
 		stop = l.stops[len(l.stops)-1]
 	}
-	return stop.Selected, stop.SelectedTask
+	return stop.Selected, stop.Box, stop.SelectedTask
 }
 
 // hit is the agent (by index) and running dispatch the list's line `abs` falls on,
