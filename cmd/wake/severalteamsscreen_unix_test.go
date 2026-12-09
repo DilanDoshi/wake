@@ -80,8 +80,9 @@ func TestAnAgentOnSeveralTeamsKeepsItsBoxesThroughAParkAndAReopen(t *testing.T) 
 	s.awaitBoxes("with w1 parked", both)
 	t.Logf("SCREENSHOT w1 parked, still in both boxes:\n%s", s.dump())
 
-	// ⌃Q ⌃Q parks the fleet and the next run is a fresh room: a parked record from
-	// the book is no roster row (rpc.Status.Parked is disjoint from Sessions).
+	// ⌃Q ⌃Q parks the fleet and the next run reopens it as it was left (owner's
+	// 2026-12-09 ruling): w2 and w3, idle at the quit, are back, and w1, parked by
+	// hand, is a parked row - still in both of its boxes.
 	s.send("\x11")
 	s.await("park all & quit")
 	s.send("\x11")
@@ -89,34 +90,18 @@ func TestAnAgentOnSeveralTeamsKeepsItsBoxesThroughAParkAndAReopen(t *testing.T) 
 
 	again := startWake(t, 120, 40)
 	again.await("group chat")
+	again.awaitBoxes("after the reopen", both)
 	again.settle()
-	t.Logf("SCREENSHOT the reopened room before /resume:\n%s", again.dump())
-	if got, rows := again.boxes(), agentsOnRoster(again); len(got) != 0 || len(rows) != 0 {
-		t.Fatalf("the reopened room draws boxes %v and agents %v before /resume: a ⌃Q'd fleet comes back empty\n%s", got, rows, again.dump())
+	t.Logf("SCREENSHOT the reopened room, w1 still parked in both boxes:\n%s", again.dump())
+	if n := strings.Count(again.text(), "▪ w1"); n != 2 {
+		t.Fatalf("w1, parked by hand, is drawn parked %d times after the reopen, want in both boxes\n%s", n, again.dump())
 	}
-	// A team whose members are all parked is no live @team: nobody would be reached.
-	again.send("@back")
-	again.settle()
-	if strings.Contains(again.text(), "@backend") {
-		t.Fatalf("@back offers a team with no live member after the reopen\n%s", again.dump())
-	}
-	again.send("\x1b\x1b") // clear the draft
-	again.awaitGone("@back")
 
-	// A team only the park book holds is still a team: with w2 woken (on backend),
-	// /team @w2 offers frontend, which nobody running wears. The report carries the
-	// book's teams, so joining one is a completion rather than a retype.
-	again.send("/resume w2\r")
-	again.awaitBoxes("after /resume w2", map[string][]string{"backend": {"w2"}})
-	again.send("@w2 /team fro")
-	again.await("frontend")
-	again.send("\x1b\x1b") // clear the draft
-	again.awaitGone("/team fro")
-
-	// /resume all wakes w1, and it comes back on every team it was on.
-	again.send("/resume all\r")
-	again.awaitBoxes("after /resume all", map[string][]string{"backend": {"w1", "w2"}, "frontend": {"w1", "w3"}})
-	t.Logf("SCREENSHOT after /resume all, w1 back in both boxes:\n%s", again.dump())
+	// /resume wakes the one parked by hand, and it is on every team it was on.
+	again.send("/resume w1\r")
+	again.awaitGone("▪ w1")
+	again.awaitBoxes("after /resume w1", both)
+	t.Logf("SCREENSHOT after /resume w1, back in both boxes:\n%s", again.dump())
 }
 
 // litRun is a sidebar row's name run as the binary writes it: an optional faint

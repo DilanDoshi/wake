@@ -219,7 +219,7 @@ func runFakeAgent() int {
 	}
 	switch os.Getenv(fakeAgentScript) {
 	case scriptInterruptible:
-		return fakeAgentInterruptible(sid)
+		return fakeAgentInterruptible(sid, slices.Contains(os.Args, "--resume"))
 	case scriptStreaming:
 		return fakeAgentStreaming(sid)
 	case scriptChatters:
@@ -820,9 +820,13 @@ func rewindRequested(line string) (id, target string, ok bool) {
 // receipt and proves nothing. And the process stays alive across the abort,
 // because an interrupt ends a turn and not a session; anything that let Wake
 // treat it as an ending would show up here as a conversation that went dead.
-func fakeAgentInterruptible(sid string) int {
-	sayText(sid, "ready")
-	sayResult(sid)
+func fakeAgentInterruptible(sid string, resumed bool) int {
+	// A resumed headless claude says nothing until its first line, so it has no
+	// turn of its own to clear a stop the daemon is holding it under.
+	if !resumed {
+		sayText(sid, "ready")
+		sayResult(sid)
+	}
 
 	running := false
 	for line := range agentStdin() {

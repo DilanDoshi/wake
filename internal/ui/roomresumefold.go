@@ -32,12 +32,12 @@ const resumeCountFormat = " ×%d"
 const noticeFailedTurn core.Notice = "failed_turn"
 
 // resumeRun is one agent's open run: the said index of the line that draws it,
-// which kind its resumes are and whether a failed turn's marker is already drawn
+// which cause its resumes have and whether a failed turn's marker is already drawn
 // under it.
 type resumeRun struct {
-	head        int
-	reconnected bool
-	marked      bool
+	head   int
+	cause  resumeCause
+	marked bool
 }
 
 // resumeRuns is every open run by agent id. Copied on write, like the Room that
@@ -86,11 +86,11 @@ func (s resumeRuns) step(l roomLine, at, first int) (resumeRuns, resumeStep) {
 	id := l.ev.SessionID
 	switch run, open := s[id]; {
 	case isResume(l.ev):
-		reconnect := reconnected(l.ev.MessageID)
-		if open && run.head >= first && run.reconnected == reconnect {
+		cause := resumeCauseOf(l.ev.MessageID)
+		if open && run.head >= first && run.cause == cause {
 			return s, resumeStep{action: resumeFolds, head: run.head}
 		}
-		return s.with(id, resumeRun{head: at, reconnected: reconnect}), resumeStep{action: resumeHeads}
+		return s.with(id, resumeRun{head: at, cause: cause}), resumeStep{action: resumeHeads}
 	case failedMarker(l.ev) && open && run.head >= first:
 		if run.marked {
 			return s, resumeStep{action: resumeSwallows}

@@ -54,6 +54,7 @@ var frameKinds = map[string]string{
 	"FrameKill":               FrameKill,
 	"FrameQuit":               FrameQuit,
 	"FrameParkAll":            FrameParkAll,
+	"FrameReopen":             FrameReopen,
 	"FrameSetMaxAgents":       FrameSetMaxAgents,
 	"FrameRenameFleet":        FrameRenameFleet,
 	"FrameStatus":             FrameStatus,

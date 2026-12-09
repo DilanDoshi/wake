@@ -263,7 +263,7 @@ func recordFor(a *agent) parkedRecord {
 		ID: a.conversationLocked(), Name: a.name, Label: a.label, Color: a.color, Dir: a.dir,
 		Effort: a.effort, Model: a.model,
 		MaxBudgetUSD: a.budget, FallbackModel: a.fallback,
-		Parked: time.Now(),
+		Parked: time.Now(), Left: a.left,
 	}
 	rec.setTeams(a.teams)
 	if a.name == core.ManagerName {
@@ -330,6 +330,12 @@ func (s *server) bookParked(agents []*agent) {
 		case !a.bookable():
 			refused++
 		case held[a.conversation()]:
+			if err := s.markHandParked(a); err != nil {
+				logf("wake: session %s is parked but its mark is not written down, so a reopen will not offer it back: %v", a.id, err)
+				s.warnUnbooked(a.id)
+				lost++
+				continue
+			}
 			booked++
 		default:
 			if err := s.parked.add(s.recordOf(a)); err != nil {
@@ -349,6 +355,27 @@ func (s *server) bookParked(agents []*agent) {
 	// mis-diagnosed. Each of them is named by the loop above that decided it.
 	logf("wake: parked %d sessions on the way out; %d could not be parked; %d are parked and could not be written down",
 		booked, refused, lost)
+}
+
+// parkedAgent is a session with no process behind it, filed under its record's
+// conversation: a parked row a wake, a /resume or a click brings back. The
+// core.Session is real and unstarted, so Pgid() reports 0 and Stop() finds no
+// stdin; finish(nil) closes a.gone, which makes submit refuse as it does for an
+// ended one. Nothing a wake reads is left on the record: the colour, teams,
+// effort, model and spend come back with it, narrowed as a wake from the book
+// narrows them (bookEffort, bookSpend).
+func parkedAgent(rec parkedRecord, name string, durable bool) *agent {
+	a := newAgent(rec.ID, name, rec.Label, rec.Dir, "", core.NewSession(core.Config{SessionID: rec.ID}), func() {})
+	a.effort, a.model, a.color = bookEffort(rec), rec.Model, rec.Color
+	a.budget, a.fallback = bookSpend(rec)
+	a.teams = rpc.NormalizeTeams(rec.teamList())
+	if claude := restoredClaudeName(rec); claude != "" {
+		a.claudeName, a.claudeWant = claude, claude
+	}
+	a.finish(nil)
+	a.markParked()
+	a.markWakeable(rec, durable)
+	return a
 }
 
 // resumeSafe reports whether this daemon may start a process on a session id,
@@ -480,7 +507,8 @@ func (s *server) unpark(ctx context.Context, c *client, f rpc.Frame) {
 }
 
 // unparkRecord brings back a session this daemon never held: a park book entry
-// left by a previous one.
+// left by a previous one. It reports whether a process is running; a refusal has
+// already been said to c.
 //
 // Every check unpark makes against a live agent has to be made again here
 // against the record, because a record is a file somebody may have edited and
@@ -488,19 +516,19 @@ func (s *server) unpark(ctx context.Context, c *client, f rpc.Frame) {
 // runs before reservation, and exact-generation reservation runs before name
 // allocation. Only the reservation owner may consume a name, especially the
 // one reserved manager name whose value also selects tools and scope.
-func (s *server) unparkRecord(c *client, id string) {
+func (s *server) unparkRecord(c *client, id string) bool {
 	rec, ok, recordErr := s.parked.wakeRecord(id)
 	if errors.Is(recordErr, errParkReservationHeld) {
 		c.enqueue(errorFrame(id, "session "+id+" is already being brought back by something else"))
-		return
+		return false
 	}
 	if !ok {
 		c.enqueue(errorFrame(id, "unknown session "+id))
-		return
+		return false
 	}
 	if !mintedByWake(rec.ID) {
 		c.enqueue(errorFrame(id, fmt.Sprintf("%q is not an id Wake minted, so nothing can be resumed under it", rec.ID)))
-		return
+		return false
 	}
 	if rec.Dir == "" {
 		// unpark's refusal for the same reason, arriving through the book
@@ -509,31 +537,31 @@ func (s *server) unparkRecord(c *client, id string) {
 		// session under the right id and nothing says the history is missing.
 		c.enqueue(errorFrame(id, "this daemon does not know where session "+id+
 			" ran, and a wake has to run there: claude locates a transcript by the directory it was started in"))
-		return
+		return false
 	}
 	if err := s.resumeSafe(rec.ID); err != nil {
 		c.enqueue(errorFrame(id, err.Error()))
-		return
+		return false
 	}
 	reserved, err := s.parked.reserveExact(rec)
 	if errors.Is(err, errParkReservationHeld) {
 		c.enqueue(errorFrame(id, "session "+id+" is already being brought back by something else"))
-		return
+		return false
 	}
 	if err != nil {
 		c.enqueue(errorFrame(id, "could not reserve the parked session for wake: "+err.Error()))
-		return
+		return false
 	}
 	if !reserved {
 		c.enqueue(errorFrame(id, "parked session "+id+" changed while it was being checked; try bringing it back again"))
-		return
+		return false
 	}
 	name, err := s.restoredName(rec.Name)
 	if err != nil {
 		if rec.Name == core.ManagerName {
 			s.parked.release(rec.ID)
 			c.enqueue(errorFrame(id, "cannot bring back @"+core.ManagerName+" while another manager owns that name"))
-			return
+			return false
 		}
 		// A display name is never allowed to be the reason somebody cannot
 		// start an agent (names.go), and it is not allowed to be the reason one
@@ -544,7 +572,7 @@ func (s *server) unparkRecord(c *client, id string) {
 		if name, err = s.names.claim(""); err != nil {
 			s.parked.release(rec.ID)
 			c.enqueue(errorFrame(id, "no name is free for session "+id+": "+err.Error()))
-			return
+			return false
 		}
 	}
 	// No parent: parkbook.go's header rules that ancestry is not persisted, so
@@ -559,7 +587,7 @@ func (s *server) unparkRecord(c *client, id string) {
 	// version of this line trusted the row because the spawn path had checked
 	// it, which is only true of rows this build wrote. See bookSpend.
 	budget, chain := bookSpend(rec)
-	s.launch(c, core.Config{
+	return s.launch(c, core.Config{
 		SessionID:      rec.ID,
 		ResumeFrom:     rec.ID,
 		Name:           name,

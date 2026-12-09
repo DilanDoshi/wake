@@ -19,7 +19,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/DilanDoshi/wake/internal/core"
 	"github.com/DilanDoshi/wake/internal/rpc"
 )
 
@@ -1197,23 +1196,4 @@ func live(st rpc.Status) []rpc.SessionStatus {
 		}
 	}
 	return out
-}
-
-// parkedAgentRow is a row with no process behind it.
-//
-// It was daemon.parkedAgent until the park book stopped being restored into the
-// fleet. Nothing in production builds one any more, and these tests and benchmarks still
-// need a daemon holding N agents without N claude processes behind them. It
-// lives here rather than in park.go because a production helper whose only
-// callers are benchmarks is the dead code this project deletes.
-//
-// The core.Session is real and unstarted, which is what lets every caller stay
-// as it is rather than growing a nil check: Pgid() reports 0, Stop() finds no
-// stdin, and no goroutine exists because the pump is started by Start.
-func parkedAgentRow(rec parkedRecord, name string) *agent {
-	a := newAgent(rec.ID, name, rec.Label, rec.Dir, "", core.NewSession(core.Config{SessionID: rec.ID}), func() {})
-	a.finish(nil)
-	a.markParked()
-	a.markWakeable(rec, true)
-	return a
 }

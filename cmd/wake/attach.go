@@ -10,6 +10,7 @@ import (
 	"io"
 	"net"
 	"os"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -100,6 +101,9 @@ func openSession(socket, sessionID string, request func(net.Conn) error, confirm
 	}
 	held.replace(conn)
 
+	if err := sendReopen(conn); err != nil {
+		return err
+	}
 	if err := request(conn); err != nil {
 		return err
 	}
@@ -307,27 +311,13 @@ func drain(stream ui.Stream) {
 func reattach(socket, sessionID string, out io.Writer) error {
 	render.Prime()
 
-	// Asked before anything is dialled, and asked of the fleet report rather
-	// than of the connection: a client that attaches to a session id nothing
-	// is holding gets a working socket and an empty conversation that never
-	// says anything, which looks exactly like an idle agent.
-	//
-	// That report is also the room's seed. It was fetched to answer one
-	// question about one session and it happens to describe every one of them,
-	// so the alternative is asking the same daemon the same question twice.
-	sess, fleet, err := liveSession(socket, sessionID)
-	if err != nil {
-		return err
-	}
-
 	held := &connection{}
 	defer held.close()
 
-	conn, stream, err := connect(socket, out)
+	conn, stream, sess, fleet, err := attachedTo(socket, sessionID, out, held)
 	if err != nil {
 		return err
 	}
-	held.replace(conn)
 
 	// Said before the first frame is drawn, because the transcript starts
 	// empty and an empty conversation with a working agent in it is the most
@@ -339,6 +329,66 @@ func reattach(socket, sessionID string, out io.Writer) error {
 	// drift apart by anyone editing one call site.
 	notice.Report("%s", ui.AttachedNotice(displayName(sess)))
 	return converse(socket, sess, &fleet, conn, stream, held, out)
+}
+
+// attachedTo is the connection to the session a person named, and the fleet
+// report the conversation opens with.
+//
+// A session a ⌃Q left parked is one only a reopen can make live, and nothing is
+// live after a ⌃Q: so when the name is one the fleet holds parked, the fleet is
+// reopened first and the lookup is made over that connection, after it. Any other
+// name is looked up as it always was, before anything is dialled - a reattach
+// that dialled first would start a daemon, and reopen a fleet, for every typo.
+// Asked of the fleet report rather than of the connection: a client that attaches
+// to a session id nothing is holding gets a working socket and an empty
+// conversation that never says anything, which looks exactly like an idle agent.
+// That report is also the room's seed, so it is not asked for twice.
+func attachedTo(socket, sessionID string, out io.Writer, held *connection) (net.Conn, ui.Stream, rpc.SessionStatus, rpc.Status, error) {
+	if namesParkedSession(socket, sessionID) {
+		conn, stream, seed, err := openFleet(socket, out, held)
+		if err != nil {
+			return nil, ui.Stream{}, rpc.SessionStatus{}, rpc.Status{}, err
+		}
+		sess, err := matchSession(withParked(*seed), sessionID)
+		if err == nil {
+			sess, *seed, err = live(sess, *seed)
+		}
+		if err != nil {
+			held.close()
+			drain(stream)
+			return nil, ui.Stream{}, rpc.SessionStatus{}, rpc.Status{}, err
+		}
+		return conn, stream, sess, *seed, nil
+	}
+	sess, fleet, err := liveSession(socket, sessionID)
+	if err != nil {
+		return nil, ui.Stream{}, rpc.SessionStatus{}, rpc.Status{}, err
+	}
+	conn, stream, err := connect(socket, out)
+	if err != nil {
+		return nil, ui.Stream{}, rpc.SessionStatus{}, rpc.Status{}, err
+	}
+	held.replace(conn)
+	return conn, stream, sess, fleet, nil
+}
+
+// namesParkedSession is whether a name or id reaches a session the fleet holds
+// parked, in a running daemon or in the park book of one that is not.
+func namesParkedSession(socket, want string) bool {
+	st, err := daemon.Status(socket)
+	if err != nil {
+		return false
+	}
+	sess, err := matchSession(withParked(st), want)
+	return err == nil && sess.State == rpc.StateParked
+}
+
+// withParked is the report with the sessions only the park book holds counted
+// among its sessions, which is how a name reaches one (Status.Parked is disjoint
+// from Sessions).
+func withParked(st rpc.Status) rpc.Status {
+	st.Sessions = append(slices.Clone(st.Sessions), st.Parked...)
+	return st
 }
 
 // converse runs the TUI over an established connection and says what stayed

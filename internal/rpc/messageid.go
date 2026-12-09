@@ -4,14 +4,14 @@ package rpc
 // never reads. Claude records the uuid Wake stamps as that turn's own on disk
 // (docs/superpowers/notes/2026-09-29-transcript-uuid-findings.md), so a restore
 // can tell what Wake wrote - a room turn, or the daemon resuming an agent a
-// usage limit or an unreachable API stopped - from bytes that otherwise read as
+// usage limit, an unreachable API or a quit stopped - from bytes that otherwise read as
 // the operator's.
 //
 // The layout is Wake's own inside RFC 9562's version-8 shape:
 //
 //	bytes 0-3    "wake"           recognises it
 //	byte  4      flags            MessageDirect, MessageResumed, MessageTeam, MessageSolo,
-//	                              MessageReconnected, MessageShell
+//	                              MessageReconnected, MessageShell, MessageReopened
 //	bytes 5-10   send             shared by every target of one room send
 //	bytes 11-15  target           per target, so a broadcast's copies stay
 //	                              distinct records and only a fork shares one
@@ -37,7 +37,7 @@ const (
 	// MessageDirect is a room send a lone direct @name addressed (the echo's `to`).
 	MessageDirect byte = 1 << iota
 	// MessageResumed is the daemon's "continue" to an agent a usage limit or an
-	// unreachable API stopped.
+	// unreachable API stopped, or one a ⌃Q left mid-turn.
 	MessageResumed
 	// MessageTeam is a room send to a team, so a restore can address it to the
 	// members whose transcripts hold it.
@@ -53,6 +53,9 @@ const (
 	// (MessageDirect beside it) when the room aimed it, a conversation's when not,
 	// so its turn - live or restored - is placed where it was typed.
 	MessageShell
+	// MessageReopened rides MessageResumed on a "continue" to an agent that was
+	// mid-turn when its fleet's daemon quit, sent once the fleet is reopened.
+	MessageReopened
 )
 
 // MessageSend is one send: its flags and send bytes, shared by the uuid of

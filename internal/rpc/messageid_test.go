@@ -62,3 +62,19 @@ func TestASoloSendKeepsItsOtherFlags(t *testing.T) {
 		t.Error("a send that was not marked reads as solo")
 	}
 }
+
+// A resume the daemon sent because it reopened the fleet rides the resume mark
+// with a mark of its own, which survives the uuid and shares no bit.
+func TestAReopenedResumeKeepsItsOtherFlags(t *testing.T) {
+	_, flags, ok := MessageOf(NewMessageSend(MessageResumed | MessageReopened).ID())
+	if !ok || flags != MessageResumed|MessageReopened {
+		t.Errorf("a reopen's resume reads as flags %b, ok %v; want the resume and reopen flags", flags, ok)
+	}
+	if _, flags, _ := MessageOf(NewMessageSend(MessageResumed).ID()); flags&MessageReopened != 0 {
+		t.Error("a usage limit's resume reads as a reopen's")
+	}
+	others := MessageDirect | MessageResumed | MessageTeam | MessageSolo | MessageReconnected | MessageShell
+	if MessageReopened&others != 0 {
+		t.Error("the reopen flag shares a bit with another flag")
+	}
+}

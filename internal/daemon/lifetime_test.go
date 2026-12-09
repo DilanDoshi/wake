@@ -102,7 +102,7 @@ func TestAdmissionCannotCrossAnEmptyExitCommitment(t *testing.T) {
 	t.Cleanup(func() { runtime.GOMAXPROCS(wasProcs) })
 
 	s := newServer(filepath.Join(t.TempDir(), "s"))
-	parked := parkedAgentRow(parkedRecord{ID: idAlpha, Dir: t.TempDir()}, "sydney")
+	parked := parkedAgent(parkedRecord{ID: idAlpha, Dir: t.TempDir()}, "sydney", true)
 	if !s.register(parked) {
 		t.Fatal("the parked barrier row was not registered")
 	}

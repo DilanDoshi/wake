@@ -320,6 +320,15 @@ type agent struct {
 	// recording says --resume can pick up.
 	parking bool
 
+	// reopenFor is the window a reopen woke this agent for: its "continue" waits
+	// until that window has the agent's history, or goes (reopen.go). Nil for any
+	// other agent, and once the wait is over.
+	reopenFor *client
+
+	// left is what this agent was doing when a parking quit began (a leftParked,
+	// leftIdle or leftWorking), written into its park record for a reopen to read.
+	left string
+
 	// parked is set once that has happened, and is what stateLocked reports.
 	//
 	parked bool
