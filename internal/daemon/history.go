@@ -337,6 +337,7 @@ func (s *server) sendHistory(c *client, id string) {
 // conversation under the session it came from.
 func (s *server) sendRoomHistory(c *client, id string) {
 	s.answerHistory(c, id, rpc.FrameRoomHistoryReply, true)
+	s.releaseReopened(c, id) // the reply is queued: a resume line drawn now follows it
 }
 
 // answerHistory is the read both asks share. reply is the kind it goes back

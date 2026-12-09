@@ -211,12 +211,12 @@ func benchServer(b *testing.B, agents int, manager bool) *server {
 	s := newServer(benchSocket(b))
 	for i := range agents {
 		rec := benchRecord(i)
-		if !s.register(parkedAgentRow(rec, benchName(i))) {
+		if !s.register(parkedAgent(rec, benchName(i), true)) {
 			b.Fatalf("agent %d was refused a row", i)
 		}
 	}
 	if manager {
-		if !s.register(parkedAgentRow(benchRecord(agents), core.ManagerName)) {
+		if !s.register(parkedAgent(benchRecord(agents), core.ManagerName, true)) {
 			b.Fatal("the manager was refused a row")
 		}
 	}

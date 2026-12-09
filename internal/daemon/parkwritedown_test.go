@@ -86,7 +86,7 @@ func TestAFailedBookingAtShutdownTellsTheAttachedClients(t *testing.T) {
 
 	// A session that parked cleanly and is not yet in the book, so bookParked
 	// reaches the write rather than skipping it as already held or unbookable.
-	a := parkedAgentRow(parkedRecord{ID: idAlpha, Name: "alex", Dir: "/tmp/repo"}, "alex")
+	a := parkedAgent(parkedRecord{ID: idAlpha, Name: "alex", Dir: "/tmp/repo"}, "alex", true)
 
 	unwritable(t, filepath.Dir(parkBookPath(socket)))
 

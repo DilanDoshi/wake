@@ -57,6 +57,11 @@ type server struct {
 	// ready is every live agent's park book row, for the reaper - see parkready.go.
 	ready *parkReady
 
+	// reopenMu keeps one reopen at a time (reopen.go): windows opening together
+	// would each take a snapshot of the book, and the second would be refused every
+	// record the first holds.
+	reopenMu sync.Mutex
+
 	// names is which display names the live fleet is using. It has its own
 	// lock rather than living under s.mu, because a name is reserved before
 	// the agent it belongs to exists: the name becomes the child's --name, so
@@ -334,6 +339,7 @@ func (s *server) shutdown() error {
 	parking := verb == quitPark || verb == quitSignal
 	for _, a := range agents {
 		if parking {
+			a.markLeft() // what it is doing now, before the stop changes it
 			// Before the stop, never after: retire runs the moment the events
 			// channel closes, which can be before this loop's next iteration.
 			// It is set on unreachable ones too: OS-confirmed reclaim preserves
@@ -529,6 +535,7 @@ func (s *server) dropClient(c *client) {
 	s.mu.Lock()
 	delete(s.clients, c)
 	s.mu.Unlock()
+	s.releaseReopenedBy(c)
 	c.close()
 	s.reconsiderEmptyExit()
 }
@@ -661,6 +668,8 @@ func (s *server) dispatch(ctx context.Context, c *client, f rpc.Frame) {
 		s.beginQuit(quitStop)
 	case rpc.FrameParkAll:
 		s.beginQuit(quitPark)
+	case rpc.FrameReopen:
+		s.reopen(ctx, c)
 	case rpc.FrameSetMaxAgents:
 		s.setMaxAgents(c, f)
 	case rpc.FrameRenameFleet:

@@ -29,6 +29,7 @@ package daemon
 
 import (
 	"bufio"
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -311,6 +312,9 @@ func runFakeClaude() int {
 		return fakeInterruptible(sid)
 	case "busy":
 		return fakeBusy(sid)
+	case reopenScript:
+		resume := argValue(os.Args, "--resume") // a wake carries no --session-id (identityArgs)
+		return fakeReopen(cmp.Or(resume, sid), resume != "")
 	case "clearquiet":
 		return fakeClearQuietly(sid)
 	case "mode":

@@ -123,7 +123,7 @@ func (s *server) handOver(session string, ready map[string]parkedRecord) (unfini
 	if held, ok := s.parked.record(rec.ID); ok && !rec.Parked.After(held.Parked) {
 		return false
 	}
-	rec.Parked = time.Now()
+	rec.Parked, rec.Left = time.Now(), "" // a crash is no quit: a mark a late ready write carried is not its
 	if err := s.parked.add(rec); err != nil {
 		logf("wake: session %s could not be written to the park book, so it is kept for a later daemon to retry: %v", session, err)
 		return true

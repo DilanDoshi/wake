@@ -145,6 +145,31 @@ type parkedRecord struct {
 	// chosen one would lose it. Only the manager's record has one; any other
 	// agent's claude name is its Name. Read back through restoredClaudeName.
 	ClaudeName string `json:"claude_name,omitempty"`
+
+	// Left is what a ⌃Q or a signal's park found this session doing, so the next
+	// room can bring the fleet back as it was: leftWorking, leftIdle, or
+	// leftParked for one already parked by hand. Written only by that park, and
+	// never by a crash's hand-over, so a crashed fleet carries none. Read through
+	// leftMark.
+	Left string `json:"left,omitempty"`
+}
+
+// What a quit left a session doing. "" is no quit's mark: a hand park inside a
+// live daemon, a crash's hand-over, a book from before.
+const (
+	leftParked  = "parked"
+	leftIdle    = "idle"
+	leftWorking = "working"
+)
+
+// leftMark is the one reader of Left: one of the three words, or "" for any
+// other, since the book is a file somebody may have edited.
+func (r parkedRecord) leftMark() string {
+	switch r.Left {
+	case leftParked, leftIdle, leftWorking:
+		return r.Left
+	}
+	return ""
 }
 
 // setTeams books a session's teams: the list, and its first as the legacy Team.

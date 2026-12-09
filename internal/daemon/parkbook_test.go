@@ -319,6 +319,67 @@ func TestTheParkBookOnDiskIsTheShapeAnotherBuildWouldRead(t *testing.T) {
 	}
 }
 
+// What a fleet was doing when it quit is one word in the book, and only a quit
+// writes it: a book from before has no such key and reads as no mark.
+func TestTheParkBookCarriesWhatTheFleetWasDoingAsOneWord(t *testing.T) {
+	path := filepath.Join(t.TempDir(), parkBookName)
+	book := newParkBook(path)
+	if err := book.add(parkedRecord{ID: idAlpha, Dir: "/tmp/repo", Left: leftWorking}); err != nil {
+		t.Fatalf("add: %v", err)
+	}
+	if err := book.add(parkedRecord{ID: idBeta, Dir: "/tmp/repo"}); err != nil {
+		t.Fatalf("add: %v", err)
+	}
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatalf("read the park book back: %v", err)
+	}
+	var raw []map[string]json.RawMessage
+	if err := json.Unmarshal(data, &raw); err != nil {
+		t.Fatalf("the park book is not a JSON array of objects: %v\n%s", err, data)
+	}
+	for _, obj := range raw {
+		var id, left string
+		_ = json.Unmarshal(obj["id"], &id)
+		_ = json.Unmarshal(obj["left"], &left)
+		switch id {
+		case idAlpha:
+			if left != "working" {
+				t.Errorf("a record left mid-turn is written as left=%q, want \"working\":\n%s", left, data)
+			}
+		case idBeta:
+			if _, has := obj["left"]; has {
+				t.Errorf("a record no quit marked carries a left key, which a build from before would not write:\n%s", data)
+			}
+		}
+	}
+
+	// And bytes another build wrote: a mark decodes, a book without one reads as none.
+	const marked = `[{"id":"a11a0000-0000-4000-8000-00000000a11a","dir":"/tmp/repo","parked":"2026-12-08T09:00:00Z","left":"idle"},` +
+		`{"id":"b22b0000-0000-4000-8000-00000000b22b","dir":"/tmp/repo","parked":"2026-12-08T09:00:00Z"}]`
+	literal := filepath.Join(t.TempDir(), parkBookName)
+	if err := os.WriteFile(literal, []byte(marked), parkBookPerm); err != nil {
+		t.Fatalf("write a park book by hand: %v", err)
+	}
+	got := loadParkBook(literal)
+	if len(got) != 2 || got[0].leftMark() != leftIdle || got[1].leftMark() != "" {
+		t.Errorf("a hand-written book decoded to %+v, want the first marked idle and the second unmarked", got)
+	}
+}
+
+// A book is a file somebody may have edited: a mark that is not one of the
+// three words is no mark, so it can neither wake nor list anything.
+func TestAnUnknownLeftMarkIsNoMark(t *testing.T) {
+	for _, tc := range []struct{ in, want string }{
+		{leftParked, leftParked}, {leftIdle, leftIdle}, {leftWorking, leftWorking},
+		{"", ""}, {"crashed", ""}, {"WORKING", ""}, {"working\n", ""},
+	} {
+		if got := (parkedRecord{Left: tc.in}).leftMark(); got != tc.want {
+			t.Errorf("a record marked %q reads as %q, want %q", tc.in, got, tc.want)
+		}
+	}
+}
+
 // The book names every session on the machine and the directory each ran in,
 // so it is as private as the directory holding it.
 func TestTheParkBookIsPrivateToItsOwner(t *testing.T) {
