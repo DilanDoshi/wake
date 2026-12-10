@@ -6929,7 +6929,8 @@ shares the card's drawing and none of its lifecycle.
   and a conversation, 2 members and 45).
 - **The key line drops `esc cancel` whole when the edge is narrow**: the bottom edge keeps `titleMinBorder` of border
   beside its label, so a line that fits the card's inner width can still be cut mid-word. Held from 30 columns up
-  (`TestTheQuitConfirmsKeyLineIsNeverCutMidWord`); a pane narrower than that cuts every card's key line.
+  (`TestTheQuitConfirmsKeyLineIsNeverCutMidWord`); the move keys alone fit from 25 columns, and narrower than that the
+  edge cuts even those.
   *Amended 2026-12-09:* the fitting was `quitKeys`, a copy of the edge's geometry; `cardFrame` now hands every card the
   edge's real room (below) and `quitKeys` is gone.
 - **Who stays parked is drawn only in the fullest form.** With the description slot it is the first thing a short pane
@@ -7160,9 +7161,13 @@ closed; with it shut, or under about 100 columns, the edge was ragged (seen on t
   columns more than the edge held, so in a pane 70-73 columns wide a question's `esc dismiss` was cut, and in one 48-51 wide a
   permission's `esc interrupt`.
 - **Not done:** the fixed lines `keyLine` returns unfitted (`deferred.md`, 2026-12-09).
-- **Held by** `TestATitledBoxKeepsItsRightWallWhateverItsStylePads` (every style, 20-200 columns),
-  `TestEveryCardKeepsItsRightWallAtEveryWidth`, `TestAQuestionInAConversationKeepsItsRightWallWithTheSidebarClosed`,
+- **Held by** `TestATitledBoxKeepsItsRightWallWhateverItsStylePads` (every style, 20-200 columns, both walls),
+  `TestEveryCardKeepsItsWallsAtEveryWidth`, `TestAQuestionInAConversationKeepsItsRightWallWithTheSidebarClosed`,
   `TestTheWallLeavesEveryCardTheHeightItsBodyHas`, `TestACardsKeyLineIsNeverCutByItsBottomEdge` and the pty
-  `TestACardKeepsItsRightWallOnARealScreen` (80, 100 and 140 columns, the sidebar closed), each checked by a mutation
-  that turns it red. A `titleRoom` one column too generous survives: it is read by every user at once, so nothing
-  can tell it from a bigger `titleMinBorder`, which no test pins either.
+  `TestACardKeepsItsWallsOnARealScreen` (80, 100 and 140 columns, the sidebar closed, the card's corner tied to the
+  window's width). Each was red first. On the final tree the old edge clip is killed by the box, card and App-frame
+  tests and by the pty test (at 80 columns, both kinds), and a blanked left wall by the box and card tests. The
+  key-line test pins each kind's full line to first appear at its width plus `boxFrameWidth` plus `titleMinBorder`
+  (52 for a permission's, 74 for a question's), so a `titleRoom` a column generous or a column stingy, or a room a
+  column short in `Cards.View` or in `cardFrame`, is red too (run 2026-12-09). Reviewed by a code review and an adversarial pass; the adversary's equivalent mutant (a clip
+  wider than the frame) went with the `titledBox` branch that could not arrive.

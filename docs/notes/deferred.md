@@ -50,13 +50,15 @@ narrow only in a split pane or with the sidebar open on a small window; `minPane
 does not see these). *Closes with:* `keyLine` fitting each of them as it fits `esc` (a clause dropped whole), and the
 sweep starting at `minPaneWidth`; its own change, as it rewords nothing but moves every narrow card's bottom edge.
 
-## KNOWN GAP, 2026-12-09 — a plan card is one row taller than its body at the 20-column floor
+## KNOWN GAP, 2026-12-09 — a plan card is one row taller than its body at 20 and 21 columns
 
-At `minBlockWidth` (20) glamour pads a plan's markdown past the room `cardFrame` gives it (16), and the frame's
-`Width(edge)` wraps that row, so the card is one row more than its body and two edges. Seen at no width from 24 up,
-before and after the right-wall change (`TestTheWallLeavesEveryCardTheHeightItsBodyHas` starts at 24 for this reason).
-A pane is 20 columns wide only with every split open on a tiny window. *Closes with:* the plan body laid out within
-`inner` at the floor (or the floor raised), and that test starting at `minBlockWidth`.
+At `minBlockWidth` (20) and one column more, glamour pads a plan's markdown past the room `cardFrame` gives it, and the
+frame's `Width(edge)` wraps that row, so the card is one row more than its body and two edges. Seen at no width from 22
+up (a sweep of 20-60 columns over a permission, a question and a plan), and at 20 on the tree before the right-wall
+change (`TestTheWallLeavesEveryCardTheHeightItsBodyHas` was red there), so the wall neither causes nor changes it; it
+starts at `minPaneWidth` for this reason. A pane is that narrow only with every split open on a tiny window. *Closes
+with:* the plan body laid out within `inner` at the floor (or the floor raised), and that test starting at
+`minBlockWidth`.
 
 ## FOLLOW-UP, 2026-11-21 — the sidebar's search bar has no key, matches names only, and the caret stays lit
 

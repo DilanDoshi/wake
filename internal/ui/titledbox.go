@@ -53,16 +53,10 @@ func titledBox(body string, width int, style lipgloss.Style, top, bottom string,
 	// wrote and one row wider than the frame draws a ragged box: glamour pads
 	// to its own minimum at narrow widths and returns a row wider than the
 	// width it was given. Width lays the rows out; MaxWidth is what makes the
-	// frame's own claim true.
-	//
-	// A style with walls clips to the full frame: its side walls sit in
-	// boxFrameWidth (and a card's padding before the right one), so clipping to
-	// the edge shaves the right wall off. Only a body with no walls clips to it.
-	clip := edge
-	if style.GetBorderLeft() {
-		clip = width
-	}
-	inner := style.BorderTop(false).BorderBottom(false).Width(edge).MaxWidth(clip).Render(body)
+	// frame's own claim true. It clips to the full width, never the edge: the
+	// walls (and a card's padding before the right one) sit in boxFrameWidth, and
+	// a clip to the edge shaves the right wall off.
+	inner := style.BorderTop(false).BorderBottom(false).Width(edge).MaxWidth(width).Render(body)
 	b := lipgloss.RoundedBorder()
 	rule := lipgloss.NewStyle().Foreground(style.GetBorderTopForeground())
 	return lipgloss.JoinVertical(lipgloss.Left,

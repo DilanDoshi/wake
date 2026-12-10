@@ -42,8 +42,8 @@ func TestATitledBoxKeepsItsRightWallWhateverItsStylePads(t *testing.T) {
 						if i == 0 || i == len(rows)-1 {
 							continue
 						}
-						if !strings.HasSuffix(row, "│") {
-							t.Fatalf("%s body, width %d: row %d has no right wall: %q", bodyName, w, i, row)
+						if !strings.HasPrefix(row, "│") || !strings.HasSuffix(row, "│") {
+							t.Fatalf("%s body, width %d: row %d is not walled on both sides: %q", bodyName, w, i, row)
 						}
 					}
 				}

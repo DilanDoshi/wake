@@ -1,12 +1,9 @@
 package ui
 
-// A card keeps its right wall (the 2026-12-02 gap in deferred.md, closed here).
-//
-// titledBox once clipped a padded body to the edge, so every card lost its right
-// `│` and a column of padding and the row was padded back out with blanks. The
-// right sidebar hid it: its own border sits in the next column, so a card read as
-// closed. These tests read each kind of card whole, at widths where nothing sits
-// beside it.
+// A card keeps its walls (the 2026-12-02 gap in deferred.md, closed here). titledBox
+// once clipped a padded body to the edge, so every card lost its right `│` and the
+// row was padded back out with blanks; the right sidebar's own border hid it. These
+// tests read each kind of card whole, where nothing sits beside it.
 
 import (
 	"fmt"
@@ -19,23 +16,23 @@ import (
 	"github.com/charmbracelet/lipgloss"
 )
 
-// wallWidths are the widths a card is drawn at: the floor, the narrowest pane
-// (minPaneWidth is 24), and widths either side of every breakpoint the card's own
-// layout turns on (a preview panel splits the body at wide ones).
-var wallWidths = []int{minBlockWidth, 24, 40, 52, 80, 100, 140, 200}
+// wallWidths are the widths a card is drawn at: the floor, the narrowest pane and
+// widths either side of the breakpoints the card's own layout turns on (a preview
+// panel sits beside the options only at wide ones).
+var wallWidths = []int{minBlockWidth, minPaneWidth, 40, 52, 80, 100, 140, 200}
 
 // wallCard is one kind of card drawn at a width, as the pane draws it.
 type wallCard struct {
 	name string
 	draw func(width int) string
-	// fixed is a card whose key line is one sentence the card does not fit to its
-	// room (deferred.md, 2026-12-09): below about 52 columns the edge cuts it.
+	// fixed marks a key line that is one sentence the card does not fit to its room
+	// (deferred.md, 2026-12-09): a narrow edge cuts it.
 	fixed bool
 }
 
-// wallCards are the four kinds of card: a permission, a question with a preview
-// panel, a plan and the team-quit confirm. The first three are recordings of what
-// Claude asked; the confirm is the Picker that draws through the same cardFrame.
+// wallCards are the kinds of card: a permission, a question with a preview panel
+// (also with its keys cut), a plan and the team-quit confirm, which is a Picker
+// drawn through the same cardFrame. The first three are recordings of what Claude asked.
 func wallCards(t *testing.T) []wallCard {
 	t.Helper()
 	by := Agent{ID: "s1", Name: "sydney"}
@@ -58,9 +55,9 @@ func wallCards(t *testing.T) []wallCard {
 	}
 }
 
-// Every row of a card ends in the wall (or a corner) at the card's own width, so
-// the right column is a single rule top to bottom.
-func TestEveryCardKeepsItsRightWallAtEveryWidth(t *testing.T) {
+// Every row of a card is its width and starts and ends in its walls (or corners), so
+// both columns are one rule top to bottom.
+func TestEveryCardKeepsItsWallsAtEveryWidth(t *testing.T) {
 	for _, c := range wallCards(t) {
 		t.Run(c.name, func(t *testing.T) {
 			for _, w := range wallWidths {
@@ -69,15 +66,15 @@ func TestEveryCardKeepsItsRightWallAtEveryWidth(t *testing.T) {
 					if got := lipgloss.Width(row); got != w {
 						t.Fatalf("width %d: row %d is %d wide: %q", w, i, got, row)
 					}
-					want := "│"
+					left, right := "│", "│"
 					switch i {
 					case 0:
-						want = "╮"
+						left, right = "╭", "╮"
 					case len(rows) - 1:
-						want = "╯"
+						left, right = "╰", "╯"
 					}
-					if !strings.HasSuffix(row, want) {
-						t.Fatalf("width %d: row %d should end in %q, the card's right column:\n%s", w, i, want, strings.Join(rows, "\n"))
+					if !strings.HasPrefix(row, left) || !strings.HasSuffix(row, right) {
+						t.Fatalf("width %d: row %d should start in %q and end in %q:\n%s", w, i, left, right, strings.Join(rows, "\n"))
 					}
 				}
 			}
@@ -88,21 +85,23 @@ func TestEveryCardKeepsItsRightWallAtEveryWidth(t *testing.T) {
 // keyLabel is the words set into a card's bottom edge.
 var keyLabel = regexp.MustCompile(`^╰─ (.*?) ─+╯$`)
 
-// A card's key line is budgeted what the bottom edge really keeps for a label
-// (titleRoom), not the card's inner width, which is four columns more. So once a
-// card draws its line whole it draws it whole at every wider width - a clause is
-// dropped whole, never cut - and a wider card never says less. The narrowest
-// panes, where even the shortest line does not fit and the edge cuts it, are the
-// deferred entry's (the arming hint is appended unfitted), so the sweep starts
-// where a card first draws its line whole.
+// A card's key line is fitted to the room the bottom edge keeps for a label
+// (titleRoom), not to the body's inner width, which is four columns more: once a
+// card draws its line whole it never draws it cut at a wider width, and a wider card
+// never draws a shorter one (which clauses it keeps is each shape's own priority).
+// The full line first appears exactly when the edge has room for it - its width and
+// the edge's frame and border - so a budget off by a column either way is red. The
+// narrowest panes, where the edge cuts even the shortest line (the arming hint is
+// appended unfitted), are deferred.md's, so the sweep starts where a line first fits.
 func TestACardsKeyLineIsNeverCutByItsBottomEdge(t *testing.T) {
 	for _, c := range wallCards(t) {
 		if c.fixed {
 			continue
 		}
 		t.Run(c.name, func(t *testing.T) {
-			whole, widest := 0, 0
-			for w := wallWidths[1]; w <= 140; w++ {
+			whole, widest, full := 0, 0, ""
+			firstAt := map[string]int{}
+			for w := minPaneWidth; w <= 140; w++ {
 				rows := strings.Split(stripANSI(c.draw(w)), "\n")
 				m := keyLabel.FindStringSubmatch(rows[len(rows)-1])
 				if m == nil {
@@ -120,9 +119,16 @@ func TestACardsKeyLineIsNeverCutByItsBottomEdge(t *testing.T) {
 				case cut && whole != 0:
 					t.Errorf("width %d: the key line is cut mid-word, though it was whole at %d: %q", w, whole, label)
 				}
+				if _, seen := firstAt[label]; !seen {
+					firstAt[label] = w
+				}
+				full = label
 			}
 			if whole == 0 {
 				t.Fatal("no width in the sweep draws the key line whole: this test asserts nothing")
+			}
+			if want := lipgloss.Width(full) + boxFrameWidth + titleMinBorder; firstAt[full] != want {
+				t.Errorf("the full key line %q first appears at width %d, want %d: its %d columns and the edge's frame and border", full, firstAt[full], want, lipgloss.Width(full))
 			}
 		})
 	}
@@ -131,9 +137,9 @@ func TestACardsKeyLineIsNeverCutByItsBottomEdge(t *testing.T) {
 // The frame costs a card exactly its two edges: the box is the body's rows and
 // two, whatever the wall does. menuRows clips from the bottom and cardFullyDrawn
 // decides whether the keys are read at all, so a card a row taller is a card whose
-// keys go dead at a height that used to serve. From the narrowest pane up: at the
-// 20-column floor glamour pads a plan past the room it was given and the frame
-// wraps that row, which the wall neither causes nor changes.
+// keys go dead at a height that used to serve. From the narrowest pane up: at 20
+// and 21 columns glamour pads a plan past the room it was given and the frame wraps
+// that row (deferred.md, 2026-12-09), which the wall neither causes nor changes.
 func TestTheWallLeavesEveryCardTheHeightItsBodyHas(t *testing.T) {
 	by := Agent{ID: "s1", Name: "sydney"}
 	for name, c := range map[string]Card{
@@ -142,8 +148,11 @@ func TestTheWallLeavesEveryCardTheHeightItsBodyHas(t *testing.T) {
 		"plan":       planCard(t),
 	} {
 		cs := oneCard(c)
-		for _, w := range wallWidths[1:] {
-			inner := max(max(w, minBlockWidth)-cardFrameWidth, 1)
+		for _, w := range wallWidths {
+			if w < minPaneWidth {
+				continue
+			}
+			inner := max(w-cardFrameWidth, 1)
 			want := lipgloss.Height(joinBlock(cs.body(c, inner))) + 2
 			if got := lipgloss.Height(cs.View(c, w, by, false)); got != want {
 				t.Errorf("%s at width %d is %d rows, want the body's %d and the two edges", name, w, got, want)

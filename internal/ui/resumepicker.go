@@ -357,8 +357,7 @@ func (p ResumePicker) View(width, maxRows int) string {
 	if p.More > 0 {
 		rows = append(rows, detailRow(fmt.Sprintf("… %d more, older", p.More), inner))
 	}
-	// Border-only, with the side padding added here: titledBox clips a padded
-	// style to its edge, which shaves the right wall off.
+	// Border-only, with the side padding added here.
 	body := lipgloss.NewStyle().PaddingLeft(1).Render(strings.Join(rows, "\n"))
 	return titledBox(body, w, BoxStyle.Padding(0), p.header(f), p.keyHint(), AccentStyle, HintStyle)
 }
