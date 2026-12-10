@@ -58,7 +58,7 @@ func firstRefusal(t *testing.T, c *client) rpc.Frame {
 // behind, which is the one kind of parked row a daemon still holds.
 func parkedRow(t *testing.T, s *server, id, name string) *agent {
 	t.Helper()
-	a := parkedAgentRow(parkedRecord{ID: id, Name: name, Label: "dev", Dir: t.TempDir()}, name)
+	a := parkedAgent(parkedRecord{ID: id, Name: name, Label: "dev", Dir: t.TempDir()}, name, true)
 	if _, err := s.names.claim(name); err != nil {
 		t.Fatalf("claim %q: %v", name, err)
 	}

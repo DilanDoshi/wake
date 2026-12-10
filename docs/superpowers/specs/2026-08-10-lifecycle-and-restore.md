@@ -86,6 +86,10 @@ case is the one a new user hits exactly once and never forgives.
 If `⌃Q` parked the fleet, the next `wake` can offer to wake it. That is the "`--resume` for all of
 Wake" the owner asked for, and it is bookkeeping rather than inference **only because `⌃Q` parks**.
 
+> **Superseded 2026-12-09 by the owner** (`docs/notes/decisions.md`): a verb that opens the room now
+> reopens what the last `⌃Q` or signal parked, as it was left, with no offer to answer first - the
+> constraints below all still bind it. Only a quit's marks are brought back; a crash's are not.
+
 Constraints from the recordings — all binding, none optional:
 
 - **`--resume <id>` reuses the session id.** Recorded in both resume pairs
@@ -151,4 +155,6 @@ kept rather than deleted so the reasons stay readable.
   prompt, because that blocks the first frame on a decision the operator may not have come here to
   make, and not a flag, because a flag is invisible to whoever needed it. The line names *who* is
   parked rather than only how many, since the bullet above says restore must not assume a human
-  parked everything. `ui.ParkedNotice`.
+  parked everything. `ui.ParkedNotice`. **Reversed 2026-12-09:** the room opens populated as `⌃Q` left it. The
+  discriminator's argument stands and is why the daemon's start still wakes nothing: the verb that opens
+  the room asks (`rpc.FrameReopen`), so `wake status`, `wake attach` and the rest still relaunch nothing.

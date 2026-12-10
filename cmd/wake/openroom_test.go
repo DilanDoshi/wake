@@ -130,10 +130,17 @@ func TestTheDaemonBareWakeStartsOverAParkBookHoldsItParked(t *testing.T) {
 // passing as "nothing was parked".
 func writeParkBook(t *testing.T, socket, sessionID, name string) {
 	t.Helper()
+	writeMarkedParkBook(t, socket, sessionID, name, "")
+}
+
+// writeMarkedParkBook is writeParkBook for a record a ⌃Q marked: left is what the
+// session was doing ("idle", "working", "parked"), or "" for no mark.
+func writeMarkedParkBook(t *testing.T, socket, sessionID, name, left string) {
+	t.Helper()
 
 	dir := t.TempDir()
-	body := fmt.Sprintf(`[{"id":%q,"name":%q,"label":"dev-5748","dir":%q,"parked":%q}]`,
-		sessionID, name, dir, time.Now().Format(time.RFC3339Nano))
+	body := fmt.Sprintf(`[{"id":%q,"name":%q,"label":"dev-5748","dir":%q,"parked":%q,"left":%q}]`,
+		sessionID, name, dir, time.Now().Format(time.RFC3339Nano), left)
 	path := filepath.Join(filepath.Dir(socket), "parked.json")
 	if err := os.WriteFile(path, []byte(body), 0o600); err != nil {
 		t.Fatalf("write park book: %v", err)

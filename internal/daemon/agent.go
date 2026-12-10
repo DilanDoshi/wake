@@ -86,11 +86,12 @@ type agent struct {
 	// rpc.ColorNames, or empty for none. See color.go.
 	color string
 
-	// team is this session's team tag, chosen by an operator's /team and carried
-	// onto the snapshot and into the park book. Display and routing only and
-	// never an argv word: a team is Wake's own grouping of the fleet. A single
-	// lower-case token, or empty for none. See team.go.
-	team string
+	// teams are this session's teams in the order it joined them, chosen by an
+	// operator's /team and carried onto the snapshot and into the park book.
+	// Display and routing only and never an argv word: a team is Wake's own
+	// grouping of the fleet. Each a lower-case token, none for none; replaced
+	// under mu, never edited in place. See team.go.
+	teams []string
 
 	// dir is where this session was **started**, and it never moves. park
 	// writes it down, unpark launches from it and a fork runs in it, because
@@ -318,6 +319,15 @@ type agent struct {
 	// kill, because a session SIGKILLed mid-anything is not something any
 	// recording says --resume can pick up.
 	parking bool
+
+	// reopenFor is the window a reopen woke this agent for: its "continue" waits
+	// until that window has the agent's history, or goes (reopen.go). Nil for any
+	// other agent, and once the wait is over.
+	reopenFor *client
+
+	// left is what this agent was doing when a parking quit began (a leftParked,
+	// leftIdle or leftWorking), written into its park record for a reopen to read.
+	left string
 
 	// parked is set once that has happened, and is what stateLocked reports.
 	//

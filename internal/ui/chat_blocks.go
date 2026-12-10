@@ -129,6 +129,7 @@ const (
 	autoResumedLead     = "↻ "
 	autoResumedTail     = " resumed after the usage limit"
 	autoReconnectedTail = " resumed after the connection came back"
+	autoReopenedTail    = " resumed after the fleet was reopened"
 )
 
 // renderRoomBlock is the one seam through which the Room renders an event. A
@@ -502,12 +503,10 @@ func resolvedLine(ev core.Event, a Agent, width int) string {
 // autoResumedText is the daemon's resume of an agent: the words, without the count
 // a run of them draws (roomresumefold.go).
 func autoResumedText(ev core.Event, a Agent) string {
-	tail := autoResumedTail
-	if reconnected(ev.MessageID) {
-		tail = autoReconnectedTail
-	}
-	return autoResumedLead + a.Name + tail
+	return autoResumedLead + a.Name + resumeTails[resumeCauseOf(ev.MessageID)]
 }
+
+var resumeTails = [...]string{resumedByLimit: autoResumedTail, resumedByReconnect: autoReconnectedTail, resumedByReopen: autoReopenedTail}
 
 // speaker is who is talking: the name, and what they are on.
 func speaker(a Agent) string {

@@ -315,7 +315,7 @@ func (s *server) launch(c *client, cfg core.Config, parent string, replaces *age
 	// is free text and reaches teamHeaderLine, so a newline or control sequence in a
 	// hand-edited park book would forge a multi-row header the row count misses. An
 	// invalid restored tag is dropped (the shape fence, not the reserved-word one).
-	a.team, _ = rpc.NormalizeTeam(cfg.Team)
+	a.teams = rpc.NormalizeTeams(cfg.Teams)
 
 	// Read before admit takes it, so a launch that fails can put it back. See
 	// withdraw.

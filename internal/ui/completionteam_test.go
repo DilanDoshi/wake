@@ -161,13 +161,13 @@ func TestTeamArgStemRequiresAsciiSpaceSeparators(t *testing.T) {
 		"tab": "\t", "newline": "\n", "nbsp": " ",
 		"carriage-return": "\r", "vertical-tab": "\v", "form-feed": "\f",
 	} {
-		if _, _, _, _, ok := teamArgStem("/team" + sep + "@alex back"); ok {
+		if _, _, _, _, _, ok := teamArgStem("/team" + sep + "@alex back"); ok {
 			t.Errorf("teamArgStem accepted a %s separator, but the slash router splits only on ASCII space", name)
 		}
 	}
 	// The ASCII-space forms still parse - the three /team runs in.
 	for _, draft := range []string{"/team back", "/team @alex back", "@alex /team back"} {
-		if _, _, _, _, ok := teamArgStem(draft); !ok {
+		if _, _, _, _, _, ok := teamArgStem(draft); !ok {
 			t.Errorf("teamArgStem rejected the valid form %q", draft)
 		}
 	}
@@ -332,5 +332,58 @@ func TestADMDoesNotOfferTeams(t *testing.T) {
 
 	if slices.Contains(a.completion.offers, agentPrefix+"backend") {
 		t.Errorf("a DM offered the team @backend, but @name there is claude's, not a route: %v", a.completion.offers)
+	}
+}
+
+// severalTeamsFleet is alex on two teams, bob on one and a third team neither is
+// on, so what an offer leaves out says as much as what it includes.
+func (a App) severalTeamsFleet() App {
+	st := rpc.Status{
+		Running: true,
+		Teams:   []string{"backend", "frontend", "infra"},
+		Sessions: []rpc.SessionStatus{
+			{ID: "s1", Name: "alex", Teams: []string{"backend", "frontend"}, State: rpc.StateIdle},
+			{ID: "s2", Name: "bob", Teams: []string{"infra"}, State: rpc.StateIdle},
+		},
+	}
+	return a.applyFrame(rpc.Frame{Kind: rpc.FrameStatusPush, Status: &st})
+}
+
+// `/team leave ` offers the teams the agent is on and no others: leaving a team it
+// is not on is a refusal, so the menu is the one place a typo is prevented.
+func TestTeamLeaveOffersTheAgentsOwnTeams(t *testing.T) {
+	for _, tc := range []struct {
+		name, draft string
+		room        bool
+		want        []string
+	}{
+		{name: "in a conversation", draft: "/team leave ", want: []string{"backend", "frontend"}},
+		{name: "narrowed by the partial", draft: "/team leave f", want: []string{"frontend"}},
+		{name: "an inline target", draft: "/team @alex leave ", room: true, want: []string{"backend", "frontend"}},
+		{name: "the room's bridge", draft: "@alex /team leave ", room: true, want: []string{"backend", "frontend"}},
+		{name: "another agent's teams", draft: "/team @bob leave ", room: true, want: []string{"infra"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			a := newRoomApp(t).withSize(200, 40).severalTeamsFleet()
+			if !tc.room {
+				a = a.openDMWith("s1", "alex").applyGeometry()
+			}
+			a = a.withDraft(tc.draft)
+			if !slices.Equal(a.completion.offers, tc.want) {
+				t.Errorf("%q offers %v, want %v", tc.draft, a.completion.offers, tc.want)
+			}
+		})
+	}
+}
+
+// Joining still offers every team, the ones the agent is on included: the menu is
+// only a convenience and `/team backend` on a team it is already on changes nothing.
+func TestTeamJoinOffersEveryTeam(t *testing.T) {
+	a := newRoomApp(t).withSize(200, 40).severalTeamsFleet().openDMWith("s1", "alex").applyGeometry()
+	a = a.withDraft("/team ")
+	for _, team := range []string{"backend", "frontend", "infra"} {
+		if !slices.Contains(a.completion.offers, team) {
+			t.Errorf("`/team ` does not offer %s: %v", team, a.completion.offers)
+		}
 	}
 }

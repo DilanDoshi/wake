@@ -401,3 +401,37 @@ func TestSpawnAgentPutsTheChosenEffortAndModelOnTheFrame(t *testing.T) {
 		}
 	}
 }
+
+// set_team reaches the socket as a FrameTeam (an add, or "none" for every team)
+// and, with leave, as a FrameTeamLeave: the daemon fences the two differently,
+// so a leave sent as an add would put the agent on the team it was meant to leave.
+func TestSetTeamPutsAnAddAndALeaveOnTheSocketAsTheirOwnFrames(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		args map[string]any
+		kind string
+	}{
+		{"an add", map[string]any{"agent_id": mcpPeter, "team": "backend"}, rpc.FrameTeam},
+		{"none", map[string]any{"agent_id": mcpPeter, "team": rpc.TeamNone}, rpc.FrameTeam},
+		{"a leave", map[string]any{"agent_id": mcpPeter, "team": "backend", "leave": true}, rpc.FrameTeamLeave},
+		{"leave false", map[string]any{"agent_id": mcpPeter, "team": "backend", "leave": false}, rpc.FrameTeam},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			d := startFakeDaemon(t, 0, oneAgentFleet(mcpPeter, "peter"))
+			if out, isErr := toolCall(t, d.socket, "set_team", tc.args); isErr {
+				t.Fatalf("set_team(%v) failed: %s", tc.args, out)
+			}
+			got := d.lastOfKind(tc.kind)
+			if got.SessionID != mcpPeter || got.Text != tc.args["team"] {
+				t.Errorf("set_team(%v) wrote %+v as %s, want the agent's id and the tag raw", tc.args, got, tc.kind)
+			}
+			other := rpc.FrameTeam
+			if tc.kind == rpc.FrameTeam {
+				other = rpc.FrameTeamLeave
+			}
+			if extra := d.lastOfKind(other); extra.Kind != "" {
+				t.Errorf("set_team(%v) also wrote a %s: %+v", tc.args, other, extra)
+			}
+		})
+	}
+}

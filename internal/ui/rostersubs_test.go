@@ -472,7 +472,7 @@ func TestOnlyOneRowWearsTheCursorWhenItIsOnASubagent(t *testing.T) {
 	if got := on.headStyle(agent).Render("x"); got == accent {
 		t.Error("the agent's row is accented while the cursor is on its subagent: two rows look selected")
 	}
-	if got := on.subStyle("s1", running("toolu_1", "code-reviewer", 0)).Render("x"); got != accent {
+	if got := on.subStyle(agent, running("toolu_1", "code-reviewer", 0)).Render("x"); got != accent {
 		t.Error("the subagent row under the cursor is not accented, so the cursor is invisible")
 	}
 

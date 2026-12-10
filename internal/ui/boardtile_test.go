@@ -90,7 +90,7 @@ func TestATileNeverOvershootsItsCellHeightWhenTheTranscriptWraps(t *testing.T) {
 	_ = a.View() // exercises the tiled render path end to end
 
 	ag, _ := a.fleet.Agent(working.ID)
-	out := a.tile(ag, g.cellW, g.cellH, false)
+	out := a.tile(ag, g.cellW, g.cellH, markNone)
 	if got := strings.Count(out, "\n") + 1; got != g.cellH {
 		t.Fatalf("the tile drew %d rows with an overflowing transcript, want exactly the cell height %d:\n%s", got, g.cellH, out)
 	}
@@ -154,7 +154,7 @@ func TestATileNeverOvershootsAtNarrowWidthBelowTheWrapFloor(t *testing.T) {
 	// inner(18). tileMiddle's tailLines must truncate each to inner.
 	a = a.ensureBoardDMs().foldBoard(working.ID, partialEv(strings.Repeat("x", 400)))
 	ag, _ := a.fleet.Agent(working.ID)
-	out := a.tile(ag, g.cellW, g.cellH, false)
+	out := a.tile(ag, g.cellW, g.cellH, markNone)
 	if got := strings.Count(out, "\n") + 1; got != g.cellH {
 		t.Fatalf("the tile drew %d rows at a narrow width, want exactly the cell height %d:\n%s", got, g.cellH, out)
 	}
@@ -183,7 +183,7 @@ func TestATileNeverOvershootsAtNarrowWidthWithACompletedBlock(t *testing.T) {
 	// A completed block, not a preview - the path that does not go through tailLines.
 	a = a.ensureBoardDMs().foldBoard(working.ID, assistantBlock(strings.Repeat("x", 400)))
 	ag, _ := a.fleet.Agent(working.ID)
-	out := a.tile(ag, g.cellW, g.cellH, false)
+	out := a.tile(ag, g.cellW, g.cellH, markNone)
 	if got := strings.Count(out, "\n") + 1; got != g.cellH {
 		t.Fatalf("the tile drew %d rows with a narrow completed block, want exactly the cell height %d:\n%s", got, g.cellH, out)
 	}
@@ -217,7 +217,7 @@ func TestATileNeverOvershootsWhenTheSubagentLineWraps(t *testing.T) {
 		t.Fatalf("precondition: %q (width %d) must be wider than inner=%d to reach the wrap point", line, ansi.StringWidth(line), inner)
 	}
 
-	out := a.tile(ag, g.cellW, g.cellH, false)
+	out := a.tile(ag, g.cellW, g.cellH, markNone)
 	if got := strings.Count(out, "\n") + 1; got != g.cellH {
 		t.Fatalf("the tile drew %d rows at inner=%d with the subagent line present, want exactly the cell height %d:\n%s", got, inner, g.cellH, out)
 	}
@@ -373,15 +373,15 @@ func TestTheTiledBoardHighlightsTheFirstTileOnAFreshOpen(t *testing.T) {
 	a := boardApp(t)
 	a.board = Board{Up: true, Tiled: true} // Selected == "", the fresh-open state
 	agents := a.boardAgents()
-	if got := a.drawnBoardCursor(agents); got != agents[0].ID {
+	if got := a.drawnBoardCursor(agents).ID; got != agents[0].ID {
 		t.Errorf("drawnBoardCursor on a fresh tiled open = %q, want the first tile %q", got, agents[0].ID)
 	}
 	a.board.Selected = "departed-id"
-	if got := a.drawnBoardCursor(agents); got != agents[0].ID {
+	if got := a.drawnBoardCursor(agents).ID; got != agents[0].ID {
 		t.Errorf("drawnBoardCursor with a departed selection = %q, want %q", got, agents[0].ID)
 	}
 	a.board.Selected = agents[1].ID
-	if got := a.drawnBoardCursor(agents); got != agents[1].ID {
+	if got := a.drawnBoardCursor(agents).ID; got != agents[1].ID {
 		t.Errorf("drawnBoardCursor with a live selection = %q, want %q", got, agents[1].ID)
 	}
 }

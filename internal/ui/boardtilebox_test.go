@@ -18,7 +18,7 @@ func TestATileDrawsWallsOnBothSides(t *testing.T) {
 	a := boardApp(t)
 	a.board.Tiled = true
 	ag, _ := a.fleet.ByName("robin") // idle, so no live tail wobbles the rows
-	out := a.tile(ag, 40, 10, false)
+	out := a.tile(ag, 40, 10, markNone)
 	rows := strings.Split(out, "\n")
 	if len(rows) < 3 {
 		t.Fatalf("a tile drew %d rows, too few to have walls:\n%s", len(rows), out)
@@ -43,7 +43,7 @@ func TestATileDrawsThePerAgentStatusBar(t *testing.T) {
 		Cwd: "/repos/one", Model: "claude-opus-5",
 		ContextWindow: 1_000_000, ContextTokens: 910_000,
 	}
-	out := ansi.Strip(a.tile(ag, 64, 12, false))
+	out := ansi.Strip(a.tile(ag, 64, 12, markNone))
 	for _, want := range []string{"/repos/one", "Opus 5", "ctx:9%", "permissions: auto"} {
 		if !strings.Contains(out, want) {
 			t.Fatalf("the tile's status bar did not carry %q:\n%s", want, out)
@@ -68,7 +68,7 @@ func TestATileTranscriptFillsTheBodyOfATallCell(t *testing.T) {
 
 	const w, h = 50, 20 // a tall tile: body is 18 rows, transcript middle ~15
 	ag, _ := a.fleet.Agent(working.ID)
-	out := ansi.Strip(a.tile(ag, w, h, false))
+	out := ansi.Strip(a.tile(ag, w, h, markNone))
 	filled := 0
 	for _, r := range strings.Split(out, "\n") {
 		if strings.Contains(r, "streamed") {
@@ -94,7 +94,11 @@ func TestATileIsExactlyItsCellSize(t *testing.T) {
 	sizes := []struct{ w, h int }{{26, 7}, {40, 12}, {59, 24}, {30, 8}}
 	for _, cursored := range []bool{false, true} {
 		for _, s := range sizes {
-			out := a.tile(ag, s.w, s.h, cursored)
+			mark := markNone
+			if cursored {
+				mark = markCursor
+			}
+			out := a.tile(ag, s.w, s.h, mark)
 			lines := strings.Split(out, "\n")
 			if len(lines) != s.h {
 				t.Fatalf("tile %dx%d cursored=%v drew %d rows, want %d:\n%s", s.w, s.h, cursored, len(lines), s.h, out)

@@ -79,6 +79,7 @@ type actions struct {
 	interrupted []string
 	spawned     []spawnCall
 	teamed      []groupSet
+	left        []groupSet
 	colored     []groupSet
 }
 
@@ -132,6 +133,13 @@ func (f fakeFleet) Interrupt(_ context.Context, id string) error {
 func (f fakeFleet) SetTeam(_ context.Context, id, team string) error {
 	if f.acts != nil {
 		f.acts.teamed = append(f.acts.teamed, groupSet{id: id, value: team})
+	}
+	return f.actErr
+}
+
+func (f fakeFleet) LeaveTeam(_ context.Context, id, team string) error {
+	if f.acts != nil {
+		f.acts.left = append(f.acts.left, groupSet{id: id, value: team})
 	}
 	return f.actErr
 }

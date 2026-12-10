@@ -43,7 +43,7 @@ func confirmOver(t *testing.T, n int) Picker {
 	t.Helper()
 	members := make([]core.Addressee, 0, n)
 	for i := range n {
-		members = append(members, core.Addressee{ID: fmt.Sprintf("m%02d", i), Name: fmt.Sprintf("agent%02d", i), Team: "backend"})
+		members = append(members, core.Addressee{ID: fmt.Sprintf("m%02d", i), Name: fmt.Sprintf("agent%02d", i), Teams: []string{"backend"}})
 	}
 	next, _ := backendRoom(t).confirmTeamQuit("backend", members)
 	return next.picker

@@ -70,7 +70,7 @@ type rosterItem struct {
 func (item rosterItem) hasHeader() bool { return item.header != "" }
 
 // teamHeader is whether the header is a team's, a channel; unteamedLabel's is not.
-func (item rosterItem) teamHeader() bool { return item.hasHeader() && item.agent.Team != "" }
+func (item rosterItem) teamHeader() bool { return item.hasHeader() && item.agent.Box() != "" }
 
 // lead is the rows an item draws above its agent's own: the gap, then the header.
 // They belong to no agent: a click on the header picks its channel, and one on
@@ -96,7 +96,7 @@ func (item rosterItem) trail() int {
 }
 
 // sectionRows is the all item, then one item per agent: a header on the first agent
-// of each team, the boundary being a team change in the ordered slice - which
+// of each team, the boundary being a box change in the ordered slice - which
 // Fleet.sectioned guarantees is grouped and top-block-blanked - and on the first of
 // the agents with no team, and a closing row on the last of each. A header with
 // nothing above it but all, or any row above it - a roster that opens on a team, or
@@ -107,12 +107,12 @@ func sectionRows(agents []Agent) []rosterItem {
 	for i, a := range agents {
 		hdr := ""
 		switch {
-		case a.Team == "" && i == 0:
+		case a.Box() == "" && i == 0:
 			hdr = unteamedLabel
-		case a.Team != "" && (i == 0 || agents[i-1].Team != a.Team):
-			hdr = a.Team
+		case a.Box() != "" && (i == 0 || agents[i-1].Box() != a.Box()):
+			hdr = a.Box()
 		}
-		last := i == len(agents)-1 || agents[i+1].Team != a.Team
+		last := i == len(agents)-1 || agents[i+1].Box() != a.Box()
 		rows = append(rows, rosterItem{agent: a, header: hdr, gap: hdr != "" && i > 0, footer: last})
 	}
 	return rows
@@ -141,7 +141,7 @@ func (r Roster) rowLines(item rosterItem, subs subsOf, width int) []string {
 	if item.hasHeader() {
 		lines = append(lines, r.headerLine(item.header, width))
 	}
-	channel := item.agent.Team // the box the agent stands in, and its state: a team's, or the unteamed box's, never lit
+	channel := item.agent.Box() // the box the agent stands in, and its state: a team's, or the unteamed box's, never lit
 	if channel == "" {
 		channel = unteamedLabel
 	}
@@ -189,8 +189,12 @@ func channelStops(agents []Agent, subs subsOf) []Roster {
 }
 
 // cursorRow is the item the cursor sits on - all's, an agent's, or the one a team
-// header is drawn above - or -1. window anchors its scroll on it.
+// header is drawn above - or -1. window anchors its scroll on it. An agent on
+// several teams has a row in each box: the cursor is on the one in its Box, and a
+// Box no copy stands in any more (the agent left that team) falls back to the
+// agent's first row.
 func (r Roster) cursorRow(rows []rosterItem) int {
+	first := -1
 	for i, item := range rows {
 		switch {
 		case r.Header == core.BroadcastName && item.all:
@@ -198,10 +202,15 @@ func (r Roster) cursorRow(rows []rosterItem) int {
 		case r.Header != "" && item.teamHeader() && item.header == r.Header:
 			return i
 		case r.Selected != "" && item.agent.ID == r.Selected:
-			return i
+			if item.agent.Box() == r.Box {
+				return i
+			}
+			if first < 0 {
+				first = i
+			}
 		}
 	}
-	return -1
+	return first
 }
 
 // centredEdge is a rule `width` wide with the label in its middle, between left

@@ -39,16 +39,23 @@ func tileShelves(sections []Section, cols int) []tileRow {
 	return rows
 }
 
-// tileFind is the (row, column) of the cursor's tile, or (-1, -1).
-func tileFind(rows []tileRow, id string) (int, int) {
+// tileFind is the (row, column) of the cursor's tile, or (-1, -1): the tile of that
+// agent in that box, else the agent's first - an agent on several teams is a tile
+// on each shelf, and a box it has left is not a reason to lose the cursor.
+func tileFind(rows []tileRow, id, box string) (int, int) {
+	fr, fc := -1, -1
 	for i, row := range rows {
 		for j, ag := range row.tiles {
-			if ag.ID == id {
+			switch {
+			case ag.ID != id:
+			case ag.Box() == box:
 				return i, j
+			case fr < 0:
+				fr, fc = i, j
 			}
 		}
 	}
-	return -1, -1
+	return fr, fc
 }
 
 // adjacentTileRow is the nearest tile row above (step -1) or below (step +1) a
@@ -65,9 +72,9 @@ func adjacentTileRow(rows []tileRow, from, step int) int {
 // tileNavSection moves the cursor one step over the shelves, no wrapping:
 // left/right within a row, up/down to the nearest tile in the adjacent tile row
 // (headers skipped), clamped to that row's own tiles so a short row keeps it in
-// bounds. Returns the id to select, unchanged at an edge.
-func tileNavSection(rows []tileRow, cursorID string, dir tileDir) string {
-	tr, c := tileFind(rows, cursorID)
+// bounds. Returns the tile to select (its id and box), unchanged at an edge.
+func tileNavSection(rows []tileRow, cursorID, cursorBox string, dir tileDir) (string, string) {
+	tr, c := tileFind(rows, cursorID, cursorBox)
 	if tr < 0 {
 		// No selection yet (a fresh board open, Selected == "") or the cursor's
 		// agent has left the fleet: seed at the first tile, boardCursor's own
@@ -75,7 +82,7 @@ func tileNavSection(rows []tileRow, cursorID string, dir tileDir) string {
 		// doing nothing (the flat grid seeded from boardCursor for this reason).
 		first := adjacentTileRow(rows, -1, +1)
 		if first < 0 {
-			return cursorID // no tiles at all
+			return cursorID, cursorBox // no tiles at all
 		}
 		tr, c = first, 0
 	}
@@ -97,7 +104,7 @@ func tileNavSection(rows []tileRow, cursorID string, dir tileDir) string {
 			tr, c = i, min(c, len(rows[i].tiles)-1)
 		}
 	}
-	return rows[tr].tiles[c].ID
+	return rows[tr].tiles[c].ID, rows[tr].tiles[c].Box()
 }
 
 // tileLayout is the tiled board's section-aware geometry for one frame: the
@@ -149,22 +156,23 @@ func (l tileLayout) visibleAgents() []Agent {
 // selectBand puts the selection on a tile row, in the column it is already in
 // (a shorter row keeps it in bounds).
 func (l tileLayout) selectBand(a App, i int) App {
-	_, c := tileFind(l.rows, a.board.Selected)
+	_, c := tileFind(l.rows, a.board.Selected, a.board.Box)
 	tiles := l.rows[l.bandRow[i]].tiles
-	a.board.Selected = tiles[min(max(c, 0), len(tiles)-1)].ID
+	at := tiles[min(max(c, 0), len(tiles)-1)]
+	a.board.Selected, a.board.Box = at.ID, at.Box()
 	a.board.SelectedTask = ""
 	return a
 }
 
 // endpoint is the grid's first or last tile - the last of the last row, not the
 // column the selection is in.
-func (l tileLayout) endpoint(last bool) (agent, task string) {
+func (l tileLayout) endpoint(last bool) (agent, box, task string) {
 	tiles := l.rows[l.bandRow[0]].tiles
 	if last {
 		tiles = l.rows[l.bandRow[len(l.bandRow)-1]].tiles
-		return tiles[len(tiles)-1].ID, ""
+		return tiles[len(tiles)-1].ID, tiles[len(tiles)-1].Box(), ""
 	}
-	return tiles[0].ID, ""
+	return tiles[0].ID, tiles[0].Box(), ""
 }
 
 // tileCellHeight is the height every tile row shares. Everything that fits at the
@@ -204,12 +212,13 @@ func boardTileCols(n, width int) int {
 }
 
 // newTileLayout lays the shelves out `availH` lines tall, scrolled to `scroll`,
-// the selection `selected`.
-func newTileLayout(rows []tileRow, cols, cellW, availH, scroll int, selected string) tileLayout {
+// the selection `selected` in `box`.
+func newTileLayout(rows []tileRow, cols, cellW, availH, scroll int, selected, box string) tileLayout {
 	l := tileLayout{cols: cols, cellW: cellW, rows: rows, cellH: tileCellHeight(rows, availH)}
 	l.view = availH
 	l.tops = make([]int, len(rows))
 	line, selRow := 0, -1
+	selAt, _ := tileFind(rows, selected, box)
 	for i, r := range rows {
 		l.tops[i] = line
 		if r.isHeader() {
@@ -220,7 +229,7 @@ func newTileLayout(rows []tileRow, cols, cellW, availH, scroll int, selected str
 		if i > 0 && rows[i-1].isHeader() {
 			lead = teamHeaderRows
 		}
-		if tileHas(r, selected) {
+		if i == selAt {
 			selRow = len(l.bands)
 		}
 		l.bands = append(l.bands, band{top: line, h: l.cellH, lead: lead})
@@ -238,23 +247,14 @@ func newTileLayout(rows []tileRow, cols, cellW, availH, scroll int, selected str
 	return l
 }
 
-func tileHas(row tileRow, id string) bool {
-	for _, ag := range row.tiles {
-		if ag.ID == id {
-			return true
-		}
-	}
-	return false
-}
-
 // boardTileLayout is the frame's section-aware tile geometry: three columns at
 // most, the shelves from the sectioned fleet, cellH to fill, and the window the
 // board is scrolled to.
 func (a App) boardTileLayout(agents []Agent) tileLayout {
 	availH := max(a.paneHeight()-boardChromeRows-1, 1)
 	cols := boardTileCols(len(agents), a.layout.Width)
-	return newTileLayout(tileShelves(a.fleet.sections(agents), cols), cols,
-		tileCellWidth(a.layout.Width, cols), availH, a.board.Scroll, a.board.Selected)
+	return newTileLayout(tileShelves(groupedByBox(agents), cols), cols,
+		tileCellWidth(a.layout.Width, cols), availH, a.board.Scroll, a.board.Selected, a.board.Box)
 }
 
 // tileHit is boardHit's tiled branch: the agent index a click at (x, y) lands on,
@@ -278,7 +278,13 @@ func (l tileLayout) tileHit(x, y int, agents []Agent) int {
 		if col < 0 || col >= len(l.rows[ri].tiles) {
 			return -1
 		}
-		return indexOf(agents, l.rows[ri].tiles[col].ID)
+		// The tiles run in the order of agents, so the index is a count: an agent
+		// on several teams is a tile on each shelf and indexOf would find the first.
+		n := col
+		for _, row := range l.rows[:ri] {
+			n += len(row.tiles)
+		}
+		return n
 	}
 	return -1
 }

@@ -67,13 +67,20 @@ type Fleet interface {
 	// o is what the manager chose for the agent; its zero value chose nothing.
 	Spawn(ctx context.Context, dir string, o SpawnOpts) (string, error)
 
-	// SetTeam groups one agent under a team tag, addressed by id. The tag is
-	// the operator's own grouping - and the manager's now too (owner's
+	// SetTeam puts one agent on a team, addressed by id, and keeps the teams it
+	// is already on (an agent can be on several: owner's 2026-12-08 ask). The tag
+	// is the operator's own grouping - and the manager's now too (owner's
 	// 2026-09-21 override): a manager that coordinates the fleet groups it. It
 	// travels as Frame.Text, so the daemon's own rpc.NormalizeTeam is the one
 	// authority on the shape and its reserved-word refusal the one authority on
-	// the value; "none" or "" clears. The tool never validates the tag.
+	// the value; "none" or "" takes the agent off every team. The tool never
+	// validates the tag.
 	SetTeam(ctx context.Context, id, team string) error
+
+	// LeaveTeam takes one agent off one team, addressed by id, and keeps its
+	// others. The tag travels raw as SetTeam's does; the daemon refuses a team the
+	// agent is not on.
+	LeaveTeam(ctx context.Context, id, team string) error
 
 	// SetColor sets one agent's identity hue, addressed by id. It travels as
 	// Frame.Text like the team above, so the daemon's rpc.NormalizeColor is the

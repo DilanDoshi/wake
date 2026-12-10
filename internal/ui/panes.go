@@ -225,6 +225,24 @@ func (a App) pickedAgent() (Agent, bool) {
 	return a.fleet.Agent(a.roster.Selected)
 }
 
+// boxOf is the box the sidebar draws an agent's cursor row in: box when the agent
+// has a row there, else its first row's, and "" for an agent with no team box. An
+// agent on several teams is a row in each box, so a cursor set from an id (an open,
+// a jump, an event) needs this to say which copy it is on.
+func (a App) boxOf(id, box string) string {
+	first, found := "", false
+	for _, ag := range a.fleet.sectioned(a.rosterAgents()) {
+		switch {
+		case ag.ID != id:
+		case ag.Box() == box:
+			return box
+		case !found:
+			first, found = ag.Box(), true
+		}
+	}
+	return first
+}
+
 // clickedRow is the roster row under a click, if the click was on one: an agent
 // (and the dispatch under it if the click landed on one of its subagent rows), or
 // a channel header.
@@ -361,11 +379,11 @@ func (a App) show(sessionID, name string, place func(Grid) Grid) App {
 	// invariant the mouse path pairs by hand (mouse.go). Opening the *same* agent
 	// keeps it, which is ⌃D toggling into the subagent the cursor is on. A fresh
 	// Roster, so a cursor on a channel header comes off it.
-	task := a.roster.SelectedTask
+	task, box := a.roster.SelectedTask, a.roster.Box
 	if a.roster.Selected != sessionID {
-		task = ""
+		task, box = "", ""
 	}
-	a.roster = Roster{Selected: sessionID, SelectedTask: task}
+	a.roster = Roster{Selected: sessionID, Box: a.boxOf(sessionID, box), SelectedTask: task}
 	// A conversation this client has not seen before comes back with what it
 	// already said; Update writes the ask. See history.go.
 	a = a.askHistory(sessionID).withFocus(sessionID).resizePanes().retarget()

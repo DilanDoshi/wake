@@ -16,7 +16,7 @@ import (
 )
 
 func TestTheFleetNoteNamesTheSessionTheCommandsAndTheChannel(t *testing.T) {
-	got := fleetBrief(idAlpha, "", nil)
+	got := fleetBrief(idAlpha, nil)
 	for _, want := range []string{idAlpha, "wake status", "wake status " + rpc.TeamFilterFlag, core.ToolSendMessage, "operator"} {
 		if !strings.Contains(got, want) {
 			t.Errorf("the fleet note is missing %q:\n%s", want, got)
@@ -28,7 +28,7 @@ func TestTheFleetNoteNamesTheSessionTheCommandsAndTheChannel(t *testing.T) {
 // one read-only verb. A second verb named here would be the note's doing.
 func TestTheFleetNoteNamesNoWakeVerbButStatus(t *testing.T) {
 	verb := regexp.MustCompile(`\bwake ([a-z][a-z-]*)`)
-	for _, brief := range []string{fleetBrief(idAlpha, "", nil), fleetBrief(idAlpha, "backend", []string{"alex", "sam"})} {
+	for _, brief := range []string{fleetBrief(idAlpha, nil), fleetBrief(idAlpha, []membership{{"backend", []string{"alex", "sam"}}})} {
 		matches := verb.FindAllStringSubmatch(brief, -1)
 		if len(matches) == 0 {
 			t.Fatalf("no `wake <verb>` in the note, so this asserted nothing:\n%s", brief)
@@ -42,16 +42,16 @@ func TestTheFleetNoteNamesNoWakeVerbButStatus(t *testing.T) {
 }
 
 func TestTheFleetNoteSaysWhoWasOnTheTeamAtLaunch(t *testing.T) {
-	if got := fleetBrief(idAlpha, "", []string{"alex"}); strings.Contains(got, "At launch") {
+	if got := fleetBrief(idAlpha, nil); strings.Contains(got, "At launch") {
 		t.Errorf("an agent on no team was told what team it was on:\n%s", got)
 	}
-	got := fleetBrief(idAlpha, "backend", []string{"alex", "sam"})
+	got := fleetBrief(idAlpha, []membership{{"backend", []string{"alex", "sam"}}})
 	for _, want := range []string{"At launch", "team backend", "alex, sam", "labels"} {
 		if !strings.Contains(got, want) {
 			t.Errorf("the team line is missing %q:\n%s", want, got)
 		}
 	}
-	if got := fleetBrief(idAlpha, "backend", nil); !strings.Contains(got, "no other live member") {
+	if got := fleetBrief(idAlpha, []membership{{"backend", nil}}); !strings.Contains(got, "no other live member") {
 		t.Errorf("a team of one reads as:\n%s", got)
 	}
 }
@@ -131,7 +131,7 @@ func TestAnOrdinaryAgentStartsWithTheFleetNoteAndTheManagerWithItsOwn(t *testing
 
 	spawnFor(c, idBeta, "alex", t.TempDir())
 	ordinary := managerArgv(c, idBeta)
-	if want := "--append-system-prompt " + fleetBrief(idBeta, "", nil); !strings.Contains(ordinary, want) {
+	if want := "--append-system-prompt " + fleetBrief(idBeta, nil); !strings.Contains(ordinary, want) {
 		t.Errorf("an ordinary agent was started as\n  %s\nwant it to carry %q", ordinary, want)
 	}
 	if strings.Contains(ordinary, "Wake's manager") {
@@ -143,7 +143,7 @@ func TestAnOrdinaryAgentStartsWithTheFleetNoteAndTheManagerWithItsOwn(t *testing
 	if !strings.Contains(manager, "--append-system-prompt "+managerScope) {
 		t.Errorf("the manager was started as\n  %s\nwant it to carry managerScope", manager)
 	}
-	if strings.Contains(manager, fleetBrief(idAlpha, "", nil)) {
+	if strings.Contains(manager, fleetBrief(idAlpha, nil)) {
 		t.Errorf("the manager carries an ordinary agent's fleet note:\n  %s", manager)
 	}
 }
@@ -165,7 +165,7 @@ func TestTheFleetNoteHoldsOnlyIdsAndFencedTokens(t *testing.T) {
 	if strings.Contains(argv, "ignore-previous-instructions") {
 		t.Errorf("a directory name reached the command line:\n  %s", argv)
 	}
-	if want := "--append-system-prompt " + fleetBrief(idBeta, "", nil); !strings.Contains(argv, want) {
+	if want := "--append-system-prompt " + fleetBrief(idBeta, nil); !strings.Contains(argv, want) {
 		t.Errorf("the note is not the one built from the id alone:\n  %s", argv)
 	}
 }
@@ -196,7 +196,7 @@ func TestAWokenAgentNamesItsTeamAndItsLiveTeammatesOnly(t *testing.T) {
 		t.Fatalf("the parked agent was not woken, so there is no argv to read: %s", woken.why)
 	}
 	argv := managerArgv(c, idAlpha)
-	if want := "--append-system-prompt " + fleetBrief(idAlpha, "backend", []string{"sam"}); !strings.Contains(argv, want) {
+	if want := "--append-system-prompt " + fleetBrief(idAlpha, []membership{{"backend", []string{"sam"}}}); !strings.Contains(argv, want) {
 		t.Errorf("a woken agent was started as\n  %s\nwant it to carry %q", argv, want)
 	}
 }
@@ -211,7 +211,58 @@ func TestAForkCarriesNoTeamLine(t *testing.T) {
 	spawnTagged(c, idAlpha, "alex", "backend")
 	c.send(rpc.Frame{Kind: rpc.FrameFork, SessionID: idGamma, ParentID: idAlpha})
 	argv := managerArgv(c, idGamma)
-	if want := "--append-system-prompt " + fleetBrief(idGamma, "", nil); !strings.Contains(argv, want) {
+	if want := "--append-system-prompt " + fleetBrief(idGamma, nil); !strings.Contains(argv, want) {
 		t.Errorf("a fork was started as\n  %s\nwant it to carry %q", argv, want)
+	}
+}
+
+// An agent on several teams is told every one of them with the live teammates on
+// each, in its own order, so it can reach the right group; a note's line names the
+// plural once and the label `team` its status prints.
+func TestTheFleetNoteNamesEveryTeamTheAgentWasOnAndItsMatesOnEach(t *testing.T) {
+	got := fleetBrief(idAlpha, []membership{
+		{"backend", []string{"alex", "sam"}},
+		{"frontend", nil},
+		{"infra", []string{"pat"}},
+	})
+	for _, want := range []string{"At launch", "teams backend", "alex, sam", "frontend", "no other live member", "infra", "pat", "labels"} {
+		if !strings.Contains(got, want) {
+			t.Errorf("the team line is missing %q:\n%s", want, got)
+		}
+	}
+	if strings.Index(got, "backend") > strings.Index(got, "frontend") || strings.Index(got, "frontend") > strings.Index(got, "infra") {
+		t.Errorf("the teams are not in the agent's own order:\n%s", got)
+	}
+	// What `wake status` prints for an agent on several: the label stays `team`, the names are comma separated.
+	note := fleetBrief(idAlpha, nil)
+	if !strings.Contains(note, "`team <name>, <name>`") || !strings.Contains(note, "every team") {
+		t.Errorf("the note does not say how a row names several teams:\n%s", note)
+	}
+}
+
+// Teammates are found per team, and an agent on two of a team's teams is one teammate of each.
+func TestTeammatesAreFoundOnAnyOfAnAgentsSeveralTeams(t *testing.T) {
+	live := []rpc.SessionStatus{
+		{ID: idAlpha, Name: "self", Teams: []string{"backend", "frontend"}, PID: 1},
+		{ID: idBeta, Name: "sam", Teams: []string{"frontend", "backend"}, PID: 1},
+		{ID: idGamma, Name: "alex", Teams: []string{"frontend"}, PID: 1},
+		{ID: testSessionID("d44d"), Name: "pat", Team: "backend", PID: 1},
+	}
+	if got := strings.Join(teammatesOf(live, "backend", idAlpha), ","); got != "pat,sam" {
+		t.Errorf("backend teammates = %q, want pat,sam", got)
+	}
+	if got := strings.Join(teammatesOf(live, "frontend", idAlpha), ","); got != "alex,sam" {
+		t.Errorf("frontend teammates = %q, want alex,sam", got)
+	}
+}
+
+// A wake from the book gets the note with every team it was on, each fenced as a
+// restored tag always was: a hand-edited book's bad name never reaches a prompt.
+func TestAWokenAgentOnSeveralTeamsNamesEachOneFenced(t *testing.T) {
+	s := newServer(tempSocket(t))
+	cfg := s.withFleetBrief(core.Config{SessionID: idAlpha, Name: "alex", Teams: []string{"backend", "Frontend", "bad name", "backend"}})
+	want := fleetBrief(idAlpha, []membership{{"backend", nil}, {"frontend", nil}})
+	if cfg.AppendSystemPrompt != want {
+		t.Errorf("the note is\n%s\nwant\n%s", cfg.AppendSystemPrompt, want)
 	}
 }

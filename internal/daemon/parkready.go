@@ -47,7 +47,7 @@ type readyRecord struct {
 // timestamp is not an input, and is the one field that differs on every build.
 func sameWakeInputs(a, b parkedRecord) bool {
 	a.Parked, b.Parked = time.Time{}, time.Time{}
-	return a == b
+	return a.same(b)
 }
 
 // parkReady is the file's in-memory twin, rewritten whole through a temp file

@@ -13,6 +13,7 @@ package ui
 
 import (
 	"fmt"
+	"slices"
 
 	tea "github.com/charmbracelet/bubbletea"
 )
@@ -108,7 +109,7 @@ func (v viewport) settled(scroll int) viewport {
 type scrollable interface {
 	vp() viewport
 	selectBand(a App, i int) App
-	endpoint(last bool) (agent, task string) // the first or last stop, for Home and End
+	endpoint(last bool) (agent, box, task string) // the first or last stop, for Home and End
 }
 
 func (v viewport) vp() viewport { return v }
@@ -169,7 +170,7 @@ func (a App) jumpBoard(end bool) App {
 	if end {
 		a.board.Scroll = max(v.total-v.view, 0)
 	}
-	a.board.Selected, a.board.SelectedTask = s.endpoint(end)
+	a.board.Selected, a.board.Box, a.board.SelectedTask = s.endpoint(end)
 	return a
 }
 
@@ -183,13 +184,23 @@ func (a App) revealBoardSelection(agents []Agent) App {
 	return a
 }
 
-// boardTitleLine heads the board: the fleet's count, and which of the fleet the
-// window shows once that is not all of it.
+// boardTitleLine heads the board: the fleet's count of agents - one for an agent
+// drawn under several teams - and which of the rows the window shows once that is
+// not all of them. Rows are located by their own place, since an agent's first
+// row is not the one a window may start on, and say "of N rows" when a repeat
+// makes the rows more than the agents.
 func boardTitleLine(agents, visible []Agent, width int) string {
-	title := fmt.Sprintf("%s — %d agents", boardTitle, len(agents))
+	ids := make(map[string]struct{}, len(agents))
+	for _, ag := range agents {
+		ids[ag.ID] = struct{}{}
+	}
+	title := fmt.Sprintf("%s — %d agents", boardTitle, len(ids))
 	if n := len(visible); n > 0 && n < len(agents) {
-		first := indexOf(agents, visible[0].ID) + 1
+		first := slices.IndexFunc(agents, func(ag Agent) bool { return ag.ID == visible[0].ID && ag.Box() == visible[0].Box() }) + 1
 		title += fmt.Sprintf(" · showing %d–%d", first, first+n-1)
+		if len(ids) < len(agents) {
+			title += fmt.Sprintf(" of %d rows", len(agents))
+		}
 	}
 	return mutedLine(title, width)
 }

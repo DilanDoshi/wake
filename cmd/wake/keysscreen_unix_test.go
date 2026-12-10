@@ -170,25 +170,19 @@ func TestACardIsDeniedWithATypedReason(t *testing.T) {
 	s.await(heardPrefix + "answered")
 }
 
-// ⌃Q parks the fleet on the way out, and the next run comes back **empty**.
+// ⌃Q parks the fleet on the way out, and the next run of that fleet comes back as it
+// was left (owner's 2026-12-09 ruling, reversing "comes back empty").
 //
-// This is the whole of what ⌃Q means, and it is the bug this branch exists for.
-// The daemon used to read the park book back into the fleet before it accepted
-// anything, so quitting and starting again handed back the roster somebody had
-// just quit - a parked agent's name in the sidebar with its whole conversation
-// one keypress away. Now the room opens on nothing and /resume is the only way
-// back.
-//
-// Asserted on a real screen because that is where it was seen and where nothing
-// else looks: the rows were in a rendered sidebar and every in-process test in
-// this tree was green over them.
-func TestQuitParksTheFleetAndTheNextRunComesBackEmpty(t *testing.T) {
+// An agent that was idle at the quit is on the roster again and idle: no line says it
+// was resumed, because nothing was sent to it. Asserted on a real screen because that
+// is where the roster is drawn, and every in-process test could be green over a room
+// that opened empty.
+func TestQuitParksTheFleetAndTheNextRunComesBackAsItWasLeft(t *testing.T) {
 	withScriptedAgent(t, "")
 	t.Setenv("WAKE_SOCKET", tempSocket(t))
 	// A projects tree the daemon and its agent share, plus the opt-in that has
-	// the fake agent leave a transcript there, so the spawned session's parked
-	// record is offered back to the `/resume all` below: parkedStatuses drops a
-	// parked record with no transcript on disk.
+	// the fake agent leave a transcript there: a parked record with no transcript
+	// on disk is dropped from the report, and a wake of it has nothing to resume.
 	t.Setenv("WAKE_PROJECTS", t.TempDir())
 	t.Setenv(fakeTranscriptEnv, "1")
 
@@ -206,24 +200,15 @@ func TestQuitParksTheFleetAndTheNextRunComesBackEmpty(t *testing.T) {
 	// A durable fact rather than a notice: the room's composer names the group
 	// chat on every frame, where the notice row shows only the newest thing said.
 	again.await("group chat")
-	again.settle()
-
-	// Nothing about the parked session is on screen - no roster row, and no
-	// offer either. settle() first, because an assertion about absence is worth
-	// nothing until the frame has stopped moving.
-	if strings.Contains(again.text(), name) {
-		t.Fatalf("@%s is on screen after ⌃Q and a restart. That fleet was parked deliberately, and "+
-			"handing it straight back is what this key exists to avoid.\n%s", name, again.dump())
-	}
-	if strings.Contains(again.text(), "parked") {
-		t.Fatalf("the room opened saying something about parked sessions; it comes back empty and "+
-			"/resume is how a session returns.\n%s", again.dump())
-	}
-
-	// And it is still reachable, which is what makes the empty room a fresh
-	// start rather than a loss.
-	again.send("/resume all\r")
 	again.await(name)
+	again.settle() // an assertion about absence is worth nothing until the frame stops moving
+
+	if !slices.Contains(again.rosterNames(), name) {
+		t.Fatalf("@%s is not on the roster after ⌃Q and a reopen: the fleet comes back as it was left.\n%s", name, again.dump())
+	}
+	if strings.Contains(again.text(), "resumed after") {
+		t.Fatalf("the room says an agent was resumed, but %s was idle at the quit and is sent nothing.\n%s", name, again.dump())
+	}
 }
 
 // ⌃Q's line is printed with the terminal cooked again. Printed in raw mode a line

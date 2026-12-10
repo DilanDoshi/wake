@@ -138,7 +138,7 @@ func TestTheCursorStaysOnItsAgentWhenTheFleetReRanks(t *testing.T) {
 		if ag.Name == "notes" {
 			state = rpc.StateBlocked // a second blocked agent now outranks the cursor's row
 		}
-		st.Sessions = append(st.Sessions, rpc.SessionStatus{ID: ag.ID, Name: ag.Name, Team: ag.Team, State: state})
+		st.Sessions = append(st.Sessions, rpc.SessionStatus{ID: ag.ID, Name: ag.Name, Teams: ag.TeamList(), State: state})
 	}
 	a = a.applyFrame(rpc.Frame{Kind: rpc.FrameStatusPush, Status: &st})
 	if got := jumpCursorName(t, a); got != was {

@@ -113,6 +113,9 @@ func (f spyFleet) Spawn(ctx context.Context, dir string, o SpawnOpts) (string, e
 func (f spyFleet) SetTeam(ctx context.Context, id, team string) error {
 	return f.fleet.SetTeam(ctx, id, team)
 }
+func (f spyFleet) LeaveTeam(ctx context.Context, id, team string) error {
+	return f.fleet.LeaveTeam(ctx, id, team)
+}
 func (f spyFleet) SetColor(ctx context.Context, id, color string) error {
 	return f.fleet.SetColor(ctx, id, color)
 }

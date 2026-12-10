@@ -108,12 +108,12 @@ func (a App) searchHomed() App {
 		return a
 	case r.Header == core.BroadcastName:
 		return a
-	case r.Header != "" && slices.ContainsFunc(shown, func(ag Agent) bool { return ag.Team == r.Header }):
+	case r.Header != "" && slices.ContainsFunc(shown, func(ag Agent) bool { return ag.Box() == r.Header }):
 		return a
 	case len(shown) == 0:
 		a.roster = Roster{}
 	default:
-		a.roster = Roster{Selected: shown[0].ID}
+		a.roster = Roster{Selected: shown[0].ID, Box: shown[0].Box()}
 	}
 	return a
 }
@@ -128,7 +128,7 @@ func (a App) cursorFilteredOut() bool {
 	case r.Selected != "":
 		return !slices.ContainsFunc(shown, func(ag Agent) bool { return ag.ID == r.Selected })
 	case r.Header != "" && r.Header != core.BroadcastName:
-		return !slices.ContainsFunc(shown, func(ag Agent) bool { return ag.Team == r.Header })
+		return !slices.ContainsFunc(shown, func(ag Agent) bool { return ag.Box() == r.Header })
 	}
 	return false
 }
@@ -194,17 +194,17 @@ func (a App) openSearched(place func(App, string, string) App) App {
 		notice.Report("%s", advice)
 		return a
 	}
-	task := a.roster.SelectedTask
+	task, box := a.roster.SelectedTask, a.roster.Box
 	next, opened := a.openedBy(place, ag)
 	if !opened {
 		return a
 	}
 	next.sideSearch.Focus = false
 	if task != "" { // a dispatch row opens its agent showing that dispatch, as a click on it does
-		next.roster = Roster{Selected: ag.ID, SelectedTask: task}
+		next.roster = Roster{Selected: ag.ID, Box: next.boxOf(ag.ID, box), SelectedTask: task}
 		return next.viewingPicked(ag.ID)
 	}
-	return next.selectOpened(ag.ID)
+	return next.selectOpened(ag.ID, box)
 }
 
 // searchBar is the three rows drawn over the roster: the filter in a box that is lit

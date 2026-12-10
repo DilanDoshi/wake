@@ -507,7 +507,7 @@ func (a App) live() []core.Addressee {
 			agent.State == rpc.StateEnded || agent.State == rpc.StateParked {
 			continue
 		}
-		out = append(out, core.Addressee{ID: agent.ID, Name: agent.Name, Team: agent.Team})
+		out = append(out, core.Addressee{ID: agent.ID, Name: agent.Name, Teams: agent.TeamList()})
 	}
 	return out
 }

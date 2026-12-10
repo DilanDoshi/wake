@@ -76,12 +76,14 @@ type Agent struct {
 	// identityStyle maps it to a hue at draw time.
 	Color string
 
-	// Team is this agent's team tag - the operator's own grouping of the fleet,
-	// chosen by /team and reported by the daemon. It heads the roster and board
-	// section this agent is drawn under and is addressed as `@team`. A string
-	// rather than a set so the field stays comparable for Observe; one team per
-	// agent, empty for the un-tagged block above the sections.
-	Team string
+	// teams is every team this agent is on - the operator's own grouping of the
+	// fleet, chosen by /team and reported by the daemon - space-joined in the
+	// agent's own order (rpc.JoinTeams, since a team name holds no space) and read
+	// through TeamList and OnTeam. Each one heads a roster and board section the
+	// agent is drawn under, and `@team` reaches it. A string rather than a slice so
+	// the field stays comparable for Observe (the advertised/prs precedent, which
+	// is why it is not Teams); empty for the un-tagged block above the sections.
+	teams string
 
 	// Cwd is where this session is running now, which is not where it was
 	// started once an agent has used EnterWorktree. Every surface here wants
@@ -117,6 +119,15 @@ type Agent struct {
 	doneAt  time.Time
 	turnDur time.Duration
 	failed  bool // the API failed the agent's own last turn, so it is not done; a park, an end or a gap forgets it. See turnoutcome.go.
+	// box is the team box a drawn copy of this agent stands in, as a 1-based
+	// position in teams (0 is the block of agents on no team), read through Box. Set
+	// by Fleet.sections on the copies it draws and never by the fold, so an agent on
+	// two teams is two rows with one id and two boxes. A position and not the name
+	// because the room keeps two Agents in every line it holds, and a string here
+	// would take most of what a retained event is budgeted
+	// (TestRoomBeforeMetadataAllocationStaysBoundedAtTheCap). It sits beside the
+	// bool above to take its padding: placed after a string it grows the struct.
+	box uint16
 
 	// watchedStart is whether the current turn's start was observed - false when
 	// the agent's first report was already working, a turn begun before this client
@@ -341,7 +352,7 @@ func (f Fleet) WithStatus(st *rpc.Status) Fleet {
 			a.ID = s.ID
 			f.order = append(f.order, s.ID)
 		}
-		a.Name, a.Label, a.Color, a.Team, a.Cwd, a.ParentID = f.shown(s.Name), s.Label, s.Color, s.Team, runningIn(s), s.ParentID
+		a.Name, a.Label, a.Color, a.teams, a.Cwd, a.ParentID = f.shown(s.Name), s.Label, s.Color, rpc.JoinTeams(s.TeamList()), runningIn(s), s.ParentID
 		a.Conversation = s.Conversation
 		a.Effort, a.Budget, a.ConfirmedModel = s.Effort, s.Budget, s.ConfirmedModel
 		// Only when the report names one, so a report assembled before the daemon
@@ -426,7 +437,7 @@ func (f Fleet) WithStatus(st *rpc.Status) Fleet {
 	f.parked = nil
 	for _, s := range st.Parked {
 		f.parked = append(f.parked, Agent{
-			ID: s.ID, Name: f.shown(s.Name), Label: s.Label, Color: s.Color, Team: s.Team, Cwd: runningIn(s),
+			ID: s.ID, Name: f.shown(s.Name), Label: s.Label, Color: s.Color, teams: rpc.JoinTeams(s.TeamList()), Cwd: runningIn(s),
 			Effort: s.Effort, State: s.State,
 		})
 	}

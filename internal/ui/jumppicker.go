@@ -206,7 +206,7 @@ func (a App) openJumped(place func(App, string, string) App) App {
 	if !opened {
 		return a
 	}
-	return next.closeJump().selectOpened(ag.ID)
+	return next.closeJump().selectOpened(ag.ID, "")
 }
 
 // openedBy puts an agent on screen where place says, and whether it is on screen after.
@@ -289,7 +289,7 @@ func (a App) jumpRow(ag Agent, cursored bool, width int) string {
 	}
 	head := ansi.Truncate(rowGlyph(ag, a.fleet.done(ag.ID))+" "+oneLine(ag.Name), jumpNameCol, ellipsis)
 	name := identityRowStyle(ag, cursored).Render(head + strings.Repeat(" ", max(jumpNameCol-ansi.StringWidth(head), 0)))
-	team := ansi.Truncate(oneLine(ag.Team), jumpTeamCol, ellipsis)
+	team := ansi.Truncate(oneLine(strings.Join(ag.TeamList(), ", ")), jumpTeamCol, ellipsis)
 	team = HintStyle.Render(team + strings.Repeat(" ", max(jumpTeamCol-ansi.StringWidth(team), 0)))
 	room := max(width-ansi.StringWidth(lead)-jumpNameCol-jumpTeamCol-2, 0)
 	return ansi.Truncate(lead+name+" "+team+" "+jumpDoing(ag, room), width, ellipsis)

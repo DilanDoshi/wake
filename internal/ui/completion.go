@@ -240,8 +240,8 @@ func (a App) completing() completion {
 	if head, partial, ok := resumeArgStem(draft); ok {
 		return a.resumeArgMenu(draft, head, partial)
 	}
-	if head, partial, who, bridge, ok := teamArgStem(draft); ok {
-		return a.teamArgMenu(draft, head, partial, who, bridge)
+	if head, partial, who, bridge, leave, ok := teamArgStem(draft); ok {
+		return a.teamArgMenu(draft, head, partial, who, bridge, leave)
 	}
 	if head, who, ok := mentionStem(draft); ok {
 		return a.mentionMenu(draft, head, who)
@@ -403,8 +403,8 @@ func (a App) addressees(typed string, leading bool) (names []string, tags map[st
 func (a App) liveTeamOffers() map[string]bool {
 	liveTeam := make(map[string]bool)
 	for _, addr := range a.live() {
-		if addr.Team != "" {
-			liveTeam[agentPrefix+addr.Team] = true
+		for _, team := range addr.Teams {
+			liveTeam[agentPrefix+team] = true
 		}
 	}
 	return liveTeam
@@ -421,7 +421,7 @@ func (a App) liveTeamOffers() map[string]bool {
 // agent, and the room's `@who /team` bridge only in the room. Every team is
 // offered, dormant ones included, because joining a parked-only team is valid -
 // this is a tag assignment, not the fan-out route addressees gates.
-func (a App) teamArgMenu(draft, head, partial, who string, bridge bool) completion {
+func (a App) teamArgMenu(draft, head, partial, who string, bridge, leave bool) completion {
 	switch {
 	case bridge:
 		if a.focus != "" || !a.liveAgentNamed(who) {
@@ -437,13 +437,32 @@ func (a App) teamArgMenu(draft, head, partial, who string, bridge bool) completi
 		}
 	}
 	lower := strings.ToLower(partial)
-	names := make([]string, 0, len(a.fleet.teamOrder))
-	for _, team := range a.fleet.teamOrder {
+	pool := a.fleet.teamOrder
+	if leave { // only a team the target is on can be left
+		pool = a.teamsOf(who)
+	}
+	names := make([]string, 0, len(pool))
+	for _, team := range pool {
 		if strings.HasPrefix(team, lower) {
 			names = append(names, team)
 		}
 	}
 	return completion{pane: a.focus, draft: draft, head: head, names: names}
+}
+
+// teamsOf is the teams of the live agent a `/team` is aimed at: the one named,
+// or, with no name, the conversation in front of the operator.
+func (a App) teamsOf(who string) []string {
+	if who == "" {
+		agent, _ := a.fleet.Agent(a.focus)
+		return agent.TeamList()
+	}
+	for _, addr := range a.live() {
+		if addr.Name == who {
+			return addr.Teams
+		}
+	}
+	return nil
 }
 
 // liveAgentNamed reports whether name is a live routable agent - core.Resolve's

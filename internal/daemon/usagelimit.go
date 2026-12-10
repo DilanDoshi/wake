@@ -52,6 +52,10 @@ type usageStop struct {
 
 	unreachable bool
 	netOnly     bool
+
+	// reopened is a working agent a ⌃Q left mid-turn and a reopen has brought back:
+	// its "continue" is owed as soon as it is ready (reopen.go), on no proof at all.
+	reopened bool
 }
 
 // heldStop is one stopped agent as the resume goroutine sees it: its stop, and
@@ -103,7 +107,7 @@ func (a *agent) noteLimit(ev core.Event, now time.Time) bool {
 		return false
 	case ev.ModelOutput() || ev.Kind == core.KindSessionReset:
 		a.mu.Lock()
-		a.limit, a.unproven, a.login = usageStop{}, false, loginTry{}
+		a.limit, a.unproven, a.login, a.reopenFor = usageStop{}, false, loginTry{}, nil
 		a.mu.Unlock()
 		return false
 	case ev.Kind != core.KindAPIError:
@@ -199,6 +203,7 @@ func (s *server) watchLimits() {
 	defer timer.Stop()
 	s.resumeOnLogin()            // a login between a stop's read and the watch
 	s.resumeUnreachable(changed) // an answer between a stop and this goroutine
+	s.resumeReopened()
 	for {
 		due, held := s.nextDue()
 		if !held && s.limitsIdle() {
@@ -223,6 +228,7 @@ func (s *server) watchLimits() {
 			s.resumeDue(limitClock())
 		}
 		s.resumeUnreachable(changed)
+		s.resumeReopened()
 	}
 }
 
@@ -301,7 +307,7 @@ func (s *server) resumeOnLogin() {
 	stops := s.limited()
 	limits := false
 	for _, stop := range stops {
-		limits = limits || !stop.unreachable
+		limits = limits || !stop.unreachable && !stop.reopened
 	}
 	if !limits {
 		return // a login lifts a usage limit alone: the file need not be read
@@ -312,7 +318,7 @@ func (s *server) resumeOnLogin() {
 	}
 	for a, stop := range stops {
 		switch {
-		case stop.unreachable: // a login says nothing about the connection
+		case stop.unreachable || stop.reopened: // a login says nothing about a connection or a quit
 		case stop.account == (core.Account{}):
 			a.mu.Lock()
 			a.limit.account = now
@@ -393,7 +399,7 @@ func (a *agent) blockResume(at time.Time) {
 func (a *agent) dropLimit() {
 	a.mu.Lock()
 	defer a.mu.Unlock()
-	a.limit, a.unproven, a.login = usageStop{}, false, loginTry{}
+	a.limit, a.unproven, a.login, a.reopenFor = usageStop{}, false, loginTry{}, nil
 }
 
 // queueResume marks the stop that hit at at queued or not, reporting whether
@@ -425,6 +431,9 @@ func (a *agent) sendResume(r resumeAsk) {
 	case ready:
 		if a.limit.unreachable {
 			flags |= rpc.MessageReconnected
+		}
+		if a.limit.reopened {
+			flags |= rpc.MessageReopened
 		}
 		a.limit, a.unproven, a.login, a.owed = usageStop{}, a.limit.unreachable, r.login, true
 	case mine:

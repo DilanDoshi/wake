@@ -32,21 +32,8 @@ func openRoom(socket string, out io.Writer) error {
 	held := &connection{}
 	defer held.close()
 
-	conn, stream, err := connect(socket, out)
+	conn, stream, fleet, err := openFleet(socket, out, held)
 	if err != nil {
-		return err
-	}
-	held.replace(conn)
-
-	if err := requestFleet(conn); err != nil {
-		held.close()
-		drain(stream)
-		return err
-	}
-	fleet, read, err := awaitFleet(stream)
-	if err != nil {
-		held.close()
-		drain(stream)
 		return err
 	}
 	// The room's default addressee, filled before anything can be typed at it.
@@ -54,7 +41,38 @@ func openRoom(socket string, out io.Writer) error {
 	// model that is about to be built over this same connection.
 	ensureManager(conn, fleet)
 
-	return converseRoom(socket, fleet, conn, resume(stream, read), held, out)
+	return converseRoom(socket, fleet, conn, stream, held, out)
+}
+
+// openFleet dials the fleet, asks it to reopen as a ⌃Q left it, and takes its
+// report, over one connection: the daemon takes a connection's frames in order,
+// so the report is of the fleet after the reopen. The frames read past on the way
+// are put back in front of the stream it returns. On an error the connection is
+// closed and drained.
+func openFleet(socket string, out io.Writer, held *connection) (net.Conn, ui.Stream, *rpc.Status, error) {
+	conn, stream, err := connect(socket, out)
+	if err != nil {
+		return nil, ui.Stream{}, nil, err
+	}
+	held.replace(conn)
+
+	if err := sendReopen(conn); err != nil {
+		held.close()
+		drain(stream)
+		return nil, ui.Stream{}, nil, err
+	}
+	if err := requestFleet(conn); err != nil {
+		held.close()
+		drain(stream)
+		return nil, ui.Stream{}, nil, err
+	}
+	fleet, read, err := awaitFleet(stream)
+	if err != nil {
+		held.close()
+		drain(stream)
+		return nil, ui.Stream{}, nil, err
+	}
+	return conn, resume(stream, read), fleet, nil
 }
 
 // requestFleet asks the daemon what it is holding.

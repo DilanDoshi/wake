@@ -101,7 +101,7 @@ func TestTheCursorFallsToTheFirstRowWhenItsAgentEnds(t *testing.T) {
 		if ag.Name == gone {
 			state = rpc.StateEnded
 		}
-		st.Sessions = append(st.Sessions, rpc.SessionStatus{ID: ag.ID, Name: ag.Name, Team: ag.Team, State: state})
+		st.Sessions = append(st.Sessions, rpc.SessionStatus{ID: ag.ID, Name: ag.Name, Teams: ag.TeamList(), State: state})
 	}
 	a = a.applyFrame(rpc.Frame{Kind: rpc.FrameStatusPush, Status: &st})
 	if got := jumpCursorName(t, a); got != first || slices.Contains(jumpNames(a), gone) {

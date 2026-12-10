@@ -57,8 +57,7 @@ func boardWheel(a App, b tea.MouseButton) App {
 
 // cursorName is the agent the board's highlight (and so ⌃C and ↵) is on.
 func cursorName(a App) string {
-	ag, _ := a.fleet.Agent(a.drawnBoardCursor(a.boardAgents()))
-	return ag.Name
+	return a.drawnBoardCursor(a.boardAgents()).Name
 }
 
 func TestTilesAreThreeAcrossAtMostHoweverManyAgents(t *testing.T) {
@@ -263,7 +262,7 @@ func TestATileIsNeverCountedShorterThanItIsDrawn(t *testing.T) {
 	a := fleetBoard(t, 2, 100, 30, true)
 	ag := a.boardAgents()[0]
 	for height := 1; height <= 4; height++ {
-		got := strings.Count(a.tile(ag, 30, max(height, minDrawnTileRows), false), "\n") + 1
+		got := strings.Count(a.tile(ag, 30, max(height, minDrawnTileRows), markNone), "\n") + 1
 		if want := max(height, minDrawnTileRows); got != want {
 			t.Errorf("a tile counted %d lines drew %d", want, got)
 		}
@@ -400,7 +399,7 @@ func TestLandingAfterAScroll(t *testing.T) {
 // The list view's lines: a header band, an agent row and its subagent rows, and
 // the bands the selection can rest on line up with walkable's stops one for one.
 func TestRowLayoutBandsMatchTheWalkableStops(t *testing.T) {
-	agents := []Agent{{ID: "a"}, {ID: "b", Team: "T"}, {ID: "c", Team: "T"}}
+	agents := []Agent{{ID: "a"}, Agent{ID: "b", teams: "T"}.boxed("T"), Agent{ID: "c", teams: "T"}.boxed("T")}
 	subs := func(id string) []Task {
 		if id == "b" {
 			return []Task{
@@ -411,7 +410,7 @@ func TestRowLayoutBandsMatchTheWalkableStops(t *testing.T) {
 		}
 		return nil
 	}
-	l := newRowLayout(agents, subs, 4, 0, Roster{Selected: "b", SelectedTask: "d2"})
+	l := newRowLayout(agents, subs, 4, 0, Roster{Selected: "b", Box: "T", SelectedTask: "d2"})
 	if len(l.bands) != len(l.stops) {
 		t.Fatalf("%d bands for %d stops", len(l.bands), len(l.stops))
 	}
@@ -425,7 +424,7 @@ func TestRowLayoutBandsMatchTheWalkableStops(t *testing.T) {
 	if l.total != 8 {
 		t.Errorf("total = %d, want 8", l.total)
 	}
-	if l.stops[l.cur] != (Roster{Selected: "b", SelectedTask: "d2"}) {
+	if l.stops[l.cur] != (Roster{Selected: "b", Box: "T", SelectedTask: "d2"}) {
 		t.Errorf("cursor on %+v, want b's d2", l.stops[l.cur])
 	}
 }

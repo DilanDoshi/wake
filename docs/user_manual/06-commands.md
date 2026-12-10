@@ -14,7 +14,7 @@ wake fork <who> [name]  branch a conversation: a new agent with the same history
 wake import [<id>]      adopt a claude session this machine already has
 wake manager            start the manager from a shell (the room seats one by default)
 wake setup-terminal     configure your terminal: Shift+Enter → a newline, Cmd+←/→ → line start/end
-wake status             what is running, and each agent's team (`--team <name>`: one team's members)
+wake status             what is running, and each agent's teams (`--team <name>`: one team's members)
 wake stop               stop every session and the daemon, forget what was parked, and remove the fleet
 wake upgrade            install the newest release over this one
 wake --version          which build you have
@@ -115,8 +115,8 @@ two you can simply ask for again.
 **`wake status`** answers three different questions honestly: a daemon with a fleet, no daemon and
 nothing alive, or — the interesting one — no daemon but processes it left behind, which it reports
 as orphans rather than pretending they are gone. A row carries `team <name>` after the id when the
-agent is on a team, and `wake status --team <name>` lists only that team's members (`/team` puts an
-agent on one). An agent that has `wake` on its `PATH` can run it too, which is how it sees its own
+agent is on a team (`team backend, frontend` when it is on several), and `wake status --team <name>`
+lists everyone on that team, an agent on several teams among them (`/team` puts an agent on one). An agent that has `wake` on its `PATH` can run it too, which is how it sees its own
 team; each ordinary agent starts with a short note saying so. The report also names what Claude
 sessions know the manager as, `manager-<fleet>`.
 
@@ -137,7 +137,9 @@ command that ships without a line here fails the build; `/wake-help` draws the s
 /name [@who] <new-name>             rename a session
 /task [@who] <what it is on>        set the label beside its name
 /color [@who] <colour>|none         an identity hue — seven named colours, or none to clear
-/team [@who] <name>|none            group a session under a named team, or none to clear
+/team [@who] <name>                  add a session to a team (it keeps the others)
+/team [@who] leave <name>            take it off one team
+/team [@who] none                    take it off every team
 /park [@who|@team]                  park one session, as ⌃C does, or every live one of a team
 /quit [@who|@team]                  end one session and what it started and drop its row (transcript stays for /resume), or a team's after a confirm
 /adopt                              adopt a claude session this machine already has, from the room
@@ -341,6 +343,10 @@ something you can mean.
 used to. Wake completes both as you type them (above) and shows you what it resolved to.
 
 `@team` addresses everyone `/team <name>` has grouped under that name — a section heading in the
-roster and the board, not a routing word you have to spell out per agent. A name typed with spaces —
+roster and the board, not a routing word you have to spell out per agent. An agent can be on any number of
+teams: `/team backend` adds it to backend and keeps the teams it was already on, `/team leave backend` takes
+it off that one, `/team none` off every one (`leave` and `none` are not team names). It is drawn in every
+team's box, one row each, and counted once in `all · N`; `@backend` reaches every live agent on backend, an
+agent on several teams once, and a park keeps its whole list, so a `/resume` puts it back on every one. A name typed with spaces —
 `/team front end`, `/name foo bar` — is saved with hyphens (`front-end`, `foo-bar`), so it stays one
 `@`-token.

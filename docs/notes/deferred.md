@@ -6672,3 +6672,63 @@ transcripts passed (its daemon discovery test was not run). Left out:
   `removedUserMessageUuids`, `firstRemovedUuids` and `lastKeptUuids` beside `rewound`, `targetMessageUuid`,
   `prefillText` and `precedingAssistantUuid`. *Closes with:* a 2.1.332 control of an interrupt and a rewind, if any of
   them is ever wanted.
+
+## FROM `feat/agents-on-several-teams`, 2026-12-08 — what several teams left out
+
+An agent on several teams shipped (`decisions.md`, 2026-12-08). Left out on purpose:
+
+- **Team order across a reopen.** A fresh daemon discovers teams from the sorted report, so a reopened fleet's
+  sections follow first appearance, not the order the teams were made in; nothing persists creation order.
+- **A book-parked agent's own sidebar row.** `rpc.Status.Parked` stays disjoint from `Sessions`: the agent is
+  reached through `/resume`, and its teams now exist in the report (headers, menus) before it is woken.
+- **A transcript no record names** (opened from `/resume`'s picker) has no team to restore.
+- **The `Team` field on the wire** stays beside `Teams` for other builds; remove it once no supported daemon or
+  tool reads it.
+- **A team literally named `leave`** in a park book or `parkready.json` written before this branch is dropped when
+  its agent wakes (`leave` is reserved now, `rpc.NormalizeTeams` refuses it). The agent wakes on its other teams.
+- **A cap on teams per agent.** The owner's rule is no limit; the manager's `set_team` can add without bound, and the
+  fleet note names every team and teammate in `--append-system-prompt`, so a very long list could outgrow an
+  argument limit. Nothing a person types gets near it. Cap in the daemon's `setTeam` if it ever matters.
+
+## FROM `feat/fleet-reopens-as-left`, 2026-12-09 — what the reopen left out
+
+A verb that opens the room reopens the fleet as `⌃Q` left it (`decisions.md`, 2026-12-09). Left out on purpose:
+
+- **Panes and layout are not restored** (the owner's scope: the room and the sidebar). A reopened fleet opens as
+  the room alone, with every agent in the roster; the columns and splits the operator had drawn are not kept.
+  *Closes with:* a layout file beside `parked.json`, if it is ever asked for - `docs/superpowers/specs/2026-08-08-wake-design.md` §8.
+- **A reopen's `continue` has no expiry**, and nothing re-delivers a message `⌃Q` dropped (the `⌃Q` window printed its
+  words). A fleet reopened a week later still tells each mid-turn agent to `continue`.
+- **`wake manager` does not reopen**: it opens no room. A parked manager is woken by the next verb that opens the room,
+  or by `/manager`; `ensureManager` wakes a hand-parked one the reopen left parked, outside the cap. `wake attach <who>`
+  reopens only for a name the fleet holds parked, and reads the book before it dials, so run straight after a `⌃Q` it
+  can still see the daemon that is writing it: wait for the prompt. It reopens for a hand-parked or crash-parked name
+  as well, and then refuses with the `/resume` message (`decisions.md`, 2026-12-09).
+- **No stagger.** Every marked agent is woken in one pass, in the order the cap's slots should go (manager, working,
+  idle, oldest park first); there is no wave limit, and the measured pass (about 115 ms an agent, `decisions.md`)
+  spaces the starts itself. *Closes with:* a measured load problem on a large fleet with real MCP servers.
+- **What a mark cannot say.** `markLeft` reads the state the roster draws, so an agent idle but running a background
+  subagent, shell, workflow or `/loop` is marked idle and its work is not picked up; an agent a usage limit or an
+  unreachable API had stopped is idle too, so its owed `continue` is dropped at the quit; and a `⌃C` park still in
+  flight when `⌃Q` lands is marked as the turn it was ending, so it is continued. *Closes with:* a mark that reads
+  the daemon's own beliefs (`agent.limit`, `parking`, what is running), if a reopen of any of them is asked for.
+- **Which agents take the slots under a cap is nearly arbitrary within a rank**: one quit books every record within
+  milliseconds, so "oldest park first" is decided by the park goroutines' timing. The manager and the working agents
+  do come before the idle.
+- **The cap check is not atomic with the launch** (a wake is exempt from it, `admitLive`), so a spawn from another
+  window during a reopen can overshoot by one; a reopen that fills `--max-agents` makes the same verb's `wake new`
+  refuse, as any full fleet does.
+- **A `continue` is held for the room's history ask, not a conversation's.** A window that asks for both
+  (`wake attach` of a working agent) writes the two asks from concurrent commands, so on the wire the room's can go
+  first, release the `continue` and let the resume line reach the pane before the conversation's own history is read;
+  the pane then drops that history (`historyArrived`). The claude round trip makes it hundreds of milliseconds wide.
+  `wake fork` of a working parent has the same shape: its `continue` follows the fork's spawn by the window's start-up
+  time, over the transcript the fork reads. *Closes with:* writing the asks in one ordered command.
+- **A reopen blocks the daemon's dispatch for its length** (a resume check, an exec and two status reports per agent);
+  the opening verb shows a blank terminal until it ends, and `awaitFleet` has no deadline. Measured: 3.5 s at 30
+  agents, 5.6 s at 50 (`decisions.md`, 2026-12-09). *Closes with:* running the pass off the dispatch goroutine and
+  letting the room fill as agents arrive, which gives up "the first report lists the fleet".
+- **A fleet parked by a daemon from before this build has no marks**, so it reopens empty as before, and `/resume all`
+  brings it back. A downgrade drops the marks (the book's `left` key is unknown to the older build and ignored).
+- **A daemon older than the verb** answers the `reopen` frame with `unknown frame kind` as a notice in the room, beside
+  the stale-daemon line that names the cause (`cmd/wake/staledaemon.go`). Nothing filters it.

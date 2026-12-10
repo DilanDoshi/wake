@@ -40,22 +40,34 @@ import (
 // teamArg (in sendteam.go), which the two grouping tools name their value with.
 const colorArg = "color"
 
-// setTeam groups one agent under a team, creating the team if no agent wears the
-// tag yet. The manager still addresses the agent by id; the team is a name.
+// leaveArg is set_team's optional switch: with it the team is taken off the
+// agent instead of added to it.
+const leaveArg = "leave"
+
+// setTeam puts one agent on a team, creating the team if no agent wears the tag
+// yet, or - with leave - takes the agent off one. An agent can be on several teams
+// (owner's 2026-12-08 ask), so an add keeps the others. The manager still
+// addresses the agent by id; the team is a name.
 func setTeam() Tool {
 	schema := agentIDSchema()
-	schema["properties"].(map[string]any)[teamArg] = map[string]any{
+	props := schema["properties"].(map[string]any)
+	props[teamArg] = map[string]any{
 		"type": "string",
-		"description": "The team to group the agent under. A name no agent wears yet makes the team; an existing one adds to it. " +
-			"Use \"none\" to remove the agent from its team. Letters, digits, dash and underscore.",
+		"description": "The team to put the agent on, or, with leave, to take it off. A name no agent wears yet makes the team; an existing one adds to it, and the agent's other teams are kept. " +
+			"Use \"none\" to take the agent off every team it is on. Letters, digits, dash and underscore.",
+	}
+	props[leaveArg] = map[string]any{
+		"type":        "boolean",
+		"description": "true takes the agent off the named team and keeps its others; absent or false adds the team.",
 	}
 	schema["required"] = []string{agentIDArg, teamArg}
 
 	return Tool{
 		Name: "set_team",
-		Description: "Group one agent under a team, addressed by the id from list_agents. A team is a grouping of the fleet: " +
-			"it heads a roster section and @team reaches its members (send_to_team). A name no agent wears yet makes the team; " +
-			"\"none\" removes the agent from its team. The operator sees the change in the roster.",
+		Description: "Put one agent on a team, or take it off one, addressed by the id from list_agents. A team is a grouping of the fleet: " +
+			"it heads a roster section and @team reaches its members (send_to_team). An agent can be on several teams: a call adds a team and keeps the others, " +
+			"a name no agent wears yet makes the team, leave: true takes the agent off that one team, and \"none\" takes it off every team. " +
+			"The operator sees the change in the roster.",
 		Schema: schema,
 		Call: func(ctx context.Context, f Fleet, args map[string]any) (string, error) {
 			id, err := agentID(args)
@@ -64,21 +76,46 @@ func setTeam() Tool {
 			}
 			team, ok := args[teamArg].(string)
 			if !ok || strings.TrimSpace(team) == "" {
-				return "", fmt.Errorf("%s is required: name the team to group this agent under, or %q to remove it from one", teamArg, rpc.TeamNone)
+				return "", fmt.Errorf("%s is required: name the team to put this agent on, or %q to take it off every one", teamArg, rpc.TeamNone)
+			}
+			leave, err := leaveFlag(args)
+			if err != nil {
+				return "", err
 			}
 			who, err := requireLive(ctx, f, id)
 			if err != nil {
 				return "", err
 			}
+			folded := oneLine(strings.ToLower(strings.TrimSpace(team)), agentLineMax)
+			if leave {
+				if err := f.LeaveTeam(ctx, id, team); err != nil {
+					return "", err
+				}
+				return "Took " + who + " off team " + folded + ".", nil
+			}
 			if err := f.SetTeam(ctx, id, team); err != nil {
 				return "", err
 			}
-			if folded := strings.ToLower(strings.TrimSpace(team)); folded == rpc.TeamNone {
-				return "Removed " + who + " from its team.", nil
+			if folded == rpc.TeamNone {
+				return "Took " + who + " off every team.", nil
 			}
-			return "Grouped " + who + " under team " + oneLine(strings.ToLower(strings.TrimSpace(team)), agentLineMax) + ".", nil
+			return "Put " + who + " on team " + folded + ".", nil
 		},
 	}
+}
+
+// leaveFlag reads set_team's optional leave. Absent is false; anything but a
+// boolean is refused, so a model's "false" is never read as true or as absent.
+func leaveFlag(args map[string]any) (bool, error) {
+	raw, present := args[leaveArg]
+	if !present || raw == nil {
+		return false, nil
+	}
+	leave, ok := raw.(bool)
+	if !ok {
+		return false, fmt.Errorf("%s must be true or false, not %v; leave it out to add the team", leaveArg, raw)
+	}
+	return leave, nil
 }
 
 // setColor sets one agent's identity hue: the colour its name-tag, status bar and

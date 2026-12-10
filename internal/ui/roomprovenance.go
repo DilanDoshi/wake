@@ -28,11 +28,28 @@ func roomSendOf(id string) (send [6]byte, direct, ok bool) {
 	return send, flags&rpc.MessageDirect != 0, true
 }
 
-// reconnected is whether a uuid is the daemon's resume of an agent an
-// unreachable API stopped, rather than one a usage limit stopped.
-func reconnected(id string) bool {
+// resumeCause is why the daemon resumed an agent, read off its uuid's marks: a
+// usage limit (or a uuid that says nothing), an unreachable API, or a quit that
+// left it mid-turn.
+type resumeCause uint8
+
+const (
+	resumedByLimit resumeCause = iota
+	resumedByReconnect
+	resumedByReopen
+)
+
+func resumeCauseOf(id string) resumeCause {
 	_, flags, ok := rpc.MessageOf(id)
-	return ok && flags&rpc.MessageResumed != 0 && flags&rpc.MessageReconnected != 0
+	switch {
+	case !ok || flags&rpc.MessageResumed == 0:
+		return resumedByLimit
+	case flags&rpc.MessageReconnected != 0:
+		return resumedByReconnect
+	case flags&rpc.MessageReopened != 0:
+		return resumedByReopen
+	}
+	return resumedByLimit
 }
 
 // roomSendSolo is whether a uuid is a room send that reached exactly one session.

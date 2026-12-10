@@ -222,8 +222,8 @@ func dirLabel(offer, dir string, avail int) string {
 func (a App) routedNames() map[string]bool {
 	routed := map[string]bool{core.BroadcastName: true}
 	for _, addr := range a.live() {
-		if addr.Team != "" {
-			routed[addr.Team] = true
+		for _, team := range addr.Teams {
+			routed[team] = true
 		}
 	}
 	return routed

@@ -1,6 +1,7 @@
 package rpc
 
 import (
+	"slices"
 	"strings"
 	"testing"
 )
@@ -95,5 +96,52 @@ func TestNormalizeTeamCannotBeNamedNone(t *testing.T) {
 	}
 	if got != "" {
 		t.Errorf("NormalizeTeam(%q) = %q, want it to clear rather than name a team", TeamNone, got)
+	}
+}
+
+// "leave" is the word `/team leave <name>` is read by, so it is a team name
+// nobody may claim, as "none" is: a team called leave could not be typed.
+func TestNormalizeTeamRefusesTheLeaveWord(t *testing.T) {
+	for _, word := range []string{TeamLeave, "Leave", " LEAVE "} {
+		_, err := NormalizeTeam(word)
+		if err == nil {
+			t.Fatalf("NormalizeTeam(%q) was accepted; leave is a reserved word, not a team", word)
+		}
+		if !strings.Contains(err.Error(), TeamLeave) {
+			t.Errorf("the refusal does not say which word is reserved: %q", err)
+		}
+	}
+	if got, err := NormalizeTeam("leaves"); err != nil || got != "leaves" {
+		t.Errorf("NormalizeTeam(%q) = %q, %v; only the exact word is reserved", "leaves", got, err)
+	}
+}
+
+// A list is fenced name by name: the shape, the fold, the first spelling of a
+// repeat kept where it first stood, and what is not a team dropped rather than
+// refused, as a restored tag always was.
+func TestNormalizeTeamsFencesEachNameKeepsJoinOrderAndDropsTheRest(t *testing.T) {
+	got := NormalizeTeams([]string{"Frontend", "backend", "", "none", "bad name", "FRONTEND", "leave", "infra"})
+	want := []string{"frontend", "backend", "infra"}
+	if !slices.Equal(got, want) {
+		t.Errorf("NormalizeTeams = %v, want %v", got, want)
+	}
+	if got := NormalizeTeams(nil); len(got) != 0 {
+		t.Errorf("NormalizeTeams(nil) = %v, want nothing", got)
+	}
+}
+
+// The list is joined for a reader that needs one value, and a name cannot hold
+// the separator, so splitting it again returns the same names.
+func TestTeamsJoinAndSplitRoundTrip(t *testing.T) {
+	teams := []string{"backend", "front-end", "web_app"}
+	joined := JoinTeams(teams)
+	if strings.ContainsAny(joined, "\n\t") || joined != "backend front-end web_app" {
+		t.Errorf("JoinTeams = %q", joined)
+	}
+	if got := SplitTeams(joined); !slices.Equal(got, teams) {
+		t.Errorf("SplitTeams(JoinTeams(x)) = %v, want %v", got, teams)
+	}
+	if got := SplitTeams(""); len(got) != 0 {
+		t.Errorf("SplitTeams(\"\") = %v, want nothing", got)
 	}
 }

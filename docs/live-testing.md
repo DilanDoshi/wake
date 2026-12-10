@@ -375,17 +375,24 @@ back.**
       `/resume <name>` brings it back, and **`/resume` actually brings it back** with the
       conversation intact. This is the whole park→wake path end to end and no test in the tree runs
       it against a real `claude`.
-- [ ] `⌃Q` parks everything and closes Wake, and the line it prints counts what it parked. Then
-      **bare `wake`**: it should come back **completely empty** — no roster rows, no conversation,
-      and nothing said about what is parked. **Changed 2026-08-13**, and it is the whole point: a
-      daemon used to read the park book back into the fleet, so quitting and starting again handed
-      you the roster and every transcript one keypress after you quit them. Spawning nothing is also
-      part of it — you should not get a fresh agent beside the parked ones.
-- [ ] Then `/resume all` from that empty room brings the fleet back, and `/resume <name>` brings one.
-      **With the roster empty, a bare `/resume` listing the names is the only way to discover them**
-      — check that it does, and that the list is readable at your width with twenty names on it (it
-      is one flattened line and `lipgloss` truncates). If it is not usable, say so: that is the one
-      surface the emptiness costs you, and the offer line was removed deliberately.
+- [ ] `⌃Q` parks everything and closes Wake, and the line it prints counts what it parked and names the way
+      back, `wake --fleet <name>`. Then **that command**: the room comes back **populated as you left it**
+      (**changed 2026-12-09**; it used to open empty, and a bare `wake` is still a new fleet). Every agent is on
+      its roster row, under its name, colour and teams. One that was idle is idle, and nothing was sent to
+      it. One that was mid-turn, or blocked on a question, is working again: the room says `↻ <name> resumed
+      after the fleet was reopened` once, and the turn goes on from where it was interrupted. One you had parked
+      by hand with `⌃C` is still a `▪` parked row in its team's box. Check that the room is not empty for even
+      a moment on the way in, and that no agent was woken that you had parked.
+- [ ] **`wake attach <name>` after a `⌃Q`** opens that agent's conversation: the whole fleet is reopened first, as
+      above, and the agent is live when the conversation opens. A name nothing holds says so and starts no daemon.
+- [ ] **A fleet that crashed reopens empty** (a force-quit of the daemon's process, a power cut). `wake
+      --fleet <name>` draws the manager alone and no `↻` line; `/resume all` brings the fleet back and
+      `/resume <name>` one. **With the roster empty, a bare `/resume` listing the names is the only way to
+      discover them** — check that it does, and that the list is readable at your width with twenty names on it
+      (it is one flattened line and `lipgloss` truncates).
+- [ ] **A fleet quit with more agents than `--max-agents` allows** comes back with that many running, the
+      manager first and the working ones before the idle, and says for each of the rest that the reopen left it
+      parked; `/resume <name>` wakes one when a slot is free.
 - [ ] **A resumed session may come back under a different name**, and only if something took its name
       while it was away. A parked name is no longer reserved — a daemon holding every parked name is
       a daemon holding the fleet — so `/new` can take `@alex` while alex is parked, and alex then

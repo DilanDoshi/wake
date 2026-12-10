@@ -39,7 +39,7 @@ func barFleet(t testing.TB, w, h int) App {
 	a := blueFleet(t, w, h)
 	st := rpc.Status{Running: true, Teams: []string{"payments", "web", "infra", "qa", "docs"}}
 	for _, ag := range a.fleet.OnRoster() {
-		st.Sessions = append(st.Sessions, rpc.SessionStatus{ID: ag.ID, Name: ag.Name, Team: ag.Team, State: ag.State, Tool: ag.Tool, ToolArg: ag.ToolArg})
+		st.Sessions = append(st.Sessions, rpc.SessionStatus{ID: ag.ID, Name: ag.Name, Teams: ag.TeamList(), State: ag.State, Tool: ag.Tool, ToolArg: ag.ToolArg})
 	}
 	return a.applyFrame(rpc.Frame{Kind: rpc.FrameStatusPush, Status: &st}).resizePanes()
 }
@@ -824,7 +824,7 @@ func TestEnterLeavesTheSidebarsCursorOnTheOpenedAgent(t *testing.T) {
 			t.Fatalf("%v landed on %q, which the filter hides", up, id)
 		}
 		got, _ := pressKey(a, kmsg(tea.KeyEnter))
-		if got.roster != (Roster{Selected: id}) {
+		if got.roster != (Roster{Selected: id, Box: a.roster.Box}) {
 			t.Errorf("↵ left the cursor on %+v, want %q", got.roster, id)
 		}
 	}

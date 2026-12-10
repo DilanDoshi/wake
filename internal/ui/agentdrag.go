@@ -47,10 +47,11 @@ type dropZone struct {
 // agentDrag is a sidebar agent row held down. The zero value is no drag.
 type agentDrag struct {
 	id, name string
-	x0, y0   int  // the press
-	shifted  bool // pressed with Shift: a click opens below the focused pane
-	live     bool // past the slop: drawn at the pointer, and a release drops
-	x, y     int  // the pointer, while live
+	box      string // the box of the row pressed: an agent on several teams has a row in each
+	x0, y0   int    // the press
+	shifted  bool   // pressed with Shift: a click opens below the focused pane
+	live     bool   // past the slop: drawn at the pointer, and a release drops
+	x, y     int    // the pointer, while live
 	zone     dropZone
 	outline  []edit // the zone's outline, built when the zone changes
 }
@@ -62,7 +63,7 @@ func (a App) dragSource(y int) (agentDrag, bool) {
 	if !ok || spot.header != "" || spot.dispatch != "" || spot.agent.ID == "" {
 		return agentDrag{}, false
 	}
-	return agentDrag{id: spot.agent.ID, name: spot.agent.Name}, true
+	return agentDrag{id: spot.agent.ID, name: spot.agent.Name, box: spot.agent.Box()}, true
 }
 
 // pressedBy is a left press: the agent row under it arms a drag, and Shift held
@@ -123,14 +124,14 @@ func (a App) dropped(x, y int) App {
 	if !a.grid.Has(d.id) {
 		return a // refused: nothing opened, so the cursor stays where it was
 	}
-	return a.selectOpened(d.id)
+	return a.selectOpened(d.id, d.box)
 }
 
 // selectOpened puts the sidebar's cursor on an agent just put on screen and shows
 // what its pane draws: a click's drop and the jump picker's ↵ both end here. Both
 // fields together, always: an opened agent must not keep the previous agent's dispatch.
-func (a App) selectOpened(id string) App {
-	a.roster.Selected, a.roster.SelectedTask = id, ""
+func (a App) selectOpened(id, box string) App {
+	a.roster.Selected, a.roster.Box, a.roster.SelectedTask = id, a.boxOf(id, box), ""
 	return a.viewingPicked(id)
 }
 

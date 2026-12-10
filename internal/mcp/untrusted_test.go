@@ -111,6 +111,11 @@ var agentAuthored = map[string]bool{
 	// structure a row is made of.
 	"Team": false,
 
+	// Teams is Team's list: the same operator's and manager's words, fenced one by one by
+	// rpc.NormalizeTeam, so no entry can carry the structure a row is made of
+	// (TestNoFieldCanForgeALineOnAnySurface forges the last entry).
+	"Teams": false,
+
 	// Cwd is the agent's, and it is the sharpest case in this table: an agent
 	// calls EnterWorktree and picks the directory itself. Dir stays false
 	// beside it because that one is the directory the *operator* spawned the
@@ -249,7 +254,9 @@ func TestNoFieldCanForgeALineOnAnySurface(t *testing.T) {
 	typ := reflect.TypeOf(rpc.SessionStatus{})
 	for i := range typ.NumField() {
 		field := typ.Field(i)
-		if field.Type.Kind() != reflect.String {
+		// Teams is the one list that reaches a row's text, so it is forged too: its
+		// last entry takes the newline.
+		if field.Type.Kind() != reflect.String && field.Name != "Teams" {
 			continue
 		}
 		t.Run(field.Name, func(t *testing.T) {
@@ -274,8 +281,14 @@ func TestNoFieldCanForgeALineOnAnySurface(t *testing.T) {
 				t.Skip("an unruled state is withheld, not rendered - see stateguard_test.go")
 			}
 			forged := clean
-			reflect.ValueOf(&forged).Elem().Field(i).SetString(
-				reflect.ValueOf(clean).Field(i).String() + forgery)
+			if field.Name == "Teams" {
+				clean.Teams = []string{"backend", "frontend"}
+				forged = clean
+				forged.Teams = []string{"backend", "frontend" + forgery}
+			} else {
+				reflect.ValueOf(&forged).Elem().Field(i).SetString(
+					reflect.ValueOf(clean).Field(i).String() + forgery)
+			}
 
 			for what, render := range map[string]func(rpc.SessionStatus) string{
 				"list_agents": func(s rpc.SessionStatus) string { return strings.Join(agentLines([]rpc.SessionStatus{s}), "\n") },

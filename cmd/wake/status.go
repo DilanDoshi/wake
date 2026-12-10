@@ -83,7 +83,7 @@ func formatStatus(st rpc.Status, team string) string {
 
 	rows := onTeam(st.Sessions, team)
 	if len(rows) == 0 {
-		b.WriteString(noSessions(team, st.Teams))
+		b.WriteString(noSessions(team, teamsWorn(st)))
 		return b.String()
 	}
 	// Built from the whole report, not the rows: a fork's parent can be on
@@ -150,8 +150,8 @@ func sessionLine(s rpc.SessionStatus, names map[string]string) string {
 	var b strings.Builder
 	fmt.Fprintf(&b, "  %-*s %-*s %-*s", titleColumn, sessionTitle(s), stateColumn, s.State, idColumn, shortID(s.ID))
 
-	if s.Team != "" {
-		fmt.Fprintf(&b, "  team %s", s.Team)
+	if teams := s.TeamList(); len(teams) > 0 {
+		fmt.Fprintf(&b, "  team %s", strings.Join(teams, ", "))
 	}
 	if s.QuietMS > 0 {
 		fmt.Fprintf(&b, "  quiet %s", quiet(s.QuietMS))

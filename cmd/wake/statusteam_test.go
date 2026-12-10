@@ -110,6 +110,18 @@ func TestAFilterWithNoMembersSaysSoAndNamesTheTeamsThatExist(t *testing.T) {
 	}
 }
 
+// A team only a parked agent in the park book wears is in the report's team list but
+// has no row to print: it is not named as one of the teams there are, which would
+// contradict "No sessions on team old" in the line before it.
+func TestAFilterNamesOnlyTheTeamsASessionWears(t *testing.T) {
+	st := teamFleet()
+	st.Teams = []string{"backend", "docs", "old"} // old: worn by the book alone
+	got := formatStatus(st, "old")
+	if !strings.Contains(got, "No sessions on team old.") || !strings.Contains(got, "Teams: backend, docs.") {
+		t.Errorf("a book-only team reads as %q, want the teams the sessions wear", got)
+	}
+}
+
 // The filter narrows rows. It does not change what a missing daemon says.
 func TestAFilterDoesNotHideThatNoDaemonIsRunning(t *testing.T) {
 	if got := formatStatus(rpc.Status{}, "backend"); got != "No daemon is running.\n" {
@@ -216,6 +228,46 @@ func TestWakeStatusTeamReachesTheFilter(t *testing.T) {
 // A team read off a hand-edited roster is not trusted into the terminal.
 func TestAHandEditedTeamCannotDriveTheTerminal(t *testing.T) {
 	got := sessionLine(rpc.SessionStatus{ID: idAlpha, Name: "sydney", State: rpc.StateIdle, Team: "back\x1b[2Jend\u009b2J"}, nil)
+	for _, r := range strings.TrimSuffix(got, "\n") {
+		if r < 0x20 || r == 0x7f || (r >= 0x80 && r <= 0x9f) {
+			t.Errorf("the status row kept %#x: %q", r, got)
+		}
+	}
+}
+
+// An agent on several teams names every one of them, in its own order, in one
+// field: the fleet note teaches an agent to read exactly this row.
+func TestAStatusRowNamesEveryTeamTheAgentIsOn(t *testing.T) {
+	got := sessionLine(rpc.SessionStatus{ID: "abcdef1234", Name: "alex", State: rpc.StateIdle, Teams: []string{"frontend", "backend"}}, nil)
+	want := fmt.Sprintf("  %-*s %-*s %-*s  team frontend, backend\n", titleColumn, "alex", stateColumn, rpc.StateIdle, idColumn, "abcdef12")
+	if got != want {
+		t.Errorf("a row on two teams = %q, want %q", got, want)
+	}
+}
+
+// `wake status --team backend` lists everyone on backend, an agent that is also
+// on another team among them, and that agent is under the other team too.
+func TestTheFilterListsAnAgentUnderEachTeamItIsOn(t *testing.T) {
+	st := teamFleet()
+	st.Teams = []string{"backend", "docs"}
+	st.Sessions[0].SetTeams([]string{"backend", "docs"})
+	for _, team := range []string{"backend", "docs"} {
+		if got := formatStatus(st, team); !strings.Contains(got, "\n  sydney ") {
+			t.Errorf("team %s's listing has no row for sydney, who is on both:\n%s", team, got)
+		}
+	}
+	if got := formatStatus(st, "backend"); strings.Contains(got, "\n  alex ") && !strings.Contains(got, "forked from alex") {
+		t.Errorf("backend lists alex, who is only on docs:\n%s", got)
+	}
+	// An agent listed once under the unfiltered listing, not once per team.
+	if n := strings.Count(formatStatus(st, ""), "\n  sydney "); n != 1 {
+		t.Errorf("the whole listing has %d rows for sydney, want 1", n)
+	}
+}
+
+// Each team in a hand-edited list is contained, like the one a row held before.
+func TestAHandEditedTeamListCannotDriveTheTerminal(t *testing.T) {
+	got := sessionLine(rpc.SessionStatus{ID: idAlpha, Name: "sydney", State: rpc.StateIdle, Teams: []string{"ok", "back\x1b[2Jend\u009b2J"}}, nil)
 	for _, r := range strings.TrimSuffix(got, "\n") {
 		if r < 0x20 || r == 0x7f || (r >= 0x80 && r <= 0x9f) {
 			t.Errorf("the status row kept %#x: %q", r, got)

@@ -51,7 +51,7 @@ screen-scrapes** — all state comes from structured JSON on stdout.
 
 - **Verbs** (`cmd/wake/main.go`): bare `wake` starts a new named fleet and opens the room with the
   manager alone, spawning no agent (owner's 2026-10-16 ruling); `wake --fleet <name>` returns to one
-  (`default` = the unnamed fleet at `~/.wake`); `new`, `fork`, `import`, `attach`, `status` (`--team <name>` lists one team), `stop`
+  as `⌃Q` left it (`default` = the unnamed fleet at `~/.wake`); `new`, `fork`, `import`, `attach`, `status` (`--team <name>` lists one team), `stop`
   (ends every agent and forgets the park book; a named fleet's directory goes with it, below), `fleets` (each fleet's state: `running`,
   `parked`, `crashed` or `stopped`, read off the dial and the files, never a lock), `manager`, `setup-terminal`, `upgrade`, `--version`/`help`. A new fleet
   checks `claude` is on this `PATH` first (its daemon inherits it); a spawn from any daemon without
@@ -87,7 +87,9 @@ screen-scrapes** — all state comes from structured JSON on stdout.
   history a trim dropped stays gone. Everything else passes to the agent byte
   for byte. `@who /cmd` in the room aims a target-command at that agent (`/fork` among them), and `@who !cmd` a bang; `@team /park`
   and `@team /quit` fold into `/park @team` and `/quit @team`, and every other target-command refuses a team
-  (`teamTargetCommands`). A spaced `/team` or `/name` argument is hyphenated.
+  (`teamTargetCommands`). A spaced `/team` or `/name` argument is hyphenated. **An agent is on any number of teams** (owner's
+  2026-12-08 ask): `/team <name>` adds one and keeps the rest, `/team leave <name>` takes it off one (`FrameTeamLeave`),
+  `/team none` off all; `leave` and `none` are no team names (`rpc.NormalizeTeam`).
 - **`/mcp`** draws Claude Code's own MCP menu for one agent, live from the running session
   (`mcp_status`/`mcp_reconnect`/`mcp_toggle`, replies sent only to the asking window). Authenticate
   hands the real terminal to `claude mcp login <server>`, then reconnects every live agent stuck on
@@ -295,9 +297,26 @@ One line each; the full argument is in the named file or `docs/notes/decisions.m
   `internal/daemon/shutdownstop.go`, `decisions.md` (2026-11-22).
 - `⌃Q` waits for the daemon to confirm the park (a `FrameStatus` written behind `FrameParkAll`)
   before closing — `internal/ui/park.go`, and names what it drops — `parkdropped.go`.
-- **A daemon restores nothing.** ⌃Q then `wake` is a fresh room; parked sessions are addressable only
-  via `/resume` (`rpc.Status.Parked`, disjoint from `Sessions`) — a crashed fleet too: the reaper parks
-  it and never wakes it. `admit` still refuses a spawn under a parked id. `⌃C` refuses a blocked agent (closing stdin reads as an operator deny).
+- **A daemon starts empty; a verb that opens the room reopens the fleet as `⌃Q` left it** (owner's 2026-12-09 ruling,
+  reversing "a daemon restores nothing"). Bare `wake`, `--fleet`, `new`, `fork` and `import` write `rpc.FrameReopen` on
+  the verb's own connection, after the cap and before their first question (`cmd/wake/reopen.go`), and so does
+  `attach <who>` when the name is a session the fleet holds parked (it dials, reopens, and looks the name up over
+  that connection; any other name starts nothing, so a typo wakes no fleet); `status`, `stop` and `manager`
+  write none, so the daemon's start still wakes nothing. A `⌃Q`, SIGTERM or SIGINT marks each
+  record it books `Left` (`idle`, `working`, or `parked` for one parked by hand) **before** it interrupts anything; the
+  reopen wakes each marked record under its name, colour and teams - manager, then working, then idle, oldest park first,
+  under the cap, what does not fit staying parked with a notice, one reopen at a time, and a session that never took a
+  turn has no transcript for claude to resume, so it is neither woken nor drawn (a manager nobody spoke to is
+  started afresh). An idle agent comes back idle and is sent nothing; a
+  working one (a blocked ask included) is sent one `continue`, stamped `rpc.MessageReopened`, drawn `↻ … resumed after
+  the fleet was reopened` and held until the opening window's room history is queued; one parked by hand comes back as a
+  `▪` row. A mark is spent as it is read. **A crash marks nothing**: a crashed fleet reopens empty and `/resume` brings it
+  back (the reaper's hand-over is unchanged). The room and sidebar come back, panes and layout do not (`deferred.md`).
+  `internal/daemon/reopen.go`, `decisions.md` (2026-12-09). Parked sessions are otherwise addressable via `/resume`
+  (`rpc.Status.Parked`, disjoint from `Sessions`). `admit` still refuses a spawn under a parked id. **A park keeps every team an agent is on** (`parkedRecord.Teams`, with
+  the first also written as the old `Team`, which a book from before still loads through; the one reader is `teamList`): a
+  wake, `/resume`, a crash's hand-over and `parkready.json` all put it back on each, and a fresh daemon's report counts a book's
+  teams, so a team's menus and header exist before anyone is woken. A book-parked agent with no quit's mark (a crash's, an older build's) is still no sidebar row. `⌃C` refuses a blocked agent (closing stdin reads as an operator deny).
 - **Two live processes on one session id branch silently.** Every check happens before the second
   process exists: `resumeSafe` asks the OS; `launch` takes the row before starting anything.
 - **Forks and imports are snapshots** (`--resume <parent> --fork-session --session-id <new>`).
@@ -309,10 +328,10 @@ One line each; the full argument is in the named file or `docs/notes/decisions.m
 - **Anything waiting on a spawn waits on the id it minted**, never the parent's.
 - **Every ordinary agent starts with a fleet note** (`--append-system-prompt`, `internal/daemon/fleetbrief.go`,
   applied in `launch`, so spawn, fork, import, wake and resume all carry one): its session id, `wake status`
-  and `wake status --team <name>` as the live view of its team, and `SendMessage` by name to reach a
+  and `wake status --team <name>` as the live view of each team it is on, and `SendMessage` by name to reach a
   teammate. **An id and fenced tokens only** (a name, a team — the manager can choose either, so the
   line calls them labels) — never free text such as a label, cwd or title; an id that is not a UUID gets no
-  note. A team is set after spawn, so the team line (own team and teammates that have a process) is a
+  note. A team is set after spawn, so the team line (own teams and teammates that have a process) is a
   launch-time snapshot only a wake has, and nothing re-sends it. Read-only: it names no other `wake` verb and starts no turn; the manager keeps its own scope.
 - **A `/clear` moves an agent onto a new claude conversation** (`a.claudeID`, via
   `agent.conversation()`). Park records it, a wake resumes it and files the woken agent under it
@@ -325,7 +344,7 @@ One line each; the full argument is in the named file or `docs/notes/decisions.m
 - `/quit` ends one agent (`FrameStop`: interrupted, stopped, swept, above) and drops its row **per window**
   once the ending is confirmed; refuses the manager (use `/manager-stop`) and parked agents. `internal/ui/quit.go`.
 - **A team's verbs** (owner's 2026-11-09 yes, `internal/ui/teamverbs.go`): `/park @team` parks its live
-  members but a blocked one and confirms once for the team; `/resume <team>` wakes its parked ones, the
+  members (an agent on several teams is a member of each, and acted on once) but a blocked one and confirms once for the team; `/resume <team>` wakes its parked ones, the
   book's included; `/quit @team` opens a Picker whose cursor starts on `never mind` (↓ ↵ quits), drawn as
   a question card (owner's 2026-12-01 ask: the card's frame, a question naming the team and who it stops, the
   cursored option's description in one fixed slot under them, who stays parked, the card's key line; a short pane drops the slot and
@@ -454,7 +473,12 @@ One line each; the full argument is in the named file or `docs/notes/decisions.m
   through the 80ms settle, drawn at the pointer meanwhile (each pane at its wrap width, cut or padded —
   `fitCells`) and committed on release; row drags don't settle. The wheel scrolls the pane under the pointer.
 - **The sidebar's sections are boxes** (owner's 2026-11-19 pick; the board keeps its dividers): a team's header is
-  the top edge, `│ … │` walls stand around its members and a `╰──╯` row closes under the last; the agents with no team are a box
+  the top edge, `│ … │` walls stand around its members and a `╰──╯` row closes under the last; **an agent on several teams is drawn in every one of its teams' boxes**, the same
+  row and state in each (`Fleet.sections`, one `Agent.boxed` copy per team), counted once in `all · N`, and the
+  cursor is a session id plus the box it is in (`Roster.Box`), so `⇧↑↓` stops on each copy and a click or drag on either opens or moves
+  the one agent; with it selected every copy is lit and the cursor's own brighter (two levels of the accent,
+  `copyStyle`; the board marks its rows and tiles the same way, `rowMark`); the box is re-homed where drawn when a report
+  moves the agent (`Roster.homed`), a dispatch row is selected under one copy only, and the board's title counts agents; the agents with no team are a box
   of their own headed `no team`, a header that picks nothing (it is no channel, so no click target and no `⇧↑↓` stop, and a
   space no team name can hold). It is never lit; the first row of the list is `all`, a plain rule, `all · N` (N is every
   non-ended roster row, the manager and parked agents included, the filter aside; the strip's state segments add up to it,
@@ -642,7 +666,7 @@ One line each; the full argument is in the named file or `docs/notes/decisions.m
   `⌃A` overrides per target; `/groupchat-filter off` flips the default per window (`roomfilter.go`). **The
   daemon's resume line (`core.NoticeAutoResumed`) has no addressee and is no broadcast**: it is its own agent's
   thread's, so a narrowed room or a channel draws only its members' (`focusAdmits`).
-- **A roster team header is a channel** (owner, 2026-10-24): `↵` on it or a click makes that team's thread the
+- **A roster team header is a channel** (owner, 2026-10-24; an agent on several teams is in each of its teams'): `↵` on it or a click makes that team's thread the
   room's base, titled with the team, until `all` (the sidebar's first row, the default) or another
   team is picked, and the pick stands while `all` is scrolled off; per window, never persisted (`roomchannel.go`). It is the same predicate, keyed on the
   members the roster draws under the header (parked ones too) plus the manager's seat; a lone `@name`/`@team`
@@ -654,7 +678,7 @@ One line each; the full argument is in the named file or `docs/notes/decisions.m
 - **The room folds an agent's repeated resumes** (owner's 2026-11-18 ask): a `↻ … resumed after …` line for an
   agent whose run is open - nothing else in its thread since, bar a turn-end marker the API failed - is not drawn;
   the run's first line is redrawn in place as `×N` (`Room.counts`, by line id: `roomLine` takes no field, its copies
-  are budgeted). A turn that ends successfully ends the run; a restore folds bare repeats, having no failure evidence; a
+  are budgeted). A run is one cause's (the usage limit, the connection, a reopen: `resumeCause`), so a reopen's line never folds into another's. A turn that ends successfully ends the run; a restore folds bare repeats, having no failure evidence; a
   conversation still draws every resume. `internal/ui/roomresumefold.go`, `decisions.md` (2026-11-18).
 - **Peer cross-session messages** show in the room as `↪ sender → recipient`
   (`--replay-user-messages`; `core.KindCrossSession`). The envelope is recognised only on *string*
@@ -741,7 +765,7 @@ One line each; the full argument is in the named file or `docs/notes/decisions.m
 **Manager**
 - **May send, interrupt, spawn (optionally named, under the fleet's cap - `daemon.liveCap` until `--max-agents` set it - into a directory the fleet
   already occupies; at an effort and model when the operator asks, a prompt rule), and group
-  (`set_team`, `set_color`)** — nothing else on the fleet. Rename, label, park, wake, fork, import,
+  (`set_team`, which adds, or with `leave: true` removes one team, or `none` clears all, and `set_color`)** — nothing else on the fleet. Rename, label, park, wake, fork, import,
   stop, allow/deny, mode and the four MCP frames are refused, each argued in
   `cmd/wake/mcpguard_test.go`. All tool output goes through `mcp.oneLine`.
 - **It relays the operator's `@"session" …` with `SendMessage`, its one built-in, unfenced** (owner's
@@ -803,7 +827,7 @@ yet says so in bold.**
 
 | What | Where |
 |---|---|
-| Entrypoint, verbs | `cmd/wake/main.go` · `fleets.go` (`--fleet`, `wake fleets`) · `fleetend.go` (what a stop's removal came to) · bare `wake`: `openroom.go` · `--max-agents`: `maxagents.go` · attach/detach: `attach.go` · `match.go` · `fork.go` · `import.go` · `status.go` · `statusteam.go` · `stop.go` · `manager.go` · `mcp.go` · `ensuremanager.go` · `setupterminal.go` · `termsetupprompt.go` · `internal/termsetup/` |
+| Entrypoint, verbs | `cmd/wake/main.go` · `fleets.go` (`--fleet`, `wake fleets`) · `fleetend.go` (what a stop's removal came to) · bare `wake`: `openroom.go` · `--max-agents`: `maxagents.go` · the reopen frame: `reopen.go` (pty tests `reopenscreen_unix_test.go`) · attach/detach: `attach.go` · `match.go` · `fork.go` · `import.go` · `status.go` · `statusteam.go` · `stop.go` · `manager.go` · `mcp.go` · `ensuremanager.go` · `setupterminal.go` · `termsetupprompt.go` · `internal/termsetup/` |
 | Emergency exit, terminal hand-over | `cmd/wake/killswitch.go` (and `alignedPipe`, the pipe Bubble Tea reads, and `focusLast`; `pipequeue_unix.go`/`_other.go`) · `handover.go` · `shiftescape.go` (Shift-clicks asked for, and given back on every way out) |
 | Window focus (blur hides the caret and accent) | `internal/ui/windowfocus.go` · `Composer.windowBlurred` (`composer.go`) · `composersFocused` (`panes.go`) · `ResumePicker.windowBlurred` · tests `internal/ui/windowfocus_test.go`, `cmd/wake/focusreport_unix_test.go`, `focuslastprop_unix_test.go` (50,000 random reads), `focuspaste_unix_test.go`, pty `cmd/wake/focusscreen_unix_test.go` |
 | Claude JSON airlock | `internal/core/protocol.go` · `wire.go` · `vocabulary.go` · `encode.go` · `localreply.go` (`/model`, `/list-agents`, `/rename` replies, bash mode's `!cmd` records, a skill call's record read back as typed; Wake's `Peer` is `peers.go`) · `control.go` (interrupt, mode, rewind, stop, MCP requests and their receipts) · `ask.go` (what a permission request asks: kind, questions, plan) · `account.go` (the signed-in account, a usage limit's reset, the session window) |
@@ -811,16 +835,16 @@ yet says so in bold.**
 | Live-cap scheduler | **NOT BUILT** — `internal/core/pool.go` is planned |
 | Routing | `internal/core/router.go` |
 | Transport | `internal/rpc/wire.go` · reading and writing frames `conn.go` · Wake's message uuids `messageid.go` (room sends, resumes) · `lifecycle.go` · `peers.go` · `subagent.go` (a subagent's own file) · `usage.go` (the account's session window) · fences: `worktree.go`, `paths.go`, `color.go`, `team.go`, `name.go` |
-| Daemon | `internal/daemon/daemon.go` · `server.go` · `agent.go` · `world.go`/`world_unix.go`/`worldsweep.go`/`heldopen.go` (what an agent started, noted and swept; a held-open stop ended) · `agentend.go` · `agentask.go` · `apply.go` · `spawn.go` · `fanout.go` · `launcher.go` · `mayspawn.go` · `worktree.go` · `park.go`/`parkbook.go` · `parkready.go` (a crash's hand-over to the park book) · `shutdownstop.go` (every stop interrupts, then stops, then ends by force after the grace: `quitAgent`, `endAfterGrace`) · `resume.go` · `discover.go` (`discoverscan.go` the line scanner, `discovercache.go` the per-file memory, `discoverstream.go` the listing and its fills, `discoverread.go` the stat and read fan-out the walk, the lookup and the stream share) · `history.go` · `rewindtargets.go` · `manager.go` · `mcpselftest.go` · `probe.go`/`effort.go` · `fleetbrief.go` · `prs.go` · `loop.go` · `askreplay.go` · `taskreplay.go` · `subagenttrack.go` · `names.go`, `rename.go`, `renamesync.go`, `color.go`, `team.go` · `peers.go` · `sendto.go` (a send by address, named from Claude's session registry) · `fleetrename.go` (`/wake-name`: the move, the old names' links) · `fleetend.go` (a fleet's end: when it is done, removing it, the listing's states) · `usagelimit.go` (resuming limited agents; the watch in `configwatch_darwin.go`/`_linux.go`/`_other.go`) · `loginretry.go` (retrying a login's resume the old login answered) · `unreachable.go` (resuming agents an unreachable API stopped; the watch in `netwatch_darwin.go`/`_linux.go`/`_other.go`) · `usage.go` (the account's session-usage reading) |
+| Daemon | `internal/daemon/daemon.go` · `server.go` · `agent.go` · `world.go`/`world_unix.go`/`worldsweep.go`/`heldopen.go` (what an agent started, noted and swept; a held-open stop ended) · `agentend.go` · `agentask.go` · `apply.go` · `spawn.go` · `fanout.go` · `launcher.go` · `mayspawn.go` · `worktree.go` · `park.go`/`parkbook.go` · `parkready.go` (a crash's hand-over to the park book) · `reopen.go` (a quit's marks brought back, a working agent's `continue` held for the window's history) · `shutdownstop.go` (every stop interrupts, then stops, then ends by force after the grace: `quitAgent`, `endAfterGrace`) · `resume.go` · `discover.go` (`discoverscan.go` the line scanner, `discovercache.go` the per-file memory, `discoverstream.go` the listing and its fills, `discoverread.go` the stat and read fan-out the walk, the lookup and the stream share) · `history.go` · `rewindtargets.go` · `manager.go` · `mcpselftest.go` · `probe.go`/`effort.go` · `fleetbrief.go` · `prs.go` · `loop.go` · `askreplay.go` · `taskreplay.go` · `subagenttrack.go` · `names.go`, `rename.go`, `renamesync.go`, `color.go`, `team.go` · `peers.go` · `sendto.go` (a send by address, named from Claude's session registry) · `fleetrename.go` (`/wake-name`: the move, the old names' links) · `fleetend.go` (a fleet's end: when it is done, removing it, the listing's states) · `usagelimit.go` (resuming limited agents; the watch in `configwatch_darwin.go`/`_linux.go`/`_other.go`) · `loginretry.go` (retrying a login's resume the old login answered) · `unreachable.go` (resuming agents an unreachable API stopped; the watch in `netwatch_darwin.go`/`_linux.go`/`_other.go`) · `usage.go` (the account's session-usage reading) |
 | MCP server for the manager | `internal/mcp/` — `tools.go`, `spawnopts.go`, `sendteam.go`, `grouping.go`, `selftest.go` · verdicts in `cmd/wake/mcpguard_test.go` |
 | Bubble Tea root | `internal/ui/app.go` (start at `apply`) · `appupdate.go` (the message loop: `Update`, `update`, `stream`) · `observe.go` · `report.go` · `keys.go` · `appview.go` · `panedraw.go` |
-| Fleet model | `internal/ui/fleet.go` · `fleetquery.go` · `fleettasks.go` · `fleetsubs.go` · `fleetagents.go` · `sections.go` |
+| Fleet model | `internal/ui/fleet.go` · `fleetquery.go` · `fleettasks.go` · `fleetsubs.go` · `fleetagents.go` · `sections.go` (a section per team; an agent on several once per box) |
 | Input drain, geometry | `internal/ui/inbox.go` · `geometry.go` · `layout.go` · `grid.go` · `panes.go` · `window.go` (the window's margins around the frame) |
 | Mouse, selection, clipboard | `internal/ui/mouse.go` · `agentdrag.go` (a sidebar agent's click, drag, drop zones and Shift-click) · `agentdragdraw.go` (the tag and the outline) · `selection.go` · `copytext.go` · `composersel.go` · `screensel.go` · `multiclick.go` · `edgescroll.go` · `composercursor.go` · `composerdelete.go` · `composerscroll.go` (the wheel over a tall draft) · `composerwordmove.go` (⌥←/⌥B with no word to move to) · `clipboard.go` · `cmd/wake/output.go` · pty tests `cmd/wake/draftwheelscreen_unix_test.go`, `sidebardragscreen_unix_test.go`, `shiftescapescreen_unix_test.go` |
 | Terminal title | `internal/ui/title.go` · the stack push and pop around the program in `cmd/wake/attach.go`'s `converseModel`, the emergency exit's in `killswitch.go`'s `restoreTerminal` · pty test `cmd/wake/titlescreen_unix_test.go` |
 | `/mcp` menu | `internal/core/mcpcontrol.go` · `mcpask.go` · `encode.go`'s `EncodeMCP*` · `internal/rpc/mcp.go` · `internal/daemon/mcpask.go` · `internal/ui/mcpmenu.go` · `mcpmenuview.go` · `mcpauth.go` · `cmd/wake/handover.go` · `testdata/stream/mcp-control.jsonl`, `initialize.jsonl`, `mcp-connectors.jsonl` |
 | Sending | `internal/ui/send.go` · `queue.go` (what claude has queued) · `recall.go` (take back, send now) · `mention.go` · `imagedrop.go` · findings `docs/superpowers/notes/2026-10-02-mid-turn-delivery-findings.md` |
-| Slash commands | `internal/ui/slash.go` · `slashhelp.go` (each command's help line) · `help.go`/`helpcontent.go`/`helpdraw.go` (`/wake-help`) · `statuscmd.go` · `friendsmenu.go` (`/friends`) · `fleetname.go` (`/wake-name`) · `new.go`/`newflags.go` · `resume.go`/`resumepicker.go`/`resumefill.go` (the picker's rows read behind it) · `jumppicker.go` (`⌃F` and `/jump`; pty test `cmd/wake/jumpscreen_unix_test.go`) · `queryedit.go` (the jump box's and `/resume`'s filter line: caret, edit keys, paste at the caret) · `fork.go` (`/fork`) · `agentfind.go` (finding an agent by its name) · `quit.go` · `teamverbs.go` (a team's park, quit and resume; pty test `cmd/wake/teamverbsscreen_unix_test.go`) · `quitconfirm.go` (the team-quit confirm, drawn as a card) · `service.go` · `adopt.go` · `color.go` · `team.go` · `board.go` · `authapp.go` · `reauth.go` · `apirecover.go` · `picker.go` |
+| Slash commands | `internal/ui/slash.go` · `slashhelp.go` (each command's help line) · `help.go`/`helpcontent.go`/`helpdraw.go` (`/wake-help`) · `statuscmd.go` · `friendsmenu.go` (`/friends`) · `fleetname.go` (`/wake-name`) · `new.go`/`newflags.go` · `resume.go`/`resumepicker.go`/`resumefill.go` (the picker's rows read behind it) · `jumppicker.go` (`⌃F` and `/jump`; pty test `cmd/wake/jumpscreen_unix_test.go`) · `queryedit.go` (the jump box's and `/resume`'s filter line: caret, edit keys, paste at the caret) · `fork.go` (`/fork`) · `agentfind.go` (finding an agent by its name) · `quit.go` · `teamverbs.go` (a team's park, quit and resume; pty test `cmd/wake/teamverbsscreen_unix_test.go`) · `quitconfirm.go` (the team-quit confirm, drawn as a card) · `service.go` · `adopt.go` · `color.go` · `team.go` (`/team`, `leave`; pty test `cmd/wake/severalteamsscreen_unix_test.go`) · `board.go` · `authapp.go` · `reauth.go` · `apirecover.go` · `picker.go` |
 | Legend, arms, escape, rewind | `internal/ui/legend.go` · `detach.go` · `escape.go` · `rewind.go` · `rewindmenu.go` (the code/conversation step) · `prompts.go` · `mode.go` · frames `internal/rpc/rewind.go` · daemon `rewindtargets.go`, `rewindfiles.go` · findings `docs/superpowers/notes/2026-10-02-file-rewind-findings.md` |
 | Cards | `internal/ui/cards.go` · `cards_blocks.go` · `cardkeys.go` · `cardsteps.go` · `cardreview.go` · `cardanswer.go` · `cardmulti.go` (a multi-select question's ticks) · `cardroom.go` · `pagescroll.go` (the page a card scrolls with its pane) · pty test `cmd/wake/cardscrollscreen_unix_test.go` |
 | Room | `internal/ui/chat.go` · `chat_blocks.go` · `peerfold.go` (a peer message's fold, the DM's too) · `roomhistory.go` · `roomprovenance.go` · `roomfocus.go` · `roomfilter.go` · `roomchannel.go` (the channel a roster header picks) · `roomclear.go` (the room's `/clear`) · `roomtrim.go` (the cap, the chunk and the trim's notice) · `roomresumefold.go` (an agent's repeated resumes, folded) · `roomlinemoves.go` (where each line's rows sit, and how a rebuild moves them) · pty tests `cmd/wake/roomresumefoldscreen_unix_test.go`, `roomtrimscreen_unix_test.go` (its agent, `fakeagentchatter_test.go`, paces its burst: unpaced, the daemon drops frames) |

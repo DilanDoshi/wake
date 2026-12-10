@@ -550,12 +550,16 @@ func (a App) resumeArgMenu(draft, head, partial string) completion {
 	}
 	teams := map[string]bool{}
 	for _, agent := range parked {
-		team := agent.Team
-		if team == "" || teams[team] || held[team] || a.fleet.isManager(agent.Name) || !strings.HasPrefix(team, lower) {
+		if a.fleet.isManager(agent.Name) {
 			continue
 		}
-		teams[team] = true
-		c.names, c.tags = tagged(c.names, c.tags, mark+team, offerTag{suffix: teamMenuSuffix})
+		for _, team := range agent.TeamList() {
+			if teams[team] || held[team] || !strings.HasPrefix(team, lower) {
+				continue
+			}
+			teams[team] = true
+			c.names, c.tags = tagged(c.names, c.tags, mark+team, offerTag{suffix: teamMenuSuffix})
+		}
 	}
 	if !marked && strings.HasPrefix(resumeAll, lower) {
 		c.names = append(c.names, resumeAll)

@@ -16,6 +16,7 @@ package core
 // business anywhere near that proof.
 
 import (
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -118,7 +119,7 @@ func TestResolveDoesNotMutateWhatItIsGiven(t *testing.T) {
 	_ = Resolve("@alex hi", live, manager)
 	_ = Resolve("@ghost hi", live, manager)
 
-	if !slices.Equal(backing, before) {
+	if !reflect.DeepEqual(backing, before) {
 		t.Errorf("Resolve wrote through to its caller's slice: %v became %v", before, backing)
 	}
 	if len(live) != 1 || live[0].Name != "alex" {

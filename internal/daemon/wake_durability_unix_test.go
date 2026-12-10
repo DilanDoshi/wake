@@ -29,6 +29,10 @@ func TestWakeRacingParkAllPreservesExactRecordAcrossRestart(t *testing.T) {
 			s := newServer(socket)
 			want := durableParkedRecord(t)
 			installDurableParkSource(t, s, want, source)
+			if source == "in-memory" {
+				// A parked row the quit finds in memory is marked as left parked.
+				want.Left = leftParked
+			}
 			d := startControlledServer(t, s)
 			waker := attach(t, socket)
 			quitter := attach(t, socket)
@@ -267,13 +271,13 @@ func TestNewParkGenerationSupersedesPendingDeletion(t *testing.T) {
 	newSeed := old
 	newSeed.Label = "new park generation"
 	newSeed.Dir = t.TempDir()
-	a := parkedAgentRow(newSeed, newSeed.Name)
+	a := parkedAgent(newSeed, newSeed.Name, true)
 	if !s.register(a) {
 		t.Fatal("register newer in-memory park generation")
 	}
 	s.completePark(a, nil)
 	newer, held := s.parked.record(old.ID)
-	if !held || newer == old || !newer.Parked.After(old.Parked) {
+	if !held || newer.same(old) || !newer.Parked.After(old.Parked) {
 		t.Fatalf("new park generation = %+v, %v; want a newer exact record than %+v", newer, held, old)
 	}
 	select {
@@ -369,14 +373,14 @@ func TestOldWakeCommitDoesNotDeleteNewParkGeneration(t *testing.T) {
 	newSeed := old
 	newSeed.Label = "new park generation"
 	newSeed.Dir = t.TempDir()
-	a := parkedAgentRow(newSeed, newSeed.Name)
+	a := parkedAgent(newSeed, newSeed.Name, true)
 	a.mu.Lock()
 	a.effort, a.model = newSeed.Effort, newSeed.Model
 	a.budget, a.fallback = newSeed.MaxBudgetUSD, newSeed.FallbackModel
 	a.mu.Unlock()
 	s.completePark(a, nil)
 	newer, held := s.parked.record(old.ID)
-	if !held || newer == old || !newer.Parked.After(old.Parked) {
+	if !held || newer.same(old) || !newer.Parked.After(old.Parked) {
 		t.Fatalf("completePark generation = %+v, %v; want a newer exact record than %+v", newer, held, old)
 	}
 
@@ -504,6 +508,7 @@ func TestParkAllRetriesDirtyParkAdditionBeforeRestart(t *testing.T) {
 	if err := s.shutdown(); err != nil {
 		t.Fatalf("FrameParkAll shutdown: %v", err)
 	}
+	want.Left = leftParked // the quit marks the parked row as left parked
 	assertExactRecord(t, s, want)
 	assertExactRecordAfterRestart(t, socket, want)
 }
@@ -614,7 +619,7 @@ func TestDurabilityAcknowledgementRequiresExactParkGeneration(t *testing.T) {
 			newer.Model = "different-model"
 			newer.MaxBudgetUSD = "99.00"
 			newer.FallbackModel = "different-fallback"
-			a := parkedAgentRow(newer, newer.Name)
+			a := parkedAgent(newer, newer.Name, true)
 			a.mu.Lock()
 			a.parkDurable = false
 			a.mu.Unlock()
@@ -1024,7 +1029,7 @@ func installDurableParkSource(t *testing.T, s *server, rec parkedRecord, source 
 	if source != "in-memory" {
 		return
 	}
-	a := parkedAgentRow(rec, rec.Name)
+	a := parkedAgent(rec, rec.Name, true)
 	a.mu.Lock()
 	a.effort, a.model = rec.Effort, rec.Model
 	a.budget, a.fallback = rec.MaxBudgetUSD, rec.FallbackModel
@@ -1115,7 +1120,7 @@ func assertExactRecord(t *testing.T, s *server, want parkedRecord) {
 func sameParkedRecord(a, b parkedRecord) bool {
 	aTime, bTime := a.Parked, b.Parked
 	a.Parked, b.Parked = time.Time{}, time.Time{}
-	return a == b && aTime.Equal(bTime)
+	return a.same(b) && aTime.Equal(bTime)
 }
 
 func assertNoRecordAfterRestart(t *testing.T, socket, id string) {

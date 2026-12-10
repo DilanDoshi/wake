@@ -34,7 +34,7 @@ func TestAnInProgressItemsLabelReachesEachRenderer(t *testing.T) {
 			pane.Agent = ag
 			dm := stripANSI(pane.heartbeat())
 			room := stripANSI(roomWorkingLine([]Agent{ag}, nil, 80))
-			row := stripANSI(boardRow(ag, false, 6, 8, 120, false))
+			row := stripANSI(boardRow(ag, false, 6, 8, 120, markNone))
 			for surface, got := range map[string]string{"conversation line": dm, "room line": room, "board row": row} {
 				if !strings.Contains(got, c.want) {
 					t.Errorf("the %s is %q, want it to name %q", surface, got, c.want)

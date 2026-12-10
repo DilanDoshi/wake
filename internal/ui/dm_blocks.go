@@ -52,6 +52,10 @@ const (
 	// stopped (internal/daemon/unreachable.go), told by its uuid's mark.
 	autoReconnectedLabel = "↻ resumed after the connection came back"
 
+	// autoReopenedLabel is that "continue" to an agent a quit left mid-turn, sent
+	// once its fleet is reopened (internal/daemon/reopen.go), told by its uuid's mark.
+	autoReopenedLabel = "↻ resumed after the fleet was reopened"
+
 	// withdrawnLabel retires the ⚠ above it: the request is dead and the
 	// answer this view was inviting would go nowhere. Muted for the same
 	// reason interruptedLabel is - in every recording this is the operator's
@@ -67,6 +71,8 @@ const (
 	// (more output, never less), and never a deletion of anything drawn.
 	withdrawnLabel = "⊘ permission request withdrawn"
 )
+
+var resumeLabels = [...]string{resumedByLimit: autoResumedLabel, resumedByReconnect: autoReconnectedLabel, resumedByReopen: autoReopenedLabel}
 
 // How a subagent's work is told apart from the agent's own.
 //
@@ -672,8 +678,8 @@ func noticeBlock(ev core.Event, width int) string {
 	if !ok {
 		return ""
 	}
-	if ev.Notice == core.NoticeAutoResumed && reconnected(ev.MessageID) {
-		label = autoReconnectedLabel
+	if ev.Notice == core.NoticeAutoResumed {
+		label = resumeLabels[resumeCauseOf(ev.MessageID)]
 	}
 	return mutedLine(label, width)
 }
