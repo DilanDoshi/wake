@@ -85,6 +85,35 @@ func TestTheSeedNamesTheFleet(t *testing.T) {
 	}
 }
 
+// ⌃Q's way back says what a reopen does since 0.1.19: the fleet comes back as it
+// was left, working agents carrying on, a hand-parked one waiting for /resume and
+// the manager always back.
+// It no longer says /resume and `continue` pick the agents up, which a reopen
+// does by itself; a daemon on another build leaves no marks, so its line sends
+// the agents to /resume all.
+func TestWayBackSaysTheFleetComesBackAsItWasLeft(t *testing.T) {
+	for _, tc := range []struct{ fleet, command string }{{"dev", "wake --fleet dev"}, {"", "wake"}} {
+		got := WayBack(tc.fleet, true)
+		for _, want := range []string{"`" + tc.command + "` brings the fleet back as you left it", "working agents carry on", "`/resume`", "the manager is always back"} {
+			if !strings.Contains(got, want) {
+				t.Errorf("on fleet %q a ⌃Q this build interrupted says %q, want it to contain %q", tc.fleet, got, want)
+			}
+		}
+		if strings.Contains(got, "pick them up") {
+			t.Errorf("on fleet %q a ⌃Q this build interrupted still says %q: a reopen picks them up itself", tc.fleet, got)
+		}
+		other := WayBack(tc.fleet, false)
+		for _, want := range []string{"`" + tc.command + "` reopens the room", "`/resume all`", "finished in time"} {
+			if !strings.Contains(other, want) {
+				t.Errorf("on fleet %q a ⌃Q another build's daemon took says %q, want it to contain %q", tc.fleet, other, want)
+			}
+		}
+		if strings.Contains(other, "brings the fleet back") {
+			t.Errorf("on fleet %q another build's daemon leaves no marks, yet the line says %q", tc.fleet, other)
+		}
+	}
+}
+
 // ⌃Q's notice row names the fleet by the name the last report gave it.
 func TestCtrlQsNoticeNamesTheFleetItReopens(t *testing.T) {
 	for _, tc := range []struct {

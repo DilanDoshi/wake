@@ -52,6 +52,8 @@ FRONT_PAGE = [
 # come back: what it claimed, and what the code does (the adversarial review of
 # the v0.1.17 refresh, checked against #249-#257).
 RETIRED = [
+    # Wake keeps no layout on disk: panes and columns are not restored (decisions, 2026-12-09).
+    "team groups, the layout and the friend you picked",
     # A conversation is Wake's drawing of a headless session, so it looks and works like
     # Claude Code; it is not Claude Code itself (the owner's pick, 2026-11-28).
     "Open it, and you're in Claude Code",
@@ -92,6 +94,11 @@ RETIRED = [
     "available to every agent Wake starts",
     "restore the files the agent changed since",
     "grows past 3,000 messages",
+    # v0.1.19: /team adds a team and keeps the rest (an agent is on several), and a
+    # `⌃Q⌃Q` fleet comes back as it was left on the next `wake --fleet`.
+    "moves an agent from one box to another",
+    "moving one is a single command",
+    "brings any of them back later",
 ]
 
 

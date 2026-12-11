@@ -2,7 +2,7 @@
 
 A terminal app for developers running many Claude Code sessions at once. 
 
-**Current version:** 0.1.18 · **[Download the latest release →](https://github.com/DilanDoshi/wake/releases/latest)**
+**Current version:** 0.1.19 · **[Download the latest release →](https://github.com/DilanDoshi/wake/releases/latest)**
 
 **Website:** [wake-landing-rouge.vercel.app](https://wake-landing-rouge.vercel.app/)
 
@@ -100,7 +100,7 @@ command it has, read from the build itself and narrowed as you type.
 
 ```
 wake                    start a new fleet, name it, and open it
-wake --fleet <name>     open one that already exists (a bare `wake` always makes a new one)
+wake --fleet <name>     open one that already exists, as `⌃Q` left it (a bare `wake` always makes a new one)
 wake --max-agents <n>   run at most n sessions at once, 1 to 50 (50 unless set); also with new, attach, manager
 wake fleets             every fleet on this machine, and what each is: running, parked, crashed or stopped
 wake new [name]         open a conversation with a new agent, with a name you choose
@@ -153,6 +153,7 @@ Flags on the verbs that start a session (`new`, `manager`):
 
 - A lone `@name` narrows the room to that agent's thread, and a lone `@team` to its members'. `⌃A` widens it back to everyone while still addressing them, and `/groupchat-filter off` flips that default.
 - A leading `@"session name"` that names no agent in your fleet is relayed by the manager to that Claude session.
+- When a room message starts with `@`, the menu opens on the agent you messaged last, with the highlight on it, so `↵` or `⇥` addresses it again.
 - `/team <name>` adds an agent to an operator-named team — heading a roster/board section, addressed as `@team` — and keeps its other teams; `/team leave <name>` takes it off one and `/team none` off all. An agent on several teams is drawn in each team's box, and the manager can fan a message out to one with its own tool.
 - An agent can see its team too: `wake status` prints each agent's `team <name>` (`--team <name>` lists everyone on one team), and every ordinary agent starts with a short note on how to ask.
 - Claude sessions know each fleet's manager as `manager-<fleet>`, so managers of several fleets are told apart in Claude's own peer list (`@manager /rename ops` makes it `manager-ops`).
@@ -185,9 +186,10 @@ Flags on the verbs that start a session (`new`, `manager`):
 
 **Leaving, signals and crashes**
 
-- `⌃Q⌃Q` interrupts a turn in flight and parks it, so `/resume` and `continue` pick it up, and prints the words of any message an agent had not read yet as Wake exits.
-- A SIGTERM or SIGINT to the daemon parks the fleet as `⌃Q⌃Q` does.
-- A fleet whose daemon crashed is parked by the next one, so `/resume` brings its agents back.
+- `⌃Q⌃Q` interrupts a turn in flight and parks it, and prints the words of any message an agent had not read yet as Wake exits.
+- The next `wake --fleet <name>` (or `new`, `import` or `attach <who>` on that fleet) brings the fleet back as `⌃Q⌃Q` left it: the room and the manager, and every agent that had taken a turn, under its name, colour and teams. An agent that was idle comes back idle and is sent nothing. One that was mid-turn is told `continue` and picks the turn up, drawn `↻ resumed after the fleet was reopened`. One you parked by hand stays parked, a `▪` row, until you `/resume` it, except the manager, which every one of those verbs starts again. Panes and layout are not restored, and under `--max-agents` what does not fit stays parked.
+- A SIGTERM or SIGINT to the daemon parks the fleet as `⌃Q⌃Q` does, and it comes back the same way.
+- A fleet whose daemon crashed is parked by the next one but reopens empty, since a crash was not your choice, and so does one a build before 0.1.19 parked: `/resume` brings its agents back. `wake stop` is final, and nothing is reopened afterwards.
 
 ## Development
 

@@ -232,7 +232,7 @@ Violating one is a design regression, not a style nit.
 | **Claude's CLI identity flags are spelled only in `internal/core/argv.go`** — `--session-id`, `--resume`, `--fork-session`, `--continue`. Use `core.SessionArgvMarkers`. | Enforced by `argv_test.go` tree-wide. |
 | **`attention.go` stays a pure function.** | Hardest logic; testable without spawning. |
 | **The UI never touches an agent's process.** | Keeps the daemon boundary real. |
-| **Wake owns almost no state.** Transcripts are Claude's (`~/.claude/projects/…`); Wake reads them back (`internal/daemon/history.go`). Wake stores roster, park book, park-ready file, groups, layout, and the machine's friend on the usage bar (`friends.json`, the owner's 2026-10-27 OK). The park book holds id, directory, name, label, parked-at — never a PID or ParentID; the park-ready file is its rows for live agents, so a crash hands them to it. | Wake can crash and lose nothing. |
+| **Wake owns almost no state.** Transcripts are Claude's (`~/.claude/projects/…`); Wake reads them back (`internal/daemon/history.go`). Wake stores roster, park book, park-ready file, groups, and the machine's friend on the usage bar (`friends.json`, the owner's 2026-10-27 OK). The park book holds id, directory, name, label, parked-at — never a PID or ParentID; the park-ready file is its rows for live agents, so a crash hands them to it. | Wake can crash and lose nothing. |
 | **Never copy cmux source.** CLI only. | cmux is GPL-3.0-or-later. |
 | **No parallel implementations.** Extend in place, or delete and replace. | Grep first; name what you extend or remove. |
 

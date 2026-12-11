@@ -204,15 +204,18 @@ type parkAll struct {
 }
 
 // WayBack is what follows ⌃Q's count, in its notice and cmd/wake's exit line. A
-// daemon on this build interrupts every turn (owner's 2026-11-07 ruling), and a
-// session told `continue` picks its turn up; one on another build may let a turn
-// run and kill what outlasts the grace, which is never parked.
+// daemon on this build interrupts every turn (owner's 2026-11-07 ruling) and marks
+// each agent as it was left, so a reopen brings the fleet back by itself: working
+// agents carry on, a hand-parked one waits for /resume - the manager aside, which
+// every verb that opens the room starts again (owner's 2026-12-09 ruling).
+// One on another build may let a turn run and kill what outlasts the grace, and
+// books no marks: its reopen is empty and /resume all brings the agents back.
 func WayBack(fleet string, interrupted bool) string {
-	back := "`" + rpc.FleetCommand(fleet) + "` reopens the room"
+	back := "`" + rpc.FleetCommand(fleet) + "`"
 	if !interrupted {
-		return ". " + back + " and offers back whatever finished in time."
+		return ". " + back + " reopens the room, and `" + resumeVerb + " " + resumeAll + "` brings back whatever finished in time."
 	}
-	return " (a turn in flight is interrupted). " + back + "; " + resumeVerb + " and `continue` pick them up."
+	return " (a turn in flight is interrupted). " + back + " brings the fleet back as you left it: working agents carry on, an agent you parked by hand waits for `" + resumeVerb + "`, and the manager is always back."
 }
 
 // waiting is the window between the keypress and the answer: asked for, not yet

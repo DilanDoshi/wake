@@ -17,9 +17,10 @@ comment says why: a manager told to report on the fleet by a message it also
 received has been handed the same job twice. So the film's central beat is
 `@all`, and the caption says both halves.
 
-**`⌃Q` then `wake` does not bring the fleet back.** A daemon restores nothing:
-parked sessions are addressable through `/resume` and are otherwise absent, so
-"park the fleet, walk away, come back" would have shown an empty room. The
+**`⌃Q` then `wake` did not bring the fleet back when this film was cut.** A daemon
+restored nothing then: parked sessions were addressable through `/resume` and
+otherwise absent, so "park the fleet, walk away, come back" would have shown an
+empty room (since v0.1.19 a reopened fleet comes back as it was left). The
 beat became **`⌃O` detach**, which genuinely does what that beat promised —
 and is the stronger claim, because the agents keep *working*.
 

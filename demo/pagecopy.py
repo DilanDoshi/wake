@@ -87,11 +87,12 @@ SHOTS = [
         "maya · nora · alex",
         "Name a team. Talk to all of it.",
         (
-            "<code>/team</code> files an agent under a name you choose. The sidebar draws each "
+            "<code>/team backend</code> adds an agent to a team you name. The sidebar draws each "
             "team as a box, and <code>@backend</code> reaches every live member at once, and only "
             "them. While your draft starts with <code>@backend</code>, the group chat shows just "
             "that team's conversation. A team is a label, not a directory: agents in three "
-            "repositories can be one team, and moving one is a single command. The manager can "
+            "repositories can be one team. An agent can be on several teams, and shows in each "
+            "team's box; <code>/team leave backend</code> takes it off one. The manager can "
             "sort the fleet into teams and message a team too."
         ),
     ),
