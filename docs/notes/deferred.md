@@ -6694,6 +6694,9 @@ A verb that opens the room reopens the fleet as `⌃Q` left it (`decisions.md`, 
 - **Panes and layout are not restored** (the owner's scope: the room and the sidebar). A reopened fleet opens as
   the room alone, with every agent in the roster; the columns and splits the operator had drawn are not kept.
   *Closes with:* a layout file beside `parked.json`, if it is ever asked for - `docs/superpowers/specs/2026-08-08-wake-design.md` §8.
+  The spec's §4 "Wake owns almost no state" says Wake stores "the roster, group membership, and layout": that line is
+  the design this entry would build, not what is written today (nothing writes a layout), and it is why CLAUDE.md,
+  the manual and the site no longer say Wake keeps one (v0.1.19; `decisions.md`, 2026-12-09). The spec line stays, the owner's.
 - **A reopen's `continue` has no expiry**, and nothing re-delivers a message `⌃Q` dropped (the `⌃Q` window printed its
   words). A fleet reopened a week later still tells each mid-turn agent to `continue`.
 - **`wake manager` does not reopen**: it opens no room. A parked manager is woken by the next verb that opens the room,
