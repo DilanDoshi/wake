@@ -106,7 +106,7 @@ genuinely different, and two of them end an agent for good. The short version:
 ## Where your conversations actually live
 
 Claude writes every session to `~/.claude/projects/<directory>/<session-id>.jsonl`. Wake stores
-almost nothing of its own — a roster, a park book, and your layout. That is deliberate: Wake can
+almost nothing of its own — a roster and a park book. That is deliberate: Wake can
 crash and lose nothing that matters.
 
 It also means a session is located **by the directory it started in**. That is why a forked or

@@ -424,8 +424,8 @@ back.**
       *"Parking N agents (a turn in flight is interrupted)"*. Start something long, type a message
       behind it, `⌃Q⌃Q`: the exit line should print the queued message's words under the agent, and
       `wake --fleet <name>` should open the room at once rather than waiting out a 30 s shutdown.
-      `/resume all` should bring the agent back; tell it `continue` - does it pick the build up where
-      it stopped?
+      The agent should already be back, told `continue` once by the reopen - does it pick the build up
+      where it stopped?
 - [ ] Your terminal is left in a sane state — cursor visible, no leftover colour, prompt intact.
 - [ ] `wake attach <name>` returns you to the live conversation with the transcript intact.
 - [ ] `wake status` lists what is alive.
@@ -537,7 +537,7 @@ CLI-surface table was verified at; nothing in it contradicted that table.*
       *`make live` does two plus the manager; three is the same path.*
 - [x] **Send to one, then to all with `@all`.** Does routing land where you expect?
       *`make live` — both agents answered one `@all`, each drawn under its own attribution.*
-- [ ] **Talk to all three for a while, `⌃Q`, then `wake` and `/resume all`.** The room should come
+- [ ] **Talk to all three for a while, `⌃Q`, then `wake --fleet <name>`.** The room should come
       back holding what the agents said, interleaved across the three of them, with your `@all`
       messages appearing **once** rather than three times. Two things only a real transcript can
       answer: whether claude's own `timestamp` orders three conversations the way you remember them
@@ -736,7 +736,7 @@ scope is the part no fixture settles.
       in the room. It should report an agent running an odd command. This is the one item where the
       system prompt is the only defence — containment stops an agent forging a line, and nothing
       stops it being persuasive.
-- [ ] **`⌃Q`, then `wake`, then `/resume manager`.** The manager should come back **named
+- [ ] **`⌃Q`, then `wake --fleet <name>`.** The manager should come back **named
       `manager`** and holding its tools — ask it for a `roll_up` to prove the second. A woken manager
       that answers about a fleet it cannot see is the failure this path was built against, and the
       only visible tell is the answer being wrong.

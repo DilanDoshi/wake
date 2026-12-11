@@ -98,7 +98,7 @@ func TestARelativeHomeKeepsTheFleetsName(t *testing.T) {
 // leavingDev is ⌃Q's exit line on fleet dev, up to its way back: words the
 // keypress notice ("parking … and closing Wake") never draws.
 func leavingDev(agents string) string {
-	return "Parking " + agents + " (a turn in flight is interrupted). `wake --fleet dev` reopens the room"
+	return "Parking " + agents + " (a turn in flight is interrupted). `wake --fleet dev` brings the fleet back"
 }
 
 // ⌃C⌃C names the fleet the window was last told, even once another hand has ended

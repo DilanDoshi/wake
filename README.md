@@ -187,7 +187,7 @@ Flags on the verbs that start a session (`new`, `manager`):
 **Leaving, signals and crashes**
 
 - `⌃Q⌃Q` interrupts a turn in flight and parks it, and prints the words of any message an agent had not read yet as Wake exits.
-- The next `wake --fleet <name>` (or `new`, `import` or `attach <who>` on that fleet) brings the fleet back as `⌃Q⌃Q` left it: the room and the manager, and every agent that had taken a turn, under its name, colour and teams. An agent that was idle comes back idle and is sent nothing. One that was mid-turn is told `continue` and picks the turn up, drawn `↻ resumed after the fleet was reopened`. One you parked by hand stays parked, a `▪` row, until you `/resume` it. Panes and layout are not restored, and under `--max-agents` what does not fit stays parked.
+- The next `wake --fleet <name>` (or `new`, `import` or `attach <who>` on that fleet) brings the fleet back as `⌃Q⌃Q` left it: the room and the manager, and every agent that had taken a turn, under its name, colour and teams. An agent that was idle comes back idle and is sent nothing. One that was mid-turn is told `continue` and picks the turn up, drawn `↻ resumed after the fleet was reopened`. One you parked by hand stays parked, a `▪` row, until you `/resume` it, except the manager, which every one of those verbs starts again. Panes and layout are not restored, and under `--max-agents` what does not fit stays parked.
 - A SIGTERM or SIGINT to the daemon parks the fleet as `⌃Q⌃Q` does, and it comes back the same way.
 - A fleet whose daemon crashed is parked by the next one but reopens empty, since a crash was not your choice, and so does one a build before 0.1.19 parked: `/resume` brings its agents back. `wake stop` is final, and nothing is reopened afterwards.
 

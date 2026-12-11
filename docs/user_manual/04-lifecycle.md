@@ -76,7 +76,8 @@ its own name, colour and teams.
 - An agent that was **idle** comes back idle, and nothing is sent to it.
 - An agent that was **mid-turn**, one waiting on a permission question included, is told `continue`
   once and picks the turn up. The room draws it as `↻ maya resumed after the fleet was reopened`.
-- An agent you **parked by hand** before you quit stays parked, a `▪` row, until you `/resume` it.
+- An agent you **parked by hand** before you quit stays parked, a `▪` row, until you `/resume` it. The manager is the
+  exception: every verb that opens the room starts it again.
 - Panes and layout are not restored.
 - Under `--max-agents` the manager comes first, then the agents that were working, then the idle ones,
   the longest parked first. Whatever does not fit stays parked and a notice says so; `/resume <name>`

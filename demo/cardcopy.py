@@ -200,8 +200,9 @@ CARD_GROUPS = [
                 "shell. To stop on purpose, "
                 "<code>⌃Q</code> twice parks every agent and quits. The next "
                 "<code>wake --fleet &lt;name&gt;</code> brings the fleet back as you left it: "
-                "idle agents stay idle, agents that were busy are told to carry on, and "
-                "<code>/resume</code> wakes any you had parked by hand.",
+                "idle agents stay idle, agents that were busy are told to carry on, the manager "
+                "is always there, and <code>/resume</code> wakes any other agent you had "
+                "parked by hand.",
                 "11-leaving",
                 1.5,
                 19.5,

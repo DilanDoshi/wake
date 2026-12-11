@@ -52,6 +52,8 @@ FRONT_PAGE = [
 # come back: what it claimed, and what the code does (the adversarial review of
 # the v0.1.17 refresh, checked against #249-#257).
 RETIRED = [
+    # Wake keeps no layout on disk: panes and columns are not restored (decisions, 2026-12-09).
+    "team groups, the layout and the friend you picked",
     # A conversation is Wake's drawing of a headless session, so it looks and works like
     # Claude Code; it is not Claude Code itself (the owner's pick, 2026-11-28).
     "Open it, and you're in Claude Code",

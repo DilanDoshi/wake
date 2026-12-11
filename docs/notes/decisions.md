@@ -7136,6 +7136,18 @@ that." This **reverses 2026-09-29's "a daemon restores nothing"** (`6ca7e6b`) fo
   session parked by hand, or by a crash, is "parked" to `namesParkedSession`, so `wake attach` of one brings the rest of
   the fleet back as `wake` would, then refuses with the `/resume` message. Knowing the record's mark would take a field
   on `rpc.SessionStatus` for this one verb; the cost is a fleet reopened by a command that then fails.
+- **The exit line and the page say it** (wake-orch, 2026-12-11, before v0.1.19). `ui.WayBack`, ⌃Q's notice and exit line,
+  still said "`wake --fleet <name>` reopens the room; /resume and `continue` pick them up" (2026-11-07, above), which
+  a reopen made untrue: it picks them up itself. A daemon on this build now says `wake --fleet <name>` brings the fleet
+  back as you left it, working agents carrying on and a hand-parked one waiting for `/resume`; one on another build books
+  no marks, so its line says the reopen is the room and `/resume all` brings back whatever finished in time
+  (`TestWayBackSaysTheFleetComesBackAsItWasLeft`, `TestTheExitLineSaysWhatTheDaemonDoesWithTurnsAndPrintsTheQueuedWords`,
+  and the two pty tests that await the line). The same pass took "layout" out of what Wake stores - this file's
+  non-negotiables row, the manual's "where your conversations live" and the site's "Wake owns almost no state" - since
+  no layout is written anywhere (what Wake keeps is the roster's `sessions.json`, `parked.json`, `parkready.json` and
+  `friends.json`, beside the manager's `mcp.json` and the update check's `update-check.json`), and the site's test
+  holds the sentence retired. **The manager is the exception to "a hand-parked one waits for `/resume`"**: `ensureManager`
+  wakes a parked one on every verb that opens the room (`ui.ManagerFrames`), outside the cap, so the line says it.
 - **Not done, on purpose.** Panes and layout are not restored (the owner's scope), no stagger, `wake manager`
   does not reopen: `deferred.md`, 2026-12-09. The two durability tests that compare a park record exactly
   (`TestWakeRacingParkAllPreservesExactRecordAcrossRestart`, `TestParkAllRetriesDirtyParkAdditionBeforeRestart`) now

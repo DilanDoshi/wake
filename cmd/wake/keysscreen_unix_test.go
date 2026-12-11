@@ -223,7 +223,7 @@ func TestCtrlQsLineReturnsTheCarriage(t *testing.T) {
 	s.send("\x11") // ⌃Q (arm)
 	s.await("park all & quit")
 	s.send("\x11") // ⌃Q (confirm)
-	s.await("reopens the room")
+	s.await("brings the fleet back")
 
 	deadline := time.Now().Add(screenTimeout)
 	for {

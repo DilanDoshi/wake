@@ -345,7 +345,13 @@ func TestTheExitLineSaysWhatTheDaemonDoesWithTurnsAndPrintsTheQueuedWords(t *tes
 	if strings.Contains(this, "queued") {
 		t.Errorf("a ⌃Q with nothing queued printed %q", this)
 	}
+	if !strings.Contains(this, "brings the fleet back as you left it") || strings.Contains(this, "pick them up") {
+		t.Errorf("a ⌃Q this build's daemon confirmed printed %q: a reopen brings the fleet back as left, nothing is left for /resume and `continue` to pick up", this)
+	}
 	other := parkAllLine(2, "", ui.QueueAtQuit{Messages: queued}, nil)
+	if !strings.Contains(other, "`/resume all`") {
+		t.Errorf("a ⌃Q to a daemon on another build printed %q: it books no marks, so a reopen is empty and /resume all brings the agents back", other)
+	}
 	if strings.Contains(other, "interrupted") || !strings.Contains(other, "finished in time") || !strings.Contains(other, "may still run") {
 		t.Errorf("a ⌃Q to a daemon on another build printed %q: that daemon may let a turn run and run what is queued", other)
 	}
