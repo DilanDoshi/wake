@@ -6927,11 +6927,12 @@ shares the card's drawing and none of its lifecycle.
   card whenever the pane can hold them with the options. `TestAShortPaneKeepsTheQuitRowAndTheKeyLine`,
   `TestALongTeamFallsBackToItsCountBeforeTheQuitRowIsCut` and `TestAPaneGivesTheQuitConfirmItsRoom` (the room
   and a conversation, 2 members and 45).
-- **The key line drops `esc cancel` whole when the edge is narrow** (`quitKeys`): the bottom edge keeps
-  `titleMinBorder` of border beside its label, so a line that fits the card's inner width can still be cut
-  mid-word. `quitKeys` budgets the edge's real room (`inner - 4`). The ask card's own `keyLine` is handed `inner`
-  and still cuts by up to four columns (`deferred.md`, 2026-12-02). Held from 30 columns up
-  (`TestTheQuitConfirmsKeyLineIsNeverCutMidWord`); a pane narrower than that cuts every card's key line.
+- **The key line drops `esc cancel` whole when the edge is narrow**: the bottom edge keeps `titleMinBorder` of border
+  beside its label, so a line that fits the card's inner width can still be cut mid-word. Held from 30 columns up
+  (`TestTheQuitConfirmsKeyLineIsNeverCutMidWord`); the move keys alone fit from 25 columns, and narrower than that the
+  edge cuts even those.
+  *Amended 2026-12-09:* the fitting was `quitKeys`, a copy of the edge's geometry; `cardFrame` now hands every card the
+  edge's real room (below) and `quitKeys` is gone.
 - **Who stays parked is drawn only in the fullest form.** With the description slot it is the first thing a short pane
   drops, and the timed notice that used to carry it is gone, so a pane that cannot hold the whole card says nothing
   of parked members: the choice and its keys are what must stay on screen.
@@ -6946,7 +6947,7 @@ shares the card's drawing and none of its lifecycle.
   over `/park @` with no trailing space completes the first offer instead of sending; with one it reaches
   `aimAt`, which the in-process tests hold.
 - **Not done, and why:** the card clips its right wall. See `deferred.md` (2026-12-02): every card is affected, so it
-  is its own change.
+  is its own change. *Done 2026-12-09* (below).
 
 ## 2026-12-02 — the room's `@` menu puts the agent last messaged first (the owner, via wake-orch)
 
@@ -7139,3 +7140,34 @@ that." This **reverses 2026-09-29's "a daemon restores nothing"** (`6ca7e6b`) fo
   does not reopen: `deferred.md`, 2026-12-09. The two durability tests that compare a park record exactly
   (`TestWakeRacingParkAllPreservesExactRecordAcrossRestart`, `TestParkAllRetriesDirtyParkAdditionBeforeRestart`) now
   expect `Left: parked` on a row the quit found parked in memory; a book row with none stays unmarked.
+
+## 2026-12-09 — a card keeps its right wall, and its key line is fitted to the edge (the owner, via wake-orch)
+
+`titledBox` clipped a padded body to the edge, so every card - permission, question, plan, the team-quit confirm -
+lost its right `│` and the column of padding before it, and `JoinVertical` padded the row back out with blanks. The
+right sidebar hid it for as long as it was open: its own border sits in the next column, so the card read as
+closed; with it shut, or under about 100 columns, the edge was ragged (seen on the real binary at 80, 100, 140 and
+200 columns).
+
+- **One clip rule.** A style with walls clips to the full frame, and only a body with none clips to the edge. The old
+  rule widened for a border-only style and kept the edge for a padded one "exactly as it was", which was the card's
+  bug; the padding condition is gone, not a second path beside it. Every other caller's output is byte-identical
+  (the menus and the board tile, hashed over widths 1-200 and four body shapes before and after, once); only
+  `cardBoxStyle` moves, and the test below holds the invariant for all three styles. Row counts do not: `MaxWidth` cuts a row, never adds one, and `Width(edge)` wraps as it did.
+- **One account of a label's room.** `titleRoom(edge)` is what a bottom or top edge keeps for its words
+  (`edge - titleMinBorder`); `titledEdge` truncates to it, the composer's title reads it, and `cardFrame` hands it to
+  the key line, so the line is fitted to the room it is drawn in and a clause drops whole instead of being cut.
+  `quitKeys`, the confirm's own copy of the geometry, is deleted. A card's key line was budgeted `inner`, four
+  columns more than the edge held, so in a pane 70-73 columns wide a question's `esc dismiss` was cut, and in one 48-51 wide a
+  permission's `esc interrupt`.
+- **Not done:** the fixed lines `keyLine` returns unfitted (`deferred.md`, 2026-12-09).
+- **Held by** `TestATitledBoxKeepsItsRightWallWhateverItsStylePads` (every style, 20-200 columns, both walls),
+  `TestEveryCardKeepsItsWallsAtEveryWidth`, `TestAQuestionInAConversationKeepsItsRightWallWithTheSidebarClosed`,
+  `TestTheWallLeavesEveryCardTheHeightItsBodyHas`, `TestACardsKeyLineIsNeverCutByItsBottomEdge` and the pty
+  `TestACardKeepsItsWallsOnARealScreen` (80, 100 and 140 columns, the sidebar closed, the card's corner tied to the
+  window's width). Each was red first. On the final tree the old edge clip is killed by the box, card and App-frame
+  tests and by the pty test (at 80 columns, both kinds), and a blanked left wall by the box and card tests. The
+  key-line test pins each kind's full line to first appear at its width plus `boxFrameWidth` plus `titleMinBorder`
+  (52 for a permission's, 74 for a question's), so a `titleRoom` a column generous or a column stingy, or a room a
+  column short in `Cards.View` or in `cardFrame`, is red too (run 2026-12-09). Reviewed by a code review and an adversarial pass; the adversary's equivalent mutant (a clip
+  wider than the frame) went with the `titledBox` branch that could not arrive.

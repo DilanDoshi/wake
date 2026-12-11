@@ -16,6 +16,11 @@ import (
 	"github.com/charmbracelet/x/ansi"
 )
 
+// titleRoom is the columns a label may take in an edge that is edge columns wide:
+// what is left once titleMinBorder of border is kept beside it. A wider label is
+// cut to it, so a caller that fits its words to this room is never cut.
+func titleRoom(edge int) int { return edge - titleMinBorder }
+
 // titledEdge draws one horizontal border edge with a label set into it.
 //
 // lead is how many columns of border sit before the label, which is the whole
@@ -24,7 +29,7 @@ import (
 // either side - a title that eats its own frame is worse than no title.
 func titledEdge(left, fill, right, label string, edge, lead int, rule, text lipgloss.Style) string {
 	if label != "" && edge > titleMinBorder {
-		label = " " + ansi.Truncate(label, edge-titleMinBorder, ellipsis) + " "
+		label = " " + ansi.Truncate(label, titleRoom(edge), ellipsis) + " "
 	} else {
 		label = ""
 	}
@@ -48,18 +53,10 @@ func titledBox(body string, width int, style lipgloss.Style, top, bottom string,
 	// wrote and one row wider than the frame draws a ragged box: glamour pads
 	// to its own minimum at narrow widths and returns a row wider than the
 	// width it was given. Width lays the rows out; MaxWidth is what makes the
-	// frame's own claim true.
-	//
-	// A border-only style (the tile's rounded box, no padding) is the one case
-	// the clip must widen to the full frame: its side walls sit in
-	// boxFrameWidth, and clipping to the edge shaves the right wall off. Every
-	// other style keeps the edge clip - a plain body (no walls to lose) and the
-	// card's border+padding, which is left exactly as it was.
-	clip := edge
-	if style.GetBorderLeft() && style.GetHorizontalPadding() == 0 {
-		clip = width
-	}
-	inner := style.BorderTop(false).BorderBottom(false).Width(edge).MaxWidth(clip).Render(body)
+	// frame's own claim true. It clips to the full width, never the edge: the
+	// walls (and a card's padding before the right one) sit in boxFrameWidth, and
+	// a clip to the edge shaves the right wall off.
+	inner := style.BorderTop(false).BorderBottom(false).Width(edge).MaxWidth(width).Render(body)
 	b := lipgloss.RoundedBorder()
 	rule := lipgloss.NewStyle().Foreground(style.GetBorderTopForeground())
 	return lipgloss.JoinVertical(lipgloss.Left,
