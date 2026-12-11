@@ -70,8 +70,8 @@ team's name wins it, as it does for `@backend` messages. The manager is never pa
 
 `⌃Q` parks the fleet and exits, and it is armed: the first press arms it (the cue reads
 `⌃Q park all & quit`), a second confirms. The next `wake --fleet <name>` brings the fleet back as you
-left it: the room is not empty, the manager is there, and every agent is back under its own name,
-colour and teams.
+left it: the room is not empty, the manager is there, and every agent that had taken a turn is back under
+its own name, colour and teams.
 
 - An agent that was **idle** comes back idle, and nothing is sent to it.
 - An agent that was **mid-turn**, one waiting on a permission question included, is told `continue`
@@ -80,11 +80,11 @@ colour and teams.
 - Panes and layout are not restored.
 - Under `--max-agents` the manager comes first, then the agents that were working, then the idle ones,
   the longest parked first. Whatever does not fit stays parked and a notice says so; `/resume <name>`
-  brings it back once there is room.
+  wakes it, because a single resume is not held by the cap.
 
-`wake new`, `fork`, `import` and `attach <who>` on that fleet bring it back too, so `wake attach maya`
-after a `⌃Q⌃Q` reopens the fleet and then opens maya's conversation. `wake status`, `wake stop` and
-`wake manager` reopen nothing. A fleet whose daemon crashed comes back empty, because a crash was not
+`wake new`, `import` and `attach <who>` on that fleet bring it back too, so `wake attach maya`
+after a `⌃Q⌃Q` reopens the fleet and then opens maya's conversation (`wake fork` needs a fleet that is
+already open). `wake status`, `wake stop` and `wake manager` reopen nothing. A fleet whose daemon crashed comes back empty, because a crash was not
 your choice, and so does one that a build before v0.1.19 parked, since that build did not note what each agent
 was doing: `/resume all` brings its agents back. `wake stop` is final, and nothing is reopened after it.
 
