@@ -85,7 +85,8 @@ colour and teams.
 `wake new`, `fork`, `import` and `attach <who>` on that fleet bring it back too, so `wake attach maya`
 after a `⌃Q⌃Q` reopens the fleet and then opens maya's conversation. `wake status`, `wake stop` and
 `wake manager` reopen nothing. A fleet whose daemon crashed comes back empty, because a crash was not
-your choice: `/resume all` brings its agents back. `wake stop` is final, and nothing is reopened after it.
+your choice, and so does one that a build before v0.1.19 parked, since that build did not note what each agent
+was doing: `/resume all` brings its agents back. `wake stop` is final, and nothing is reopened after it.
 
 **Anything still mid-turn when you press `⌃Q` is interrupted, as `⎋` would, and parked.** The turn
 ends at once, and when the fleet is reopened the agent is told `continue` and picks the turn up.
@@ -164,8 +165,11 @@ fleets this applies to; a room opened over one says so, and so do `wake status` 
 To move a fleet onto the new build:
 
 1. `⌃Q⌃Q` in its room — parks everything and ends the daemon.
-2. `wake --fleet <name>` — a fresh daemon on the new build, with the fleet back as you left it.
-3. `/resume` — only for what you had parked by hand.
+2. `wake --fleet <name>` — a fresh daemon on the new build. From v0.1.19 on it brings the fleet back as you
+   left it; upgrading from an older build opens an empty room once, because that build did not note what
+   each agent was doing.
+3. `/resume` — what is not back yet: everything, when you upgrade from before v0.1.19, and afterwards only
+   what you had parked by hand.
 
 Nothing is lost on the way: parking keeps every transcript, and each agent picks up where it
 stopped.
