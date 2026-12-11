@@ -258,7 +258,7 @@ func TestTheQuitConfirmsCursorMarkerFollowsTheKeys(t *testing.T) {
 	marked := func(p Picker) string {
 		for _, row := range confirmRows(p, 94) {
 			if at := strings.Index(row, cardCursor); at >= 0 {
-				return strings.Trim(row[at+len(cardCursor):], " │") // the label, between the cursor and the wall
+				return strings.TrimSpace(row[at+len(cardCursor):])
 			}
 		}
 		t.Fatalf("no row carries the cursor %q:\n%s", cardCursor, strings.Join(confirmRows(p, 94), "\n"))

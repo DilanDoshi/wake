@@ -58,17 +58,20 @@ func (p Picker) quitView(width int) string {
 	return card
 }
 
-// quitCard is the confirm at one tier. Its key line drops esc whole when the room
-// the card hands it is too short, as the card's own does.
 func (p Picker) quitCard(width, tier int) string {
 	return cardFrame(width, cardLead+fmt.Sprintf(quitConfirmTitle, agentPrefix, p.Team),
-		func(inner int) string { return p.quitBody(inner, tier) },
-		func(room int) string {
-			if ansi.StringWidth(quitConfirmKeys) <= room {
-				return quitConfirmKeys
-			}
-			return cardMoveKeys
-		})
+		func(inner int) string { return p.quitBody(inner, tier) }, quitKeys)
+}
+
+// quitKeys is the key line for a card inner columns wide. esc is dropped whole
+// when it will not fit, as the card's is: titledEdge cuts a label mid-word, and
+// keeps titleMinBorder of border beside it inside an edge boxFrameWidth narrower
+// than the card's frame.
+func quitKeys(inner int) string {
+	if ansi.StringWidth(quitConfirmKeys) <= inner-(titleMinBorder-cardFrameWidth+boxFrameWidth) {
+		return quitConfirmKeys
+	}
+	return cardMoveKeys
 }
 
 // quitBody is the question, the two options, the cursored option's description,

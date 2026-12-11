@@ -229,7 +229,7 @@ var planBody = func(plan string, width int) string {
 // because there is nothing behind it - one agent is blocked on one ask at a
 // time on this surface, and the fleet's others are on their own panes.
 func (cs Cards) View(card Card, width int, by Agent, typing bool) string {
-	return cs.draw(card, width, by, func(room int) string { return cs.keyLine(card, room, typing) })
+	return cs.draw(card, width, by, func(inner int) string { return cs.keyLine(card, inner, typing) })
 }
 
 // ViewCut is View for a card the pane does not hold whole: its keys are not read,
@@ -244,8 +244,8 @@ func (cs Cards) ViewCut(card Card, width int, by Agent) string {
 }
 
 // draw frames the card's body under its headline, with the key line keys makes for
-// the room the bottom edge keeps for it.
-func (cs Cards) draw(card Card, width int, by Agent, keys func(room int) string) string {
+// the room inside the frame.
+func (cs Cards) draw(card Card, width int, by Agent, keys func(inner int) string) string {
 	// The body is laid out for the room *inside* the frame, which is narrower
 	// than the pane by the border and its padding. Sized there rather than
 	// clipped afterwards, for questionBody's own reason: a row built for a
@@ -257,13 +257,11 @@ func (cs Cards) draw(card Card, width int, by Agent, keys func(room int) string)
 // cardFrame is the box an ask is drawn in: the headline set into the top edge, the
 // key line into the bottom, and the body laid out for the room between the walls.
 // The one place that geometry lives - the team-quit confirm (quitconfirm.go) draws
-// through it too, so the two cannot come to frame themselves differently. The key
-// line is fitted to the room the bottom edge keeps for a label (titleRoom), which is
-// narrower than the body's, so the edge never cuts it.
-func cardFrame(width int, headline string, body func(inner int) string, keys func(room int) string) string {
+// through it too, so the two cannot come to frame themselves differently.
+func cardFrame(width int, headline string, body, keys func(inner int) string) string {
 	w := max(width, minBlockWidth)
 	inner := max(w-cardFrameWidth, 1)
-	return titledBox(joinBlock(body(inner)), w, cardBoxStyle, headline, keys(titleRoom(w-boxFrameWidth)), warnStyle, HintStyle)
+	return titledBox(joinBlock(body(inner)), w, cardBoxStyle, headline, keys(inner), warnStyle, HintStyle)
 }
 
 // body is the card's body, with a plan card's markdown served from the memo so

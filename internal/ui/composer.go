@@ -476,7 +476,7 @@ func (c Composer) box(width int) string {
 	rule := lipgloss.NewStyle().Foreground(c.boxStyle().GetBorderTopForeground())
 	lead := edge - titleInset
 	if c.title != "" && edge > titleMinBorder {
-		lead = edge - lipgloss.Width(" "+ansi.Truncate(c.title, titleRoom(edge), ellipsis)+" ") - titleInset
+		lead = edge - lipgloss.Width(" "+ansi.Truncate(c.title, edge-titleMinBorder, ellipsis)+" ") - titleInset
 	}
 	top := titledEdge(b.TopLeft, b.Top, b.TopRight, c.title, edge, lead, rule, c.titleStyle())
 	return lipgloss.JoinVertical(lipgloss.Left, top, body)
