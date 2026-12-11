@@ -12,13 +12,14 @@ Claude Code ([setup](https://code.claude.com/docs/en/setup)), sign in, open a ne
 ## "this fleet's daemon runs wake … and this is wake …"
 
 You upgraded while that fleet was running, and its daemon is still the old build. `⌃Q⌃Q`, then
-`wake --fleet <name>` and `/resume` — see [Upgrading](04-lifecycle.md#upgrading). "The wake binary
+`wake --fleet <name>` (which brings the fleet back as you left it) — see [Upgrading](04-lifecycle.md#upgrading). "The wake binary
 was replaced while its fleet's daemon kept running" on a spawn is the same thing, found by an agent.
 
 ## "session … is parked, so its process has stopped"
 
-You tried to `wake attach` a parked session. Parking stops the process, so there is no live
-conversation to attach to.
+You tried to `wake attach` an agent you parked by hand, or one a crash left. Parking stops the
+process, so there is no live conversation to attach to. (After a `⌃Q⌃Q`, `wake attach <name>`
+reopens the fleet first, so the agents it left running are live again.)
 
 Bring it back with `/resume <name>` from inside Wake, then attach.
 

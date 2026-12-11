@@ -74,7 +74,7 @@ inside the room, and takes the spawn flags too — `/new backend --worktree fix-
 ## Finding your way back
 
 ```sh
-wake --fleet <name>      # reopen a fleet you already have
+wake --fleet <name>      # reopen a fleet you already have, as you left it
 wake fleets              # list every fleet on this machine, and what each is
 wake attach sydney       # open one conversation by name
 wake attach 6c246eb1     # or by the first few characters of its id
@@ -82,7 +82,7 @@ wake status              # what is alive, without opening anything
 ```
 
 The thing to know: a bare `wake` starts a *new* fleet each time and names it, so it is no longer the
-way back. `wake --fleet <name>` reopens one you already have, and `wake fleets` lists them with what each
+way back. `wake --fleet <name>` reopens one you already have (after a `⌃Q⌃Q`, as you left it; see [chapter 4](04-lifecycle.md)), and `wake fleets` lists them with what each
 is: running (and on which build), parked, crashed (`wake --fleet <name>` recovers its sessions) or stopped
 (`wake stop --fleet <name>` removes it). On a
 fresh machine with nothing running, a bare `wake` is still the right first command — it makes your
@@ -99,7 +99,7 @@ genuinely different, and two of them end an agent for good. The short version:
 
 - **`⌃O`** — you leave, they keep working.
 - **`⌃C`** — park the agent in front of you. Recoverable with `/resume`.
-- **`⌃Q⌃Q`** — park everything and quit (the first `⌃Q` arms, the second confirms). Next `wake --fleet <name>` offers it back.
+- **`⌃Q⌃Q`** — park everything and quit (the first `⌃Q` arms, the second confirms). Next `wake --fleet <name>` brings the fleet back as you left it.
 - **`/quit`** — end the conversation you are in and what it started. The live agent is gone; its transcript stays, and `/resume` can reopen it.
 - **`wake stop --fleet <name>`** — end the fleet, forget what it had parked, and remove its directory. **Not recoverable** as a fleet; the transcripts stay for `/resume`.
 

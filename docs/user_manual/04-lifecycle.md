@@ -22,7 +22,7 @@ Park pauses an employee. Detach is you going home while they keep working.
 | | What it does | Recoverable |
 |---|---|---|
 | **`⌃C`** | Park the agent in front of you (`/park @who` or `/park @team` from the composer) | **Yes** — `/resume <name>` or `/resume <team>` |
-| **`⌃Q⌃Q`** | Park the whole fleet, then quit Wake (the first `⌃Q` arms, the second confirms) | **Yes** — next `wake --fleet <name>` offers it back |
+| **`⌃Q⌃Q`** | Park the whole fleet, then quit Wake (the first `⌃Q` arms, the second confirms) | **Yes** — next `wake --fleet <name>` brings the fleet back as you left it |
 | **`⌃O`** | Detach: close Wake, leave everyone running | Nothing stopped |
 | **`/quit`** | End the conversation you are in, and what it started | **No** — the live agent is gone; `/resume` can reopen its transcript |
 | **`wake stop --fleet <name>`** | End every session and the daemon, forget the park book, remove the fleet | **No** — the same, for every agent, and nothing is parked for later |
@@ -52,7 +52,7 @@ permission question is skipped, for the reason above, and the notice names it. O
 parked, the notice says `@backend is parked - /resume @backend brings it back`.
 
 **`/resume backend`** (or `@backend`) wakes every parked member of the team, whether you parked it
-in this daemon or it came back from a `⌃Q`. A park keeps all of an agent's teams, so a member on several comes back
+in this daemon, parked it by hand before a `⌃Q`, or a crash left it. A park keeps all of an agent's teams, so a member on several comes back
 on every one of them, however it is woken (`/resume <name>`, `/resume all` or a team's).
 
 **`/quit @backend`** ends the team's live agents the way `/quit` ends one, so it asks first. A card over the
@@ -69,19 +69,27 @@ team's name wins it, as it does for `@backend` messages. The manager is never pa
 ## Parking everything and quitting
 
 `⌃Q` parks the fleet and exits, and it is armed: the first press arms it (the cue reads
-`⌃Q park all & quit`), a second confirms. The next `wake --fleet <name>` sees what was parked and offers it back:
+`⌃Q park all & quit`), a second confirms. The next `wake --fleet <name>` brings the fleet back as you
+left it: the room is not empty, the manager is there, and every agent is back under its own name,
+colour and teams.
 
-```
-1 session parked: @kwame.
-/resume <name> brings one back, /resume all brings them all back.
-```
+- An agent that was **idle** comes back idle, and nothing is sent to it.
+- An agent that was **mid-turn**, one waiting on a permission question included, is told `continue`
+  once and picks the turn up. The room draws it as `↻ maya resumed after the fleet was reopened`.
+- An agent you **parked by hand** before you quit stays parked, a `▪` row, until you `/resume` it.
+- Panes and layout are not restored.
+- Under `--max-agents` the manager comes first, then the agents that were working, then the idle ones,
+  the longest parked first. Whatever does not fit stays parked and a notice says so; `/resume <name>`
+  brings it back once there is room.
 
-The offer is an offer, not an automatic restore. Waking N sessions the instant Wake starts would
-put N process launches in front of everything else it needs to do.
+`wake new`, `fork`, `import` and `attach <who>` on that fleet bring it back too, so `wake attach maya`
+after a `⌃Q⌃Q` reopens the fleet and then opens maya's conversation. `wake status`, `wake stop` and
+`wake manager` reopen nothing. A fleet whose daemon crashed comes back empty, because a crash was not
+your choice: `/resume all` brings its agents back. `wake stop` is final, and nothing is reopened after it.
 
 **Anything still mid-turn when you press `⌃Q` is interrupted, as `⎋` would, and parked.** The turn
-ends at once and the agent is in the offer; after `/resume`, tell it `continue` and it picks the turn
-up. An agent waiting on a permission question has the question withdrawn, not denied. A message still
+ends at once, and when the fleet is reopened the agent is told `continue` and picks the turn up.
+(An agent you `/resume` by hand needs the word typed.) An agent waiting on a permission question has the question withdrawn, not denied. A message still
 queued behind a turn is cancelled, and nothing can bring it back afterwards, so the line Wake leaves in
 your terminal prints its words under the agent it was waiting at. A fleet whose daemon is still the
 build before this one lets turns run to the end of a grace period instead, and the line says so.
@@ -156,10 +164,10 @@ fleets this applies to; a room opened over one says so, and so do `wake status` 
 To move a fleet onto the new build:
 
 1. `⌃Q⌃Q` in its room — parks everything and ends the daemon.
-2. `wake --fleet <name>` — a fresh daemon on the new build.
-3. `/resume` — bring back what you parked.
+2. `wake --fleet <name>` — a fresh daemon on the new build, with the fleet back as you left it.
+3. `/resume` — only for what you had parked by hand.
 
-Nothing is lost on the way: parking keeps every transcript, and `/resume` picks each one up where it
+Nothing is lost on the way: parking keeps every transcript, and each agent picks up where it
 stopped.
 
 ## What survives what

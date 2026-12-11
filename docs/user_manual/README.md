@@ -30,7 +30,7 @@ You get a daemon and the room, with the manager in it. Then:
 - **`⌃C`** parks the agent you are looking at — its process stops, its conversation is kept, and
   `/resume` brings it back.
 - **`⌃O`** detaches. Wake closes, every agent keeps working. `wake --fleet <name>` reopens.
-- **`⌃Q`** parks the whole fleet and quits. Next `wake --fleet <name>` offers it all back.
+- **`⌃Q`** parks the whole fleet and quits. Next `wake --fleet <name>` brings it all back as you left it.
 
 The distinction that matters most is in [chapter 4](04-lifecycle.md): **park is about the agent,
 detach is about you.**
@@ -47,6 +47,6 @@ Named here so you do not go looking:
 ## A warning worth reading once
 
 **`wake stop` is the most final verb.** It ends every session — each interrupted, then stopped — and
-forgets the park book, so nothing is offered back next time. The transcripts stay, and `/resume` can
+forgets the park book, so nothing comes back next time. The transcripts stay, and `/resume` can
 reopen a conversation in a new process, but what was running is gone; that is precisely why park
 exists. If you want to shut down and come back, use `⌃Q`.
