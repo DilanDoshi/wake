@@ -125,8 +125,9 @@ CARD_GROUPS = [
                 "and its agents inside. Agents with no team sit in a box of their own headed "
                 "<code>no team</code>. A box is highlighted while its team's channel is the "
                 "one showing, so you can tell which team the group chat is on at a glance. "
-                "<code>/team</code> moves an agent from one box to another, and clicking a "
-                "team's name shows that team's channel.",
+                "<code>/team</code> adds an agent to a team and keeps the others it is on, "
+                "so an agent on two teams stands in both boxes; <code>/team leave</code> "
+                "takes it out of one. Clicking a team's name shows that team's channel.",
                 "36-boxes",
                 1.0,
                 25.5,
@@ -197,8 +198,10 @@ CARD_GROUPS = [
                 "group chat back, rebuilt from Claude's own transcripts, and "
                 "<code>wake --fleet &lt;name&gt; status</code> lists the agents from any "
                 "shell. To stop on purpose, "
-                "<code>⌃Q</code> twice parks every agent and quits, and "
-                "<code>/resume</code> brings any of them back later.",
+                "<code>⌃Q</code> twice parks every agent and quits. The next "
+                "<code>wake --fleet &lt;name&gt;</code> brings the fleet back as you left it: "
+                "idle agents stay idle, agents that were busy are told to carry on, and "
+                "<code>/resume</code> wakes any you had parked by hand.",
                 "11-leaving",
                 1.5,
                 19.5,

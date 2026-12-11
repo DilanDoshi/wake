@@ -92,6 +92,11 @@ RETIRED = [
     "available to every agent Wake starts",
     "restore the files the agent changed since",
     "grows past 3,000 messages",
+    # v0.1.19: /team adds a team and keeps the rest (an agent is on several), and a
+    # `⌃Q⌃Q` fleet comes back as it was left on the next `wake --fleet`.
+    "moves an agent from one box to another",
+    "moving one is a single command",
+    "brings any of them back later",
 ]
 
 
