@@ -88,10 +88,11 @@ func (a App) forgetAPIPark(id string) App {
 }
 
 // apiAnswered records a turn the API accepted from id: the session is proven,
-// and every session parked for a failing login has its proof.
+// every session parked for a failing login has its proof, and a pinned "not
+// signed in" (signin.go) is wrong.
 func (a App) apiAnswered(id string) App {
 	a.recovery.turns++
-	return a.forgetAPIPark(id)
+	return a.forgetAPIPark(id).signInProved()
 }
 
 // loginAnswered records a /login check that reports signed in.

@@ -90,6 +90,10 @@ func (a App) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 	case authResultMsg:
 		return a.authResult(m).autoWakeRecovered()
+	case signInCheckedMsg:
+		return a.signInChecked(m)
+	case signInProvedMsg:
+		return a.signInProved(), nil
 
 	case mcpSignedInMsg:
 		return a.mcpSignedIn(m)

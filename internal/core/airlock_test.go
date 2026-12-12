@@ -136,6 +136,11 @@ var claudeWireVocabulary = wordSet([]string{
 	// tell a login to another account from a rewrite of the same one.
 	"oauthAccount", "accountUuid", "organizationUuid",
 
+	// `claude auth status --json`'s answer, which account.go reads to tell a
+	// machine that is not signed in from one that is - by any method, which the
+	// config file above cannot say.
+	"loggedIn", "authMethod",
+
 	// The image block and its base64 source. Recorded only in
 	// testdata/input/image-block.stdin.jsonl (see notInTheCorpus): Wake writes
 	// it and reads it back off a transcript, but no recorded stdout carries one.
@@ -857,7 +862,10 @@ var notNamedByTheAirlock = map[string]string{
 // 263 → 265: "wakeupSource" and "turnOrigin", the on-disk marks of a turn claude
 // started itself (a loop's wakeup), which DecodeTranscriptLine reads so that
 // record is never the operator's turn. loop-wakeup-turn.jsonl.
-const policedWordCount = 265
+// 265 → 267: "loggedIn" and "authMethod", the two keys of `claude auth status
+// --json` that DecodeAuthStatus reads (moved out of internal/ui, where they were
+// named unpoliced). Excused in notInTheCorpus: a command's answer, not a stream.
+const policedWordCount = 267
 
 // notWireVocabulary is every remaining string the airlock names: Wake's own
 // error text and the formatting constants. Import paths are skipped
@@ -1189,6 +1197,14 @@ var notInTheCorpus = map[string]string{
 	"oauthAccount":     "a key of Claude's config file, never of its stream",
 	"accountUuid":      "a key of Claude's config file, never of its stream",
 	"organizationUuid": "a key of Claude's config file, never of its stream",
+
+	// The answer of `claude auth status --json`, a command's output and not its
+	// stream: no recording carries it (it names the config directory and the
+	// account, home-shaped and personal, which the scrubber would refuse). Read
+	// off a sterile HOME on 2.1.340, signed out, and with an API key, a token and
+	// a cloud provider set, whose values were never kept.
+	"loggedIn":   "a key of `claude auth status --json`, never of its stream",
+	"authMethod": "a key of `claude auth status --json`, never of its stream",
 
 	// Not on init.tools on the machine that recorded the corpus, and never
 	// called. They were in render/tool.go's map - the leak this test closes -

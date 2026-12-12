@@ -156,10 +156,14 @@ func (a App) reconciledPins() App {
 	return a
 }
 
-// pinnedNotice is the row under every timed notice: the first stuck session by
-// name, and a count of the rest. A session the fleet no longer holds, or one
-// that ended, has nothing to recover and pins nothing.
+// pinnedNotice is the row under every timed notice: a claude that is not signed
+// in (signin.go), the cause every agent's "Not logged in" shares, else the first
+// stuck session by name and a count of the rest. A session the fleet no longer
+// holds, or one that ended, has nothing to recover and pins nothing.
 func (a App) pinnedNotice() string {
+	if a.signIn.out {
+		return signInPin
+	}
 	var stuck []Agent
 	for id := range a.notices.stuck {
 		if agent, ok := a.fleet.Agent(id); ok && agent.State != rpc.StateEnded {
