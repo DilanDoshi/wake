@@ -201,3 +201,77 @@ func TestInstallScriptNamesTheStartupFileEachShellReads(t *testing.T) {
 		}
 	}
 }
+
+// withClaude is the machine with a claude on its PATH that answers
+// `claude auth status --json` with out and exits with status, and anything else
+// with status 2 - a claude of any age that is not this one.
+func withClaude(t *testing.T, env []string, out string, status int) []string {
+	t.Helper()
+	dir := t.TempDir()
+	script := "#!/bin/sh\n" +
+		"[ \"$*\" = \"auth status --json\" ] || exit 2\n" +
+		"cat <<'WAKE_FAKE_END'\n" + out + "\nWAKE_FAKE_END\n" +
+		"exit " + string(rune('0'+status)) + "\n"
+	if err := os.WriteFile(filepath.Join(dir, "claude"), []byte(script), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	return append(env, "PATH="+dir+":/usr/bin:/bin:/usr/sbin:/sbin") // the later PATH wins
+}
+
+// A claude that is installed and not signed in is the one a new user meets next:
+// the installer says so, as it says a missing claude, because the first `wake`
+// would otherwise open a room whose manager answers every message "Not logged
+// in".
+func TestInstallScriptSaysWhenClaudeIsInstalledButNotSignedIn(t *testing.T) {
+	env, _, _ := installEnv(t, serve(t, release(t, []byte("new build"))))
+	for name, out := range map[string]string{
+		"pretty printed, as claude prints it": "{\n  \"loggedIn\": false,\n  \"authMethod\": \"none\"\n}",
+		"compact":                             `{"loggedIn":false,"authMethod":"none"}`,
+	} {
+		got, err := runDetached(t, withClaude(t, env, out, 1))
+		if err != nil {
+			t.Fatalf("%s: install.sh: %v\n%s", name, err, got)
+		}
+		for _, want := range []string{"installed but not signed in", "claude auth login"} {
+			if !strings.Contains(got, want) {
+				t.Errorf("%s: output does not say %q:\n%s", name, want, got)
+			}
+		}
+		if strings.Contains(got, "is not on your PATH yet") {
+			t.Errorf("%s: it called an installed claude missing:\n%s", name, got)
+		}
+	}
+}
+
+// Anything but a claude that says it is signed out is silent: signed in by any
+// method, one too old to know `auth`, and output that is not its answer. The
+// installer never tells somebody to sign in on a guess.
+func TestInstallScriptIsSilentAboutSignInUnlessClaudeSaysSignedOut(t *testing.T) {
+	env, _, _ := installEnv(t, serve(t, release(t, []byte("new build"))))
+	for name, c := range map[string]struct {
+		out    string
+		status int
+	}{
+		"signed in":          {`{"loggedIn": true, "authMethod": "claude.ai"}`, 0},
+		"signed in by a key": {`{"loggedIn": true, "authMethod": "api_key"}`, 0},
+		"too old for auth":   {"error: unknown command 'auth'", 1},
+		"another object":     {`{"type": "system"}`, 0},
+		"nothing":            {"", 0},
+	} {
+		got, err := runDetached(t, withClaude(t, env, c.out, c.status))
+		if err != nil {
+			t.Fatalf("%s: install.sh: %v\n%s", name, err, got)
+		}
+		if strings.Contains(got, "not signed in") || strings.Contains(got, "claude auth login") {
+			t.Errorf("%s: it told somebody to sign in:\n%s", name, got)
+		}
+	}
+	// And a machine with no claude says only that.
+	got, err := runDetached(t, env)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(got, "not signed in") {
+		t.Errorf("a machine with no claude was told it is not signed in:\n%s", got)
+	}
+}
