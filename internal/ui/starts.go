@@ -52,7 +52,7 @@ import (
 // open. `/new` `/new` is the same shape one
 // verb over.
 //
-// Copied on write, like dms and for the same reason: Bubble Tea
+// Copied on write, like dms: Bubble Tea
 // hands models around by value, and a shared map makes a discarded App's wait
 // keep growing.
 func (a App) awaitingStart(id string) App {

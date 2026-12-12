@@ -287,9 +287,9 @@ func TestAnArmedDetachConfirmIsNotTakenByAMenu(t *testing.T) {
 	}
 }
 
-// The bug: a skill misspelled so nothing matches leaves no menu, and ⇥ then fell
-// through to the conversation ring. While a `/` or `@` word is being typed it
-// stays where it is - in a conversation and in the room.
+// A skill misspelled so nothing matches leaves no menu, and ⇥ there is nothing - it
+// used to fall through to the conversation ring. A `/` or `@` word being typed stays
+// where it is, in a conversation and in the room.
 func TestTabStaysPutOnAWordNothingCompletes(t *testing.T) {
 	for name, tc := range map[string]struct {
 		draft string
@@ -327,8 +327,8 @@ func TestTabStaysPutOnAWordNothingCompletes(t *testing.T) {
 }
 
 // `/team <name>` in the room has no menu to offer - the command is not the room's -
-// so its argument is plain text, and ⇥ over it is nothing, as it is in a
-// conversation where the same draft has a menu.
+// so its argument is plain text and ⇥ over it is nothing, where in a conversation
+// the same draft has a menu and ⇥ completes it.
 func TestTabDoesNothingOverATeamArgumentTheRoomCannotComplete(t *testing.T) {
 	fresh(t)
 	a := dmApp(newRecorder(t), Stream{}, "s1", "alex").withAgents("alex").withSize(200, 40).refocus("")

@@ -85,7 +85,7 @@ const (
 	// roomFilterDMOnly and roomFilterNoTarget are ⌃A's two refusals: it is a room
 	// view control, so it does nothing from a DM pane and nothing in a room that
 	// nothing has narrowed. Each names the way in rather than just saying no.
-	roomFilterDMOnly   = "⌃A widens the group chat, which is a room view - press ⇥ to the room to use it"
+	roomFilterDMOnly   = "⌃A widens the group chat, which is a room view - press ⇧← to reach the room"
 	roomFilterNoTarget = "⌃A widens the group chat once a lone @name or @team has narrowed it - address one agent or team first"
 
 	// roomFilterOn and roomFilterOff are what /groupchat-filter reports, set or

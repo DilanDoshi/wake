@@ -200,8 +200,8 @@ type App struct {
 	// board, and boardHistoryAsked records which have a disk-history ask
 	// outstanding (how many events each held at ask time - historyArrived's rule).
 	// Both are built while board.Up && board.Tiled and dropped whole on close -
-	// the board's own lifecycle - and isolated from the pane map (a.dms): the ⇥ ring,
-	// App.wants and hideDM never see these, so a tile costs nothing where a pane
+	// the board's own lifecycle - and isolated from the pane map (a.dms): App.wants
+	// and hideDM never see these, so a tile costs nothing where a pane
 	// is counted. See boardtranscript.go.
 	boardDMs          map[string]*DM
 	boardHistoryAsked map[string]int
@@ -350,8 +350,8 @@ type App struct {
 	// own id, which is the property daemon.fork's comment is about.
 	//
 	// A set rather than one slot because two presses are the feature rather
-	// than a slip, and one slot lost the first fork. Copied on write, like dms
-	// and dms; awaitingStart and startSettled are its only two writers and a
+	// than a slip, and one slot lost the first fork. Copied on write, like dms;
+	// awaitingStart and startSettled are its only two writers and a
 	// guard derives that. **One set for both verbs** and why: starts.go.
 	pendingStarts map[string]struct{}
 

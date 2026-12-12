@@ -21,7 +21,7 @@ import (
 // queued.
 //
 // The drain is here rather than at each site that opens one because there are
-// seven of those - a key, a click, the ring, next-blocked, a fork arriving, a
+// seven of those - a key, a click, the finder, next-blocked, a fork arriving, a
 // spawn arriving, and cmd/wake building the model - and only two are in a
 // position to return a tea.Cmd. One seam instead of seven signatures.
 func (a App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {

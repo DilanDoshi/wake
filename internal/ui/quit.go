@@ -149,9 +149,10 @@ func (a App) awaitingQuit(id string) App {
 }
 
 // departedQuit removes every agent this window asked to /quit that a report has
-// now confirmed ended - from the fleet, the grid and the roster cursor. Run from applyStatus after the fold, on every report: the daemon
-// re-reports the ending until it falls out of its recent ring, so this re-applies
-// the drop rather than remembering it.
+// now confirmed ended - from the fleet, the grid and the roster cursor. Run from
+// applyStatus after the fold, on every report: the daemon re-reports the ending
+// until it falls out of its recent ring, so this re-applies the drop rather than
+// remembering it.
 //
 // The watch set is pruned when the daemon stops reporting an id at all - it has
 // left the recent ring, so there is nothing left to re-drop. That is where this

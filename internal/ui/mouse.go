@@ -120,7 +120,7 @@ func (a App) rowsOf(col int) (top, bottom int) {
 // divider, or moves the focus to the pane it landed in and takes an anchor
 // there for a drag that may follow.
 //
-// It is no longer the only path to a focus change - ⇥ is the keyboard's, and a
+// It is no longer the only path to a focus change - ⇧←→ are the keyboard's, and a
 // two-pane window whose room could never take a keystroke was one where @all
 // was unreachable for as long as a DM was open. Both go through App.withFocus,
 // so a click and a key leave the same state behind.

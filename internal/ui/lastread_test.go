@@ -468,11 +468,9 @@ func TestTheUnreadCountAndTheMarkerAgreeAboutWhatArrivedWhileYouWereAway(t *test
 	between(t, "with the badge cleared", dmLines(t, a, "s1"), "read this first", "arrived while away")
 }
 
-// hideDM does four things and only one of them is gated by leaveRing. The other
-// three - keeping the reader's place, marking the conversation left, and
-// clearing the focus so arrivals count as unread - happen on both paths, and
-// until now nothing said so: three single-line changes to hideDM survived the
-// whole package.
+// hideDM keeps the reader's place, marks the conversation left and clears the
+// focus so arrivals count as unread, and until now nothing said so: single-line
+// changes to hideDM survived the whole package.
 //
 // These pin the two halves of the one that matters most, which is whether
 // moving to the room counts as leaving. It depends on the width, and that is the whole subtlety:
@@ -513,9 +511,9 @@ func TestWhetherAMoveToTheRoomIsLeavingDependsOnWhetherTheConversationGoesAway(t
 
 // And the badge has to tell the same story the rule does, on the path the rule's
 // own test never reaches. TestTheUnreadCountAndTheMarkerAgree… goes through
-// openDMWith at a split width and never enters hideDM at all, so gating
-// fleet.Focus("") on leaveRing left the two renderings of one fact free to
-// disagree: the rule says you were away, the sidebar says nothing arrived.
+// openDMWith at a split width and never enters hideDM at all, so a
+// fleet.Focus("") that skipped this path left the two renderings of one fact free
+// to disagree: the rule says you were away, the sidebar says nothing arrived.
 func TestTheBadgeCountsWhatArrivedAfterAMoveTookTheConversationOffScreen(t *testing.T) {
 	a := newRoomApp(t).withSize(110, 40).withAgents("sydney")
 	a = a.openDMWith("s1", "sydney")

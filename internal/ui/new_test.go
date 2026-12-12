@@ -131,7 +131,7 @@ func TestSlashNewRefusesAnUnfinishedDirectory(t *testing.T) {
 // opens no pane: it has no conversation to open, and replacing whatever pane
 // was on screen for one that has said nothing yet is the wrong trade at fleet
 // scale. The operator's own focus - on alex's conversation here - must not
-// move, and neither must the grid or the ring ⇥ walks.
+// move, and neither must the grid.
 //
 // The sentence is not the fork's. A fork is a snapshot of somebody else's
 // conversation and says so; a fresh agent has no conversation to be a snapshot

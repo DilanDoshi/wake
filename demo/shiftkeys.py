@@ -7,7 +7,8 @@ VHS cannot send a shifted arrow: a raw escape it types reaches Wake as a lone �
 and then text. The roster walks on ⇧↑↓, and a channel is picked there, and ⇧←→
 move between panes, so a tape that needs one runs Wake under this and types
 Ctrl+G / Ctrl+K (⇧↓ / ⇧↑) or Ctrl+P / Ctrl+T (⇧← / ⇧→), which never reach
-Wake as themselves. Each shifted arrow is written whole, so it arrives as one
+Wake as themselves: a take under the relay cannot press Wake's own ⌃P, ⌃T or
+the other two. Each shifted arrow is written whole, so it arrives as one
 key. Everything else passes through untouched, both ways.
 
 VHS cannot send the mouse either. $WAKE_GESTURES names a JSON file (a bare name is one in

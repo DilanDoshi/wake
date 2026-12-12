@@ -7208,7 +7208,7 @@ opened) and the one key that reopened a conversation no pane drew.
   click, or `⌃D` on the roster cursor, with its transcript as it was.
 - **Copy that named `⇥`**: `noPaneThatWay` and `roomNeverCloses` name `⌃F`/`⌃Y` and `⇧→`; `noPaneAdvice` said `⇧⇥` jumps to
   an agent that needs you (that is `⌃X`) and `↑↓` picks one (`⇧↑↓`), which every notice built on it repeated.
-- **Held by** `TestTabChangesNothingOutsideACompletion` (seven layouts, four drafts, four presses each, and that the key is
+- **Held by** `TestTabChangesNothingOutsideACompletion` (every layout, four drafts, four presses each, and that the key is
   *taken*), `TestTabStillCompletesAWordBeingTyped`, `TestShiftArrowsAreTheOnlyKeysThatMoveBetweenPanes` (200 and 110
   columns), `TestAConversationThatLostItsPaneComesBackByTheFinderOrAClick` and the pty
   `TestTabStaysInItsPaneWhileShiftArrowsMove`.

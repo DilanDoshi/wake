@@ -4,8 +4,8 @@ package main
 
 // The completion menu's ↵ and ⇥ through the real binary (the owner's 2026-10-12
 // ruling, internal/ui/completionaccept_test.go): ↵ completes a half-typed word
-// instead of sending it, and ⇥ stays in a `/` or `@` word nothing completes
-// instead of jumping to another conversation. The unit tests decide each rule;
+// instead of sending it, and ⇥ is nothing where no menu is up (it used to jump to
+// another conversation, which is ⇧←→'s now). The unit tests decide each rule;
 // this puts the key bytes through a pty.
 
 import (

@@ -70,7 +70,7 @@ const (
 
 	// roomNeverCloses is ⌃W on the group chat, which is the one pane always
 	// drawn. It says what the key is for rather than doing nothing.
-	roomNeverCloses = "the room stays open. ⌃W closes a conversation - ⇧→ moves the keys to one"
+	roomNeverCloses = "the room stays open. ⌃W closes a conversation, and ⌃F finds one"
 )
 
 // dm is the focused conversation, or the zero DM when the room has the keys.
@@ -184,8 +184,9 @@ func (a App) cursorAgent() (Agent, bool) {
 // ⌃C parks and what ⎋ interrupts.
 //
 // Roster.Move has existed since Phase 2 with nothing calling it, so the only
-// ways to reach a conversation were ⌃D on whoever ranked first, ⇧⇥ to one that
-// was blocked, and ⇥ around the ones already open. An agent that was none of
+// ways to reach a conversation were ⌃D on whoever ranked first, ⇧⇥ (then the
+// next-blocked key) to one that was blocked, and ⇥ around the ring that existed
+// then. An agent that was none of
 // those could not be opened from inside Wake at all.
 //
 // It opens the activity sidebar if it is closed, because a cursor nobody can
