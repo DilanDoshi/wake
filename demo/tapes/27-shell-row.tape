@@ -20,8 +20,9 @@ Set TypingSpeed 8ms
 Type "wake new quinn"
 Enter
 Sleep 7s
-# ⇥ hands the keys to the room, keeping quinn's conversation beside it.
-Tab
+# ⇧← (sent as Ctrl+P through shiftkeys.py) hands the keys to the room, keeping quinn's
+# conversation beside it.
+Ctrl+P
 Sleep 1s
 Show
 Sleep 1500ms

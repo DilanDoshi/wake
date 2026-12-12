@@ -12,7 +12,7 @@ Set TypingSpeed 8ms
 Type "wake new juno"
 Enter
 Sleep 7s
-Tab
+Ctrl+P
 Sleep 1s
 Type "@juno migrate the fixtures to v2"
 Enter
@@ -20,7 +20,7 @@ Sleep 1500ms
 Show
 Sleep 15s
 # Back into juno's conversation, and its one run.
-Tab
+Ctrl+T
 Sleep 1200ms
 Set TypingSpeed 60ms
 Type "/workflows"
