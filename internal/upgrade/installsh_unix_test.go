@@ -275,3 +275,26 @@ func TestInstallScriptIsSilentAboutSignInUnlessClaudeSaysSignedOut(t *testing.T)
 		t.Errorf("a machine with no claude was told it is not signed in:\n%s", got)
 	}
 }
+
+// Under `curl ... | sh` the script's own stdin is the pipe it is being read from,
+// and a child that reads it would eat the rest of the script. claude is given
+// none.
+func TestInstallScriptGivesClaudeNoStdin(t *testing.T) {
+	env, home, _ := installEnv(t, serve(t, release(t, []byte("new build"))))
+	seen := filepath.Join(home, "claude-stdin")
+	dir := t.TempDir()
+	script := "#!/bin/sh\ncat > '" + seen + "'\necho '{\"loggedIn\": true}'\n"
+	if err := os.WriteFile(filepath.Join(dir, "claude"), []byte(script), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	cmd := exec.Command("sh", installScript)
+	cmd.Env = append(env, "PATH="+dir+":/usr/bin:/bin:/usr/sbin:/sbin")
+	cmd.Stdin = strings.NewReader("the rest of the script\n")
+	cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
+	if out, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("install.sh: %v\n%s", err, out)
+	}
+	if got, err := os.ReadFile(seen); err != nil || len(got) != 0 {
+		t.Errorf("claude was handed stdin %q (read error %v), want none", got, err)
+	}
+}

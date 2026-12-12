@@ -20,7 +20,8 @@ const fileEvents = unix.NOTE_WRITE | unix.NOTE_EXTEND | unix.NOTE_ATTRIB | unix.
 //
 // It says what goes wrong through warn and never the standard logger: the
 // daemon passes its own, and the room - a terminal program, which holds the watch
-// while "not signed in" is pinned - passes nothing, since stderr is its screen.
+// while "not signed in" is pinned - passes one that says nothing, since stderr is
+// its screen. It must not be nil.
 func WatchConfig(path string, warn func(format string, args ...any)) (<-chan struct{}, func()) {
 	kq, err := unix.Kqueue()
 	if err != nil {

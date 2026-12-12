@@ -15,15 +15,26 @@ const (
 	fakeSignedInMarker = "fake-signed-in"
 )
 
+// fakeAskedFile is where each answer is logged, once it has been printed, so a
+// test can wait until the room has been told before it asserts on what the room
+// drew - an absence is only an assertion once the answer was on its way.
+const fakeAskedFile = "fake-auth-asked"
+
 func fakeClaudeAuth() int {
+	dir := os.Getenv("CLAUDE_CONFIG_DIR")
 	signedIn := os.Getenv(fakeSignedOutEnv) == ""
-	if _, err := os.Stat(filepath.Join(os.Getenv("CLAUDE_CONFIG_DIR"), fakeSignedInMarker)); err == nil {
+	if _, err := os.Stat(filepath.Join(dir, fakeSignedInMarker)); err == nil {
 		signedIn = true
 	}
+	status := 1
 	if signedIn {
+		status = 0
 		fmt.Println(`{"loggedIn": true, "authMethod": "claude.ai"}`)
-		return 0
+	} else {
+		fmt.Println(`{"loggedIn": false, "authMethod": "none"}`)
 	}
-	fmt.Println(`{"loggedIn": false, "authMethod": "none"}`)
-	return 1
+	if dir != "" {
+		_ = os.WriteFile(filepath.Join(dir, fakeAskedFile), []byte("asked\n"), 0o600)
+	}
+	return status
 }

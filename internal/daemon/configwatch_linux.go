@@ -18,7 +18,7 @@ const configEvents = unix.IN_CLOSE_WRITE | unix.IN_MOVED_TO | unix.IN_CREATE
 // until stop, which returns once the watch has. A wait in inotify, never a poll:
 // the directory, filtered to the file's name, so a replacement is seen too. Nil
 // when the kernel refuses the watch. It says what goes wrong through warn and
-// never the standard logger; see the darwin file.
+// never the standard logger, and it must not be nil; see the darwin file.
 func WatchConfig(path string, warn func(format string, args ...any)) (<-chan struct{}, func()) {
 	fd, err := unix.InotifyInit1(unix.IN_CLOEXEC | unix.IN_NONBLOCK)
 	if err != nil {

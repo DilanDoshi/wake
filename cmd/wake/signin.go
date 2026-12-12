@@ -1,8 +1,9 @@
 // The room's wait on Claude's config file, for its "not signed in" pin.
 //
 // It is the daemon's own watch - the one that resumes an agent a usage limit
-// stopped once a login elsewhere lands - so there is one watcher of that file and
-// not two. The room holds it only while the pin stands (internal/ui/signin.go).
+// stopped once a login elsewhere lands - so there is one implementation of the
+// wait on that file, not two. Each process that holds it has its own watch: the
+// daemon, and a room while its pin stands (internal/ui/signin.go).
 
 package main
 

@@ -3,9 +3,7 @@
 package daemon
 
 import (
-	"bytes"
 	"fmt"
-	"log"
 	"os"
 	"path/filepath"
 	"testing"
@@ -89,10 +87,7 @@ func TestTheConfigWatchSeesEveryWayTheFileChanges(t *testing.T) {
 // terminal program: a watch the kernel refuses must say so through the warn it
 // was handed and never through the standard logger, whose stderr is the screen.
 func TestARefusedConfigWatchSpeaksOnlyThroughItsWarn(t *testing.T) {
-	var std bytes.Buffer
-	prev := log.Writer()
-	log.SetOutput(&std)
-	t.Cleanup(func() { log.SetOutput(prev) })
+	std := lockedLog(t)
 
 	var warned []string
 	warn := func(format string, args ...any) { warned = append(warned, fmt.Sprintf(format, args...)) }
@@ -105,7 +100,7 @@ func TestARefusedConfigWatchSpeaksOnlyThroughItsWarn(t *testing.T) {
 	if len(warned) != 1 {
 		t.Errorf("warned %d times, want once: %q", len(warned), warned)
 	}
-	if std.Len() != 0 {
-		t.Errorf("the standard logger was written to: %q", std.String())
+	if got := std.String(); got != "" {
+		t.Errorf("the standard logger was written to: %q", got)
 	}
 }

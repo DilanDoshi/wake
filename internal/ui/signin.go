@@ -18,6 +18,7 @@ package ui
 // found, one too old to know `auth`, a timeout - pins nothing.
 
 import (
+	"crypto/sha256"
 	"os"
 	"sync"
 
@@ -54,6 +55,15 @@ type signInEnd struct {
 func newSignInEnd() *signInEnd { return &signInEnd{done: make(chan struct{})} }
 
 func (e *signInEnd) finish() { e.once.Do(func() { close(e.done) }) }
+
+func (e *signInEnd) ended() bool {
+	select {
+	case <-e.done:
+		return true
+	default:
+		return false
+	}
+}
 
 // signInCheckedMsg is the startup check's answer: claude's own text.
 type signInCheckedMsg struct{ Text string }
@@ -92,33 +102,49 @@ func (a App) signInChecked(m signInCheckedMsg) (App, tea.Cmd) {
 	return a, awaitSignIn(a.signIn.watch, a.signIn.end)
 }
 
-// signInProved lifts the pin and ends its waiter. Every proof comes here.
+// signInProved lifts the pin and ends its waiter. Every proof comes here. The end
+// is shared by every copy of the App, so it is the App the caller keeps that must
+// come back from here: the pin is in the copy, the waiter's end is in all of them.
 func (a App) signInProved() App {
 	if !a.signIn.out {
 		return a
 	}
-	if a.signIn.end != nil {
-		a.signIn.end.finish()
-	}
+	a.signIn.end.finish()
 	a.signIn.out, a.signIn.end = false, nil
 	return a
 }
 
-// awaitSignIn holds the watch for as long as the pin stands. A change is a login
-// only if the file now names an account - claude's own rewrites are not, and
-// reading the file costs no process - and then claude is asked, so a stale
-// account in the file is not believed. It ends on its proof, or when end says
-// another proof came first; either way the watch is let go here.
+// awaitSignIn holds the watch for as long as the pin stands. It looks at the
+// config once it has the watch - a login that landed since the check raises no
+// event - and then at each change. A look is a login only if the file names an
+// account: claude's own rewrites do not, and reading the file costs no process.
+// Then claude is asked, so a stale account in the file is not believed, and asked
+// again only when the file's bytes have changed since it last was, so an event
+// that changes nothing in it (an editor's temporary file in the same directory)
+// costs a read and no process. It ends on its proof, or when end says another
+// proof came first - taking no watch at all if that was before it ran - and lets
+// the watch go either way.
 func awaitSignIn(watch SignInWatch, end *signInEnd) tea.Cmd {
 	return func() tea.Msg {
+		if end.ended() {
+			return nil
+		}
 		changes, stop := watch()
 		defer stop()
-		for {
-			select {
-			case <-end.done:
+		var asked [sha256.Size]byte
+		for first := true; ; first = false {
+			if !first {
+				select {
+				case <-end.done:
+				case <-changes:
+				}
+			}
+			if end.ended() {
 				return nil
-			case <-changes:
-				if configNamesAnAccount() && signedInNow() {
+			}
+			if sum, named := configNamingAnAccount(); named && sum != asked {
+				asked = sum
+				if signedInNow() {
 					return signInProvedMsg{}
 				}
 			}
@@ -126,19 +152,22 @@ func awaitSignIn(watch SignInWatch, end *signInEnd) tea.Cmd {
 	}
 }
 
-// configNamesAnAccount is whether Claude's config file now holds a signed-in
-// account. A file that is missing, unreadable or half written is no.
-func configNamesAnAccount() bool {
+// configNamingAnAccount is a digest of Claude's config file and whether it now
+// holds a signed-in account. A file that is missing, unreadable or half written
+// names none.
+func configNamingAnAccount() ([sha256.Size]byte, bool) {
 	path, err := core.ConfigFile()
 	if err != nil {
-		return false
+		return [sha256.Size]byte{}, false
 	}
 	raw, err := os.ReadFile(path)
 	if err != nil {
-		return false
+		return [sha256.Size]byte{}, false
 	}
-	_, ok := core.DecodeAccount(raw)
-	return ok
+	if _, ok := core.DecodeAccount(raw); !ok {
+		return [sha256.Size]byte{}, false
+	}
+	return sha256.Sum256(raw), true
 }
 
 // signedInNow asks claude, as the startup check does.

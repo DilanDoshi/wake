@@ -12,6 +12,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 )
 
 // signInRow is the pin, whole: what Dilan was shown.
@@ -46,16 +47,33 @@ func TestASignedOutClaudeGetsTheRoomWithTheWarningPinned(t *testing.T) {
 	s.await("hello")
 }
 
+// An absence is only worth asserting once the room has been told: the fake
+// logs its answer, and the check is waited for before the screen is read. And
+// with an agent that says nothing - the echo agent's greeting is a turn the API
+// accepted, which lifts any pin at once and would hide a wrong one.
 func TestASignedInClaudeGetsNoWarning(t *testing.T) {
-	withScriptedAgent(t, "")
+	withScriptedAgent(t, scriptSignedOut)
 	t.Setenv("WAKE_SOCKET", tempSocket(t))
-	t.Setenv("CLAUDE_CONFIG_DIR", t.TempDir())
+	config := t.TempDir()
+	t.Setenv("CLAUDE_CONFIG_DIR", config)
 	s := startWake(t, 100, 30)
 	s.awaitManagerRow()
+	awaitFakeAsked(t, config)
 	s.settle()
 	if text := s.text(); strings.Contains(text, "not signed in") {
 		t.Fatalf("a signed-in machine was warned.\n%s", s.dump())
 	}
+}
+
+// awaitFakeAsked waits for the fake claude to have answered `auth status`.
+func awaitFakeAsked(t *testing.T, config string) {
+	t.Helper()
+	for deadline := time.Now().Add(screenTimeout); time.Now().Before(deadline); time.Sleep(20 * time.Millisecond) {
+		if _, err := os.Stat(filepath.Join(config, fakeAskedFile)); err == nil {
+			return
+		}
+	}
+	t.Fatal("the room never asked claude whether it is signed in")
 }
 
 // A login anywhere rewrites Claude's config file. The room is waiting on that
@@ -74,4 +92,14 @@ func TestALoginElsewhereLiftsThePinWithoutATypedKey(t *testing.T) {
 		t.Fatal(err)
 	}
 	s.awaitGone(signInRow)
+	// Gone, and not merely under a notice that will pass: no notice row at all.
+	s.settle()
+	for _, row := range s.lines() {
+		if strings.HasPrefix(strings.TrimSpace(row), noticePrefixRow) {
+			t.Fatalf("a notice is on screen where the pin was.\n%s", s.dump())
+		}
+	}
 }
+
+// noticePrefixRow is how the room's notice row begins: the reserved row's "! ".
+const noticePrefixRow = "! "

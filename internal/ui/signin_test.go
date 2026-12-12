@@ -4,6 +4,8 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -247,43 +249,103 @@ func awaitMsg(t *testing.T, what string, ch <-chan tea.Msg) tea.Msg {
 	}
 }
 
-// A change to Claude's config file is a login only when it names an account, so
-// claude's own rewrites of the file - every process does - cost a file read and
-// never a claude run, and the check that says so cannot loop on its own writes.
-func TestTheWatchLiftsThePinOnceTheConfigNamesAnAccountAndClaudeConfirmsIt(t *testing.T) {
+// signInSandbox gives a waiter a config directory of its own and a claude that
+// answers out, so nothing it reads or asks is the machine's. It returns the
+// config file's path and the arguments of each claude run.
+func signInSandbox(t *testing.T, out string) (config string, runs func() []string) {
+	t.Helper()
 	dir := t.TempDir()
 	t.Setenv("CLAUDE_CONFIG_DIR", dir)
-	runs := fakeClaude(t, signedInJSON)
-	config := filepath.Join(dir, ".claude.json")
+	return filepath.Join(dir, ".claude.json"), fakeClaude(t, out)
+}
 
-	// Unbuffered: a send is taken only when the waiter has finished the last one.
-	changes := make(chan struct{})
-	stopped := make(chan struct{})
-	watch := func() (<-chan struct{}, func()) { return changes, func() { close(stopped) } }
+func writeConfig(t *testing.T, path, body string) {
+	t.Helper()
+	if err := os.WriteFile(path, []byte(body), 0o600); err != nil {
+		t.Fatal(err)
+	}
+}
 
-	_, cmd := twoAgents(t).WithSignInWatch(watch).Update(signInCheckedMsg{Text: loggedOutJSON})
+const (
+	namesAnAccount = `{"oauthAccount":{"accountUuid":"a1"}}`
+	namesNoAccount = `{"numStartups":3}`
+)
+
+// stoppable is a watch over a channel the test writes: whether it was taken, how
+// often, and whether it was stopped.
+type stoppable struct {
+	changes chan struct{}
+	stopped chan struct{}
+	took    chan struct{}
+	once    sync.Once
+	taken   atomic.Int32
+}
+
+func newStoppable() *stoppable {
+	return &stoppable{changes: make(chan struct{}), stopped: make(chan struct{}), took: make(chan struct{})}
+}
+
+func (w *stoppable) watch() (<-chan struct{}, func()) {
+	w.taken.Add(1)
+	w.once.Do(func() { close(w.took) })
+	return w.changes, func() { close(w.stopped) }
+}
+
+func (w *stoppable) awaitTaken(t *testing.T) {
+	t.Helper()
+	select {
+	case <-w.took:
+	case <-time.After(10 * time.Second):
+		t.Fatal("the waiter never took the watch")
+	}
+}
+
+func (w *stoppable) awaitStopped(t *testing.T, why string) {
+	t.Helper()
+	select {
+	case <-w.stopped:
+	case <-time.After(10 * time.Second):
+		t.Errorf("the watch was not stopped %s", why)
+	}
+}
+
+// awaitRuns waits for claude to have been asked n times in all.
+func awaitRuns(t *testing.T, runs func() []string, n int) {
+	t.Helper()
+	deadline := time.Now().Add(10 * time.Second)
+	for len(runs()) < n {
+		if time.Now().After(deadline) {
+			t.Fatalf("claude was asked %d times, want %d", len(runs()), n)
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+}
+
+// A change to Claude's config file is a login only when it names an account, so
+// claude's own rewrites of the file - every process does - cost a file read and
+// never a claude run.
+func TestTheWatchLiftsThePinOnceTheConfigNamesAnAccountAndClaudeConfirmsIt(t *testing.T) {
+	config, runs := signInSandbox(t, signedInJSON)
+	w := newStoppable()
+	_, cmd := twoAgents(t).WithSignInWatch(w.watch).Update(signInCheckedMsg{Text: loggedOutJSON})
 	got := awaitConfig(t, cmd)
 
 	// A rewrite that names no account is read and does not ask claude: the second
-	// send is only taken once the first has been handled.
-	if err := os.WriteFile(config, []byte(`{"numStartups":3}`), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	sendChange(t, changes)
-	sendChange(t, changes)
+	// send is only taken once the first has been handled (the channel is unbuffered).
+	writeConfig(t, config, namesNoAccount)
+	sendChange(t, w.changes)
+	sendChange(t, w.changes)
 	if n := len(runs()); n != 0 {
 		t.Fatalf("a rewrite naming no account ran claude %d times", n)
 	}
 
 	// A login names one. Nudge until the waiter answers: it may already have read
 	// the new file while handling the last change.
-	if err := os.WriteFile(config, []byte(`{"oauthAccount":{"accountUuid":"a1"}}`), 0o600); err != nil {
-		t.Fatal(err)
-	}
+	writeConfig(t, config, namesAnAccount)
 	var msg tea.Msg
 	for msg == nil {
 		select {
-		case changes <- struct{}{}:
+		case w.changes <- struct{}{}:
 		case msg = <-got:
 		case <-time.After(10 * time.Second):
 			t.Fatal("a config naming an account, with claude signed in, never answered")
@@ -295,66 +357,117 @@ func TestTheWatchLiftsThePinOnceTheConfigNamesAnAccountAndClaudeConfirmsIt(t *te
 	if n := len(runs()); n == 0 {
 		t.Error("the proof was taken without asking claude")
 	}
-	select {
-	case <-stopped:
-	case <-time.After(10 * time.Second):
-		t.Error("the watch was not stopped once it had its proof")
-	}
+	w.awaitStopped(t, "once it had its proof")
 }
 
-// An account the config names that claude still calls signed out is no proof.
-func TestAConfigNamingAnAccountThatClaudeCallsSignedOutIsNoProof(t *testing.T) {
-	dir := t.TempDir()
-	t.Setenv("CLAUDE_CONFIG_DIR", dir)
-	runs := fakeClaude(t, loggedOutJSON)
-	if err := os.WriteFile(filepath.Join(dir, ".claude.json"), []byte(`{"oauthAccount":{"accountUuid":"a1"}}`), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	changes := make(chan struct{}) // unbuffered: the second send is taken after the first is handled
-	stopped := make(chan struct{})
-	watch := func() (<-chan struct{}, func()) { return changes, func() { close(stopped) } }
-
-	m, cmd := twoAgents(t).WithSignInWatch(watch).Update(signInCheckedMsg{Text: loggedOutJSON})
+// A config that names an account claude still calls signed out is no proof, and
+// is asked about once for as long as its bytes stay as they are: an event in the
+// directory that changes nothing in the file - an editor's temporary file in
+// $HOME, a rewrite to the same bytes - costs a read and no process. A file that
+// changes is asked about again.
+func TestAConfigNamingAnAccountThatClaudeCallsSignedOutIsAskedAboutOncePerContent(t *testing.T) {
+	config, runs := signInSandbox(t, loggedOutJSON)
+	writeConfig(t, config, namesAnAccount)
+	w := newStoppable()
+	m, cmd := twoAgents(t).WithSignInWatch(w.watch).Update(signInCheckedMsg{Text: loggedOutJSON})
 	got := awaitConfig(t, cmd)
-	sendChange(t, changes)
-	sendChange(t, changes)
-	if n := len(runs()); n == 0 {
-		t.Fatal("claude was never asked")
+
+	awaitRuns(t, runs, 1) // the waiter's first look, with no change at all
+	sendChange(t, w.changes)
+	sendChange(t, w.changes)
+	if n := len(runs()); n != 1 {
+		t.Fatalf("two events that changed nothing in the file ran claude %d times in all, want 1", n)
+	}
+
+	writeConfig(t, config, `{"oauthAccount":{"accountUuid":"a1"},"numStartups":9}`)
+	sendChange(t, w.changes)
+	awaitRuns(t, runs, 2)
+	sendChange(t, w.changes)
+	if n := len(runs()); n != 2 {
+		t.Fatalf("a changed file was asked about %d times in all, want 2", n)
 	}
 	select {
 	case msg := <-got:
 		t.Fatalf("a signed-out claude was taken as proof: %#v", msg)
 	default:
 	}
-	// The pin lifts some other way, and the waiter ends and lets the watch go.
-	m.(App).signInProved()
+
+	// Lifted some other way, the waiter ends and lets the watch go, and the model
+	// that was handed the proof is the one that shows the pin gone.
+	lifted := m.(App).apply(healthyTurn("s2")).signInProved()
+	if strings.Contains(lifted.pinnedNotice(), signInWords) {
+		t.Errorf("the pin stands after the proof: %q", lifted.pinnedNotice())
+	}
 	if msg := awaitMsg(t, "the waiter after another proof", got); msg != nil {
 		t.Errorf("the waiter answered %#v after the pin was lifted elsewhere", msg)
 	}
-	select {
-	case <-stopped:
-	case <-time.After(10 * time.Second):
-		t.Error("the watch was not stopped when the pin was lifted elsewhere")
+	w.awaitStopped(t, "when the pin was lifted elsewhere")
+}
+
+// A login that lands between the startup check and the watch raises no event, so
+// the waiter looks once when it has the watch: here nothing ever changes.
+func TestAWaiterLooksAtTheConfigOnceItHasTheWatch(t *testing.T) {
+	config, runs := signInSandbox(t, signedInJSON)
+	writeConfig(t, config, namesAnAccount)
+	w := newStoppable()
+	_, cmd := twoAgents(t).WithSignInWatch(w.watch).Update(signInCheckedMsg{Text: loggedOutJSON})
+	if _, ok := awaitMsg(t, "a login that landed before the watch", awaitConfig(t, cmd)).(signInProvedMsg); !ok {
+		t.Fatal("a login that landed before the watch was never seen")
+	}
+	if len(runs()) != 1 {
+		t.Errorf("claude was asked %d times, want once", len(runs()))
+	}
+	w.awaitStopped(t, "once it had its proof")
+}
+
+// A proof can finish the pin before Bubble Tea has run the waiter, and then there
+// is nothing to watch for: it takes no watch and asks nothing.
+func TestAWaiterThatWasEndedBeforeItRanTakesNoWatch(t *testing.T) {
+	config, runs := signInSandbox(t, signedInJSON)
+	writeConfig(t, config, namesAnAccount)
+	w := newStoppable()
+	m, cmd := twoAgents(t).WithSignInWatch(w.watch).Update(signInCheckedMsg{Text: loggedOutJSON})
+	m.(App).signInProved()
+	if msg := awaitMsg(t, "an ended waiter", awaitConfig(t, cmd)); msg != nil {
+		t.Errorf("an ended waiter answered %#v", msg)
+	}
+	if w.taken.Load() != 0 || len(runs()) != 0 {
+		t.Errorf("an ended waiter took the watch %d times and asked claude %d times", w.taken.Load(), len(runs()))
 	}
 }
 
 // Whoever proves it first ends the watch: a turn that goes through, say, while
 // the waiter is parked on a channel nothing will write to.
 func TestAnotherProofEndsTheWatchWithoutAChange(t *testing.T) {
-	changes := make(chan struct{})
-	stopped := make(chan struct{})
-	watch := func() (<-chan struct{}, func()) { return changes, func() { close(stopped) } }
-	a := reportStates(twoAgents(t).WithSignInWatch(watch), map[string]string{"s1": rpc.StateIdle, "s2": rpc.StateIdle})
+	signInSandbox(t, signedInJSON)
+	w := newStoppable()
+	a := reportStates(twoAgents(t).WithSignInWatch(w.watch), map[string]string{"s1": rpc.StateIdle, "s2": rpc.StateIdle})
 	m, cmd := a.Update(signInCheckedMsg{Text: loggedOutJSON})
 	got := awaitConfig(t, cmd)
+	w.awaitTaken(t) // a proof before the waiter runs takes no watch at all, which is the next test
 
-	m.(App).apply(healthyTurn("s2"))
+	lifted := m.(App).apply(healthyTurn("s2"))
+	if strings.Contains(lifted.pinnedNotice(), signInWords) {
+		t.Errorf("the pin stands after the turn: %q", lifted.pinnedNotice())
+	}
 	if msg := awaitMsg(t, "the waiter", got); msg != nil {
 		t.Errorf("the waiter answered %#v, want to end silently", msg)
 	}
-	select {
-	case <-stopped:
-	case <-time.After(10 * time.Second):
-		t.Error("the watch outlived the pin")
+	w.awaitStopped(t, "after the pin")
+}
+
+// Claude saying it is signed in is the same evidence whether /login or the watch
+// asked: sessions parked for the dead login wake on it. Lifting the pin alone
+// would leave them parked with every agent idle and nothing to say why.
+func TestTheWatchsProofWakesSessionsParkedForADeadLogin(t *testing.T) {
+	watch, _ := idleWatch()
+	m, _ := apiParkedApp(t).WithSignInWatch(watch).Update(signInCheckedMsg{Text: loggedOutJSON})
+	m, cmd := m.Update(signInProvedMsg{})
+	got := m.(App)
+	if _, waking := got.waking["s1"]; !waking || cmd == nil {
+		t.Errorf("the watch's proof lifted the pin and woke nothing: waking=%v cmd=%v", got.waking, cmd != nil)
+	}
+	if got.pinnedNotice() != "" && strings.Contains(got.pinnedNotice(), signInWords) {
+		t.Errorf("the pin stands: %q", got.pinnedNotice())
 	}
 }

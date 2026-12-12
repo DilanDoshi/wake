@@ -109,9 +109,10 @@ fi
 if ! command -v claude >/dev/null 2>&1; then
 	say "Every Wake agent is a Claude Code session, and claude is not on your PATH yet."
 	say "Install Claude Code ($claude_setup) and sign in before you run wake."
-elif claude auth status --json 2>/dev/null | grep -Eq '"loggedIn"[[:space:]]*:[[:space:]]*false'; then
+elif claude auth status --json 2>/dev/null </dev/null | grep -Eq '"loggedIn"[[:space:]]*:[[:space:]]*false'; then
 	# Only on claude's own word: one too old to know `auth`, or one that answers
-	# something else, says nothing here.
+	# something else, says nothing here. No stdin: this script's own is the pipe it
+	# is being read from.
 	say "Claude Code is installed but not signed in. Run claude auth login before you run wake."
 fi
 say "Run wake inside a project to start your first fleet."
