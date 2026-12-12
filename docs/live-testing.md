@@ -45,10 +45,10 @@ pressing it on your machine produce anything at all?
 
 | Key | Should do | If nothing happens |
 |---|---|---|
-| `⇥` | Move the keys between the room and the conversation open beside it | The terminal is sending it as something else, or it is being eaten by a multiplexer |
+| `⇥` | Nothing by itself: no focus change, no tab in the draft. It completes a `/` or `@` word (below) | The terminal is sending it as something else, or it is being eaten by a multiplexer |
 | `⇧⇥` | Cycle the permission mode (plan / auto / default) for the picked agent. The label moves when the daemon's *receipt* lands, not on the keystroke | Same — and `⇧⇥` is the more likely of the two to be intercepted. tmux swallows it by default |
 | `⌃X` | Jump to the next blocked agent | This moved off `⇧⇥` in PR #11; if your hands know the old one, that is the thing to watch for |
-| `⇧←` `⇧→` | Move the keys to the pane left or right of the focused one, among panes **already open**. It never opens one — that is `⇥` | **The row most likely to fail.** Terminal.app's default profile may send a bare arrow rather than `CSI 1;2C`/`1;2D`, which would move the roster cursor instead of the keys. iTerm2, Ghostty, kitty, WezTerm and Alacritty all send the CSI. If nothing happens, `cat -v` and press it: you want `^[[1;2C` |
+| `⇧←` `⇧→` | Move the keys to the pane left or right of the focused one, among panes **already open**, a column the window has slid off screen included. It never opens one | **The row most likely to fail.** Terminal.app's default profile may send a bare arrow rather than `CSI 1;2C`/`1;2D`, which would move the roster cursor instead of the keys. iTerm2, Ghostty, kitty, WezTerm and Alacritty all send the CSI. If nothing happens, `cat -v` and press it: you want `^[[1;2C` |
 | `⇧↑` `⇧↓` | Move the keys between the two halves of a column split by `⌃B`. In an unsplit column they say so and do nothing | Same question as the row above, on `CSI 1;2A`/`1;2B` |
 | `⌃D` | Open a DM with the agent the roster has selected | Check it is not being read as EOF |
 | `⌃Y` | Open that same agent in a new column beside the room | It shadows nothing anywhere, so nothing arriving means the byte is being taken above Wake |
@@ -64,7 +64,7 @@ pressing it on your machine produce anything at all?
 | `⌃Q` | Park every agent, then close Wake | The one key here whose terminal behaviour is unproved — see the flow-control note below |
 | `⌃T` | Flip the mention mode. The notice row says which reading is now on; with `@name …` in the composer the target line reads `→ @name · open · N turns` or `→ @name · direct` | On macOS `⌃T` is `VSTATUS` and prints a load-average line instead — see the note below |
 | `↵` | Send. With a completion menu up it takes the highlighted completion instead — unless the word is already typed exactly as offered (`/clear`), when it sends | If `↵` sends a half-typed `/resu` while the menu is on screen, the Enter case is not seeing the menu. If `/clear⏎` needs two presses, the already-typed rule is not holding |
-| `⇥` *with a completion menu up* | Take the highlighted completion. Over a `/` or `@` word nothing completes (a misspelled skill) it does nothing; anywhere else it moves the keys between panes, as above | The menu and the pane move are the same key and only one of them can be wrong at a time — if `⇥` moves panes while a menu is on screen, or while you are mid-`/word`, it is not seeing the draft |
+| `⇥` *with a completion menu up* | Take the highlighted completion. Over a `/` or `@` word nothing completes (a misspelled skill) it does nothing, and so it does on any draft with no menu | If `⇥` moves panes or types a tab character anywhere, it is not the build under test |
 | `⌃N` / `⌃P` | Walk the completion menu down and up. They do nothing when there is no menu | `⌃N` is `\x0e` (SO) and `⌃P` is `\x10` (DLE). The pty suite proves bubbletea receives both; nothing has proved a real tmux, ssh or terminal emulator passes them through, and readline binds both to history — which is what to watch for |
 | `⌥↵` / `⌃J` | Put a **newline** in the draft instead of sending it | `⌃J` needs no setup and should always work. `⌥↵` is what your terminal sends for it — see the ⇧↵ note below |
 | `⌥↑` / `⌥↓` | Walk back through what you typed into this pane, and forward again | **The one new key here whose delivery depends on a setting.** See the ⌥ note below |
@@ -262,7 +262,7 @@ cell crossed, at whatever rate your hardware produces, which is the thing that c
 - [ ] **Click an agent in the sidebar.** It opens in a new column next to the sidebar and the
       pane that had the keys is untouched. Click an agent already open: its pane takes the keys,
       no column is added. At under 120 columns the window carries one pane, so the click **replaces** the pane on screen (a second click
-      replaces that, the room's group chat is only a `⇥` away) and no columns pile up behind it.
+      replaces that, the room's group chat is only a `⇧←` away) and no columns pile up behind it.
 - [ ] **Drag an agent out of the sidebar.** A small tag in its colour follows the pointer with no lag;
       the pane under it outlines its bottom half (open below), or the column strip beside the sidebar
       (new column) - or, in a window under 120 columns, the pane the drop will replace; the outline
@@ -491,9 +491,9 @@ measured here is whether it *feels* like theft.
 
 - [ ] Type `/fork` on an idle agent, then keep typing into the parent's composer while the fork
       starts. When the pane switches, check where your keystrokes went and whether the parent's
-      half-typed draft is still there when you `⇥` back to it.
+      half-typed draft is still there when you come back to it with `⌃F`.
 - [ ] Send `/fork` twice in a row. Both forks should open; the second one keeps the pane, and the
-      first is one `⇥` away. The notice row should read `forking @alex… (×2)`.
+      first has no pane and is one `⌃F` away. The notice row should read `forking @alex… (×2)`.
 - [ ] Read the confirmation line. It has to be legible at your terminal width — it is one truncated
       row, and the half that matters ("nothing @alex does next reaches it") is at the **end** of it.
       If your window cuts it, say so: the sentence is the whole mitigation for a fork being a
@@ -838,8 +838,7 @@ New with the `/`-and-`@` completion. Everything here is a judgement a test canno
 - [ ] **`⇥` and `↵` over a word being typed.** With a menu up both complete the highlighted offer
       (`↵` sends instead when the word is already typed in full). Over a `/` or `@` word nothing
       matches — type `/zzzskil` — `⇥` does nothing, and `↵` sends it as text. On any other draft
-      `⇥` still moves the keys between panes. The question is whether a misspelled skill ever
-      still lands you in a conversation you did not choose.
+      `⇥` does nothing either: it moves no pane and leaves no tab in the draft.
 - [ ] **`@` in the room with 15–30 agents up, and a bare `/` over a long skill list.** Names first,
       then paths. `↓` must walk past the rows drawn to the last offer and `↑` back, the highlight
       always on screen and `+N above · +M below` under the rows; try it in a short window (24 rows)

@@ -16,7 +16,7 @@ package ui
 // walks. What is left per frame is a comparison against the pane and the draft
 // it was built for, which is also what closes it.
 //
-// **⇥ and `↵` accept, ↑↓ walk, and ⇥ stays put over a word being typed.** ⌃N/⌃P
+// **⇥ and `↵` accept, ↑↓ walk, and ⇥ is nothing where there is no word.** ⌃N/⌃P
 // walk too as aliases - the ⌃ pair read above App.key's switch the way cardKey
 // and pickerKey are, ↑↓ in the KeyUp/KeyDown cases after the cursor-move guard,
 // `↵` in the Enter case behind the newline and the armed detach. None takes a
@@ -33,9 +33,8 @@ package ui
 // offers is the list to completionCeiling, ↓ walks all of it, and the pane's rows
 // scroll to the cursor.
 //
-// ⇥ over a word the menu was built for is the draft's whether or not anything
-// matches. It used to fall through to the conversation ring when a misspelled
-// skill left no menu, and land somewhere unexpected; typingWord is that word.
+// ⇥ moves no pane (owner's 2026-12-12 ask: ⇧←→ alone does): with no menu it is
+// taken and ignored (App.key), a misspelled skill included.
 //
 // ↑↓ are the menu's only when the text cursor has no row to move into - the
 // single-line `/`or`@` draft, which is the common case. On a multi-line draft the
@@ -646,15 +645,13 @@ func (a App) completionUp() bool {
 		a.completion.draft == a.composer().Value()
 }
 
-// completionKey is ⇥ to complete and ⌃N/⌃P to walk, and ⇥ taken and ignored
-// over a `/` or `@` word nothing completes. ↑↓ and ↵ are App.key's own cases.
+// completionKey is ⇥ to complete and ⌃N/⌃P to walk. ↑↓ and ↵ are App.key's own
+// cases, and so is ⇥ with no menu up.
 //
 // Read above App.key's switch, exactly as pickerKey is.
 func (a App) completionKey(m tea.KeyMsg) (App, tea.Cmd, bool) {
 	if !a.completionUp() {
-		// A misspelled skill leaves no menu, and ⇥ would then be the conversation
-		// ring's. The word being typed keeps it.
-		return a, nil, m.Type == tea.KeyTab && a.typingWord()
+		return a, nil, false
 	}
 	switch m.Type {
 	case tea.KeyTab:
@@ -666,17 +663,6 @@ func (a App) completionKey(m tea.KeyMsg) (App, tea.Cmd, bool) {
 		return a.walkCompletion(-1), nil, true
 	}
 	return a, nil, false
-}
-
-// typingWord reports whether a menu was built for this pane and draft, offers or
-// no: the cursor is at the end of a word completing() describes - a `/` or `@`
-// word, or the `/team` argument where that runs. It reads the menu rather than
-// the stems so the two cannot drift, and so a form the context refuses (`/team`
-// in the room) is no word. A draft ending in any `/word` counts - `see /tmp`
-// included - and one ending in `now` after a command (`/clear now`) does not.
-func (a App) typingWord() bool {
-	c := a.completion
-	return c.draft != "" && c.pane == a.focus && c.draft == a.composer().Value()
 }
 
 // typedAs reports whether offer is the word already being completed: as typed,

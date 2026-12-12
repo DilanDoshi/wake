@@ -73,9 +73,9 @@ KEY_GROUPS = [
             ),
             key(
                 ["⇥"],
-                "Next pane",
-                "Moves typing to the next open pane. While you are typing a / or @ word, "
-                "it completes that word instead.",
+                "Complete",
+                "Completes the / or @ word you are typing. Anywhere else it does nothing; "
+                "⇧← and ⇧→ are the keys that move between panes.",
                 ("⇥",),
             ),
             key(

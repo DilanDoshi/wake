@@ -7,7 +7,6 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
-	"slices"
 	"strings"
 	"testing"
 
@@ -143,7 +142,7 @@ func TestTheNewAgentPrefillsTheRoomsMentionInsteadOfOpeningAPane(t *testing.T) {
 	conn, sent := pipeClient(t)
 	a := dmApp(conn, Stream{}, "s1", "alex").withAgents("alex").withSize(200, 40)
 	mustBeALiveConversation(t, a)
-	beforeGrid, beforeOrder := a.grid, slices.Clone(a.dmOrder)
+	beforeGrid := a.grid
 
 	m, cmd := typeAndSubmit(a, "/new")
 	a = m.(App)
@@ -165,9 +164,6 @@ func TestTheNewAgentPrefillsTheRoomsMentionInsteadOfOpeningAPane(t *testing.T) {
 	}
 	if !reflect.DeepEqual(a.grid, beforeGrid) {
 		t.Errorf("a fresh /new spawn changed the grid from %+v to %+v", beforeGrid, a.grid)
-	}
-	if !slices.Equal(a.dmOrder, beforeOrder) {
-		t.Errorf("a fresh /new spawn changed the ring ⇥ walks from %v to %v", beforeOrder, a.dmOrder)
 	}
 	if len(a.pendingStarts) != 0 {
 		t.Errorf("%d starts are still pending after the agent arrived: the next session given that id "+

@@ -256,6 +256,10 @@ class Route(unittest.TestCase):
         self.assertEqual(shiftkeys.route(b"\x07", {}), [(0, b"\x1b[1;2B")])
         self.assertEqual(shiftkeys.route(b"x\x0by", {}), [(0, b"x\x1b[1;2Ay")])
 
+    def test_ctrl_p_and_ctrl_t_are_the_pane_keys(self):
+        self.assertEqual(shiftkeys.route(b"\x10", {}), [(0, b"\x1b[1;2D")])
+        self.assertEqual(shiftkeys.route(b"a\x14b", {}), [(0, b"a\x1b[1;2Cb")])
+
     def test_plain_bytes_pass_in_one_write(self):
         self.assertEqual(shiftkeys.route(b"hello", {}), [(0, b"hello")])
 

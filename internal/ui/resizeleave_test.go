@@ -51,11 +51,11 @@ func TestAResizeThereAndBackDrawsTheRuleOnlyOverWhatLandedWhileHidden(t *testing
 	}
 }
 
-// A ⇥ while a widening is pending: the pending width draws both panes, so the
+// A ⇧← while a widening is pending: the pending width draws both panes, so the
 // conversation was never hidden and refocus may not leave it, or the seam, which
 // sees it drawn before and after, never resumes it and a rule is drawn over
 // words said in front of the reader.
-func TestATabWhileAWideningIsPendingLeavesNothing(t *testing.T) {
+func TestAMoveToTheRoomWhileAWideningIsPendingLeavesNothing(t *testing.T) {
 	fresh(t)
 	a := NewRoomApp(nil, Stream{}, uxFleet(nil)).WithOpenDM("s1", "alex")
 	a = updated(a, tea.WindowSizeMsg{Width: dmTakeoverColumns - 10, Height: 45})
@@ -65,9 +65,9 @@ func TestATabWhileAWideningIsPendingLeavesNothing(t *testing.T) {
 	say("read at the narrow width.")
 	a = updated(a.refocus("s1"), nudge{})
 	a = updated(a, tea.WindowSizeMsg{Width: 200, Height: 45})
-	a = updated(a, tea.KeyMsg{Type: tea.KeyTab})
+	a = updated(a, tea.KeyMsg{Type: tea.KeyShiftLeft})
 	if a.focus != "" {
-		t.Fatalf("⇥ left the keys with %q, want the room's", a.focus)
+		t.Fatalf("⇧← left the keys with %q, want the room's", a.focus)
 	}
 	a = updated(a, geometrySettledMsg{gen: a.geoGen})
 	say("said in front of the reader.")

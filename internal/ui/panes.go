@@ -57,17 +57,11 @@ const (
 	// one. Named rather than silent: a control that does nothing and says
 	// nothing is the failure the legend rule exists for, arriving at runtime
 	// instead of in the legend.
-	noPaneAdvice = "no agent is selected. ↑↓ picks one, ⇧⇥ jumps to one that needs you, or click a row"
+	noPaneAdvice = "no agent is selected. ⇧↑↓ picks one, ⌃X jumps to one that needs you, or click a row"
 
-	// noOtherChat is ⇥ with nothing to move the keys to. It names both ways to
-	// get a conversation open rather than only saying there is none, because
-	// the reader's question at that moment is what to press next.
-	noOtherChat = "nothing is open beside the room. ⌃D opens a conversation, ⇧⇥ jumps to one that needs you"
-
-	// noPaneThatWay is a ⇧+arrow with no pane in that direction. It names ⇥
-	// because that is the key that reaches a conversation which is not on
-	// screen - the difference between the two is the whole reason both exist.
-	noPaneThatWay = "no pane that way. ⇥ walks every conversation, ⌃Y opens one beside this"
+	// noPaneThatWay is a ⇧+arrow with no pane in that direction. It names the
+	// two keys that get a conversation on screen: ⌃F by name, ⌃Y beside this one.
+	noPaneThatWay = "no pane that way. ⌃F finds an agent, ⌃Y opens one beside this"
 
 	// noRowBelow is ⌃B from a pane that is already the bottom of its column.
 	// A column splits once - spec §8 - so it names the key that still has
@@ -76,7 +70,7 @@ const (
 
 	// roomNeverCloses is ⌃W on the group chat, which is the one pane always
 	// drawn. It says what the key is for rather than doing nothing.
-	roomNeverCloses = "the room stays open. ⌃W closes a conversation - ⇥ moves the keys to one"
+	roomNeverCloses = "the room stays open. ⌃W closes a conversation - ⇧→ moves the keys to one"
 )
 
 // dm is the focused conversation, or the zero DM when the room has the keys.
@@ -115,7 +109,7 @@ func (a App) withComposer(c Composer) App {
 // refocusBlink revives the focused composer's caret when the keys have just
 // moved to it. A focus change kills the previous pane's blink loop (see
 // Composer.Refocus), and App.Update is the one place every focus path passes
-// through on its way out - a click, ⇥, ⇧+arrow and opening a conversation all
+// through on its way out - a click, ⇧+arrow and opening a conversation all
 // reach it. It does nothing when the focus did not move, which is every frame,
 // keystroke and heartbeat: only an actual move may reset the caret to visible,
 // or an idle pane would stop blinking.
@@ -336,13 +330,6 @@ func (a App) show(sessionID, name string, place func(Grid) Grid) App {
 		// a fresh DM: a reopened one already holds its turns. See dm.go's seed.
 		a = a.withDM(sessionID, NewDM(sessionID, name).withRoomSeed(a.room.turnsFor(sessionID)))
 	}
-	if !slices.Contains(a.dmOrder, sessionID) {
-		// The ring ⇥ walks, in the order a person opened things. Keyed on the
-		// ring rather than on the map because closing takes a conversation out
-		// of the ring and keeps its transcript, so "already have a DM for it" is
-		// not the same question as "is it already in the ring".
-		a.dmOrder = append(slices.Clone(a.dmOrder), sessionID)
-	}
 	a.grid = place(a.grid)
 	if displaced, ok := displacedBy(before, a.grid, sessionID); ok && slices.Contains(drawn, displaced) {
 		// The conversation that lost the slot is the one somebody is leaving,
@@ -416,24 +403,12 @@ func (a App) closeDM() App {
 		notice.Report("%s", roomNeverCloses)
 		return a
 	}
-	return a.hideDM(true)
+	return a.hideDM()
 }
 
-// hideDM takes the second pane away. leaveRing says whether the conversation
-// also stops being one ⇥ walks through.
-//
-// The two are different facts and only one of them is about the ring. **The
-// operator closed this** is ⌃W, and what you close is what you are done with -
-// which is what keeps ⇥ short, since without it the ring only ever grows: ⇧⇥
-// opens a conversation too, so at 15-30 agents it fills up on its own as they
-// block, and ⇥ back to the room costs one press per conversation ever opened.
-// **The layout had to close it in order to show the room** is showRoom below the
-// takeover width, where the room is never drawn beside a conversation.
-// Conflating the two meant every ⇥ that landed on the room permanently removed
-// the conversation that had just had the keys - at 110 columns, an ordinary
-// laptop, the focus key ate one ring member per lap, which is the mirror image
-// of the hole the pruning was added to close.
-func (a App) hideDM(leaveRing bool) App {
+// hideDM takes the second pane away, keeping the conversation in dms for when it
+// comes back.
+func (a App) hideDM() App {
 	if a.focus == "" {
 		return a
 	}
@@ -442,11 +417,6 @@ func (a App) hideDM(leaveRing bool) App {
 	// it has to be kept as well or reopening lands them at the bottom of
 	// whatever arrived meanwhile.
 	a = a.withDM(id, a.dm().Leave())
-	// Out of the ring, and only out of the ring: the transcript stays in dms for
-	// when it comes back.
-	if at := slices.Index(a.dmOrder, id); leaveRing && at >= 0 {
-		a.dmOrder = slices.Delete(slices.Clone(a.dmOrder), at, at+1)
-	}
 	// The keys go to whatever takes the space, which is always a pane still
 	// drawn. Read before the close, because afterwards the column is gone.
 	next := a.grid.Neighbour(id)
@@ -455,52 +425,14 @@ func (a App) hideDM(leaveRing bool) App {
 	return a.withFocus(next).resizePanes().retarget()
 }
 
-// chats is the ring ⇥ moves the keys around: the room, then every conversation
-// that has been opened, in the order they were opened.
-//
-// The room is in the ring rather than on a key of its own, which is what lets
-// one binding carry both jobs this task was handed - moving the focus between
-// the two panes, and switching between the conversations open behind them. With
-// one DM open it is a toggle; with three it is a cycle; and it is the only
-// keyboard route to the room's composer, which is where @all is typed.
-//
-// "" is the room. Fixed order, because a ring that reorders under a repeated
-// press revisits one conversation and skips another - which rules out attention
-// rank, the tempting alternative, since it moves whenever an agent blocks.
-func (a App) chats() []string { return append([]string{""}, a.dmOrder...) }
-
-// nextChat moves the keys to the next conversation in the ring.
-func (a App) nextChat() App {
-	ring := a.chats()
-	if len(ring) < 2 {
-		notice.Report("%s", noOtherChat)
-		return a
-	}
-	at := 0
-	if a.focus != "" {
-		// Not found reads as -1 and lands on the room, which is where a ring
-		// that has lost track of itself should put somebody.
-		at = max(slices.Index(ring, a.focus), 0)
-	}
-	next := ring[(at+1)%len(ring)]
-	if a.grid.Has(next) {
-		// Already drawn, so this is a focus change and nothing else. Opening it
-		// again would move a pane somebody is looking at.
-		a.fleet = a.fleet.Focus(next)
-		return a.refocus(next).retarget()
-	}
-	return a.openDMWith(next, a.agentName(next))
-}
-
 // movePane moves the keys to the pane in a direction.
 //
-// The other half of ⇥, and bounded where ⇥ is not: this walks the panes that
-// are *drawn* and opens nothing, so a direction with no pane in it says so
-// rather than reaching into the ring for one. It does not wrap either - in a
-// two-pane grid a wrapping ⇧← and ⇧→ are the same key.
+// ⇧←→ is the only key that moves between panes. It walks the grid's columns and
+// opens nothing, so a direction with no pane in it says so, and it does not wrap -
+// in a two-pane grid a wrapping ⇧← and ⇧→ are the same key. A column the window
+// is not drawing is reached too: the window follows the focus (Layout.window).
 //
-// The focus change itself is nextChat's already-drawn branch, which is where
-// the fleet's read mark and the room's target line get corrected.
+// The fleet's read mark and the room's target line are corrected here.
 func (a App) movePane(d Direction) App {
 	next, ok := a.grid.Toward(a.focus, d)
 	if !ok {
@@ -516,14 +448,14 @@ func (a App) movePane(d Direction) App {
 // It needs no takeover branch of its own any more: the room is Cols[0] and the
 // drawn window follows the focus, so focusing the room is what puts it back on
 // screen at a width too narrow for two columns. The conversation it moved away
-// from keeps its place in the grid and in the ring - ⇥ is moving the focus, not
-// closing anything. See Layout.window and hideDM.
+// from keeps its place in the grid - moving the focus closes nothing. See
+// Layout.window and hideDM.
 func (a App) showRoom() App { return a.refocus("") }
 
 // refocus moves the keys and marks anything the move pushed off screen as left.
 //
 // Going off screen is a *drawing* outcome now rather than a grid change: below
-// the takeover only the focused column is drawn, so ⇥ to the room can take a
+// the takeover only the focused column is drawn, so a move to the room can take a
 // conversation off screen without touching the grid at all. The last-read
 // boundary is anchored to leaving, so leaving has to mean "stopped being drawn"
 // or the marker is silently lost at exactly the width where the conversation is

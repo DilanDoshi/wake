@@ -70,8 +70,8 @@ screen-scrapes** — all state comes from structured JSON on stdout.
   idle+empty → rewind picker · `↑↓` prompt history (or cursor on a multi-line draft; `↑` with messages
   queued takes them back) · `⇧↑↓` pick agent or channel · `⌃O`
   arm detach (`↵` confirms, `⌃O` cancels) · `⌃C` park focused · `⌃Q` arm park-all & quit (second
-  `⌃Q` confirms) · **`⌃C⌃C` emergency quit** (read off the tty before Bubble Tea) · `⇥` focus (completes
-  over a `/` or `@` word) · `⇧⇥` permission mode · `⌃X` next blocked · `⌃F` jump to an agent by name · `⇧←→` move between drawn panes · `⌥↵`/`⌃J` newline ·
+  `⌃Q` confirms) · **`⌃C⌃C` emergency quit** (read off the tty before Bubble Tea) · `⇥` completes a `/` or `@`
+  word and does nothing elsewhere · `⇧⇥` permission mode · `⌃X` next blocked · `⌃F` jump to an agent by name · `⇧←→` move between panes · `⌥↵`/`⌃J` newline ·
   `⌃D` open here · `⌃Y` new column · `⌃B` open below · `⌃W` close pane · `⌃R` show or hide the right
   sidebar · `⇞⇟` scroll a page · `⌃A` toggle the
   lone-`@name`/`@team` narrowing · `⌃E` expand folded results / card descriptions.
@@ -404,8 +404,8 @@ One line each; the full argument is in the named file or `docs/notes/decisions.m
   `internal/ui/testdata/claude-mode-cycle.json`); `init` corrects stale beliefs; a mode does not
   survive a park. `internal/ui` never spells a mode word — use core's constants. `internal/ui/mode.go`.
 - **Grid keys are single bytes (`⌃Y`, `⌃B`)** because `⇧↵`/`⌃⇧↵` are unnamed by bubbletea and macOS
-  eats every `⌃`/`⌃⇧`+arrow (`TestNoKeyIsACtrlArrow`, `keyprobe_test.go`). `⇧←→` move among drawn
-  panes only; vertical pane movement has no key.
+  eats every `⌃`/`⌃⇧`+arrow (`TestNoKeyIsACtrlArrow`, `keyprobe_test.go`). `⇧←→` are the only keys that move between
+  panes, over the grid's columns (one the window is not drawing too) and opening nothing; vertical pane movement has no key.
 - **Plain `↑↓`** recall prompt history unless the cursor can move within a multi-line draft —
   decided by simulating bubbles' move on a copy (`Composer.CanCursorUp/Down`), not by counting rows.
   The roster is `⇧↑↓`. `internal/ui/keys.go`, `composer.go`.
@@ -710,8 +710,8 @@ One line each; the full argument is in the named file or `docs/notes/decisions.m
 - **Completion offers and never routes; `⇥` and `↵` accept the cursored offer** (owner, 2026-10-12,
   reversing 2026-09-27's "never takes `↵`"). `↵` accepts only while that changes the draft, so a word
   typed in full (`/clear`; `@manager` where Wake reads it - the room's leading mention, an `@who`
-  command's target - is the drawn `@manager-<part>`) still sends; `⇥` stays put over any `/` or `@` word, matched or not
-  (`typingWord`), and is the conversation ring's everywhere else. Session commands/skills first, then
+  command's target - is the drawn `@manager-<part>`) still sends; `⇥` is nothing where no menu is up (owner's 2026-12-12 ask: `⇧←→` alone move
+  between panes; `App.key` takes it so it never reaches the composer, a misspelled skill included). Session commands/skills first, then
   Wake's, agents, teams (live members only), paths. **It keeps every match up to `completionCeiling`
   (`pathScanMax`) and draws a window over them - the rows its pane can draw, at most `completionRows` - moved the
   least that shows the cursor** (`windowed`, on a change of offers, draft or geometry and after each message
@@ -851,7 +851,7 @@ yet says so in bold.**
 | DM | `internal/ui/dm.go` · `dm_blocks.go` · `dmtranscript.go` · `dmretention.go` · `dmbeat.go` · `partial.go` · `partialchunks.go` (the preview's finished blocks and the synced rule) · `previewrows.go` (the answer's rows under the transcript's last line) · `toolblocks.go` · `rollup.go` · `checklist.go`/`checklistpin.go` · `followbanner.go` · `compacting.go` · `loop.go` |
 | Working/done lines | `internal/ui/beat.go` (start here) · `heartbeat.go` · `shimmer.go` · `heartbeatwords.go` · `roomwords.go` · `donewords.go` · `apiretry.go` (the line while claude retries the API) · `turnoutcome.go` (how the last turn ended: `notDone`, the failed bit) |
 | Roster, strip, status bar | `internal/ui/roster.go` · `sidebarsearch.go` (the search bar over the roster: its filter, keys and the one `rosterAgents`) · `rosterscroll.go` (the window, the wheel over the sidebar; pty test `cmd/wake/sidebarwheelscreen_unix_test.go`) · `rostersubs.go` · `tasktree.go` (running dispatches as a tree) · `subtranscript.go` (a subagent's own file read on open; daemon: `workflowdisk.go`'s `AgentHistory`) · `rostersection.go` (`all`, item 0, and the no-team box; pty test `cmd/wake/sidebarallscreen_unix_test.go`) · `usagebar.go` (the session-usage bar under the roster) · `friends.go` (the friend on it: the corner, its rows), `friendsart_skip.go`/`_ollie.go`/`_bo.go`/`_puff.go` (the art), `kittyplace.go` (as Kitty images), `cmd/wake/friends.go` (the kept pick, detection) · `awareness.go` · `statusbar.go` · `attention.go` (not `internal/core/attention.go` as the spec says) |
-| Completion | `internal/ui/completion.go` · `completionwindow.go` (the window, its rows, the key line) · `completionpath.go` · `completionpeers.go` · `completionindex.go` · `lastmessaged.go` (the agent last messaged leads the room's `@` menu) · pty tests `cmd/wake/atmenuscreen_unix_test.go`, `completionscrollscreen_unix_test.go` (the window), `atmenulastscreen_unix_test.go` (the agent last messaged) · findings `docs/superpowers/notes/2026-09-27-at-menu-findings.md` |
+| Completion | `internal/ui/completion.go` · `completionwindow.go` (the window, its rows, the key line) · `completionpath.go` · `completionpeers.go` · `completionindex.go` · `lastmessaged.go` (the agent last messaged leads the room's `@` menu) · pty tests `cmd/wake/atmenuscreen_unix_test.go`, `completionscrollscreen_unix_test.go` (the window), `atmenulastscreen_unix_test.go` (the agent last messaged), `tabstaysscreen_unix_test.go` (⇥ nothing outside a completion, ⇧←→ the only pane keys) · findings `docs/superpowers/notes/2026-09-27-at-menu-findings.md` |
 | Dynamic workflows | decode: `internal/core/workflow.go` · `encode.go`'s `workflowSnapshotOf`/`workflowOf`/`DecodeWorkflowRun`/`EncodeStopTask`/`DecodeSidechainLine` · `rawjson.go` · frames: `internal/rpc/workflow.go` · daemon: `taskreplay.go`'s `withProgress` · `workflowdisk.go` (runs and agent transcripts through an `os.Root`) · `workflowsave.go` · ui: `tasks.go` · `fleettasks.go` · `taskhold.go` (an agent's early ending, held) · `rostersubs.go`'s `workflowRow` · `taskline.go` · `workflowroom.go` · `workflowview.go` · `workflowdraw.go` · `workflowagent.go` (the agent level) · `workflowdata.go` · `workflowsave.go` · pty test `cmd/wake/workflowscreen_unix_test.go` · findings `docs/superpowers/notes/2026-09-23-workflow-findings.md` |
 | Board | `internal/ui/board.go` · `boardtile.go` · `boardtilesection.go` · `boardrows.go` · `boardscroll.go` (the window both views scroll under) · `boardtranscript.go` |
 | `!cmd` shell lines | `internal/ui/bang.go` · `bangout.go` · `bangapp.go` (dispatch, `@who !cmd`, delivery) · `roombang.go` (the room's line: message, folded output, read-back; pty test `cmd/wake/roombangscreen_unix_test.go`) · `bangproc_unix.go` · the record `core.EncodeShellRun`/`Session.SendShell`, read back by `localreply.go`'s `shellRecord` · the block `internal/core/fence.go` · findings `docs/superpowers/notes/2026-10-25-bang-to-agent-findings.md` |

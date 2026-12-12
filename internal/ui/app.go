@@ -224,17 +224,6 @@ type App struct {
 	pendingHistory []string
 	subTranscripts subTranscripts
 
-	// dmOrder is the order those conversations were opened, which is the order
-	// ⇥ moves the keys through them. A map has no order - Go randomises the
-	// iteration deliberately - so a ring derived from dms would put the same
-	// three agents in a different sequence on every press, and attention rank
-	// would reorder them between frames. See App.chats.
-	//
-	// Copied on write, like dms and for the reason Fleet copies its own order
-	// slice: an append on a value receiver writes into a backing array a
-	// discarded App still points at.
-	dmOrder []string
-
 	// grid is which of those conversations are on screen and where. See grid.go.
 	grid Grid
 
@@ -362,7 +351,7 @@ type App struct {
 	//
 	// A set rather than one slot because two presses are the feature rather
 	// than a slip, and one slot lost the first fork. Copied on write, like dms
-	// and dmOrder; awaitingStart and startSettled are its only two writers and a
+	// and dms; awaitingStart and startSettled are its only two writers and a
 	// guard derives that. **One set for both verbs** and why: starts.go.
 	pendingStarts map[string]struct{}
 

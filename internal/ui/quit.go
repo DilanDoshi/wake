@@ -21,8 +21,8 @@ package ui
 // lose a row the moment an agent dies". Both are right for an ending nobody
 // asked for. An ending this operator *typed* is one they already know about, so
 // this window drops the row rather than dimming it: departedQuit removes the
-// agent from the fleet, the ⇥ ring, the grid and the roster cursor once a report
-// confirms it ended. It is per-window - another operator's roster still shows the
+// agent from the fleet, the grid and the roster cursor once a report confirms it
+// ended. It is per-window - another operator's roster still shows the
 // `·`, the same as any ending they did not initiate.
 //
 // # Why the drop waits for the report
@@ -149,8 +149,7 @@ func (a App) awaitingQuit(id string) App {
 }
 
 // departedQuit removes every agent this window asked to /quit that a report has
-// now confirmed ended - from the fleet, the ⇥ ring, the grid and the roster
-// cursor. Run from applyStatus after the fold, on every report: the daemon
+// now confirmed ended - from the fleet, the grid and the roster cursor. Run from applyStatus after the fold, on every report: the daemon
 // re-reports the ending until it falls out of its recent ring, so this re-applies
 // the drop rather than remembering it.
 //
@@ -192,7 +191,7 @@ func (a App) departedQuit() App {
 }
 
 // forgetConversation takes one conversation off every surface that draws it: the
-// stored DM, the ⇥ ring, the grid, and the roster cursor if it rests there.
+// stored DM, the grid, and the roster cursor if it rests there.
 //
 // Unlike hideDM (⌃W), which keeps the transcript for a reopen, this forgets it:
 // a quit agent has left the fleet, so nothing can reopen its conversation and a
@@ -205,9 +204,6 @@ func (a App) forgetConversation(id string) App {
 		next := maps.Clone(a.dms)
 		delete(next, id)
 		a.dms = next
-	}
-	if at := slices.Index(a.dmOrder, id); at >= 0 {
-		a.dmOrder = slices.Delete(slices.Clone(a.dmOrder), at, at+1)
 	}
 	if a.grid.Has(id) {
 		next := a.grid.Neighbour(id)
