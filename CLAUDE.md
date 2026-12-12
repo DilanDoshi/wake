@@ -395,7 +395,7 @@ One line each; the full argument is in the named file or `docs/notes/decisions.m
   The room asks `claude auth status --json` once, from `Init` (`/login`'s runner and `core.DecodeAuthStatus`; never the
   config file, which an API key, a token or a cloud provider leaves with no account), and on a parsed `loggedIn:false`
   pins `Claude Code is not signed in. Run claude auth login in a terminal, or /login` under the timed notices and before an
-  agent's own failure pin. Anything it cannot read - claude not found, too old, a timeout, an object with no `loggedIn` -
+  agent's own failure pin; while it stands a failed turn's notice says what failed and does not send anyone to `/reauth`. Anything it cannot read - claude not found, too old, a timeout, an object with no `loggedIn` -
   pins nothing. Lifted by proof, never a clock or a poll: `/login` reporting signed in, any agent's turn the API accepted,
   or Claude's config file naming an account with claude then confirming it, asked again only when the file's bytes change
   (`daemon.WatchConfig`, held only while the pin stands, saying nothing on a refusal since stderr is the screen); that last

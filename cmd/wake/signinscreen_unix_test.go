@@ -103,3 +103,18 @@ func TestALoginElsewhereLiftsThePinWithoutATypedKey(t *testing.T) {
 
 // noticePrefixRow is how the room's notice row begins: the reserved row's "! ".
 const noticePrefixRow = "! "
+
+// The first message a signed-out user sends fails "Not logged in", and the notice
+// says what failed without the /reauth tail the 401 path ends in: /reauth
+// restarts a session onto a login, the pin under it names the way in, and the pin
+// is what the row returns to.
+func TestTheFirstMessageSignedOutDoesNotSendYouToReauth(t *testing.T) {
+	s, _ := signedOutRoom(t, 120)
+	s.await(signInRow)
+	s.awaitManagerRow()
+	s.send("hello\r")
+	s.await("Not logged in")
+	if text := s.text(); strings.Contains(text, "/reauth") {
+		t.Fatalf("a user who never signed in was sent to /reauth.\n%s", s.dump())
+	}
+}

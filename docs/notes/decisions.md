@@ -7258,7 +7258,10 @@ ruled out two suspected ones.
   gives claude no stdin, since under `curl | sh` that is the script's own pipe. Strengthened: the pty signed-in test waits for the
   fake to have answered and uses the silent agent, because the echo agent's greeting is an accepted turn that lifts any pin at
   once - the adversary's remark that the test could not fail was right, and mutating the signed-in case to pin showed it
-  surviving until the agent was changed; the lift test also asserts no notice row remains. Not changed: the first failed turn's
-  notice still ends "/reauth to bring it back", the owner's ruling being that the in-room failure notice stays as it is
-  (it shows for its moment over the pin, which then returns). Recorded in `deferred.md`: the check runs in the window's
-  environment, not the daemon's.
+  surviving until the agent was changed; the lift test also asserts no notice row remains. Changed afterwards, on the owner's word via
+  wake-orch: while the pin stands, a failed turn's notice says only what failed and no longer ends "/reauth to bring it
+  back", since /reauth restarts a session onto a login and a user who never signed in has none; the pin names the right
+  step. The session is marked all the same, so /reauth works once there is a login, and with no pin the 401 notice is as it
+  was (`TestWhileTheSignInPinStandsAFailedTurnsNoticeDoesNotSendYouToReauth`, `TestWithNoSignInPinAFailedTurnsNoticeStillNamesReauth` and the pty
+  `TestTheFirstMessageSignedOutDoesNotSendYouToReauth`; mutated four ways: the tail kept, dropped everywhere, the mark lost, and the pin keeping another text than the notice).
+  Recorded in `deferred.md`: the check runs in the window's environment, not the daemon's.

@@ -58,6 +58,11 @@ func (a App) apiErrored(sessionID string, ev core.Event) App {
 		return a.pinAPIError(sessionID, stuckPin{msg: msg, said: said, format: unreachableFormat})
 	case core.NoticeAPIError:
 		said := fmt.Sprintf(apiErrorFormat, who, msg, reauthVerb)
+		if a.signIn.out {
+			// /reauth restarts a session onto a login, and there is none yet: the
+			// pin (signin.go) names the way in, so the notice says only what failed.
+			said = fmt.Sprintf(turnFailedFormat, who, msg)
+		}
 		notice.Report("%s", said)
 		return a.markAuthFailed(sessionID).bumpAuthRetries(sessionID).pinAPIError(sessionID, stuckPin{msg: msg, said: said})
 	}

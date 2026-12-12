@@ -471,3 +471,40 @@ func TestTheWatchsProofWakesSessionsParkedForADeadLogin(t *testing.T) {
 		t.Errorf("the pin stands: %q", got.pinnedNotice())
 	}
 }
+
+// While the pin stands, /reauth is the wrong first step for somebody who never
+// signed in, and the pin already names the right one: the failed turn's notice
+// says what failed and sends nobody to /reauth. The session is marked all the
+// same, so /reauth still works once there is a login for it to restart onto.
+func TestWhileTheSignInPinStandsAFailedTurnsNoticeDoesNotSendYouToReauth(t *testing.T) {
+	a := reportStates(signedOutRoom(t), map[string]string{"s1": rpc.StateIdle, "s2": rpc.StateIdle})
+	a = a.apply(apiErrorFrame("s1", "Not logged in · Please run /login"))
+
+	n, ok := notice.Latest()
+	if !ok || !strings.Contains(n.Text, "Not logged in") {
+		t.Fatalf("the failed turn said %q, want what failed", n.Text)
+	}
+	if strings.Contains(n.Text, reauthVerb) {
+		t.Errorf("the notice sends a signed-out user to %s: %q", reauthVerb, n.Text)
+	}
+	if _, marked := a.authFailed["s1"]; !marked {
+		t.Error("the session was not marked, so /reauth could not restart it later")
+	}
+
+	// A turn that goes through lifts the pin and takes the notice that announced
+	// the failure with it, which is only so if the notice is the text the pin kept.
+	a = a.apply(healthyTurn("s1"))
+	if n, ok := notice.Latest(); ok && strings.Contains(n.Text, "Not logged in") {
+		t.Errorf("the failure notice outlived the proof: %q", n.Text)
+	}
+}
+
+// And it is only while the pin stands: with nothing pinned the 401 path is as it
+// was, ending with the way back.
+func TestWithNoSignInPinAFailedTurnsNoticeStillNamesReauth(t *testing.T) {
+	a := reportStates(twoAgents(t), map[string]string{"s1": rpc.StateIdle, "s2": rpc.StateIdle})
+	a.apply(apiErrorFrame("s1", "Not logged in · Please run /login"))
+	if n, _ := notice.Latest(); !strings.Contains(n.Text, reauthVerb+" to bring it back") {
+		t.Errorf("the 401 notice lost its way back: %q", n.Text)
+	}
+}
