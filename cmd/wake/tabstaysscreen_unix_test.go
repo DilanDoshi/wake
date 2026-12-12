@@ -62,8 +62,9 @@ func TestTabStaysInItsPaneWhileShiftArrowsMove(t *testing.T) {
 		t.Fatalf("the conversation's draft left the screen when the keys moved.\n%s", s.dump())
 	}
 
-	// In the room: ⇥ again changes nothing, and neither does it type.
-	s.send("\t\t")
+	// In the room: ⇥ again changes nothing, and neither does it type. An odd number
+	// of presses, so a pane walk cannot look like a round trip.
+	s.send("\t\t\t")
 	s.settle()
 	s.send("five")
 	s.await("threefive")

@@ -102,8 +102,8 @@ func TestClosingAConversationClosesItsPaneAndKeepsItsTranscript(t *testing.T) {
 // beside a conversation, so moving to it slides the window rather than closing
 // anything. Two laps must leave every pane where it was.
 //
-// Mutation check: making showRoom close the conversation it moved away from
-// fails this at "the panes after two laps".
+// Mutation check: making movePane refuse a column the window is not drawing
+// fails this at "⇧←→ visited".
 func TestShiftArrowsAtATakeoverWidthCloseNothing(t *testing.T) {
 	a := columnsOfThree(t, 110)
 	if a.regions().Room() != 0 {
@@ -168,6 +168,45 @@ func TestSwitchingBetweenConversationsReWrapsNeitherAndKeepsBothScrollbacks(t *t
 	}
 	if got := strings.Join(dmLines(t, a, "s1"), "\n"); got != sydneyBefore {
 		t.Errorf("sydney's conversation changed while nobody was in it:\n%s", got)
+	}
+}
+
+// Reopening a conversation that lost its pane - what ⌃D, ⌃F and a click do now
+// that ⇥ no longer walks to it - costs no re-wrap in the pane it comes back to
+// (the width is the same) and brings its scrollback back as it was left.
+//
+// Mutation check: re-wrapping in DM.SetSize whatever the width fails this at
+// "reopening a conversation cost N re-wraps".
+func TestReopeningAConversationInItsOldPaneReWrapsNothingAndKeepsBothScrollbacks(t *testing.T) {
+	a := newRoomApp(t).withSize(200, 40).withAgents("sydney", "john")
+	a = a.openDMWith("s1", "sydney")
+	for i := range 60 {
+		a = said(a, "s1", "sydney line "+string(rune('a'+i%26)))
+	}
+	a = a.openDMWith("s2", "john") // john takes sydney's pane; sydney keeps her transcript and no pane
+	for i := range 60 {
+		a = said(a, "s2", "john line "+string(rune('a'+i%26)))
+	}
+	if a.grid.Has("s1") {
+		t.Fatal("s1 still has a pane, so this test starts from the wrong place")
+	}
+
+	a, _ = pressKey(a, tea.KeyMsg{Type: tea.KeyPgUp}) // read back in john
+	johnBefore := strings.Join(dmLines(t, a, "s2"), "\n")
+	sydneyBefore := strings.Join(dmLines(t, a, "s1"), "\n")
+
+	_, dm := countPaneRenders(t, func() {
+		a = a.openDMWith("s1", "sydney")
+		a = a.openDMWith("s2", "john")
+	})
+	if dm != 0 {
+		t.Errorf("reopening a conversation cost %d re-wraps: each keeps its own transcript and only a width change re-wraps one", dm)
+	}
+	if got := strings.Join(dmLines(t, a, "s2"), "\n"); got != johnBefore {
+		t.Errorf("john's conversation came back different from how it was left:\n%s", got)
+	}
+	if got := strings.Join(dmLines(t, a, "s1"), "\n"); got != sydneyBefore {
+		t.Errorf("sydney's conversation changed while it had no pane:\n%s", got)
 	}
 }
 

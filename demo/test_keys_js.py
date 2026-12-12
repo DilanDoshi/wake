@@ -264,7 +264,7 @@ out = out0;
         self.assertEqual([k for k, v in got.items() if v], ["Close pane"])
 
     def test_words_match_a_description_alone(self):
-        got = self.states(text="anywhere else it does nothing")
+        got = self.states(text="does nothing else")
         self.assertEqual([k for k, v in got.items() if v], ["Complete"])
 
     def test_words_match_the_keys_a_row_shows(self):

@@ -45,11 +45,11 @@ pressing it on your machine produce anything at all?
 
 | Key | Should do | If nothing happens |
 |---|---|---|
-| `⇥` | Nothing by itself: no focus change, no tab in the draft. It completes a `/` or `@` word (below) | The terminal is sending it as something else, or it is being eaten by a multiplexer |
+| `⇥` | Nothing in the room or a conversation: no focus change, no tab in the draft. It completes a `/` or `@` word (below) | A pane move or a tab character means the build is wrong; if a completion does not take it, the terminal is sending it as something else or a multiplexer is eating it |
 | `⇧⇥` | Cycle the permission mode (plan / auto / default) for the picked agent. The label moves when the daemon's *receipt* lands, not on the keystroke | Same — and `⇧⇥` is the more likely of the two to be intercepted. tmux swallows it by default |
 | `⌃X` | Jump to the next blocked agent | This moved off `⇧⇥` in PR #11; if your hands know the old one, that is the thing to watch for |
 | `⇧←` `⇧→` | Move the keys to the pane left or right of the focused one, among panes **already open**, a column the window has slid off screen included. It never opens one | **The row most likely to fail.** Terminal.app's default profile may send a bare arrow rather than `CSI 1;2C`/`1;2D`, which would move the roster cursor instead of the keys. iTerm2, Ghostty, kitty, WezTerm and Alacritty all send the CSI. If nothing happens, `cat -v` and press it: you want `^[[1;2C` |
-| `⇧↑` `⇧↓` | Move the keys between the two halves of a column split by `⌃B`. In an unsplit column they say so and do nothing | Same question as the row above, on `CSI 1;2A`/`1;2B` |
+| `⇧↑` `⇧↓` | Move the roster cursor over agents and channel headers (there is no vertical pane key: the lower pane of a split column takes a click or `⌃F`) | Same question as the row above, on `CSI 1;2A`/`1;2B` |
 | `⌃D` | Open a DM with the agent the roster has selected | Check it is not being read as EOF |
 | `⌃Y` | Open that same agent in a new column beside the room | It shadows nothing anywhere, so nothing arriving means the byte is being taken above Wake |
 | `⌃B` | Open it below the focused pane instead | Some readline setups claim `⌃B` for backward-char; in a one-line composer that is `←`, so losing it costs nothing and losing *open below* is the thing to notice |
@@ -64,7 +64,7 @@ pressing it on your machine produce anything at all?
 | `⌃Q` | Park every agent, then close Wake | The one key here whose terminal behaviour is unproved — see the flow-control note below |
 | `⌃T` | Flip the mention mode. The notice row says which reading is now on; with `@name …` in the composer the target line reads `→ @name · open · N turns` or `→ @name · direct` | On macOS `⌃T` is `VSTATUS` and prints a load-average line instead — see the note below |
 | `↵` | Send. With a completion menu up it takes the highlighted completion instead — unless the word is already typed exactly as offered (`/clear`), when it sends | If `↵` sends a half-typed `/resu` while the menu is on screen, the Enter case is not seeing the menu. If `/clear⏎` needs two presses, the already-typed rule is not holding |
-| `⇥` *with a completion menu up* | Take the highlighted completion. Over a `/` or `@` word nothing completes (a misspelled skill) it does nothing, and so it does on any draft with no menu | If `⇥` moves panes or types a tab character anywhere, it is not the build under test |
+| `⇥` *with a completion menu up* | Take the highlighted completion. Over a `/` or `@` word nothing completes (a misspelled skill) it does nothing, and so it does on any draft with no menu | If `⇥` moves panes or types a tab character, it is not the build under test |
 | `⌃N` / `⌃P` | Walk the completion menu down and up. They do nothing when there is no menu | `⌃N` is `\x0e` (SO) and `⌃P` is `\x10` (DLE). The pty suite proves bubbletea receives both; nothing has proved a real tmux, ssh or terminal emulator passes them through, and readline binds both to history — which is what to watch for |
 | `⌥↵` / `⌃J` | Put a **newline** in the draft instead of sending it | `⌃J` needs no setup and should always work. `⌥↵` is what your terminal sends for it — see the ⇧↵ note below |
 | `⌥↑` / `⌥↓` | Walk back through what you typed into this pane, and forward again | **The one new key here whose delivery depends on a setting.** See the ⌥ note below |

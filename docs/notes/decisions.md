@@ -7192,7 +7192,8 @@ The owner: "tab should not move between chat bars, that should be saved for only
 the conversation ring's key since the first pane work (`nextChat`: the room, then every conversation opened, in the order
 opened) and the one key that reopened a conversation no pane drew.
 
-- **`⇥` completes a `/` or `@` word and is nothing anywhere else**: no focus change, no tab in the draft, no notice.
+- **`⇥` completes a `/` or `@` word and is nothing else in the room or a conversation**: no focus change, no tab in the
+  draft, no notice (`/board`, the `/resume` picker and the workflow save box read it before `App.key` and keep their own).
   `completionKey` takes it while a menu is up; `App.key`'s `case tea.KeyTab` takes it otherwise and returns, so it never
   reaches the composer (whose text area binds no `⇥` today, which is a fact about bubbles and not a promise). The legend row
   is `⇥ complete` and the bijection with `App.key`'s cases is unchanged. A misspelled skill's `⇥` needed `typingWord`;
@@ -7204,11 +7205,12 @@ opened) and the one key that reopened a conversation no pane drew.
 - **Two routes were lost and accepted** (the owner, via wake-orch): a conversation that lost its pane (`⌃D` or a one-column
   click put another in its place) and whose agent has since ended is on no roster, so no key or click reaches it, and
   `/resume` reopens the conversation; the lower pane of a split column has no key (`⇧←→` is horizontal, and there is no
-  vertical one), so it takes a click or `⌃F` by name. A displaced conversation of a live agent comes back with `⌃F`, a
+  vertical one), so it takes a click or `⌃F` by name - and the room's own composer, from a conversation stacked under
+  it with `⌃B`, takes a click or `⇧↑↓` to `all` then `↵`. A displaced conversation of a live agent comes back with `⌃F`, a
   click, or `⌃D` on the roster cursor, with its transcript as it was.
 - **Copy that named `⇥`**: `noPaneThatWay` and `roomNeverCloses` name `⌃F`/`⌃Y` and `⇧→`; `noPaneAdvice` said `⇧⇥` jumps to
   an agent that needs you (that is `⌃X`) and `↑↓` picks one (`⇧↑↓`), which every notice built on it repeated.
 - **Held by** `TestTabChangesNothingOutsideACompletion` (every layout, four drafts, four presses each, and that the key is
-  *taken*), `TestTabStillCompletesAWordBeingTyped`, `TestShiftArrowsAreTheOnlyKeysThatMoveBetweenPanes` (200 and 110
+  *taken*), `TestTabStillCompletesAWordBeingTyped`, `TestShiftArrowsReachEveryColumnAtEveryWidth` (200 and 110
   columns), `TestAConversationThatLostItsPaneComesBackByTheFinderOrAClick` and the pty
   `TestTabStaysInItsPaneWhileShiftArrowsMove`.

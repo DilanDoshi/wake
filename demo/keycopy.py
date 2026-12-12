@@ -74,8 +74,8 @@ KEY_GROUPS = [
             key(
                 ["⇥"],
                 "Complete",
-                "Completes the / or @ word you are typing. Anywhere else it does nothing; "
-                "⇧← and ⇧→ are the keys that move between panes.",
+                "Completes the / or @ word you are typing. In the room or a conversation it "
+                "does nothing else; ⇧← and ⇧→ step between panes.",
                 ("⇥",),
             ),
             key(
@@ -121,7 +121,7 @@ KEY_GROUPS = [
             key(
                 ["⇧←→"],
                 "Move between panes",
-                "Moves typing to the pane drawn beside this one.",
+                "Moves typing to the pane beside this one.",
                 ("⇧←",),
                 ("⇧→",),
             ),

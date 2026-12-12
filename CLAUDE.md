@@ -71,7 +71,7 @@ screen-scrapes** — all state comes from structured JSON on stdout.
   queued takes them back) · `⇧↑↓` pick agent or channel · `⌃O`
   arm detach (`↵` confirms, `⌃O` cancels) · `⌃C` park focused · `⌃Q` arm park-all & quit (second
   `⌃Q` confirms) · **`⌃C⌃C` emergency quit** (read off the tty before Bubble Tea) · `⇥` completes a `/` or `@`
-  word and does nothing elsewhere · `⇧⇥` permission mode · `⌃X` next blocked · `⌃F` jump to an agent by name · `⇧←→` move between panes · `⌥↵`/`⌃J` newline ·
+  word and does nothing else in the room or a conversation · `⇧⇥` permission mode · `⌃X` next blocked · `⌃F` jump to an agent by name · `⇧←→` move between panes · `⌥↵`/`⌃J` newline ·
   `⌃D` open here · `⌃Y` new column · `⌃B` open below · `⌃W` close pane · `⌃R` show or hide the right
   sidebar · `⇞⇟` scroll a page · `⌃A` toggle the
   lone-`@name`/`@team` narrowing · `⌃E` expand folded results / card descriptions.
@@ -404,8 +404,9 @@ One line each; the full argument is in the named file or `docs/notes/decisions.m
   `internal/ui/testdata/claude-mode-cycle.json`); `init` corrects stale beliefs; a mode does not
   survive a park. `internal/ui` never spells a mode word — use core's constants. `internal/ui/mode.go`.
 - **Grid keys are single bytes (`⌃Y`, `⌃B`)** because `⇧↵`/`⌃⇧↵` are unnamed by bubbletea and macOS
-  eats every `⌃`/`⌃⇧`+arrow (`TestNoKeyIsACtrlArrow`, `keyprobe_test.go`). `⇧←→` are the only keys that move between
-  panes, over the grid's columns (one the window is not drawing too) and opening nothing; vertical pane movement has no key.
+  eats every `⌃`/`⌃⇧`+arrow (`TestNoKeyIsACtrlArrow`, `keyprobe_test.go`). `⇧←→` are the only keys that step between
+  neighbouring panes, over the grid's columns (one the window is not drawing too) and opening nothing (`⌃F`, `⌃X` and a click bring an
+  agent's pane forward by name); vertical pane movement has no key.
 - **Plain `↑↓`** recall prompt history unless the cursor can move within a multi-line draft —
   decided by simulating bubbles' move on a copy (`Composer.CanCursorUp/Down`), not by counting rows.
   The roster is `⇧↑↓`. `internal/ui/keys.go`, `composer.go`.
@@ -710,7 +711,7 @@ One line each; the full argument is in the named file or `docs/notes/decisions.m
 - **Completion offers and never routes; `⇥` and `↵` accept the cursored offer** (owner, 2026-10-12,
   reversing 2026-09-27's "never takes `↵`"). `↵` accepts only while that changes the draft, so a word
   typed in full (`/clear`; `@manager` where Wake reads it - the room's leading mention, an `@who`
-  command's target - is the drawn `@manager-<part>`) still sends; `⇥` is nothing where no menu is up (owner's 2026-12-12 ask: `⇧←→` alone move
+  command's target - is the drawn `@manager-<part>`) still sends; `⇥` is nothing in the room or a conversation where no menu is up (owner's 2026-12-12 ask: `⇧←→` alone move
   between panes; `App.key` takes it so it never reaches the composer, a misspelled skill included). Session commands/skills first, then
   Wake's, agents, teams (live members only), paths. **It keeps every match up to `completionCeiling`
   (`pathScanMax`) and draws a window over them - the rows its pane can draw, at most `completionRows` - moved the

@@ -60,7 +60,7 @@ typed into the room, mention and all.
 
 | Key | Does |
 |---|---|
-| `⇥` | Complete the `/` or `@` word you are typing (see below). Anywhere else it does nothing: the keys stay in their pane and the draft is left as typed. Moving between panes is `⇧←` `⇧→` alone |
+| `⇥` | Complete the `/` or `@` word you are typing (see below). In the room and in a conversation it does nothing else: the keys stay in their pane and the draft is left as typed. (`/board`, the `/resume` picker and the workflow save box read it first and give it their own job.) Stepping between panes is `⇧←` `⇧→` |
 | `⇧⇥` | Cycle the permission mode of the agent the roster has selected: `default` → `acceptEdits` → `plan` → `auto`, the same four Claude Code walks |
 | `⌃X` | Jump to the next blocked agent |
 | `⌃F` | **Jump to any agent by name** — a box over the composer, a few letters narrow the fleet, `↵` opens the agent in a new column (in a window one column wide, in place of the pane on screen, as a click on its row does), `⌃B` below, `⌃D` in the focused pane, `⎋` closes it. Also `/jump [<filter>]` (see [chapter 6](06-commands.md#jump--find-an-agent-by-name)) |
@@ -73,7 +73,7 @@ typed into the room, mention and all.
 | `⌃W` | Close the open conversation |
 | `⌃R` | Toggle the activity sidebar |
 | `⌃A` | **Show all** — widen a room a lone `@name` or `@team` has narrowed back to every agent's lines (inside a channel, back to the channel's), while still addressing them; a second `⌃A` re-narrows |
-| `⇧←` `⇧→` | The only keys that move the keys between panes. They walk the panes already open — a column the window has slid off screen included — and open nothing, so a direction with no pane in it says so instead of wrapping. There is no vertical version: the lower pane of a split column takes a click, or `⌃F` by name. A conversation that lost its pane to another opened over it comes back with `⌃F`, a click on its row, or `⌃D` on the roster cursor |
+| `⇧←` `⇧→` | The keys that step between neighbouring panes. They walk the panes already open — a column the window has slid off screen included — and open nothing, so a direction with no pane in it says so instead of wrapping. There is no vertical version: the lower pane of a split column takes a click, or `⌃F` by name. A conversation that lost its pane to another opened over it comes back with `⌃F`, a click on its row, or `⌃D` on the roster cursor |
 | `⌃N` `⌃P` | Walk the **dispatch list** — the subagents the focused conversation has spawned. While a completion menu is open they walk that instead |
 
 `⌃N` and `⌃P` are the conversation's own list, not the fleet's. An agent that spawns subagents gets a

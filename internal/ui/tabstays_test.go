@@ -4,6 +4,7 @@ package ui
 // panes is ⇧←→ alone (owner's 2026-12-12 ask, decisions.md).
 
 import (
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -46,13 +47,32 @@ func tabHere(t *testing.T) map[string]App {
 	}
 }
 
-// ⇥ changes no focus, no pane, no draft and says nothing, over every draft that
-// is not a word being completed - the empty one included. The key is also
-// *taken*: left to fall through it would reach the composer, whose text area
-// happens to ignore it today.
+// tabState is what a key that does something else - walks the roster,
+// toggles the sidebar or the board, opens a finder or a picker - would change
+// without moving a pane or the draft.
+type tabState struct {
+	roster   Roster
+	layout   Layout
+	board    Board
+	search   SideSearch
+	jumpOpen bool
+	rewind   bool
+	picker   bool
+}
+
+func stateTabMustNotTouch(a App) tabState {
+	return tabState{a.roster, a.layout, a.board, a.sideSearch, a.jumpPicker.Open(), a.rewind.Open(), a.picker.Open()}
+}
+
+// ⇥ changes no focus, no pane, no draft, no roster, sidebar, board or picker and
+// says nothing, over every draft that is not a word being completed - the empty
+// one included. The key is also *taken* and writes no command: left to fall
+// through it would reach the composer, whose text area happens to ignore it today.
 //
-// Mutation check: restoring `case tea.KeyTab: return a.nextChat()` fails every
-// case that has a second pane or none.
+// Mutation check: making the case move a pane (`a.movePane(Right)`) fails every
+// layout with a second pane or none; walking the roster (`a.pickAgent(1)`),
+// toggling the sidebar (`a.toggleRoster()`) or opening the finder
+// (`a.openJump("")`) fails on the state compared.
 func TestTabChangesNothingOutsideACompletion(t *testing.T) {
 	for where, base := range tabHere(t) {
 		for _, draft := range []string{"", "plain text", "see you at 5", "/zzz"} {
@@ -62,10 +82,15 @@ func TestTabChangesNothingOutsideACompletion(t *testing.T) {
 			}
 			focus, panes := a.focus, slices.Clone(a.grid.Panes())
 			value := a.composer().Value()
+			state := stateTabMustNotTouch(a)
 			seen, _ := notice.Latest()
 
-			if _, _, handled := a.key(tea.KeyMsg{Type: tea.KeyTab}); !handled {
+			_, cmd, handled := a.key(tea.KeyMsg{Type: tea.KeyTab})
+			if !handled {
 				t.Errorf("%s, draft %q: ⇥ was not taken, so it reaches the composer", where, draft)
+			}
+			if cmd != nil {
+				t.Errorf("%s, draft %q: ⇥ wrote a command: it does nothing", where, draft)
 			}
 			for press := 1; press <= 4; press++ {
 				a, _ = pressKey(a, tea.KeyMsg{Type: tea.KeyTab})
@@ -77,6 +102,9 @@ func TestTabChangesNothingOutsideACompletion(t *testing.T) {
 				}
 				if got := a.composer().Value(); got != value {
 					t.Fatalf("%s, draft %q: press %d of ⇥ changed the draft from %q to %q", where, draft, press, value, got)
+				}
+				if got := stateTabMustNotTouch(a); !reflect.DeepEqual(got, state) {
+					t.Fatalf("%s, draft %q: press %d of ⇥ changed the roster, layout, board, search bar or an open picker", where, draft, press)
 				}
 			}
 			if now, _ := notice.Latest(); now.Seq != seen.Seq {
@@ -111,10 +139,13 @@ func TestTabStillCompletesAWordBeingTyped(t *testing.T) {
 	}
 }
 
-// ⇧←→ is the one key that moves between panes. It walks the grid's columns, so at
-// a width that draws one column it still reaches the others, the window sliding
-// to whichever holds the keys, and it stops at the ends rather than wrapping.
-func TestShiftArrowsAreTheOnlyKeysThatMoveBetweenPanes(t *testing.T) {
+// ⇧←→ step between neighbouring panes. They walk the grid's columns, so at a
+// width that draws one column they still reach the others, the window sliding to
+// whichever holds the keys, and they stop at the ends rather than wrapping.
+//
+// Mutation check: refusing a column the window is not drawing in movePane fails
+// the 110-column half.
+func TestShiftArrowsReachEveryColumnAtEveryWidth(t *testing.T) {
 	for _, width := range []int{200, 110} {
 		a := columnsOfThree(t, width)
 		if got := a.grid.Panes(); !slices.Equal(got, []string{"", "s1", "s2", "s3"}) {
