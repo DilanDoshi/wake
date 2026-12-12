@@ -3,6 +3,9 @@
 package daemon
 
 import (
+	"bytes"
+	"fmt"
+	"log"
 	"os"
 	"path/filepath"
 	"testing"
@@ -40,7 +43,7 @@ func TestTheConfigWatchSeesEveryWayTheFileChanges(t *testing.T) {
 	if err := os.WriteFile(path, []byte(`{}`), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	changes, stop := watchConfig(path)
+	changes, stop := WatchConfig(path, t.Logf)
 	if changes == nil {
 		t.Fatal("no watch on a platform that has one")
 	}
@@ -80,4 +83,29 @@ func TestTheConfigWatchSeesEveryWayTheFileChanges(t *testing.T) {
 
 	stop()
 	waitForGoroutines(t, base)
+}
+
+// The room holds this watch while "not signed in" is pinned, and a room is a
+// terminal program: a watch the kernel refuses must say so through the warn it
+// was handed and never through the standard logger, whose stderr is the screen.
+func TestARefusedConfigWatchSpeaksOnlyThroughItsWarn(t *testing.T) {
+	var std bytes.Buffer
+	prev := log.Writer()
+	log.SetOutput(&std)
+	t.Cleanup(func() { log.SetOutput(prev) })
+
+	var warned []string
+	warn := func(format string, args ...any) { warned = append(warned, fmt.Sprintf(format, args...)) }
+	changes, stop := WatchConfig(filepath.Join(t.TempDir(), "gone", ".claude.json"), warn)
+	defer stop()
+
+	if changes != nil {
+		t.Fatal("a watch on a directory that is not there was granted")
+	}
+	if len(warned) != 1 {
+		t.Errorf("warned %d times, want once: %q", len(warned), warned)
+	}
+	if std.Len() != 0 {
+		t.Errorf("the standard logger was written to: %q", std.String())
+	}
 }
