@@ -1072,6 +1072,12 @@ The suite drives the pin against a fake claude and a rewritten config file
       the pin should go within a second or two, with no key typed here. Say whether it did.
 - [ ] **Then message the manager.** It should answer. If it says `Not logged in` once more, the process
       that started signed out did not take the new login; say how many tries it took (`deferred.md`).
+- [ ] **Sign out and in again as the same account** (`claude auth logout`, then `claude auth login`) with
+      a room open and the pin showing. Does the pin go by itself, or only on `/login`? If claude rewrites
+      no byte of its config for the same account, the watch never fires (`deferred.md`).
+
+## A new user's terminal — what only a real cmux window shows
+
 - [ ] **A cmux window after `wake setup-terminal` and `cmux reload-config`.** Shift+Enter in the room's
       composer starts a new line, and Cmd+Left / Cmd+Right go to the line's start and end.
 

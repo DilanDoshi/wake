@@ -15,9 +15,11 @@ Wake asked claude (`claude auth status`) when the room opened, and it said nobod
 every agent would answer "Not logged in". Run `claude auth login` in a terminal, or type `/login` to
 see the same command. The warning goes by itself once you are signed in: when Claude's config file
 changes to name an account and claude confirms it, when `/login` reports you signed in, or when any
-agent's turn goes through. An API key, a token or a cloud provider count as signed in, so none of
-them is ever warned. A claude Wake cannot ask (not found, or too old to know `claude auth`) gets no
-warning at all.
+agent's turn goes through. An API key, a token or a cloud provider count as signed in when the
+terminal running `wake` has them, since the question is asked of claude there: a window opened from a
+terminal without your `ANTHROPIC_API_KEY`, say, to a fleet that was started with it, warns until an
+agent's turn goes through. A claude Wake cannot ask (not found, or too old to know `claude auth`)
+gets no warning at all.
 
 ## Agents ask about everything
 

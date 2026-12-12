@@ -6757,3 +6757,14 @@ A verb that opens the room reopens the fleet as `⌃Q` left it (`decisions.md`, 
   are held by the bundled Ghostty parsing and listing them, not by a keypress (`live-testing.md`).
 - **`install.sh` does not bound `claude auth status`.** A claude that hangs would hang the installer; claude answers in
   about 45 ms, and the shell has no `timeout` it can rely on across macOS and Linux.
+- **The check runs in the window's environment and directory, not the daemon's.** Agents run in the environment of the
+  terminal that started the fleet; a second window opened from a terminal without `ANTHROPIC_API_KEY`, `CLAUDE_CONFIG_DIR`
+  or the cloud-provider variables gets `loggedIn:false` and pins the warning on a fleet that works, until an agent's turn goes
+  through (an API-key user has no account in the config file for the watch). *Closes with:* asking the daemon, which would
+  take a frame, or reading what the fleet's agents were started with.
+- **A same-account login may not lift the pin by the watch.** If claude skips a save that changes nothing, signing in again
+  as the account the config already names after the credentials went missing rewrites no byte of the file, and the watch
+  never fires; `/login` or an agent's turn lifts it. Unobserved (`live-testing.md` asks a person).
+- **The watch is let go when the waiter next looks.** A proof that comes while the waiter is inside `claude auth status`
+  releases the watch when that call returns, at most about 32 s. Quitting while the pin stands never stops it; the process
+  exits.

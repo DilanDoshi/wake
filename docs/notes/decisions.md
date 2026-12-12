@@ -7215,8 +7215,13 @@ ruled out two suspected ones.
   Claude's config file changing to name an account, with claude then asked, since a stale account in the file is not
   believed. The third reuses the daemon's own wait on that file (`daemon.WatchConfig`, exported; the usage-limit resume
   still uses it) and holds it only while the pin stands (`awaitSignIn`: one goroutine, ended by the proof or by the
-  other proofs). A change that names no account costs a file read and no process, which is also why the check cannot loop
-  on claude's own rewrites of the file. `WatchConfig` takes a `warn` and never writes the standard logger, whose stderr is
+  other proofs). A change that names no account costs a file read and no process. When it does name one, claude is asked
+  again only if the file's bytes differ from the last ask, so an event that changes nothing in it - an editor's
+  temporary file in `$HOME`, where the kqueue watch sits, since claude replaces the file by a rename - costs a read and no
+  process. `claude auth status` does not write the file (inode, mtime and content were unchanged over three runs, with an
+  account named and claude signed out), so the check cannot feed itself. The waiter also looks once when it has the watch,
+  since a login that landed between the startup check and the watch raises no event, and takes no watch at all if a proof
+  came first. `WatchConfig` takes a `warn` and never writes the standard logger, whose stderr is
   the room's screen; the room passes none.
 - **`install.sh`** says `Claude Code is installed but not signed in. Run claude auth login before you run wake.` on claude's
   own `"loggedIn": false` and on nothing else.
@@ -7234,7 +7239,9 @@ ruled out two suspected ones.
 - **Held by** `TestDecodeAuthStatusReadsOnlyWhatClaudeSays`, `TestASignedOutCheckPinsTheWarningAndNothingTimesIt`,
   `TestAnyOtherAnswerPinsNothing`, `TestTheSignInPinComesBeforeAnAgentsAPIFailurePin`, `TestTheSignInPinFitsAnEightyColumnWindowWhole`,
   `TestAProofOfSignInLiftsThePin`, `TestSomethingThatProvesNothingLeavesThePin`, `TestTheWatchLiftsThePinOnceTheConfigNamesAnAccountAndClaudeConfirmsIt`,
-  `TestAConfigNamingAnAccountThatClaudeCallsSignedOutIsNoProof`, `TestAnotherProofEndsTheWatchWithoutAChange`,
+  `TestAConfigNamingAnAccountThatClaudeCallsSignedOutIsAskedAboutOncePerContent`, `TestAWaiterLooksAtTheConfigOnceItHasTheWatch`,
+  `TestAWaiterThatWasEndedBeforeItRanTakesNoWatch`, `TestTheWatchsProofWakesSessionsParkedForADeadLogin`, `TestAnotherProofEndsTheWatchWithoutAChange`,
+  `TestInstallScriptGivesClaudeNoStdin`,
   `TestARefusedConfigWatchSpeaksOnlyThroughItsWarn`, the installer's two tests and the pty `TestASignedOutClaudeGetsTheRoomWithTheWarningPinned`,
   `TestASignedInClaudeGetsNoWarning` and `TestALoginElsewhereLiftsThePinWithoutATypedKey`. Each was red first. Mutated, run 2026-12-12:
   a pin never shown, non-JSON read as signed out, a signed-in answer not lifting, the three proofs dropped one by one, the sign-in
@@ -7243,3 +7250,15 @@ ruled out two suspected ones.
   speaking through the standard logger, the room unwired, and the watch made inert (the last takes the pty test 20 s to fail). Three first
   attempts were build failures or equivalent mutants and were redone; one guard that no frame can reach (a second signed-out check) was deleted
   rather than tested.
+- **Reviewed** by a code review and an adversarial pass (both sonnet, read-only), run 2026-12-12 on the four commits. Fixed, each
+  red first: the watch's proof lifted the pin but woke no session parked for the dead login, though `/login`'s signed-in answer
+  does - it now records a login answer and wakes them (`TestTheWatchsProofWakesSessionsParkedForADeadLogin`); a signed-out
+  claude with an account named in the config was asked about on every event in the directory, so a file whose bytes have not
+  changed is asked about once; the waiter looks once when it has the watch and takes none when it was ended first; `install.sh`
+  gives claude no stdin, since under `curl | sh` that is the script's own pipe. Strengthened: the pty signed-in test waits for the
+  fake to have answered and uses the silent agent, because the echo agent's greeting is an accepted turn that lifts any pin at
+  once - the adversary's remark that the test could not fail was right, and mutating the signed-in case to pin showed it
+  surviving until the agent was changed; the lift test also asserts no notice row remains. Not changed: the first failed turn's
+  notice still ends "/reauth to bring it back", the owner's ruling being that the in-room failure notice stays as it is
+  (it shows for its moment over the pin, which then returns). Recorded in `deferred.md`: the check runs in the window's
+  environment, not the daemon's.
