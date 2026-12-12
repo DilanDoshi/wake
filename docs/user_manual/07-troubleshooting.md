@@ -9,6 +9,23 @@ Every Wake agent is a Claude Code session, so Wake checks for `claude` before it
 Claude Code ([setup](https://code.claude.com/docs/en/setup)), sign in, open a new terminal, and run
 `wake` again.
 
+## "Claude Code is not signed in" is pinned at the foot of the room
+
+Wake asked claude (`claude auth status`) when the room opened, and it said nobody is signed in, so
+every agent would answer "Not logged in". Run `claude auth login` in a terminal, or type `/login` to
+see the same command. The warning goes by itself once you are signed in: when Claude's config file
+changes to name an account and claude confirms it, when `/login` reports you signed in, or when any
+agent's turn goes through. An API key, a token or a cloud provider count as signed in, so none of
+them is ever warned. A claude Wake cannot ask (not found, or too old to know `claude auth`) gets no
+warning at all.
+
+## Agents ask about everything
+
+Wake starts every agent in `auto` permission mode, which Claude Code offers only on some accounts
+and models. Where it is not offered, Claude Code starts the agent in `default` instead and each tool
+use becomes a question card. `⇧⇥` shows and changes the mode; see Claude Code's permission-modes
+page for who gets auto mode.
+
 ## "this fleet's daemon runs wake … and this is wake …"
 
 You upgraded while that fleet was running, and its daemon is still the old build. `⌃Q⌃Q`, then

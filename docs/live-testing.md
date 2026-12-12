@@ -1061,6 +1061,20 @@ terminal *sends* them, and when, is the terminal's to say.
 - [ ] **Leave the window blurred during a long turn** (another app in front, an agent working): the
       window draws no caret and nothing else about the room changes.
 
+## Signing in — what only a real login shows
+
+The suite drives the pin against a fake claude and a rewritten config file
+(`TestALoginElsewhereLiftsThePinWithoutATypedKey`); a real login is a browser and a keychain.
+
+- [ ] **`wake` with claude signed out** (a user with no login, or `CLAUDE_CONFIG_DIR` pointed at an empty
+      directory). The room opens normally with `Claude Code is not signed in. Run claude auth login in a
+      terminal, or /login` pinned at the foot. In another terminal run `claude auth login` and finish it:
+      the pin should go within a second or two, with no key typed here. Say whether it did.
+- [ ] **Then message the manager.** It should answer. If it says `Not logged in` once more, the process
+      that started signed out did not take the new login; say how many tries it took (`deferred.md`).
+- [ ] **A cmux window after `wake setup-terminal` and `cmux reload-config`.** Shift+Enter in the room's
+      composer starts a new line, and Cmd+Left / Cmd+Right go to the line's start and end.
+
 ## Reporting back
 
 For anything that fails, this is what makes it fixable:

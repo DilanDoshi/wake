@@ -31,7 +31,9 @@ It downloads the latest build for your Mac or Linux machine from the
 **[releases page](https://github.com/DilanDoshi/wake/releases/latest)**, checks it against the
 release's checksums, and installs it to `~/.local/bin`. If that directory is not on your `PATH` it
 offers to add it (Claude Code's own installer uses it, so it usually is already). It also tells you
-if `claude` is missing.
+if `claude` is missing, or installed but not signed in (`claude auth login`). Wake opens its room
+either way, and while claude is not signed in it pins `Claude Code is not signed in. Run claude auth
+login in a terminal, or /login` on the notice row until you are.
 
 **Upgrading:** `wake upgrade` installs the newest release over the one you have (a build older than
 the verb upgrades by re-running the install line). Wake checks when the room opens and again as you
