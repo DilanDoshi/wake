@@ -11,14 +11,6 @@ import (
 	"github.com/DilanDoshi/wake/internal/notice"
 )
 
-// chatCommand opens a team's chat. No recorded slash_commands carries the word, so it
-// is claimed on the corpus rule, as `new` and `login` are.
-const chatCommand = "chat"
-const chatVerb = SlashPrefix + chatCommand // for resumeVerb's reason
-
-// chatUsage is what /chat says when it is given no team, or more than one word.
-const chatUsage = chatVerb + " <team> opens that team's group chat in a new column"
-
 // openChatMsg is /chat's open, handed back to Update: the command table is read
 // while the package initializes, and opening a pane lays out the window, which
 // reads that table (completionRows) - an initialization cycle if done here.

@@ -313,23 +313,20 @@ const forkVerb = SlashPrefix + forkCommand // for resumeVerb's reason
 const jumpCommand = "jump"
 const jumpVerb = SlashPrefix + jumpCommand // for resumeVerb's reason
 
-// quitCommand ends one agent and removes it from this window - `/manager-stop`
-// for an ordinary session. It writes `rpc.FrameStop`, which interrupts, stops and
-// sweeps the agent, and unlike ⌃C park it does not keep the process: the live
-// agent is gone, and its transcript stays for `/resume`.
-//
-// **The word is safe to take on the evidence `new` and `manager` are:** the
-// recorded corpus carries 133 commands claude advertises on its `init` frames
-// and `quit` is in none of them, which is what
-// TestWakeOwnsNoCommandTheRecordedCorpusShowsClaudeAdvertising checks.
-//
-// It takes an `@who` and so is a roomTargetCommand: `@sydney /quit` aims at
-// sydney, the same mention→target bridge `/color`, `/name` and `/task` ride.
-// Bare, it ends the conversation it is typed in - see quit.go's quitAgent.
+// quitCommand ends one agent and removes it from this window (`rpc.FrameStop`: the
+// live agent is gone, its transcript stays for `/resume`). Safe to take on `new`'s
+// evidence: no recorded `init` advertises `quit`
+// (TestWakeOwnsNoCommandTheRecordedCorpusShowsClaudeAdvertising). It takes an
+// `@who`, so it is a roomTargetCommand; bare, it ends the conversation it is typed in.
 const quitCommand = "quit"
 
 // quitVerb is `/quit` as somebody types it, for managerVerb's reason.
 const quitVerb = SlashPrefix + quitCommand
+
+// chatCommand opens a team's group chat in a new column (chatcmd.go). No recorded
+// slash_commands carries the word, so it is claimed on the corpus rule.
+const chatCommand = "chat"
+const chatUsage = SlashPrefix + chatCommand + " <team> opens that team's group chat in a new column"
 
 // parkCommand is ⌃C as a typed verb, which can also name a team (teamverbs.go). No
 // recorded slash_commands carries `park`, so it is claimed on the corpus rule.

@@ -7,8 +7,12 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
+
+	"github.com/DilanDoshi/wake/internal/core"
+	"github.com/DilanDoshi/wake/internal/rpc"
 )
 
 func TestALoneAtNameInATeamChatNarrowsItToThatMemberAndNotTheRoom(t *testing.T) {
@@ -194,5 +198,64 @@ func TestANewTeamChatInheritsNothingOfTheLeftRoomsNarrowing(t *testing.T) {
 	narrowed := opened(channelRoom(t).withDraft("@delta "))
 	if narrowed != plain {
 		t.Errorf("opening a chat over a narrowed room drew %d times, over a plain one %d: the seed inherited the narrowing", narrowed, plain)
+	}
+}
+
+// A restored turn is the room's history, and a team chat is the room under a
+// channel: the one reply the daemon sends folds into both, and the chat asks for
+// nothing of its own.
+func TestARoomHistoryReplyFoldsIntoAnOpenTeamChat(t *testing.T) {
+	fresh(t)
+	seed := seedOf(
+		rpc.SessionStatus{ID: "s1", Name: "sydney", Team: "backend", State: rpc.StateIdle},
+		rpc.SessionStatus{ID: "s2", Name: "thea", Team: "backend", State: rpc.StateIdle},
+		rpc.SessionStatus{ID: "s3", Name: "delta", Team: "frontend", State: rpc.StateIdle},
+	)
+	seed.Teams = []string{"backend", "frontend"}
+	a := NewRoomApp(newRecorder(t), Stream{}, seed).withSize(200, 40)
+	m, cmd := a.Update(tea.WindowSizeMsg{Width: 200, Height: 40})
+	roomAsks(t, m.(App), cmd)
+	a = m.(App).openInNewPane(teamChatID("backend"), "backend")
+
+	long := clock().Add(-time.Hour)
+	for _, reply := range []rpc.Frame{
+		oneReply("s1",
+			core.Event{Kind: core.KindUserText, SessionID: "s1", Text: "@all report", At: long},
+			core.Event{Kind: core.KindAssistantText, SessionID: "s1", Text: "what sydney said before", At: long.Add(time.Second)}),
+		oneReply("s2", core.Event{Kind: core.KindUserText, SessionID: "s2", Text: "@all report", At: long.Add(50 * time.Millisecond)}),
+		oneReply("s3",
+			core.Event{Kind: core.KindUserText, SessionID: "s3", Text: "@all report", At: long.Add(80 * time.Millisecond)},
+			core.Event{Kind: core.KindAssistantText, SessionID: "s3", Text: "what delta said before", At: long.Add(2 * time.Second)}),
+	} {
+		a = a.apply(reply)
+	}
+	chat := chatText(t, a, teamChatID("backend"))
+	if !strings.Contains(chat, "what sydney said before") {
+		t.Errorf("the restored turn is not in the team chat:\n%s", chat)
+	}
+	if strings.Contains(chat, "what delta said before") {
+		t.Errorf("an outsider's restored turn is in the team chat:\n%s", chat)
+	}
+	if !strings.Contains(chatText(t, a, ""), "what delta said before") {
+		t.Error("the left room lost the restored turn it always had")
+	}
+	if len(a.roomAsk.pending) != 0 {
+		t.Errorf("the chat queued asks of its own: %v", a.roomAsk.pending)
+	}
+}
+
+func TestTheAtMenuInATeamChatOffersTheFleetAndCompletesInItsOwnBox(t *testing.T) {
+	a := backendChat(t).withDraft("@syd")
+	id := teamChatID("backend")
+	if a.completion.pane != id || !slices.Contains(a.completion.names, "@sydney") {
+		t.Fatalf("the menu is %+v, want sydney offered in the team chat's pane", a.completion)
+	}
+	m, _ := a.Update(tea.KeyMsg{Type: tea.KeyTab})
+	a = m.(App)
+	if got := a.roomAt(id).Composer().Value(); got != "@sydney " {
+		t.Errorf("⇥ completed the chat's box to %q, want the whole name", got)
+	}
+	if got := a.room.Composer().Value(); got != "" {
+		t.Errorf("⇥ wrote %q into the room's box", got)
 	}
 }
