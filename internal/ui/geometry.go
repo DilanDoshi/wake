@@ -197,10 +197,10 @@ func (a App) sizePane(id string, w, h int) App {
 		// The bar re-renders at the new width, the way DM.SetSize does its own -
 		// but the room's agent lives in the fleet, not on the pane, so it is
 		// resolved here rather than inside SetSize.
-		return a.withRoomBar()
+		return a.withRoomBar("")
 	}
 	if chat, ok := a.teamChats[id]; ok {
-		return a.withChat(id, chat.SetSize(w, h))
+		return a.withChat(id, chat.SetSize(w, h)).withRoomBar(id)
 	}
 	return a.withDM(id, a.dms[id].SetSize(w, h))
 }

@@ -52,6 +52,15 @@ func (a App) roomAt(id string) Room {
 	return a.teamChats[id]
 }
 
+// withRoomAt writes a group chat back: the room for "", else that team's chat.
+func (a App) withRoomAt(id string, r Room) App {
+	if id == "" {
+		a.room = r
+		return a
+	}
+	return a.withChat(id, r)
+}
+
 // withChat holds a team chat, in a map of its own: the App is handed around by
 // value, and a shared map makes a discarded App's chats keep changing.
 func (a App) withChat(id string, r Room) App {
@@ -100,6 +109,7 @@ func (a App) showChat(team string, place func(Grid) Grid) App {
 	}
 	before, drawn := a.grid, a.drawnIDs()
 	a.grid = place(a.grid)
+	a = a.droppedChats()
 	if displaced, ok := displacedBy(before, a.grid, id); ok && slices.Contains(drawn, displaced) {
 		if dm, held := a.dms[displaced]; held {
 			a = a.withDM(displaced, dm.Leave())
@@ -109,6 +119,18 @@ func (a App) showChat(team string, place func(Grid) Grid) App {
 	a.fleet = a.fleet.Focus("")
 	a.roster = Roster{Header: team}
 	return a.withFocus(id).resizePanes().retarget()
+}
+
+// droppedChats lets go of every team chat the grid no longer holds: one a pane
+// took the slot of is closed, as one closed by hand is, so what is held is what is
+// on the grid.
+func (a App) droppedChats() App {
+	for id := range a.teamChats {
+		if !a.grid.Has(id) {
+			a = a.withoutChat(id)
+		}
+	}
+	return a
 }
 
 // closeChat takes a team chat off screen and lets it go; reopening seeds a new one

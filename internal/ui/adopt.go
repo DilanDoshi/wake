@@ -270,12 +270,9 @@ func (a App) adoptArrived(m adoptedMsg) (App, tea.Cmd) {
 
 // showPicker puts the listing in the room, as a preformatted block.
 func (a App) showPicker(listing string) App {
-	a = a.withRoom(a.room.Append(core.Event{
-		Kind:   core.KindUserText,
-		Echoed: true,
-		Text:   core.Fenced(listing),
-	}, Agent{}))
-	return a
+	return a.eachRoom(func(r Room) Room {
+		return r.Append(core.Event{Kind: core.KindUserText, Echoed: true, Text: core.Fenced(listing)}, Agent{})
+	})
 }
 
 // adoptAll asks the daemon for one import per session the operator chose.

@@ -156,7 +156,8 @@ func (a App) bangResult(m bangResultMsg) (App, tea.Cmd) {
 		if m.To != "" {
 			name = a.agentName(m.To)
 		}
-		a = a.withRoom(a.room.appendUser(bangLine(ev, name), m.To, m.Channel))
+		line := bangLine(ev, name)
+		a = a.eachRoom(func(r Room) Room { return r.appendUser(line, m.To, m.Channel) })
 	}
 	// The conversation it was typed in, or the one a room mention aimed at.
 	if dm, ok := a.dms[ev.SessionID]; ok && ev.SessionID != "" {

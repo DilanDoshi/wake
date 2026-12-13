@@ -166,7 +166,8 @@ func (a App) roomHistoryArrived(f rpc.Frame) App {
 	if a.room.linesFor(f.SessionID) != ask.lines {
 		return a
 	}
-	return a.withRoom(a.room.Before(roomHistoryLines(f.Events, ask.cutoff, a.agentFor)))
+	lines := roomHistoryLines(f.Events, ask.cutoff, a.agentFor)
+	return a.eachRoom(func(r Room) Room { return r.Before(lines) })
 }
 
 // roomHistoryAnswered takes the ask off the ledger while leaving the session on

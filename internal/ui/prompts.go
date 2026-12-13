@@ -80,10 +80,10 @@ func (a App) walkPrompts(back int) (tea.Model, tea.Cmd, bool) {
 
 // prompts is the history of the pane that has the keys, oldest last.
 func (a App) prompts() []string {
-	if a.focus != "" {
-		return a.dm().prompts()
+	if a.inRoom() {
+		return a.roomAt(a.focus).prompts()
 	}
-	return a.room.prompts()
+	return a.dm().prompts()
 }
 
 // prompts is what the operator typed into this conversation, including turns

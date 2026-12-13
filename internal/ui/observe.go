@@ -133,7 +133,7 @@ func (a App) observe(sessionID string, ev core.Event) App {
 			// that it happened. Not gated on inDM: that rule keeps a private
 			// conversation private, and an agent that has stopped and is
 			// waiting is the room's own filter rather than an exception to it.
-			a = a.markRoomAsked(sessionID, e.RequestID).withRoom(a.room.Append(e, agent))
+			a = a.markRoomAsked(sessionID, e.RequestID).eachRoom(func(r Room) Room { return r.Append(e, agent) })
 		case core.KindCrossSession:
 			// A peer's message, attributed to the sender rather than the
 			// receiving session (crossSpeaker resolves FromName), and not held by
@@ -141,7 +141,8 @@ func (a App) observe(sessionID string, ev core.Event) App {
 			// room whatever the receiver was last sent from. The receiver is this
 			// stream's own session (agent, resolved above), so the room heads the
 			// line "sender → recipient"; an unnamed receiver drops the arrow.
-			a = a.withRoom(a.room.appendPeer(e, a.fleet.crossSpeaker(e.FromName), agent))
+			from := a.fleet.crossSpeaker(e.FromName)
+			a = a.eachRoom(func(r Room) Room { return r.appendPeer(e, from, agent) })
 		default:
 			// A DM-sent turn stays private only while its DM is drawn; once the
 			// reader has left it, its prose promotes to the room. Fleet.sending
@@ -150,7 +151,7 @@ func (a App) observe(sessionID string, ev core.Event) App {
 			if inDM && dmDrawn {
 				continue
 			}
-			a = a.withRoom(a.room.Append(e, agent))
+			a = a.eachRoom(func(r Room) Room { return r.Append(e, agent) })
 		}
 	}
 	a = a.withSend(sessionID, ev, agent)
@@ -191,7 +192,8 @@ func (a App) withSend(sessionID string, ev core.Event, from Agent) App {
 		return a
 	}
 	peer := core.Event{Kind: core.KindCrossSession, SessionID: sessionID, Text: t.Send.Text}
-	return a.withRoom(a.room.appendPeer(peer, from, Agent{Name: cmp.Or(t.Send.ToName, t.Send.To)}))
+	to := Agent{Name: cmp.Or(t.Send.ToName, t.Send.To)}
+	return a.eachRoom(func(r Room) Room { return r.appendPeer(peer, from, to) })
 }
 
 // markRoomAsked records that the room has announced a permission ask, so a
@@ -260,8 +262,8 @@ func replayedUserEcho(ev core.Event) bool {
 // off the socket - which today is nothing but a test's, since a bang addresses
 // its own conversation through bangResult.
 func (a App) appendEvent(ev core.Event) App {
-	if a.focus == "" {
-		return a.withRoom(a.room.Append(ev, Agent{}))
+	if a.inRoom() {
+		return a.eachRoom(func(r Room) Room { return r.Append(ev, Agent{}) })
 	}
 	return a.withDM(a.focus, a.dms[a.focus].Append(ev))
 }

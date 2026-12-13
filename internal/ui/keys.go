@@ -230,7 +230,7 @@ func (a App) key(m tea.KeyMsg) (tea.Model, tea.Cmd, bool) {
 		// key that was doing nothing rather than taking one from the composer.
 		// A card takes ↵ before this; see cardKey.
 		if a.composerEmpty() {
-			if header, ok := a.pickedHeader(); ok {
+			if header, ok := a.pickedHeader(); ok && a.focus != teamChatID(header) {
 				return a.selectChannel(header), nil, true
 			}
 			if agent, ok := a.pickedAgent(); ok {
@@ -269,7 +269,7 @@ func (a App) key(m tea.KeyMsg) (tea.Model, tea.Cmd, bool) {
 		}
 		// With messages queued, ↑ takes them back into the draft instead -
 		// Claude Code's own ↑ over its queue. See recall.go.
-		if a.focus != "" {
+		if !a.inRoom() {
 			if next, cmd, ok := a.takeBack(a.focus); ok {
 				return next, cmd, true
 			}

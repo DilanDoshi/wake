@@ -254,7 +254,7 @@ func (a App) parkOne(id string) (App, tea.Cmd, bool) {
 	if !parked {
 		return a, nil, false
 	}
-	if a.focus == "" {
+	if a.inRoom() {
 		notice.Report(parkedFormat, agentPrefix, a.agentName(id))
 	}
 	return next, cmd, true

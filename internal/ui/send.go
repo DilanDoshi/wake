@@ -147,7 +147,7 @@ func (a App) submit(now bool) (tea.Model, tea.Cmd) {
 	if a, cmd, ok := a.slash(text); ok {
 		return a, cmd
 	}
-	if a.focus != "" {
+	if !a.inRoom() {
 		return a.sendDM(text, images, now)
 	}
 	return a.sendRoom(text, images, now)
@@ -237,7 +237,14 @@ func (a App) sendRoom(text string, images []core.ImageBlock, now bool) (tea.Mode
 	// silently sending a drop-then-mention to the manager instead of the named
 	// agent. WireText also produces the wire body, so what routes and what sends
 	// are one string - r.Text below is already chip-free.
-	wire := a.room.Composer().WireText(text)
+	chat := a.roomAt(a.focus).chat
+	wire, empty := a.teamLineOf(chat, a.composer().WireText(text))
+	if empty {
+		// Never past the router: core.Resolve sends a team nobody is running on to
+		// the manager, as the words typed here for the team.
+		notice.Report(teamChatEmpty, chat, resumeVerb, chat)
+		return a, nil
+	}
 	r := a.route(wire)
 	// `@who !cmd` is a bang aimed at who (bangapp.go), never the literal text.
 	if next, cmd, ok := a.roomBang(r, wire); ok {
@@ -316,7 +323,8 @@ func (a App) sendRoom(text string, images []core.ImageBlock, now bool) (tea.Mode
 	if to == "" && len(r.Targets) == 1 {
 		to = r.Targets[0]
 	}
-	a = a.withRoom(a.room.appendUser(core.Event{Kind: core.KindUserText, Text: text}, to, a.room.channel))
+	echo, sentIn := core.Event{Kind: core.KindUserText, Text: text}, a.roomAt(a.focus).channel
+	a = a.eachRoom(func(r Room) Room { return r.appendUser(echo, to, sentIn) })
 	if !r.Broadcast { // after withRoom, whose trim notice would otherwise replace it
 		a.noteOutside(to, r.Resolved)
 	}
@@ -418,18 +426,34 @@ func (a App) clearDraft() App {
 //
 // Only the room's. A DM has one recipient and its header names them.
 func (a App) retarget() App {
-	draft := a.room.Composer().Value()
-	prev := a.room.filter()
+	a = a.retargeted("")
+	for id := range a.teamChats {
+		a = a.retargeted(id)
+	}
+	return a
+}
+
+// retargeted is one group chat's target line, for the draft in its own composer:
+// a team chat's plain line is routed as a line to its team (teamLineOf), as it is sent.
+func (a App) retargeted(id string) App {
+	room := a.roomAt(id)
+	draft := room.Composer().Value()
+	prev := room.filter()
 	if strings.TrimSpace(draft) == "" {
-		a.room = a.room.WithComposer(a.room.Composer().WithTarget(roomRoute{}, 0)).WithFocus("", "")
-		return a.withRoomBar().clearedSelOnFocusChange(prev)
+		room = room.WithComposer(room.Composer().WithTarget(roomRoute{}, 0)).WithFocus("", "")
+		return a.withRoomAt(id, room).withRoomBar(id).clearedSelIn(id, prev)
 	}
 	// Routed on the chip-stripped text so the preview matches sendRoom: a leading
 	// chip must not hide the `@name` behind it. The empty check stays on the raw
 	// draft, so an image-only draft (chip, no words) still previews its default
 	// addressee rather than reading as nothing typed.
-	r := a.route(a.room.Composer().WireText(draft))
-	a.room = a.room.WithComposer(a.room.Composer().WithTarget(r, len(r.Targets)))
+	wire, empty := a.teamLineOf(room.chat, room.Composer().WireText(draft))
+	r := a.route(wire)
+	turns := len(r.Targets)
+	if empty { // the send is refused: the line says whose it is and that nobody is there
+		r, turns = roomRoute{Route: core.Route{Team: room.chat, Resolved: room.chat}}, 0
+	}
+	room = room.WithComposer(room.Composer().WithTarget(r, turns))
 	// A lone direct @name narrows the view to that agent, a lone @team to its
 	// live members. Open mode is a broadcast (it widens the message, not the
 	// view), and @all/@manager/no mention are neither - none of them narrow.
@@ -441,26 +465,26 @@ func (a App) retarget() App {
 		}
 		focusName = ag.Name
 	}
-	a.room = a.room.WithFocus(focusID, focusName)
-	return a.withRoomBar().clearedSelOnFocusChange(prev)
+	return a.withRoomAt(id, room.WithFocus(focusID, focusName)).withRoomBar(id).clearedSelIn(id, prev)
 }
 
-// withRoomBar refreshes the room's info bar for the agent the composer is
+// withRoomBar refreshes a group chat's info bar for the agent its composer is
 // addressing: the lone @name it has narrowed to (room.focus; a team of one is
-// its member, a larger team no one), or the manager when it has narrowed to none. A zero Agent - no manager, or a focus that no
-// longer resolves - draws no bar, which is how an empty room is spelled. Cached
-// on the room via Room.withBar, so calling it on every retarget and resize is a
-// key comparison rather than a filesystem read.
-func (a App) withRoomBar() App {
-	id := a.room.focus
-	if id == "" {
+// its member, a larger team no one), or the manager when the room has narrowed to
+// none - a team chat has no default agent and draws none. A zero Agent draws no
+// bar, which is how an empty room is spelled. Cached on the room via Room.withBar,
+// so calling it on every retarget and resize is a key comparison rather than a
+// filesystem read.
+func (a App) withRoomBar(id string) App {
+	room := a.roomAt(id)
+	agentID := room.focus
+	if agentID == "" && room.chat == "" {
 		if m, ok := a.fleet.manager(); ok {
-			id = m.ID
+			agentID = m.ID
 		}
 	}
-	agent, _ := a.fleet.Agent(id)
-	a.room = a.room.withBar(agent, a.modeOf(id), a.room.width)
-	return a
+	agent, _ := a.fleet.Agent(agentID)
+	return a.withRoomAt(id, room.withBar(agent, a.modeOf(agentID), room.width))
 }
 
 // clearedSelOnFocusChange drops the room's text selection when the room's
@@ -472,8 +496,11 @@ func (a App) withRoomBar() App {
 // (pane == ""): a focus change re-renders only the room, so a selection held in a
 // DM pane is untouched, unlike a width change which re-wraps every pane - and so
 // is one over the frame, a roster click waiting on its release among them.
-func (a App) clearedSelOnFocusChange(prev roomFilter) App {
-	if a.room.filter() != prev && a.sel.pane == "" && !a.sel.onScreen {
+func (a App) clearedSelOnFocusChange(prev roomFilter) App { return a.clearedSelIn("", prev) }
+
+// clearedSelIn is clearedSelOnFocusChange for the group chat a pane id names.
+func (a App) clearedSelIn(id string, prev roomFilter) App {
+	if a.roomAt(id).filter() != prev && a.sel.pane == id && !a.sel.onScreen {
 		a.sel, a.selecting = selection{}, false
 	}
 	return a
@@ -596,7 +623,7 @@ func (a App) interrupt() (tea.Model, tea.Cmd, bool) {
 	// it did, and an operator who pressed ⎋ over a half-typed broadcast had a
 	// turn stopped somewhere they were not looking. Claude Code's own ⎋ clears
 	// the input, which is what the hands expect.
-	if a.focus == "" && !a.composerEmpty() {
+	if a.inRoom() && !a.composerEmpty() {
 		return a.clearDraft(), nil, true
 	}
 	id, ok := a.interruptTarget()
@@ -633,7 +660,7 @@ func (a App) interrupt() (tea.Model, tea.Cmd, bool) {
 			return a, a.write(answerFailed, card.Deny(escDismissReason)), true
 		}
 	}
-	if a.focus == "" {
+	if a.inRoom() {
 		notice.Report(interruptedFormat, agentPrefix, a.agentName(id))
 	}
 	return a, a.write(interruptFailed, rpc.Frame{Kind: rpc.FrameInterrupt, SessionID: id}), true
@@ -684,7 +711,7 @@ func (a App) errorText(f rpc.Frame) string {
 // still true and is now a statement about the *focused pane*: the card is in
 // the conversation, so case 1 already is that case.
 func (a App) interruptTarget() (string, bool) {
-	if a.focus != "" {
+	if !a.inRoom() {
 		return a.focus, true
 	}
 	if agent, ok := a.pickedAgent(); ok {

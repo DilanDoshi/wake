@@ -184,7 +184,7 @@ func labelOf(state string) string {
 // workspace, and naming whichever agent happens to rank first would be the
 // misroute Route.Resolved exists to prevent, arriving in a status bar.
 func (a App) stripWorkspace() string {
-	if a.focus == "" {
+	if a.inRoom() {
 		return ""
 	}
 	agent, ok := a.fleet.Agent(a.focus)

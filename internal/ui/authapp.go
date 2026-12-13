@@ -66,7 +66,7 @@ func (a App) authResult(m authResultMsg) App {
 		a = a.loginAnswered() // proof for the sessions parked on a dead login; apirecover.go
 	}
 	if m.ID == "" {
-		return a.withRoom(a.room.Append(authEvent(m.ID, st, ok, a.room.blockWidth()), Agent{}))
+		return a.eachRoom(func(r Room) Room { return r.Append(authEvent(m.ID, st, ok, r.blockWidth()), Agent{}) })
 	}
 	dm, held := a.dms[m.ID]
 	if !held {

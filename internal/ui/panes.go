@@ -86,10 +86,10 @@ func (a App) dm() DM {
 
 // composer is the input box of the pane that has the focus.
 func (a App) composer() Composer {
-	if a.focus != "" {
-		return a.dm().Composer()
+	if a.inRoom() {
+		return a.roomAt(a.focus).Composer()
 	}
-	return a.room.Composer()
+	return a.dm().Composer()
 }
 
 // withComposer writes one back to the pane that has the focus.
@@ -98,12 +98,11 @@ func (a App) composer() Composer {
 // work - it is what makes the *rest* of a Composer, its target line, belong to
 // the pane it was computed for.
 func (a App) withComposer(c Composer) App {
-	if a.focus != "" {
-		a = a.draftSeen(a.focus, c)
-		return a.withDM(a.focus, a.dm().WithComposer(c))
+	if a.inRoom() {
+		return a.withRoomAt(a.focus, a.roomAt(a.focus).WithComposer(c))
 	}
-	a.room = a.room.WithComposer(c)
-	return a
+	a = a.draftSeen(a.focus, c)
+	return a.withDM(a.focus, a.dm().WithComposer(c))
 }
 
 // refocusBlink revives the focused composer's caret when the keys have just
@@ -335,7 +334,8 @@ func (a App) show(sessionID, name string, place func(Grid) Grid) App {
 		a = a.withDM(sessionID, NewDM(sessionID, name).withRoomSeed(a.room.turnsFor(sessionID)))
 	}
 	a.grid = place(a.grid)
-	if displaced, ok := displacedBy(before, a.grid, sessionID); ok && slices.Contains(drawn, displaced) {
+	a = a.droppedChats()
+	if displaced, ok := displacedBy(before, a.grid, sessionID); ok && slices.Contains(drawn, displaced) && a.dms[displaced] != nil {
 		// The conversation that lost the slot is the one somebody is leaving,
 		// and where they got to in it is what they will want when they come
 		// back. Only a slot taken counts: a new column displaces nobody. One
@@ -632,14 +632,13 @@ func (a App) toggleRoster() App {
 // scrollFocused moves the reader of the focused pane, forwards for a negative
 // count.
 func (a App) scrollFocused(lines int) App {
-	if a.focus != "" {
-		if next, moved := a.scrollPage(a.focus, lines); moved {
-			return next
-		}
-		return a.withDM(a.focus, a.dm().ScrollUp(lines))
+	if a.inRoom() {
+		return a.withRoomAt(a.focus, a.roomAt(a.focus).ScrollUp(lines))
 	}
-	a.room = a.room.ScrollUp(lines)
-	return a
+	if next, moved := a.scrollPage(a.focus, lines); moved {
+		return next
+	}
+	return a.withDM(a.focus, a.dm().ScrollUp(lines))
 }
 
 // endedAgent reports whether there is anything at the other end for this

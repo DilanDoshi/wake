@@ -34,13 +34,14 @@ func (a App) recordQuestionResolved(agentID, requestID string, answered bool, an
 	if answered {
 		notice = core.NoticeQuestionAnswered
 	}
-	return a.withRoom(a.room.resolveAsk(core.Event{
+	ev := core.Event{
 		Kind:      core.KindSystem,
 		SessionID: agentID,
 		RequestID: requestID,
 		Notice:    notice,
 		Text:      strings.Join(answers, "\n"),
-	}, agent))
+	}
+	return a.eachRoom(func(r Room) Room { return r.resolveAsk(ev, agent) })
 }
 
 // resolvedAnswers is the record's rows: each question - its chip, else its
