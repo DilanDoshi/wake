@@ -666,6 +666,13 @@ One line each; the full argument is in the named file or `docs/notes/decisions.m
   `⌃A` overrides per target; `/groupchat-filter off` flips the default per window (`roomfilter.go`). **The
   daemon's resume line (`core.NoticeAutoResumed`) has no addressee and is no broadcast**: it is its own agent's
   thread's, so a narrowed room or a channel draws only its members' (`focusAdmits`).
+- **A room draft with nothing after its mention is not sent** (owner's 2026-12-13 report, `decisions.md`):
+  `roomRoute.blank`, asked in `sendRoom` straight after `route`, holds the draft as typed - no frame, no echo, no
+  notice, `lastMessaged` untouched - on `↵` and `⌃]` alike, for `@name`, `@team`, `@all`, `@manager` and a lone
+  `@token` no route took (an outside session's name, quoted or not, an ended agent's, a typo); words, an image, a
+  `/cmd` or `!cmd` after it send as before, and so does a path (`@src/x`, by the menu's name rule `canBeginName`). Open
+  mode is held on the same terms (it fanned the bare mention out). A conversation is untouched, and a mention draft
+  does not take the empty box's `↵`, which opens the cursored conversation. `internal/ui/mention.go`.
 - **A roster team header is a channel** (owner, 2026-10-24; an agent on several teams is in each of its teams'): `↵` on it or a click makes that team's thread the
   room's base, titled with the team, until `all` (the sidebar's first row, the default) or another
   team is picked, and the pick stands while `all` is scrolled off; per window, never persisted (`roomchannel.go`). It is the same predicate, keyed on the
@@ -710,7 +717,7 @@ One line each; the full argument is in the named file or `docs/notes/decisions.m
 - **Completion offers and never routes; `⇥` and `↵` accept the cursored offer** (owner, 2026-10-12,
   reversing 2026-09-27's "never takes `↵`"). `↵` accepts only while that changes the draft, so a word
   typed in full (`/clear`; `@manager` where Wake reads it - the room's leading mention, an `@who`
-  command's target - is the drawn `@manager-<part>`) still sends; `⇥` stays put over any `/` or `@` word, matched or not
+  command's target - is the drawn `@manager-<part>`) still reaches `submit`; `⇥` stays put over any `/` or `@` word, matched or not
   (`typingWord`), and is the conversation ring's everywhere else. Session commands/skills first, then
   Wake's, agents, teams (live members only), paths. **It keeps every match up to `completionCeiling`
   (`pathScanMax`) and draws a window over them - the rows its pane can draw, at most `completionRows` - moved the
@@ -843,7 +850,7 @@ yet says so in bold.**
 | Mouse, selection, clipboard | `internal/ui/mouse.go` · `agentdrag.go` (a sidebar agent's click, drag, drop zones and Shift-click) · `agentdragdraw.go` (the tag and the outline) · `selection.go` · `copytext.go` · `composersel.go` · `screensel.go` · `multiclick.go` · `edgescroll.go` · `composercursor.go` · `composerdelete.go` · `composerscroll.go` (the wheel over a tall draft) · `composerwordmove.go` (⌥←/⌥B with no word to move to) · `clipboard.go` · `cmd/wake/output.go` · pty tests `cmd/wake/draftwheelscreen_unix_test.go`, `sidebardragscreen_unix_test.go`, `shiftescapescreen_unix_test.go` |
 | Terminal title | `internal/ui/title.go` · the stack push and pop around the program in `cmd/wake/attach.go`'s `converseModel`, the emergency exit's in `killswitch.go`'s `restoreTerminal` · pty test `cmd/wake/titlescreen_unix_test.go` |
 | `/mcp` menu | `internal/core/mcpcontrol.go` · `mcpask.go` · `encode.go`'s `EncodeMCP*` · `internal/rpc/mcp.go` · `internal/daemon/mcpask.go` · `internal/ui/mcpmenu.go` · `mcpmenuview.go` · `mcpauth.go` · `cmd/wake/handover.go` · `testdata/stream/mcp-control.jsonl`, `initialize.jsonl`, `mcp-connectors.jsonl` |
-| Sending | `internal/ui/send.go` · `queue.go` (what claude has queued) · `recall.go` (take back, send now) · `mention.go` · `imagedrop.go` · findings `docs/superpowers/notes/2026-10-02-mid-turn-delivery-findings.md` |
+| Sending | `internal/ui/send.go` · `queue.go` (what claude has queued) · `recall.go` (take back, send now) · `mention.go` (what a leading `@` means, and `blank`: a mention with nothing after it is held; pty test `cmd/wake/barementionscreen_unix_test.go`) · `imagedrop.go` · findings `docs/superpowers/notes/2026-10-02-mid-turn-delivery-findings.md` |
 | Slash commands | `internal/ui/slash.go` · `slashhelp.go` (each command's help line) · `help.go`/`helpcontent.go`/`helpdraw.go` (`/wake-help`) · `statuscmd.go` · `friendsmenu.go` (`/friends`) · `fleetname.go` (`/wake-name`) · `new.go`/`newflags.go` · `resume.go`/`resumepicker.go`/`resumefill.go` (the picker's rows read behind it) · `jumppicker.go` (`⌃F` and `/jump`; pty test `cmd/wake/jumpscreen_unix_test.go`) · `queryedit.go` (the jump box's and `/resume`'s filter line: caret, edit keys, paste at the caret) · `fork.go` (`/fork`) · `agentfind.go` (finding an agent by its name) · `quit.go` · `teamverbs.go` (a team's park, quit and resume; pty test `cmd/wake/teamverbsscreen_unix_test.go`) · `quitconfirm.go` (the team-quit confirm, drawn as a card) · `service.go` · `adopt.go` · `color.go` · `team.go` (`/team`, `leave`; pty test `cmd/wake/severalteamsscreen_unix_test.go`) · `board.go` · `authapp.go` · `reauth.go` · `apirecover.go` · `picker.go` |
 | Legend, arms, escape, rewind | `internal/ui/legend.go` · `detach.go` · `escape.go` · `rewind.go` · `rewindmenu.go` (the code/conversation step) · `prompts.go` · `mode.go` · frames `internal/rpc/rewind.go` · daemon `rewindtargets.go`, `rewindfiles.go` · findings `docs/superpowers/notes/2026-10-02-file-rewind-findings.md` |
 | Cards | `internal/ui/cards.go` · `cards_blocks.go` · `cardkeys.go` · `cardsteps.go` · `cardreview.go` · `cardanswer.go` · `cardmulti.go` (a multi-select question's ticks) · `cardroom.go` · `pagescroll.go` (the page a card scrolls with its pane) · the box every card is drawn in, `titledbox.go` and `cardFrame` (`cards_blocks.go`): its right wall and its key line's room, `cardwall_test.go` · pty tests `cmd/wake/cardscrollscreen_unix_test.go`, `cardwallscreen_unix_test.go` |

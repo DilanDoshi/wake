@@ -51,8 +51,8 @@ func TestARoomSendCountsOnlyWhenItNamesTheOneAgentItReached(t *testing.T) {
 		{"who is free", someoneElse, "no mention: the manager by default"},
 		{"@dave hi", someoneElse, "a parked agent is not routed to; the manager relays it"},
 		{"@alex /status", someoneElse, "Wake's own command, which reaches no agent"},
-		{"@alex", someoneElse, "a bare mention has no words, and the daemon refuses an empty message"},
-		{"@manager ", someoneElse, "the manager named with no words"},
+		{"@alex", someoneElse, "a bare mention has no words, so it is held and sent to no one"},
+		{"@manager ", someoneElse, "the manager named with no words is held too"},
 	} {
 		a := loopEnter(sendRoomApp(t).withDraft(tc.draft))
 		if a.lastMessaged != tc.want {

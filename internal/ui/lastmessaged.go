@@ -4,19 +4,15 @@ package ui
 // owner's 2026-12-02 ask). It is a session id, held on this window's App alone,
 // and only a message typed to that one agent counts: decisions.md has the rules.
 
-import (
-	"slices"
-	"strings"
-)
+import "slices"
 
 // messaged is the one agent a routed room draft was said to, or "" for a draft
 // that was not. wire is what routed. A mention core resolved to a fleet agent
 // counts whatever the mode left of its text; the manager is the service, so it
 // counts only when core stripped a mention off the text (`@manager hi`) and not
-// when the unaddressed line went to it by default. A draft with no words and no
-// image sends nothing - the daemon refuses it - so it counts for no one.
-func (r roomRoute) messaged(wire string, images int) string {
-	if r.Broadcast || r.Team != "" || len(r.Targets) != 1 || (strings.TrimSpace(r.Text) == "" && images == 0) {
+// when the unaddressed line went to it by default.
+func (r roomRoute) messaged(wire string) string {
+	if r.Broadcast || r.Team != "" || len(r.Targets) != 1 {
 		return ""
 	}
 	if r.mentioned || r.Text != wire {
