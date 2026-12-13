@@ -108,7 +108,7 @@ func TestTheRoomCompletesTheAddressedAgentsCommands(t *testing.T) {
 	}
 	// And it reaches the screen: the reported symptom is a menu that never
 	// appears, which is the room pane drawing nothing above its composer.
-	if drawn := a.roomPane(200, 40); !strings.Contains(drawn, "/lima-report-sync") {
+	if drawn := a.roomPane("", 200, 40); !strings.Contains(drawn, "/lima-report-sync") {
 		t.Errorf("the room pane drew no completion menu:\n%s", drawn)
 	}
 }

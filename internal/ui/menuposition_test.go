@@ -89,7 +89,7 @@ func TestThePickerDrawsAboveTheRoomComposer(t *testing.T) {
 		t.Fatal("@alex /effort opened no picker in the room")
 	}
 
-	rows := strings.Split(stripANSI(a.roomPane(100, 30)), "\n")
+	rows := strings.Split(stripANSI(a.roomPane("", 100, 30)), "\n")
 	banner := paneRow(rows, bannerVersion)
 	menu := paneRow(rows, "xhigh")
 	box := lastPaneRow(rows, composerTopGlyph)

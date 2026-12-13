@@ -59,6 +59,12 @@ func (r Room) rerenderOnFocusChange(prev roomFilter) Room {
 	if r.filter() == prev {
 		return r
 	}
+	return r.rederived()
+}
+
+// rederived draws every held line again through the room's filter and reads the
+// newest.
+func (r Room) rederived() Room {
 	lines := r.said.slice(r.said.first(), r.said.len())
 	blocks := renderRoom(r, lines)
 	first := r.said.first()

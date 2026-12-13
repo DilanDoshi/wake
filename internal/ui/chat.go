@@ -29,6 +29,7 @@ import (
 // is the one visible difference from the DM's header.
 const (
 	roomTitle            = "group chat"
+	chatTitleSep         = " · " // between the title and the team a team chat is locked to
 	roomReclaimedHistory = "… older room history reclaimed"
 )
 
@@ -150,6 +151,11 @@ type Room struct {
 	// channel is the team picked in the roster, "" for all, and channelKey its
 	// thread: the room's base, which a focus narrows within. See roomchannel.go.
 	channel, channelKey string
+
+	// chat is the team this room is the locked chat of, "" for the room itself.
+	// It titles the pane and drops the logo banner, which the room alone opens
+	// with. See teamchat.go.
+	chat string
 
 	// menu is everything pinned between the transcript and the composer - the
 	// picker and the completion menu (App.menuBlock; a DM's carries its card too,
@@ -451,10 +457,7 @@ func (r Room) Before(earlier []roomLine) Room {
 
 	base := 0
 	if len(live) > 0 {
-		base = liveStart - roomRenderedLines(combined[:r.hist])
-		if !r.reclaimed {
-			base -= len(blockLines(roomBanner(r.blockWidth()), true))
-		}
+		base = liveStart - roomRenderedLines(combined[:r.hist]) - r.bannerRows()
 	}
 	r.said = chunked[roomLine]{}.append(combined...)
 	prefix := ""
@@ -484,10 +487,7 @@ func (r Room) reclaimOldest(drop int) Room {
 	oldFirst := r.tr.first()
 	evicted := r.said.slice(r.said.first(), r.said.first()+drop)
 	r.expanded, r.typedIn, r.counts = forgotten(r.expanded, evicted), forgotten(r.typedIn, evicted), forgotten(r.counts, evicted)
-	cut := r.tr.lines.first() + roomRenderedLines(evicted)
-	if !r.reclaimed {
-		cut += len(blockLines(roomBanner(r.blockWidth()), true))
-	}
+	cut := r.tr.lines.first() + roomRenderedLines(evicted) + r.bannerRows()
 	// App.withRoom must distinguish the marker newly placed at cut-1 from the
 	// evicted content row that previously occupied that absolute index. Retained
 	// content keeps its indices; only an already-existing marker moves to the new
@@ -518,11 +518,19 @@ func (r Room) reclaimOldest(drop int) Room {
 // liveLineStart is the absolute line where the live tail begins in the current
 // transcript. It is the anchor a late history merge must not move.
 func (r Room) liveLineStart(held []roomLine) int {
-	at := r.tr.lines.first()
-	if !r.reclaimed {
-		at += len(blockLines(roomBanner(r.blockWidth()), true))
+	return r.tr.lines.first() + r.bannerRows() + roomRenderedLines(held[:min(r.hist, len(held))])
+}
+
+// showsBanner is whether the transcript opens with the logo banner: the room's
+// until the first reclamation replaces it, never a team chat's.
+func (r Room) showsBanner() bool { return !r.reclaimed && r.chat == "" }
+
+// bannerRows is the rows the banner takes at this width, none when it is not shown.
+func (r Room) bannerRows() int {
+	if !r.showsBanner() {
+		return 0
 	}
-	return at + roomRenderedLines(held[:min(r.hist, len(held))])
+	return len(blockLines(roomBanner(r.blockWidth()), true))
 }
 
 func roomRenderedLines(lines []roomLine) int {
@@ -598,6 +606,9 @@ func (r Room) View(width, height int) string {
 	// The pane names its channel and the focused agent so the narrowing is
 	// discoverable; the composer's own target line is the secondary tell.
 	title := cmp.Or(r.channel, roomTitle)
+	if r.chat != "" {
+		title = roomTitle + chatTitleSep + r.chat
+	}
 	if r.effectiveFocus() != "" && r.focusName != "" {
 		title += " › @" + r.focusName
 	}
@@ -732,7 +743,7 @@ func (r Room) renderAll(lines []roomLine) []block {
 	// First, so it scrolls away as the room fills - see banner.go. Re-derived
 	// here rather than stored, which is what makes a width change re-wrap it
 	// with everything else.
-	if !r.reclaimed {
+	if r.showsBanner() {
 		banner := roomBanner(r.blockWidth())
 		banner.laidOut = blockLines(banner, true)
 		blocks = append(blocks, banner)

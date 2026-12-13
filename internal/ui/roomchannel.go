@@ -157,27 +157,36 @@ func (a App) pickedHeader() (string, bool) {
 	return a.roster.Header, true
 }
 
-// withRoomWorking keeps the stored room's working line in step with the fleet, so
-// the stored layout is the drawn one: a room stored without the line roomFor draws
-// was two rows taller than the room on screen, and a wheel notch measured on it
-// moved the room five rows. Re-laid only when the line comes or goes.
+// withRoomWorking keeps each group chat's stored working line in step with the
+// fleet, so the stored layout is the drawn one: a room stored without the line
+// roomFor draws was two rows taller than the room on screen, and a wheel notch
+// measured on it moved the room five rows. Re-laid only when the line comes or goes.
 func (a App) withRoomWorking() App {
-	r := a.room.WithWorking(a.working(), a.retrying)
-	if (r.beat == "") == (a.room.beat == "") {
-		return a
+	a.room = a.workingLaidOut(a.room)
+	for id, chat := range a.teamChats {
+		a = a.withChat(id, a.workingLaidOut(chat))
+	}
+	return a
+}
+
+// workingLaidOut is one group chat with the working line the fleet gives it, laid
+// out again only when that line comes or goes.
+func (a App) workingLaidOut(room Room) Room {
+	r := room.WithWorking(a.working(room), a.retrying)
+	if (r.beat == "") == (room.beat == "") {
+		return room
 	}
 	if r.width > 0 && r.height > 0 {
 		r = r.laidOut(r.width, r.height)
 	}
-	a.room = r
-	return a
+	return r
 }
 
-// working is who the room's working line may name: the channel's thread, or the
-// fleet under all. A focus within the channel does not narrow it.
-func (a App) working() []Agent {
+// working is who a group chat's working line may name: the channel's thread, or
+// the fleet under all. A focus within the channel does not narrow it.
+func (a App) working(room Room) []Agent {
 	agents := a.fleet.OnRoster()
-	if key := a.room.channelKey; key != "" {
+	if key := room.channelKey; key != "" {
 		agents = slices.DeleteFunc(agents, func(ag Agent) bool { return !addressedTo(key, ag.ID) })
 	}
 	return agents

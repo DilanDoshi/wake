@@ -323,6 +323,9 @@ func (a App) show(sessionID, name string, place func(Grid) Grid) App {
 	if sessionID == "" {
 		return a
 	}
+	if team, chat := teamChatTeam(sessionID); chat {
+		return a.showChat(team, place)
+	}
 	before, drawn := a.grid, a.drawnIDs()
 	if _, ok := a.dms[sessionID]; !ok {
 		// A conversation opening for the first time seeds itself from the room's
@@ -404,6 +407,9 @@ func (a App) closeDM() App {
 		notice.Report("%s", roomNeverCloses)
 		return a
 	}
+	if _, chat := teamChatTeam(a.focus); chat {
+		return a.closeChat(a.focus)
+	}
 	return a.hideDM()
 }
 
@@ -440,7 +446,7 @@ func (a App) movePane(d Direction) App {
 		notice.Report("%s", noPaneThatWay)
 		return a
 	}
-	a.fleet = a.fleet.Focus(next)
+	a.fleet = a.fleet.Focus(fleetFocusOf(next))
 	return a.refocus(next).retarget()
 }
 
@@ -519,6 +525,8 @@ func (a App) withFocus(f string) App {
 	if f == "" {
 		// A trim the room made while a conversation held the keys is owed now.
 		a.room = a.room.announceTrim()
+	} else if chat, ok := a.teamChats[f]; ok {
+		a = a.withChat(f, chat.announceTrim()) // and a team chat's, as it takes them
 	}
 	return a.composersFocused()
 }
@@ -569,6 +577,10 @@ func (a App) composersFocused() App {
 	a.room = a.room.WithComposer(a.room.Composer().Focused(a.focus == "").WindowFocused(lit))
 	for _, id := range a.grid.Panes() {
 		if id == "" {
+			continue
+		}
+		if chat, ok := a.teamChats[id]; ok {
+			a = a.withChat(id, chat.WithComposer(chat.Composer().Focused(id == a.focus).WindowFocused(lit)))
 			continue
 		}
 		a = a.withDM(id, a.dms[id].WithComposer(a.dms[id].Composer().Focused(id == a.focus).WindowFocused(lit)))

@@ -60,7 +60,7 @@ func roomOverHistory(t *testing.T, turns int) App {
 
 func roomRows(a App) []string {
 	w, h, _ := a.paneSize("")
-	return strings.Split(a.roomPane(w, h), "\n")
+	return strings.Split(a.roomPane("", w, h), "\n")
 }
 
 func roomWheel(a App, button tea.MouseButton) App {

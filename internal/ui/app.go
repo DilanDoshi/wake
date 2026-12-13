@@ -161,6 +161,7 @@ type App struct {
 	corner   corner      // the friend on the usage bar; see friends.go
 
 	room       Room
+	teamChats  map[string]Room // the team chats open, by pane id; see teamchat.go
 	cards      Cards
 	roster     Roster
 	rosterView rosterView // where the sidebar's window stands; see rosterscroll.go

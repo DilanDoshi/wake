@@ -199,6 +199,9 @@ func (a App) sizePane(id string, w, h int) App {
 		// resolved here rather than inside SetSize.
 		return a.withRoomBar()
 	}
+	if chat, ok := a.teamChats[id]; ok {
+		return a.withChat(id, chat.SetSize(w, h))
+	}
 	return a.withDM(id, a.dms[id].SetSize(w, h))
 }
 
