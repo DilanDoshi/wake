@@ -59,8 +59,8 @@ manager that only *drew* those calls would be a lie on camera.
     gestures/*.json     one per clip that needs the mouse: ctrl+<key> bound to clicks, drags, wheel
     harbor/             the fictional product, copied into a real git repo
     tapes/*.tape        one per beat; `_*.tape` are sourced helpers, never recorded
-    shiftkeys.py        runs `wake` in a pty that turns Ctrl+G/Ctrl+K into ⇧↓/⇧↑, which VHS
-                        cannot send and the roster walks on, and the keys a clip's
+    shiftkeys.py        runs `wake` in a pty that turns Ctrl+G/Ctrl+K into ⇧↓/⇧↑ and Ctrl+P/Ctrl+T
+                        into ⇧←/⇧→, which VHS cannot send and the roster and the panes walk on, and the keys a clip's
                         gestures/ file binds into the mouse reports a terminal sends
     test_shiftkeys.py   the relay's tests: the bytes, the pacing, the refusals, one real pty
     test_page.py        the site's tests: what the front page leads with, that every clip has a
@@ -107,7 +107,7 @@ the stage is sourced, which is where `wake` first starts). `gestures/34-drag.jso
 The relay writes the same SGR reports a terminal does, so the binary sees a real mouse. Find a
 cell by recording with an `Output x.txt` (VHS writes the screen as text) and reading it; the
 terminal is 62 rows tall at this size, the sidebar's rule in column 214 and an agent's name from
-column 219. Ctrl+G, K, C, H, I, J, M, W, Q and Esc cannot be bound: the relay, the staging or the
+column 219. Ctrl+G, K, P, T, C, H, I, J, M, W, Q and Esc cannot be bound: the relay, the staging or the
 tape needs them. A cell is only as good as the roster it was read from: idle agents swap rows
 between stagings, so a gesture grabs an agent that is blocked or working, which keep theirs.
 

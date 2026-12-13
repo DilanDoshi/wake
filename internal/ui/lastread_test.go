@@ -468,14 +468,12 @@ func TestTheUnreadCountAndTheMarkerAgreeAboutWhatArrivedWhileYouWereAway(t *test
 	between(t, "with the badge cleared", dmLines(t, a, "s1"), "read this first", "arrived while away")
 }
 
-// hideDM does four things and only one of them is gated by leaveRing. The other
-// three - keeping the reader's place, marking the conversation left, and
-// clearing the focus so arrivals count as unread - happen on both paths, and
-// until now nothing said so: three single-line changes to hideDM survived the
-// whole package.
+// hideDM keeps the reader's place, marks the conversation left and clears the
+// focus so arrivals count as unread, and until now nothing said so: single-line
+// changes to hideDM survived the whole package.
 //
-// These pin the two halves of the one that matters most, which is whether ⇥
-// counts as leaving. It depends on the width, and that is the whole subtlety:
+// These pin the two halves of the one that matters most, which is whether
+// moving to the room counts as leaving. It depends on the width, and that is the whole subtlety:
 // at a split width the conversation is still on screen next to the room, so
 // moving the keys to the room is a focus change and nothing more. Below the
 // takeover the same key takes the conversation off screen entirely, which is
@@ -484,7 +482,7 @@ func TestTheUnreadCountAndTheMarkerAgreeAboutWhatArrivedWhileYouWereAway(t *test
 // A boundary in the first case would be a "you left off here" rule appearing in
 // a conversation the reader never looked away from. A missing one in the second
 // loses their place at the width where the DM is the only pane there is.
-func TestWhetherTabToTheRoomIsLeavingDependsOnWhetherTheConversationGoesAway(t *testing.T) {
+func TestWhetherAMoveToTheRoomIsLeavingDependsOnWhetherTheConversationGoesAway(t *testing.T) {
 	for _, tc := range []struct {
 		what      string
 		width     int
@@ -497,9 +495,9 @@ func TestWhetherTabToTheRoomIsLeavingDependsOnWhetherTheConversationGoesAway(t *
 		a = a.openDMWith("s1", "sydney")
 		a = said(a, "s1", "read this before leaving")
 
-		a, _ = pressKey(a, tea.KeyMsg{Type: tea.KeyTab})
+		a, _ = pressKey(a, tea.KeyMsg{Type: tea.KeyShiftLeft})
 		if a.focus != "" {
-			t.Fatalf("%s: ⇥ did not move the keys to the room, so this case tests nothing", tc.what)
+			t.Fatalf("%s: ⇧← did not move the keys to the room, so this case tests nothing", tc.what)
 		}
 		a = said(a, "s1", "arrived after the keys moved")
 
@@ -513,15 +511,15 @@ func TestWhetherTabToTheRoomIsLeavingDependsOnWhetherTheConversationGoesAway(t *
 
 // And the badge has to tell the same story the rule does, on the path the rule's
 // own test never reaches. TestTheUnreadCountAndTheMarkerAgree… goes through
-// openDMWith at a split width and never enters hideDM at all, so gating
-// fleet.Focus("") on leaveRing left the two renderings of one fact free to
-// disagree: the rule says you were away, the sidebar says nothing arrived.
-func TestTheBadgeCountsWhatArrivedAfterTabTookTheConversationOffScreen(t *testing.T) {
+// openDMWith at a split width and never enters hideDM at all, so a
+// fleet.Focus("") that skipped this path left the two renderings of one fact free
+// to disagree: the rule says you were away, the sidebar says nothing arrived.
+func TestTheBadgeCountsWhatArrivedAfterAMoveTookTheConversationOffScreen(t *testing.T) {
 	a := newRoomApp(t).withSize(110, 40).withAgents("sydney")
 	a = a.openDMWith("s1", "sydney")
 	a = said(a, "s1", "read this first")
 
-	a, _ = pressKey(a, tea.KeyMsg{Type: tea.KeyTab})
+	a, _ = pressKey(a, tea.KeyMsg{Type: tea.KeyShiftLeft})
 	if a.focus != "" {
 		t.Fatalf("the conversation is still open at a takeover width, so it never went away")
 	}

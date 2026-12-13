@@ -101,9 +101,8 @@ func TestShiftArrowsMoveTheKeysBetweenColumns(t *testing.T) {
 	}
 }
 
-// The difference from ⇥, and the reason both keys exist: ⇥ walks the chat ring
-// and opens a conversation that is not on screen, this moves among the panes
-// that are drawn and opens nothing.
+// ⇧← and ⇧→ move among the panes in the grid and open nothing: with none to move
+// to they say which keys put a conversation on screen.
 func TestAShiftArrowNeverOpensAConversation(t *testing.T) {
 	a := gridApp(t)
 	before := panesOf(a.grid)
@@ -118,8 +117,8 @@ func TestAShiftArrowNeverOpensAConversation(t *testing.T) {
 		t.Errorf("⇧→ moved the keys to %q with nothing to move them to", a.focus)
 	}
 	n, ok := notice.Latest()
-	if !ok || !strings.Contains(n.String(), "⇥") {
-		t.Errorf("the refusal was %q, want it to name ⇥: a key that declines has to say what to press instead", n)
+	if !ok || !strings.Contains(n.String(), "⌃F") || !strings.Contains(n.String(), "⌃Y") {
+		t.Errorf("the refusal was %q, want it to name ⌃F and ⌃Y: a key that declines has to say what to press instead", n)
 	}
 }
 

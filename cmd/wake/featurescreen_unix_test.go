@@ -348,19 +348,19 @@ func TestMentionModeChangesWhatTheComposerPromises(t *testing.T) {
 	s.await("open")
 }
 
-// ⇥ moves the keys to the next conversation. Below 120 columns the room takes
-// the pane, so focusing it is also what closes the DM.
-func TestTabMovesTheKeysToTheRoom(t *testing.T) {
+// ⇧← moves the keys to the pane on the left. Below 120 columns the room takes
+// the pane, so focusing it is also what slides the DM off.
+func TestShiftLeftMovesTheKeysToTheRoom(t *testing.T) {
 	withScriptedAgent(t, "")
 	t.Setenv("WAKE_SOCKET", tempSocket(t))
 
 	s := startWakeInAConversation(t, 100, 30)
 	s.await("ready")
 
-	s.send("\t")
+	s.send("\x1b[1;2D")
 	s.await("group chat")
-	s.send("typed after tab")
-	s.await("typed after tab")
+	s.send("typed after shift-left")
+	s.await("typed after shift-left")
 }
 
 // ⌃O leaves the window and the fleet keeps working, which is what the line on

@@ -16,43 +16,41 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
 
-	"github.com/DilanDoshi/wake/internal/notice"
 	"github.com/DilanDoshi/wake/internal/rpc"
 )
 
-// tab presses ⇥.
-func tab(a App) App { a, _ = pressKey(a, tea.KeyMsg{Type: tea.KeyTab}); return a }
+// shift presses ⇧← or ⇧→, the keys that move between panes.
+func shift(a App, k tea.KeyType) App { a, _ = pressKey(a, tea.KeyMsg{Type: k}); return a }
 
-// openThree is three conversations open at once - the mode the amendment names
-// and the one a cycle key exists for. The width is a parameter because the ring
-// behaves differently either side of the takeover and every property of it needs
-// asking at both.
+// openThree is three conversations opened one after another in the focused pane,
+// so the last holds it and the other two keep a transcript and no pane. The width
+// is a parameter because panes behave differently either side of the takeover.
 func openThree(t *testing.T, width int) App {
 	t.Helper()
 	a := newRoomApp(t).withSize(width, 40).withAgents("sydney", "john", "maya")
 	return a.openDMWith("s1", "sydney").openDMWith("s2", "john").openDMWith("s3", "maya")
 }
 
-// ⇥ moves the keys between the room and the conversation beside it. Asserted on
+// ⇧←→ move the keys between the room and the conversation beside it. Asserted on
 // where a keystroke lands rather than on the focus field, because a case that
 // sets the field and routes nothing is the same lie as a legend entry for a key
 // that does nothing.
-func TestTabMovesTheKeysBetweenTheRoomAndTheConversationBesideIt(t *testing.T) {
+func TestShiftArrowsMoveTheKeysBetweenTheRoomAndTheConversationBesideIt(t *testing.T) {
 	a := newRoomApp(t).withSize(200, 40).withAgents("sydney")
 	a = a.openDMWith("s1", "sydney")
 
-	a = tab(a).withDraft("to the room")
+	a = shift(a, tea.KeyShiftLeft).withDraft("to the room")
 	if got := a.room.Composer().Value(); got != "to the room" {
-		t.Errorf("after ⇥ the room's draft is %q: the keys did not reach the room, so @all is still mouse-only", got)
+		t.Errorf("after ⇧← the room's draft is %q: the keys did not reach the room, so @all is still mouse-only", got)
 	}
 	if got := a.dms["s1"].Composer().Value(); got != "" {
 		t.Errorf("the same keystrokes also went into the conversation: %q", got)
 	}
 
 	a = a.clearDraft()
-	a = tab(a).withDraft("to sydney")
+	a = shift(a, tea.KeyShiftRight).withDraft("to sydney")
 	if got := a.dms["s1"].Composer().Value(); got != "to sydney" {
-		t.Errorf("after a second ⇥ the conversation's draft is %q, want it back", got)
+		t.Errorf("after ⇧→ the conversation's draft is %q, want it back", got)
 	}
 }
 
@@ -62,7 +60,7 @@ func TestWithAConversationOpenAtAllIsStillReachableFromTheKeyboard(t *testing.T)
 	a := newRoomApp(t).withSize(200, 40).withAgents("sydney", "john")
 	a = a.openDMWith("s1", "sydney")
 
-	a = tab(a).withDraft("@all status please")
+	a = shift(a, tea.KeyShiftLeft).withDraft("@all status please")
 	a, cmd := pressKey(a, tea.KeyMsg{Type: tea.KeyEnter})
 
 	frames := sentFrames(t, a, cmd)
@@ -76,122 +74,59 @@ func TestWithAConversationOpenAtAllIsStillReachableFromTheKeyboard(t *testing.T)
 	}
 }
 
-// With several open, ⇥ is also how you get between them - which is what makes
-// three concurrent research sessions readable, since reading happens one at a
-// time. The ring is fixed and the order is the order they were opened: a ring
-// built on attention rank reorders between frames, so a repeated press would
-// revisit one conversation and skip another.
-func TestTabCyclesEveryConversationThatIsOpenInAFixedOrder(t *testing.T) {
-	a := openThree(t, 200)
-
-	// From the newest, round the ring and back to it.
-	want := []string{"", "s1", "s2", "s3"}
-	for i, id := range want {
-		a = tab(a)
-		got := ""
-		if a.focus != "" {
-			got = a.focus
-		}
-		if got != id {
-			t.Fatalf("press %d of ⇥ landed on %q, want %q (ring: room, then the order they were opened)", i+1, got, id)
-		}
-	}
-}
-
-// ⌃W takes a conversation out of the ring, which is what stops the ring from
-// only ever growing.
+// ⌃W closes the focused pane and keeps its transcript, at both sides of the
+// takeover width, so reopening it comes back as it was.
 //
-// An id used to enter dmOrder on the first open and never leave - not on ⌃W, not
-// when the agent ended - and ⇧⇥ opens a DM too, so at 15-30 agents the ring grew
-// on its own as agents blocked. Five conversations meant five presses of ⇥ from
-// the first one back to the room, which is the pane whose composer is the only
-// place @all is typed: the exact hole this binding was taken to close, worn down
-// rather than reopened. "Close" is the word for leaving the ring, and ⌃W is
-// already the key that says it.
-//
-// Both sides of the takeover, because ⌃W and ⇥ reach the same hiding code and
-// only one of them is a statement about the ring - which is exactly the pair
-// the test below this one guards, and the pair whose intersection nobody
-// reached the first time.
-//
-// Mutation check: deleting the prune in closeDM leaves the ring at 4 and fails
-// the first assertion.
-func TestClosingAConversationTakesItOutOfTheRing(t *testing.T) {
+// Mutation check: making closeDM drop the conversation from dms fails the held
+// assertion.
+func TestClosingAConversationClosesItsPaneAndKeepsItsTranscript(t *testing.T) {
 	for _, width := range []int{200, 110} {
-		a := openThree(t, width)
-		if len(a.chats()) != 4 {
-			t.Fatalf("at %d columns three conversations gave a ring of %d, so this test starts from the wrong place", width, len(a.chats()))
-		}
+		a := columnsOfThree(t, width)
 
 		a, _ = pressKey(a, tea.KeyMsg{Type: tea.KeyCtrlW}) // closes maya, which has the keys
-		if got := a.chats(); len(got) != 3 || slices.Contains(got, "s3") {
-			t.Errorf("at %d columns, after ⌃W the ring is %v, want the room and the two still open", width, got)
+		if got := a.grid.Panes(); !slices.Equal(got, []string{"", "s1", "s2"}) {
+			t.Errorf("at %d columns, after ⌃W the grid is %v, want the room and the two still open", width, got)
 		}
 		if _, held := a.dms["s3"]; !held {
-			t.Errorf("at %d columns ⌃W dropped the conversation itself: leaving the ring is about the screen, not about the transcript", width)
+			t.Errorf("at %d columns ⌃W dropped the conversation itself: closing is about the screen, not about the transcript", width)
 		}
 
-		// And ⇥ now walks the shorter ring rather than a stale one.
-		for i, want := range []string{"s1", "s2", ""} {
-			a = tab(a)
-			got := ""
-			if a.focus != "" {
-				got = a.focus
-			}
-			if got != want {
-				t.Fatalf("at %d columns, press %d of ⇥ after a close landed on %q, want %q", width, i+1, got, want)
-			}
-		}
-
-		// An agent *ending* does not take it out, and that is a decision rather
-		// than this same hole left half-closed: a finished conversation is still
-		// worth reading, and ⌃W is how it leaves. Nothing near dmOrder reads
-		// StateEnded, so there is no code here to test - only the choice.
-
-		// Reopening puts it back, at the end - so the ring is "what is open"
-		// rather than "what has ever been opened".
-		a = a.openDMWith("s3", "maya")
-		if got := a.chats(); len(got) != 4 || got[len(got)-1] != "s3" {
-			t.Errorf("at %d columns reopening left the ring %v: a conversation that comes back has to come back into the ring", width, got)
+		a = a.openRight("s3", "maya")
+		if !a.grid.Has("s3") || a.focus != "s3" {
+			t.Errorf("at %d columns reopening left the keys on %q with the grid %v", width, a.focus, a.grid.Panes())
 		}
 	}
 }
 
-// The intersection the two ring guards left: a takeover width *and* repeated ⇥.
+// A takeover width and repeated ⇧←→: below 120 columns the room is never drawn
+// beside a conversation, so moving to it slides the window rather than closing
+// anything. Two laps must leave every pane where it was.
 //
-// One of them prunes the ring at 200 columns and never reaches showRoom's
-// takeover branch; the other presses ⇥ exactly once at 110. Between them sits
-// the mirror image of the hole the prune was added to close: below 120 columns
-// the room is never drawn beside a conversation, so showRoom reaches it by
-// hiding the DM - and if hiding prunes, every ⇥ that lands on the room costs a
-// ring member. A laptop at 110 columns is an ordinary terminal, and the key
-// would degrade every time it was used.
-//
-// Mutation check: making showRoom prune fails this at "eight presses of ⇥ left
-// the ring [...]".
-func TestTabAtATakeoverWidthDoesNotEatTheRing(t *testing.T) {
-	a := newRoomApp(t).withSize(110, 40).withAgents("sydney", "john", "maya")
-	a = a.openDMWith("s1", "sydney").openDMWith("s2", "john").openDMWith("s3", "maya")
+// Mutation check: making movePane refuse a column the window is not drawing
+// fails this at "⇧←→ visited".
+func TestShiftArrowsAtATakeoverWidthCloseNothing(t *testing.T) {
+	a := columnsOfThree(t, 110)
 	if a.regions().Room() != 0 {
 		t.Fatal("the room is drawn beside a conversation at 110 columns, so this test is not in the takeover case")
 	}
-	want := slices.Clone(a.chats())
+	want := slices.Clone(a.grid.Panes())
 
-	// Two full laps: room, each conversation, round again.
 	var visited []string
-	for range 8 {
-		a = tab(a)
-		if a.focus != "" {
+	for range 2 {
+		for range 3 {
+			a = shift(a, tea.KeyShiftLeft)
 			visited = append(visited, a.focus)
-		} else {
-			visited = append(visited, "")
+		}
+		for range 3 {
+			a = shift(a, tea.KeyShiftRight)
+			visited = append(visited, a.focus)
 		}
 	}
-	if got := a.chats(); !slices.Equal(got, want) {
-		t.Errorf("eight presses of ⇥ left the ring %v, want the %v it started with - the key that moves the focus is spending the ring to do it", got, want)
+	if got := a.grid.Panes(); !slices.Equal(got, want) {
+		t.Errorf("the panes after two laps are %v, want the %v it started with - moving the focus is spending panes to do it", got, want)
 	}
-	if want := []string{"", "s1", "s2", "s3", "", "s1", "s2", "s3"}; !slices.Equal(visited, want) {
-		t.Errorf("⇥ visited %v over two laps, want %v", visited, want)
+	if want := []string{"s2", "s1", "", "s1", "s2", "s3", "s2", "s1", "", "s1", "s2", "s3"}; !slices.Equal(visited, want) {
+		t.Errorf("⇧←→ visited %v over two laps, want %v", visited, want)
 	}
 }
 
@@ -209,7 +144,7 @@ func TestSwitchingBetweenConversationsReWrapsNeitherAndKeepsBothScrollbacks(t *t
 	for i := range 60 {
 		a = said(a, "s1", "sydney line "+string(rune('a'+i%26)))
 	}
-	a = a.openDMWith("s2", "john")
+	a = a.openRight("s2", "john")
 	for i := range 60 {
 		a = said(a, "s2", "john line "+string(rune('a'+i%26)))
 	}
@@ -220,9 +155,10 @@ func TestSwitchingBetweenConversationsReWrapsNeitherAndKeepsBothScrollbacks(t *t
 	sydneyBefore := strings.Join(dmLines(t, a, "s1"), "\n")
 
 	_, dm := countPaneRenders(t, func() {
-		a = tab(a) // to the room
-		a = tab(a) // to sydney
-		a = tab(a) // to john
+		a = shift(a, tea.KeyShiftLeft)  // to sydney
+		a = shift(a, tea.KeyShiftLeft)  // to the room
+		a = shift(a, tea.KeyShiftRight) // to sydney
+		a = shift(a, tea.KeyShiftRight) // to john
 	})
 	if dm != 0 {
 		t.Errorf("switching between two conversations cost %d re-wraps. Each keeps its own transcript and only a width change re-wraps one, so a switch is meant to cost a map lookup", dm)
@@ -235,18 +171,42 @@ func TestSwitchingBetweenConversationsReWrapsNeitherAndKeepsBothScrollbacks(t *t
 	}
 }
 
-// ⇥ with nothing open has nowhere to go, and says so rather than doing nothing
-// quietly - a control that is advertised, taken and silent is the failure the
-// legend rule exists for, arriving at runtime instead of in the legend.
-func TestTabWithNothingOpenBesideTheRoomSaysSo(t *testing.T) {
-	a := newRoomApp(t).withSize(200, 40).withAgents("sydney")
-	a = tab(a)
-
-	if a.focus != "" {
-		t.Fatalf("⇥ with nothing open left the keys on %q, want the room", a.focus)
+// Reopening a conversation that lost its pane - what ⌃D, ⌃F and a click do now
+// that ⇥ no longer walks to it - costs no re-wrap in the pane it comes back to
+// (the width is the same) and brings its scrollback back as it was left.
+//
+// Mutation check: re-wrapping in DM.SetSize whatever the width fails this at
+// "reopening a conversation cost N re-wraps".
+func TestReopeningAConversationInItsOldPaneReWrapsNothingAndKeepsBothScrollbacks(t *testing.T) {
+	a := newRoomApp(t).withSize(200, 40).withAgents("sydney", "john")
+	a = a.openDMWith("s1", "sydney")
+	for i := range 60 {
+		a = said(a, "s1", "sydney line "+string(rune('a'+i%26)))
 	}
-	if n := notice.Count(noOtherChat); n != 1 {
-		t.Errorf("⇥ with nothing open beside the room reported %d times, want 1", n)
+	a = a.openDMWith("s2", "john") // john takes sydney's pane; sydney keeps her transcript and no pane
+	for i := range 60 {
+		a = said(a, "s2", "john line "+string(rune('a'+i%26)))
+	}
+	if a.grid.Has("s1") {
+		t.Fatal("s1 still has a pane, so this test starts from the wrong place")
+	}
+
+	a, _ = pressKey(a, tea.KeyMsg{Type: tea.KeyPgUp}) // read back in john
+	johnBefore := strings.Join(dmLines(t, a, "s2"), "\n")
+	sydneyBefore := strings.Join(dmLines(t, a, "s1"), "\n")
+
+	_, dm := countPaneRenders(t, func() {
+		a = a.openDMWith("s1", "sydney")
+		a = a.openDMWith("s2", "john")
+	})
+	if dm != 0 {
+		t.Errorf("reopening a conversation cost %d re-wraps: each keeps its own transcript and only a width change re-wraps one", dm)
+	}
+	if got := strings.Join(dmLines(t, a, "s2"), "\n"); got != johnBefore {
+		t.Errorf("john's conversation came back different from how it was left:\n%s", got)
+	}
+	if got := strings.Join(dmLines(t, a, "s1"), "\n"); got != sydneyBefore {
+		t.Errorf("sydney's conversation changed while it had no pane:\n%s", got)
 	}
 }
 
@@ -276,11 +236,11 @@ func TestTheDrawnColumnAtANarrowWidthIsTheOneWithTheKeys(t *testing.T) {
 		t.Fatal("the keys are on the conversation and the column drawn is the room's")
 	}
 
-	// And back the other way: ⇥ to the room draws the room instead, rather than
+	// And back the other way: ⇧← to the room draws the room instead, rather than
 	// leaving the keys in a pane nobody can see.
-	a = tab(a)
+	a = shift(a, tea.KeyShiftLeft)
 	if a.focus != "" {
-		t.Fatalf("⇥ left the keys on %q, want the room", a.focus)
+		t.Fatalf("⇧← left the keys on %q, want the room", a.focus)
 	}
 	if a.regions().Room() == 0 {
 		t.Fatal("the keys are in the room and the room is not the column drawn")
@@ -303,23 +263,22 @@ func TestTheDrawnColumnAtANarrowWidthIsTheOneWithTheKeys(t *testing.T) {
 	}
 }
 
-// And ⇥ from a conversation that has the whole pane brings the room back, which
-// is the same rule read the other way: ⇥ focuses the next conversation, and a
-// conversation you focus is one you can see.
-func TestTabToTheRoomAtATakeoverWidthPutsTheRoomBack(t *testing.T) {
+// And ⇧← from a conversation that has the whole pane brings the room back, which
+// is the same rule read the other way: a pane you focus is one you can see.
+func TestShiftLeftToTheRoomAtATakeoverWidthPutsTheRoomBack(t *testing.T) {
 	a := newRoomApp(t).withSize(110, 40).withAgents("sydney")
 	a = a.openDMWith("s1", "sydney")
 	if a.regions().Room() != 0 {
 		t.Fatalf("the room is drawn at 110 columns with a DM open, so this test is not in the takeover case")
 	}
 
-	a = tab(a)
+	a = shift(a, tea.KeyShiftLeft)
 	if a.regions().Room() == 0 {
-		t.Error("⇥ moved the keys to a room that is still not on screen")
+		t.Error("⇧← moved the keys to a room that is still not on screen")
 	}
 	a = a.withDraft("@all hello")
 	if got := a.room.Composer().Value(); got != "@all hello" {
-		t.Errorf("the room's draft is %q after ⇥ at a takeover width", got)
+		t.Errorf("the room's draft is %q after ⇧← at a takeover width", got)
 	}
 }
 
@@ -384,9 +343,9 @@ func TestOnlyTheComposerWithTheKeysIsAccented(t *testing.T) {
 		t.Error("both composers are outlined in the accent, so neither says where a keystroke will land")
 	}
 
-	a = tab(a)
+	a = shift(a, tea.KeyShiftLeft)
 	if !accented(a.room.Composer(), esc) {
-		t.Error("⇥ moved the keys to the room and the room's composer is not marked")
+		t.Error("⇧← moved the keys to the room and the room's composer is not marked")
 	}
 	if accented(a.dms["s1"].Composer(), esc) {
 		t.Error("the conversation kept the accent after the keys left it")

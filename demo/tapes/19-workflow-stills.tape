@@ -14,7 +14,7 @@ Set TypingSpeed 8ms
 Type "wake new iris"
 Enter
 Sleep 7s
-Tab
+Ctrl+P
 Sleep 1s
 Type "@iris count the lines in every .txt file here, take your time"
 Enter
