@@ -71,12 +71,19 @@ func (a App) withChat(id string, r Room) App {
 	return a
 }
 
-// withoutChat lets a team chat go.
+// withoutChat lets a team chat go, and with it a selection or a click run anchored
+// in it: neither may keep naming a pane that is no longer held.
 func (a App) withoutChat(id string) App {
 	next := make(map[string]Room, len(a.teamChats))
 	maps.Copy(next, a.teamChats)
 	delete(next, id)
 	a.teamChats = next
+	if a.sel.pane == id {
+		a.sel, a.selecting = selection{}, false
+	}
+	if a.clicks.kept.pane == id {
+		a.clicks.kept = selection{}
+	}
 	return a
 }
 

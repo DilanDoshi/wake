@@ -121,3 +121,19 @@ func TestAHistoryMergeMovesATeamChatsSelectionWithItsLines(t *testing.T) {
 		t.Errorf("the selection stayed on line %d while a line was restored below it: it now marks other words", before)
 	}
 }
+
+func TestClosingATeamChatDropsASelectionAnchoredInIt(t *testing.T) {
+	a := chatWithHistory(t)
+	id := teamChatID("backend")
+	x, y, _, _, _ := a.paneRect(id)
+	a, _ = drag(a, x+1, x+12, y+2)
+	if a.sel.pane != id {
+		t.Fatalf("setup: selection %+v, want one in the chat", a.sel)
+	}
+	a = ctrl(a, tea.KeyCtrlW)
+	if a.sel.pane == id || !a.sel.empty() {
+		t.Errorf("the closed chat still holds a selection: %+v", a.sel)
+	}
+	// And the pointer moving afterwards must not read a pane that is gone.
+	a, _ = a.mouse(tea.MouseMsg{Action: tea.MouseActionMotion, Button: tea.MouseButtonLeft, X: x + 5, Y: y + 3})
+}
