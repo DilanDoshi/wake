@@ -259,3 +259,11 @@ func TestTheAtMenuInATeamChatOffersTheFleetAndCompletesInItsOwnBox(t *testing.T)
 		t.Errorf("⇥ wrote %q into the room's box", got)
 	}
 }
+
+func TestWorkflowsInATeamChatListsEveryAgentsRunsAsTheRoomDoes(t *testing.T) {
+	m, _ := typeAndSubmit(backendChat(t), "/workflows")
+	a := m.(App)
+	if got := a.workflow.view; got.Pane != teamChatID("backend") || got.Session != "" {
+		t.Errorf("the view is %+v, want it in the team chat's pane and over every agent (session \"\"), as in the room", got)
+	}
+}

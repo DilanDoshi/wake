@@ -142,6 +142,9 @@ func (a App) workflowIn(id string) bool {
 func (a App) openWorkflows(arg string) (App, tea.Cmd) {
 	a = a.clearDraft()
 	session := a.focus
+	if a.inRoom() {
+		session = "" // a group chat, like the room, lists every agent's runs
+	}
 	if fields := strings.Fields(arg); len(fields) > 0 {
 		agent, ok := a.namedTarget(fields, workflowsUsage)
 		if !ok {
