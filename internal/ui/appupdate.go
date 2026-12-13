@@ -77,6 +77,8 @@ func (a App) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 	case adoptedMsg:
 		return a.adoptArrived(m)
+	case openChatMsg:
+		return a.openInNewPane(teamChatID(m.team), m.team), nil
 	case resumeListedMsg:
 		return a.resumeArrived(m)
 	case resumeFilledMsg:

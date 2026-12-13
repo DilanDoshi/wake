@@ -15,6 +15,8 @@ import (
 	"regexp"
 
 	tea "github.com/charmbracelet/bubbletea"
+
+	"github.com/DilanDoshi/wake/internal/core"
 )
 
 const (
@@ -56,11 +58,21 @@ type agentDrag struct {
 	outline  []edit // the zone's outline, built when the zone changes
 }
 
-// dragSource is the agent row a press landed on, resolved at press: the roster
-// re-ranks on every report, so a release must not open whoever slid under it.
+// dragSource is the agent row, or the team header, a press landed on, resolved at
+// press: the roster re-ranks on every report, so a release must not open whoever
+// slid under it. A header's drag is its team's chat (teamchat.go), so its id is that
+// pane's; `all` is a channel and no team, and is no source.
 func (a App) dragSource(y int) (agentDrag, bool) {
 	spot, ok := a.clickedRow(y)
-	if !ok || spot.header != "" || spot.dispatch != "" || spot.agent.ID == "" {
+	switch {
+	case !ok:
+		return agentDrag{}, false
+	case spot.header != "":
+		if spot.header == core.BroadcastName {
+			return agentDrag{}, false
+		}
+		return agentDrag{id: teamChatID(spot.header), name: spot.header}, true
+	case spot.dispatch != "" || spot.agent.ID == "":
 		return agentDrag{}, false
 	}
 	return agentDrag{id: spot.agent.ID, name: spot.agent.Name, box: spot.agent.Box()}, true
@@ -107,11 +119,14 @@ func (a App) dragMoved(m tea.MouseMsg) App {
 func (a App) dropped(x, y int) App {
 	d := a.dragged
 	a.dragged = agentDrag{}
-	if _, ok := a.fleet.Agent(d.id); !ok {
+	team, chat := teamChatTeam(d.id)
+	if _, ok := a.fleet.Agent(d.id); !ok && !chat {
 		return a // it ended between press and release; opening it would focus nothing
 	}
 	zone := a.dropZoneFor(d.id, x, y)
 	switch {
+	case chat && !d.live && !d.shifted:
+		return a.selectChannel(team) // a click on a header still picks the room's channel
 	case !d.live && d.shifted && !a.grid.Has(d.id):
 		a = a.openBelow(d.id, d.name)
 	case d.live && zone.kind == zoneBelow:
@@ -121,8 +136,8 @@ func (a App) dropped(x, y int) App {
 	default:
 		return a // back on the sidebar
 	}
-	if !a.grid.Has(d.id) {
-		return a // refused: nothing opened, so the cursor stays where it was
+	if chat || !a.grid.Has(d.id) {
+		return a // refused: nothing opened, so the cursor stays where it was; a chat set its own
 	}
 	return a.selectOpened(d.id, d.box)
 }

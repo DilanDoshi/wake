@@ -368,6 +368,7 @@ var commands = map[string]func(App, string) (App, tea.Cmd){
 	wakeHelpCommand:        App.openHelp,
 	jumpCommand:            App.jump,
 	forkCommand:            App.forkAgent,
+	chatCommand:            App.openChat,
 }
 
 // clearCommand is the room's own /clear (roomclear.go). The word is claude's, so

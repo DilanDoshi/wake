@@ -137,6 +137,9 @@ func (a App) conversationID() string { return a.focus }
 // looking at anyway, because Fleet.Agents ranks before it returns. A fleet with
 // nobody in it opens nothing and says so.
 func (a App) openDM() App {
+	if team, ok := a.pickedHeader(); ok {
+		return a.openDMWith(teamChatID(team), team)
+	}
 	agent, ok := a.dmTarget()
 	if !ok {
 		notice.Report("%s", a.unseenOr(noPaneAdvice))
@@ -148,6 +151,9 @@ func (a App) openDM() App {
 // openPicked is the shared half of ⌃Y and ⌃B: they differ only in where the
 // conversation lands, and they read the same cursor ⌃D does.
 func (a App) openPicked(open func(App, string, string) App) App {
+	if team, ok := a.pickedHeader(); ok {
+		return open(a, teamChatID(team), team)
+	}
 	agent, ok := a.dmTarget()
 	if !ok {
 		notice.Report("%s", a.unseenOr(noPaneAdvice))
