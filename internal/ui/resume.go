@@ -526,7 +526,7 @@ func (a App) rekeyPane(from, conv, name string) App {
 // wins it, as resume does. The typed `@`, if any, is kept on every offer. Once a
 // character is typed, so an accepted `/resume ` is a finished word.
 func (a App) resumeArgMenu(draft, head, partial string) completion {
-	none := completion{pane: a.focus} // no draft, so ⇥ still moves the keys (typingWord)
+	none := completion{pane: a.focus} // no draft, so no menu: ⇥ is nothing here
 	parked := a.parkedAgents()
 	if partial == "" || len(parked) == 0 {
 		return none

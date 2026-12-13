@@ -50,7 +50,7 @@ var legendEntries = []legendEntry{
 	{escGlyph, escInterruptLabel, "interrupt the running turn; twice, clear the draft - or, on an idle empty conversation, open the rewind picker"},
 	{detachGlyph, detachLabel, "arm a detach (close Wake, every agent keeps working): ↵ confirms, ⌃O again cancels"},
 	{"⌃C", "park", "park the agent in front of you; " + resumeVerb + " brings it back"},
-	{"⇥", "next chat", "move the keys to the next open pane; over a slash or @ word it completes the word instead"},
+	{"⇥", "complete", "complete the slash or @ word being typed; in the room or a conversation it does nothing else - ⇧←→ steps between panes"},
 	{"⇧⇥", "permissions", "cycle the picked agent's permission mode, in Claude Code's own order"},
 	{"⌃X", "next blocked", "jump to the next agent waiting on an answer from you"},
 	{"↑↓", "prompt history", "recall earlier prompts; in a multi-line draft they move the cursor; ↑ takes queued messages back"},
@@ -59,11 +59,11 @@ var legendEntries = []legendEntry{
 	// a reader hunt for the difference. The roster used to be the bare ↑↓; it
 	// moved here when those took Claude Code's prompt-history recall.
 	{"⇧↑↓", "pick agent or channel", "move the roster cursor over agents and channel headers"},
-	// After the arrows rather than beside ⇥: it is a movement key, but it moves
-	// among panes already drawn, so it is worth less than the permission mode to
-	// somebody in an 80-column pane. Placing it higher would push ⇧⇥ out of that
-	// set, which is a change to what a narrow pane advertises.
-	{"⇧←→", "move focus", "move the keys to the pane drawn beside this one"},
+	// After the arrows: it is a movement key, but it moves among panes already in
+	// the grid, so it is worth less than the permission mode to somebody in an
+	// 80-column pane. Placing it higher would push ⇧⇥ out of that set, which is a
+	// change to what a narrow pane advertises.
+	{"⇧←→", "move focus", "step the keys to the pane beside this one"},
 	{"⌃D", "open DM", "open the picked agent in the focused pane"},
 	{"⌃Y", "open right", "open the picked agent in a new column"},
 	{"⌃B", "open below", "open the picked agent below the focused pane"},

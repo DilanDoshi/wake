@@ -254,7 +254,7 @@ func TestEveryOpenConversationCarriesTheNameAndParentTheReportDoes(t *testing.T)
 	fresh(t)
 	a := newRoomApp(t).withSize(200, 40).withAgents("alex", "sydney")
 	a = a.openDMWith("s1", "alex").openDMWith("s2", "sydney")
-	a = a.hideDM(true) // closed, transcript kept - the case a re-open would miss
+	a = a.hideDM() // closed, transcript kept - the case a re-open would miss
 
 	st := rpc.Status{Running: true, Sessions: []rpc.SessionStatus{
 		{ID: "s1", Name: "bob", State: rpc.StateIdle},

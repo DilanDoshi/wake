@@ -3,10 +3,12 @@
 
     python3 shiftkeys.py wake new maya
 
-VHS cannot send ⇧↑↓: a raw escape it types reaches Wake as a lone ⎋ and then
-text. The roster walks on ⇧↑↓, and a channel is picked there, so a tape that
-needs one runs Wake under this and types Ctrl+G / Ctrl+K, which never reach
-Wake as themselves. Each shifted arrow is written whole, so it arrives as one
+VHS cannot send a shifted arrow: a raw escape it types reaches Wake as a lone ⎋
+and then text. The roster walks on ⇧↑↓, and a channel is picked there, and ⇧←→
+move between panes, so a tape that needs one runs Wake under this and types
+Ctrl+G / Ctrl+K (⇧↓ / ⇧↑) or Ctrl+P / Ctrl+T (⇧← / ⇧→), which never reach
+Wake as themselves: a take under the relay cannot press Wake's own ⌃P, ⌃T or
+the other two. Each shifted arrow is written whole, so it arrives as one
 key. Everything else passes through untouched, both ways.
 
 VHS cannot send the mouse either. $WAKE_GESTURES names a JSON file (a bare name is one in
@@ -31,7 +33,13 @@ import time
 import tty
 from typing import Callable, Optional
 
-KEYS = {b"\x07": b"\x1b[1;2B", b"\x0b": b"\x1b[1;2A"}
+# Ctrl+G/Ctrl+K are ⇧↓/⇧↑; Ctrl+P/Ctrl+T are ⇧←/⇧→, the pane keys.
+KEYS = {
+    b"\x07": b"\x1b[1;2B",
+    b"\x0b": b"\x1b[1;2A",
+    b"\x10": b"\x1b[1;2D",
+    b"\x14": b"\x1b[1;2C",
+}
 
 # SGR mouse buttons: bit 2 is shift, bit 5 motion with a button held, 64 the wheel.
 MOTION = 32
@@ -53,7 +61,9 @@ RESERVED = {
     b"\x0a",
     b"\x0b",
     b"\x0d",
+    b"\x10",
     b"\x11",
+    b"\x14",
     b"\x17",
     b"\x1b",
 }

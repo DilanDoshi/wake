@@ -298,7 +298,9 @@ func startOrphan(configure func(*exec.Cmd)) {
 		return
 	}
 	if path := os.Getenv("WAKE_HELPER_PIDFILE"); path != "" {
-		_ = os.WriteFile(path, []byte(strconv.Itoa(cmd.Process.Pid)), 0o600)
+		if err := recordPID(path, cmd.Process.Pid); err != nil {
+			fmt.Fprintln(os.Stderr, "orphan:", err)
+		}
 	}
 }
 

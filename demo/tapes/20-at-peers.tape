@@ -17,10 +17,11 @@ Sleep 8s
 Type "/new otto in /tmp/shop"
 Enter
 Sleep 7s
-# `/new` leaves the keys in the room; two steps of ⇥ bring them to maya's pane.
-Tab
+# ⇧← then ⇧→ (Ctrl+P, Ctrl+T through shiftkeys.py) leave the keys in maya's pane,
+# wherever `/new` had them.
+Ctrl+P
 Sleep 500ms
-Tab
+Ctrl+T
 Sleep 1s
 Type "/list-agents"
 Enter

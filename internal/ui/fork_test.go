@@ -7,7 +7,6 @@ package ui
 // confirmation, and the two sentences the operator reads.
 
 import (
-	"slices"
 	"strings"
 	"testing"
 
@@ -126,9 +125,9 @@ func TestARefusedForkStopsTheClientWaitingForIt(t *testing.T) {
 // precisely the input the feature exists for.
 //
 // What "lost" meant: the first fork ran, sat in the fleet with a roster row, and
-// was reachable by nothing on the keyboard. It was not in dmOrder so ⇥ missed
-// it, ⌃D reopens dmTarget's which is now the fork that *did* open, and the
-// roster is auto-hidden while a DM is up. Recovery was ⌃R, a click, and ⌃D.
+// was reachable by nothing on the keyboard: ⌃D reopens dmTarget's which is now
+// the fork that *did* open, and the roster is auto-hidden while a DM is up.
+// Recovery was ⌃R, a click, and ⌃D.
 func TestASecondForkAskedForBeforeTheFirstArrivesIsNotLost(t *testing.T) {
 	fresh(t)
 	conn, sent := pipeClient(t)
@@ -157,12 +156,12 @@ func TestASecondForkAskedForBeforeTheFirstArrivesIsNotLost(t *testing.T) {
 		},
 	}})
 
-	// Both are conversations the operator asked for, so both are in the ring ⇥
-	// walks. Which one keeps the pane is a decision and the last to arrive is
-	// the honest answer; being in the ring is what makes the other reachable.
+	// Both are conversations the operator asked for, so both are held. Which one
+	// keeps the pane is a decision and the last to arrive is the honest answer;
+	// being held is what makes the other one reachable (⌃F, a click).
 	for who, id := range map[string]string{"the first fork": first, "the second fork": second} {
-		if !slices.Contains(a.dmOrder, id) {
-			t.Errorf("%s (%s) is not in the ⇥ ring: it is running, it has a roster row, and no key reaches it", who, id)
+		if _, held := a.dms[id]; !held {
+			t.Errorf("%s (%s) has no conversation: it is running, it has a roster row, and nothing reaches it", who, id)
 		}
 	}
 	if a.focus != second {

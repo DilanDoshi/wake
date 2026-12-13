@@ -242,7 +242,7 @@ func TestOnlyAConversationOnScreenPaysForATokenStream(t *testing.T) {
 	fresh(t)
 	a := newRoomApp(t).withSize(200, 40).withAgents("alex", "sydney")
 	a = a.openDMWith("s1", "alex").openRight("s2", "sydney")
-	a = a.hideDM(true) // s2's transcript is kept, and it is no longer drawn.
+	a = a.hideDM() // s2's transcript is kept, and it is no longer drawn.
 
 	for _, id := range []string{"s1", "s2"} {
 		a = a.applyFrame(rpc.Frame{Kind: rpc.FrameEvent, SessionID: id, Event: &core.Event{

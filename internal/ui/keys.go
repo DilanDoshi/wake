@@ -159,13 +159,11 @@ func (a App) key(m tea.KeyMsg) (tea.Model, tea.Cmd, bool) {
 	// See escape.go.
 	escArmed := a.escArmed
 	a = a.disarmed()
-	// Below the disarm and above the switch: ⇥ finishes a word being typed
-	// before it moves the keys to another pane - and keeps them where they are
-	// over a `/` or `@` word nothing matches - and ⌃N/⌃P walk the offers while a
-	// menu is up. ↑↓ walk it too, but through the KeyUp/KeyDown cases below -
-	// after the cursor-move guard, so a multi-line draft keeps its line keys - and
-	// ↵ accepts through the Enter case, behind the newline and the armed detach.
-	// See completion.go.
+	// Below the disarm and above the switch: ⇥ finishes a word being typed, and
+	// ⌃N/⌃P walk the offers while a menu is up. ↑↓ walk it too, but through the
+	// KeyUp/KeyDown cases below - after the cursor-move guard, so a multi-line
+	// draft keeps its line keys - and ↵ accepts through the Enter case, behind the
+	// newline and the armed detach. See completion.go.
 	if next, cmd, handled := a.completionKey(m); handled {
 		return next, cmd, true
 	}
@@ -326,7 +324,9 @@ func (a App) key(m tea.KeyMsg) (tea.Model, tea.Cmd, bool) {
 	case tea.KeyCtrlR:
 		return a.toggleRoster(), nil, true
 	case tea.KeyTab:
-		return a.nextChat(), nil, true
+		// Completion took it above if there was a word to complete; anywhere else
+		// it is nothing, and taken so it never reaches the composer.
+		return a, nil, true
 	case tea.KeyShiftTab:
 		// The founding message's one named shortcut. It held next-blocked until
 		// there was a mechanism behind this; goals.md §5 is the debt and ⌃X is

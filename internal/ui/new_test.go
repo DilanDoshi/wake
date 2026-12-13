@@ -7,7 +7,6 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
-	"slices"
 	"strings"
 	"testing"
 
@@ -132,7 +131,7 @@ func TestSlashNewRefusesAnUnfinishedDirectory(t *testing.T) {
 // opens no pane: it has no conversation to open, and replacing whatever pane
 // was on screen for one that has said nothing yet is the wrong trade at fleet
 // scale. The operator's own focus - on alex's conversation here - must not
-// move, and neither must the grid or the ring ⇥ walks.
+// move, and neither must the grid.
 //
 // The sentence is not the fork's. A fork is a snapshot of somebody else's
 // conversation and says so; a fresh agent has no conversation to be a snapshot
@@ -143,7 +142,7 @@ func TestTheNewAgentPrefillsTheRoomsMentionInsteadOfOpeningAPane(t *testing.T) {
 	conn, sent := pipeClient(t)
 	a := dmApp(conn, Stream{}, "s1", "alex").withAgents("alex").withSize(200, 40)
 	mustBeALiveConversation(t, a)
-	beforeGrid, beforeOrder := a.grid, slices.Clone(a.dmOrder)
+	beforeGrid := a.grid
 
 	m, cmd := typeAndSubmit(a, "/new")
 	a = m.(App)
@@ -165,9 +164,6 @@ func TestTheNewAgentPrefillsTheRoomsMentionInsteadOfOpeningAPane(t *testing.T) {
 	}
 	if !reflect.DeepEqual(a.grid, beforeGrid) {
 		t.Errorf("a fresh /new spawn changed the grid from %+v to %+v", beforeGrid, a.grid)
-	}
-	if !slices.Equal(a.dmOrder, beforeOrder) {
-		t.Errorf("a fresh /new spawn changed the ring ⇥ walks from %v to %v", beforeOrder, a.dmOrder)
 	}
 	if len(a.pendingStarts) != 0 {
 		t.Errorf("%d starts are still pending after the agent arrived: the next session given that id "+

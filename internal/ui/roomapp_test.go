@@ -665,7 +665,7 @@ func TestEveryConversationInTheGridHasATranscript(t *testing.T) {
 		{"⌃Y", func(a App) App { return a.openRight("s2", "john") }},
 		{"⌃B", func(a App) App { return a.openBelow("s3", "marcus") }},
 		{"⌃W", func(a App) App { return a.closeDM() }},
-		{"⇥", func(a App) App { return a.nextChat() }},
+		{"⇧←", func(a App) App { return a.movePane(Left) }},
 	} {
 		a = step.do(a)
 		for _, id := range a.grid.Panes() {

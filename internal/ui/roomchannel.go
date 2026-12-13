@@ -113,7 +113,7 @@ func (f Fleet) channelKey(team string) string {
 
 // selectChannel shows a header's channel in the room - a team's, or every
 // agent's for all - and gives the room the keys, as picking an agent gives them
-// to its conversation, and as ⇥ does: the fleet's focus with them, so the
+// to its conversation, and as ⇧← does: the fleet's focus with them, so the
 // conversation they left counts unread again. A team that has left the roster
 // picks nothing.
 func (a App) selectChannel(header string) App {

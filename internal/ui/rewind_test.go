@@ -324,7 +324,7 @@ func TestARewindReplyForAClosedConversationIsDropped(t *testing.T) {
 //
 // Deterministic repro, no race: alex (s1) is focused, idle and empty, and
 // blair (s2) is already running. esc esc opens the picker for alex. The
-// operator tabs to blair and presses esc, meaning to interrupt it.
+// operator moves to blair with ⇧→ and presses esc, meaning to interrupt it.
 //
 // Before the fix, rewindKey read only a.rewind.Open() - true, because the
 // picker opened for alex is still there - so it fired case tea.KeyEsc:
@@ -332,15 +332,14 @@ func TestARewindReplyForAClosedConversationIsDropped(t *testing.T) {
 // own KeyEsc case (escape() -> interrupt()) ever ran. Blair was never
 // interrupted: this test fails with a 2s awaitFrame timeout in that state,
 // because closeRewind's cmd is nil and nothing ever reaches the daemon.
-func TestATabAwayFromAnOpenRewindPickerStillLetsEscInterruptTheNewlyFocusedAgent(t *testing.T) {
+func TestAPaneMoveAwayFromAnOpenRewindPickerStillLetsEscInterruptTheNewlyFocusedAgent(t *testing.T) {
 	fresh(t)
 	conn, sent := pipeClient(t)
 	a := dmApp(conn, Stream{}, "s1", "alex").withAgents("alex", "blair").withSize(160, 30)
-	a = a.openDMWith("s2", "blair").applyFrame(workingAgentFrame("s2", "blair"))
-	// Back onto alex: idle, empty, the picker's own conversation. Both s1 and
-	// s2 stay in the ring (dmOrder) regardless of which one currently holds
-	// the grid's one DM slot - see TestTabCyclesEveryConversationThatIsOpenInAFixedOrder.
-	a = a.openDMWith("s1", "alex")
+	a = a.openRight("s2", "blair").applyFrame(workingAgentFrame("s2", "blair"))
+	// Back onto alex: idle, empty, the picker's own conversation, one column left
+	// of blair's.
+	a = a.refocus("s1")
 	if a.focus != "s1" {
 		t.Fatalf("focus = %q after re-opening alex, want s1: this test is not exercising the case it claims to", a.focus)
 	}
@@ -370,9 +369,9 @@ func TestATabAwayFromAnOpenRewindPickerStillLetsEscInterruptTheNewlyFocusedAgent
 		t.Fatalf("the rewind picker did not open for s1: %+v", opened.rewind)
 	}
 
-	moved := tab(opened)
+	moved := shift(opened, tea.KeyShiftRight)
 	if moved.focus != "s2" {
-		t.Fatalf("tab moved focus to %q, want s2: this test is not exercising the tab-away case", moved.focus)
+		t.Fatalf("⇧→ moved focus to %q, want s2: this test is not exercising the move-away case", moved.focus)
 	}
 	if moved.rewind.Open() {
 		// Belt and braces (CRITICAL #1, item 3): withFocus closes a picker
@@ -380,7 +379,7 @@ func TestATabAwayFromAnOpenRewindPickerStillLetsEscInterruptTheNewlyFocusedAgent
 		// the invariant below - rewindKey's own scoping already refuses this
 		// picker's keys once focus is s2 - but a stale picker left standing
 		// is worth catching here too.
-		t.Error("the rewind picker for alex was still open after tab moved focus to blair")
+		t.Error("the rewind picker for alex was still open after ⇧→ moved focus to blair")
 	}
 
 	final, cmd3 := pressKey(moved, tea.KeyMsg{Type: tea.KeyEsc})
