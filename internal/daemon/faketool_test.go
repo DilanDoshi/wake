@@ -112,9 +112,10 @@ func fakeTool(sid string) int {
 
 // writeToolRecord is the side effect. A failure is reported on stderr, which
 // core captures and the daemon surfaces, rather than swallowed into a test
-// that would then merely see no file and blame the wrong layer.
+// that would then merely see no file and blame the wrong layer. Written whole or
+// not at all, so a poller never reads the empty file between create and write.
 func writeToolRecord(path, body string) {
-	if err := os.WriteFile(path, []byte(body), 0o600); err != nil {
+	if err := WriteFileAtomically(path, "the tool's record", []byte(body), 0o600); err != nil {
 		fmt.Fprintln(os.Stderr, "tool:", err)
 	}
 }

@@ -363,22 +363,22 @@ func TestWakeStopOfAnAgentWithAFullQueueStillEndsTheFleet(t *testing.T) {
 
 // lateGroupFleet is an agent that ignores the interrupt and the stop and starts a
 // group of its own during the grace, with no task event, so nothing notes it
-// until the grace has run.
+// until the grace has run. It is born when the agent reads the interrupt, which a
+// stop writes only after listing the world; the shell and its child, two execs,
+// must record their pids before the grace ends, so the grace is a long one.
 func lateGroupFleet(t *testing.T) (*testDaemon, *testClient, leftoversReader) {
 	t.Helper()
 	pidfile := filepath.Join(t.TempDir(), "pids")
 	t.Setenv(fakePidfileEnv, pidfile)
 	t.Setenv(fakeHoldEnv, "1")
-	t.Setenv(fakeLateEnv, "1")
-	t.Setenv(fakeSlowEnv, "400ms")
+	t.Setenv(fakeLateEnv, fakeLateOnInterrupt)
 	t.Setenv(fakeIgnoreInterruptEnv, "1")
 	fakeClaudeOnPath(t, "shellgroup")
-	shortQuitGrace(t, time.Second)
+	shortQuitGrace(t, 4*time.Second)
 	d := startDaemon(t)
 	c := attach(t, d.socket)
 	c.spawn(idAlpha, "alex")
 	c.awaitEvent(idAlpha, "ready")
-	c.send(rpc.Frame{Kind: rpc.FrameSend, SessionID: idAlpha, Text: "work"})
 	return d, c, func() leftovers {
 		left := leftovers{shell: waitForPid(t, pidfile), shellChild: waitForPid(t, pidfile+".gc"), own: waitForPid(t, pidfile+".own")}
 		t.Cleanup(func() {
