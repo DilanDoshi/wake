@@ -134,3 +134,101 @@ func TestSlashChatAndTheCursorKeysOpenATeamChat(t *testing.T) {
 	s.send("\x02") // ⌃B
 	s.await(chatTitle)
 }
+
+// heard is how many replies of a scripted agent that heard text are on screen inside the chat.
+func (s *screen) heardInChat(text string, cols, rows int) int {
+	return strings.Count(region(s.settle(), chatLeft, cols-sidebarCols, 0, rows-2), heardPrefix+text)
+}
+
+func TestAHeaderClickNeverChangesAChatAndATeamMemberAddedIsInIt(t *testing.T) {
+	const cols, rows = 200, 40
+	s := teamChatFleet(t, cols, rows)
+
+	// A click on the other team's header filters the room - and gives it the keys, so
+	// they go back to the chat with ⇧→ - and leaves the chat alone.
+	s.click(cols-4, s.header(cols, "frontend"))
+	s.await("frontend ─") // the room's title is the channel's now
+	s.send("\x1b[1;2C")   // ⇧→
+	s.send("everyone check in\r")
+	s.awaitCount(heardPrefix+"everyone check in", 2) // the chat only: the room shows frontend's thread
+	if n := s.heardInChat("everyone check in", cols, rows); n != 2 || !strings.Contains(s.text(), chatTitle) {
+		t.Errorf("the chat shows %d replies (and its title %v) after a click on frontend, want its two members' and its title.\n%s",
+			n, strings.Contains(s.text(), chatTitle), s.dump())
+	}
+
+	// A new agent put on the team is in the chat and is written to by it.
+	s.send("/new w4\r")
+	s.await("@w4 started")
+	s.send("@w4 /team backend\r")
+	s.await("assigning")
+	s.settle()
+	s.send("second round\r")
+	s.awaitCount(heardPrefix+"second round", 3) // w1, w2 and w4, in the chat alone
+	if n := s.heardInChat("second round", cols, rows); n != 3 {
+		t.Errorf("the chat shows %d replies to the second round, want w1's, w2's and w4's.\n%s", n, s.dump())
+	}
+}
+
+func TestAnAtNameLineInATeamChatReachesThatAgentAlone(t *testing.T) {
+	const cols, rows = 200, 40
+	s := teamChatFleet(t, cols, rows)
+	s.send("@w2 only you\r")
+	s.awaitCount(heardPrefix+"only you", 2) // one reply, in the chat and in the room
+	if n := s.heardInChat("only you", cols, rows); n != 1 {
+		t.Errorf("%d replies to an @w2 line in the chat, want w2's alone.\n%s", n, s.dump())
+	}
+}
+
+func TestATeamNobodyIsRunningOnRefusesAPlainLineAndKeepsTheDraft(t *testing.T) {
+	const cols, rows = 200, 40
+	s := teamChatFleet(t, cols, rows)
+	s.send("/park @backend\r")
+	s.awaitFrame("both members parked", func(rows []string) bool {
+		return strings.Count(strings.Join(rows, "\n"), "▪ w") >= 2
+	})
+	s.send("anyone there?")
+	s.send("\r")
+	s.await("no one on @backend is running")
+	if !strings.Contains(region(s.settle(), chatLeft, cols-sidebarCols, 0, rows), "> anyone there?") {
+		t.Errorf("the draft was not kept after the refusal.\n%s", s.dump())
+	}
+	if strings.Contains(s.text(), heardPrefix+"anyone there?") {
+		t.Errorf("the line reached an agent - the manager - although the team is empty.\n%s", s.dump())
+	}
+}
+
+func TestATeamChatInAOneColumnWindowReplacesThePaneShownAndShiftArrowsReachIt(t *testing.T) {
+	const cols, rows = 100, 30
+	withScriptedAgent(t, "")
+	t.Setenv("WAKE_SOCKET", tempSocket(t))
+	s := startWakeInAConversation(t, cols, rows)
+	teamedFleet(t, s)
+	s.send("/chat backend\r")
+	s.await(chatTitle)
+	if strings.Contains(s.text(), "group chat ─") {
+		t.Errorf("the room is drawn beside the chat in a window that carries one column.\n%s", s.dump())
+	}
+	s.send("\x1b[1;2D") // ⇧←
+	s.awaitGone(chatTitle)
+	s.await("group chat")
+	s.send("\x1b[1;2C") // ⇧→
+	s.await(chatTitle)
+}
+
+func TestATeamChatIsNotRestoredWhenTheFleetReopens(t *testing.T) {
+	const cols, rows = 200, 40
+	s := teamChatFleet(t, cols, rows)
+	s.send("hold on\r")
+	s.awaitCount(heardPrefix+"hold on", 4)
+	s.send("\x11")
+	s.await("park all & quit")
+	s.send("\x11")
+	s.await("Parking")
+
+	again := startWake(t, cols, rows)
+	again.await("group chat")
+	again.settle()
+	if strings.Contains(again.text(), chatTitle) {
+		t.Errorf("a reopened fleet drew the team chat that was open when it was left.\n%s", again.dump())
+	}
+}
