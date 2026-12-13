@@ -629,8 +629,9 @@ func TestAnAcceptedResumeIsAFinishedWordWithSessionsParked(t *testing.T) {
 	if next.completionUp() {
 		t.Errorf("a menu is up over the accepted /resume, offering %v", next.completion.offers)
 	}
-	if next.typingWord() {
-		t.Error("an accepted /resume still reads as a word being typed, so ⇥ would stay put instead of moving the keys")
+	again, _ := pressKey(next, tea.KeyMsg{Type: tea.KeyTab})
+	if got := again.composer().Value(); got != resumeVerb+" " {
+		t.Errorf("a second ⇥ over the accepted /resume left %q: it inserts nothing", got)
 	}
 }
 

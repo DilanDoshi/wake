@@ -4,8 +4,8 @@ package main
 
 // The completion menu's ↵ and ⇥ through the real binary (the owner's 2026-10-12
 // ruling, internal/ui/completionaccept_test.go): ↵ completes a half-typed word
-// instead of sending it, and ⇥ stays in a `/` or `@` word nothing completes
-// instead of jumping to another conversation. The unit tests decide each rule;
+// instead of sending it, and ⇥ is nothing where no menu is up (it used to jump to
+// another conversation, which is ⇧←→'s now). The unit tests decide each rule;
 // this puts the key bytes through a pty.
 
 import (
@@ -58,9 +58,9 @@ func TestTabStaysInAMisspelledSkillOnScreen(t *testing.T) {
 	s.await("/zzzskilx")
 }
 
-// On a draft that is not a word being typed ⇥ is still the ring: the keys leave
-// the conversation, so the next key does not extend its draft.
-func TestTabStillMovesTheKeysOnPlainTextOnScreen(t *testing.T) {
+// On a draft that is not a word being typed ⇥ is nothing: the keys stay in the
+// conversation and the next key extends its draft, with no tab between.
+func TestTabDoesNothingOnPlainTextOnScreen(t *testing.T) {
 	s := completionKeysScreen(t)
 
 	s.send("hello")
@@ -68,9 +68,5 @@ func TestTabStillMovesTheKeysOnPlainTextOnScreen(t *testing.T) {
 	s.send("\t")
 	s.settle()
 	s.send("y")
-	s.settle()
-
-	if strings.Contains(s.text(), "helloy") {
-		t.Fatalf("⇥ left the keys in the conversation's draft.\n%s", s.dump())
-	}
+	s.await("helloy")
 }

@@ -42,7 +42,7 @@ func TestAPaneOffScreenWithoutLeavingIsNotReadFromTheMiddleOfABlock(t *testing.T
 		t.Fatalf("alex is still drawn at %d columns, so this is not the path under test", narrowColumns)
 	}
 	a = a.streams("s1", "continued, and then ```go\nopener := true\n\n") // dropped: nobody is looking
-	a = a.hideDM(true)
+	a = a.hideDM()
 	if !a.drawnConversations()("s1") {
 		t.Fatal("alex did not come back when the conversation over it closed")
 	}

@@ -442,13 +442,13 @@ func TestAPaneComingOnScreenMidAnswerDrawsAtLeastWhatMainDid(t *testing.T) {
 				tw.onScreen(tea.WindowSizeMsg{Width: 200, Height: 45})
 				tw.onScreen(geometrySettledMsg{gen: tw.every.geoGen})
 			}},
-		// A ⇥ before the settle: the pending width already draws one column, so
+		// A ⇧← before the settle: the pending width already draws one column, so
 		// handing the room the keys hides the conversation then, not at a settle.
-		{name: "a ⇥ to the room before the settle hides it mid-answer", speaker: "s1", open: "s1", w: 200, h: 45,
+		{name: "a ⇧← to the room before the settle hides it mid-answer", speaker: "s1", open: "s1", w: 200, h: 45,
 			midway: func(tw *twins) {
 				tw.do("alex holds the keys", func(a App) App { return a.refocus("s1") })
 				tw.msg("the window narrows past two columns", tea.WindowSizeMsg{Width: dmTakeoverColumns - 10, Height: 45})
-				tw.msg("⇥ to the room", tea.KeyMsg{Type: tea.KeyTab})
+				tw.msg("⇧← to the room", tea.KeyMsg{Type: tea.KeyShiftLeft})
 			},
 			on: func(tw *twins) { tw.onScreen(tea.WindowSizeMsg{Width: 200, Height: 45}) }},
 		// Below the takeover one column is drawn: ⌃Y opens bea beside alex and

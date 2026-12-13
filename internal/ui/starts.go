@@ -48,11 +48,11 @@ import (
 // from one context (docs/notes/v1_goals.md), and two approaches is `/fork` twice across
 // a `claude` spawn that takes seconds - so a single slot drops the first fork on
 // exactly the input the key was built for. It ran, it had a roster row, and no
-// key reached it: not in dmOrder so ⇥ missed it, and ⌃D reopens dmTarget's,
-// which by then is the fork that did open. `/new` `/new` is the same shape one
+// key reached it: ⌃D reopens dmTarget's, which by then is the fork that did
+// open. `/new` `/new` is the same shape one
 // verb over.
 //
-// Copied on write, like dms and dmOrder and for the same reason: Bubble Tea
+// Copied on write, like dms: Bubble Tea
 // hands models around by value, and a shared map makes a discarded App's wait
 // keep growing.
 func (a App) awaitingStart(id string) App {

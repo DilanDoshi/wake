@@ -4,7 +4,8 @@ package ui
 // 2026-09-27's "the menu never takes ↵, and ⇥ is the only accept": while a menu is
 // up ↵ accepts what is highlighted, and while a `/` or `@` word is being typed ⇥
 // never leaves the draft - a misspelled skill used to fall through to ⇥'s
-// conversation ring and land somewhere unexpected.
+// conversation ring and land somewhere unexpected. The ring is gone (2026-12-12):
+// ⇥ is nothing wherever no menu is up.
 
 import (
 	"os"
@@ -286,9 +287,9 @@ func TestAnArmedDetachConfirmIsNotTakenByAMenu(t *testing.T) {
 	}
 }
 
-// The bug: a skill misspelled so nothing matches leaves no menu, and ⇥ then fell
-// through to the conversation ring. While a `/` or `@` word is being typed it
-// stays where it is - in a conversation and in the room.
+// A skill misspelled so nothing matches leaves no menu, and ⇥ there is nothing - it
+// used to fall through to the conversation ring. A `/` or `@` word being typed stays
+// where it is, in a conversation and in the room.
 func TestTabStaysPutOnAWordNothingCompletes(t *testing.T) {
 	for name, tc := range map[string]struct {
 		draft string
@@ -325,10 +326,10 @@ func TestTabStaysPutOnAWordNothingCompletes(t *testing.T) {
 	}
 }
 
-// ⇥ stays put only where a menu could describe the word. `/team <name>` in the
-// room has no menu to offer - the command is not the room's - so its argument is
-// plain text, and ⇥ is the ring's, where in a conversation the same draft keeps it.
-func TestTabCyclesOverATeamArgumentTheRoomCannotComplete(t *testing.T) {
+// `/team <name>` in the room has no menu to offer - the command is not the room's -
+// so its argument is plain text and ⇥ over it is nothing, where in a conversation
+// the same draft has a menu and ⇥ completes it.
+func TestTabDoesNothingOverATeamArgumentTheRoomCannotComplete(t *testing.T) {
 	fresh(t)
 	a := dmApp(newRecorder(t), Stream{}, "s1", "alex").withAgents("alex").withSize(200, 40).refocus("")
 	a = a.withDraft("/team zzznone")
@@ -337,15 +338,17 @@ func TestTabCyclesOverATeamArgumentTheRoomCannotComplete(t *testing.T) {
 	}
 
 	a, _ = pressKey(a, tabKey)
-	if a.focus != "s1" {
-		t.Errorf("⇥ left the keys on %q, want the next conversation in the ring: the room has no /team menu", a.focus)
+	if a.focus != "" {
+		t.Errorf("⇥ moved the keys from the room to %q", a.focus)
+	}
+	if got := a.composer().Value(); got != "/team zzznone" {
+		t.Errorf("⇥ changed the draft to %q", got)
 	}
 }
 
 // The word is the one the cursor is at the end of, which is the menu's own rule:
-// with the cursor moved back off it there is no word being typed, and ⇥ is the
-// ring's again.
-func TestTabCyclesWhenTheCursorIsNotAtTheEndOfTheWord(t *testing.T) {
+// with the cursor moved back off it there is no word being typed, and ⇥ is nothing.
+func TestTabDoesNothingWhenTheCursorIsNotAtTheEndOfTheWord(t *testing.T) {
 	fresh(t)
 	a := dmApp(newRecorder(t), Stream{}, "s1", "alex").withAgents("alex").withSize(200, 40).withDraft("/zzzskil")
 	a, _ = pressKey(a, tea.KeyMsg{Type: tea.KeyLeft})
@@ -354,14 +357,17 @@ func TestTabCyclesWhenTheCursorIsNotAtTheEndOfTheWord(t *testing.T) {
 	}
 
 	a, _ = pressKey(a, tabKey)
-	if a.focus != "" {
-		t.Errorf("⇥ left the keys on %q with the cursor off the word, want the next conversation in the ring", a.focus)
+	if a.focus != "s1" {
+		t.Errorf("⇥ moved the keys from s1 to %q with the cursor off the word", a.focus)
+	}
+	if got := a.composer().Value(); got != "/zzzskil" {
+		t.Errorf("⇥ changed the draft to %q", got)
 	}
 }
 
-// Only a word being typed keeps ⇥ in the draft: on anything else it is still the
-// conversation ring, the one keyboard route back to the room.
-func TestTabStillCyclesConversationsOnAnOrdinaryDraft(t *testing.T) {
+// Only a word being typed takes ⇥; on anything else it is nothing - the keys stay,
+// and so does the draft.
+func TestTabDoesNothingOnAnOrdinaryDraft(t *testing.T) {
 	for name, draft := range map[string]string{
 		"an empty draft":              "",
 		"plain text":                  "hello",
@@ -376,8 +382,11 @@ func TestTabStillCyclesConversationsOnAnOrdinaryDraft(t *testing.T) {
 			}
 
 			a, _ = pressKey(a, tabKey)
-			if a.focus != "" {
-				t.Errorf("⇥ left the keys on %q, want the next conversation in the ring (the room)", a.focus)
+			if a.focus != "s1" {
+				t.Errorf("⇥ moved the keys from s1 to %q", a.focus)
+			}
+			if got := a.composer().Value(); got != draft {
+				t.Errorf("⇥ changed the draft %q to %q", draft, got)
 			}
 		})
 	}

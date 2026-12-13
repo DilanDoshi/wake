@@ -484,7 +484,7 @@ tree when this entry was written; check again before acting on one.
   (correct, not cached) until the next hook.
 - **A `DM` covered by the view still counts as drawn**, so a DM-sent turn's prose is neither promoted
   to the room nor visible, and no last-read boundary is taken while the view is up.
-- **The view captures `⇧←→`/`⇥`** like every key, so moving between panes while it is focused needs esc
+- **The view captures `⇧←→`** like every key, so moving between panes while it is focused needs esc
   or a click; the resume picker is the precedent, but it was never weighed for a pane-scoped view.
 - **Expanded Activity shows a receipt rather than the result's start** for a call whose result is a
   receipt, and checklist ops (`TaskCreate`/`TaskUpdate`) get headlines where a DM draws none.

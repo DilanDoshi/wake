@@ -22,7 +22,7 @@ func TestARoomMessageIsDrawnInTheAddressedPane(t *testing.T) {
 
 	s.send("\x04") // ⌃D opens the picked agent beside the room
 	s.await("@" + names[0])
-	s.send("\t") // ⇥ puts the keys back on the room
+	s.send("\x1b[1;2D") // ⇧← puts the keys back on the room
 	s.settle()
 
 	s.send("@" + names[0] + " ship it\r")

@@ -2,7 +2,6 @@ package ui
 
 import (
 	"fmt"
-	"slices"
 	"strings"
 	"testing"
 
@@ -91,9 +90,6 @@ func TestAQuitAgentLeavesTheFleetOnceItEnds(t *testing.T) {
 	}
 	if after.focus == "s1" {
 		t.Error("the keys are still on the quit agent's pane after it ended")
-	}
-	if slices.Contains(after.dmOrder, "s1") {
-		t.Error("the quit agent is still in the ⇥ ring after it ended")
 	}
 }
 

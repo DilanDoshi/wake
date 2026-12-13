@@ -280,7 +280,7 @@ Past 512 matches the rest are not kept: it adds `+K more - keep typing`. A direc
 the word is already typed out exactly as offered (`/clear`), when `↵` sends it; the exact word is
 listed first, so a longer skill that starts with it (`/team-onboarding`) does not take its place. A
 word that matches nothing at all has no menu, and `↵` sends it as before. `⇥` over a `/` or `@` word
-that nothing matches does nothing; it never jumps to another conversation mid-word. The menu is
+that nothing matches does nothing, as it does on any draft with no menu. The menu is
 about the word **under your cursor**, so moving off that word closes it and hands `⌃N`/`⌃P` back to
 the draft as line keys.
 

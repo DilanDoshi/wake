@@ -31,9 +31,12 @@ const (
 	fakeHoldEnv = "WAKE_FAKE_HOLD"
 	// fakeSlowEnv makes each turn take this long, so a stop can land mid-turn.
 	fakeSlowEnv = "WAKE_FAKE_SLOW"
-	// fakeLateEnv starts the shell during the first turn the agent is sent, after
-	// the delay, instead of at launch.
-	fakeLateEnv = "WAKE_FAKE_LATE"
+	// fakeLateEnv starts the shell after launch: in the first turn the agent is
+	// sent, after the delay (fakeLateInTurn), or when it reads its first interrupt
+	// (fakeLateOnInterrupt), which a stop writes only after listing the world.
+	fakeLateEnv         = "WAKE_FAKE_LATE"
+	fakeLateInTurn      = "1"
+	fakeLateOnInterrupt = "interrupt"
 	// fakeSelfTurnEnv makes the agent open a turn of its own after "ready", this
 	// long: claude does, when a background task finishes.
 	fakeSelfTurnEnv = "WAKE_FAKE_SELFTURN"
@@ -113,9 +116,9 @@ func fakeShellGroup(sid string) int {
 	}
 	_ = os.WriteFile(pidfile+".own", []byte(strconv.Itoa(own.Process.Pid)), 0o600)
 
-	late := os.Getenv(fakeLateEnv) == "1"
+	lateMode := os.Getenv(fakeLateEnv)
 	var shell *exec.Cmd
-	if !late {
+	if lateMode == "" {
 		shell = launchShell(sid, pidfile)
 	}
 	emitText(sid, "ready")
@@ -136,6 +139,9 @@ func fakeShellGroup(sid string) int {
 				interrupted = os.Getenv(fakeIgnoreInterruptEnv) != "1"
 				fmt.Printf(`{"type":"control_response","response":{"subtype":"success","request_id":%q,"response":{"still_queued":[]}}}`+"\n",
 					controlRequestID(line))
+				if lateMode == fakeLateOnInterrupt && shell == nil {
+					shell = launchShell(sid, pidfile)
+				}
 			}
 			continue
 		}
@@ -143,7 +149,7 @@ func fakeShellGroup(sid string) int {
 			fmt.Printf(`{"type":"command_lifecycle","command_uuid":%q,"state":"started","session_id":%q}`+"\n", m[1], sid)
 		}
 		time.Sleep(delay)
-		if late && shell == nil {
+		if lateMode == fakeLateInTurn && shell == nil {
 			shell = launchShell(sid, pidfile)
 		}
 		emitText(sid, "echo: "+line)

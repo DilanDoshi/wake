@@ -180,7 +180,7 @@ func TestPanesReadsLeftToRightAndTopToBottom(t *testing.T) {
 	}
 }
 
-// The ⇥ ring and the close path both ask "is this on screen", and a conversation
+// The finder and the close path both ask "is this on screen", and a conversation
 // in a lower slot is as on-screen as one in an upper.
 func TestHasFindsAConversationInEitherSlot(t *testing.T) {
 	g := NewGrid().OpenRight("", "alex").OpenBelow("alex", "sydney")

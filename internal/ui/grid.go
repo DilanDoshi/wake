@@ -41,7 +41,7 @@ func (g Grid) at(id string) int {
 }
 
 // Panes is every conversation on screen, left to right and top to bottom -
-// which is the order a reader's eye takes them in, and the order ⇥ walks.
+// which is the order a reader's eye takes them in.
 func (g Grid) Panes() []string {
 	out := make([]string, 0, len(g.Cols))
 	for _, c := range g.Cols {

@@ -23,10 +23,10 @@ Type "/name @maya buyer"
 Sleep 500ms
 Enter
 Sleep 5s
-# Two steps of ⇥ bring the keys to otto's conversation.
-Tab
+# ⇧← then ⇧→ (Ctrl+P, Ctrl+T through shiftkeys.py) put the keys in otto's conversation.
+Ctrl+P
 Sleep 500ms
-Tab
+Ctrl+T
 Sleep 1s
 Type "/list-agents"
 Sleep 500ms

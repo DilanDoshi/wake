@@ -7184,6 +7184,37 @@ closed; with it shut, or under about 100 columns, the edge was ragged (seen on t
   column short in `Cards.View` or in `cardFrame`, is red too (run 2026-12-09). Reviewed by a code review and an adversarial pass; the adversary's equivalent mutant (a clip
   wider than the frame) went with the `titledBox` branch that could not arrive.
 
+---
+
+## 2026-12-12 — `⇥` stays in its pane; `⇧←→` alone move between panes (the owner, via wake-orch)
+
+The owner: "tab should not move between chat bars, that should be saved for only shift arrow left right". `⇥` had been
+the conversation ring's key since the first pane work (`nextChat`: the room, then every conversation opened, in the order
+opened) and the one key that reopened a conversation no pane drew.
+
+- **`⇥` completes a `/` or `@` word and is nothing else in the room or a conversation**: no focus change, no tab in the
+  draft, no notice (`/board`, the `/resume` picker and the workflow save box read it before `App.key` and keep their own).
+  `completionKey` takes it while a menu is up; `App.key`'s `case tea.KeyTab` takes it otherwise and returns, so it never
+  reaches the composer (whose text area binds no `⇥` today, which is a fact about bubbles and not a promise). The legend row
+  is `⇥ complete` and the bijection with `App.key`'s cases is unchanged. A misspelled skill's `⇥` needed `typingWord`;
+  with nothing to tell it from any other draft that function is gone.
+- **The ring is gone**: `nextChat`, `chats`, `noOtherChat` and `App.dmOrder`, whose only readers were the ring. `hideDM`
+  lost its `leaveRing` argument (every caller passed true). Tests that asserted the ring assert the grid, or `⇧←→`.
+- **`⇧←→` walks the grid's columns, not the window's**: at a width that draws one column it still reaches the others, the
+  window sliding to the one holding the keys (`Layout.window`). It opens nothing and does not wrap.
+- **Two routes were lost and accepted** (the owner, via wake-orch): a conversation that lost its pane (`⌃D` or a one-column
+  click put another in its place) and whose agent has since ended is on no roster, so no key or click reaches it, and
+  `/resume` reopens the conversation; the lower pane of a split column has no key (`⇧←→` is horizontal, and there is no
+  vertical one), so it takes a click or `⌃F` by name - and the room's own composer, from a conversation stacked under
+  it with `⌃B`, takes a click or `⇧↑↓` to `all` then `↵`. A displaced conversation of a live agent comes back with `⌃F`, a
+  click, or `⌃D` on the roster cursor, with its transcript as it was.
+- **Copy that named `⇥`**: `noPaneThatWay` and `roomNeverCloses` name `⌃F`/`⌃Y` and `⇧→`; `noPaneAdvice` said `⇧⇥` jumps to
+  an agent that needs you (that is `⌃X`) and `↑↓` picks one (`⇧↑↓`), which every notice built on it repeated.
+- **Held by** `TestTabChangesNothingOutsideACompletion` (every layout, four drafts, four presses each, and that the key is
+  *taken*), `TestTabStillCompletesAWordBeingTyped`, `TestShiftArrowsReachEveryColumnAtEveryWidth` (200 and 110
+  columns), `TestAConversationThatLostItsPaneComesBackByTheFinderOrAClick` and the pty
+  `TestTabStaysInItsPaneWhileShiftArrowsMove`.
+
 ## 2026-12-12 — a claude that is not signed in gets the room with a pinned warning (the owner, via wake-orch)
 
 The ask: confirm Wake's setup covers everything a new user needs, and fix the gaps. A fresh-install walkthrough (the

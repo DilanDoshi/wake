@@ -2,7 +2,7 @@ package ui
 
 // The tiled board's transcripts: one rendered DM per on-screen tile, seeded from
 // disk and fed live while the tiled board is up, dropped whole when it closes.
-// Isolated from the pane map (a.dms) - the ⇥ ring, App.wants and hideDM never see
+// Isolated from the pane map (a.dms) - App.wants and hideDM never see
 // these, so a tile costs nothing where a pane is counted. It reuses the DM's
 // render-once-cache machinery (transcriptWindow) so no glamour runs per frame:
 // the cost is a render when a tile is first seeded or paged onto, and a re-wrap

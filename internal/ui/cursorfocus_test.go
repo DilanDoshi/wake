@@ -121,19 +121,19 @@ func TestBlurringHidesOnlyTheCaret(t *testing.T) {
 	}
 }
 
-// ⇥ back into a conversation whose caret went dark brings the caret back.
+// ⇧→ back into a conversation whose caret went dark brings the caret back.
 //
 // Mutation check: without the refocus in App.Update the caret stays off and this
 // fails at "draws no caret".
-func TestTabbingBackToAConversationRevivesItsCursor(t *testing.T) {
+func TestMovingBackToAConversationRevivesItsCursor(t *testing.T) {
 	forceColour(t)
 	esc := reverseEscape(t)
 	a := newRoomApp(t).withSize(200, 40).withAgents("sydney")
 	a = a.openDMWith("s1", "sydney")
 
-	a = tab(a) // keys to the room
+	a = shift(a, tea.KeyShiftLeft) // keys to the room
 	if a.focus != "" {
-		t.Fatalf("⇥ left the keys on %q, want the room - the rest of this test proves nothing", a.focus)
+		t.Fatalf("⇧← left the keys on %q, want the room - the rest of this test proves nothing", a.focus)
 	}
 	// While s1 is blurred its loop dies in the off phase.
 	a = darkenCursor(a, "s1")
@@ -141,12 +141,12 @@ func TestTabbingBackToAConversationRevivesItsCursor(t *testing.T) {
 		t.Fatal("darkenCursor did not turn the caret off, so this test starts from the wrong state")
 	}
 
-	a = tab(a) // keys back to s1
+	a = shift(a, tea.KeyShiftRight) // keys back to s1
 	if a.focus != "s1" {
-		t.Fatalf("⇥ landed on %q, want s1", a.focus)
+		t.Fatalf("⇧→ landed on %q, want s1", a.focus)
 	}
 	if !hasCursor(a.dms["s1"].Composer(), esc) {
-		t.Error("after ⇥ back to the conversation its composer draws no caret: it takes typing but shows no cursor")
+		t.Error("after ⇧→ back to the conversation its composer draws no caret: it takes typing but shows no cursor")
 	}
 	// And exactly one caret: the room lost the keys, so it shows none.
 	if hasCursor(a.room.Composer(), esc) {

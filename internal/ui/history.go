@@ -41,7 +41,7 @@ func (a App) askHistory(id string) App {
 // takeHistoryAsks drains what openDMWith queued into one command.
 //
 // Queued rather than written where the conversation opens, because opening one
-// is reached from six places - a key, a click, the ring, next-blocked, a fork
+// is reached from six places - a key, a click, the finder, next-blocked, a fork
 // arriving, a spawn arriving - and only two of them are in a position to return
 // a tea.Cmd. One drain at the top of Update is one seam instead of six
 // signatures, and it is the same shape App.write already has: one command,

@@ -260,7 +260,7 @@ func requireClosedOnReturn(t *testing.T, a App, how string) {
 }
 
 // The reviewer's probe: x arms, a click takes the keys to the room, something
-// is typed and cleared there, and ⇥ comes back. The keys leaving closed the
+// is typed and cleared there, and ⇧→ comes back. The keys leaving closed the
 // view, arm and all, so the ↵ that follows stops nothing.
 func TestAnArmLeftForAnotherPaneIsGoneOnReturn(t *testing.T) {
 	a := armed(t, runOpen(t))
@@ -273,8 +273,8 @@ func TestAnArmLeftForAnotherPaneIsGoneOnReturn(t *testing.T) {
 	}
 	a = a.withDraft("hi")
 	a, _ = pressKey(a, wfKey(tea.KeyEsc))
-	a, _ = pressKey(a, wfKey(tea.KeyTab))
-	requireClosedOnReturn(t, a, "a click away, typing, ⇥ back")
+	a, _ = pressKey(a, wfKey(tea.KeyShiftRight))
+	requireClosedOnReturn(t, a, "a click away, typing, ⇧→ back")
 }
 
 // A wheel over the room moves no keys, so the focus never leaves the view - but

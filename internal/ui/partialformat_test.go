@@ -383,7 +383,7 @@ func TestABoardTilePreviewStaysRaw(t *testing.T) {
 
 // A conversation nobody can see pays for nothing, finished blocks included.
 func TestAnOffScreenPaneRendersNoChunk(t *testing.T) {
-	a := fmtApp(t).openRight("s2", "sydney").hideDM(true) // sydney's transcript is kept and not drawn
+	a := fmtApp(t).openRight("s2", "sydney").hideDM() // sydney's transcript is kept and not drawn
 	renders := chunkCounter(t)
 
 	a = a.applyFrame(startFrame("s2")).streams("s2", "one.\n\ntwo.\n\nthree")

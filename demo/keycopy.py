@@ -73,9 +73,9 @@ KEY_GROUPS = [
             ),
             key(
                 ["⇥"],
-                "Next pane",
-                "Moves typing to the next open pane. While you are typing a / or @ word, "
-                "it completes that word instead.",
+                "Complete",
+                "Completes the / or @ word you are typing. In the room or a conversation it "
+                "does nothing else; ⇧← and ⇧→ step between panes.",
                 ("⇥",),
             ),
             key(
@@ -121,7 +121,7 @@ KEY_GROUPS = [
             key(
                 ["⇧←→"],
                 "Move between panes",
-                "Moves typing to the pane drawn beside this one.",
+                "Moves typing to the pane beside this one.",
                 ("⇧←",),
                 ("⇧→",),
             ),
