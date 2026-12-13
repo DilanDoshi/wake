@@ -144,3 +144,13 @@ func TestClosingATeamChatDropsASelectionAnchoredInIt(t *testing.T) {
 	// And the pointer moving afterwards must not read a pane that is gone.
 	a, _ = a.mouse(tea.MouseMsg{Action: tea.MouseActionMotion, Button: tea.MouseButtonLeft, X: x + 5, Y: y + 3})
 }
+
+func TestAClickInATeamChatReadsNoConversation(t *testing.T) {
+	a := chatWithHistory(t).showRoom()
+	id := teamChatID("backend")
+	x, y, _, _, _ := a.paneRect(id)
+	a, _ = click(a, x+3, y+3)
+	if a.focus != id || a.fleet.Focused() != "" {
+		t.Errorf("focus %q and the fleet reads %q, want the chat and no conversation", a.focus, a.fleet.Focused())
+	}
+}

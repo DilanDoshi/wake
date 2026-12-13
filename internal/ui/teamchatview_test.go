@@ -274,3 +274,15 @@ func TestAPaneViewInATeamChatIsTitledForTheChat(t *testing.T) {
 		t.Errorf("the view's title is %q, want the chat's", got)
 	}
 }
+
+func TestATeamChatsAtMenuStartsNoGitIndex(t *testing.T) {
+	a := backendChat(t).withDraft("@")
+	a.completion.paths.root = "/tmp"
+	if _, cmd := a.indexingPaths(); cmd != nil {
+		t.Error("a group chat's @ menu started a git index it never reads: only a conversation searches")
+	}
+	a.completion.pane = "s3" // a conversation's own menu does
+	if _, cmd := a.indexingPaths(); cmd == nil {
+		t.Error("a conversation's @ menu started no index: the check above can no longer fail")
+	}
+}
