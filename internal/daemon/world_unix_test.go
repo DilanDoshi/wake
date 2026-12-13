@@ -450,7 +450,7 @@ func TestAShellStartedAfterTheParksListingIsSweptWhenItsTurnEndsTheAgent(t *test
 	t.Setenv(fakePidfileEnv, pidfile)
 	t.Setenv(fakeTaskEnv, "1")
 	t.Setenv(fakeHoldEnv, "1")
-	t.Setenv(fakeLateEnv, "1")
+	t.Setenv(fakeLateEnv, fakeLateInTurn)
 	t.Setenv(fakeSlowEnv, "400ms")
 	fakeClaudeOnPath(t, "shellgroup")
 	d := startDaemon(t)

@@ -477,13 +477,19 @@ func fakeSlowTurns(sid string) int {
 	return 0
 }
 
+// writeFakeDaemonPID records the fake daemon's pid whole or not at all: a poller
+// must never read the file between its create and its write.
+func writeFakeDaemonPID(path string) error {
+	return WriteFileAtomically(path, "the fake daemon's pid", []byte(strconv.Itoa(os.Getpid())), 0o600)
+}
+
 // runFakeDaemon impersonates `wake daemon`, the background process
 // EnsureRunning forks. It is the same call cmd/wake will make.
 func runFakeDaemon() int {
 	// Or every agent this daemon spawns becomes another daemon.
 	_ = os.Unsetenv(fakeDaemonEnv)
 	if path := os.Getenv(fakeDaemonPIDEnv); path != "" {
-		if err := os.WriteFile(path, []byte(strconv.Itoa(os.Getpid())), 0o600); err != nil {
+		if err := writeFakeDaemonPID(path); err != nil {
 			fmt.Fprintln(os.Stderr, "fake daemon:", err)
 			return 1
 		}
