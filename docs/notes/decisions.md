@@ -6980,9 +6980,9 @@ the cursor starts there: `↵` or `⇥` is one press.
   teams, then `@all`. A bare `@` puts it first. A parked agent leaves the order alone; woken again, it is back on top,
   since a park does not clear the memory (the owner's rule 5 only hides it while it is not live).
 - **A name typed in full still goes first, ahead of the agent last messaged.** `bounded()` hoists the exact word so
-  `↵` sends it (`typedAs`, 2026-10-12), and it runs after `addressees`. With `@cg` typed in full, an agent named `cg`
-  and cg-merge-agent last messaged, the other order would put cg-merge-agent under the cursor and `↵` would replace the
-  typed `@cg` with it instead of sending. The two now share one `toFront`; `TestAWordTypedInFullBeatsTheAgentLastMessaged`
+  `↵` leaves it as typed (`typedAs`, 2026-10-12; it sent it then, and since 2026-12-13 holds a bare one), and it runs
+  after `addressees`. With `@cg` typed in full, an agent named `cg` and cg-merge-agent last messaged, the other order
+  would put cg-merge-agent under the cursor and `↵` would replace the typed `@cg` with it. The two now share one `toFront`; `TestAWordTypedInFullBeatsTheAgentLastMessaged`
   holds it.
 - **Memory.** `App.lastMessaged`, a session id: per window, in memory, never in a frame or a file, so a new window
   starts in the roster's order (a window orders the roster itself, so a fresh one is compared with another fresh one).
@@ -7211,6 +7211,14 @@ because it's blank. There's nothing in the message."
   where it used to go to the manager as text; the draft stays and the target line still says where it would go.
   Not taken: A (core-resolved and closed-quoted only: `@wake-orch` still sent) and C (only names in the machine's
   `/list-agents` listing: an async answer decides whether a key sends).
+- **A held mention is silent where the room used to explain itself.** The guard comes before the no-targets
+  notices, so a bare `@all` with nobody live (was "nobody is listening"), a bare `@manager` with the manager parked
+  (was "the manager is parked …") and a lone typo with no manager (was the "address this with @name" sentence) say
+  nothing now, as the owner's rule says: no notice. With words the notices are unchanged.
+  `TestAHeldMentionRaisesNoNoticeWhereTheRoomWouldHaveRefusedIt` pins the order.
+- **Left sending, on purpose.** A lone `@` with a space (no token, so no name; a `@` ↵ alone is a completion), a
+  mention followed only by an invisible character pasted in (U+200B, U+2800: `TrimSpace` keeps them, as `submit`'s own
+  blank check always did), and a quoted name with a space and no closing quote yet (`@"release no`: its words).
 - **Not changed.** A conversation: `@name` alone there is text for that agent (sent, `agent heard: @omar`), and a
   blank draft returns in `submit` before `sendDM`, so no conversation sends an empty line. The empty box's `↵` opens the
   roster's cursored conversation (`keys.go`, keyed on an empty composer); a mention draft is not that and does nothing,

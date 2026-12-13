@@ -733,7 +733,7 @@ One line each; the full argument is in the named file or `docs/notes/decisions.m
   ask, `lastmessaged.go`): the one agent a room send named (with words or an image) and reached alone, anything sent in its own conversation,
   a `!cmd` once written to it - never a team, `@all`, an unaddressed line or an open-mode mention that reached the
   fleet. It moves to the top only when it matches the typed prefix and is live, the cursor starts on it, a name typed
-  in full still goes first (so `↵` sends it), and a mid-prose `@` and a conversation's menu keep their order. A session
+  in full still goes first (so `↵` leaves it as typed), and a mid-prose `@` and a conversation's menu keep their order. A session
   id in memory per window, followed by a re-key, never written (`decisions.md`, 2026-12-02).
 
 **Cards and asks**

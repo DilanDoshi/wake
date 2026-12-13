@@ -23,12 +23,6 @@ var mentionOnlyDrafts = []string{
 	`@"release notes"`, `@"release notes" `, "@wake-orch", "@wake-orch ", "@dave", "@maay",
 }
 
-// pressKeyOn is one key through Update and the commands it hands back.
-func pressKeyOn(a App, k tea.KeyMsg) App {
-	m, cmd := a.Update(k)
-	return loopMsgs(m.(App), loopMessagesWithin(cmd, bangTestLimit))
-}
-
 // holdsTheDraft fails unless pressing key on draft left everything as it was.
 func holdsTheDraft(t *testing.T, mode MentionMode, draft string, key tea.KeyMsg) {
 	t.Helper()
@@ -37,7 +31,7 @@ func holdsTheDraft(t *testing.T, mode MentionMode, draft string, key tea.KeyMsg)
 	a = a.withDraft(draft)
 	typed := a.composer().Value() // the composer expands a tab as it is typed
 	lines, notices := a.room.said.len(), noticesNow()
-	a = pressKeyOn(a, key)
+	a = loopKey(a, key)
 	if frames := recorderOf(t, a).taken(t); len(frames) != 0 {
 		t.Errorf("%s %q wrote %d frames: %+v", mode, draft, len(frames), frames)
 	}
@@ -87,6 +81,7 @@ func TestWhatHasSomethingToSayStillSends(t *testing.T) {
 		{"@alex @bob", "s1"}, // the words are a mention, which is something to say
 		{"@dave hi", "m1"},   // parked: the manager relays it
 		{`@"release notes" hi`, "m1"},
+		{`@"release notes" please read "the doc"`, "m1"}, // a second quote is words, not the name's end
 		{"@wake-orch hi", "m1"},
 		{"@src/main.go", "m1"}, // a path, not a name
 		{"@./notes", "m1"},
@@ -105,6 +100,35 @@ func TestWhatHasSomethingToSayStillSends(t *testing.T) {
 			if mode == MentionDirect && (len(frames) != 1 || frames[0].SessionID != tc.to) {
 				t.Errorf("%q went to %+v, want %s alone", tc.draft, frames, tc.to)
 			}
+		}
+	}
+}
+
+// A held mention says nothing, even where the room would have refused the same
+// draft with a reason: the guard is asked before the no-targets notices.
+func TestAHeldMentionRaisesNoNoticeWhereTheRoomWouldHaveRefusedIt(t *testing.T) {
+	parked := &rpc.Status{Running: true, ManagerClaude: lastMgr, Sessions: []rpc.SessionStatus{
+		{ID: "s1", Name: "alex", State: rpc.StateIdle},
+		{ID: "m1", Name: core.ManagerName, State: rpc.StateParked},
+	}}
+	for _, tc := range []struct {
+		why, draft, refusal string
+		room                func(*testing.T) App
+	}{
+		{"nobody live", "@all", noneListening, func(t *testing.T) App { return newRoomApp(t).withSize(200, 40).withAgents() }},
+		{"no manager", "@maay", NoAddressee, func(t *testing.T) App { return newRoomApp(t).withSize(200, 40).withAgents("alex") }},
+		{"the manager parked", "@manager", managerParked, func(t *testing.T) App {
+			return newRoomApp(t).withSize(200, 40).applyFrame(rpc.Frame{Kind: rpc.FrameStatusPush, Status: parked})
+		}},
+	} {
+		a := tc.room(t)
+		// Without the guard each draft raises its notice, so a count of 0 is the guard's.
+		a = loopEnter(a.withDraft(tc.draft))
+		if n := notice.Count(tc.refusal); n != 0 {
+			t.Errorf("%s: %q raised %q", tc.why, tc.draft, tc.refusal)
+		}
+		if frames := recorderOf(t, a).taken(t); len(frames) != 0 || a.composer().Value() != tc.draft {
+			t.Errorf("%s: %q wrote %d frames and left the draft %q", tc.why, tc.draft, len(frames), a.composer().Value())
 		}
 	}
 }
@@ -138,14 +162,14 @@ func TestALoneMentionInAConversationIsText(t *testing.T) {
 // and nothing else, sends nothing.
 func TestACompletedMentionIsStillHeldOnTheNextEnter(t *testing.T) {
 	a := sendRoomApp(t).withDraft("@al")
-	a = pressKeyOn(a, tea.KeyMsg{Type: tea.KeyEnter})
+	a = loopKey(a, tea.KeyMsg{Type: tea.KeyEnter})
 	if got := a.composer().Value(); got != "@alex " {
 		t.Fatalf("↵ over @al left the draft as %q, want it completed to %q", got, "@alex ")
 	}
 	if frames := recorderOf(t, a).taken(t); len(frames) != 0 {
 		t.Fatalf("the completing ↵ wrote %+v", frames)
 	}
-	a = pressKeyOn(a, tea.KeyMsg{Type: tea.KeyEnter})
+	a = loopKey(a, tea.KeyMsg{Type: tea.KeyEnter})
 	if frames := recorderOf(t, a).taken(t); len(frames) != 0 || a.composer().Value() != "@alex " {
 		t.Errorf("the next ↵ wrote %+v and left the draft %q", frames, a.composer().Value())
 	}
@@ -162,6 +186,7 @@ func TestLoneMention(t *testing.T) {
 		`@"a"`:                true,
 		`@"unclosed`:          true,
 		`@"release notes" hi`: false,
+		`@"a" "b"`:            false,
 		`@"unclosed name`:     false,
 		`@"a"b`:               false,
 		"@src/main.go":        false,

@@ -78,8 +78,10 @@ func saidNothing(t *testing.T, s *screen, draft string) {
 }
 
 // Each mention, held by ↵ with the draft kept, until a message is sent behind
-// them: the daemon answers that one, so a refusal for any earlier draft would
-// have arrived by then and is still drawn.
+// them on the same connection: a write the daemon refused or an agent heard
+// would have been answered before it, so the echo and reply rows below are
+// final. (The refusal notice is a single slot and times out, so its check is a
+// bonus, not the detector.)
 func TestARoomMentionWithNoWordsIsNotSent(t *testing.T) {
 	s := roomOf(t, bareMaya, bareOmar)
 	drafts := []string{"@" + bareMaya, "@all", "@manager", "@wake-orch", `@"release notes"`}
