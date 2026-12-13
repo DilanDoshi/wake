@@ -267,3 +267,10 @@ func TestWorkflowsInATeamChatListsEveryAgentsRunsAsTheRoomDoes(t *testing.T) {
 		t.Errorf("the view is %+v, want it in the team chat's pane and over every agent (session \"\"), as in the room", got)
 	}
 }
+
+func TestAPaneViewInATeamChatIsTitledForTheChat(t *testing.T) {
+	got := stripANSI(backendChat(t).viewTitle(teamChatID("backend"), " · wake-help", 80))
+	if !strings.Contains(got, "group chat · backend") {
+		t.Errorf("the view's title is %q, want the chat's", got)
+	}
+}

@@ -15,19 +15,33 @@ import (
 // member is no route), so the chat refuses it first and keeps the draft.
 const teamChatEmpty = "no one on @%s is running · %s %s wakes them"
 
-// teamDraft is wire as routed in a team's chat: `@team ` ahead of a plain line,
-// and wire as it is for a room (team ""), a mention, a command or a bang.
+// teamDraft is wire as routed in a team's chat: `@team ` ahead of a plain line - an
+// image alone included - and wire as it is for a room (team ""), a mention, a
+// command or a bang.
 func teamDraft(team, wire string) string {
 	body := strings.TrimLeftFunc(wire, unicode.IsSpace)
-	if team == "" || body == "" || strings.ContainsRune("@/!", rune(body[0])) {
+	if team == "" || body != "" && strings.ContainsRune("@/!", rune(body[0])) {
 		return wire
 	}
 	return agentPrefix + team + " " + wire
 }
 
-// teamLineOf is how a draft typed in a team's chat is routed, and whether that is
-// a line for the team with nobody running on it to receive it.
+// namesTeam is whether a draft's leading mention is the team and what follows it is
+// words: `@backend ship it`, not `@backend /park` or `@backend !ls`, which have verbs
+// of their own for a team nobody is running on.
+func namesTeam(team, wire string) bool {
+	fields := strings.Fields(wire)
+	if len(fields) < 2 || !strings.EqualFold(fields[0], agentPrefix+team) {
+		return false
+	}
+	return !strings.ContainsRune("/!", rune(fields[1][0]))
+}
+
+// teamLineOf is how a draft typed in a team's chat is routed, and whether it is
+// words for the team with nobody running on it to receive them - a plain line, or
+// the team's own name before words.
 func (a App) teamLineOf(team, wire string) (routed string, empty bool) {
 	routed = teamDraft(team, wire)
-	return routed, routed != wire && len(a.teamLive(team)) == 0
+	forTeam := routed != wire || team != "" && namesTeam(team, wire)
+	return routed, forTeam && len(a.teamLive(team)) == 0
 }

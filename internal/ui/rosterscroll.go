@@ -185,7 +185,7 @@ func (a App) rosterLetGo(top int) App {
 // subagent row under it is still a row.
 func (a App) rosterPickHidden() bool {
 	r := a.roster
-	inPane := a.focus != "" && r.Selected == a.focus && r.SelectedTask == ""
+	inPane := !a.inRoom() && r.Selected == a.focus && r.SelectedTask == ""
 	if inPane || r == (Roster{}) {
 		return false
 	}

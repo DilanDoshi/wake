@@ -22,7 +22,7 @@ import (
 const (
 	// dragVerb and dragKeys are the help's row for the drag: the gesture and the
 	// keys that end it.
-	dragVerb = "drag an agent from the sidebar"
+	dragVerb = "drag an agent, or a team's header, from the sidebar (a header opens that team's chat)"
 	dragKeys = "drop on a pane's lower half to open below it, anywhere else for a new column (in place of the pane shown, in a window that fits one) · esc cancels, and so does letting go on the sidebar"
 )
 

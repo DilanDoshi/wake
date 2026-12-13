@@ -72,9 +72,10 @@ func (r Room) appendUser(ev core.Event, to, sentIn string) Room {
 // to `to` and aimed at who, is outside the channel it is typed in: its stamp draws
 // it here, but the channel's thread holds none of the answers.
 func (a App) noteOutside(to, who string) {
+	room := a.roomAt(a.focus) // the room it is typed in: a team chat's channel is its team's
 	line := roomLine{ev: core.Event{Kind: core.KindUserText}, to: to}
-	if !focusAdmits(line, a.room.channelKey) { // all's key is "", which admits every line
-		notice.Report(outsideChannel, agentPrefix+who, a.room.channel)
+	if !focusAdmits(line, room.channelKey) { // all's key is "", which admits every line
+		notice.Report(outsideChannel, agentPrefix+who, room.channel)
 	}
 }
 

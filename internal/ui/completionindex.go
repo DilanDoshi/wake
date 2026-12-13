@@ -166,7 +166,7 @@ func (p pathMenu) reranked() pathMenu {
 // paths from a directory it holds no index of, when none is out.
 func (a App) indexingPaths() (App, tea.Cmd) {
 	p := a.completion.paths
-	if a.completion.pane == "" || p.root == "" || p.index != nil || p.indexing != "" {
+	if a.isRoom(a.completion.pane) || p.root == "" || p.index != nil || p.indexing != "" {
 		return a, nil
 	}
 	a.completion.paths.indexing = p.root

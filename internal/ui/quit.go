@@ -216,7 +216,7 @@ func (a App) forgetConversation(id string) App {
 		// stale re-wraps that pane every frame - the "work per frame" the first
 		// non-negotiable forbids.
 		if a.focus == id {
-			a.fleet = a.fleet.Focus(next)
+			a.fleet = a.fleet.Focus(fleetFocusOf(next))
 			a = a.withFocus(next)
 		}
 		a = a.resizePanes()

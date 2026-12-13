@@ -10,6 +10,7 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 
+	"github.com/DilanDoshi/wake/internal/core"
 	"github.com/DilanDoshi/wake/internal/notice"
 	"github.com/DilanDoshi/wake/internal/rpc"
 )
@@ -94,7 +95,7 @@ func TestADragOfTheAllHeaderIsNoTeamChatDrag(t *testing.T) {
 		}
 	}
 	if allRow < 0 {
-		t.Skip("no all header row to press")
+		t.Fatal("no all header row to press: the test would assert nothing")
 	}
 	a, _ = a.mouse(pressAt(sidebarX(a), allRow))
 	if a.dragged.id != "" {
@@ -213,5 +214,14 @@ func TestADragOfAHeaderWhoseTeamLeftBeforeTheDropOpensNothing(t *testing.T) {
 	a = letGoAt(a, 60, topHalf())
 	if want := []string{""}; !slices.Equal(tops(a), want) || len(a.teamChats) != 0 {
 		t.Errorf("columns %q and %d chats after the team left, want only the room", tops(a), len(a.teamChats))
+	}
+}
+
+func TestCtrlDOnTheAllHeaderStillOpensTheFirstAgent(t *testing.T) {
+	a := channelRoom(t)
+	a.roster = Roster{Header: core.BroadcastName}
+	a = ctrl(a, tea.KeyCtrlD)
+	if _, chat := teamChatTeam(a.focus); chat || a.focus == "" || len(a.teamChats) != 0 {
+		t.Errorf("⌃D on all left focus %q with %d chats, want the first agent's conversation as before", a.focus, len(a.teamChats))
 	}
 }

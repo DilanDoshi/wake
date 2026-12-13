@@ -237,8 +237,8 @@ func (a App) sendRoom(text string, images []core.ImageBlock, now bool) (tea.Mode
 	// silently sending a drop-then-mention to the manager instead of the named
 	// agent. WireText also produces the wire body, so what routes and what sends
 	// are one string - r.Text below is already chip-free.
-	chat := a.roomAt(a.focus).chat
-	wire, empty := a.teamLineOf(chat, a.composer().WireText(text))
+	chat, typed := a.roomAt(a.focus).chat, a.composer().WireText(text)
+	wire, empty := a.teamLineOf(chat, typed)
 	if empty {
 		// Never past the router: core.Resolve sends a team nobody is running on to
 		// the manager, as the words typed here for the team.
@@ -324,7 +324,16 @@ func (a App) sendRoom(text string, images []core.ImageBlock, now bool) (tea.Mode
 		to = r.Targets[0]
 	}
 	echo, sentIn := core.Event{Kind: core.KindUserText, Text: text}, a.roomAt(a.focus).channel
-	a = a.eachRoom(func(r Room) Room { return r.appendUser(echo, to, sentIn) })
+	told := echo // what every other room records of a line typed in a team's chat: whose it was
+	if wire != typed {
+		told.Text = agentPrefix + chat + " " + text
+	}
+	a = a.eachRoom(func(r Room) Room {
+		if r.chat != chat {
+			return r.appendUser(told, to, sentIn)
+		}
+		return r.appendUser(echo, to, sentIn)
+	})
 	if !r.Broadcast { // after withRoom, whose trim notice would otherwise replace it
 		a.noteOutside(to, r.Resolved)
 	}
@@ -440,7 +449,11 @@ func (a App) retargeted(id string) App {
 	draft := room.Composer().Value()
 	prev := room.filter()
 	if strings.TrimSpace(draft) == "" {
-		room = room.WithComposer(room.Composer().WithTarget(roomRoute{}, 0)).WithFocus("", "")
+		target, turns := roomRoute{}, 0
+		if room.chat != "" { // a plain line here is the team's, and the box says so
+			target, turns = roomRoute{Route: core.Route{Team: room.chat, Resolved: room.chat}}, len(a.teamLive(room.chat))
+		}
+		room = room.WithComposer(room.Composer().WithTarget(target, turns)).WithFocus("", "")
 		return a.withRoomAt(id, room).withRoomBar(id).clearedSelIn(id, prev)
 	}
 	// Routed on the chip-stripped text so the preview matches sendRoom: a leading
@@ -464,6 +477,9 @@ func (a App) retargeted(id string) App {
 			focusID = ""
 		}
 		focusName = ag.Name
+	}
+	if room.chat != "" && r.Team == room.chat { // a chat is already its team: naming it narrows nothing
+		focusID, focusName = "", ""
 	}
 	return a.withRoomAt(id, room.WithFocus(focusID, focusName)).withRoomBar(id).clearedSelIn(id, prev)
 }
@@ -653,7 +669,7 @@ func (a App) interrupt() (tea.Model, tea.Cmd, bool) {
 	// usually is, and leaves [d] as the way to clear the rarer report-only
 	// question. cardOf is what the pane actually draws, so the card denied is
 	// the one on screen.
-	if a.focus != "" {
+	if !a.inRoom() {
 		if card, ok := a.cardOf(a.focus); ok && card.Shape() == ShapeQuestion {
 			a.cards = a.cards.Settle(card.AgentID, card.RequestID)
 			a = a.recordQuestionResolved(card.AgentID, card.RequestID, false, nil)

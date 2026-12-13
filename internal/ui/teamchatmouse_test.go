@@ -76,14 +76,21 @@ func TestADragInATeamChatSelectsItsOwnLinesAndCopies(t *testing.T) {
 	}
 }
 
-func TestAFleetReportWhileATeamChatHoldsASelectionKeepsIt(t *testing.T) {
+func TestAFleetReportKeepsAChatsSelectionUnlessItsMembersChanged(t *testing.T) {
 	a := chatWithHistory(t)
 	id := teamChatID("backend")
 	x, y, _, _, _ := a.paneRect(id)
 	a, _ = drag(a, x+1, x+12, y+2)
-	a = a.applyFrame(frameText("s2", "thea rebased while you were selecting"))
-	if a.sel.empty() || a.sel.pane != id {
-		t.Errorf("a line arriving cleared the chat's selection: %+v", a.sel)
+	if a.sel.pane != id {
+		t.Fatalf("setup: selection %+v, want one in the chat", a.sel)
+	}
+	if same := a.applyStatus(channelReport(channelSessions()...)); same.sel.empty() || same.sel.pane != id {
+		t.Errorf("a report that changed nobody cleared the chat's selection: %+v", same.sel)
+	}
+	joined := channelSessions()
+	joined[3].Team = "backend" // iris joins: the chat is drawn again and its lines move
+	if changed := a.applyStatus(channelReport(joined...)); !changed.sel.empty() {
+		t.Errorf("a member joined and re-drew the chat, but a selection is left on its old lines: %+v", changed.sel)
 	}
 }
 

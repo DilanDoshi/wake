@@ -79,7 +79,7 @@ func (a App) roomBang(r roomRoute, wire string) (tea.Model, tea.Cmd, bool) {
 	if _, gone := bangGone[a.bangState(to)]; !gone { // a parked one is not sent: no replies to place
 		a.noteOutside(to, r.Resolved)
 	}
-	return a, runBang("", to, a.room.channel, a.bangDir(to), cmdline, bangTimeout), true
+	return a, runBang("", to, a.roomAt(a.focus).channel, a.bangDir(to), cmdline, bangTimeout), true
 }
 
 // bangRoute is App.route's answer for `@name !cmd` where core resolved no live

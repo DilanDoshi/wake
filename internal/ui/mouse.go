@@ -178,7 +178,7 @@ func (a App) press(x, y int) App {
 		// same reason the anchor is. See clickedTool.
 		refocused := a.focus != id
 		a = a.startSelection(id, at, top, height, x, y, r, refocused)
-		a.fleet = a.fleet.Focus(id)
+		a.fleet = a.fleet.Focus(fleetFocusOf(id))
 		a = a.refocus(id)
 	case RegionRoster:
 		a = a.pressRoster(x, y)

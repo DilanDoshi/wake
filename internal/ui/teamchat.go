@@ -15,6 +15,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/DilanDoshi/wake/internal/core"
 	"github.com/DilanDoshi/wake/internal/notice"
 )
 
@@ -31,6 +32,13 @@ func teamChatID(team string) string { return teamChatPrefix + team }
 
 // teamChatTeam is the team a pane id names, when it names a team chat.
 func teamChatTeam(id string) (string, bool) { return strings.CutPrefix(id, teamChatPrefix) }
+
+// pickedTeam is the team whose header the roster cursor is on: pickedHeader's, but
+// never `all`, which is a channel and no team and has no chat to open.
+func (a App) pickedTeam() (string, bool) {
+	header, ok := a.pickedHeader()
+	return header, ok && header != core.BroadcastName
+}
 
 // inRoom is whether the pane holding the keys is a group chat: the room, or a team's.
 func (a App) inRoom() bool {
@@ -125,7 +133,7 @@ func (a App) showChat(team string, place func(Grid) Grid) App {
 	// No conversation is being read, as in the room: the fleet's focus is nobody's.
 	a.fleet = a.fleet.Focus("")
 	a.roster = Roster{Header: team}
-	return a.withFocus(id).resizePanes().retarget()
+	return a.withFocus(id).resizePanes().withRoomWorking().retarget()
 }
 
 // droppedChats lets go of every team chat the grid no longer holds: one a pane

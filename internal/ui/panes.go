@@ -126,9 +126,14 @@ func (a App) refocusBlink(before string) (App, tea.Cmd) {
 func (a App) composerEmpty() bool { return blank(a.composer().Value()) }
 
 // conversationID is which conversation the focused pane is, as a bang addresses
-// one: a session id for a DM, and "" for the room, which is addressed to nobody
-// in particular.
-func (a App) conversationID() string { return a.focus }
+// one: a session id for a DM, and "" for a group chat - the room or a team's -
+// which is addressed to nobody in particular.
+func (a App) conversationID() string {
+	if a.inRoom() {
+		return ""
+	}
+	return a.focus
+}
 
 // openDM opens a conversation with the agent the cursor is on.
 //
@@ -137,7 +142,7 @@ func (a App) conversationID() string { return a.focus }
 // looking at anyway, because Fleet.Agents ranks before it returns. A fleet with
 // nobody in it opens nothing and says so.
 func (a App) openDM() App {
-	if team, ok := a.pickedHeader(); ok {
+	if team, ok := a.pickedTeam(); ok {
 		return a.openDMWith(teamChatID(team), team)
 	}
 	agent, ok := a.dmTarget()
@@ -151,7 +156,7 @@ func (a App) openDM() App {
 // openPicked is the shared half of ⌃Y and ⌃B: they differ only in where the
 // conversation lands, and they read the same cursor ⌃D does.
 func (a App) openPicked(open func(App, string, string) App) App {
-	if team, ok := a.pickedHeader(); ok {
+	if team, ok := a.pickedTeam(); ok {
 		return open(a, teamChatID(team), team)
 	}
 	agent, ok := a.dmTarget()
@@ -434,7 +439,7 @@ func (a App) hideDM() App {
 	// drawn. Read before the close, because afterwards the column is gone.
 	next := a.grid.Neighbour(id)
 	a.grid = a.grid.Close(id)
-	a.fleet = a.fleet.Focus(next)
+	a.fleet = a.fleet.Focus(fleetFocusOf(next))
 	return a.withFocus(next).resizePanes().retarget()
 }
 

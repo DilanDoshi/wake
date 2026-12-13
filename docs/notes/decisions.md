@@ -7238,9 +7238,16 @@ each split once - are unchanged, so it is no tiling and no multiplexer).
   mention, a command (`/`) or a bang (`!`), in `sendRoom` and in the target line alike (`retargeted`), so what the
   composer promises is what is sent and `TestNothingRoutesARoomDraftExceptTheOneFunctionThatDoes` holds (`routeCallers`
   names `retargeted` now that `retarget` loops over the rooms). Everything else is the room's, byte for byte.
+- **A chat is already its team, so naming it narrows nothing**: a plain line, an image alone or `@backend words` leaves
+  the chat showing the whole channel, the manager's seat included (`retargeted`); only a lone `@name` narrows. An empty
+  box reads `→ @backend · 2 turns`. A line typed in a chat is recorded in every other room with its `@team`, so the room
+  and ↑ say who it was for; a bare `!cmd` and `/login` are addressed to nobody there, as in the room
+  (`conversationID`), and `@who !cmd` and the outside-the-channel notice read the chat's channel, not the room's. `⌃D`
+  `⌃Y` `⌃B` on the `all` row open an agent as before (`pickedTeam`).
 - **A team nobody is running on is refused before the router** (`no one on @backend is running · /resume backend wakes
-  them`, a timed notice that keeps the draft). `core.Resolve` sends `@backend …` to the manager as literal text when the
-  team has no live member; the room does that today and a team chat must not. The target line says so too.
+  them`, a timed notice that keeps the draft; `@backend words` is refused the same way, `@backend /park` keeps its team
+  verb). `core.Resolve` sends `@backend …` to the manager as literal text when the team has no live member; the room does
+  that today and a team chat must not. The target line says so too.
 - **A leading `@word` that names nobody** (a file mention) goes where the room sends it, to the manager (parity; the
   owner, via wake-orch).
 - **It opens the ways an agent does, from the header**: drag (`dragSource` takes a header; outline, tag and drop zones
@@ -7250,8 +7257,10 @@ each split once - are unchanged, so it is no tiling and no multiplexer).
   one focuses it. `all` is no team and no drag source.
 - **A header press now arms a drag, so a team's name cannot be copied by dragging or double-clicking it** - the trade
   the agent rows made (2026-11-19); `all`, the `no team` box and blank cells still select.
-- **A chat leaves with its slot**: `⌃W`, or a pane opened in its slot (`droppedChats`), drops it; reopening seeds a new
-  one. Not restored on reopen, as no pane is. No sidebar marker for a team whose chat is open, and it joins no ring
+- **A chat leaves with its slot**: `⌃W`, or a pane opened in its slot (`droppedChats`), drops it - `⌃D`, `⌃X`, `↵` or
+  `/jump` on an agent, and a click in a one-column window, all put a conversation in the pane that has the keys - and with
+  it its draft, scroll and narrowing, which a displaced conversation keeps; reopening seeds a new one. Not restored on
+  reopen, as no pane is. No sidebar marker for a team whose chat is open, and it joins no ring
   (`⇥` has none; `⇧←→` reach it at any width, `Grid.Toward` being grid-based).
 - **Held by** `teamchat_test.go`, `teamchatsend_test.go`, `teamchatview_test.go`, `teamchatopen_test.go`,
   `teamchatmouse_test.go` and the pty `cmd/wake/teamchatscreen_unix_test.go`.

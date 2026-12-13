@@ -72,6 +72,15 @@ func TestDraggingATeamHeaderOpensItsChatAndAPlainLineReachesTheWholeTeam(t *test
 		t.Errorf("frontend's w3 is in the backend chat.\n%s", s.dump())
 	}
 
+	// A plain draft is the team's line and narrows nothing: the title stays the chat's.
+	s.send("hold")
+	s.settle()
+	if strings.Contains(s.text(), chatTitle+" ›") {
+		t.Errorf("a plain draft narrowed the chat to a name.\n%s", s.dump())
+	}
+	s.send("\x7f\x7f\x7f\x7f")
+	s.settle()
+
 	// A lone @name narrows the chat inside its team, and ⌃A widens it back.
 	s.send("@w1 ")
 	s.await(chatTitle + " › @w1")
