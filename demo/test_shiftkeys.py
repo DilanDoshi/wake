@@ -8,14 +8,19 @@ the refusals, and one real pty pins that they arrive.
 """
 
 import ast
+import errno
 import json
+import math
 import os
 import pty
+import random
 import select
 import sys
 import tempfile
+import termios
 import time
 import unittest
+from unittest import mock
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -326,6 +331,119 @@ class Outbox(unittest.TestCase):
         self.assertAlmostEqual(self.box.wait(), 0.1)
 
 
+class WholePieces(unittest.TestCase):
+    """What the relay writes to the terminal: pieces that end on a character.
+    docs/notes/decisions.md (2026-12-14) has why."""
+
+    CHARS = ["a", "é", "—", "’", "…", "。", "က", "─", "✔", "😀"]
+
+    def test_a_character_cut_after_its_second_byte_waits_for_its_last(self):
+        pieces, held = shiftkeys.whole_pieces(b"", b"a \xe2\x80")
+        self.assertEqual((pieces, held), ([b"a "], b"\xe2\x80"))
+        pieces, held = shiftkeys.whole_pieces(held, b"\x94 b")
+        self.assertEqual((pieces, held), ([b"\xe2\x80\x94 b"], b""))
+
+    def test_every_character_cut_at_every_byte_comes_out_whole(self):
+        for char in self.CHARS:
+            raw = ("x" + char + "y").encode()
+            for cut in range(1, len(raw)):
+                with self.subTest(char=char, cut=cut):
+                    out, held = shiftkeys.whole_pieces(b"", raw[:cut])
+                    more, held = shiftkeys.whole_pieces(held, raw[cut:])
+                    self.assertEqual(held, b"")
+                    for piece in out + more:
+                        piece.decode("utf-8")
+                    self.assertEqual(b"".join(out + more), raw)
+
+    def test_a_character_across_the_size_limit_goes_whole_into_the_next_piece(self):
+        for char in self.CHARS:
+            for pad in range(shiftkeys.PIECE_MAX - 4, shiftkeys.PIECE_MAX + 1):
+                with self.subTest(char=char, pad=pad):
+                    raw = b"x" * pad + char.encode() + b"y" * 20
+                    pieces, held = shiftkeys.whole_pieces(b"", raw)
+                    self.assertEqual((b"".join(pieces), held), (raw, b""))
+                    for piece in pieces:
+                        piece.decode("utf-8")
+                        self.assertLessEqual(len(piece), shiftkeys.PIECE_MAX)
+
+    def test_nothing_is_lost_or_reordered_over_any_chunking(self):
+        rng = random.Random(7)
+        raw = "".join(rng.choice(self.CHARS) for _ in range(4000)).encode()
+        held, out, at = b"", [], 0
+        while at < len(raw):
+            step = rng.choice([1, 2, 3, 5, 100, 1024, 5000])
+            pieces, held = shiftkeys.whole_pieces(held, raw[at : at + step])
+            out += pieces
+            at += step
+        self.assertEqual(held, b"")
+        self.assertEqual(b"".join(out), raw)
+        for piece in out:
+            piece.decode("utf-8")
+            self.assertLessEqual(len(piece), shiftkeys.PIECE_MAX)
+
+    def test_bytes_that_no_character_could_follow_are_not_held(self):
+        for raw in (
+            b"\xff\xfe",
+            b"\x80\x80",
+            b"a\xf5",
+            b"a\xc0",
+            b"\xe2a",
+            b"\xf0\x8f",
+        ):
+            with self.subTest(raw=raw):
+                pieces, held = shiftkeys.whole_pieces(b"", raw)
+                self.assertEqual((b"".join(pieces), held), (raw, b""))
+
+    def test_the_start_of_a_character_that_could_still_finish_is_held(self):
+        for raw, start in (
+            (b"abc\xc3", b"\xc3"),
+            (b"\xe2\x80", b"\xe2\x80"),
+            (b"x\xf0\x9f\x98", b"\xf0\x9f\x98"),
+        ):
+            with self.subTest(raw=raw):
+                pieces, held = shiftkeys.whole_pieces(b"", raw)
+                self.assertEqual(held, start)
+                self.assertEqual(b"".join(pieces) + held, raw)
+
+    def test_a_run_with_nothing_to_cut_at_is_cut_at_the_limit(self):
+        raw = b"\x80" * (2 * shiftkeys.PIECE_MAX + 5)
+        pieces, held = shiftkeys.whole_pieces(b"", raw)
+        self.assertEqual(held, b"")
+        self.assertEqual(
+            [len(p) for p in pieces], [shiftkeys.PIECE_MAX, shiftkeys.PIECE_MAX, 5]
+        )
+        self.assertEqual(b"".join(pieces), raw)
+
+
+class WriteWhole(unittest.TestCase):
+    def pipe(self):
+        r, w = os.pipe()
+        self.addCleanup(os.close, r)
+        self.addCleanup(os.close, w)
+        return r, w
+
+    def test_a_drain_a_signal_interrupted_is_run_again(self):
+        _, w = self.pipe()
+        drain = mock.Mock(
+            side_effect=[termios.error(errno.EINTR, "Interrupted system call"), None]
+        )
+        with mock.patch.object(shiftkeys.termios, "tcdrain", drain):
+            shiftkeys.write_whole(w, b"x")
+        self.assertEqual(drain.call_count, 2)
+
+    def test_what_is_not_a_terminal_is_written_and_left_alone(self):
+        r, w = self.pipe()
+        shiftkeys.write_whole(w, b"piece")  # tcdrain on a pipe is ENOTTY
+        self.assertEqual(os.read(r, 16), b"piece")
+
+    def test_any_other_drain_failure_ends_the_wait_and_not_the_relay(self):
+        _, w = self.pipe()
+        drain = mock.Mock(side_effect=termios.error(errno.EIO, "gone"))
+        with mock.patch.object(shiftkeys.termios, "tcdrain", drain):
+            shiftkeys.write_whole(w, b"x")
+        self.assertEqual(drain.call_count, 1)
+
+
 class OnARealPty(unittest.TestCase):
     """The relay, run as a take runs it: a pty in front of it, `cat -v` behind."""
 
@@ -384,6 +502,63 @@ class OnARealPty(unittest.TestCase):
         self.assertIn(b"shiftkeys:", seen)
         self.assertNotIn(b"CHILD-RAN", seen)
         self.assertNotEqual(os.waitstatus_to_exitcode(status), 0)
+
+    def slow_reads(self, fd, blob):
+        """What a reader slower than the writer gets, a read at a time, up to DONE."""
+        reads, seen = [], b""
+        deadline = time.time() + 10
+        while time.time() < deadline and not seen.endswith(b"DONE"):
+            if select.select([fd], [], [], 0.2)[0]:
+                try:
+                    data = os.read(fd, 65536)
+                except OSError:
+                    break
+                reads.append(data)
+                seen += data
+                # a reader slower than the relay, as ttyd is under load
+                time.sleep(0.003)
+        self.assertEqual(seen, blob + b"DONE")
+        return reads
+
+    def first_cut(self, reads):
+        """The number of the first read that ends inside a character, or None."""
+        for n, data in enumerate(reads):
+            try:
+                data.decode("utf-8")
+            except UnicodeDecodeError:
+                return n
+        return None
+
+    def test_no_read_of_the_terminal_ends_inside_a_character(self):
+        # 67 bytes a line, so no 1024-byte read lands on a line's edge every time.
+        blob = (
+            "Ready \u2014 working in an isolated worktree, \u201cquoted\u201d \u2026 \u2022 xxx"
+            * 600
+        ).encode()
+        self.assertEqual(math.gcd(len(blob) // 600, 1024), 1)
+        src = tempfile.NamedTemporaryFile("wb", delete=False)
+        self.addCleanup(os.unlink, src.name)
+        src.write(blob)
+        src.close()
+        command = [
+            sys.executable,
+            "-c",
+            "import os,tty; tty.setraw(1); "
+            f"os.write(1, open({src.name!r}, 'rb').read()); os.write(1, b'DONE')",
+        ]
+
+        # The control: straight to a pty, one big write is read cut inside a character
+        # (macOS cuts reads at 1024 bytes). Where a pty does not, the relay has nothing to do.
+        pid, fd = pty.fork()
+        if pid == 0:
+            os.execvp(command[0], command)
+        self.addCleanup(self.reap, pid, fd)
+        if self.first_cut(self.slow_reads(fd, blob)) is None:
+            self.skipTest("this pty does not cut a read inside a character")
+
+        _, fd = self.relay({}, command)
+        cut = self.first_cut(self.slow_reads(fd, blob))
+        self.assertIsNone(cut, f"read {cut} ends inside a character")
 
     def reap(self, pid, fd):
         try:

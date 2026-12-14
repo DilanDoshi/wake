@@ -7342,3 +7342,55 @@ ruled out two suspected ones.
   was (`TestWhileTheSignInPinStandsAFailedTurnsNoticeDoesNotSendYouToReauth`, `TestWithNoSignInPinAFailedTurnsNoticeStillNamesReauth` and the pty
   `TestTheFirstMessageSignedOutDoesNotSendYouToReauth`; mutated four ways: the tail kept, dropped everywhere, the mark lost, and the pin keeping another text than the notice).
   Recorded in `deferred.md`: the check runs in the window's environment, not the daemon's.
+
+
+## 2026-12-14 — a take's terminal never sees a character cut in two (the owner, via wake-orch)
+
+The report, from filming the team-chat clip: after a drag-and-drop one room row showed no em dash, and the pane
+dividers on that row sat a cell left of the rest. It is a recording artifact, not a Wake redraw, and nothing in a real
+terminal draws it.
+
+- **The cause.** xterm.js - the terminal inside VHS and ttyd - loses a 3-byte character when one chunk it is fed ends
+  right after the character's second byte and that byte is 0x80: every `E2 80 xx` (`—` `–` `’` `“` `…` `•`) and
+  `E3 80 xx` (`。` `「`), and `E1 80 xx`. The character takes no cell, so the row's remainder moves one cell left: the
+  row reads `Ready  working` (two spaces), and a wall or divider further along it is a cell short. Reproduced on
+  `@xterm/headless` 5.4.0, 5.5.0 and 6.0.0 (the latest); box drawing, `✔`, `あ` and two-byte characters, cut anywhere,
+  are fine, and so is a 0x80-second-byte character cut anywhere else.
+  The version inside ttyd 1.7.7 / VHS 0.11.0 was not read, and ttyd handing each pty read to xterm.js as one chunk is
+  inferred from the symptom, not read from its code.
+- **Why a frame is cut there.** On macOS a pty master returns at most 1024 bytes per read of a large write (a
+  22,280-byte write arrived as 21 reads of 1024 and one of 776, three times), so every frame Wake writes is cut every
+  1024 bytes from where the write began, whatever is under the cut. A drop's frame is 18-22 KB with 11-27 `E2 80 xx`
+  characters; cutting the six recorded ones at 1024 from every offset broke the final screen at about 2 offsets in 100,
+  so about one large frame in fifty. A take has several (its first paint, each drop), and Bubble Tea does not repaint an
+  unchanged row, so the bad row stays until it next changes: the ~100 frames the clip showed it.
+- **Not the drag.** The dash was already gone before the first press; Wake's bytes for that line are plain
+  (`E2 80 94` with no escape inside), vt10x draws it, and 24 paced drops left no cell that a forced full repaint
+  changed. A capture between two chunks of one frame shows old and new rows mixed for a frame and heals; this does not.
+- **The fix is the relay's, since every take already runs under it** (`demo/shiftkeys.py`): the staged tapes through
+  `env.sh`'s `wake()`, the workflow tapes through the same, and `_atmenu-take.tape` through its own wrapper that
+  `exec`s the relay. `whole_pieces` re-cuts what `wake` drew into pieces of at most `PIECE_MAX` (1024, what a pty
+  returns per read) bytes, each ending on a character, holding a character a read ended inside until the next read
+  finishes it (`unfinished` asks the standard library's incremental UTF-8 decoder what is pending in the last three
+  bytes); `write_whole` writes one piece and `tcdrain`s before the next, because pieces left queued are merged into one
+  read, which cuts a character again (600-byte writes reach a slow reader as 600-byte reads with the drain, and as
+  1024-byte reads without it). A drain a signal interrupts (a resize) is run again: `termios.tcdrain` fails with EINTR
+  rather than retrying, and `termios.error` is not an `OSError`, so swallowing it skipped the drain. The bytes are
+  unchanged, bar a character the child leaves unfinished when it exits, which is dropped (wake never writes one): the
+  292 replays below were byte for byte. The cost is small: a 22 KB frame takes 1.0 ms to deliver through the old relay
+  and 1.8 ms through the new, and 30.5 against 31.2 ms to a reader that takes a millisecond a read. The one path past
+  the relay is its own `exec` when stdin is not a terminal, which no tape does.
+- **Before and after** (six recorded drop frames through the old and the new relay on a real pty with a slow reader,
+  the reads fed to xterm.js 5.5.0 and the screen compared with the same bytes unchunked): at the 110 cut offsets that
+  land a 1024-byte cut after an `E2 80`, the old relay's screen was wrong 110 of 110 times and the new one's 0 of 110; at
+  36 other offsets, 0 of 36 for both.
+- **Held by** `demo/test_shiftkeys.py`: `WholePieces` (every character, a 4-byte one included, cut at every byte and
+  across the size limit at every offset; random chunkings; what is and is not held; a run with no character to cut at),
+  `WriteWhole` (an interrupted drain is run again, a pipe is left alone) and the real-pty
+  `test_no_read_of_the_terminal_ends_inside_a_character` (a slow reader sees every read decode whole; it first runs
+  the same write straight to a pty as a control and skips where that is not cut inside a character, so it cannot pass
+  for want of a cut). Eight mutations each turn a named test red: no `tcdrain`, no hold-back, no back-off to a character
+  start, `PIECE_MAX` 1500 and 2048, a two-byte decoder window, a strict decoder, an interrupted drain not run again.
+- **Untested.** Ghostty, cmux and iTerm; they decode UTF-8 across reads and are expected to be fine. A take that shows
+  `Ready  working` again, or a row a cell short, is this: check that it ran under the relay. Left alone: the relay's own
+  `tcsetattr(TCSADRAIN)` on the way out fails the same way if a resize lands then (it prints a traceback after the take).

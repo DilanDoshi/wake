@@ -61,8 +61,9 @@ manager that only *drew* those calls would be a lie on camera.
     tapes/*.tape        one per beat; `_*.tape` are sourced helpers, never recorded
     shiftkeys.py        runs `wake` in a pty that turns Ctrl+G/Ctrl+K into ⇧↓/⇧↑ and Ctrl+P/Ctrl+T
                         into ⇧←/⇧→, which VHS cannot send and the roster and the panes walk on, and the keys a clip's
-                        gestures/ file binds into the mouse reports a terminal sends
-    test_shiftkeys.py   the relay's tests: the bytes, the pacing, the refusals, one real pty
+                        gestures/ file binds into the mouse reports a terminal sends; every take runs
+                        under it, and what `wake` draws reaches VHS in pieces that never end inside a character
+    test_shiftkeys.py   the relay's tests: the bytes, the pacing, the refusals, the pieces, one real pty
     test_page.py        the site's tests: what the front page leads with, that every clip has a
                         tape that ends after a Show and a gesture file that matches it, that a cut
                         never runs past its recording, that no sentence a review proved false

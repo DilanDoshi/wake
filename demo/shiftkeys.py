@@ -9,7 +9,8 @@ move between panes, so a tape that needs one runs Wake under this and types
 Ctrl+G / Ctrl+K (⇧↓ / ⇧↑) or Ctrl+P / Ctrl+T (⇧← / ⇧→), which never reach
 Wake as themselves: a take under the relay cannot press Wake's own ⌃P, ⌃T or
 the other two. Each shifted arrow is written whole, so it arrives as one
-key. Everything else passes through untouched, both ways.
+key. Everything else passes through byte for byte, both ways; what the child draws
+reaches the terminal in pieces that end on a character (whole_pieces).
 
 VHS cannot send the mouse either. $WAKE_GESTURES names a JSON file (a bare name is one in
 $WAKE_GESTURES_DIR) that binds
@@ -19,7 +20,9 @@ key is written as the SGR mouse reports a terminal sends for it, with the pacing
 the steps ask for. demo/gestures/ holds one file per clip.
 """
 
+import codecs
 import collections
+import errno
 import fcntl
 import json
 import math
@@ -69,6 +72,13 @@ RESERVED = {
 }
 
 Event = tuple[float, bytes]
+
+# A pty hands a reader at most 1024 bytes of what is queued, cut wherever it falls, and
+# xterm.js - which draws a take - loses a 3-byte character cut after its second byte when
+# that byte is 0x80 (E2 80 xx: a dash, a quote, an ellipsis; E3 80 xx: CJK punctuation)
+# and moves the rest of its row a cell left. So the child's output goes on in pieces of
+# at most that size, each ending on a character, one read at a time (write_whole).
+PIECE_MAX = 1024
 
 
 def resize(fd: int) -> None:
@@ -290,10 +300,47 @@ def write_all(fd: int, data: bytes) -> None:
         data = data[os.write(fd, data) :]
 
 
+def unfinished(data: bytes) -> int:
+    """How many trailing bytes begin a UTF-8 character that data does not finish."""
+    decoder = codecs.getincrementaldecoder("utf-8")("replace")
+    decoder.decode(data[-3:])  # a character is at most 4 bytes, so 3 can be pending
+    return len(decoder.getstate()[0])
+
+
+def whole_pieces(held: bytes, data: bytes) -> tuple[list[bytes], bytes]:
+    """held + data as pieces of at most PIECE_MAX bytes, none ending inside a UTF-8
+    character, and the unfinished character left over, to go before the next read.
+    Bytes that are not UTF-8 pass on, cut at PIECE_MAX if nothing better offers."""
+    data = held + data
+    stop = len(data) - unfinished(data)
+    pieces, at = [], 0
+    while at < stop:
+        end = min(at + PIECE_MAX, stop)
+        if end < stop:
+            end -= unfinished(data[at:end])  # the next piece starts on a character
+        pieces.append(data[at:end])
+        at = end
+    return pieces, data[stop:]
+
+
+def write_whole(fd: int, piece: bytes) -> None:
+    """One piece to the terminal, and not another until it has been read: pieces left
+    queued are merged into one read, which cuts a character again."""
+    write_all(fd, piece)
+    while True:
+        try:
+            termios.tcdrain(fd)
+            return
+        except termios.error as err:  # a resize interrupts it; not a terminal does not
+            if err.args[0] != errno.EINTR:
+                return
+
+
 def relay(fd: int, gestures: dict[bytes, list[dict]]) -> None:
     """Until either side closes: the child exiting reads as EIO on its side."""
     stdin = sys.stdin.fileno()
     outbox = Outbox()
+    held = b""  # a character a read ended inside, till the next read finishes it
     try:
         while True:
             ready, _, _ = select.select([stdin, fd], [], [], outbox.wait())
@@ -306,7 +353,9 @@ def relay(fd: int, gestures: dict[bytes, list[dict]]) -> None:
                 data = os.read(fd, 65536)
                 if not data:
                     return
-                write_all(sys.stdout.fileno(), data)
+                pieces, held = whole_pieces(held, data)
+                for piece in pieces:
+                    write_whole(sys.stdout.fileno(), piece)
             due = outbox.ready()
             if due:
                 write_all(fd, due)
