@@ -239,6 +239,11 @@ func (a App) sendRoom(text string, images []core.ImageBlock, now bool) (tea.Mode
 	// are one string - r.Text below is already chip-free.
 	wire := a.room.Composer().WireText(text)
 	r := a.route(wire)
+	// A mention with nothing after it says nothing: held as typed, so the draft can
+	// be finished. No echo, no write, no notice - as ↵ on a blank draft (submit).
+	if r.blank(wire, len(images)) {
+		return a, nil
+	}
 	// `@who !cmd` is a bang aimed at who (bangapp.go), never the literal text.
 	if next, cmd, ok := a.roomBang(r, wire); ok {
 		return next, cmd
@@ -299,7 +304,7 @@ func (a App) sendRoom(text string, images []core.ImageBlock, now bool) (tea.Mode
 			return next, cmd
 		}
 	}
-	a = a.clearDraft().withMessaged(r.messaged(wire, len(images)))
+	a = a.clearDraft().withMessaged(r.messaged(wire))
 	a, frames, mirror := a.roomSends(r, text, images, now)
 	// Echoed as it was typed, mention and all: the room is the record of who you
 	// said it to, chips included, while the agents get r.Text - already routed

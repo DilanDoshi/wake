@@ -326,8 +326,11 @@ func dmText(a App, id string) string { return stripANSI(a.dms[id].View(120, 40))
 // loopEnter presses ↵ and runs what it hands back the way Bubble Tea's loop
 // does: the keystroke's own commands for as long as a bang's shell may take, and
 // what they hand back for loopQuiet, which drops a notice's tick.
-func loopEnter(a App) App {
-	m, cmd := a.Update(tea.KeyMsg{Type: tea.KeyEnter})
+func loopEnter(a App) App { return loopKey(a, tea.KeyMsg{Type: tea.KeyEnter}) }
+
+// loopKey is loopEnter for any key.
+func loopKey(a App, k tea.KeyMsg) App {
+	m, cmd := a.Update(k)
 	return loopMsgs(m.(App), loopMessagesWithin(cmd, bangTestLimit))
 }
 

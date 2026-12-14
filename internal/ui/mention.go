@@ -25,6 +25,8 @@ package ui
 
 import (
 	"fmt"
+	"strings"
+	"unicode"
 
 	tea "github.com/charmbracelet/bubbletea"
 
@@ -179,6 +181,31 @@ func (r roomRoute) configureRoute() core.Route {
 		return r.direct
 	}
 	return r.Route
+}
+
+// blank reports that ↵ has nothing to send: no image, and either no words once
+// the mention is taken off or one lone `@token` no route took (a session's name,
+// an ended agent's, a typo). Read off the direct reading, because open mode keeps
+// the mention in r.Text.
+func (r roomRoute) blank(wire string, images int) bool {
+	body := strings.TrimSpace(r.configureRoute().Text)
+	return images == 0 && (body == "" || (body == strings.TrimSpace(wire) && loneMention(body)))
+}
+
+// loneMention reports whether text is one `@token` and nothing else: a word, or a
+// quoted name, which may hold spaces. The token is read as the menu's name rule
+// reads one (canBeginName), so a path is no name and still sends.
+func loneMention(text string) bool {
+	token, ok := strings.CutPrefix(text, agentPrefix)
+	if !ok || !canBeginName(token) {
+		return false
+	}
+	if inside, quoted := strings.CutPrefix(token, mentionQuote); quoted {
+		if end := strings.Index(inside, mentionQuote); end >= 0 {
+			return end == len(inside)-len(mentionQuote)
+		}
+	}
+	return !strings.ContainsFunc(token, unicode.IsSpace)
 }
 
 // route is the one answer to "where does this draft go".

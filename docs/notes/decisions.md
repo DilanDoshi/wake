@@ -6969,9 +6969,9 @@ the cursor starts there: `↵` or `⇥` is one press.
   agent (the manager relays it), or a Wake command (`@who /status`, `/color`, a bare `/model`: they reach no agent).
   Claude's own command (`@who /compact`) is written to the agent and counts. The manager counts when named
   (`@manager`, its drawn `@manager-<part>`) and when typed to in its own pane. **A draft with no words and no image
-  counts for nobody**: a bare `@alex` (or the `↵` a name typed in full takes) sends an empty message that core and
-  the daemon refuse, so alex was not messaged (found by the adversarial review; `messaged` reads `r.Text` and the
-  images). **Not counted: an answer typed into a question card or a deny's reason** (`FrameAnswer`/`FrameDeny`, not
+  counts for nobody**: a bare `@alex` (or the `↵` a name typed in full takes) sent an empty message that core and
+  the daemon refuse, so alex was not messaged (found by the adversarial review). Since 2026-12-13 such a draft is
+  held and never sent, so `messaged` no longer reads the images. **Not counted: an answer typed into a question card or a deny's reason** (`FrameAnswer`/`FrameDeny`, not
   `sendDM`) - a reply to what the agent asked, not a message; the one reading of "anything typed and sent in its
   pane" this leaves out, raised with the owner. A `!cmd` counts when it is *delivered*, as the owner's rule says: a
   slow one that lands after a later send takes the lead back, and an open menu catches up on the next key.
@@ -6980,9 +6980,9 @@ the cursor starts there: `↵` or `⇥` is one press.
   teams, then `@all`. A bare `@` puts it first. A parked agent leaves the order alone; woken again, it is back on top,
   since a park does not clear the memory (the owner's rule 5 only hides it while it is not live).
 - **A name typed in full still goes first, ahead of the agent last messaged.** `bounded()` hoists the exact word so
-  `↵` sends it (`typedAs`, 2026-10-12), and it runs after `addressees`. With `@cg` typed in full, an agent named `cg`
-  and cg-merge-agent last messaged, the other order would put cg-merge-agent under the cursor and `↵` would replace the
-  typed `@cg` with it instead of sending. The two now share one `toFront`; `TestAWordTypedInFullBeatsTheAgentLastMessaged`
+  `↵` leaves it as typed (`typedAs`, 2026-10-12; it sent it then, and since 2026-12-13 holds a bare one), and it runs
+  after `addressees`. With `@cg` typed in full, an agent named `cg` and cg-merge-agent last messaged, the other order
+  would put cg-merge-agent under the cursor and `↵` would replace the typed `@cg` with it. The two now share one `toFront`; `TestAWordTypedInFullBeatsTheAgentLastMessaged`
   holds it.
 - **Memory.** `App.lastMessaged`, a session id: per window, in memory, never in a frame or a file, so a new window
   starts in the roster's order (a window orders the roster itself, so a fresh one is compared with another fresh one).
@@ -7214,6 +7214,52 @@ opened) and the one key that reopened a conversation no pane drew.
   *taken*), `TestTabStillCompletesAWordBeingTyped`, `TestShiftArrowsReachEveryColumnAtEveryWidth` (200 and 110
   columns), `TestAConversationThatLostItsPaneComesBackByTheFinderOrAClick` and the pty
   `TestTabStaysInItsPaneWhileShiftArrowsMove`.
+
+## 2026-12-13 — a room draft with nothing after its mention is not sent (the owner, via wake-orch)
+
+The owner's report: "If I do @session in the main room and hit Enter, I should not be able to send that message
+because it's blank. There's nothing in the message."
+
+- **Before (real binary, scripted agent).** `@maya` or `@maya ` (what `/new` drafts): `↵` cleared the draft, echoed
+  `@maya` into the room, and the daemon refused it as `@maya: nothing was written: encode user message: nothing to
+  send`; `@all`, a team and `@manager` the same, once per target. An outside session's name (`@"release notes"`,
+  `@wake-orch`) was **sent** to the manager as text. In open mention mode a bare `@maya` was **sent to every live
+  agent** (`openRoute` keeps the draft whole), refused by nobody.
+- **The rule.** `roomRoute.blank`, asked in `sendRoom` straight after `route`: with no image, a draft is blank when
+  nothing is left after its mention once core took it off (an agent, a team, `@all`, the manager by either name), or
+  when it is one lone `@token` no route took. It returns the App unchanged: the draft stays as typed, no frame, no
+  echo, no notice, `lastMessaged` untouched. `↵` and `⌃]` both (`sendNow` goes through `submit`). The completion
+  `↵` is earlier and unchanged (`@ma` to `@maya ` is a completion); the next `↵` on `@maya ` is held. `messaged` loses
+  its own blank check and its images argument, since a blank draft no longer reaches it.
+- **Open mode reads the direct reading** (`configureRoute().Text`), because its `r.Text` is the raw draft. For any
+  name that can arrive (letters, digits, `-`, `_`; `normalizeName`) the lone-token rule would catch it too, so a
+  mutation reading `r.Text` survives every App-level draft; `TestBlankReadsTheDirectReadingOfAnOpenRoute` pins it on
+  a constructed route, so the rule does not lean on how a name is spelled.
+- **A lone `@token` is a name by the menu's own rule** (the owner's pick, option B): `canBeginName` - a word, or a
+  closed `@"…"` quote, that does not start with `.` or `~` and holds no `/`. So `@wake-orch` (an outside session, which
+  the menu offers unquoted), `@dave` (parked), `@maay` (a typo) and a root-level `@README.md` are held, and a path
+  (`@src/main.go`, `@./x`, `@~/x`) still goes to the manager. **The cost:** a typo'd lone name does nothing, silently,
+  where it used to go to the manager as text; the draft stays and the target line still says where it would go.
+  Not taken: A (core-resolved and closed-quoted only: `@wake-orch` still sent) and C (only names in the machine's
+  `/list-agents` listing: an async answer decides whether a key sends).
+- **A held mention is silent where the room used to explain itself.** The guard comes before the no-targets
+  notices, so a bare `@all` with nobody live (was "nobody is listening"), a bare `@manager` with the manager parked
+  (was "the manager is parked …") and a lone typo with no manager (was the "address this with @name" sentence) say
+  nothing now, as the owner's rule says: no notice. With words the notices are unchanged.
+  `TestAHeldMentionRaisesNoNoticeWhereTheRoomWouldHaveRefusedIt` pins the order.
+- **Left sending, on purpose.** A lone `@` with a space (no token, so no name; a `@` ↵ alone is a completion), a
+  mention followed only by an invisible character pasted in (U+200B, U+2800: `TrimSpace` keeps them, as `submit`'s own
+  blank check always did), and a quoted name with a space and no closing quote yet (`@"release no`: its words).
+- **Not changed.** A conversation: `@name` alone there is text for that agent (sent, `agent heard: @omar`), and a
+  blank draft returns in `submit` before `sendDM`, so no conversation sends an empty line. The empty box's `↵` opens the
+  roster's cursored conversation (`keys.go`, keyed on an empty composer); a mention draft is not that and does nothing,
+  as the operator is mid-draft (the owner's ruling). `@who /cmd`, `@who !cmd` and a mention with an image send as before.
+- **Held by** `internal/ui/baremention_test.go` (18 drafts, direct and open, `↵` and `⌃]`: no frame, the draft kept,
+  no room line, no notice, the memory untouched; what still sends; an image; a conversation; the completing `↵`; the
+  predicate's table) and the pty `cmd/wake/barementionscreen_unix_test.go` (five drafts held, then a message behind
+  them that the daemon's refusal would have preceded; `↵` and `⌃]` on `/new`'s draft; open mode). Each was red with the
+  guard off, and six mutations (guard, images, direct reading, lone-token, path rule, whole-draft rule) each turn
+  a named test red.
 
 ## 2026-12-12 — a claude that is not signed in gets the room with a pinned warning (the owner, via wake-orch)
 

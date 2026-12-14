@@ -128,8 +128,8 @@ func TestAnAgentThatIsNotLiveLeavesTheOrderAlone(t *testing.T) {
 	}
 }
 
-// A name typed in full still goes first among the names, so ↵ on it sends it
-// rather than completing to a longer sibling that was messaged last.
+// A name typed in full still goes first among the names, so ↵ on it leaves it as
+// typed rather than completing to a longer sibling that was messaged last.
 func TestAWordTypedInFullBeatsTheAgentLastMessaged(t *testing.T) {
 	a := newRoomApp(t).withSize(200, 40).applyFrame(rpc.Frame{Kind: rpc.FrameStatusPush, Status: &rpc.Status{
 		Running: true,
@@ -144,7 +144,7 @@ func TestAWordTypedInFullBeatsTheAgentLastMessaged(t *testing.T) {
 		t.Fatalf("@cg typed in full offers %v, want @cg first", got)
 	}
 	if _, _, took := a.enterCompletes(); took {
-		t.Error("↵ on @cg typed in full completed to another name instead of sending it")
+		t.Error("↵ on @cg typed in full completed to another name instead of leaving it")
 	}
 }
 
