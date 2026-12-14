@@ -193,7 +193,7 @@ func (s *server) watchLimits() {
 	if path, err := core.ConfigFile(); err != nil {
 		logf("wake: a login elsewhere will not resume a limited agent: %v", err)
 	} else {
-		changes, stop = watchConfig(path)
+		changes, stop = WatchConfig(path, logf)
 	}
 	defer stop()
 	network, stopNetwork := watchNetwork()

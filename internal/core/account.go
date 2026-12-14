@@ -1,11 +1,15 @@
-// Who Claude is signed in as, how much of its session window it has used, and
-// when a usage limit says it resets - part of the airlock; see protocol.go.
+// Who Claude is signed in as, whether it is signed in at all, how much of its
+// session window it has used, and when a usage limit says it resets - part of the
+// airlock; see protocol.go.
 //
 // All are Claude Code's formats: the account is a key of its config file,
 // which every claude process rewrites, and the reset is the English of its
 // usage-limit message. The daemon uses them to resume agents a limit stopped
 // once a login elsewhere or the reset lifts it (owner's 2026-10-17 ruling). The
 // session window is a rate_limit_event's, drawn under the roster (2026-10-24).
+// Whether claude is signed in is `claude auth status --json`'s answer, which
+// the config file cannot give: an API key, a token and a cloud provider sign in
+// without an account in it (2026-12-12).
 
 package core
 
@@ -15,7 +19,9 @@ import (
 	"path/filepath"
 	"regexp"
 	"strconv"
+	"strings"
 	"time"
+	"unicode"
 )
 
 // Account is the signed-in account and organisation ids. A login to another
@@ -38,6 +44,61 @@ func DecodeAccount(raw []byte) (Account, bool) {
 		return Account{}, false
 	}
 	return Account{ID: c.OAuthAccount.AccountUUID, Org: c.OAuthAccount.OrganizationUUID}, true
+}
+
+// AuthStatus is what `claude auth status --json` says of the sign-in, and only
+// that: it also names the account's email and organisation, which this public
+// repository never decodes, so they cannot reach a screen. Method is a category
+// (claude.ai, api_key, third_party), not the account.
+type AuthStatus struct {
+	LoggedIn bool
+	Method   string
+}
+
+// wireAuthStatus is the two keys of that answer Wake reads. LoggedIn is a
+// pointer so an object that does not say is told from one that says false.
+type wireAuthStatus struct {
+	LoggedIn *bool  `json:"loggedIn"`
+	Method   string `json:"authMethod"`
+}
+
+// DecodeAuthStatus reads `claude auth status --json` as the bounded shell
+// returns it. False for anything that is not that answer - a command that
+// failed, a claude that said something else, an object with no loggedIn - so a
+// caller that acts on "signed out" never acts on a guess.
+//
+// It starts at the line that opens the object and decodes exactly one value, so a
+// CLI notice combined into the same stream does not defeat the parse - not even
+// one carrying a brace of its own, which a first-`{` to last-`}` slice would
+// swallow. claude pretty-prints the object across lines, so this is line-aware
+// rather than a per-line parse.
+func DecodeAuthStatus(out string) (AuthStatus, bool) {
+	start := jsonObjectStart(out)
+	if start < 0 {
+		return AuthStatus{}, false
+	}
+	var w wireAuthStatus
+	if err := json.NewDecoder(strings.NewReader(out[start:])).Decode(&w); err != nil || w.LoggedIn == nil {
+		return AuthStatus{}, false
+	}
+	// Contained after the decode: json turns a \uXXXX escape back into the
+	// control character the bounded shell had already removed from the raw bytes.
+	return AuthStatus{LoggedIn: *w.LoggedIn, Method: Contained(w.Method)}, true
+}
+
+// jsonObjectStart is the byte offset of the first line whose first non-blank
+// character opens a JSON object, or -1. A notice line before the object is
+// skipped whether or not it carries a brace, and the whitespace before the `{` is
+// left for the decoder to skip.
+func jsonObjectStart(out string) int {
+	off := 0
+	for _, line := range strings.SplitAfter(out, "\n") {
+		if strings.HasPrefix(strings.TrimLeftFunc(line, unicode.IsSpace), "{") {
+			return off
+		}
+		off += len(line)
+	}
+	return -1
 }
 
 // claudeConfigDirEnv moves Claude's config directory, file included.

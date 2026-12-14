@@ -334,6 +334,7 @@ type App struct {
 	beating bool // a heartbeat tick is already scheduled; see beat.go
 
 	notices noticeState // the notice row's linger and pins; see noticelinger.go
+	signIn  signInState // whether claude is signed in, as a pin; see signin.go
 
 	// ended records that the daemon has reported this client's own session
 	// gone. It is what stops its composer from accepting messages nothing will
@@ -514,7 +515,9 @@ func (a App) WithDialer(d Dialer) App { a.dial = d; return a }
 // The blink is scheduled here because Composer focuses itself in its
 // constructor and has no Init of its own to return the command from; without
 // this the cursor is drawn once and never moves again.
-func (a App) Init() tea.Cmd { return tea.Batch(textarea.Blink, a.listen(), a.transmitFriends()) }
+func (a App) Init() tea.Cmd {
+	return tea.Batch(textarea.Blink, a.listen(), a.transmitFriends(), a.checkSignIn())
+}
 
 // listen waits for the drain to have something and takes everything it has.
 //

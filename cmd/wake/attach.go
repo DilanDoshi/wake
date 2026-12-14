@@ -454,7 +454,7 @@ func converseModel(socket string, model ui.App, out io.Writer) error {
 		// nobody pressing keys, and the default reader is what it always was.
 		opts = append(opts, tea.WithInput(kill.Input()))
 	}
-	p := tea.NewProgram(ui.Margined{Model: model.WithOutput(term).WithHandOver(kill.handOverFunc()).WithFleetNamed(kill.fleetNamed).WithUpdateCheck(updateCheck()).WithFriends(friendsFor(termsetup.EnvMap(os.Environ())))}, opts...)
+	p := tea.NewProgram(ui.Margined{Model: model.WithOutput(term).WithHandOver(kill.handOverFunc()).WithFleetNamed(kill.fleetNamed).WithUpdateCheck(updateCheck()).WithSignInWatch(signInWatch()).WithFriends(friendsFor(termsetup.EnvMap(os.Environ())))}, opts...)
 	final, err := p.Run()
 	term.handBack()
 	// Cooked before the leaving line, or each of its newlines returns no carriage.

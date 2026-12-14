@@ -10,8 +10,16 @@ curl -fsSL https://raw.githubusercontent.com/DilanDoshi/wake/main/scripts/instal
 ```
 
 That installs the latest release for your machine to `~/.local/bin`, checked against the release's
-checksums, and offers to put that directory on your `PATH` if it is not there already. `wake
---version` says which build you have; [chapter 4](04-lifecycle.md#upgrading) covers upgrading.
+checksums, and offers to put that directory on your `PATH` if it is not there already. It tells you
+if `claude` is missing or not signed in. `wake --version` says which build you have;
+[chapter 4](04-lifecycle.md#upgrading) covers upgrading.
+
+**Signed in, by any means.** A Claude account (`claude auth login`), an API key, a token or a cloud
+provider all count; `claude auth status` says which one you have. If claude is not signed in, `wake`
+still opens the room, with `Claude Code is not signed in. Run claude auth login in a terminal, or
+/login` pinned on the notice row at the foot. It goes by itself once you are signed in (a login in
+another terminal, `/login` reporting you signed in, or any agent's turn going through), and a
+notice that appears meanwhile shows over it for its moment.
 
 ## Your first agent
 
@@ -54,7 +62,10 @@ come back tomorrow, run `wake --fleet <name>` — the work is done and waiting.
 
 **3. Every agent starts in `auto` permission mode.** It will act without asking for most things, and
 ask you when it genuinely needs a decision. `⇧⇥` cycles it — `default` → `acceptEdits` → `plan` →
-`auto` — for the agent the roster has selected.
+`auto` — for the agent the roster has selected. Auto mode is Claude Code's, and it is not offered on
+every account or model. Claude Code's own documentation says that where it is not, the session starts
+in `default` instead, in which case each tool use arrives as a question card you answer (its page on
+permission modes has the rules; Wake has not yet seen this happen on an account without auto mode).
 
 **4. A name is not an address.** Names are for you. Wake routes on session ids internally, and a
 name is released when its session ends and may be reissued to somebody else.

@@ -14,26 +14,27 @@ import (
 // closed in place, renamed over (how claude writes it), or created.
 const configEvents = unix.IN_CLOSE_WRITE | unix.IN_MOVED_TO | unix.IN_CREATE
 
-// watchConfig signals changes each time Claude's config file may have changed,
+// WatchConfig signals changes each time Claude's config file may have changed,
 // until stop, which returns once the watch has. A wait in inotify, never a poll:
 // the directory, filtered to the file's name, so a replacement is seen too. Nil
-// when the kernel refuses the watch.
-func watchConfig(path string) (<-chan struct{}, func()) {
+// when the kernel refuses the watch. It says what goes wrong through warn and
+// never the standard logger, and it must not be nil; see the darwin file.
+func WatchConfig(path string, warn func(format string, args ...any)) (<-chan struct{}, func()) {
 	fd, err := unix.InotifyInit1(unix.IN_CLOEXEC | unix.IN_NONBLOCK)
 	if err != nil {
-		logf("wake: no watch on %s: %v", path, err)
+		warn("wake: no watch on %s: %v", path, err)
 		return nil, func() {}
 	}
 	var wake [2]int
 	if err := unix.Pipe2(wake[:], unix.O_CLOEXEC|unix.O_NONBLOCK); err != nil {
 		_ = unix.Close(fd)
-		logf("wake: no watch on %s: %v", path, err)
+		warn("wake: no watch on %s: %v", path, err)
 		return nil, func() {}
 	}
-	w := &inotifyWatch{fd: fd, wake: wake, base: filepath.Base(path), changes: make(chan struct{}, 1), done: make(chan struct{})}
+	w := &inotifyWatch{fd: fd, wake: wake, base: filepath.Base(path), warn: warn, changes: make(chan struct{}, 1), done: make(chan struct{})}
 	if _, err := unix.InotifyAddWatch(fd, filepath.Dir(path), configEvents); err != nil {
 		w.close()
-		logf("wake: no watch on %s: %v", path, err)
+		warn("wake: no watch on %s: %v", path, err)
 		return nil, func() {}
 	}
 	go w.run()
@@ -44,6 +45,7 @@ type inotifyWatch struct {
 	fd      int
 	wake    [2]int
 	base    string
+	warn    func(format string, args ...any)
 	changes chan struct{}
 	done    chan struct{}
 }
@@ -54,7 +56,7 @@ func (w *inotifyWatch) run() {
 	for {
 		fds := []unix.PollFd{{Fd: int32(w.fd), Events: unix.POLLIN}, {Fd: int32(w.wake[0]), Events: unix.POLLIN}}
 		if _, err := unix.Poll(fds, -1); err != nil && !errors.Is(err, unix.EINTR) {
-			logf("wake: watch %s: %v", w.base, err)
+			w.warn("wake: watch %s: %v", w.base, err)
 			return
 		}
 		if fds[1].Revents != 0 {
@@ -65,7 +67,7 @@ func (w *inotifyWatch) run() {
 			continue // a spurious wake
 		}
 		if err != nil {
-			logf("wake: watch %s: %v", w.base, err)
+			w.warn("wake: watch %s: %v", w.base, err)
 			return
 		}
 		if namesFile(buf[:n], w.base) {
@@ -110,7 +112,7 @@ func trimNUL(b []byte) []byte {
 
 func (w *inotifyWatch) stop() {
 	if _, err := unix.Write(w.wake[1], []byte{0}); err != nil {
-		logf("wake: stop watching %s: %v", w.base, err)
+		w.warn("wake: stop watching %s: %v", w.base, err)
 	}
 	<-w.done
 	w.close()

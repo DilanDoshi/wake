@@ -204,6 +204,9 @@ func runFakeAgent() int {
 	if len(os.Args) > 1 && os.Args[1] == "mcp" {
 		return fakeClaudeMCP(os.Args[2:])
 	}
+	if len(os.Args) > 2 && os.Args[1] == "auth" && os.Args[2] == "status" {
+		return fakeClaudeAuth()
+	}
 	if slices.Contains(os.Args, "--bare") {
 		return fakeBareListing()
 	}
@@ -268,6 +271,8 @@ func runFakeAgent() int {
 		return fakeAgentCodeStream(sid, "    ")
 	case scriptSends:
 		return fakeAgentSends(sid)
+	case scriptSignedOut:
+		return fakeAgentSignedOut(sid)
 	}
 	return fakeAgentEcho(sid)
 }

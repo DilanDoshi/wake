@@ -7260,3 +7260,85 @@ because it's blank. There's nothing in the message."
   them that the daemon's refusal would have preceded; `↵` and `⌃]` on `/new`'s draft; open mode). Each was red with the
   guard off, and six mutations (guard, images, direct reading, lone-token, path rule, whole-draft rule) each turn
   a named test red.
+
+## 2026-12-12 — a claude that is not signed in gets the room with a pinned warning (the owner, via wake-orch)
+
+The ask: confirm Wake's setup covers everything a new user needs, and fix the gaps. A fresh-install walkthrough (the
+real `install.sh`, the real v0.1.19 release, a scratch HOME, a claude that was not signed in) found one real gap and
+ruled out two suspected ones.
+
+- **The gap.** Install said nothing about sign-in when claude was present, and the first `wake` opened a room that looked
+  healthy. The failure was named only after the first message (`! @manager-…: Not logged in · Please run /login — /reauth
+  to bring it back`), and `/reauth` is the wrong first step for somebody who never signed in.
+- **Ruled (the owner's pick): warn, do not refuse.** The room opens as ever. A pinned notice says `Claude Code is not
+  signed in. Run claude auth login in a terminal, or /login` (`signInPin`, 76 cells so it fits an 80-column window's 78
+  whole; a cut inside the command would read as a shorter command, and a test holds the fit). It sits under the timed
+  notices as the API-failure pin does, so the one-time terminal-setup notice still shows. It comes **before** an agent's
+  own failure pin: signed out is the cause every agent's "Not logged in" shares. Every verb that opens a room runs the
+  check (`App.Init`, one Cmd, off the draw goroutine), since a warning blocks nothing.
+- **The check is `claude auth status --json`, never the config file.** `account.go`'s `oauthAccount` is absent for an API
+  key, a token, a cloud provider or an `apiKeyHelper`, so reading it would warn people who are signed in. Probed on 2.1.340
+  in a scratch HOME with fake values: `loggedIn:true` for `ANTHROPIC_API_KEY`, `CLAUDE_CODE_OAUTH_TOKEN`,
+  `ANTHROPIC_AUTH_TOKEN`, Bedrock, Vertex, Foundry and an `apiKeyHelper`; `false` only with no credential (a base URL alone),
+  which is also when a real `-p` turn answers "Not logged in". 43-46 ms, no network, exit 1 when signed out.
+- **One runner.** The check is `/login`'s (`askAuthStatus`, the bounded shell), and the decode moved from `internal/ui` into
+  the airlock (`core.DecodeAuthStatus`, `account.go`; `loggedIn` and `authMethod` classified in `airlock_test.go`, the
+  count 265 → 267). It reads exactly what claude says: an object with **no `loggedIn` key is no answer**, not "signed
+  out" - the pty suite's fake agent printing stream-json would otherwise have pinned a warning in every room. Fail open:
+  claude not found, too old to know `auth`, a timeout or garbage pins nothing. Only a room given a watch (`cmd/wake`'s)
+  checks at all, as `WithUpdateCheck(nil)` never asks, so no unit test runs a real claude.
+- **The pin is lifted by proof, never a clock or a poll:** `/login` reporting signed in; any agent's turn the API accepted
+  (`apiAnswered`, the proof that clears a 401 pin - a usage limit is told only to a login the API knows, so it counts); or
+  Claude's config file changing to name an account, with claude then asked, since a stale account in the file is not
+  believed. The third reuses the daemon's own wait on that file (`daemon.WatchConfig`, exported; the usage-limit resume
+  still uses it) and holds it only while the pin stands (`awaitSignIn`: one goroutine, ended by the proof or by the
+  other proofs). A change that names no account costs a file read and no process. When it does name one, claude is asked
+  again only if the file's bytes differ from the last ask, so an event that changes nothing in it - an editor's
+  temporary file in `$HOME`, where the kqueue watch sits, since claude replaces the file by a rename - costs a read and no
+  process. `claude auth status` does not write the file (inode, mtime and content were unchanged over three runs, with an
+  account named and claude signed out), so the check cannot feed itself. The waiter also looks once when it has the watch,
+  since a login that landed between the startup check and the watch raises no event, and takes no watch at all if a proof
+  came first. `WatchConfig` takes a `warn` and never writes the standard logger, whose stderr is
+  the room's screen; the room passes none.
+- **`install.sh`** says `Claude Code is installed but not signed in. Run claude auth login before you run wake.` on claude's
+  own `"loggedIn": false` and on nothing else.
+- **Gap 2, auto mode: not a start bug, docs only.** Claude Code's permission-modes page: when auto "isn't available to the
+  session" (an account, a model, an org setting, a server-side switch) it "starts the session in Manual instead", and
+  Manual under Wake is a question card per tool use. The CLI accepted `--permission-mode auto` and `init` said `auto` in five
+  situations, an unsupported model among them, so `init` does not show the fallback and **Wake has not observed it** (it
+  needs an account without auto mode). The manual says what to expect; `deferred.md` carries the rest.
+- **Gap 3, cmux: not a bug.** cmux's docs and its own `cmux --help` say it reads `~/.config/ghostty/config`, and
+  `cmux reload-config` is the command `setup-terminal` already names. cmux's bundled Ghostty (1.3.2) validates the file the
+  verb wrote and lists the three binds from a scratch HOME. cmux's shortcut docs claim neither a bare Shift+Enter nor Cmd+Left/Right
+  (Simulator rotate only, when one is focused). Real cmux panes carry `CMUX_PANEL_ID`, `CMUX_SOCKET_PATH` and
+  `TERM_PROGRAM=ghostty`, so the detection holds. A keypress in the cmux window is `live-testing.md`'s.
+- **Not done:** `deferred.md`, 2026-12-12.
+- **Held by** `TestDecodeAuthStatusReadsOnlyWhatClaudeSays`, `TestASignedOutCheckPinsTheWarningAndNothingTimesIt`,
+  `TestAnyOtherAnswerPinsNothing`, `TestTheSignInPinComesBeforeAnAgentsAPIFailurePin`, `TestTheSignInPinFitsAnEightyColumnWindowWhole`,
+  `TestAProofOfSignInLiftsThePin`, `TestSomethingThatProvesNothingLeavesThePin`, `TestTheWatchLiftsThePinOnceTheConfigNamesAnAccountAndClaudeConfirmsIt`,
+  `TestAConfigNamingAnAccountThatClaudeCallsSignedOutIsAskedAboutOncePerContent`, `TestAWaiterLooksAtTheConfigOnceItHasTheWatch`,
+  `TestAWaiterThatWasEndedBeforeItRanTakesNoWatch`, `TestTheWatchsProofWakesSessionsParkedForADeadLogin`, `TestAnotherProofEndsTheWatchWithoutAChange`,
+  `TestInstallScriptGivesClaudeNoStdin`,
+  `TestARefusedConfigWatchSpeaksOnlyThroughItsWarn`, the installer's two tests and the pty `TestASignedOutClaudeGetsTheRoomWithTheWarningPinned`,
+  `TestASignedInClaudeGetsNoWarning` and `TestALoginElsewhereLiftsThePinWithoutATypedKey`. Each was red first. Mutated, run 2026-12-12:
+  a pin never shown, non-JSON read as signed out, a signed-in answer not lifting, the three proofs dropped one by one, the sign-in
+  pin losing to an agent's, a longer wording, a timer armed, a check run with no watch, `--json` dropped, the config read skipped,
+  claude not asked, the watch not stopped, the waiter ignoring its end, the decode's key check, containment and line rule, the watch
+  speaking through the standard logger, the room unwired, and the watch made inert (the last takes the pty test 20 s to fail). Three first
+  attempts were build failures or equivalent mutants and were redone; one guard that no frame can reach (a second signed-out check) was deleted
+  rather than tested.
+- **Reviewed** by a code review and an adversarial pass (both sonnet, read-only), run 2026-12-12 on the four commits. Fixed, each
+  red first: the watch's proof lifted the pin but woke no session parked for the dead login, though `/login`'s signed-in answer
+  does - it now records a login answer and wakes them (`TestTheWatchsProofWakesSessionsParkedForADeadLogin`); a signed-out
+  claude with an account named in the config was asked about on every event in the directory, so a file whose bytes have not
+  changed is asked about once; the waiter looks once when it has the watch and takes none when it was ended first; `install.sh`
+  gives claude no stdin, since under `curl | sh` that is the script's own pipe. Strengthened: the pty signed-in test waits for the
+  fake to have answered and uses the silent agent, because the echo agent's greeting is an accepted turn that lifts any pin at
+  once - the adversary's remark that the test could not fail was right, and mutating the signed-in case to pin showed it
+  surviving until the agent was changed; the lift test also asserts no notice row remains. Changed afterwards, on the owner's word via
+  wake-orch: while the pin stands, a failed turn's notice says only what failed and no longer ends "/reauth to bring it
+  back", since /reauth restarts a session onto a login and a user who never signed in has none; the pin names the right
+  step. The session is marked all the same, so /reauth works once there is a login, and with no pin the 401 notice is as it
+  was (`TestWhileTheSignInPinStandsAFailedTurnsNoticeDoesNotSendYouToReauth`, `TestWithNoSignInPinAFailedTurnsNoticeStillNamesReauth` and the pty
+  `TestTheFirstMessageSignedOutDoesNotSendYouToReauth`; mutated four ways: the tail kept, dropped everywhere, the mark lost, and the pin keeping another text than the notice).
+  Recorded in `deferred.md`: the check runs in the window's environment, not the daemon's.

@@ -2,6 +2,7 @@ package core
 
 import (
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 )
@@ -102,4 +103,52 @@ func mustZone(t *testing.T, name string) *time.Location {
 		t.Skipf("no zone %s: %v", name, err)
 	}
 	return loc
+}
+
+// `claude auth status --json` is read for one fact, whether claude can sign a
+// request, and for how: the method is a category, never the account. Output that
+// does not say so is no answer at all - above all a JSON object with no loggedIn
+// key, which a plain decode would read as signed out and pin a warning on a
+// machine nobody asked about.
+func TestDecodeAuthStatusReadsOnlyWhatClaudeSays(t *testing.T) {
+	pretty := "{\n  \"loggedIn\": true,\n  \"authMethod\": \"claude.ai\"\n}"
+	for _, tc := range []struct {
+		name string
+		out  string
+		want AuthStatus
+		ok   bool
+	}{
+		{"signed in", `{"loggedIn":true,"authMethod":"claude.ai","email":"x@example.com","orgId":"o1"}`, AuthStatus{LoggedIn: true, Method: "claude.ai"}, true},
+		{"signed out", `{"loggedIn":false,"authMethod":null}`, AuthStatus{}, true},
+		{"signed out by name", `{"loggedIn":false,"authMethod":"none"}`, AuthStatus{Method: "none"}, true},
+		{"an object that says nothing of it", `{"type":"system","subtype":"init"}`, AuthStatus{}, false},
+		{"an empty object", `{}`, AuthStatus{}, false},
+		{"a loggedIn that is not a bool", `{"loggedIn":"yes"}`, AuthStatus{}, false},
+		{"empty", "", AuthStatus{}, false},
+		{"command not found", "sh: claude: command not found", AuthStatus{}, false},
+		{"not json", "{oops not json}", AuthStatus{}, false},
+		{"pretty printed", pretty, AuthStatus{LoggedIn: true, Method: "claude.ai"}, true},
+		{"a notice with a brace before it", "warning: config {legacy} in use\n" + pretty, AuthStatus{LoggedIn: true, Method: "claude.ai"}, true},
+		{"a notice with a brace after it", pretty + "\nnotice: update {available} soon", AuthStatus{LoggedIn: true, Method: "claude.ai"}, true},
+		{"a notice either side", "warning {x}\n" + pretty + "\ndone {y}", AuthStatus{LoggedIn: true, Method: "claude.ai"}, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			got, ok := DecodeAuthStatus(tc.out)
+			if got != tc.want || ok != tc.ok {
+				t.Errorf("DecodeAuthStatus(%q) = %+v, %v; want %+v, %v", tc.out, got, ok, tc.want, tc.ok)
+			}
+		})
+	}
+}
+
+// json decodes \uXXXX back into the control character the bounded shell had
+// already removed, so a method that carries one is contained after the decode.
+func TestDecodeAuthStatusContainsTheMethod(t *testing.T) {
+	got, ok := DecodeAuthStatus(`{"loggedIn":true,"authMethod":"claude.ai\u001b[2J"}`)
+	if !ok {
+		t.Fatal("a signed-in status did not decode")
+	}
+	if got.Method != Contained(got.Method) || strings.ContainsRune(got.Method, 0x1b) {
+		t.Errorf("the method kept a control character: %q", got.Method)
+	}
 }

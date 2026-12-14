@@ -52,18 +52,22 @@ func (a App) login(arg string) (App, tea.Cmd) {
 
 // runAuthStatus runs the check off the draw goroutine, bounded like any bang.
 func runAuthStatus(id, dir string) tea.Cmd {
-	return func() tea.Msg {
-		return authResultMsg{ID: id, Text: bangRun(dir, authStatusCmd, bangTimeout, bangWaitDelay)}
-	}
+	return func() tea.Msg { return authResultMsg{ID: id, Text: askAuthStatus(dir)} }
+}
+
+// askAuthStatus is the question, for /login and for the room's own check of
+// whether anybody is signed in (signin.go): claude's answer as text.
+func askAuthStatus(dir string) string {
+	return bangRun(dir, authStatusCmd, bangTimeout, bangWaitDelay)
 }
 
 // authResult puts the panel into the conversation that asked: a window holds
 // the room and every open conversation, so a panel that landed in whichever was
 // on screen would answer under the wrong one.
 func (a App) authResult(m authResultMsg) App {
-	st, ok := parseAuthStatus(m.Text)
+	st, ok := core.DecodeAuthStatus(m.Text)
 	if ok && st.LoggedIn {
-		a = a.loginAnswered() // proof for the sessions parked on a dead login; apirecover.go
+		a = a.loginAnswered().signInProved() // proof for the sessions parked on a dead login (apirecover.go) and for the pin (signin.go)
 	}
 	if m.ID == "" {
 		return a.withRoom(a.room.Append(authEvent(m.ID, st, ok, a.room.blockWidth()), Agent{}))
@@ -78,7 +82,7 @@ func (a App) authResult(m authResultMsg) App {
 // authEvent is the panel as something a transcript can hold. Rendered at the
 // width it is added at and kept as text, the way a bang block is: it does not
 // re-wrap on a resize.
-func authEvent(id string, st authStatus, ok bool, width int) core.Event {
+func authEvent(id string, st core.AuthStatus, ok bool, width int) core.Event {
 	return core.Event{
 		Kind:      core.KindUserText,
 		SessionID: id,
