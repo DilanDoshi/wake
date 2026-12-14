@@ -5,6 +5,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/DilanDoshi/wake/internal/core"
 )
 
 const (
@@ -20,59 +22,11 @@ const (
 	loggedOutJSON = `{"loggedIn":false,"authMethod":null}`
 )
 
-func TestParseAuthStatusReadsSignedIn(t *testing.T) {
-	st, ok := parseAuthStatus(loggedInWithPII)
-	if !ok || !st.LoggedIn {
-		t.Fatalf("a signed-in status parsed loggedIn=%v ok=%v", st.LoggedIn, ok)
-	}
-	if st.Method != "claude.ai" {
-		t.Errorf("the auth method parsed as %q, want claude.ai", st.Method)
-	}
-}
-
-func TestParseAuthStatusReadsSignedOut(t *testing.T) {
-	st, ok := parseAuthStatus(loggedOutJSON)
-	if !ok {
-		t.Fatalf("a well-formed status did not parse")
-	}
-	if st.LoggedIn {
-		t.Errorf("loggedIn:false parsed as signed in")
-	}
-}
-
-func TestParseAuthStatusRejectsNonJSON(t *testing.T) {
-	for _, out := range []string{"", "claude: command not found", "   ", "not json at all", "{oops not json}"} {
-		if _, ok := parseAuthStatus(out); ok {
-			t.Errorf("%q parsed as a status, want the refusal the panel draws as \"could not read\"", out)
-		}
-	}
-}
-
-// A CLI notice combined into the same stream by the bounded shell must not
-// defeat the parse - even one carrying a brace of its own, which a first-`{`
-// to last-`}` slice would swallow. claude pretty-prints the object across lines,
-// so the parse starts at the line that opens it and reads exactly that one value.
-func TestParseAuthStatusSkipsSurroundingNotices(t *testing.T) {
-	pretty := "{\n  \"loggedIn\": true,\n  \"authMethod\": \"claude.ai\"\n}"
-	for name, out := range map[string]string{
-		"plain multiline":       pretty,
-		"leading brace notice":  "warning: config {legacy} in use\n" + pretty,
-		"trailing brace notice": pretty + "\nnotice: update {available} soon",
-		"both":                  "warning {x}\n" + pretty + "\ndone {y}",
-	} {
-		st, ok := parseAuthStatus(out)
-		if !ok || !st.LoggedIn || st.Method != "claude.ai" {
-			t.Errorf("%s: parsed ok=%v loggedIn=%v method=%q, want a signed-in claude.ai read",
-				name, ok, st.LoggedIn, st.Method)
-		}
-	}
-}
-
 // The signed-in panel says so and shows the auth method, and it shows none of
 // the account PII the same status carries, and it does not tell a signed-in user
 // to sign in.
 func TestTheSignedInPanelNeverShowsAccountPII(t *testing.T) {
-	st, ok := parseAuthStatus(loggedInWithPII)
+	st, ok := core.DecodeAuthStatus(loggedInWithPII)
 	panel := authPanel(st, ok, 120)
 	if !strings.Contains(panel, authSignedIn) {
 		t.Errorf("a signed-in panel does not say so:\n%s", panel)
@@ -88,7 +42,7 @@ func TestTheSignedInPanelNeverShowsAccountPII(t *testing.T) {
 }
 
 func TestASignedOutPanelSaysHowToSignIn(t *testing.T) {
-	st, ok := parseAuthStatus(loggedOutJSON)
+	st, ok := core.DecodeAuthStatus(loggedOutJSON)
 	panel := authPanel(st, ok, 120)
 	if !strings.Contains(panel, authSignedOut) {
 		t.Errorf("a signed-out panel does not say so:\n%s", panel)
@@ -99,7 +53,7 @@ func TestASignedOutPanelSaysHowToSignIn(t *testing.T) {
 }
 
 func TestAnUnreadablePanelSaysSoAndOffersTheCommand(t *testing.T) {
-	panel := authPanel(authStatus{}, false, 120)
+	panel := authPanel(core.AuthStatus{}, false, 120)
 	if !strings.Contains(panel, authUnreadable) {
 		t.Errorf("an unreadable status is not admitted:\n%s", panel)
 	}
@@ -114,14 +68,14 @@ func TestAnUnreadablePanelSaysSoAndOffersTheCommand(t *testing.T) {
 // login" read as "claude", a complete command and the wrong one.
 func TestANarrowPanelKeepsItsWholeCommand(t *testing.T) {
 	const width = 30 // narrower than either hint row
-	signedOut, ok := parseAuthStatus(loggedOutJSON)
+	signedOut, ok := core.DecodeAuthStatus(loggedOutJSON)
 	for _, c := range []struct {
-		st   authStatus
+		st   core.AuthStatus
 		ok   bool
 		hint string
 	}{
 		{signedOut, ok, authSignInHint},
-		{authStatus{}, false, authCheckHint},
+		{core.AuthStatus{}, false, authCheckHint},
 	} {
 		ev := authEvent("s1", c.st, c.ok, width)
 		want := c.hint + authLoginCmd
@@ -152,7 +106,7 @@ func TestAStatusCannotDriveTheTerminal(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(dir, "status.json"), []byte(hostile), 0o600); err != nil {
 		t.Fatalf("write fixture: %v", err)
 	}
-	st, ok := parseAuthStatus(bangRunWithin(t, bangTestLimit, dir, "cat status.json", bangTimeout, bangWaitDelay))
+	st, ok := core.DecodeAuthStatus(bangRunWithin(t, bangTestLimit, dir, "cat status.json", bangTimeout, bangWaitDelay))
 	if !ok || !strings.Contains(st.Method, "claude") {
 		t.Fatalf("the hostile status did not parse, so this asserted nothing: ok=%v method=%q", ok, st.Method)
 	}

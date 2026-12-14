@@ -13,31 +13,36 @@ import (
 // replaced or removed, after which the new file is opened and watched instead.
 const fileEvents = unix.NOTE_WRITE | unix.NOTE_EXTEND | unix.NOTE_ATTRIB | unix.NOTE_DELETE | unix.NOTE_RENAME
 
-// watchConfig signals changes each time Claude's config file may have changed,
+// WatchConfig signals changes each time Claude's config file may have changed,
 // until stop, which returns once the watch has. A wait in kqueue, never a poll:
 // the directory, whose entries change when claude replaces the file by a rename,
 // and the file, for a write in place. Nil when the kernel refuses the watch.
-func watchConfig(path string) (<-chan struct{}, func()) {
+//
+// It says what goes wrong through warn and never the standard logger: the
+// daemon passes its own, and the room - a terminal program, which holds the watch
+// while "not signed in" is pinned - passes one that says nothing, since stderr is
+// its screen. It must not be nil.
+func WatchConfig(path string, warn func(format string, args ...any)) (<-chan struct{}, func()) {
 	kq, err := unix.Kqueue()
 	if err != nil {
-		logf("wake: no watch on %s: %v", path, err)
+		warn("wake: no watch on %s: %v", path, err)
 		return nil, func() {}
 	}
 	dir, err := unix.Open(filepath.Dir(path), unix.O_EVTONLY|unix.O_CLOEXEC, 0)
 	if err != nil {
 		_ = unix.Close(kq)
-		logf("wake: no watch on %s: %v", path, err)
+		warn("wake: no watch on %s: %v", path, err)
 		return nil, func() {}
 	}
-	w := &kqueueWatch{kq: kq, dir: dir, file: -1, path: path, changes: make(chan struct{}, 1), done: make(chan struct{})}
+	w := &kqueueWatch{kq: kq, dir: dir, file: -1, path: path, warn: warn, changes: make(chan struct{}, 1), done: make(chan struct{})}
 	if err := w.register(dir, unix.EVFILT_VNODE, unix.NOTE_WRITE); err != nil {
 		w.close()
-		logf("wake: no watch on %s: %v", path, err)
+		warn("wake: no watch on %s: %v", path, err)
 		return nil, func() {}
 	}
 	if err := w.register(0, unix.EVFILT_USER, 0); err != nil {
 		w.close()
-		logf("wake: no watch on %s: %v", path, err)
+		warn("wake: no watch on %s: %v", path, err)
 		return nil, func() {}
 	}
 	w.watchFile()
@@ -48,6 +53,7 @@ func watchConfig(path string) (<-chan struct{}, func()) {
 type kqueueWatch struct {
 	kq, dir, file int
 	path          string
+	warn          func(format string, args ...any)
 	changes       chan struct{}
 	done          chan struct{}
 }
@@ -87,7 +93,7 @@ func (w *kqueueWatch) watchFile() {
 	}
 	w.file = fd
 	if err := w.register(fd, unix.EVFILT_VNODE, fileEvents); err != nil {
-		logf("wake: watch %s: %v", w.path, err)
+		w.warn("wake: watch %s: %v", w.path, err)
 	}
 }
 
@@ -100,7 +106,7 @@ func (w *kqueueWatch) run() {
 			continue
 		}
 		if err != nil {
-			logf("wake: watch %s: %v", w.path, err)
+			w.warn("wake: watch %s: %v", w.path, err)
 			return
 		}
 		for _, ev := range events[:n] {
@@ -120,7 +126,7 @@ func (w *kqueueWatch) run() {
 
 func (w *kqueueWatch) stop() {
 	if err := kqueueTrigger(w.kq); err != nil {
-		logf("wake: stop watching %s: %v", w.path, err)
+		w.warn("wake: stop watching %s: %v", w.path, err)
 	}
 	<-w.done
 	w.close()

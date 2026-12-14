@@ -6740,3 +6740,39 @@ A verb that opens the room reopens the fleet as `⌃Q` left it (`decisions.md`, 
   brings it back. A downgrade drops the marks (the book's `left` key is unknown to the older build and ignored).
 - **A daemon older than the verb** answers the `reopen` frame with `unknown frame kind` as a notice in the room, beside
   the stale-daemon line that names the cause (`cmd/wake/staledaemon.go`). Nothing filters it.
+
+## FROM `fix/new-user-setup-gaps`, 2026-12-12 — what the sign-in pin left out
+
+- **The auto-mode fallback is unobserved.** Claude Code's docs say a session that asks for `auto` where it is unavailable
+  starts in Manual, with no warning they name and no way to detect it; `init.permissionMode` says `auto` for an unsupported
+  model, a cloud provider and a fake key alike. So on such an account the status bar's `permissions: auto` may be wrong
+  until a mode receipt corrects it, and each tool use arrives as a question card. *Closes with:* a recording on an account
+  without auto mode (none was to hand), and then reading the fallback off whatever frame carries it.
+- **A pin is lifted by the watch only for a login that names an account in Claude's config file.** An API key, a token, an
+  `apiKeyHelper` or a provider switch set after the room opened lifts it by `/login` or an agent's turn, not by itself; the
+  watch does not exist off darwin and linux either (`configwatch_other.go`). *Closes with:* reading settings and the
+  environment, which a daemon cannot see change.
+- **Whether a claude process that started signed out takes a login written afterwards is unobserved** (it needs a real
+  login). If it does not, the first message after signing in fails "Not logged in" once more and the existing path (three
+  failures park it, `/login` wakes it) recovers it. `live-testing.md` asks a person to try it.
+- **The one-time terminal-setup notice is for Ghostty, Kitty and Alacritty only.** iTerm2, VS Code and WezTerm users have manual
+  steps behind `wake setup-terminal` but are never told the verb exists, and Terminal.app has nothing to configure.
+  *Closes with:* offering the verb where `Info.ManualSteps` is set.
+- **No minimum claude version is stated anywhere**, and Wake's argv is verified against 2.1.335 (2.1.340 answered every probe here).
+  A claude too old for a flag fails the spawn with its own stderr. *Closes with:* a floor found by running Wake's argv on older
+  versions, then named in the README and refused at the door.
+- **A key in cmux is unverified:** the docs never name Ghostty's `text:` action, so the Shift+Enter and Cmd+Left/Right binds
+  are held by the bundled Ghostty parsing and listing them, not by a keypress (`live-testing.md`).
+- **`install.sh` does not bound `claude auth status`.** A claude that hangs would hang the installer; claude answers in
+  about 45 ms, and the shell has no `timeout` it can rely on across macOS and Linux.
+- **The check runs in the window's environment and directory, not the daemon's.** Agents run in the environment of the
+  terminal that started the fleet; a second window opened from a terminal without `ANTHROPIC_API_KEY`, `CLAUDE_CONFIG_DIR`
+  or the cloud-provider variables gets `loggedIn:false` and pins the warning on a fleet that works, until an agent's turn goes
+  through (an API-key user has no account in the config file for the watch). *Closes with:* asking the daemon, which would
+  take a frame, or reading what the fleet's agents were started with.
+- **A same-account login may not lift the pin by the watch.** If claude skips a save that changes nothing, signing in again
+  as the account the config already names after the credentials went missing rewrites no byte of the file, and the watch
+  never fires; `/login` or an agent's turn lifts it. Unobserved (`live-testing.md` asks a person).
+- **The watch is let go when the waiter next looks.** A proof that comes while the waiter is inside `claude auth status`
+  releases the watch when that call returns, at most about 32 s. Quitting while the pin stands never stops it; the process
+  exits.

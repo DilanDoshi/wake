@@ -58,6 +58,11 @@ func (a App) apiErrored(sessionID string, ev core.Event) App {
 		return a.pinAPIError(sessionID, stuckPin{msg: msg, said: said, format: unreachableFormat})
 	case core.NoticeAPIError:
 		said := fmt.Sprintf(apiErrorFormat, who, msg, reauthVerb)
+		if a.signIn.out {
+			// /reauth restarts a session onto a login, and there is none yet: the
+			// pin (signin.go) names the way in, so the notice says only what failed.
+			said = fmt.Sprintf(turnFailedFormat, who, msg)
+		}
 		notice.Report("%s", said)
 		return a.markAuthFailed(sessionID).bumpAuthRetries(sessionID).pinAPIError(sessionID, stuckPin{msg: msg, said: said})
 	}
@@ -156,10 +161,14 @@ func (a App) reconciledPins() App {
 	return a
 }
 
-// pinnedNotice is the row under every timed notice: the first stuck session by
-// name, and a count of the rest. A session the fleet no longer holds, or one
-// that ended, has nothing to recover and pins nothing.
+// pinnedNotice is the row under every timed notice: a claude that is not signed
+// in (signin.go), the cause every agent's "Not logged in" shares, else the first
+// stuck session by name and a count of the rest. A session the fleet no longer
+// holds, or one that ended, has nothing to recover and pins nothing.
 func (a App) pinnedNotice() string {
+	if a.signIn.out {
+		return signInPin
+	}
 	var stuck []Agent
 	for id := range a.notices.stuck {
 		if agent, ok := a.fleet.Agent(id); ok && agent.State != rpc.StateEnded {

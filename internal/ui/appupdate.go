@@ -92,6 +92,12 @@ func (a App) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 	case authResultMsg:
 		return a.authResult(m).autoWakeRecovered()
+	case signInCheckedMsg:
+		return a.signInChecked(m)
+	case signInProvedMsg:
+		// Claude's own word that it is signed in, as /login's answer is: so the
+		// sessions parked for the dead login are owed their wake as well.
+		return a.loginAnswered().signInProved().autoWakeRecovered()
 
 	case mcpSignedInMsg:
 		return a.mcpSignedIn(m)
