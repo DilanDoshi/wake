@@ -167,7 +167,7 @@ func helpSurfaces() []helpSurface {
 func addressingRows() []helpRow {
 	at := agentPrefix
 	return []helpRow{
-		{lead: at + "name", text: "address one agent; the mention mode (⌃T) decides how far it reaches: " + mentionDirectMeans + ", or " + mentionOpenMeans},
+		{lead: at + "name", text: "address one agent; the mention mode (⌃T) decides how far it reaches: " + mentionDirectMeans + ", or " + mentionOpenMeans + "; with no words after it, ↵ keeps the draft and sends nothing"},
 		{lead: at + "team", text: "send to every live member of a team (" + teamVerb + " groups them)"},
 		{lead: at + core.BroadcastName, text: "send to every live agent; the target line says what that costs"},
 		{lead: at + core.ManagerName, text: "send to the manager, the session that can see and run the fleet"},
