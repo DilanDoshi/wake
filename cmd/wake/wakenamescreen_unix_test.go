@@ -110,7 +110,7 @@ func TestCtrlCCtrlCAfterAWakeNameNamesTheFleet(t *testing.T) {
 	}
 	s.await("⌃O, then `wake --fleet dev`")
 	s.send("\x03\x03")
-	s.await("`wake --fleet dev` reopens the room")
+	s.await("`wake --fleet dev` reopens main chat")
 }
 
 // renamedAtlas is a room on a fleet called atlas, under a scratch HOME, renamed

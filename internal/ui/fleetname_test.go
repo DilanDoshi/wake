@@ -103,7 +103,7 @@ func TestWayBackSaysTheFleetComesBackAsItWasLeft(t *testing.T) {
 			t.Errorf("on fleet %q a ⌃Q this build interrupted still says %q: a reopen picks them up itself", tc.fleet, got)
 		}
 		other := WayBack(tc.fleet, false)
-		for _, want := range []string{"`" + tc.command + "` reopens the room", "`/resume all`", "finished in time"} {
+		for _, want := range []string{"`" + tc.command + "` reopens main chat", "`/resume all`", "finished in time"} {
 			if !strings.Contains(other, want) {
 				t.Errorf("on fleet %q a ⌃Q another build's daemon took says %q, want it to contain %q", tc.fleet, other, want)
 			}
@@ -120,8 +120,8 @@ func TestCtrlQsNoticeNamesTheFleetItReopens(t *testing.T) {
 		reports []string
 		want    string
 	}{
-		{reports: []string{"atlas", "dev"}, want: "`wake --fleet dev` reopens the room"},
-		{reports: []string{""}, want: "`wake` reopens the room"},
+		{reports: []string{"atlas", "dev"}, want: "`wake --fleet dev` reopens main chat"},
+		{reports: []string{""}, want: "`wake` reopens main chat"},
 	} {
 		fresh(t)
 		conn, _ := pipeClient(t)

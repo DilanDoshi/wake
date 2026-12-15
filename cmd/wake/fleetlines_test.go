@@ -52,11 +52,11 @@ func fleetsHome(t *testing.T, from, to string) string {
 func TestCtrlQsLineNamesTheFleet(t *testing.T) {
 	for _, tc := range fleetLines {
 		confirmed := parkAllLine(2, tc.fleet, ui.QueueAtQuit{}, nil)
-		if want := "`" + tc.reopen + "` reopens the room"; !strings.Contains(confirmed, want) {
+		if want := "`" + tc.reopen + "` reopens main chat"; !strings.Contains(confirmed, want) {
 			t.Errorf("on fleet %q a confirmed ⌃Q printed %q, want %q", tc.fleet, confirmed, want)
 		}
 		failed := parkAllLine(2, tc.fleet, ui.QueueAtQuit{}, errTest)
-		for _, want := range []string{"`" + tc.status + "` says what is still running", "`" + tc.reopen + "` reopens the room"} {
+		for _, want := range []string{"`" + tc.status + "` says what is still running", "`" + tc.reopen + "` reopens main chat"} {
 			if !strings.Contains(failed, want) {
 				t.Errorf("on fleet %q an unconfirmed ⌃Q printed %q, want %q", tc.fleet, failed, want)
 			}
@@ -84,7 +84,7 @@ func TestTheDetachLineNamesTheWayBackToTheFleet(t *testing.T) {
 
 func TestTheEmergencyLineNamesTheFleet(t *testing.T) {
 	for _, tc := range fleetLines {
-		want := "`" + tc.reopen + "` reopens the room, `" + tc.status + "` says what is there"
+		want := "`" + tc.reopen + "` reopens main chat, `" + tc.status + "` says what is there"
 		if got := emergencyLine(tc.fleet); !strings.Contains(got, want) {
 			t.Errorf("on fleet %q ⌃C⌃C printed %q, want %q", tc.fleet, got, want)
 		}
@@ -99,7 +99,7 @@ func TestCtrlQsLineNamesTheFleetTheLastReportNamed(t *testing.T) {
 	seed := twoLiveAgents()
 	seed.Fleet = "dev"
 	got := leavingLine(ctrlQTwice(ui.NewRoomApp(nil, ui.Stream{}, &seed)), socket)
-	if !strings.Contains(got, "`wake --fleet dev` reopens the room") {
+	if !strings.Contains(got, "`wake --fleet dev` reopens main chat") {
 		t.Errorf("after ⌃Q on fleet dev, opened as atlas, `wake` printed %q", got)
 	}
 }
@@ -109,7 +109,7 @@ func TestCtrlQsLineNamesTheFleetTheLastReportNamed(t *testing.T) {
 func TestCtrlQsLineFallsBackToTheSocketsFleet(t *testing.T) {
 	socket := fleetsHome(t, "atlas", "dev")
 	got := leavingLine(ctrlQTwice(ui.NewRoomApp(nil, ui.Stream{}, statusOf(twoLiveAgents()))), socket)
-	if !strings.Contains(got, "`wake --fleet dev` reopens the room") {
+	if !strings.Contains(got, "`wake --fleet dev` reopens main chat") {
 		t.Errorf("after ⌃Q on a socket under atlas, renamed dev, `wake` printed %q", got)
 	}
 }
@@ -249,7 +249,7 @@ func TestTheManagerLineNamesTheFleet(t *testing.T) {
 	if err := startManager(d.socket, spawnOpts{}, &out); err != nil {
 		t.Fatalf("`wake manager` on fleet dev was refused: %v", err)
 	}
-	if !strings.Contains(out.String(), "`wake --fleet dev` opens the room") {
+	if !strings.Contains(out.String(), "`wake --fleet dev` opens main chat") {
 		t.Errorf("`wake manager` on fleet dev said %q", out.String())
 	}
 }

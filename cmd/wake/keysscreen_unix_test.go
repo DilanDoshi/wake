@@ -525,7 +525,7 @@ func TestManagerStopEndsTheManagerRatherThanParkingIt(t *testing.T) {
 	// not the one for a manager that is parked. Fleet.manager is what chooses
 	// between them, so this is what proves the session ended.
 	s.send("who is on this\r")
-	s.await("the room does not guess who you meant")
+	s.await("main chat does not guess who you meant")
 
 	// esc first, because a refused draft is **kept** - the text was typed and
 	// only lacks an addressee, so the room leaves it in the composer. Without

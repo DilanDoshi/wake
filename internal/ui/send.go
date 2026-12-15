@@ -53,7 +53,7 @@ const (
 	// package instead, built from managerVerb rather than spelled - so a
 	// sentence that outlived its command is a compile error rather than a check.
 	// It stays exported because the room is not the only thing that reads it.
-	NoAddressee = "address this with @name, or @all - the room does not guess who you meant. " + managerVerb + " starts the manager, and an unaddressed message then goes to it"
+	NoAddressee = "address this with @name, or @all - main chat does not guess who you meant. " + managerVerb + " starts the manager, and an unaddressed message then goes to it"
 
 	// managerParked is the same refusal when the manager exists and is parked.
 	//
@@ -74,7 +74,7 @@ const (
 	// anybody to a command that would be refused. `/resume manager` still works
 	// and is no longer advertised: it is the general verb, and this is the one
 	// word that is right in every state.
-	managerParked = "the manager is parked, so the room has no default addressee. " + managerVerb +
+	managerParked = "the manager is parked, so main chat has no default addressee. " + managerVerb +
 		" brings it back, or address this with @name or @all"
 
 	// noneListening is a broadcast with nobody live to receive it. A different

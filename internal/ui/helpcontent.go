@@ -128,7 +128,7 @@ func helpSurfaces() []helpSurface {
 		{"workflowKey", workflowsVerb + " agent, expanded", join(agentKeys(true))},
 		{"workflowKey", workflowsVerb + " save", saveDialogKeys},
 		{"workflowKey", workflowsVerb + " also", workflowAliasKeys},
-		{"resumePickerKey", resumeVerb + " in the room", ResumePicker{Multi: true}.keyHint()},
+		{"resumePickerKey", resumeVerb + " in main chat", ResumePicker{Multi: true}.keyHint()},
 		{"resumePickerKey", resumeVerb + " in a conversation", ResumePicker{}.keyHint()},
 		{"resumePickerKey", resumeVerb + " search", queryEditKeys},
 		{"resumePickerKey", resumeVerb + " also", helpParkKey},
@@ -174,9 +174,9 @@ func addressingRows() []helpRow {
 		{lead: at + mentionQuote + "session name" + mentionQuote, text: "relay to one of the machine's other Claude sessions, through the manager"},
 		{lead: at + "path", text: "a file in the agent's directory: a word that names no agent or team is a path, offered by the menu and passed to the agent as typed"},
 		{lead: at + subagentMention + "<type>", text: "ask the agent to use one of its subagent types; the menu lists them"},
-		{lead: at + "who <command>", text: "aim one command at one agent from the room, as " + at + "alex " + statusVerb + " does"},
-		{lead: bangPrefix + "cmd", text: "run a shell line where this conversation runs; the output is drawn and goes to its agent (a bare one in the room reaches nobody)"},
-		{lead: at + "who " + bangPrefix + "cmd", text: "in the room: run in that agent's directory and send the output to it; " + at + "team and " + at + core.BroadcastName + " are refused"},
+		{lead: at + "who <command>", text: "aim one command at one agent from main chat, as " + at + "alex " + statusVerb + " does"},
+		{lead: bangPrefix + "cmd", text: "run a shell line where this conversation runs; the output is drawn and goes to its agent (a bare one in main chat reaches nobody)"},
+		{lead: at + "who " + bangPrefix + "cmd", text: "in main chat: run in that agent's directory and send the output to it; " + at + "team and " + at + core.BroadcastName + " are refused"},
 	}
 }
 

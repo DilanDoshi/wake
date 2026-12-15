@@ -33,7 +33,7 @@ func TestTheRoomDropsItsOldestThousandAtThreeThousandMessages(t *testing.T) {
 	}
 
 	s.send(strings.Repeat("\x1b[5~", 600)) // ⇞ to the top: a press is under a page, and the room is some 6,000 rows
-	s.await("older room history reclaimed")
+	s.await("older chat history reclaimed")
 	if strings.Contains(s.text(), chatterText(1)) {
 		t.Errorf("the oldest message is still in the room after its chunk was dropped:\n%s", s.dump())
 	}

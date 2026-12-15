@@ -53,7 +53,7 @@ import (
 // It names the consequence rather than only the error, because the symptom an
 // operator meets is not "a write failed" - it is a room that refuses the first
 // thing they type into it with no manager to blame.
-const managerAskFailed = "wake could not ask for a manager, so the room has no default addressee: %v"
+const managerAskFailed = "wake could not ask for a manager, so main chat has no default addressee: %v"
 
 // ensureManager asks the daemon for a manager when the fleet is not running one.
 //

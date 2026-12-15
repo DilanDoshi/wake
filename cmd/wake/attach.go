@@ -536,7 +536,7 @@ func leavingLine(final tea.Model, socket string) string {
 func parkAllLine(n int, fleet string, q ui.QueueAtQuit, err error) string {
 	if err != nil {
 		return fmt.Sprintf("Could not confirm that ⌃Q parked the fleet (%s): %v. "+
-			"`%s` says what is still running; `%s` reopens the room.",
+			"`%s` says what is still running; `%s` reopens main chat.",
 			agents(n), err, rpc.FleetCommand(fleet, cmdStatus), rpc.FleetCommand(fleet)) +
 			queuedLines("Queued when ⌃Q was pressed:", q.Messages)
 	}

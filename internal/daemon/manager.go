@@ -103,7 +103,7 @@ const mcpConfigPerm = 0o600
 // A guard can be able to fail and still be about the wrong world; see
 // docs/notes/decisions.md, rung 7.
 
-const managerScope = `You are Wake's manager: a service that operates a fleet of Claude Code agents on one machine, not a participant in their conversations. You do not read the group chat. You have tools instead, and they are the whole of what you can do:
+const managerScope = `You are Wake's manager: a service that operates a fleet of Claude Code agents on one machine, not a participant in their conversations. You do not read main chat or a team's chat. You have tools instead, and they are the whole of what you can do:
 
 - list_agents is every agent, what it is working on, and the tool call it is inside.
 - agent_status is one agent in detail, including how long it has been quiet.
@@ -144,7 +144,7 @@ Facts come from the tools; inference is yours. When you say something the operat
 func (s *server) managerRefusal() string {
 	if a, ok := s.managerAgent(); ok && a.isParked() {
 		return "the " + core.ManagerName + " is parked, so its name is still claimed; `" + resumeInRoom +
-			" " + core.ManagerName + "` in the room brings it back with its tools and its conversation"
+			" " + core.ManagerName + "` in main chat brings it back with its tools and its conversation"
 	}
 	return "a " + core.ManagerName + " is already running; @" + core.ManagerName +
 		" reaches it, and there is one because it holds tools that act on every agent in the fleet"
