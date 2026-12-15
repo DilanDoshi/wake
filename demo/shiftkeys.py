@@ -15,7 +15,7 @@ reaches the terminal in pieces that end on a character (whole_pieces).
 VHS cannot send the mouse either. $WAKE_GESTURES names a JSON file (a bare name is one in
 $WAKE_GESTURES_DIR) that binds
 ctrl+<key> names to steps (click, press, move, release, glide, wheel_up,
-wheel_down, shift_click, wait), cells counted from 0 on the screen; each bound
+wheel_down, shift_click, ctrl_click, wait), cells counted from 0 on the screen; each bound
 key is written as the SGR mouse reports a terminal sends for it, with the pacing
 the steps ask for. demo/gestures/ holds one file per clip.
 """
@@ -44,9 +44,10 @@ KEYS = {
     b"\x14": b"\x1b[1;2C",
 }
 
-# SGR mouse buttons: bit 2 is shift, bit 5 motion with a button held, 64 the wheel.
+# SGR mouse buttons: bit 2 is shift, bit 4 ctrl, bit 5 motion with a button held, 64 the wheel.
 MOTION = 32
 SHIFT = 4
+CTRL = 16
 WHEEL_UP = 64
 WHEEL_DOWN = 65
 CLICK_HOLD = 0.06  # seconds a click's button stays down
@@ -166,6 +167,7 @@ STEPS: dict[str, Callable[[object], list[Event]]] = {
     "wheel_down": one_report(WHEEL_DOWN),
     "click": lambda at: click_events(0, at),
     "shift_click": lambda at: click_events(SHIFT, at),
+    "ctrl_click": lambda at: click_events(CTRL, at),
     "glide": glide_events,
 }
 

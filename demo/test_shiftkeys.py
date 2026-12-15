@@ -82,6 +82,17 @@ class Steps(unittest.TestCase):
             ],
         )
 
+    def test_a_ctrl_click_carries_ctrl_on_both_halves(self):
+        events = shiftkeys.expand([{"ctrl_click": [3, 4]}])
+        self.assertEqual(
+            [e[1] for e in events],
+            [
+                shiftkeys.sgr(shiftkeys.CTRL, 3, 4),
+                shiftkeys.sgr(shiftkeys.CTRL, 3, 4, release=True),
+            ],
+        )
+        self.assertEqual(shiftkeys.sgr(shiftkeys.CTRL, 0, 0), b"\x1b[<16;1;1M")
+
     def test_press_move_release_are_single_reports(self):
         events = shiftkeys.expand(
             [{"press": [1, 2]}, {"move": [3, 4]}, {"release": [5, 6]}]
