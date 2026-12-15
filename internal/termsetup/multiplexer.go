@@ -88,3 +88,12 @@ func MultiplexerWarning(m Multiplexer) string {
 		"still doesn't work after this, check " + name + "'s own passthrough of extended keys " +
 		"(tmux: `set -s extended-keys on` and a short `escape-time`)."
 }
+
+// MultiplexerClickNote is what the click check means inside a multiplexer: it
+// reads the mouse reports that reach Wake, so what it finds is the
+// multiplexer's doing as much as the terminal's.
+func MultiplexerClickNote(m Multiplexer) string {
+	name := m.String()
+	return "you're running inside " + name + ", so this reports what " + name +
+		" passes on to Wake, not what the terminal behind it sends."
+}

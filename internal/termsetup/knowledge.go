@@ -109,6 +109,14 @@ type Info struct {
 	// ConflictSteps are shown instead of writing when conflicts is non-nil
 	// and returns true. Empty whenever conflicts is nil.
 	ConflictSteps []string
+
+	// Clicks is what this terminal does with each physical click Wake reads
+	// (knowledge_clicks.go). Printed, never written: see Click.Steps.
+	Clicks map[ClickKind]Click
+
+	// clickAudit reads the config for a setting that refuses a click (clicks_audit.go).
+	// nil for a terminal with none.
+	clickAudit func(content []byte) []string
 }
 
 // ConfigPath is the file this Info's Apply/Undo reads and writes, or "" for
@@ -132,6 +140,8 @@ func ConfigHome(env map[string]string) string {
 
 var knownInfo = map[Emulator]Info{
 	Ghostty: {
+		Clicks:       ghosttyClicks,
+		clickAudit:   ghosttyClickWarnings,
 		AutoWritable: true,
 		configDir:    func(home string) string { return filepath.Join(home, "ghostty") },
 		configFile:   "config",
@@ -142,6 +152,7 @@ var knownInfo = map[Emulator]Info{
 			"before, reload it by hand or restart Ghostty.",
 	},
 	Kitty: {
+		Clicks:       kittyClicks,
 		AutoWritable: true,
 		configDir:    func(home string) string { return filepath.Join(home, "kitty") },
 		configFile:   "kitty.conf",
@@ -152,6 +163,7 @@ var knownInfo = map[Emulator]Info{
 			"`kill -SIGUSR1 $KITTY_PID`.",
 	},
 	Alacritty: {
+		Clicks:       alacrittyClicks,
 		AutoWritable: true,
 		configDir:    func(home string) string { return filepath.Join(home, "alacritty") },
 		configFile:   "alacritty.toml",
@@ -181,6 +193,7 @@ var knownInfo = map[Emulator]Info{
 		},
 	},
 	ITerm2: {
+		Clicks: iterm2Clicks,
 		ManualSteps: []string{
 			"iTerm2's keymap lives in a binary plist, so wake setup-terminal won't edit it for you:",
 			"1. Preferences (Cmd+,) -> Profiles -> your profile -> Keys -> Key Mappings.",
@@ -197,6 +210,7 @@ var knownInfo = map[Emulator]Info{
 		ReloadHint: "Applies as soon as you click OK.",
 	},
 	AppleTerminal: {
+		Clicks: appleTerminalClicks,
 		ManualSteps: []string{
 			"Terminal.app has no way to make a key combination send a custom byte sequence - its " +
 				"keyboard preferences remap menu shortcuts, not what gets sent to the shell. Ctrl+J " +
@@ -205,6 +219,7 @@ var knownInfo = map[Emulator]Info{
 		},
 	},
 	VSCode: {
+		Clicks: vscodeClicks,
 		ManualSteps: []string{
 			`VS Code's integrated terminal takes these in keybindings.json (Cmd/Ctrl+Shift+P -> ` +
 				`"Preferences: Open Keyboard Shortcuts (JSON)"). Add:`,
@@ -218,6 +233,7 @@ var knownInfo = map[Emulator]Info{
 		ReloadHint: "Applies as soon as you save keybindings.json.",
 	},
 	WezTerm: {
+		Clicks: weztermClicks,
 		ManualSteps: []string{
 			"WezTerm's config is Lua (~/.config/wezterm/wezterm.lua or ~/.wezterm.lua), so " +
 				"wake setup-terminal won't edit it for you - a bad append to a .lua file breaks every " +
@@ -230,6 +246,7 @@ var knownInfo = map[Emulator]Info{
 		ReloadHint: "WezTerm reloads wezterm.lua automatically.",
 	},
 	Unknown: {
+		Clicks: unknownClicks,
 		ManualSteps: []string{
 			"Wake didn't recognise this terminal. Ctrl+J already inserts a newline with nothing to " +
 				"configure. If your terminal can map a key to send raw bytes, map Shift+Enter to send " +

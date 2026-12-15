@@ -13,7 +13,7 @@ wake attach <who>       open a conversation with one already running, by name or
 wake fork <who> [name]  branch a conversation: a new agent with the same history so far
 wake import [<id>]      adopt a claude session this machine already has
 wake manager            start the manager from a shell (the room seats one by default)
-wake setup-terminal     configure your terminal: Shift+Enter → a newline, Cmd+←/→ → line start/end
+wake setup-terminal     configure your terminal: Shift+Enter → a newline, Cmd+←/→ → line start/end; which clicks reach Wake
 wake status             what is running, and each agent's teams (`--team <name>`: one team's members)
 wake stop               stop every session and the daemon, forget what was parked, and remove the fleet
 wake upgrade            install the newest release over this one
@@ -26,6 +26,15 @@ wake help               this list
 `wake --fleet <name>` reopens one you already have, and `wake fleets` lists them. A fleet you left with
 `⌃Q⌃Q` comes back as you left it (chapter 4); a new one spawns no agent: the room opens with the
 manager alone, and `/new` or `wake new` starts one.
+
+**`wake setup-terminal`** sets your terminal up for Wake and says what it could not. For Ghostty,
+Kitty and Alacritty it shows the key bindings it would add to the terminal's own config, asks, backs the
+file up and writes them (**`--undo`** removes exactly what it added); for iTerm2, VS Code, WezTerm and
+Terminal.app it prints the steps. It then lists which clicks your terminal gives Wake and, on a terminal,
+offers to check them. **`--check-clicks`** runs only that check: click, Shift-click, Ctrl-click and drag
+in a box, and it reports which arrived and what each is for. It writes nothing and touches no fleet, and
+`⌃C⌃C` leaves it. **`--yes`** skips the confirmation and the offer, so it is the unattended form;
+`--check-clicks` takes neither `--yes` nor `--undo`. See [the mouse](03-keyboard.md#the-mouse).
 
 **`<who>`** is a name or a session id, and a unique prefix of either works — `wake attach syd`, or
 the first few characters of the id `wake status` prints. If a prefix is ambiguous Wake lists the

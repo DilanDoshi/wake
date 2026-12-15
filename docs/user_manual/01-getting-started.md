@@ -21,6 +21,22 @@ still opens the room, with `Claude Code is not signed in. Run claude auth login 
 another terminal, `/login` reporting you signed in, or any agent's turn going through), and a
 notice that appears meanwhile shows over it for its moment.
 
+## Set up your terminal
+
+```sh
+wake setup-terminal
+```
+
+Once. It does two things. It makes **Shift+Enter** a newline and **Cmd+←/→** jump to the start and end
+of a line in the composer, which a terminal only does if it is told to send them: for Ghostty, Kitty
+and Alacritty it shows you the lines, asks, backs the config file up and writes them (`--undo` takes
+exactly those back), and for iTerm2, VS Code, WezTerm and Terminal.app it prints the steps. And it says
+which **clicks** your terminal gives Wake — a click, a drag, Shift-click, Ctrl-click — what each is for,
+and what to do for one it keeps for itself. At the end it offers to check them: you click, Shift-click,
+Ctrl-click and drag inside a box, and it reports which arrived. `wake setup-terminal --check-clicks`
+runs only that check and changes nothing. Wake mentions the verb once, the first time it opens on a
+machine; [chapter 3](03-keyboard.md#the-mouse) has every click and every terminal.
+
 ## Your first agent
 
 ```sh

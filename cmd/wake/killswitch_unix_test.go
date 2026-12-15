@@ -510,3 +510,54 @@ func TestTheInputStaysCancellable(t *testing.T) {
 		t.Fatal("Input is not a cancelreader.File; a quit could not interrupt Bubble Tea's read")
 	}
 }
+
+// The click check has no fleet, so its emergency exit must not name one: the
+// line it leaves is its own, and the terminal comes back exactly as Wake's does,
+// Shift behaviour included (the check asked for Shift-clicks too).
+func TestTheClickChecksEmergencyExitSaysNothingOfAFleetAndGivesTheShiftBack(t *testing.T) {
+	ptmx, tty, err := pty.Open()
+	if err != nil {
+		t.Fatalf("open a pty: %v", err)
+	}
+	t.Cleanup(func() { _ = ptmx.Close(); _ = tty.Close() })
+	cooked, err := term.GetState(tty.Fd())
+	if err != nil {
+		t.Fatalf("read the pty state: %v", err)
+	}
+	if _, err := term.MakeRaw(tty.Fd()); err != nil {
+		t.Fatalf("raw mode: %v", err)
+	}
+	// The sequences and the line are two writes: read until the line's own end.
+	seen := make(chan string, 1)
+	go func() {
+		var got strings.Builder
+		buf := make([]byte, 4096)
+		for !strings.HasSuffix(got.String(), "\r\n") {
+			n, err := ptmx.Read(buf)
+			got.Write(buf[:n])
+			if err != nil {
+				break
+			}
+		}
+		seen <- got.String()
+	}()
+
+	k := newKillSwitch(tty, tty, cooked, nil, nil)
+	k.farewell = clickCheckFarewell
+	k.restoreTerminal()
+
+	select {
+	case out := <-seen:
+		if !strings.Contains(out, clickCheckFarewell) {
+			t.Errorf("the farewell was not written: %q", out)
+		}
+		if strings.Contains(out, "fleet") || strings.Contains(out, "wake status") {
+			t.Errorf("the click check's exit names a fleet: %q", out)
+		}
+		if !strings.Contains(out, shiftEscapeOff) {
+			t.Errorf("the Shift behaviour was not given back: %q", out)
+		}
+	case <-time.After(testTimeout):
+		t.Fatal("the restore wrote nothing")
+	}
+}

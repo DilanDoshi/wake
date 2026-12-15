@@ -141,6 +141,43 @@ nothing. A word is any run of characters that are not spaces, so a path or an `@
 Your terminal's own selection is still there with a modifier held (often `⌥` or `⇧`), since Wake
 has mouse reporting on.
 
+### Clicks and your terminal
+
+Wake reads five kinds of click, and every one has a key that does the same, so a terminal that keeps
+a click for itself takes nothing from you:
+
+| Click | Does | Without it |
+|---|---|---|
+| click | Opens or focuses an agent or a pane, picks a channel from a team's header, opens a folded block | `⇧↑↓` to the row, then `↵` |
+| drag | Drags an agent or a team's header into the grid; drags across text to select and copy it | `⇧↑↓` to the row, then `⌃Y` (a new column) or `⌃B` (below) |
+| Shift-click | An agent's row opens below the focused pane; a team's header opens its chat in a new column | `⌃B` on a row, `⌃Y` on a header |
+| Ctrl-click | A team's header opens its chat in a new column; on an agent's row it is a plain click | `⌃Y` on the header |
+| double- and triple-click | Select a word, and a row — Wake counts them from plain clicks | your terminal's own selection |
+
+A terminal may keep a modified click for its own selection or its context menu, and Wake can only ask
+for it: it asks for Shift-clicks with xterm's `XTSHIFTESCAPE`, which Ghostty (and so cmux) honours and
+no other terminal here is known to. What each terminal does, from its own documentation and source, and the setting
+that changes it:
+
+| Terminal | click, drag | Shift-click | Ctrl-click |
+|---|---|---|---|
+| Ghostty, cmux | arrive | arrives (Wake asks; `mouse-shift-capture = never` refuses it) | arrives |
+| Terminal.app | click arrives; drag not tested | arrives (seen in a probe) | arrives (seen in a probe; it sends the press twice) |
+| iTerm2 | arrive, with "Report mouse clicks & drags" ticked in the profile | not confirmed | needs Preferences → Pointer → General → "^-Click reported to apps, does not open menu" |
+| Kitty | arrive | kept by Kitty; two optional `mouse_map` lines give it back, at the price of Shift-drag selection in every program that uses the mouse | arrives |
+| Alacritty | arrive | never arrives, and has no setting | arrives |
+| WezTerm | arrive | needs `config.bypass_mouse_reporting_modifiers = 'ALT'` in `wezterm.lua` | arrives |
+| VS Code | arrive | arrives on macOS, kept for selection on Windows and Linux | not confirmed |
+
+`wake setup-terminal` prints this for your terminal, with the exact steps; it writes none of the click
+settings itself. These are what the terminals' documentation and source say, and a terminal's own
+version can differ: `wake setup-terminal --check-clicks` is what proves it. It asks for a click, a
+Shift-click, a Ctrl-click and a drag in a box and names what arrived — a Shift-click that comes
+through as a plain one, a Ctrl-click that comes through as a right-click — then lists each click with
+what it is for, and the keys to use for any that did not arrive. `n` skips a click that sends nothing,
+`q` finishes, and `⌃C⌃C` leaves at once; it touches no fleet and writes no config. Inside tmux or
+screen it reports what they pass on, not what the terminal sends.
+
 ## Keys that are deliberately absent
 
 This project removes a shortcut rather than let it lie, so these are worth knowing:

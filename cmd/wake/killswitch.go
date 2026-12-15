@@ -157,6 +157,15 @@ func emergencyLine(fleet string) string {
 		rpc.FleetCommand(fleet), rpc.FleetCommand(fleet, cmdStatus))
 }
 
+// emergencyText is the line the emergency exit leaves: the program's own
+// farewell if it set one, else the fleet's.
+func (k *killSwitch) emergencyText() string {
+	if k.farewell != "" {
+		return k.farewell
+	}
+	return emergencyLine(k.fleetName())
+}
+
 // killTrigger is the decision, and it is a value so the one thing here that can
 // close somebody's window is testable without a terminal.
 type killTrigger struct {
@@ -219,6 +228,10 @@ type killSwitch struct {
 
 	// exit is the seam a test replaces. Nothing but a test assigns it.
 	exit func()
+
+	// farewell is the line the emergency exit leaves, for a program that has no
+	// fleet to name (the click check). Empty is the fleet's own line.
+	farewell string
 
 	once sync.Once
 
@@ -635,7 +648,7 @@ func (k *killSwitch) restoreTerminal() {
 		// then the shell's title and Shift behaviour, which converseModel's exit is
 		// not here to restore.
 		_, _ = io.WriteString(k.out, "\x1b[?1006l\x1b[?1002l\x1b[?1003l\x1b[?1004l\x1b[?2004l\x1b[?25h\x1b[?1049l"+ui.TitleStackPop+shiftEscapeOff)
-		_, _ = fmt.Fprintf(k.out, "%s\r\n", emergencyLine(k.fleetName()))
+		_, _ = fmt.Fprintf(k.out, "%s\r\n", k.emergencyText())
 	}()
 	select {
 	case <-written:

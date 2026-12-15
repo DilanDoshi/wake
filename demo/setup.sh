@@ -50,6 +50,12 @@ ln -sf "$here/agent/claude" "$work/bin/claude"
 # home directory — and the shorter name trips it on the `.claude` beneath.
 mkdir -p "$work/claudehome/.claude/projects/harbor"
 
+# Wake offers `wake setup-terminal` once on a machine that has not been told, in
+# every terminal; the scratch HOME is a new machine every setup, so mark it told
+# or the first take of each setup draws the notice.
+mkdir -p "$work/claudehome/.config/wake"
+: > "$work/claudehome/.config/wake/terminal-setup-prompted"
+
 # POSIX: zsh sources it in a tape, bash in record.sh. The terminal's variables go
 # (cmux's would draw the friend as a Kitty image VHS cannot show), and wake runs
 # under shiftkeys.py - whichever wake PATH names, so WF_BIN still wins.
