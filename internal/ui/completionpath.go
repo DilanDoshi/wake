@@ -126,7 +126,7 @@ func (a App) pathMenuFor(typed string) pathMenu {
 	}
 	dir, base := filepath.Split(typed)
 	p := pathMenu{want: filepath.Join(root, dir), typed: dir, base: base, root: root}
-	if a.focus != "" { // only a conversation searches; the room lists
+	if !a.inRoom() { // only a conversation searches; a group chat lists
 		p.query = searchQuery(typed)
 	}
 	return p

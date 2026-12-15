@@ -85,7 +85,7 @@ func (p RewindPicker) Open() bool { return p.Session != "" }
 // presses is seen: an agent that started a turn in between must fall back to
 // a genuine interrupt, not open a picker on stale idleness.
 func (a App) rewindArmable() bool {
-	if a.focus == "" || !a.composerEmpty() {
+	if a.inRoom() || !a.composerEmpty() {
 		return false
 	}
 	agent, ok := a.fleet.Agent(a.focus)

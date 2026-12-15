@@ -201,8 +201,8 @@ func (a App) pane(id string, width, height int) string {
 	if a.helpIn(id) {
 		return a.helpPane(width, height)
 	}
-	if id == "" {
-		return a.roomPane(width, height)
+	if a.isRoom(id) {
+		return a.roomPane(id, width, height)
 	}
 	return a.dmPane(id, width, height)
 }
@@ -259,16 +259,17 @@ func (a App) paneSize(id string) (width, height int, ok bool) {
 	return r.Cols[col], top, true
 }
 
-// roomFor is the room as roomPane draws it. The legend names the mode of
+// roomFor is a group chat as roomPane draws it. The legend names the mode of
 // whoever ⇧⇥ would act on, which the room cannot know - it has no agent of its
 // own - so it is set for the draw and not held, and cannot go stale against the
 // pick that decides it.
-func (a App) roomFor() Room {
+func (a App) roomFor(id string) Room {
+	room := a.roomAt(id)
 	// The working line's words move with the clock, so they are set for the draw;
 	// whether there is one is stored too (withRoomWorking), for the layout.
-	return a.room.WithComposer(a.room.Composer().
+	return room.WithComposer(room.Composer().
 		WithMode(a.hintMode()).
-		WithArms(a.armsFor(""))).WithWorking(a.working(), a.retrying).WithWriting(a.answerTitle(""))
+		WithArms(a.armsFor(id))).WithWorking(a.working(room), a.retrying).WithWriting(a.answerTitle(id))
 }
 
 // dmFor is one conversation as dmPane draws it: its agent's own facts, and a
@@ -392,15 +393,16 @@ func (a App) drawnIDs() []string {
 	return ids
 }
 
-func (a App) roomPane(width, height int) string {
+// roomPane draws a group chat: the room for "", or a team's chat.
+func (a App) roomPane(id string, width, height int) string {
 	// The selection is set for the draw and not held, the same way the mode is -
 	// App owns the one selection, and it changes what a row looks like rather
 	// than how many rows there are, so the pane's floor does not ask for it.
-	room := a.roomFor().WithSelection(a.selectionIn("")).WithComposerSelection(a.composerSelectionIn(""))
+	room := a.roomFor(id).WithSelection(a.selectionIn(id)).WithComposerSelection(a.composerSelectionIn(id))
 
 	// Handed over whole: the pane clips it, because only the pane knows what is
 	// left after the rest of its chrome. See Room.menuRows.
-	return room.WithMenu(a.menuBlock("", width, height)).View(width, height)
+	return room.WithMenu(a.menuBlock(id, width, height)).View(width, height)
 }
 
 // menuBlock is everything a pane pins between its transcript and its composer,
@@ -556,8 +558,8 @@ func (a App) dmPane(id string, width, height int) string {
 // through the same SetSize the draw would call, so the two cannot disagree.
 func (a App) transcriptRows(id string, width, height int) int {
 	menu := a.menuBlock(id, width, height)
-	if id == "" {
-		return a.roomFor().WithMenu(menu).SetSize(width, height).tr.height
+	if a.isRoom(id) {
+		return a.roomFor(id).WithMenu(menu).SetSize(width, height).tr.height
 	}
 	// WithCompacting is chrome dmPane adds and dmFor does not: a compacting DM
 	// draws its bar a row taller (hasBeat), so a measurement without it is a

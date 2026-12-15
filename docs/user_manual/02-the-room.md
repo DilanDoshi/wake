@@ -58,6 +58,28 @@ Inside a channel the room works as it always does. A lone `@name` narrows furthe
 goes to the manager. Conversations open as usual and the channel stays. A team that leaves the roster
 takes its channel with it, and the room goes back to everyone.
 
+### A team's own chat
+
+A channel filters the one room. A team can also have a **chat of its own**: a second group chat pane
+beside the room that shows that team and nothing else, whatever you pick in the sidebar. It holds the
+team's members' lines, the turns you sent them and the manager's seat, and its box is titled
+`group chat · backend`. It is a pane like any other, so it opens the ways an agent does, from the team's
+header in the sidebar: **drag the header** out onto the panes (let go on the lower half of a pane to open
+it below, anywhere else for a new column), **Shift-click** it (below the focused pane), or put the cursor
+on it with `⇧↑↓` and press `⌃Y` (a new column), `⌃B` (below) or `⌃D` (in the focused pane). Or type
+`/chat backend`, with the `@` or without it, which opens it in a new column. A plain click or `↵` on the
+header still picks the channel in the room. There is one chat per team: opening one that is open only
+focuses it. `⌃W` closes it, and the room stays. A chat is not kept when you leave (no pane is), so a
+window starts with the room alone.
+
+A line with no `@` typed in it goes to every running member of the team, once each, exactly as
+`@backend …` does in the room. `@kit …` goes to one agent and `@manager …` to the manager, and `/park @backend`,
+`@kit /status` and `!cmd` work as they do in the room. A lone `@name` narrows the chat to that thread
+(`group chat · backend › @kit`), `⌃A` widens it back to the team, and `/groupchat-filter` sets the default for
+every chat. When nobody on the team is running, a line without an `@` is refused (`no one on @backend is
+running · /resume backend wakes them`) and your draft is kept; the history stays. An agent you add with
+`/team` shows up in the chat at once, and one on several teams is in each team's chat.
+
 ### What you said from the room shows up in their conversation
 
 A message you route from the room lands in the room *and* in the conversation of everyone it
@@ -125,12 +147,12 @@ row is four columns narrower inside its box, so a long name is cut at the right 
 end drop sooner. **Click an agent's row** and it opens in a new column at the right end of the grid, next to
 the sidebar (in a window under 120 columns it takes the place of the pane on screen, as `⌃D` does); an agent
 already on screen is only focused, and a click on a team's header still picks that channel. **Drag a row out
-of the sidebar** to place it: the agent's name follows the pointer and the pane it will become is outlined.
+of the sidebar** to place it (a team's header drags out the same way, and opens that team's own chat, above): the agent's name follows the pointer and the pane it will become is outlined.
 Let go on the lower half of a pane and it opens below that pane (one split to a column, the room included);
 let go anywhere else and it opens in a new column. `esc`, any other key, a resize or letting go back on the
 sidebar cancels the drag, and `esc` is nothing else — it does not interrupt the agent in the pane with the
 keys. A **Shift-click** on a row opens it below the focused pane, as `⌃B` does, in a terminal that delivers
-one. A drag over a row's own name moves the agent instead of selecting its text; the headers and the blank
+one. A drag over a row's own name, or over a team's header, moves it instead of selecting its text; `all` and the blank
 sidebar cells still select.
 
 **Middle — the room**, and below it the composer, outlined in orange so you can find where you type.

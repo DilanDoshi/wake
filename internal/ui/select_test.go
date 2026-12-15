@@ -328,7 +328,7 @@ func TestADragOnAMenuPinnedOverTheComposerTakesNothing(t *testing.T) {
 	w, h := a.regions().Room(), a.paneHeight()
 	// Found on the pane as it is actually drawn, so the row this asserts about
 	// is not the arithmetic under test read back.
-	rows := strings.Split(a.roomPane(w, h), "\n")
+	rows := strings.Split(a.roomPane("", w, h), "\n")
 	first := slices.IndexFunc(rows, func(r string) bool {
 		return strings.Contains(ansi.Strip(r), "/resume")
 	})
@@ -415,12 +415,12 @@ func TestARoomPressAnchorsToTheRowUnderThePointerWhileAnAgentWorks(t *testing.T)
 	// An agent working is what makes the room draw a working line - the chrome the
 	// stored room is never sized for. Without it there is no mismatch to catch.
 	a = a.applyStatus(&rpc.Status{Sessions: []rpc.SessionStatus{{ID: "s1", Name: "alex", State: rpc.StateWorking}}})
-	if a.roomFor().WithWorking(a.fleet.OnRoster(), nil).beat == "" {
+	if a.roomFor("").WithWorking(a.fleet.OnRoster(), nil).beat == "" {
 		t.Fatal("the room draws no working line, so this proves nothing about the chrome it adds")
 	}
 
 	w, h := a.regions().Room(), a.paneHeight()
-	rows := strings.Split(a.roomPane(w, h), "\n")
+	rows := strings.Split(a.roomPane("", w, h), "\n")
 	tested := 0
 	for y, row := range rows {
 		if !strings.Contains(ansi.Strip(row), "roomrowmarker") {

@@ -79,7 +79,7 @@ func (a App) roomBang(r roomRoute, wire string) (tea.Model, tea.Cmd, bool) {
 	if _, gone := bangGone[a.bangState(to)]; !gone { // a parked one is not sent: no replies to place
 		a.noteOutside(to, r.Resolved)
 	}
-	return a, runBang("", to, a.room.channel, a.bangDir(to), cmdline, bangTimeout), true
+	return a, runBang("", to, a.roomAt(a.focus).channel, a.bangDir(to), cmdline, bangTimeout), true
 }
 
 // bangRoute is App.route's answer for `@name !cmd` where core resolved no live
@@ -156,7 +156,8 @@ func (a App) bangResult(m bangResultMsg) (App, tea.Cmd) {
 		if m.To != "" {
 			name = a.agentName(m.To)
 		}
-		a = a.withRoom(a.room.appendUser(bangLine(ev, name), m.To, m.Channel))
+		line := bangLine(ev, name)
+		a = a.eachRoom(func(r Room) Room { return r.appendUser(line, m.To, m.Channel) })
 	}
 	// The conversation it was typed in, or the one a room mention aimed at.
 	if dm, ok := a.dms[ev.SessionID]; ok && ev.SessionID != "" {

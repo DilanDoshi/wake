@@ -90,9 +90,12 @@ func interceptedBy(t *testing.T, file, method string) map[string]bool {
 			return true
 		}
 		sel, ok := call.Fun.(*ast.SelectorExpr)
+		if !ok { // a plain call such as teamChatID(id) has no receiver to read
+			return true
+		}
 		recv, isIdent := sel.X.(*ast.Ident)
 		arg, argIdent := call.Args[0].(*ast.Ident)
-		if ok && isIdent && argIdent && recv.Name == "a" && arg.Name == "m" && strings.HasSuffix(sel.Sel.Name, "Key") {
+		if isIdent && argIdent && recv.Name == "a" && arg.Name == "m" && strings.HasSuffix(sel.Sel.Name, "Key") {
 			out[sel.Sel.Name] = true
 		}
 		return true

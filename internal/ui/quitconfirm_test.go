@@ -492,7 +492,7 @@ func quitHosts(t *testing.T, n int) []quitHost {
 	room := backendRoom(t, extra...)
 	dm := pick(room, "s1").openDMWith("s1", "sydney").applyGeometry()
 	hosts := []quitHost{
-		{"the room", room, func(a App, w, h int) string { return a.roomPane(w, h) }},
+		{"the room", room, func(a App, w, h int) string { return a.roomPane("", w, h) }},
 		{"a conversation", dm, func(a App, w, h int) string { return a.dmPane("s1", w, h) }},
 	}
 	for i, host := range hosts {

@@ -295,8 +295,8 @@ func openQuote(draft string, q int) bool {
 func (a App) mentionMenu(draft, head, typed string) completion {
 	c := completion{pane: a.focus, draft: draft, head: head, paths: a.pathMenuFor(typed)}
 	switch {
-	case a.focus == "" && !a.behindAddressee(head, typed):
-		leading := a.room.Composer().WireText(head) == ""
+	case a.inRoom() && !a.behindAddressee(head, typed):
+		leading := a.composer().WireText(head) == ""
 		c.names, c.tags = a.addressees(typed, leading)
 		// Wake reads the leading mention (core.Resolve, exact, on the wire) and an
 		// @who command's target (on the raw draft, as the slash router splits it).
@@ -318,7 +318,7 @@ func (a App) mentionMenu(draft, head, typed string) completion {
 // leading one while a manager is live: ↵ passes a name the fleet does not hold
 // through to the manager, which relays it with SendMessage (owner, 2026-10-03).
 func (a App) relaysLeading(head, typed string) bool {
-	return a.room.Composer().WireText(head) == "" && canBeginName(typed) && a.service().ID != ""
+	return a.composer().WireText(head) == "" && canBeginName(typed) && a.service().ID != ""
 }
 
 // behindAddressee reports whether a room mention being typed follows a leading
@@ -326,7 +326,7 @@ func (a App) relaysLeading(head, typed string) bool {
 // to the fleet, and then the room keeps its own names: who's would be offered
 // for a draft every agent reads.
 func (a App) behindAddressee(head, typed string) bool {
-	c := a.room.Composer()
+	c := a.composer()
 	if c.WireText(head) == "" || !canBeginName(typed) { // nothing the router reads comes first
 		return false
 	}
@@ -423,7 +423,7 @@ func (a App) liveTeamOffers() map[string]bool {
 func (a App) teamArgMenu(draft, head, partial, who string, bridge, leave bool) completion {
 	switch {
 	case bridge:
-		if a.focus != "" || !a.liveAgentNamed(who) {
+		if !a.inRoom() || !a.liveAgentNamed(who) {
 			return completion{pane: a.focus}
 		}
 	case who != "":
@@ -431,7 +431,7 @@ func (a App) teamArgMenu(draft, head, partial, who string, bridge, leave bool) c
 			return completion{pane: a.focus}
 		}
 	default:
-		if a.focus == "" {
+		if a.inRoom() {
 			return completion{pane: a.focus}
 		}
 	}
@@ -541,7 +541,7 @@ func (a App) commandMenu(draft, head, word string) completion {
 // lone `@iris ` now takes commandMenu's own fast path (see mentionedAlone); this
 // still resolves iris for a command with prose before it and for the `@` paths half.
 func (a App) completionAgent() Agent {
-	if a.focus != "" {
+	if !a.inRoom() {
 		agent, _ := a.fleet.Agent(a.focus)
 		return agent
 	}
@@ -559,7 +559,7 @@ func (a App) completionAgent() Agent {
 // knob. Absent for a draft with no leading mention, which falls back to the
 // roster cursor.
 func (a App) addressedAgent() (Agent, bool) {
-	c := a.room.Composer()
+	c := a.composer()
 	r := a.route(c.WireText(c.Value()))
 	if !r.mentioned {
 		return Agent{}, false
@@ -579,7 +579,7 @@ func (a App) addressedAgent() (Agent, bool) {
 // the command, which is an ordinary message with a command-shaped word in it; and
 // when the mention names nobody live.
 func (a App) mentionedAlone(head string) (Agent, bool) {
-	if a.focus != "" || !strings.HasPrefix(head, agentPrefix) {
+	if !a.inRoom() || !strings.HasPrefix(head, agentPrefix) {
 		return Agent{}, false
 	}
 	i := strings.IndexAny(head, wordBreak)

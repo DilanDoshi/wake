@@ -23,10 +23,7 @@ func (moves roomLineMoves) translate(line int) (int, bool) {
 // history merge; positions deliberately do not.
 func (r Room) roomSpans(lines []roomLine) map[uint64]roomSpan {
 	spans := make(map[uint64]roomSpan, len(lines))
-	at := r.tr.lines.first()
-	if !r.reclaimed {
-		at += len(blockLines(roomBanner(r.blockWidth()), true))
-	}
+	at := r.tr.lines.first() + r.bannerRows()
 	for _, line := range lines {
 		if line.id != 0 && line.rows > 0 {
 			spans[line.id] = roomSpan{first: at, rows: line.rows}
@@ -51,9 +48,8 @@ func lineMovesBetween(old Room, oldSpans map[uint64]roomSpan, next Room, nextSpa
 	switch {
 	case old.reclaimed && next.reclaimed:
 		moves = append(moves, roomLineMove{from: old.tr.first(), to: next.tr.first(), rows: 1})
-	case !old.reclaimed && !next.reclaimed:
-		rows := min(len(blockLines(roomBanner(old.blockWidth()), true)), len(blockLines(roomBanner(next.blockWidth()), true)))
-		moves = append(moves, roomLineMove{from: old.tr.lines.first(), to: next.tr.lines.first(), rows: rows})
+	case old.showsBanner() && next.showsBanner():
+		moves = append(moves, roomLineMove{from: old.tr.lines.first(), to: next.tr.lines.first(), rows: min(old.bannerRows(), next.bannerRows())})
 	}
 	return moves
 }

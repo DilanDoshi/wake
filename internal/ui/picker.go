@@ -245,13 +245,13 @@ func (a App) confirmPicker() (App, tea.Cmd) {
 	// Echoed the way a typed message is. A level that changed with nothing in
 	// the transcript is a session whose configuration has no history, and both
 	// send paths already append their own text for exactly that reason.
-	if a.focus != "" {
+	if !a.inRoom() {
 		a = a.withDM(a.focus, a.dms[a.focus].Append(core.Event{Kind: core.KindUserText, SessionID: a.focus, Text: text}))
 	} else {
-		a = a.withRoom(a.room.Append(core.Event{Kind: core.KindUserText, Text: text}, Agent{}))
+		a = a.eachRoom(func(r Room) Room { return r.Append(core.Event{Kind: core.KindUserText, Text: text}, Agent{}) })
 	}
 	for _, id := range p.Targets {
-		a.fleet = a.fleet.sending(id, a.focus != "")
+		a.fleet = a.fleet.sending(id, !a.inRoom())
 	}
 	// One command writing N frames rather than N commands, which is
 	// /resume all's rule: bubbletea runs every tea.Cmd on its own goroutine and

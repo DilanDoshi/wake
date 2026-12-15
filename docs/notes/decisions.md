@@ -7215,6 +7215,56 @@ opened) and the one key that reopened a conversation no pane drew.
   columns), `TestAConversationThatLostItsPaneComesBackByTheFinderOrAClick` and the pty
   `TestTabStaysInItsPaneWhileShiftArrowsMove`.
 
+## 2026-12-13 — a team has a group chat of its own, a pane locked to it (the owner, via wake-orch)
+
+The owner asked for several group chats in one window: a **team chat**, a second group chat locked to one team, opened
+from the sidebar's team header. This reverses `deferred.md`'s 2026-08-27 ruling that a fleet has exactly one room; the
+room stays `Cols[0]` and cannot be closed, and a team chat is an ordinary closable pane (the grid's bounds - columns,
+each split once - are unchanged, so it is no tiling and no multiplexer).
+
+- **It is a `Room`, not a second implementation** (`Room.chat`, `teamchat.go`): the same channel predicate decides what
+  it draws (`roomchannel.go`: the members' threads and the manager's seat), a lone `@name` narrows it within the team,
+  `⌃A` widens back, `/groupchat-filter` is the window's default for every chat. Its title is `group chat · backend`
+  (`group chat · backend › @maya` narrowed) and it draws no logo banner (`Room.bannerRows`, one helper for six inline
+  counts). Its working line is the team's.
+- **The pane id is `team:<team>`**, held in `App.teamChats`; the grid, which is keyed on strings, needed no change.
+  `inRoom()` (focus is the room or a team chat) replaces the room-meaning `a.focus == ""` tests; `roomAt`/`withRoomAt`
+  are the one door to a room by pane id; `isRoom` is the same question for any id.
+- **Events fan out to every room** (`eachRoom`): each decides `admits`, so a line a chat hides is an append and no
+  render, and nothing is per frame. History needs no ask of its own: one reply folds into every room, and a chat opened
+  later is seeded from the room's store (a value copy of a persistent structure) and drawn once through its channel.
+  Membership follows each report (`rechanneledChats`); an agent on several teams is in each team's chat.
+- **A plain line goes to the whole team through the one router**: `teamDraft` puts `@team ` ahead of a line that is not a
+  mention, a command (`/`) or a bang (`!`), in `sendRoom` and in the target line alike (`retargeted`), so what the
+  composer promises is what is sent and `TestNothingRoutesARoomDraftExceptTheOneFunctionThatDoes` holds (`routeCallers`
+  names `retargeted` now that `retarget` loops over the rooms). Everything else is the room's, byte for byte.
+- **A chat is already its team, so naming it narrows nothing**: a plain line, an image alone or `@backend words` leaves
+  the chat showing the whole channel, the manager's seat included (`retargeted`); only a lone `@name` narrows. An empty
+  box reads `→ @backend · 2 turns`. A line typed in a chat is recorded in every other room with its `@team`, so the room
+  and ↑ say who it was for; a bare `!cmd` and `/login` are addressed to nobody there, as in the room
+  (`conversationID`), and `@who !cmd` and the outside-the-channel notice read the chat's channel, not the room's. `⌃D`
+  `⌃Y` `⌃B` on the `all` row open an agent as before (`pickedTeam`).
+- **A team nobody is running on is refused before the router** (`no one on @backend is running · /resume backend wakes
+  them`, a timed notice that keeps the draft; `@backend words` is refused the same way, `@backend /park` keeps its team
+  verb). `core.Resolve` sends `@backend …` to the manager as literal text when the team has no live member; the room does
+  that today and a team chat must not. The target line says so too.
+- **A leading `@word` that names nobody** (a file mention) goes where the room sends it, to the manager (parity; the
+  owner, via wake-orch).
+- **It opens the ways an agent does, from the header**: drag (`dragSource` takes a header; outline, tag and drop zones
+  are id-based and unchanged), Shift-click below the focused pane, `⌃Y` `⌃B` `⌃D` with the roster cursor on a header,
+  `/chat <team>` (with or without the `@`; its open is handed back through Update, since the command table is read
+  while the package initializes). A plain click or `↵` on a header still filters the room. One per team: opening an open
+  one focuses it. `all` is no team and no drag source.
+- **A header press now arms a drag, so a team's name cannot be copied by dragging or double-clicking it** - the trade
+  the agent rows made (2026-11-19); `all`, the `no team` box and blank cells still select.
+- **A chat leaves with its slot**: `⌃W`, or a pane opened in its slot (`droppedChats`), drops it - `⌃D`, `⌃X`, `↵` or
+  `/jump` on an agent, and a click in a one-column window, all put a conversation in the pane that has the keys - and with
+  it its draft, scroll and narrowing, which a displaced conversation keeps; reopening seeds a new one. Not restored on
+  reopen, as no pane is. No sidebar marker for a team whose chat is open, and it joins no ring
+  (`⇥` has none; `⇧←→` reach it at any width, `Grid.Toward` being grid-based).
+- **Held by** `teamchat_test.go`, `teamchatsend_test.go`, `teamchatview_test.go`, `teamchatopen_test.go`,
+  `teamchatmouse_test.go` and the pty `cmd/wake/teamchatscreen_unix_test.go`.
+
 ## 2026-12-13 — a room draft with nothing after its mention is not sent (the owner, via wake-orch)
 
 The owner's report: "If I do @session in the main room and hit Enter, I should not be able to send that message

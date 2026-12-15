@@ -38,8 +38,8 @@ func (r Room) menuRoom() int { return r.height - r.baseChrome() - minTranscriptH
 // menuRoom is what pane id can give its menu block at this size, asked of the
 // pane the way transcriptRows asks it for its transcript.
 func (a App) menuRoom(id string, width, height int) int {
-	if id == "" {
-		return a.roomFor().WithMenu(menuUp).SetSize(width, height).menuRoom()
+	if a.isRoom(id) {
+		return a.roomFor(id).WithMenu(menuUp).SetSize(width, height).menuRoom()
 	}
 	return a.dmFor(id).WithMenu(menuUp).WithCompacting(a.compactingSince(id)).SetSize(width, height).menuRoom()
 }

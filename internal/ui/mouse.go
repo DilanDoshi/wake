@@ -178,7 +178,7 @@ func (a App) press(x, y int) App {
 		// same reason the anchor is. See clickedTool.
 		refocused := a.focus != id
 		a = a.startSelection(id, at, top, height, x, y, r, refocused)
-		a.fleet = a.fleet.Focus(id)
+		a.fleet = a.fleet.Focus(fleetFocusOf(id))
 		a = a.refocus(id)
 	case RegionRoster:
 		a = a.pressRoster(x, y)
@@ -262,9 +262,8 @@ func (a App) scroll(lines, x, y int) App {
 
 // scrollPane moves one conversation's scrollback, the room's for "".
 func (a App) scrollPane(id string, lines int) App {
-	if id == "" {
-		a.room = a.room.ScrollUp(lines)
-		return a
+	if a.isRoom(id) {
+		return a.withRoomAt(id, a.roomAt(id).ScrollUp(lines))
 	}
 	return a.withDM(id, a.dms[id].ScrollUp(lines))
 }
@@ -279,8 +278,8 @@ func (a App) columnOf(id string) int {
 
 // transcriptIn is one conversation's scrollback, the room's for "".
 func (a App) transcriptIn(id string) transcript {
-	if id == "" {
-		return a.room.tr
+	if a.isRoom(id) {
+		return a.roomAt(id).tr
 	}
 	return a.dms[id].tr
 }
@@ -467,9 +466,9 @@ func (a App) clickedTool() App {
 	// The room folds responses rather than tool blocks, so its click resolves a
 	// line to a collapsed reply and toggles that one - the per-line half of the
 	// ask, where ⌃E is the expand-all half.
-	if a.sel.pane == "" {
-		if next, hit := a.room.toggleLine(a.sel.anchor.line); hit {
-			return a.withRoom(next)
+	if pane := a.sel.pane; a.isRoom(pane) {
+		if next, hit := a.roomAt(pane).toggleLine(a.sel.anchor.line); hit {
+			return a.withRoomIn(pane, next)
 		}
 		return a
 	}

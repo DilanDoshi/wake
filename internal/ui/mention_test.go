@@ -437,7 +437,7 @@ const (
 
 // routeCallers are the two questions that must be one question: where the
 // composer says ↵ will send, and where ↵ sends.
-var routeCallers = []string{"sendRoom", "retarget"}
+var routeCallers = []string{"sendRoom", "retargeted"}
 
 // Nothing resolves a room draft except the one function that does.
 //

@@ -59,7 +59,7 @@ func titleOf(view string) string {
 	return ""
 }
 
-func roomTitleOf(a App) string { return titleOf(a.roomFor().View(a.room.width, a.room.height)) }
+func roomTitleOf(a App) string { return titleOf(a.roomFor("").View(a.room.width, a.room.height)) }
 
 // everyKindOfLine is one room line of every kind a channel decides on, each with
 // its own words. mgr is the manager's id.
@@ -376,16 +376,16 @@ func TestTheWorkingLineIsTheChannels(t *testing.T) {
 	sessions := channelSessions()
 	sessions[2].State = rpc.StateWorking // delta, frontend
 	a = a.applyStatus(channelReport(sessions...))
-	if beat := a.roomFor().beat; !strings.Contains(beat, "delta") {
+	if beat := a.roomFor("").beat; !strings.Contains(beat, "delta") {
 		t.Fatalf("precondition: under all the working line is %q", beat)
 	}
 	a = a.selectChannel("backend")
-	if beat := a.roomFor().beat; beat != "" {
+	if beat := a.roomFor("").beat; beat != "" {
 		t.Errorf("backend's working line named an outsider: %q", beat)
 	}
 	sessions[1].State = rpc.StateWorking // thea, backend
 	a = a.applyStatus(channelReport(sessions...)).withDraft("@sydney ")
-	if beat := a.roomFor().beat; !strings.Contains(beat, "thea") || strings.Contains(beat, "more") {
+	if beat := a.roomFor("").beat; !strings.Contains(beat, "thea") || strings.Contains(beat, "more") {
 		t.Errorf("backend's working line under @sydney is %q, want thea's turn alone", beat)
 	}
 }

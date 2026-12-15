@@ -86,10 +86,10 @@ func (a App) dm() DM {
 
 // composer is the input box of the pane that has the focus.
 func (a App) composer() Composer {
-	if a.focus != "" {
-		return a.dm().Composer()
+	if a.inRoom() {
+		return a.roomAt(a.focus).Composer()
 	}
-	return a.room.Composer()
+	return a.dm().Composer()
 }
 
 // withComposer writes one back to the pane that has the focus.
@@ -98,12 +98,11 @@ func (a App) composer() Composer {
 // work - it is what makes the *rest* of a Composer, its target line, belong to
 // the pane it was computed for.
 func (a App) withComposer(c Composer) App {
-	if a.focus != "" {
-		a = a.draftSeen(a.focus, c)
-		return a.withDM(a.focus, a.dm().WithComposer(c))
+	if a.inRoom() {
+		return a.withRoomAt(a.focus, a.roomAt(a.focus).WithComposer(c))
 	}
-	a.room = a.room.WithComposer(c)
-	return a
+	a = a.draftSeen(a.focus, c)
+	return a.withDM(a.focus, a.dm().WithComposer(c))
 }
 
 // refocusBlink revives the focused composer's caret when the keys have just
@@ -127,9 +126,14 @@ func (a App) refocusBlink(before string) (App, tea.Cmd) {
 func (a App) composerEmpty() bool { return blank(a.composer().Value()) }
 
 // conversationID is which conversation the focused pane is, as a bang addresses
-// one: a session id for a DM, and "" for the room, which is addressed to nobody
-// in particular.
-func (a App) conversationID() string { return a.focus }
+// one: a session id for a DM, and "" for a group chat - the room or a team's -
+// which is addressed to nobody in particular.
+func (a App) conversationID() string {
+	if a.inRoom() {
+		return ""
+	}
+	return a.focus
+}
 
 // openDM opens a conversation with the agent the cursor is on.
 //
@@ -138,6 +142,9 @@ func (a App) conversationID() string { return a.focus }
 // looking at anyway, because Fleet.Agents ranks before it returns. A fleet with
 // nobody in it opens nothing and says so.
 func (a App) openDM() App {
+	if team, ok := a.pickedTeam(); ok {
+		return a.openDMWith(teamChatID(team), team)
+	}
 	agent, ok := a.dmTarget()
 	if !ok {
 		notice.Report("%s", a.unseenOr(noPaneAdvice))
@@ -149,6 +156,9 @@ func (a App) openDM() App {
 // openPicked is the shared half of ⌃Y and ⌃B: they differ only in where the
 // conversation lands, and they read the same cursor ⌃D does.
 func (a App) openPicked(open func(App, string, string) App) App {
+	if team, ok := a.pickedTeam(); ok {
+		return open(a, teamChatID(team), team)
+	}
 	agent, ok := a.dmTarget()
 	if !ok {
 		notice.Report("%s", a.unseenOr(noPaneAdvice))
@@ -323,6 +333,9 @@ func (a App) show(sessionID, name string, place func(Grid) Grid) App {
 	if sessionID == "" {
 		return a
 	}
+	if team, chat := teamChatTeam(sessionID); chat {
+		return a.showChat(team, place)
+	}
 	before, drawn := a.grid, a.drawnIDs()
 	if _, ok := a.dms[sessionID]; !ok {
 		// A conversation opening for the first time seeds itself from the room's
@@ -332,7 +345,8 @@ func (a App) show(sessionID, name string, place func(Grid) Grid) App {
 		a = a.withDM(sessionID, NewDM(sessionID, name).withRoomSeed(a.room.turnsFor(sessionID)))
 	}
 	a.grid = place(a.grid)
-	if displaced, ok := displacedBy(before, a.grid, sessionID); ok && slices.Contains(drawn, displaced) {
+	a = a.droppedChats()
+	if displaced, ok := displacedBy(before, a.grid, sessionID); ok && slices.Contains(drawn, displaced) && a.dms[displaced] != nil {
 		// The conversation that lost the slot is the one somebody is leaving,
 		// and where they got to in it is what they will want when they come
 		// back. Only a slot taken counts: a new column displaces nobody. One
@@ -404,6 +418,9 @@ func (a App) closeDM() App {
 		notice.Report("%s", roomNeverCloses)
 		return a
 	}
+	if _, chat := teamChatTeam(a.focus); chat {
+		return a.closeChat(a.focus)
+	}
 	return a.hideDM()
 }
 
@@ -422,7 +439,7 @@ func (a App) hideDM() App {
 	// drawn. Read before the close, because afterwards the column is gone.
 	next := a.grid.Neighbour(id)
 	a.grid = a.grid.Close(id)
-	a.fleet = a.fleet.Focus(next)
+	a.fleet = a.fleet.Focus(fleetFocusOf(next))
 	return a.withFocus(next).resizePanes().retarget()
 }
 
@@ -440,7 +457,7 @@ func (a App) movePane(d Direction) App {
 		notice.Report("%s", noPaneThatWay)
 		return a
 	}
-	a.fleet = a.fleet.Focus(next)
+	a.fleet = a.fleet.Focus(fleetFocusOf(next))
 	return a.refocus(next).retarget()
 }
 
@@ -519,6 +536,8 @@ func (a App) withFocus(f string) App {
 	if f == "" {
 		// A trim the room made while a conversation held the keys is owed now.
 		a.room = a.room.announceTrim()
+	} else if chat, ok := a.teamChats[f]; ok {
+		a = a.withChat(f, chat.announceTrim()) // and a team chat's, as it takes them
 	}
 	return a.composersFocused()
 }
@@ -571,6 +590,10 @@ func (a App) composersFocused() App {
 		if id == "" {
 			continue
 		}
+		if chat, ok := a.teamChats[id]; ok {
+			a = a.withChat(id, chat.WithComposer(chat.Composer().Focused(id == a.focus).WindowFocused(lit)))
+			continue
+		}
 		a = a.withDM(id, a.dms[id].WithComposer(a.dms[id].Composer().Focused(id == a.focus).WindowFocused(lit)))
 	}
 	return a
@@ -620,14 +643,13 @@ func (a App) toggleRoster() App {
 // scrollFocused moves the reader of the focused pane, forwards for a negative
 // count.
 func (a App) scrollFocused(lines int) App {
-	if a.focus != "" {
-		if next, moved := a.scrollPage(a.focus, lines); moved {
-			return next
-		}
-		return a.withDM(a.focus, a.dm().ScrollUp(lines))
+	if a.inRoom() {
+		return a.withRoomAt(a.focus, a.roomAt(a.focus).ScrollUp(lines))
 	}
-	a.room = a.room.ScrollUp(lines)
-	return a
+	if next, moved := a.scrollPage(a.focus, lines); moved {
+		return next
+	}
+	return a.withDM(a.focus, a.dm().ScrollUp(lines))
 }
 
 // endedAgent reports whether there is anything at the other end for this

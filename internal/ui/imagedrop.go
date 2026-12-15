@@ -228,8 +228,8 @@ func (a App) imageDropped(m imageDropMsg) (App, tea.Cmd) {
 // panes.go's composer(); this one exists because a drop is addressed to the
 // pane it landed in, which may no longer have the focus.
 func (a App) composerFor(conv string) (Composer, bool) {
-	if conv == "" {
-		return a.room.Composer(), true
+	if a.isRoom(conv) {
+		return a.roomAt(conv).Composer(), true
 	}
 	dm, ok := a.dms[conv]
 	if !ok {
@@ -241,9 +241,8 @@ func (a App) composerFor(conv string) (Composer, bool) {
 // withComposerFor writes a composer back to the pane it belongs to, addressed
 // by id rather than by focus. A pane closed in the meantime is left alone.
 func (a App) withComposerFor(conv string, c Composer) App {
-	if conv == "" {
-		a.room = a.room.WithComposer(c)
-		return a
+	if a.isRoom(conv) {
+		return a.withRoomAt(conv, a.roomAt(conv).WithComposer(c))
 	}
 	if _, ok := a.dms[conv]; !ok {
 		return a

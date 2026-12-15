@@ -5787,6 +5787,13 @@ a second room surface, which needs a §2c scope decision), then a plan.
 **Update 2026-10-17: the filtered-view reading is built** — a lone `@team` narrows the room to its members'
 thread (`decisions.md`, 2026-10-17). A second room surface is still unbuilt and still needs the §2c ruling.
 
+**Update 2026-12-13: ruled in, as the second reading, and built.** The owner asked for it (`decisions.md`,
+2026-12-13): a **team chat** is a pane in the grid locked to one team and opened from the sidebar's team header
+(`internal/ui/teamchat.go`). The room stays `Cols[0]` and uncloseable; a team chat is an ordinary closable pane, so the
+bounded grid (columns, each split once) is untouched. What it left out: a team chat is not restored when a fleet is
+reopened, like no pane (the panes entry below); there is no sidebar marker for a team whose chat is open; `/chat` has no
+argument completion; an agent's own conversation and a team's chat still cannot be one pane.
+
 ---
 
 ## 2026-09-04 — `/reauth` parks then `/resume`s in two steps; one-command park→wake is deferred
@@ -6697,6 +6704,7 @@ A verb that opens the room reopens the fleet as `⌃Q` left it (`decisions.md`, 
   The spec's §4 "Wake owns almost no state" says Wake stores "the roster, group membership, and layout": that line is
   the design this entry would build, not what is written today (nothing writes a layout), and it is why CLAUDE.md,
   the manual and the site no longer say Wake keeps one (v0.1.19; `decisions.md`, 2026-12-09). The spec line stays, the owner's.
+  A team's chat (`decisions.md`, 2026-12-13) is a pane and is not restored either.
 - **A reopen's `continue` has no expiry**, and nothing re-delivers a message `⌃Q` dropped (the `⌃Q` window printed its
   words). A fleet reopened a week later still tells each mid-turn agent to `continue`.
 - **`wake manager` does not reopen**: it opens no room. A parked manager is woken by the next verb that opens the room,

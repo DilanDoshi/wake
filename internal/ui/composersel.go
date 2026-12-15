@@ -67,8 +67,8 @@ func (a App) drawnBox(id string, width, top, height int) (c Composer, draftTop i
 // which is what says whether the composer fits inside its allocation.
 func (a App) drawnComposer(id string, width, height int) (c Composer, below, minH int) {
 	menu := a.menuBlock(id, width, height)
-	if id == "" {
-		room := a.roomFor().WithMenu(menu).laidOut(width, height)
+	if a.isRoom(id) {
+		room := a.roomFor(id).WithMenu(menu).laidOut(width, height)
 		// The room bar rides inside the composer as a draw-time overlay
 		// (Room.View's WithBar), so overhead() cannot see it - count its real rows
 		// here, the same barRows chromeHeight budgets, or a room addressing an

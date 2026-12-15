@@ -211,7 +211,9 @@ func (a App) putBack(id string, back []queuedMsg, draft *queuedMsg) App {
 	agent, _ := a.fleet.Agent(id)
 	for _, m := range back {
 		if m.fromRoom {
-			a = a.withRoom(a.room.Append(core.Event{Kind: core.KindSystem, SessionID: id, Notice: noticeTakenBack}, agent))
+			a = a.eachRoom(func(r Room) Room {
+				return r.Append(core.Event{Kind: core.KindSystem, SessionID: id, Notice: noticeTakenBack}, agent)
+			})
 		}
 	}
 	if draft != nil {
@@ -291,7 +293,7 @@ func (a App) sendNow() (tea.Model, tea.Cmd, bool) {
 		m, cmd := a.submit(true)
 		return m, cmd, true
 	}
-	if a.focus == "" {
+	if a.inRoom() {
 		return a, nil, true
 	}
 	next, frames, ok := a.startRecall(a.focus, recall{now: true})

@@ -193,7 +193,7 @@ func (a App) namedTarget(fields []string, usage string) (Agent, bool) {
 // conversationAgent is the agent this conversation is with, when the focused
 // pane is a conversation at all. parkedHere's shape, and its reason.
 func (a App) conversationAgent() (Agent, bool) {
-	if a.focus == "" {
+	if a.inRoom() {
 		return Agent{}, false
 	}
 	return a.fleet.Agent(a.focus)
@@ -302,7 +302,7 @@ func (a App) renamed(st *rpc.Status) App {
 // target, so claude and Wake rename the same agent, and renameMirrorFor honours
 // it the way `/color` and `/name` take a room mention.
 func (a App) renameMirror(text string) string {
-	if a.focus == "" {
+	if a.inRoom() {
 		return ""
 	}
 	if _, ok := a.fleet.Agent(a.focus); !ok {

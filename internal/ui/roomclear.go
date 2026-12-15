@@ -28,8 +28,11 @@ func (a App) clearRoom(arg string) (App, tea.Cmd) {
 		notice.Report("%s", roomClearUsage)
 		return a, nil
 	}
-	a = a.clearDraft().heldAsked()
-	a = a.withRoom(a.room.cleared(clock()))
+	a = a.clearDraft()
+	if a.focus == "" {
+		a = a.heldAsked() // the room's own ledger; a team chat clears only itself
+	}
+	a = a.withRoomIn(a.focus, a.roomAt(a.focus).cleared(clock()))
 	a.sel, a.selecting = selection{}, false
 	notice.Report("%s", roomCleared)
 	return a, nil

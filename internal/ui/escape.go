@@ -132,4 +132,4 @@ func (a App) escape(armed, collapsed bool) (tea.Model, tea.Cmd, bool) {
 // The room is excluded because its *first* ⎋ already clears - see interrupt -
 // so arming there would put a second meaning on a key that has nothing left to
 // take.
-func (a App) clearsOnEscape() bool { return a.focus != "" && !a.composerEmpty() }
+func (a App) clearsOnEscape() bool { return !a.inRoom() && !a.composerEmpty() }

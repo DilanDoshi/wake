@@ -59,6 +59,12 @@ func (r Room) rerenderOnFocusChange(prev roomFilter) Room {
 	if r.filter() == prev {
 		return r
 	}
+	return r.rederived()
+}
+
+// rederived draws every held line again through the room's filter and reads the
+// newest.
+func (r Room) rederived() Room {
 	lines := r.said.slice(r.said.first(), r.said.len())
 	blocks := renderRoom(r, lines)
 	first := r.said.first()
@@ -101,17 +107,16 @@ const (
 // else. It clears any room selection on the flip for rerenderOnFocusChange's
 // reason.
 func (a App) toggleRoomFilter() (tea.Model, tea.Cmd, bool) {
-	if a.focus != "" {
+	if !a.inRoom() {
 		notice.Report("%s", roomFilterDMOnly)
 		return a, nil, true
 	}
-	if a.room.focus == "" {
+	room := a.roomAt(a.focus)
+	if room.focus == "" {
 		notice.Report("%s", roomFilterNoTarget)
 		return a, nil, true
 	}
-	prev := a.room.filter()
-	a.room = a.room.ToggleNarrow()
-	return a.clearedSelOnFocusChange(prev), nil, true
+	return a.withRoomAt(a.focus, room.ToggleNarrow()).clearedSelIn(a.focus, room.filter()), nil, true
 }
 
 // groupchatFilter is /groupchat-filter on|off: the default a lone @name or
@@ -122,10 +127,10 @@ func (a App) groupchatFilter(arg string) (App, tea.Cmd) {
 	a = a.clearDraft()
 	switch arg {
 	case "on":
-		a.room = a.room.WithNarrowDefault(true)
+		a = a.eachRoomKept(func(r Room) Room { return r.WithNarrowDefault(true) })
 		notice.Report("%s", roomFilterOn)
 	case "off":
-		a.room = a.room.WithNarrowDefault(false)
+		a = a.eachRoomKept(func(r Room) Room { return r.WithNarrowDefault(false) })
 		notice.Report("%s", roomFilterOff)
 	case "":
 		if a.room.narrowDefault {
