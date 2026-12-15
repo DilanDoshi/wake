@@ -4,6 +4,8 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/DilanDoshi/wake/internal/core"
 )
 
 // A team tag is an operator's own grouping of the fleet, and NormalizeTeam is
@@ -143,5 +145,17 @@ func TestTeamsJoinAndSplitRoundTrip(t *testing.T) {
 	}
 	if got := SplitTeams(""); len(got) != 0 {
 		t.Errorf("SplitTeams(\"\") = %v, want nothing", got)
+	}
+}
+
+// "none" is one word with two jobs: it clears an agent's teams (here) and addresses
+// the agents with no team (core.NoTeamName). rpc cannot import core outside a test, so
+// the two spellings are held equal here, and a team can never take the word.
+func TestTheWordThatClearsTeamsIsTheOneThatAddressesNoTeam(t *testing.T) {
+	if TeamNone != core.NoTeamName {
+		t.Errorf("rpc.TeamNone = %q, core.NoTeamName = %q: one word, two spellings", TeamNone, core.NoTeamName)
+	}
+	if got, err := NormalizeTeam(core.NoTeamName); err != nil || got != "" {
+		t.Errorf("NormalizeTeam(%q) = %q, %v, want it cleared: the word may never be a team", core.NoTeamName, got, err)
 	}
 }
