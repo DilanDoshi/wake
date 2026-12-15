@@ -6,6 +6,7 @@ package ui
 // manager's seat.
 
 import (
+	"fmt"
 	"slices"
 	"strings"
 	"testing"
@@ -262,5 +263,38 @@ func TestARoomOnTheNoTeamChannelReturnsToAllWhenTheBoxEmpties(t *testing.T) {
 	}
 	if n, ok := notice.Latest(); !ok || !strings.Contains(n.Text, "no team has no one on the roster now") {
 		t.Errorf("notice %q, want channelGone naming the label", n.Text)
+	}
+}
+
+// The key names the manager once: it stands in the box and also has the seat every channel gives it.
+func TestTheNoTeamKeyNamesTheManagerOnce(t *testing.T) {
+	ids := slices.Collect(splitIDs(noTeamRoom(t).fleet.channelKey(core.NoTeamName)))
+	slices.Sort(ids)
+	if want := []string{"s4", "s5", "s6", "s7"}; !slices.Equal(ids, want) {
+		t.Errorf("the no team key is %v, want iris, kit, juno and the manager once each: %v", ids, want)
+	}
+}
+
+func TestADraggedNoTeamHeaderIsATagNamedForTheBoxAtThePointer(t *testing.T) {
+	a := pullHeader(t, noTeamRoom(t), core.NoTeamName, 60, 12)
+	row := []rune(strings.Split(stripANSI(a.View()), "\n")[12])
+	if got := string(row[61:70]); got != " no team " { // one cell right of the pointer at x=60
+		t.Errorf("the tag at the pointer is %q, want the box's label: %q", got, string(row))
+	}
+}
+
+func TestAPaneViewInTheNoTeamChatIsTitledForTheChat(t *testing.T) {
+	got := stripANSI(noTeamChat(t).viewTitle(teamChatID(core.NoTeamName), " · wake-help", 80))
+	if !strings.Contains(got, "group chat · no team") {
+		t.Errorf("the view's title is %q, want the chat's by its label", got)
+	}
+}
+
+func TestALineAimedOutsideTheNoTeamChannelSaysSoByItsLabel(t *testing.T) {
+	a, _ := click(noTeamRoom(t), sidebarX(noTeamRoom(t)), rowOfHeader(t, noTeamRoom(t), core.NoTeamName))
+	typeAndSubmit(a, "@sydney status?")
+	want := fmt.Sprintf(outsideChannel, agentPrefix+"sydney", unteamedLabel)
+	if n := notice.Count(want); n != 1 {
+		t.Errorf("notice %q was said %d times, want once", want, n)
 	}
 }
