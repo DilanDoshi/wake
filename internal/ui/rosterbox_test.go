@@ -393,7 +393,7 @@ func rowStyle(line string) string {
 // A team tag that reached the header despite the daemon's fence must not make the
 // top edge more than one row, or rowsForRow's count and every click below it shift.
 func TestTheTopEdgeOfABoxIsAlwaysOneRow(t *testing.T) {
-	if got := (Roster{}).headerLine("back\nend\rmore", 40); strings.ContainsAny(got, "\n\r") {
+	if got := (Roster{}).headerLine("back", "back\nend\rmore", 40); strings.ContainsAny(got, "\n\r") {
 		t.Errorf("the top edge kept a line break: %q", got)
 	}
 }

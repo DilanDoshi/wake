@@ -71,7 +71,7 @@ func (a App) dragSource(y int) (agentDrag, bool) {
 		if spot.header == core.BroadcastName {
 			return agentDrag{}, false
 		}
-		return agentDrag{id: teamChatID(spot.header), name: spot.header}, true
+		return agentDrag{id: teamChatID(spot.header), name: channelLabel(spot.header)}, true
 	case spot.dispatch != "" || spot.agent.ID == "":
 		return agentDrag{}, false
 	}

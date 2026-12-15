@@ -82,7 +82,7 @@ func (v WorkflowView) runKeyLine(run workflowRunView) string {
 func (a App) viewTitle(session, suffix string, width int) string {
 	title, style := roomTitle, AccentStyle
 	if team, chat := teamChatTeam(session); chat {
-		title += chatTitleSep + team // a team's chat is the group chat, locked to one team
+		title += chatTitleSep + channelLabel(team) // a team's chat is the group chat, locked to one team
 	} else if session != "" {
 		ag, _ := a.fleet.Agent(session)
 		title, style = agentPrefix+a.agentName(session), speakerStyle(ag)

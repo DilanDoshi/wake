@@ -20,7 +20,8 @@ package ui
 // also blanks a top-block agent's team, so a header goes before an agent whose
 // team differs from the one above it and never inside the header-less top block.
 // The agents with no team are a box too, headed unteamedLabel (the owner's
-// 2026-11-25 pick), a header that picks nothing: it is no channel.
+// 2026-11-25 pick); its channel is the reserved team `none` (core.NoTeamName), picked,
+// walked to and opened as a chat as a team's is.
 //
 // **`all` is the first item and scrolls like any other** (owner's 2026-11-25 ruling:
 // it was pinned over the list before). It belongs to no agent, so it is the one item
@@ -69,8 +70,17 @@ type rosterItem struct {
 
 func (item rosterItem) hasHeader() bool { return item.header != "" }
 
-// teamHeader is whether the header is a team's, a channel; unteamedLabel's is not.
-func (item rosterItem) teamHeader() bool { return item.hasHeader() && item.agent.Box() != "" }
+// channel is the channel a header names: a team's name, or core.NoTeamName for the
+// box of the agents with no team, whose drawn header is the label unteamedLabel.
+func (item rosterItem) channel() string {
+	switch {
+	case !item.hasHeader():
+		return ""
+	case item.agent.Box() == "":
+		return core.NoTeamName
+	}
+	return item.header
+}
 
 // lead is the rows an item draws above its agent's own: the gap, then the header.
 // They belong to no agent: a click on the header picks its channel, and one on
@@ -139,11 +149,11 @@ func (r Roster) rowLines(item rosterItem, subs subsOf, width int) []string {
 		lines = append(lines, "")
 	}
 	if item.hasHeader() {
-		lines = append(lines, r.headerLine(item.header, width))
+		lines = append(lines, r.headerLine(item.channel(), item.header, width))
 	}
-	channel := item.agent.Box() // the box the agent stands in, and its state: a team's, or the unteamed box's, never lit
+	channel := item.agent.Box() // the box the agent stands in, and its state
 	if channel == "" {
-		channel = unteamedLabel
+		channel = core.NoTeamName
 	}
 	rule, _ := r.channelStyles(channel)
 	left, right := rule.Render(boxBorder.Left+" "), rule.Render(" "+boxBorder.Right)
@@ -171,8 +181,7 @@ func boxFit(line string, width int) string {
 }
 
 // channelStops is the sidebar's walk: walkable with the channel headers it draws,
-// all first and each team's header before its first member. The no-team header is no
-// channel, so it is no stop.
+// all first and each box's header, the no-team box's included, before its first member.
 func channelStops(agents []Agent, subs subsOf) []Roster {
 	var out []Roster
 	for _, item := range sectionRows(agents) {
@@ -180,8 +189,8 @@ func channelStops(agents []Agent, subs subsOf) []Roster {
 		case item.all:
 			out = append(out, Roster{Header: core.BroadcastName})
 			continue
-		case item.teamHeader():
-			out = append(out, Roster{Header: item.header})
+		case item.hasHeader():
+			out = append(out, Roster{Header: item.channel()})
 		}
 		out = append(out, walkable([]Agent{item.agent}, subs)...)
 	}
@@ -199,7 +208,7 @@ func (r Roster) cursorRow(rows []rosterItem) int {
 		switch {
 		case r.Header == core.BroadcastName && item.all:
 			return i
-		case r.Header != "" && item.teamHeader() && item.header == r.Header:
+		case r.Header != "" && item.channel() == r.Header:
 			return i
 		case r.Selected != "" && item.agent.ID == r.Selected:
 			if item.agent.Box() == r.Box {
@@ -253,10 +262,11 @@ func (r Roster) channelStyles(channel string) (rule, text lipgloss.Style) {
 	return rule, text
 }
 
-// headerLine is a channel header as the roster draws it: the top edge of its box.
-func (r Roster) headerLine(header string, width int) string {
-	rule, text := r.channelStyles(header)
-	return centredEdge(boxBorder.TopLeft, boxBorder.TopRight, header, width, rule, text)
+// headerLine is a channel header as the roster draws it: the top edge of its box,
+// the label in the style of the channel it picks.
+func (r Roster) headerLine(channel, label string, width int) string {
+	rule, text := r.channelStyles(channel)
+	return centredEdge(boxBorder.TopLeft, boxBorder.TopRight, label, width, rule, text)
 }
 
 // rosterSpot is what a roster row is: an agent's (and a dispatch under it), or a

@@ -349,7 +349,11 @@ func TestAtAnswersForTheRowsTheColumnDrewAndNoOthers(t *testing.T) {
 					owner := ownerPerRow(drawn)
 					for y := -1; y <= height+2; y++ {
 						spot, ok := r.At(agents, subs, rosterWidth, height, y)
-						if ok && spot.header != "" { // all's own row is the one header here: no team is drawn
+						if ok && spot.header != "" { // a header's own row: all's rule, or the no team box's top edge
+							row := rowAt(drawn, y)
+							if spot.header == core.NoTeamName && isTopEdge(strings.TrimRight(row, " ")) && strings.Contains(row, " "+unteamedLabel+" ") {
+								continue
+							}
 							if y < 0 || y >= len(drawn) || !isRule(drawn[y], spot.header) {
 								t.Errorf("%d agents, height %d, cursor %q: a click at y=%d hit the %s header and that row is %q",
 									len(agents), height, cursor, y, spot.header, rowAt(drawn, y))

@@ -225,6 +225,9 @@ func (a App) routedNames() map[string]bool {
 		for _, team := range addr.Teams {
 			routed[team] = true
 		}
+		if addr.OnTeam(core.NoTeamName) {
+			routed[core.NoTeamName] = true
+		}
 	}
 	return routed
 }

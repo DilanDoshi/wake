@@ -605,9 +605,9 @@ func (r Room) View(width, height int) string {
 	}
 	// The pane names its channel and the focused agent so the narrowing is
 	// discoverable; the composer's own target line is the secondary tell.
-	title := cmp.Or(r.channel, roomTitle)
+	title := cmp.Or(channelLabel(r.channel), roomTitle)
 	if r.chat != "" {
-		title = roomTitle + chatTitleSep + r.chat
+		title = roomTitle + chatTitleSep + channelLabel(r.chat)
 	}
 	if r.effectiveFocus() != "" && r.focusName != "" {
 		title += " › @" + r.focusName

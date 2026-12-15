@@ -1,0 +1,266 @@
+package ui
+
+// The agents with no team are a channel and a chat of their own, addressed as the
+// reserved team `none` (core.NoTeamName): the `no team` header is clicked, dragged
+// and opened as a team's is, and its chat is the group chat locked to them and the
+// manager's seat.
+
+import (
+	"slices"
+	"strings"
+	"testing"
+
+	tea "github.com/charmbracelet/bubbletea"
+
+	"github.com/DilanDoshi/wake/internal/core"
+	"github.com/DilanDoshi/wake/internal/notice"
+	"github.com/DilanDoshi/wake/internal/rpc"
+)
+
+// noTeamSessions is channelSessions with two more loose agents: iris, kit and juno
+// wear no team, sydney and thea are on backend, delta on frontend, and s5 is the manager.
+func noTeamSessions() []rpc.SessionStatus {
+	return append(channelSessions(),
+		rpc.SessionStatus{ID: "s6", Name: "kit", State: rpc.StateIdle},
+		rpc.SessionStatus{ID: "s7", Name: "juno", State: rpc.StateIdle})
+}
+
+// noTeamRoom is the room over noTeamSessions, each agent having said a line.
+func noTeamRoom(t *testing.T) App {
+	t.Helper()
+	a := newRoomApp(t).withSize(200, 40).applyStatus(channelReport(noTeamSessions()...))
+	for _, f := range []rpc.Frame{
+		frameText("s1", "sydney migrations green"),
+		frameText("s2", "thea api rebased"),
+		frameText("s3", "delta bundle building"),
+		frameText("s4", "iris reading docs"),
+		frameText("s5", "manager coordinating"),
+		frameText("s6", "kit triaging the flaky test"),
+		frameText("s7", "juno profiling startup"),
+	} {
+		a = a.applyFrame(f)
+	}
+	return a
+}
+
+// noTeamChat is noTeamRoom with the no-team chat open in a new column, holding the keys.
+func noTeamChat(t *testing.T) App {
+	t.Helper()
+	a := noTeamRoom(t).openInNewPane(teamChatID(core.NoTeamName), core.NoTeamName)
+	if _, open := a.teamChats[teamChatID(core.NoTeamName)]; !open || a.focus != teamChatID(core.NoTeamName) {
+		t.Fatalf("setup: the no team chat did not open (focus %q, columns %q)", a.focus, tops(a))
+	}
+	return a
+}
+
+func TestClickingTheNoTeamHeaderFiltersTheRoomToTheLooseAgentsAndTheManager(t *testing.T) {
+	a := noTeamRoom(t)
+	a, _ = click(a, sidebarX(a), rowOfHeader(t, a, core.NoTeamName))
+	if a.room.channel != core.NoTeamName || a.roster.Header != core.NoTeamName {
+		t.Fatalf("channel %q, cursor %+v, want the click to pick the no team channel", a.room.channel, a.roster)
+	}
+	room := chatText(t, a, "")
+	for _, want := range []string{"iris reading docs", "kit triaging the flaky test", "juno profiling startup", "manager coordinating"} {
+		if !strings.Contains(room, want) {
+			t.Errorf("the no team channel does not draw %q:\n%s", want, room)
+		}
+	}
+	for _, not := range []string{"sydney migrations green", "thea api rebased", "delta bundle building"} {
+		if strings.Contains(room, not) {
+			t.Errorf("the no team channel draws a teamed agent's %q:\n%s", not, room)
+		}
+	}
+	if got := roomTitleOf(a); got != "no team" {
+		t.Errorf("the room's title is %q, want the label of the channel, not its word", got)
+	}
+	if want := []string{""}; !slices.Equal(tops(a), want) || len(a.teamChats) != 0 {
+		t.Errorf("a plain click opened a pane: columns %q", tops(a))
+	}
+}
+
+func TestReturnOnTheNoTeamHeaderPicksItsChannelAndAllPicksItBack(t *testing.T) {
+	a := cursorTo(t, noTeamRoom(t), Roster{Header: core.NoTeamName})
+	a, _ = pressKey(a, tea.KeyMsg{Type: tea.KeyEnter})
+	if a.room.channel != core.NoTeamName || a.focus != "" {
+		t.Fatalf("↵ on no team: channel %q, focus %q, want it picked in the room", a.room.channel, a.focus)
+	}
+	a = cursorTo(t, a, Roster{Header: core.BroadcastName})
+	a, _ = pressKey(a, tea.KeyMsg{Type: tea.KeyEnter})
+	if a.room.channel != "" {
+		t.Errorf("↵ on all left the channel %q", a.room.channel)
+	}
+	a = cursorTo(t, noTeamRoom(t), Roster{Header: core.NoTeamName})
+	a, _ = pressKey(a, tea.KeyMsg{Type: tea.KeyEnter})
+	a, _ = click(a, sidebarX(a), rowOfHeader(t, a, "backend"))
+	if a.room.channel != "backend" {
+		t.Errorf("a team's header after no team left the channel %q", a.room.channel)
+	}
+}
+
+func TestDraggingTheNoTeamHeaderOpensItsChatInANewColumn(t *testing.T) {
+	a := pullHeader(t, noTeamRoom(t), core.NoTeamName, 60, topHalf())
+	if !a.dragged.live || a.dragged.id != teamChatID(core.NoTeamName) {
+		t.Fatalf("the press armed %+v, want a live drag of the no team chat", a.dragged)
+	}
+	a = letGoAt(a, 60, topHalf())
+	if want := []string{"", teamChatID(core.NoTeamName)}; !slices.Equal(tops(a), want) {
+		t.Fatalf("columns %q after the drop, want %q", tops(a), want)
+	}
+	if a.focus != teamChatID(core.NoTeamName) || a.roster.Header != core.NoTeamName || a.roster.Selected != "" {
+		t.Errorf("focus %q, cursor %+v, want the chat holding the keys with the cursor on the header", a.focus, a.roster)
+	}
+}
+
+func TestShiftClickOnTheNoTeamHeaderOpensItsChatBelowTheFocusedPane(t *testing.T) {
+	a := noTeamRoom(t)
+	y := rowOfHeader(t, a, core.NoTeamName)
+	press := pressAt(sidebarX(a), y)
+	press.Shift = true
+	a, _ = a.mouse(press)
+	a, _ = a.mouse(tea.MouseMsg{Action: tea.MouseActionRelease, X: sidebarX(a), Y: y})
+	if got := a.grid.Cols[0]; got.Top != "" || got.Bottom != teamChatID(core.NoTeamName) {
+		t.Errorf("column 0 is %+v, want the room over the no team chat", got)
+	}
+}
+
+func TestTheKeysThatOpenAnAgentOpenTheNoTeamChatFromItsHeader(t *testing.T) {
+	onHeader := func(a App) App {
+		a.roster = Roster{Header: core.NoTeamName}
+		return a
+	}
+	id := teamChatID(core.NoTeamName)
+	if right := ctrl(onHeader(noTeamRoom(t)), tea.KeyCtrlY); !slices.Equal(tops(right), []string{"", id}) || right.focus != id {
+		t.Errorf("⌃Y: columns %q focus %q, want a new column holding the chat", tops(right), right.focus)
+	}
+	if below := ctrl(onHeader(noTeamRoom(t)), tea.KeyCtrlB); below.grid.Cols[0].Bottom != id {
+		t.Errorf("⌃B: column 0 is %+v, want the chat under the room", below.grid.Cols[0])
+	}
+	here := ctrl(onHeader(noTeamRoom(t).openInNewPane("s3", "delta")), tea.KeyCtrlD)
+	if !slices.Equal(tops(here), []string{"", id}) {
+		t.Errorf("⌃D: columns %q, want the chat in delta's slot", tops(here))
+	}
+}
+
+func TestSlashChatNoneOpensTheNoTeamChatWithOrWithoutTheAt(t *testing.T) {
+	for _, draft := range []string{"/chat none", "/chat @none", "/chat None"} {
+		a := chatted(t, noTeamRoom(t), draft)
+		if want := []string{"", teamChatID(core.NoTeamName)}; !slices.Equal(tops(a), want) || a.focus != teamChatID(core.NoTeamName) {
+			t.Errorf("%q: columns %q focus %q, want a new column holding the chat", draft, tops(a), a.focus)
+		}
+	}
+	// An open one is only focused.
+	a := noTeamChat(t).showRoom()
+	if got := chatted(t, a, "/chat none"); got.focus != teamChatID(core.NoTeamName) || len(tops(got)) != 2 {
+		t.Errorf("/chat none on an open chat: focus %q columns %q, want it focused and not opened twice", got.focus, tops(got))
+	}
+}
+
+func TestTheNoTeamChatIsTitledForItAndShowsTheLooseAgentsAndTheManagerAlone(t *testing.T) {
+	a := noTeamChat(t)
+	chat := chatText(t, a, teamChatID(core.NoTeamName))
+	if !strings.Contains(chat, "group chat · no team") {
+		t.Errorf("the chat is not titled for no team:\n%s", chat)
+	}
+	for _, want := range []string{"iris reading docs", "kit triaging the flaky test", "juno profiling startup", "manager coordinating"} {
+		if !strings.Contains(chat, want) {
+			t.Errorf("the chat does not draw %q:\n%s", want, chat)
+		}
+	}
+	for _, not := range []string{"sydney migrations green", "thea api rebased", "delta bundle building"} {
+		if strings.Contains(chat, not) {
+			t.Errorf("the chat draws a teamed agent's %q:\n%s", not, chat)
+		}
+	}
+	if room := chatText(t, a, ""); !strings.Contains(room, "sydney migrations green") {
+		t.Errorf("the left room lost the teamed agents:\n%s", room)
+	}
+}
+
+func TestALoneAtNameNarrowsTheNoTeamChatAndCtrlAWidensIt(t *testing.T) {
+	a := noTeamChat(t).withDraft("@kit ")
+	chat := chatText(t, a, teamChatID(core.NoTeamName))
+	if !strings.Contains(chat, "kit triaging the flaky test") || strings.Contains(chat, "iris reading docs") {
+		t.Errorf("the chat is not narrowed to kit:\n%s", chat)
+	}
+	if !strings.Contains(chat, "group chat · no team › @kit") {
+		t.Errorf("the title does not say the narrowing:\n%s", chat)
+	}
+	chat = chatText(t, ctrl(a, tea.KeyCtrlA), teamChatID(core.NoTeamName))
+	if !strings.Contains(chat, "iris reading docs") || strings.Contains(chat, "›") {
+		t.Errorf("⌃A did not widen the chat back to its group:\n%s", chat)
+	}
+}
+
+func TestCtrlWClosesTheNoTeamChatAndLeavesTheRoom(t *testing.T) {
+	a := ctrl(noTeamChat(t), tea.KeyCtrlW)
+	if want := []string{""}; !slices.Equal(tops(a), want) || len(a.teamChats) != 0 {
+		t.Errorf("columns %q and %d chats after ⌃W, want only the room", tops(a), len(a.teamChats))
+	}
+}
+
+// The chat follows the box as the daemon reports it: an agent given a team leaves
+// it, an agent that leaves its last team or a new loose agent joins, and what it
+// draws follows - the box and the chat are one predicate (Fleet.channelKey).
+func TestTheNoTeamChatFollowsAgentsGivenATeamAndAgentsLeavingTheirLast(t *testing.T) {
+	a := noTeamChat(t)
+	sessions := noTeamSessions()
+	sessions[3].Team = "frontend" // iris joins a team
+	sessions[0].Team = ""         // sydney leaves backend, her only one: no team now
+	a = a.applyStatus(channelReport(sessions...))
+	chat := chatText(t, a, teamChatID(core.NoTeamName))
+	if strings.Contains(chat, "iris reading docs") {
+		t.Errorf("iris was given a team and is still in the no team chat:\n%s", chat)
+	}
+	for _, want := range []string{"sydney migrations green", "kit triaging the flaky test"} {
+		if !strings.Contains(chat, want) {
+			t.Errorf("the chat lacks %q after the report:\n%s", want, chat)
+		}
+	}
+	if got := a.roomAt(teamChatID(core.NoTeamName)).channelKey; got != a.fleet.channelKey(core.NoTeamName) {
+		t.Errorf("the chat's key is %q, the roster draws %q", got, a.fleet.channelKey(core.NoTeamName))
+	}
+	// A new loose agent joins.
+	sessions = append(sessions, rpc.SessionStatus{ID: "s8", Name: "mara", State: rpc.StateIdle})
+	a = a.applyStatus(channelReport(sessions...)).applyFrame(frameText("s8", "mara just arrived"))
+	if chat = chatText(t, a, teamChatID(core.NoTeamName)); !strings.Contains(chat, "mara just arrived") {
+		t.Errorf("a new agent with no team is not in the chat:\n%s", chat)
+	}
+}
+
+// The chat opens whenever the roster draws the header, so a box holding only the
+// manager (a fresh `wake`) opens one; with nothing in the box there is no chat.
+func TestTheNoTeamChatOpensForAManagerOnlyBoxAndNotForNoBox(t *testing.T) {
+	only := newRoomApp(t).withSize(200, 40).applyStatus(channelReport(
+		rpc.SessionStatus{ID: "s5", Name: core.ManagerName, State: rpc.StateIdle}))
+	if a := chatted(t, only, "/chat none"); a.focus != teamChatID(core.NoTeamName) {
+		t.Errorf("a manager-only box opened no chat (focus %q)", a.focus)
+	}
+	teamed := newRoomApp(t).withSize(200, 40).applyStatus(channelReport(channelSessions()[:3]...))
+	a := chatted(t, teamed, "/chat none")
+	if len(tops(a)) != 1 || len(a.teamChats) != 0 {
+		t.Errorf("a roster with no loose agent and no manager opened a chat: columns %q", tops(a))
+	}
+	if n, ok := notice.Latest(); !ok || !strings.Contains(n.Text, "no team has no one on the roster") {
+		t.Errorf("notice %q, want the refusal that names the label, not the word", n.Text)
+	}
+}
+
+// A room filtered to no team returns to all, saying so, once the box is empty.
+func TestARoomOnTheNoTeamChannelReturnsToAllWhenTheBoxEmpties(t *testing.T) {
+	a := noTeamRoom(t)
+	a, _ = click(a, sidebarX(a), rowOfHeader(t, a, core.NoTeamName))
+	sessions := noTeamSessions()
+	for i := range sessions {
+		if sessions[i].Team == "" && sessions[i].Name != core.ManagerName {
+			sessions[i].Team = "frontend"
+		}
+	}
+	sessions[4].State = rpc.StateEnded // the manager: a row a report never drops
+	a = a.applyStatus(channelReport(sessions...))
+	if a.room.channel != "" {
+		t.Errorf("the room is still on channel %q with nobody on it", a.room.channel)
+	}
+	if n, ok := notice.Latest(); !ok || !strings.Contains(n.Text, "no team has no one on the roster now") {
+		t.Errorf("notice %q, want channelGone naming the label", n.Text)
+	}
+}

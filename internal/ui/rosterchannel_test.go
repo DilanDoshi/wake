@@ -60,7 +60,7 @@ func TestTheRosterAlwaysOpensOnAll(t *testing.T) {
 func TestTheCursorWalksOntoChannelHeaders(t *testing.T) {
 	agents := gapFleet(t, gapSessions()...) // alex | backend: thea john | frontend: mara
 	want := []Roster{
-		{Header: core.BroadcastName}, {Selected: "s1"},
+		{Header: core.BroadcastName}, {Header: core.NoTeamName}, {Selected: "s1"},
 		{Header: "backend"}, {Selected: "s2", Box: "backend"}, {Selected: "s3", Box: "backend"},
 		{Header: "frontend"}, {Selected: "s4", Box: "frontend"},
 	}
@@ -108,7 +108,7 @@ func TestTheWindowKeepsACursoredHeaderOnScreen(t *testing.T) {
 // heights and cursors, the click-lands-a-row-off class of bug.
 func TestEveryDrawnRowIsTheRowAClickHits(t *testing.T) {
 	agents := gapFleet(t, gapSessions()...)
-	cursors := []Roster{{}, {Header: core.BroadcastName}, {Selected: "s1"}, {Header: "backend"}, {Selected: "s3"}, {Header: "frontend"}, {Selected: "s4"}}
+	cursors := []Roster{{}, {Header: core.BroadcastName}, {Header: core.NoTeamName}, {Selected: "s1"}, {Header: "backend"}, {Selected: "s3"}, {Header: "frontend"}, {Selected: "s4"}}
 	headers := []string{core.BroadcastName, "backend", "frontend"}
 	for height := 1; height <= 10; height++ {
 		for _, r := range cursors {
@@ -127,8 +127,8 @@ func TestEveryDrawnRowIsTheRowAClickHits(t *testing.T) {
 						t.Errorf("height %d, cursor %+v, row %d is a box's closing row and hits %+v", height, r, y, spot)
 					}
 				case isTopEdge(strings.TrimRight(line, " ")) && strings.Contains(line, " "+unteamedLabel+" "):
-					if ok {
-						t.Errorf("height %d, cursor %+v, row %d is the no team header and hits %+v", height, r, y, spot)
+					if !ok || spot.header != core.NoTeamName {
+						t.Errorf("height %d, cursor %+v, row %d is the no team header and hits %+v (%v), want its channel", height, r, y, spot, ok)
 					}
 				case drawnHeader != "":
 					if !ok || spot.header != drawnHeader {

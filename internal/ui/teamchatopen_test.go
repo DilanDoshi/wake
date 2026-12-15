@@ -196,7 +196,7 @@ func TestSlashChatOnAnOpenChatFocusesItAndAskedWrongSaysSo(t *testing.T) {
 	}
 	for draft, want := range map[string]string{
 		"/chat nosuchteam": "nosuchteam",
-		"/chat":            "/chat <team>",
+		"/chat":            "/chat <team|none>",
 	} {
 		if got := chatted(t, channelRoom(t), draft); len(tops(got)) != 1 {
 			t.Errorf("%q opened a column", draft)

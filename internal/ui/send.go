@@ -242,7 +242,7 @@ func (a App) sendRoom(text string, images []core.ImageBlock, now bool) (tea.Mode
 	if empty {
 		// Never past the router: core.Resolve sends a team nobody is running on to
 		// the manager, as the words typed here for the team.
-		notice.Report(teamChatEmpty, chat, resumeVerb, chat)
+		reportEmptyChat(chat)
 		return a, nil
 	}
 	r := a.route(wire)

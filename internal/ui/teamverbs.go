@@ -37,6 +37,11 @@ const (
 	teamParkBlocked   = "every live %s%s agent is blocked on a permission ask, and parking closes stdin under it - " +
 		"which the agent is told is a denial. Answer them, or esc withdraws each, then " + parkVerb + " %s%s"
 
+	// noTeamVerb refuses `@none`, which reaches the agents with no team and is no team a
+	// verb may take: no spelling of park or quit takes every loose agent at once.
+	noTeamVerb = agentPrefix + core.NoTeamName + " is the agents with no team, not a team: " +
+		parkVerb + " or " + quitVerb + " them by name"
+
 	// teamAtRest is a team verb over a team with nothing running.
 	teamAtRest = "nothing of %s%s is running: %s parked - " + resumeVerb + " %s%s brings it back"
 
@@ -75,6 +80,10 @@ func (a App) aimAt(fields []string, usage string) (aim, bool) {
 		notice.Report("%s", usage)
 		return aim{}, false
 	}
+	if strings.EqualFold(who, core.NoTeamName) {
+		notice.Report("%s", noTeamVerb)
+		return aim{}, false
+	}
 	agent, named := a.fleet.ByName(who)
 	if named && agent.State != rpc.StateParked {
 		return aim{agent: agent}, true
@@ -98,7 +107,7 @@ func (a App) aimAt(fields []string, usage string) (aim, bool) {
 func (a App) teamLive(team string) []core.Addressee {
 	var out []core.Addressee
 	for _, addr := range a.live() {
-		if slices.Contains(addr.Teams, team) {
+		if addr.OnTeam(team) {
 			out = append(out, addr)
 		}
 	}

@@ -91,7 +91,7 @@ func TestTheRoomsPathHalfFollowsTheAddressedAgent(t *testing.T) {
 func TestASessionWithNoDirectoryOffersNoPaths(t *testing.T) {
 	fresh(t)
 	a := newRoomApp(t).withAgents("alex").withSize(200, 40).withDraft("@")
-	want := []string{agentPrefix + "alex", agentPrefix + core.BroadcastName}
+	want := []string{agentPrefix + "alex", agentPrefix + core.NoTeamName, agentPrefix + core.BroadcastName}
 	if got := a.completion.offers; !slices.Equal(got, want) {
 		t.Errorf("a session with no directory offered %q, want %q: anything else can only have come "+
 			"from whatever directory the TUI happens to be running in", got, want)
