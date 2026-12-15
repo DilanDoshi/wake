@@ -635,8 +635,10 @@ func TestTheScopeSaysTheFolderTheFleetWasOpenedInCountsForASpawn(t *testing.T) {
 		if !strings.HasPrefix(line, "- spawn_agent ") {
 			continue
 		}
-		if !strings.Contains(line, "opened") {
-			t.Errorf("the scope's spawn_agent line is %q and does not say the folder the operator opened the fleet in counts: a fresh fleet has no agent to be in a directory, so the manager reads the bound as a refusal", line)
+		for _, want := range []string{"the folder you were started in", "list_agents names it", "a refused call lists"} {
+			if !strings.Contains(line, want) {
+				t.Errorf("the scope's spawn_agent line is %q and does not say %q: a fresh fleet has no agent to be in a directory, so the manager reads the bound as a refusal", line, want)
+			}
 		}
 		return
 	}

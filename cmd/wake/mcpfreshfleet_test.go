@@ -8,6 +8,7 @@ package main
 import (
 	"bytes"
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -105,5 +106,43 @@ func TestARealFleetsManagerStartsItsFirstAgentInTheFolderItWasOpenedIn(t *testin
 	}
 	if st, err = daemon.Status(d.socket); err != nil || len(st.Sessions) != 2 {
 		t.Errorf("after the spawn the fleet reports %+v (err %v), want the manager and one agent", st.Sessions, err)
+	}
+}
+
+// The manager was started in a symlinked folder (the daemon records that
+// spelling) and asks for it by the real path, as claude tells a model its cwd:
+// the agent starts, in the fleet's spelling.
+func TestARealFleetsManagerCanNameItsSymlinkedStartDirectoryByItsRealPath(t *testing.T) {
+	withScriptedAgent(t, "")
+	real, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	link := filepath.Join(t.TempDir(), "link")
+	if err := os.Symlink(real, link); err != nil {
+		t.Fatal(err)
+	}
+	t.Chdir(link)
+	if got, err := os.Getwd(); err != nil || got != link {
+		t.Skipf("the working directory reads %q (%v), not the symlink %q: nothing to spell two ways here", got, err, link)
+	}
+	d := startRealDaemon(t)
+	if err := startManager(d.socket, spawnOpts{}, &bytes.Buffer{}); err != nil {
+		t.Fatalf("the manager was refused: %v", err)
+	}
+
+	out, isErr := toolCall(t, d.socket, "spawn_agent", map[string]any{"directory": real})
+	if isErr {
+		t.Fatalf("the real path of the manager's start directory was refused: %s", out)
+	}
+
+	st, err := daemon.Status(d.socket)
+	if err != nil || len(st.Sessions) != 2 {
+		t.Fatalf("the fleet reports %+v (err %v), want the manager and one agent", st.Sessions, err)
+	}
+	for _, s := range st.Sessions {
+		if s.Dir != link {
+			t.Errorf("%s runs in %q, want the fleet's spelling %q", s.Name, s.Dir, link)
+		}
 	}
 }

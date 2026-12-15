@@ -409,7 +409,7 @@ func spawnAgent() Tool {
 	return Tool{
 		Name: "spawn_agent",
 		Description: "Start one new agent in a directory the fleet is already working in, and return its id. " +
-			"The directory must be one the fleet is already in: where an agent is running, or the folder the operator opened this fleet in, which is where you started. " +
+			"The directory must be one the fleet is already in: where an agent is running, or the folder you were started in. " +
 			"list_agents names it when no agent is running, and a refused call lists what it accepts - you cannot start an agent somewhere new. " +
 			"Optionally give it a name to call it (e.g. \"x\"); omit the name to have one assigned. " +
 			"Give it an effort or a model only when the operator asked for one; omit both otherwise. " +

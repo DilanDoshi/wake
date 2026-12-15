@@ -88,10 +88,11 @@ var rollUpOrder = []string{rpc.StateBlocked, rpc.StateSilent, rpc.StateWorking, 
 // reading a short list otherwise believes it is the fleet.
 const rollUpTruncated = "\n… %d more agents not shown"
 
-// noAgents is what an empty fleet reads as, on both surfaces that can report
-// one. A model reading nothing cannot tell "no agents" from "the tool is
-// broken", and only the second is worth retrying - and two spellings of that
-// sentence would be two answers to one question.
+// noAgents opens what an empty fleet reads as, on both surfaces that can report
+// one (emptyFleet adds where an agent can be started). A model reading nothing
+// cannot tell "no agents" from "the tool is broken", and only the second is worth
+// retrying - and two spellings of that sentence would be two answers to one
+// question.
 const noAgents = "No agents are running."
 
 // RollUp is the fleet as a digest: what needs a human, what is in flight, and
