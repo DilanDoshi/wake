@@ -30,7 +30,7 @@ func spawnSchema() map[string]any {
 		"properties": map[string]any{
 			dirArg: map[string]any{
 				"type":        "string",
-				"description": "Where the agent runs. Exactly a directory from list_agents.",
+				"description": "Where the agent runs: a directory the fleet is already in. See this tool's description for where to find one.",
 			},
 			nameArg: map[string]any{
 				"type":        "string",
