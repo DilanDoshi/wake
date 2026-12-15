@@ -169,7 +169,7 @@ func addressingRows() []helpRow {
 	return []helpRow{
 		{lead: at + "name", text: "address one agent; the mention mode (⌃T) decides how far it reaches: " + mentionDirectMeans + ", or " + mentionOpenMeans + "; with no words after it, ↵ keeps the draft and sends nothing"},
 		{lead: at + "team", text: "send to every live member of a team (" + teamVerb + " groups them)"},
-		{lead: at + core.NoTeamName, text: "send to every live agent with no team, not the manager; " + SlashPrefix + chatCommand + " " + core.NoTeamName + " opens them as a group chat"},
+		{lead: at + core.NoTeamName, text: "send to every live agent with no team, not the manager; " + chatVerb + " " + core.NoTeamName + " opens them as a group chat"},
 		{lead: at + core.BroadcastName, text: "send to every live agent; the target line says what that costs"},
 		{lead: at + core.ManagerName, text: "send to the manager, the session that can see and run the fleet"},
 		{lead: at + mentionQuote + "session name" + mentionQuote, text: "relay to one of the machine's other Claude sessions, through the manager"},
