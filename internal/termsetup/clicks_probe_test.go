@@ -260,7 +260,8 @@ func TestTheClickSectionLabelsEachClickByWhatIsKnown(t *testing.T) {
 		{Ghostty, ClickShift, "arrives"},
 		{Alacritty, ClickShift, "cannot"},
 		{WezTerm, ClickShift, "needs a setting"},
-		{AppleTerminal, ClickDrag, "untested"},
+		{AppleTerminal, ClickDrag, "arrives"},
+		{ITerm2, ClickShift, "untested"},
 	} {
 		line := lineWithLabel(t, ClickSection(tc.e), tc.k)
 		if !strings.Contains(line, tc.want) {

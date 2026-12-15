@@ -7476,7 +7476,9 @@ or header, `⇧↑↓` and `↵`), so a click that cannot arrive costs nothing t
   - **Terminal.app.** Observed, not documented: the owner's probe (2026-12-15) saw plain `<0`, Shift `<4`, Ctrl `<16`,
     Ctrl+Shift `<20`, Option `<8` and right `<2` all arrive in SGR encoding. **Ctrl and Ctrl+Shift send the press twice, then
     one release**, so the check counts a press identical to the one still held as the same click (`Probe.Press`). A drag was
-    not probed (untested). Apple's page says only "View > Allow Mouse Reporting", on by default for a new window.
+    not in that probe, **but the owner's full `--check-clicks` in Terminal.app (2026-12-15) ticked all five, the drag
+    included, and counted the doubled Ctrl press once.** Apple's page says only "View > Allow Mouse Reporting", on by
+    default for a new window.
   - **Kitty.** Keeps Shift-click for itself even while a program has the mouse (the default `mouse_map` has
     `shift+left press grabbed mouse_selection normal`); no XTSHIFTESCAPE in its repository. Its docs say "If you want to
     unmap a button, map it to nothing", so `mouse_map shift+left press grabbed` and `mouse_map shift+left click grabbed`

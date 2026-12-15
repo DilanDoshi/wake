@@ -1088,8 +1088,8 @@ nothing, so run it in your own terminal. Each is about twenty seconds.
 
 - [ ] **cmux (or Ghostty):** `wake setup-terminal --check-clicks`, then click, Shift-click, Ctrl-click and
       drag in the box. Expect every step ticked and the report with no `✘`.
-- [ ] **Terminal.app:** the same. A probe saw plain, Shift and Ctrl arrive (Ctrl's press twice); say whether
-      the drag arrives, and whether the report shows one Ctrl-click or two.
+- [x] **Terminal.app:** the same. Checked 2026-12-15: all five ticked, the drag included, and the doubled Ctrl
+      press counted once. Re-check after a macOS upgrade.
 - [ ] **VS Code's terminal (macOS):** the same. Shift-click should arrive; say what Ctrl-click does.
 - [ ] **Any other terminal you have** (iTerm2, Kitty, WezTerm, Alacritty): say which steps arrived, and
       whether the report's setting for the ones that did not (`✘`) then makes them arrive.

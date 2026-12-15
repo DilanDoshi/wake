@@ -162,7 +162,7 @@ that changes it:
 | Terminal | click, drag | Shift-click | Ctrl-click |
 |---|---|---|---|
 | Ghostty, cmux | arrive (in cmux a drag with Ctrl held does not arrive as a drag; Wake uses none) | arrives (Wake asks; `mouse-shift-capture = never` refuses it) | arrives |
-| Terminal.app | click arrives; drag not tested | arrives (seen in a probe) | arrives (seen in a probe; it sends the press twice) |
+| Terminal.app | arrive (seen) | arrives (seen) | arrives (seen; it sends the press twice, and the check counts one) |
 | iTerm2 | arrive, with "Report mouse clicks & drags" ticked in the profile | not confirmed | needs Preferences → Pointer → General → "^-Click reported to apps, does not open menu" |
 | Kitty | arrive | kept by Kitty; two optional `mouse_map` lines give it back, at the price of Shift-drag selection in every program that uses the mouse | arrives |
 | Alacritty | arrive | never arrives, and has no setting | arrives |

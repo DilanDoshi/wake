@@ -62,7 +62,7 @@ var iterm2Clicks = map[ClickKind]Click{
 
 var appleTerminalClicks = map[ClickKind]Click{
 	ClickPlain: arrives("seen in a probe; View -> Allow Mouse Reporting must stay ticked (it is for a new window)"),
-	ClickDrag:  untested("the probe did not drag; the check's drag step shows it"),
+	ClickDrag:  arrives("seen in the owner's click check (2026-12-15)"),
 	ClickShift: arrives("seen in a probe, with Wake's XTSHIFTESCAPE sent"),
 	ClickCtrl:  arrives("seen in a probe; Terminal sends a Ctrl-click's press twice, which the check counts once"),
 }

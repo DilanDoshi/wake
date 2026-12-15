@@ -71,6 +71,14 @@ func TestTheKeyboardAlternativesNameTheKeysThatDoTheSameThing(t *testing.T) {
 // The research findings, one per terminal, each held to the source it came
 // from (docs/notes/decisions.md, 2026-12-15). A change here is a change of
 // fact, not of wording.
+func TestTerminalAppsWholeCheckPassed(t *testing.T) {
+	for _, k := range physical {
+		if got := InfoFor(AppleTerminal).Clicks[k]; got.Status != ClickArrives || !strings.Contains(got.Note, "seen") {
+			t.Errorf("Terminal.app %v = %+v, want arrives and seen (the owner's full check, 2026-12-15)", k, got)
+		}
+	}
+}
+
 func TestWhatEachTerminalDoesWithTheModifiedClicks(t *testing.T) {
 	for _, tc := range []struct {
 		e     Emulator
