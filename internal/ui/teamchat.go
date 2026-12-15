@@ -27,14 +27,6 @@ const teamChatPrefix = "team:"
 // noChatTeam is said when a team with nobody on the roster is asked for a chat.
 const noChatTeam = "%s has no one on the roster: there is no chat to open"
 
-// chatWho names a chat's channel in a notice: a team as `@team`, the no-team box by its label.
-func chatWho(team string) string {
-	if team == core.NoTeamName {
-		return unteamedLabel
-	}
-	return agentPrefix + team
-}
-
 // teamChatID is the pane id of a team's chat.
 func teamChatID(team string) string { return teamChatPrefix + team }
 
@@ -125,7 +117,7 @@ func (a App) showChat(team string, place func(Grid) Grid) App {
 	if _, open := a.teamChats[id]; !open {
 		key := a.fleet.channelKey(team)
 		if key == "" {
-			notice.Report(noChatTeam, chatWho(team))
+			notice.Report(noChatTeam, channelNoun(team, agentPrefix))
 			return a
 		}
 		a = a.withChat(id, a.seededChat(team, key))

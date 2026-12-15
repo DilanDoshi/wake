@@ -241,8 +241,8 @@ func TestTheNoTeamChatOpensForAManagerOnlyBoxAndNotForNoBox(t *testing.T) {
 	if len(tops(a)) != 1 || len(a.teamChats) != 0 {
 		t.Errorf("a roster with no loose agent and no manager opened a chat: columns %q", tops(a))
 	}
-	if n, ok := notice.Latest(); !ok || !strings.Contains(n.Text, "no team has no one on the roster") {
-		t.Errorf("notice %q, want the refusal that names the label, not the word", n.Text)
+	if n, ok := notice.Latest(); !ok || !strings.Contains(n.Text, "the no team box has no one on the roster") {
+		t.Errorf("notice %q, want the refusal that names the box, not the word", n.Text)
 	}
 }
 
@@ -261,7 +261,7 @@ func TestARoomOnTheNoTeamChannelReturnsToAllWhenTheBoxEmpties(t *testing.T) {
 	if a.room.channel != "" {
 		t.Errorf("the room is still on channel %q with nobody on it", a.room.channel)
 	}
-	if n, ok := notice.Latest(); !ok || !strings.Contains(n.Text, "no team has no one on the roster now") {
+	if n, ok := notice.Latest(); !ok || !strings.Contains(n.Text, "the no team box has no one on the roster now") {
 		t.Errorf("notice %q, want channelGone naming the label", n.Text)
 	}
 }
@@ -296,5 +296,73 @@ func TestALineAimedOutsideTheNoTeamChannelSaysSoByItsLabel(t *testing.T) {
 	want := fmt.Sprintf(outsideChannel, agentPrefix+"sydney", unteamedLabel)
 	if n := notice.Count(want); n != 1 {
 		t.Errorf("notice %q was said %d times, want once", want, n)
+	}
+}
+
+// teamedManagerFleet has every agent on a team, the manager on its own: the roster draws
+// no `no team` box, though the manager would still have a seat in the channel.
+func teamedManagerFleet(t *testing.T, loose ...rpc.SessionStatus) App {
+	t.Helper()
+	sessions := []rpc.SessionStatus{
+		{ID: "s1", Name: "sydney", Team: "backend", State: rpc.StateIdle},
+		{ID: "s3", Name: "delta", Team: "frontend", State: rpc.StateIdle},
+		{ID: "s5", Name: core.ManagerName, Team: "ops", State: rpc.StateIdle},
+	}
+	st := &rpc.Status{Running: true, Teams: []string{"backend", "frontend", "ops"}, Sessions: append(sessions, loose...)}
+	return newRoomApp(t).withSize(200, 40).applyStatus(st)
+}
+
+// A manager on a team keeps a box no loose agent stands in from being drawn, so the channel
+// is no more there than the header: the seat alone is no box.
+func TestAManagerOnATeamIsNoNoTeamBox(t *testing.T) {
+	a := chatted(t, teamedManagerFleet(t), "/chat none")
+	if len(tops(a)) != 1 || len(a.teamChats) != 0 {
+		t.Errorf("a roster with no loose agent opened a chat: columns %q", tops(a))
+	}
+	if n, ok := notice.Latest(); !ok || !strings.Contains(n.Text, "the no team box has no one on the roster") {
+		t.Errorf("notice %q, want the refusal for a box that is not drawn", n.Text)
+	}
+	if key := a.fleet.channelKey(core.NoTeamName); key != "" {
+		t.Errorf("the no team key is %q with no box drawn, want none", key)
+	}
+}
+
+func TestARoomOnTheNoTeamChannelReturnsToAllWhenItsLastLooseAgentJoinsATeam(t *testing.T) {
+	loose := rpc.SessionStatus{ID: "s4", Name: "iris", State: rpc.StateIdle}
+	a := teamedManagerFleet(t, loose)
+	a, _ = click(a, sidebarX(a), rowOfHeader(t, a, core.NoTeamName))
+	if a.room.channel != core.NoTeamName {
+		t.Fatalf("setup: the click picked %q", a.room.channel)
+	}
+	loose.Team = "frontend"
+	a = a.applyStatus(&rpc.Status{Running: true, Teams: []string{"backend", "frontend", "ops"}, Sessions: []rpc.SessionStatus{
+		{ID: "s1", Name: "sydney", Team: "backend", State: rpc.StateIdle},
+		{ID: "s3", Name: "delta", Team: "frontend", State: rpc.StateIdle},
+		{ID: "s5", Name: core.ManagerName, Team: "ops", State: rpc.StateIdle},
+		loose,
+	}})
+	if a.room.channel != "" {
+		t.Errorf("the room is still on channel %q with no box drawn", a.room.channel)
+	}
+}
+
+// The filter on the sidebar does not hide the header of a box it still draws: the cursor on
+// `no team` stays, ↵ picks its channel and typing on keeps the cursor there.
+func TestTheNoTeamHeaderIsNotFilteredOutWhileALooseAgentMatches(t *testing.T) {
+	a := jumpTyped(barApp(t), "scr") // scratch is a loose agent
+	a.roster = Roster{Header: core.NoTeamName}
+	if a.cursorFilteredOut() {
+		t.Fatal("the no team header is drawn over scratch and counts as filtered out")
+	}
+	if header, ok := a.pickedHeader(); !ok || header != core.NoTeamName {
+		t.Errorf("pickedHeader = %q, %v, want the no team channel", header, ok)
+	}
+	typed := jumpTyped(a, "a")
+	if typed.roster.Header != core.NoTeamName {
+		t.Errorf("typing on moved the cursor off the header to %+v", typed.roster)
+	}
+	got, _ := pressKey(a, tea.KeyMsg{Type: tea.KeyEnter})
+	if got.room.channel != core.NoTeamName {
+		t.Errorf("↵ in the bar picked channel %q, want the no team channel", got.room.channel)
 	}
 }

@@ -142,6 +142,7 @@ func TestALoneNoneNarrowsTheRoomToTheLooseAgentsThreads(t *testing.T) {
 func TestTeamVerbsRefuseNone(t *testing.T) {
 	for _, draft := range []string{"/park @none", "/quit @none", "@none /park", "@none /quit"} {
 		for name, a := range map[string]App{"room": noTeamRoom(t), "chat": noTeamChat(t)} {
+			notice.Reset() // a stale refusal from the other pane must not pass for this one
 			next, cmd := typeAndSubmit(a, draft)
 			if cmd != nil {
 				if got := kindIDs(sentFrames(t, next.(App), cmd), rpc.FramePark); len(got) != 0 {
@@ -189,5 +190,52 @@ func TestARoutedNameIncludesNoneExactlyWhenItRoutes(t *testing.T) {
 	teamed := newRoomApp(t).withSize(200, 40).applyStatus(channelReport(channelSessions()[:3]...))
 	if teamed.routedNames()[core.NoTeamName] {
 		t.Error("with every agent teamed, none routes nowhere and a session of that name is still reachable")
+	}
+}
+
+// A line that opens with a path-like `@` keeps its own addressee in a chat, as in the room:
+// nothing names an agent, so the manager gets it as written.
+func TestAPathLedLineInTheNoTeamChatGoesWhereTheRoomSendsIt(t *testing.T) {
+	if _, ids, _ := sentIDs(t, noTeamChat(t), "@src/main.go explain this"); !slices.Equal(ids, []string{"s5"}) {
+		t.Errorf("a line led by a file mention wrote to %v, want the manager as in the room", ids)
+	}
+}
+
+// The refusal names the manager only while one is running to be reached.
+func TestTheNoTeamRefusalNamesTheManagerOnlyWhileItRuns(t *testing.T) {
+	sessions := noTeamSessions()
+	for _, i := range []int{3, 5, 6} {
+		sessions[i].State = rpc.StateParked // iris, kit, juno
+	}
+	sessions[4].State = rpc.StateEnded // the manager
+	a := noTeamRoom(t).applyStatus(channelReport(sessions...)).openInNewPane(teamChatID(core.NoTeamName), core.NoTeamName)
+	if a.focus != teamChatID(core.NoTeamName) {
+		t.Fatalf("setup: the parked loose agents opened no chat (focus %q)", a.focus)
+	}
+	sentIDs(t, a, "anyone there?")
+	n, ok := notice.Latest()
+	if !ok || !strings.Contains(n.Text, "no agent without a team is running") || !strings.Contains(n.Text, "/resume <name> wakes one") {
+		t.Errorf("notice %q, want the refusal and the way back", n.Text)
+	}
+	if strings.Contains(n.Text, "@manager") {
+		t.Errorf("notice %q names a manager that is not running", n.Text)
+	}
+}
+
+// A live agent that already wears the word (named before the daemon reserved it) wins it, as
+// core.Resolve reads it: a verb takes that agent and the menu offers one plain `@none`.
+func TestALiveAgentNamedNoneStillWinsTheWord(t *testing.T) {
+	sessions := append(noTeamSessions(), rpc.SessionStatus{ID: "s9", Name: core.NoTeamName, State: rpc.StateIdle})
+	room := func() App { return noTeamRoom(t).applyStatus(channelReport(sessions...)) }
+	m, cmd := typeAndSubmit(room(), "/park @none")
+	if got := kindIDs(sentFrames(t, m.(App), cmd), rpc.FramePark); !slices.Equal(got, []string{"s9"}) {
+		t.Errorf("/park @none parked %v, want the agent named none alone", got)
+	}
+	offers := room().withDraft("@no").completion.offers
+	if n := strings.Count(strings.Join(offers, " "), agentPrefix+core.NoTeamName); n != 1 {
+		t.Errorf("the menu offers @none %d times in %v, want the agent's once", n, offers)
+	}
+	if got := room().withDraft("@no").completion.rowLabel(agentPrefix+core.NoTeamName, 200); got != agentPrefix+core.NoTeamName {
+		t.Errorf("the offer is labelled %q, want it untagged: it is an agent", got)
 	}
 }

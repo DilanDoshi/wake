@@ -108,7 +108,7 @@ func (a App) searchHomed() App {
 		return a
 	case r.Header == core.BroadcastName:
 		return a
-	case r.Header != "" && slices.ContainsFunc(shown, func(ag Agent) bool { return ag.Box() == r.Header }):
+	case r.Header != "" && slices.ContainsFunc(shown, func(ag Agent) bool { return boxChannel(ag.Box()) == r.Header }):
 		return a
 	case len(shown) == 0:
 		a.roster = Roster{}
@@ -128,7 +128,7 @@ func (a App) cursorFilteredOut() bool {
 	case r.Selected != "":
 		return !slices.ContainsFunc(shown, func(ag Agent) bool { return ag.ID == r.Selected })
 	case r.Header != "" && r.Header != core.BroadcastName:
-		return !slices.ContainsFunc(shown, func(ag Agent) bool { return ag.Box() == r.Header })
+		return !slices.ContainsFunc(shown, func(ag Agent) bool { return boxChannel(ag.Box()) == r.Header })
 	}
 	return false
 }

@@ -70,16 +70,21 @@ type rosterItem struct {
 
 func (item rosterItem) hasHeader() bool { return item.header != "" }
 
-// channel is the channel a header names: a team's name, or core.NoTeamName for the
-// box of the agents with no team, whose drawn header is the label unteamedLabel.
-func (item rosterItem) channel() string {
-	switch {
-	case !item.hasHeader():
-		return ""
-	case item.agent.Box() == "":
+// boxChannel is the channel a box stands for: its team's name, or core.NoTeamName for
+// the box of the agents with no team, whose drawn header is the label unteamedLabel.
+func boxChannel(box string) string {
+	if box == "" {
 		return core.NoTeamName
 	}
-	return item.header
+	return box
+}
+
+// channel is the channel a header names, "" for an item with none.
+func (item rosterItem) channel() string {
+	if !item.hasHeader() {
+		return ""
+	}
+	return boxChannel(item.agent.Box())
 }
 
 // lead is the rows an item draws above its agent's own: the gap, then the header.
@@ -151,11 +156,7 @@ func (r Roster) rowLines(item rosterItem, subs subsOf, width int) []string {
 	if item.hasHeader() {
 		lines = append(lines, r.headerLine(item.channel(), item.header, width))
 	}
-	channel := item.agent.Box() // the box the agent stands in, and its state
-	if channel == "" {
-		channel = core.NoTeamName
-	}
-	rule, _ := r.channelStyles(channel)
+	rule, _ := r.channelStyles(boxChannel(item.agent.Box())) // the box the agent stands in, and its state
 	left, right := rule.Render(boxBorder.Left+" "), rule.Render(" "+boxBorder.Right)
 	inner := max(width-2*boxInset, 0)
 	for _, line := range r.rows(item.agent, subsFor(subs, item.agent.ID), inner) {

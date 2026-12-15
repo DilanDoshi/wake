@@ -711,10 +711,10 @@ One line each; the full argument is in the named file or `docs/notes/decisions.m
   and nothing marks a team whose chat is open. `internal/ui/teamchat.go`, `teamchatroute.go`, `chatcmd.go`, `decisions.md`
   (2026-12-13). **The `no team` box has one too, `group chat · no team`** (pane `team:none`, `/chat none`; owner's 2026-12-15 ask):
   a plain line goes to every live agent wearing no team and never to the manager (`@manager …` reaches it), through the one
-  router as `@none …` - `core.Resolve` fans out the reserved word over `Addressee.OnTeam`, the one definition of membership.
+  router as `@none …` - `core.Resolve` fans out the reserved word over `Addressee.OnTeam`, membership among the live addressees.
   `@none` is an address in the room too and the `@` menu offers it (`@none (no team)`) while it routes; `none` is a name the
   daemon refuses an agent (`reservedNames`) and `/park @none` and `/quit @none` are refused (`aimAt`). With only the manager
-  running a plain line is refused with the draft kept; including the manager is one line, `Resolve`'s (`decisions.md`, 2026-12-15).
+  running a plain line is refused with the draft kept; including the manager is two small changes, `Resolve`'s and `teamLive`'s (`decisions.md`, 2026-12-15).
 - **The room folds an agent's repeated resumes** (owner's 2026-11-18 ask): a `↻ … resumed after …` line for an
   agent whose run is open - nothing else in its thread since, bar a turn-end marker the API failed - is not drawn;
   the run's first line is redrawn in place as `×N` (`Room.counts`, by line id: `roomLine` takes no field, its copies

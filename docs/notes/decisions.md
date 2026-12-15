@@ -7271,17 +7271,22 @@ The owner asked for the sidebar's `no team` box to work like a team's header: cl
 as a group chat pane. This supersedes 2026-11-25's "`no team` is a header that picks nothing" and its "never lit".
 
 - **`no team` is the channel `none`.** `rpc.TeamNone` was already the word that clears an agent's teams, so it can never be
-  a real team (`NormalizeTeam`), and `core.NoTeamName` is the same word (held equal by `TestTheWordThatClearsTeamsIsTheOneThatAddressesNoTeam`).
+  a real team (`NormalizeTeam`); `rpc.TeamNone` is `core.NoTeamName`, one constant.
   Everything a team header does is keyed on a channel word, so the box needed the word and a label: a click or `↵` picks
   it, it is a `⇧↑↓` stop after `all`, a drag source (Shift-click, `⌃Y` `⌃B` `⌃D`, `/chat none`), lit while picked, with the
   pane `team:none` titled `group chat · no team` (`channelLabel`, the one place the word becomes the label). The members are
-  the roster's top block plus the manager's seat (`Fleet.channelKey`), so the box and the channel are one predicate.
-- **One router, one definition of membership.** `core.Resolve` fans `@none words` out to every live addressee wearing no
-  team, each once, through its team step; `Addressee.OnTeam` is membership for both `Resolve` and the UI's `teamLive`. The
+  the roster's top block plus the manager's seat (`Fleet.channelKey`), and a top block with nobody in it is no box, so the
+  manager's seat alone makes no channel (a manager on a team included): the box drawn and the channel are one predicate.
+  Anything that compares a header with a box goes through `boxChannel` (the sidebar search read `Box() == Header` and so
+  counted the `no team` header as filtered out, which the second review found).
+- **One router, one definition of membership among live addressees.** `core.Resolve` fans `@none words` out to every live
+  addressee wearing no team, each once, through its team step; `Addressee.OnTeam` is membership for both `Resolve` and the
+  UI's `teamLive` (the roster's own `Agent.OnTeam` is another, and knows no `none`: `@none /park` with nobody loose goes to the
+  manager as text, as an empty team's does, and `/resume none` wakes no one). The
   manager is the service and never in `live`, so `@none` excludes it exactly as `@all` does, and `@manager` reaches it.
-  The chat's plain line is `@none <line>` through `teamDraft`; no new caller of `route`. **Including the manager is a
-  one-line change**: the team step appends `service.ID` for the word `none`; the manager's seat in the channel is separate
-  and already there.
+  The chat's plain line is `@none <line>` through `teamDraft`; no new caller of `route`. **Including the manager is two
+  small changes**: the team step appends `service.ID` for the word `none`, and `teamLive` counts it (the idle target line's turns
+  and the empty refusal read it); the manager's seat in the channel is separate and already there.
 - **Rejected:** N one-agent sends in one write (it hand-builds a `core.Route`, a second fan-out beside core's, and the target line
   needs the same merge), and tagging loose agents with a synthetic `none` team in `App.live` (it puts a lie in
   `Addressee.Teams`, which `/team leave`'s completion and the live-team offers read).
@@ -7292,9 +7297,10 @@ as a group chat pane. This supersedes 2026-11-25's "`no team` is a header that p
   team verb takes `none`**: `/park @none`, `/quit @none` and `@none /park` are refused in `aimAt`, since one keystroke would
   park or stop every loose agent.
 - **Edges.** A chat opens whenever the roster draws the header, a manager-only box (a fresh `wake`) included; there a plain
-  line is refused with the draft kept (`no agent without a team is running · @manager reaches the manager` - `/resume none`
-  would wake no one, so the team notice is not reused), and with no box at all `/chat none` says `no team has no one on the roster:
-  there is no chat to open`. Membership follows every report (`rechanneledChats`): an agent given a team leaves, one that
+  line is refused with the draft kept (`no agent without a team is running · /resume <name> wakes one`, and
+  ` · @manager reaches the manager` while one runs: `/resume none` would wake no one, so the team notice is not reused), and
+  with no box at all `/chat none` says `the no team box has no one on the roster: there is no chat to open`. A line that opens
+  with a path-like `@`, a `/` or a `!` keeps its own addressee, as in a team's chat, so `@src/x …` still goes to the manager. Membership follows every report (`rechanneledChats`): an agent given a team leaves, one that
   leaves its last team or a new loose agent joins, and a room on `none` whose box empties returns to `all`. A chat is not
   restored on reopen, as no pane is. An ended manager row is the one a report cannot drop, so a test that empties the box
   ends it instead.

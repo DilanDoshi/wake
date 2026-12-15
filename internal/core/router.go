@@ -111,8 +111,8 @@ type Addressee struct {
 }
 
 // OnTeam is whether the addressee is a member of team: it carries the tag, or the
-// team is NoTeamName and it carries none. The one definition of membership, read by
-// Resolve and by the room's own team lists.
+// team is NoTeamName and it carries none. Membership among the live addressees, read
+// by Resolve and by the room's team lists over them (ui's Agent.OnTeam is the roster's).
 func (a Addressee) OnTeam(team string) bool {
 	if team == NoTeamName {
 		return len(a.Teams) == 0

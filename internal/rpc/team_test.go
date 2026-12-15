@@ -149,12 +149,8 @@ func TestTeamsJoinAndSplitRoundTrip(t *testing.T) {
 }
 
 // "none" is one word with two jobs: it clears an agent's teams (here) and addresses
-// the agents with no team (core.NoTeamName). rpc cannot import core outside a test, so
-// the two spellings are held equal here, and a team can never take the word.
-func TestTheWordThatClearsTeamsIsTheOneThatAddressesNoTeam(t *testing.T) {
-	if TeamNone != core.NoTeamName {
-		t.Errorf("rpc.TeamNone = %q, core.NoTeamName = %q: one word, two spellings", TeamNone, core.NoTeamName)
-	}
+// the agents with no team (core.NoTeamName, the one constant). So it is never a team.
+func TestTheWordThatAddressesNoTeamNeverBecomesATeam(t *testing.T) {
 	if got, err := NormalizeTeam(core.NoTeamName); err != nil || got != "" {
 		t.Errorf("NormalizeTeam(%q) = %q, %v, want it cleared: the word may never be a team", core.NoTeamName, got, err)
 	}

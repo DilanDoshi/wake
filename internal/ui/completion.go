@@ -389,7 +389,7 @@ func (a App) addressees(typed string, leading bool) (names []string, tags map[st
 		}
 		names, tags = tagged(names, tags, offer, offerTag{suffix: teamMenuSuffix})
 	}
-	if offer := agentPrefix + core.NoTeamName; strings.HasPrefix(core.NoTeamName, lower) && liveTeam[offer] {
+	if offer := agentPrefix + core.NoTeamName; strings.HasPrefix(core.NoTeamName, lower) && liveTeam[offer] && !live[offer] {
 		names, tags = tagged(names, tags, offer, offerTag{suffix: noTeamMenuSuffix})
 	}
 	if strings.HasPrefix(core.BroadcastName, lower) {

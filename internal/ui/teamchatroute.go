@@ -20,15 +20,22 @@ const teamChatEmpty = "no one on @%s is running · %s %s wakes them"
 
 // noTeamChatEmpty is the same refusal in the no-team chat: `/resume none` wakes no one, and
 // the manager, which the box shows, is reached by its own name.
-const noTeamChatEmpty = "no agent without a team is running · @manager reaches the manager"
+const noTeamChatEmpty = "no agent without a team is running · " + resumeVerb + " <name> wakes one"
+
+// noTeamChatManager is said after it while a manager is running, which the box shows
+// but a plain line never reaches.
+const noTeamChatManager = " · " + agentPrefix + core.ManagerName + " reaches the manager"
 
 // reportEmptyChat says a plain line was refused for want of a live member.
-func reportEmptyChat(team string) {
-	if team == core.NoTeamName {
+func (a App) reportEmptyChat(team string) {
+	switch {
+	case team != core.NoTeamName:
+		notice.Report(teamChatEmpty, team, resumeVerb, team)
+	case a.service().ID != "":
+		notice.Report("%s%s", noTeamChatEmpty, noTeamChatManager)
+	default:
 		notice.Report("%s", noTeamChatEmpty)
-		return
 	}
-	notice.Report(teamChatEmpty, team, resumeVerb, team)
 }
 
 // teamDraft is wire as routed in a team's chat: `@team ` ahead of a plain line - an

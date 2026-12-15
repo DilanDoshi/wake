@@ -23,6 +23,7 @@ sidebar as activity, not in the room as prose.
 |---|---|
 | `@sydney look at the retry logic` | just sydney |
 | `@all pause what you are doing` | everybody, with a count of the turns it starts |
+| `@none update the notes` | every running agent that is on no team (not the manager) |
 | anything with no `@` | the **manager** — the room seats one by default |
 
 An unaddressed message goes to the **manager**, the session Wake seats in every room to field exactly
@@ -89,8 +90,9 @@ header** out, Shift-click it, or press `⌃Y`, `⌃B` or `⌃D` on it, or type `
 
 A line with no `@` typed there goes to every running agent with no team, once each, and not to the manager, which is
 drawn in the box but reached by `@manager …`. `@none …` is the same address anywhere, in the room too, and the `@`
-menu offers it (`@none (no team)`) while such an agent is running. When only the manager is running, a plain line is
-refused (`no agent without a team is running · @manager reaches the manager`) and your draft is kept. The group follows
+menu offers it (`@none (no team)`) while such an agent is running. When no agent with no team is running (only the manager, say), a plain line is
+refused (`no agent without a team is running · /resume <name> wakes one`, with `@manager reaches the manager` after it while one runs) and your draft is kept.
+A line that begins with `@`, `/` or `!` keeps its own addressee, as in a team's chat: `@src/main.go …` goes to the manager. The group follows
 the fleet: an agent you give a team leaves it, and one that leaves its last team, or a new one, joins. `none` is not a
 team name, and `/park @none` and `/quit @none` are refused: they would take every loose agent at once.
 

@@ -39,7 +39,7 @@ const (
 
 	// noTeamVerb refuses `@none`, which reaches the agents with no team and is no team a
 	// verb may take: no spelling of park or quit takes every loose agent at once.
-	noTeamVerb = agentPrefix + core.NoTeamName + " is the agents with no team, not a team: " +
+	noTeamVerb = agentPrefix + core.NoTeamName + " reaches the agents with no team, but it is not a team: " +
 		parkVerb + " or " + quitVerb + " them by name"
 
 	// teamAtRest is a team verb over a team with nothing running.
@@ -80,13 +80,13 @@ func (a App) aimAt(fields []string, usage string) (aim, bool) {
 		notice.Report("%s", usage)
 		return aim{}, false
 	}
-	if strings.EqualFold(who, core.NoTeamName) {
-		notice.Report("%s", noTeamVerb)
-		return aim{}, false
-	}
 	agent, named := a.fleet.ByName(who)
 	if named && agent.State != rpc.StateParked {
 		return aim{agent: agent}, true
+	}
+	if strings.EqualFold(who, core.NoTeamName) { // after a live agent of the name, as Resolve reads it
+		notice.Report("%s", noTeamVerb)
+		return aim{}, false
 	}
 	team := strings.ToLower(who)
 	if members := a.teamLive(team); len(members) > 0 {
