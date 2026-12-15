@@ -114,3 +114,49 @@ func TestAtManagerInTheNoTeamChatReachesTheManagerAlone(t *testing.T) {
 		t.Errorf("the no team chat shows %d replies to @manager, want the manager's alone.\n%s", n, s.dump())
 	}
 }
+
+func TestTheCursorKeysOnTheNoTeamHeaderOpenItsChat(t *testing.T) {
+	const cols, rows = 200, 40
+	s := noTeamFleet(t, cols, rows)
+	// A plain click leaves the cursor on the header, which is what ⌃Y and ⌃B then open.
+	s.click(cols-4, s.header(cols, "no team"))
+	s.await("no team ─╮")
+	s.send("\x19") // ⌃Y
+	s.await(noTeamTitle)
+	s.send("\x17")
+	s.awaitGone(noTeamTitle)
+	s.click(cols-4, s.header(cols, "no team"))
+	s.send("\x02") // ⌃B
+	s.await(noTeamTitle)
+}
+
+func TestNoneIsAnAddressInTheRoomAndReachesTheLooseAgentsAlone(t *testing.T) {
+	const cols, rows = 200, 40
+	s := noTeamFleet(t, cols, rows)
+	s.send("@none roll call\r")
+	s.awaitCount(heardPrefix+"roll call", 2) // the two loose agents, in the room; not t1, not the manager
+	s.settle()
+	if n := strings.Count(s.text(), heardPrefix+"roll call"); n != 2 {
+		t.Errorf("%d replies to @none in the room, want the two loose agents' alone.\n%s", n, s.dump())
+	}
+}
+
+func TestAPlainLineInTheNoTeamChatOfAManagerAloneIsRefusedAndKept(t *testing.T) {
+	const cols, rows = 200, 40
+	withScriptedAgent(t, "")
+	t.Setenv("WAKE_SOCKET", tempSocket(t))
+	s := startWake(t, cols, rows) // a bare wake: the manager alone
+	s.await("no team")
+	s.send("/chat none\r")
+	s.await(noTeamTitle)
+	s.send("anyone there?\r")
+	s.await("no agent without a team is running")
+	if !strings.Contains(region(s.settle(), chatLeft, cols-sidebarCols, 0, rows), "> anyone there?") {
+		t.Errorf("the draft was not kept after the refusal.\n%s", s.dump())
+	}
+	if strings.Contains(s.text(), heardPrefix+"anyone there?") {
+		t.Errorf("the line reached the manager, which the no team chat never writes to.\n%s", s.dump())
+	}
+	s.send("\x15@manager hello\r") // ⌃U clears the draft; @manager reaches it
+	s.awaitCount(heardPrefix+"hello", 2)
+}
