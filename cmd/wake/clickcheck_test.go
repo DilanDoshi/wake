@@ -191,3 +191,18 @@ func TestTheInsideOfTheBoxNamesTheClickBeingAskedFor(t *testing.T) {
 		}
 	}
 }
+
+// A drag with Ctrl held (it does not arrive as a drag in cmux) must not tick the
+// drag, and the screen says what to do instead.
+func TestACtrlHeldDragDoesNotTickTheDragAndTheScreenSaysWhy(t *testing.T) {
+	m := newModel()
+	m = feed(m, press(m, false, false), release(m), press(m, true, false), release(m), press(m, false, true), release(m))
+	motion := at(m, tea.MouseActionMotion, tea.MouseButtonLeft, false, true)
+	m = feed(m, press(m, false, true), motion, release(m))
+	if m.probe.Step(termsetup.ClickDrag).State == termsetup.StepArrived {
+		t.Fatalf("a Ctrl-held drag ticked the drag: %+v", m.probe)
+	}
+	if v := m.View(); !strings.Contains(v, "Ctrl held: drag with no key held") {
+		t.Errorf("the screen does not say why:\n%s", v)
+	}
+}

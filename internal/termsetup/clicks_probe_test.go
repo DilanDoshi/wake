@@ -323,3 +323,39 @@ func TestARepeatedPressIsNeverATrueSecondOne(t *testing.T) {
 		t.Errorf("a repeated press during a drag lost its movement: %+v", got)
 	}
 }
+
+// cmux (the owner's probe, 2026-12-15): a drag with Ctrl held does not arrive as
+// a drag, while a plain drag does. Wake uses no modified drag, so the check asks
+// for a plain one, and a modified drag must neither tick it nor pass in silence.
+func TestAModifiedDragIsNotAPlainDragAndSaysWhatWasHeld(t *testing.T) {
+	atDrag := NewProbe().Press(plain).Release().Press(shiftP).Release().Press(ctrlP).Release()
+	for _, tc := range []struct {
+		name  string
+		press Press
+		want  string
+	}{
+		{"Ctrl", ctrlP, "Ctrl held"},
+		{"Shift", shiftP, "Shift held"},
+		{"both", Press{Button: ButtonLeft, Shift: true, Ctrl: true}, "Ctrl+Shift held"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			p := atDrag.Press(tc.press).Motion().Release()
+			got := p.Step(ClickDrag)
+			if got.State != StepPending || !strings.Contains(got.Hint, tc.want) || !strings.Contains(got.Hint, "no key held") {
+				t.Fatalf("a drag with %s held left %+v, want it pending with a hint naming what was held", tc.name, got)
+			}
+			if k, _ := p.Asking(); k != ClickDrag {
+				t.Errorf("the probe moved on from the drag after a modified one")
+			}
+			if got := drag(p).Step(ClickDrag); got.State != StepArrived || got.Hint != "" {
+				t.Errorf("a plain drag after it left %+v, want arrived with no hint", got)
+			}
+		})
+	}
+}
+
+func TestCmuxsGhosttyRowRecordsThatACtrlHeldDragDoesNotArrive(t *testing.T) {
+	if note := InfoFor(Ghostty).Clicks[ClickDrag].Note; !strings.Contains(note, "Ctrl held") {
+		t.Errorf("Ghostty's drag note does not record the Ctrl-held drag: %q", note)
+	}
+}

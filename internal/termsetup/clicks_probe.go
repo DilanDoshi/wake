@@ -91,8 +91,25 @@ func (p Probe) Press(e Press) Probe {
 		return p.modified(k, e, e.Shift && !e.Ctrl, "Shift", "")
 	case ClickCtrl:
 		return p.modified(k, e, e.Ctrl && !e.Shift, "Ctrl", "; the terminal turned the Ctrl-click into one")
+	case ClickDrag:
+		// Wake has no modified drag: say what was held rather than let it pass in silence.
+		if e.Button == ButtonLeft && (e.Shift || e.Ctrl) {
+			return p.hinted(k, "pressed with "+heldKeys(e)+" held: drag with no key held")
+		}
 	}
 	return p // a drag is judged at its release
+}
+
+// heldKeys names the Shift and Ctrl held with a press.
+func heldKeys(e Press) string {
+	switch {
+	case e.Shift && e.Ctrl:
+		return "Ctrl+Shift"
+	case e.Ctrl:
+		return "Ctrl"
+	default:
+		return "Shift"
+	}
 }
 
 // modified judges a Shift or Ctrl press: the right one completes the step,

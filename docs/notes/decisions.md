@@ -7469,7 +7469,10 @@ or header, `⇧↑↓` and `↵`), so a click that cannot arrive costs nothing t
     so a read-only audit warns on them (last assignment wins; only the main file, not a `config-file` it includes).
   - **cmux.** Libghostty-based, "not a fork of Ghostty", reads `~/.config/ghostty/config` (its README). Its own AppKit
     view is its own code, so only the owner's probe of 2026-12-15 proves it: plain, Shift, Ctrl, Ctrl+Shift and
-    right-click all arrived with XTSHIFTESCAPE on.
+    right-click all arrived with XTSHIFTESCAPE on. A second probe by the owner in the check: all five ticked, but "ctrl
+    click/drag didn't work but click drag did": **a drag with Ctrl held does not arrive as a drag in cmux** (a Ctrl-click
+    does). Wake has no Ctrl-drag, so it is recorded, and the check's drag step asks for a plain drag and says "pressed with
+    Ctrl held: drag with no key held" rather than tick, or stay silent, on a modified one (`Probe.Press`).
   - **Terminal.app.** Observed, not documented: the owner's probe (2026-12-15) saw plain `<0`, Shift `<4`, Ctrl `<16`,
     Ctrl+Shift `<20`, Option `<8` and right `<2` all arrive in SGR encoding. **Ctrl and Ctrl+Shift send the press twice, then
     one release**, so the check counts a press identical to the one still held as the same click (`Probe.Press`). A drag was

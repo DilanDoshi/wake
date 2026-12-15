@@ -25,7 +25,7 @@ const (
 
 var ghosttyClicks = map[ClickKind]Click{
 	ClickPlain: arrives(mouseOn),
-	ClickDrag:  arrives(mouseOn),
+	ClickDrag:  arrives(mouseOn + "; seen in cmux: a drag with Ctrl held does not arrive as one, which Wake does not use"),
 	ClickShift: arrives("Wake asks for it (XTSHIFTESCAPE); `mouse-shift-capture = never` would refuse it"),
 	ClickCtrl:  arrives("Ghostty hands it to a program that has the mouse, not to its context menu"),
 }
