@@ -80,6 +80,20 @@ every chat. When nobody on the team is running, a line without an `@` is refused
 running · /resume backend wakes them`) and your draft is kept; the history stays. An agent you add with
 `/team` shows up in the chat at once, and one on several teams is in each team's chat.
 
+### The agents with no team
+
+The `no team` box is a group like a team: **click it** (or put the cursor on it with `⇧↑↓` and press `↵`) and the room
+shows the agents with no team and the manager's seat, its box lit and its composer edge reading `no team`. **Drag its
+header** out, Shift-click it, or press `⌃Y`, `⌃B` or `⌃D` on it, or type `/chat none`, and it opens a pane of its own,
+`group chat · no team`, that works as a team's chat does: one per window, `⌃W` closes it, a lone `@name` narrows it.
+
+A line with no `@` typed there goes to every running agent with no team, once each, and not to the manager, which is
+drawn in the box but reached by `@manager …`. `@none …` is the same address anywhere, in the room too, and the `@`
+menu offers it (`@none (no team)`) while such an agent is running. When only the manager is running, a plain line is
+refused (`no agent without a team is running · @manager reaches the manager`) and your draft is kept. The group follows
+the fleet: an agent you give a team leaves it, and one that leaves its last team, or a new one, joins. `none` is not a
+team name, and `/park @none` and `/quit @none` are refused: they would take every loose agent at once.
+
 ### What you said from the room shows up in their conversation
 
 A message you route from the room lands in the room *and* in the conversation of everyone it
@@ -138,7 +152,7 @@ key the bar does not read lets go of it and leaves the filter standing, lit, unt
 same search as a box over the composer; it never focuses the bar.
 
 Each section of the roster is drawn as a **box**: a team's name is the top edge, its agents stand between
-walls, and a closing row ends it; the agents with no team sit in a box of their own, headed `no team` (a label that picks nothing),
+walls, and a closing row ends it; the agents with no team sit in a box of their own, headed `no team` (a channel like a team's, below),
 under `all`, which reads `all · 22` for the 22 agents the fleet holds, the manager included. An agent on
 several teams is drawn in each of its teams' boxes, with the same state in every row, and counted once in `all`;
 with the cursor on it every copy is lit and the one the cursor is on is brighter, `⇧↑↓` stops on each row, and a

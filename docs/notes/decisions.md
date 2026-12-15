@@ -7265,6 +7265,42 @@ each split once - are unchanged, so it is no tiling and no multiplexer).
 - **Held by** `teamchat_test.go`, `teamchatsend_test.go`, `teamchatview_test.go`, `teamchatopen_test.go`,
   `teamchatmouse_test.go` and the pty `cmd/wake/teamchatscreen_unix_test.go`.
 
+## 2026-12-15 — the agents with no team are a channel and a chat of their own, the reserved team `none` (the owner, via wake-orch)
+
+The owner asked for the sidebar's `no team` box to work like a team's header: clickable to filter the room, and openable
+as a group chat pane. This supersedes 2026-11-25's "`no team` is a header that picks nothing" and its "never lit".
+
+- **`no team` is the channel `none`.** `rpc.TeamNone` was already the word that clears an agent's teams, so it can never be
+  a real team (`NormalizeTeam`), and `core.NoTeamName` is the same word (held equal by `TestTheWordThatClearsTeamsIsTheOneThatAddressesNoTeam`).
+  Everything a team header does is keyed on a channel word, so the box needed the word and a label: a click or `↵` picks
+  it, it is a `⇧↑↓` stop after `all`, a drag source (Shift-click, `⌃Y` `⌃B` `⌃D`, `/chat none`), lit while picked, with the
+  pane `team:none` titled `group chat · no team` (`channelLabel`, the one place the word becomes the label). The members are
+  the roster's top block plus the manager's seat (`Fleet.channelKey`), so the box and the channel are one predicate.
+- **One router, one definition of membership.** `core.Resolve` fans `@none words` out to every live addressee wearing no
+  team, each once, through its team step; `Addressee.OnTeam` is membership for both `Resolve` and the UI's `teamLive`. The
+  manager is the service and never in `live`, so `@none` excludes it exactly as `@all` does, and `@manager` reaches it.
+  The chat's plain line is `@none <line>` through `teamDraft`; no new caller of `route`. **Including the manager is a
+  one-line change**: the team step appends `service.ID` for the word `none`; the manager's seat in the channel is separate
+  and already there.
+- **Rejected:** N one-agent sends in one write (it hand-builds a `core.Route`, a second fan-out beside core's, and the target line
+  needs the same merge), and tagging loose agents with a synthetic `none` team in `App.live` (it puts a lie in
+  `Addressee.Teams`, which `/team leave`'s completion and the live-team offers read).
+- **Consequences, all deliberate.** `@none words` is an address in the main room too, and a lone `@none` narrows the room
+  to the loose agents' threads. The daemon refuses an agent named `none` (`reservedNames`, derived from router.go by
+  `TestTheReservedNamesAreExactlyTheOnesRoutingSpends`). The `@` menu offers `@none (no team)` exactly while `Resolve`
+  would route it (`liveTeamOffers`; an outside session called none is not offered then, `routedNames`). **No spelling of a
+  team verb takes `none`**: `/park @none`, `/quit @none` and `@none /park` are refused in `aimAt`, since one keystroke would
+  park or stop every loose agent.
+- **Edges.** A chat opens whenever the roster draws the header, a manager-only box (a fresh `wake`) included; there a plain
+  line is refused with the draft kept (`no agent without a team is running · @manager reaches the manager` - `/resume none`
+  would wake no one, so the team notice is not reused), and with no box at all `/chat none` says `no team has no one on the roster:
+  there is no chat to open`. Membership follows every report (`rechanneledChats`): an agent given a team leaves, one that
+  leaves its last team or a new loose agent joins, and a room on `none` whose box empties returns to `all`. A chat is not
+  restored on reopen, as no pane is. An ended manager row is the one a report cannot drop, so a test that empties the box
+  ends it instead.
+- **Held by** `noteamchat_test.go`, `noteamchatsend_test.go`, `routernone_test.go`, the revised `rosterall_test.go`
+  (the box lit when picked, a stop, a click target) and the pty `cmd/wake/noteamchatscreen_unix_test.go`.
+
 ## 2026-12-13 — a room draft with nothing after its mention is not sent (the owner, via wake-orch)
 
 The owner's report: "If I do @session in the main room and hit Enter, I should not be able to send that message

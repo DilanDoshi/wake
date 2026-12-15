@@ -38,6 +38,18 @@ and the 2026-09-29 audit found over forty entries still reading as open that wer
 
 ---
 
+## FOLLOW-UP, 2026-12-15 — the no-team group reaches only part of what a team's name does
+
+`none` is the agents with no team, addressed by `@none` and opened by `/chat none` (`decisions.md`, 2026-12-15). It was not
+carried further than the ask:
+
+- **`/resume none`, `wake status --team none`, the manager's `send_to_team` and `set_team`** read a real team name and
+  know nothing of `none`. The manager's send resolves a team itself, not through `core.Resolve`.
+- **`/park @none` and `/quit @none` are refused**, not made to act on every loose agent. If the owner wants them, `aimAt`
+  is the one place, and the team's confirm card would need a name for the group.
+- **A chat is not marked on the sidebar and joins no ring**, as a team's is not; there is no key for the `no team` chat
+  beyond the header's.
+
 ## KNOWN GAP, 2026-12-09 — some ask-card key lines are not fitted to the bottom edge, so a narrow pane cuts them with `…`
 
 `cardFrame` hands the key line the room the bottom edge keeps for a label (`titleRoom`, `titledEdge`'s own), and a
