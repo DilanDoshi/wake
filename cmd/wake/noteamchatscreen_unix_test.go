@@ -54,8 +54,10 @@ func TestDraggingTheNoTeamHeaderOpensItsChatAndAPlainLineReachesTheLooseAgentsAl
 	if n := strings.Count(chat, heardPrefix+"hold the deploy"); n != 2 {
 		t.Errorf("the no team chat shows %d replies, want the two loose agents' (not t1's, not the manager's).\n%s", n, s.dump())
 	}
-	if strings.Contains(chat, "t1") {
-		t.Errorf("backend's t1 is in the no team chat.\n%s", s.dump())
+	// A leak to t1 or the manager would answer in the room, where every thread draws: two loose
+	// agents are four replies on screen, the chat's two and the room's two, and no more.
+	if n := strings.Count(s.text(), heardPrefix+"hold the deploy"); n != 4 {
+		t.Errorf("%d replies on screen, want the two loose agents' in the chat and in the room.\n%s", n, s.dump())
 	}
 }
 
