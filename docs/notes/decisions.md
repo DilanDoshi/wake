@@ -7251,7 +7251,7 @@ each split once - are unchanged, so it is no tiling and no multiplexer).
 - **A leading `@word` that names nobody** (a file mention) goes where the room sends it, to the manager (parity; the
   owner, via wake-orch).
 - **It opens the ways an agent does, from the header**: drag (`dragSource` takes a header; outline, tag and drop zones
-  are id-based and unchanged), Shift-click below the focused pane, `⌃Y` `⌃B` `⌃D` with the roster cursor on a header,
+  are id-based and unchanged), Shift-click (below the focused pane; a new column since 2026-12-15), `⌃Y` `⌃B` `⌃D` with the roster cursor on a header,
   `/chat <team>` (with or without the `@`; its open is handed back through Update, since the command table is read
   while the package initializes). A plain click or `↵` on a header still filters the room. One per team: opening an open
   one focuses it. `all` is no team and no drag source.
@@ -7444,3 +7444,35 @@ terminal draws it.
 - **Untested.** Ghostty, cmux and iTerm; they decode UTF-8 across reads and are expected to be fine. A take that shows
   `Ready  working` again, or a row a cell short, is this: check that it ran under the relay. Left alone: the relay's own
   `tcsetattr(TCSADRAIN)` on the way out fails the same way if a resize lands then (it prints a traceback after the take).
+
+## 2026-12-15 — a Shift- or Ctrl-click on a team's header opens its chat to the right, not below (the owner, via wake-orch)
+
+The owner's words: "click on team bar should open the group chat to the right not below". 2026-12-13 made a
+header's Shift-click open the chat below the focused pane, mirroring an agent's row, where Shift-click is `⌃B`. On a
+header that was the wrong half: the owner reaches for a modified click and expects the chat beside the room.
+
+- **A header's Shift-click or Ctrl-click (either, or both) is a new column**, through `openInNewPane` - the placement
+  of a click on an agent's row, not `⌃Y`'s, which is `openRight`, beside the focused pane. So the chat goes to the
+  grid's right end whichever column holds the keys, a window that carries one column replaces the pane on screen
+  (2026-11-20), and a chat already open is only focused. The branch is `dropped`'s alone: an agent's Shift-click stays
+  `openBelow`, now guarded `!chat`, and a header's falls through to the new-column case; `pressedBy` records Ctrl
+  (`agentDrag.ctrl`), which only a header reads. The rule keys on `teamChatTeam(id)`, never on a team's name, so any
+  header that is a chat source (the no-team header, once it is one) takes it.
+- **Why both.** The owner's cmux delivers each modifier as its own report once `CSI > 1 s` is on (a probe, `live-testing.md`
+  §4): `<0` plain, `<4` Shift, `<16` Ctrl, `<20` both, `<2` a right-click. Ctrl was never read before, so a header
+  Ctrl-click was a plain click. Right-clicks stay ignored.
+- **A plain click is unchanged** (it picks the room's channel and opens nothing), and so is a modifier held through a
+  drag: the drop zone decides, a pane's lower half opening below. An agent's Ctrl-click is the plain click.
+- **Below stays reachable** by `⌃B` with the cursor on the header and by dropping the header on a pane's lower half;
+  that is also why the header's click no longer says `noRowBelow` from a lower pane: it never goes below.
+- **The owner's report did not reproduce on `c8e00d71`.** "It opened below when I did Ctrl-click, not Shift-click": the
+  exact `<16` report on that build is a plain click (the room's composer title becomes the channel and no chat opens,
+  the pty test run against that build's `agentdrag.go`), and a Shift report opened it below. What reached Wake in that
+  session is not known.
+- **Held by** `teamheaderclick_test.go` (each of Shift, Ctrl and both: a new column; not refused from a lower pane; the
+  chat replaces the conversation shown in a one-column window; appended at the right end from a column that is not the
+  last; an open chat only focused; a drag still drops below; an agent's Ctrl-click is a plain click) and the pty
+  `TestAShiftClickOnATeamHeaderOpensItsChatToTheRightAndCtrlBOpensItBelow` and `TestACtrlClickOnATeamHeaderOpensItsChatToTheRight`.
+  Eight mutations each turn a named test red: the header branch back to `openBelow`; the agent's Shift-click going right;
+  a plain header click opening the chat; a modified drag ignoring its below zone; Ctrl not recorded; Ctrl still picking
+  the channel; `openRight` in place of `openInNewPane`; an agent row reading Ctrl.
