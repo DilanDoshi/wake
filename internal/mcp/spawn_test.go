@@ -262,8 +262,8 @@ func TestSpawnAgentRefusesADirectoryTheFleetIsNotIn(t *testing.T) {
 	if err == nil {
 		t.Fatal("spawn_agent accepted a directory no agent is working in. The bound is the whole of why this tool adds no reach onto the machine: unbounded, its argument is a path a model chose")
 	}
-	if !strings.Contains(err.Error(), "list_agents") {
-		t.Errorf("the refusal is %q and does not say where the directories come from. A model told only 'no' will try another path", err)
+	if !strings.Contains(err.Error(), "/repo/api") {
+		t.Errorf("the refusal is %q and does not name the directories it accepts. A model told only 'no' will try another path", err)
 	}
 	if len(acts.spawned) != 0 {
 		t.Errorf("a refused spawn still started something in %v", acts.spawned)
