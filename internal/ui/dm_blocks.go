@@ -30,7 +30,7 @@ const (
 	userLabel     = "› you"
 	echoedLabel   = "⟲ transcript"
 	promptLabel   = "› prompt"
-	roomTurnLabel = "› you · from main chat"
+	roomTurnLabel = "› you · from chat"
 
 	thinkingLabel   = "✻ thinking"
 	permissionLabel = "⚠ permission request"

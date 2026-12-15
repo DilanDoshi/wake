@@ -18,7 +18,7 @@ const (
 	// helpRoomOnly and helpBareOnly tag the two kinds of command that work in less
 	// than every form: roomCommands is the room's alone, bareOnlyCommands is Wake's
 	// only without an argument and reaches the agent with one.
-	helpRoomOnly = "main chat only"
+	helpRoomOnly = "main chat or a team chat only"
 	helpBareOnly = "bare only; with an argument it reaches the agent"
 )
 

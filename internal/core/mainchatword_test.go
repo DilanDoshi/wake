@@ -5,7 +5,8 @@
 //
 // Like argv_test.go it reads string literals out of the AST of the walk
 // airlock_test.go declares, so a comment that explains the old word is not a
-// hit and a literal in any package is.
+// hit and a literal in any package is. There is no escape for the English word:
+// a string that means space is reworded ("no space for a third column").
 
 package core
 
@@ -20,7 +21,7 @@ import (
 // wire names alone (`room_history`: "m" and "_" are both word characters), and
 // "the group chat" is the old name for the main one only: a team's own chat is
 // still a group chat (`group chat · backend`).
-var oldChatName = regexp.MustCompile(`(?i)\broom\b|\bthe group chat\b`)
+var oldChatName = regexp.MustCompile(`(?i)\broom\b|\bthe\s+group\s+chat\b`)
 
 func TestNoStringNamesMainChatTheRoom(t *testing.T) {
 	named := 0
@@ -53,6 +54,8 @@ func TestTheOldNameDetectorSeesTheOldFormsAndOnlyThose(t *testing.T) {
 		{"`wake` reopens the room.", true},
 		{"so there is no room to get back to", true},
 		{"You do not read the group chat.", true},
+		{"that team's group\nchat", false},
+		{"in the group\nchat", true},
 		{"room_history", false},
 		{"from_room", false},
 		{"main chat", false},

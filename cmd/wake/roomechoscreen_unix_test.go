@@ -26,7 +26,7 @@ func TestARoomMessageIsDrawnInTheAddressedPane(t *testing.T) {
 	s.settle()
 
 	s.send("@" + names[0] + " ship it\r")
-	s.await("from main chat")
+	s.await("you · from chat")
 	s.settle()
 
 	if n := strings.Count(s.text(), "ship it"); n < 2 {
