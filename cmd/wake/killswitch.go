@@ -253,7 +253,7 @@ type killSwitch struct {
 // A nil switch is the whole of the not-a-tty case - `wake` with its input piped
 // is not a session anybody is pressing keys at - and every method below is safe
 // on one, so no caller tests for it.
-func armKillSwitch(socket string) (*killSwitch, error) {
+func armKillSwitch(socket, farewell string) (*killSwitch, error) {
 	if !term.IsTerminal(os.Stdin.Fd()) {
 		return nil, nil
 	}
@@ -267,7 +267,7 @@ func armKillSwitch(socket string) (*killSwitch, error) {
 		return nil, fmt.Errorf("opening the input pipe: %w", err)
 	}
 	k := newKillSwitch(os.Stdin, os.Stdout, state, pipe, feed)
-	k.socket = socket
+	k.socket, k.farewell = socket, farewell
 	k.startReading()
 	go k.pump()
 	go k.forward()

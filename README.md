@@ -52,8 +52,8 @@ the start and end of a line (it writes the config for Ghostty, Kitty and Alacrit
 for iTerm2, VS Code, WezTerm and Terminal.app), and it says which **clicks** your terminal gives Wake: a
 click, a drag, Shift-click and Ctrl-click. `wake setup-terminal --check-clicks` shows what really
 arrives, by asking you to click, Shift-click, Ctrl-click and drag in a box. A terminal that keeps a click
-for itself costs you nothing you cannot do from the keyboard: each click has a key that does the same
-([the mouse](docs/user_manual/03-keyboard.md#the-mouse)).
+for itself costs you nothing you cannot do another way: each click has a key that does the same, or, for
+selecting text, your terminal's own selection ([the mouse](docs/user_manual/03-keyboard.md#the-mouse)).
 
 ## Getting started
 

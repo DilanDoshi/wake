@@ -76,37 +76,36 @@ func runSetupTerminal(args []string, in io.Reader, out io.Writer) error {
 	if err := say(out, "detected: %s", term); err != nil {
 		return err
 	}
-	if inMux {
-		warning := termsetup.MultiplexerWarning(mux)
-		if opts.CheckClicks {
-			warning = termsetup.MultiplexerClickNote(mux)
-		}
-		if err := say(out, "%s", warning); err != nil {
-			return err
-		}
-	}
 	if opts.CheckClicks {
-		return runCheckClicksOnly(term, configHome, mux, out)
+		return runCheckClicksOnly(term, env, mux, out)
 	}
-
-	if opts.Undo {
-		// A manual-only terminal has nothing wake wrote, so Undo returns the
-		// same add-steps ManualOnly result Apply does - which reads as
-		// instructions to add the binding, the opposite of undo. Say the
-		// undo-shaped thing here instead.
-		if !termsetup.InfoFor(term).AutoWritable {
-			return say(out, "nothing to undo: wake setup-terminal never writes %s's config. If you added the binding by hand, remove it where you added it.", term)
-		}
-		result, err := termsetup.Undo(term, configHome)
-		if err != nil {
+	if inMux {
+		if err := say(out, "%s", termsetup.MultiplexerWarning(mux)); err != nil {
 			return err
 		}
-		return printSetupTerminalResult(result, out)
+	}
+	if opts.Undo {
+		return runSetupTerminalUndo(term, configHome, out)
 	}
 	if err := runSetupTerminalApply(term, configHome, opts.Yes, mux == termsetup.Cmux, in, out); err != nil {
 		return err
 	}
-	return runSetupTerminalClicks(term, configHome, mux, opts.Yes, in, out)
+	return runSetupTerminalClicks(term, env, mux, opts.Yes, in, out)
+}
+
+// runSetupTerminalUndo removes what Apply added. A manual-only terminal has
+// nothing wake wrote, so termsetup.Undo would return the same add-steps
+// ManualOnly result Apply does - which reads as instructions to add the binding,
+// the opposite of undo - so the undo-shaped thing is said here instead.
+func runSetupTerminalUndo(term termsetup.Emulator, configHome string, out io.Writer) error {
+	if !termsetup.InfoFor(term).AutoWritable {
+		return say(out, "nothing to undo: wake setup-terminal never writes %s's config. If you added the binding by hand, remove it where you added it.", term)
+	}
+	result, err := termsetup.Undo(term, configHome)
+	if err != nil {
+		return err
+	}
+	return printSetupTerminalResult(result, out)
 }
 
 // runSetupTerminalApply is the non-undo half: preview, confirm, write. cmux

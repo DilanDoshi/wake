@@ -20,7 +20,7 @@ func needs(note string, steps ...string) Click {
 
 const (
 	mouseOn     = "a program that turns mouse reporting on gets it, as Wake does"
-	unknownNote = "Wake does not know this terminal: run `wake setup-terminal --check-clicks`"
+	unknownNote = "Wake does not know this terminal, so nothing is known about this click"
 )
 
 var ghosttyClicks = map[ClickKind]Click{
@@ -70,7 +70,7 @@ var appleTerminalClicks = map[ClickKind]Click{
 var vscodeClicks = map[ClickKind]Click{
 	ClickPlain: arrives("the integrated terminal sends the mouse to a program that turns mouse events on"),
 	ClickDrag:  arrives("the integrated terminal sends the mouse to a program that turns mouse events on"),
-	ClickShift: arrives("on macOS; on Windows and Linux VS Code keeps Shift-click for its own selection"),
+	ClickShift: untested("arrives on macOS; on Windows and Linux VS Code keeps Shift-click for its own selection"),
 	ClickCtrl:  untested("Ctrl/Cmd-click opens a link under the pointer; elsewhere it is not confirmed"),
 }
 

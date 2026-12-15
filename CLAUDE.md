@@ -108,21 +108,19 @@ screen-scrapes** — all state comes from structured JSON on stdout.
   name. The unnamed fleet and a socket set by hand outside `~/.wake/fleets` refuse; the manager gets no
   tool for it. No CLI verb (deferred). `internal/daemon/fleetrename.go`, `internal/ui/fleetname.go`,
   `decisions.md` (2026-10-24).
-- **`wake setup-terminal` sets up keys and reports clicks** (owner's 2026-12-15 ask). The keys are written for
-  Ghostty, Kitty and Alacritty and printed for the rest, as before. The clicks - plain, drag, Shift, Ctrl,
-  double/triple - are **printed, never written**: each terminal's `Info.Clicks` says what its docs and source say
-  (`internal/termsetup/knowledge_clicks.go`), because none of the three written configs needs a click line, Kitty's
-  Shift-click would cost Shift-drag selection in every program (two optional lines, printed with that cost; owner's
-  D1), and the marker and snippets stay byte for byte what earlier versions wrote (the marker is part of
-  recognition). A read-only audit warns on Ghostty's `mouse-shift-capture = never` and `mouse-reporting = false`.
-  **`--check-clicks`** - and an offer at the end of an interactive run, never with `--yes`, `--undo` or a piped stdin -
-  runs `cmd/wake/clickcheck.go`: a Bubble Tea program through `armKillSwitch` (so ⌃C⌃C works and it reads the bytes a
-  room reads), cell-motion mouse, XTSHIFTESCAPE asked for and given back on every exit; it touches no socket and
-  writes no config. Its state is `termsetup.Probe` (a press held and repeated is **one** click: Terminal.app sends a
-  Ctrl-click's press twice), its words `ClickReport`. What arrived beats what the docs forecast. **The one-time first-run
-  notice is for every terminal on a machine not yet told** (owner's D2): the pty harness and `demo/setup.sh` mark the
-  scratch config home told. `internal/termsetup/clicks*.go`, `cmd/wake/setupclicks.go`, `clickcheck.go`,
-  `decisions.md` (2026-12-15).
+- **`wake setup-terminal` sets up keys and reports clicks** (owner's 2026-12-15 ask). Keys are written for Ghostty,
+  Kitty and Alacritty and printed for the rest, as before. Clicks (plain, drag, Shift, Ctrl, double/triple) are
+  **printed, never written**: each terminal's `Info.Clicks` holds what its docs and source say
+  (`internal/termsetup/knowledge_clicks.go`), since none of the three written configs needs a click line, Kitty's
+  Shift-click would cost Shift-drag selection in every program (printed with that cost, owner's ruling), and the
+  marker and snippets stay what earlier versions wrote. A read-only audit warns on Ghostty's `mouse-shift-capture =
+  never` and `mouse-reporting = false`. **`--check-clicks`**, also offered at the end of an interactive run (never with
+  `--yes`, `--undo` or a piped stdin), runs `cmd/wake/clickcheck.go`: a Bubble Tea program through `armKillSwitch` (it
+  reads a room's bytes; ⌃C⌃C works), XTSHIFTESCAPE asked for and given back on every exit, no socket, no config. Its
+  state is `termsetup.Probe` (a press repeated with no release is one click: Terminal.app doubles a Ctrl-click's), its
+  words `ClickReport`; what arrived beats what the docs forecast. **The one-time first-run notice is for every
+  terminal on a machine not yet told** (owner's ruling), so the pty harness, `demo/setup.sh` and the take tapes that re-point HOME
+  mark their scratch config home told. `decisions.md` (2026-12-15).
 - **The terminal's tab title is the fleet's name** (the owner's 2026-11-01 ask): every window on a fleet
   titles its terminal `sing-dev`; the unnamed fleet reads `default`, a hand-set socket outside
   `~/.wake/fleets` reads `wake`, and a `/wake-name` retitles every window. One OSC 2 per change through the

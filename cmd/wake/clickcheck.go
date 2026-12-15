@@ -11,10 +11,12 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"slices"
 	"strings"
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
+	"github.com/charmbracelet/x/ansi"
 
 	"github.com/DilanDoshi/wake/internal/termsetup"
 	"github.com/DilanDoshi/wake/internal/ui"
@@ -26,8 +28,8 @@ const clickCheckFarewell = "The click check was closed. Nothing was changed."
 
 const (
 	boxX, boxY, boxW, boxH = 2, 2, 44, 5
-	// minWidth and minHeight are the window the whole screen fits: the box, the
-	// four steps and the lines around them.
+	// minWidth and minHeight are the window the box, the four steps and the lines
+	// around them fit; a step's long hint is cut with an ellipsis where it does not.
 	minWidth, minHeight = boxX + boxW + 2, 14
 )
 
@@ -41,7 +43,7 @@ type clickCheckModel struct {
 }
 
 func newClickCheck(e termsetup.Emulator, mux termsetup.Multiplexer) clickCheckModel {
-	return clickCheckModel{emulator: e, mux: mux, probe: termsetup.NewProbe()}
+	return clickCheckModel{emulator: e, mux: mux, probe: termsetup.Probe{}}
 }
 
 // box is where a click counts, in the mouse's own 0-based cells.
@@ -88,7 +90,7 @@ func (m clickCheckModel) mouse(msg tea.MouseMsg) termsetup.Probe {
 		if !m.fits() || !m.inBox(msg.X, msg.Y) {
 			return m.probe
 		}
-		return m.probe.Press(termsetup.Press{Button: buttonOf(msg.Button), Shift: msg.Shift, Ctrl: msg.Ctrl, Alt: msg.Alt})
+		return m.probe.Press(termsetup.Press{Button: buttonOf(msg.Button), Shift: msg.Shift, Ctrl: msg.Ctrl})
 	case tea.MouseActionMotion:
 		if msg.Button == tea.MouseButtonLeft {
 			return m.probe.Motion()
@@ -115,8 +117,8 @@ func buttonOf(b tea.MouseButton) termsetup.Button {
 	}
 }
 
-// View draws the screen, cut to the window so a long hint never wraps a row
-// into the next.
+// View draws the screen, each row cut to the window with an ellipsis so a long
+// hint never wraps into the next row.
 func (m clickCheckModel) View() string {
 	if !m.fits() {
 		return fmt.Sprintf("Make this window bigger (at least %dx%d) to check clicks; q finishes.", minWidth, minHeight)
@@ -128,14 +130,18 @@ func (m clickCheckModel) View() string {
 	b.WriteString(m.boxLines() + "\n\n")
 	b.WriteString(strings.Join(steps, "\n") + "\n\n")
 	b.WriteString(m.footerLine())
-	return lipgloss.NewStyle().MaxWidth(m.width).MaxHeight(m.height).Render(b.String())
+	lines := strings.Split(b.String(), "\n")
+	for i, l := range lines {
+		lines[i] = ansi.Truncate(l, m.width, "…")
+	}
+	return strings.Join(lines[:min(len(lines), m.height)], "\n")
 }
 
 func (m clickCheckModel) titleLine() string {
 	left := fmt.Sprintf("Wake click check · %s", m.emulator)
 	right := "done"
 	if k, ok := m.probe.Asking(); ok {
-		right = fmt.Sprintf("step %d of 4", stepNumber(k))
+		right = fmt.Sprintf("step %d of %d", slices.Index(termsetup.ProbeOrder, k)+1, len(termsetup.ProbeOrder))
 	}
 	gap := max(1, boxX+boxW-lipgloss.Width(left)-lipgloss.Width(right))
 	return left + strings.Repeat(" ", gap) + right
@@ -146,16 +152,7 @@ func (m clickCheckModel) noteLine() string {
 	if m.mux == termsetup.NoMultiplexer {
 		return ""
 	}
-	return fmt.Sprintf("inside %s: this shows what %s passes on", m.mux, m.mux)
-}
-
-func stepNumber(k termsetup.ClickKind) int {
-	for i, s := range []termsetup.ClickKind{termsetup.ClickPlain, termsetup.ClickShift, termsetup.ClickCtrl, termsetup.ClickDrag} {
-		if s == k {
-			return i + 1
-		}
-	}
-	return 0
+	return fmt.Sprintf("inside %s: what arrives is what %s sends on", m.mux, m.mux)
 }
 
 func (m clickCheckModel) boxLines() string {
@@ -193,7 +190,7 @@ func (m clickCheckModel) stepLines() []string {
 	asking, _ := m.probe.Asking()
 	done := m.probe.Done()
 	var lines []string
-	for _, k := range []termsetup.ClickKind{termsetup.ClickPlain, termsetup.ClickShift, termsetup.ClickCtrl, termsetup.ClickDrag} {
+	for _, k := range termsetup.ProbeOrder {
 		s := m.probe.Step(k)
 		mark, detail := "○", ""
 		switch {
@@ -227,7 +224,7 @@ func orElse(s, fallback string) string {
 // kill switch, the alt screen, cell-motion mouse reporting, Shift-clicks asked
 // for and given back on every way out - runs the check and returns what it saw.
 func runClickCheckProgram(e termsetup.Emulator, mux termsetup.Multiplexer) (termsetup.Probe, error) {
-	kill, err := armKillSwitch("")
+	kill, err := armKillSwitch("", clickCheckFarewell)
 	if err != nil {
 		return termsetup.Probe{}, err
 	}
@@ -235,7 +232,6 @@ func runClickCheckProgram(e termsetup.Emulator, mux termsetup.Multiplexer) (term
 		return termsetup.Probe{}, errors.New("there is no terminal to check")
 	}
 	defer kill.restore()
-	kill.farewell = clickCheckFarewell
 	kill.watchSignals()
 
 	out := &guardedOutput{File: os.Stdout}

@@ -25,6 +25,10 @@ func TestEveryTerminalClassifiesEveryPhysicalClickWithAReason(t *testing.T) {
 			if strings.TrimSpace(c.Note) == "" {
 				t.Errorf("%v %v has a status and no note saying why", e, k)
 			}
+			// ClickReport prints this note under a click the check just failed to see.
+			if strings.Contains(c.Note, "--check-clicks") {
+				t.Errorf("%v %v sends the reader to the check, which the report is already of: %q", e, k, c.Note)
+			}
 		}
 	}
 }
@@ -90,7 +94,7 @@ func TestWhatEachTerminalDoesWithTheModifiedClicks(t *testing.T) {
 		{Alacritty, ClickCannot, ClickArrives},
 		{ITerm2, ClickUntested, ClickNeedsSetting},
 		{AppleTerminal, ClickArrives, ClickArrives},
-		{VSCode, ClickArrives, ClickUntested},
+		{VSCode, ClickUntested, ClickUntested}, // arrives on macOS, kept for selection on Windows and Linux
 		{WezTerm, ClickNeedsSetting, ClickArrives},
 		{Unknown, ClickUntested, ClickUntested},
 	} {

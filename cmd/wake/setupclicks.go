@@ -31,7 +31,7 @@ const checkClicksPrompt = "check your clicks now? [y/N] "
 // terminal, a warning for a setting in its config that refuses a click, and -
 // on a terminal, and never with --yes, which is the unattended form - the offer
 // to check.
-func runSetupTerminalClicks(e termsetup.Emulator, configHome string, mux termsetup.Multiplexer, yes bool, in io.Reader, out io.Writer) error {
+func runSetupTerminalClicks(e termsetup.Emulator, env map[string]string, mux termsetup.Multiplexer, yes bool, in io.Reader, out io.Writer) error {
 	if err := say(out, ""); err != nil {
 		return err
 	}
@@ -40,7 +40,12 @@ func runSetupTerminalClicks(e termsetup.Emulator, configHome string, mux termset
 			return err
 		}
 	}
-	if err := sayClickWarnings(e, configHome, out); err != nil {
+	if mux != termsetup.NoMultiplexer {
+		if err := say(out, "%s", termsetup.MultiplexerClickNote(mux)); err != nil {
+			return err
+		}
+	}
+	if err := sayClickWarnings(e, env, out); err != nil {
 		return err
 	}
 	if yes || !onATerminalNow() {
@@ -55,14 +60,19 @@ func runSetupTerminalClicks(e termsetup.Emulator, configHome string, mux termset
 
 // runCheckClicksOnly is `--check-clicks`: the check and nothing else. It reads
 // the config for a warning and writes nothing.
-func runCheckClicksOnly(e termsetup.Emulator, configHome string, mux termsetup.Multiplexer, out io.Writer) error {
+func runCheckClicksOnly(e termsetup.Emulator, env map[string]string, mux termsetup.Multiplexer, out io.Writer) error {
 	if !onATerminalNow() {
 		return errors.New("wake setup-terminal --check-clicks needs a terminal: run it in the window whose clicks you want to check")
+	}
+	if mux != termsetup.NoMultiplexer {
+		if err := say(out, "%s", termsetup.MultiplexerClickNote(mux)); err != nil {
+			return err
+		}
 	}
 	if err := checkClicks(e, mux, out); err != nil {
 		return err
 	}
-	return sayClickWarnings(e, configHome, out)
+	return sayClickWarnings(e, env, out)
 }
 
 // checkClicks runs the check and prints its report.
@@ -79,8 +89,8 @@ func checkClicks(e termsetup.Emulator, mux termsetup.Multiplexer, out io.Writer)
 	return nil
 }
 
-func sayClickWarnings(e termsetup.Emulator, configHome string, out io.Writer) error {
-	warnings, err := termsetup.ClickWarnings(e, configHome)
+func sayClickWarnings(e termsetup.Emulator, env map[string]string, out io.Writer) error {
+	warnings, err := termsetup.ClickWarnings(e, env)
 	if err != nil {
 		return err
 	}

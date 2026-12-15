@@ -116,7 +116,7 @@ type Info struct {
 
 	// clickAudit reads the config for a setting that refuses a click (clicks_audit.go).
 	// nil for a terminal with none.
-	clickAudit func(content []byte) []string
+	clickAudit func(env map[string]string) ([]string, error)
 }
 
 // ConfigPath is the file this Info's Apply/Undo reads and writes, or "" for
@@ -141,7 +141,7 @@ func ConfigHome(env map[string]string) string {
 var knownInfo = map[Emulator]Info{
 	Ghostty: {
 		Clicks:       ghosttyClicks,
-		clickAudit:   ghosttyClickWarnings,
+		clickAudit:   ghosttyClickAudit,
 		AutoWritable: true,
 		configDir:    func(home string) string { return filepath.Join(home, "ghostty") },
 		configFile:   "config",

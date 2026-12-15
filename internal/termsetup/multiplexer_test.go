@@ -53,11 +53,21 @@ func TestCmuxWarningSendsYouToReloadConfig(t *testing.T) {
 	}
 }
 
-func TestTheClickNoteSaysTheCheckSeesWhatTheMultiplexerPassesOn(t *testing.T) {
+func TestTheClickNoteSaysClicksReachWakeAsTheMultiplexerSendsThem(t *testing.T) {
 	for _, m := range []Multiplexer{Tmux, Screen, Cmux} {
 		got := MultiplexerClickNote(m)
-		if want := "reports what " + m.String() + " passes on"; !strings.Contains(got, want) {
+		if want := "as " + m.String() + " sends them on"; !strings.Contains(got, want) {
 			t.Errorf("MultiplexerClickNote(%v) = %q, want it to say %q", m, got, want)
+		}
+	}
+}
+
+// tmux and screen pass a terminal's clicks on; cmux IS the terminal (it embeds Ghostty,
+// multiplexer.go's Cmux comment), so there is none behind it for the note to name.
+func TestOnlyAPassthroughLayerHasATerminalBehindIt(t *testing.T) {
+	for m, behind := range map[Multiplexer]bool{Tmux: true, Screen: true, Cmux: false} {
+		if got := strings.Contains(MultiplexerClickNote(m), "terminal behind it"); got != behind {
+			t.Errorf("MultiplexerClickNote(%v) names a terminal behind it = %v, want %v", m, got, behind)
 		}
 	}
 }

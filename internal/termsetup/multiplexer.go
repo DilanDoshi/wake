@@ -89,11 +89,14 @@ func MultiplexerWarning(m Multiplexer) string {
 		"(tmux: `set -s extended-keys on` and a short `escape-time`)."
 }
 
-// MultiplexerClickNote is what the click check means inside a multiplexer: it
-// reads the mouse reports that reach Wake, so what it finds is the
-// multiplexer's doing as much as the terminal's.
+// MultiplexerClickNote is what a multiplexer means for clicks: they reach Wake
+// as it sends them on. tmux and screen sit in front of a terminal; cmux is the
+// terminal (it embeds Ghostty), so there is none behind it to name.
 func MultiplexerClickNote(m Multiplexer) string {
 	name := m.String()
-	return "you're running inside " + name + ", so this reports what " + name +
-		" passes on to Wake, not what the terminal behind it sends."
+	note := "you're running inside " + name + ", so clicks reach Wake as " + name + " sends them on"
+	if m == Cmux {
+		return note + "."
+	}
+	return note + ", not as the terminal behind it sends them."
 }

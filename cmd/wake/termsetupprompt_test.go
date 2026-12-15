@@ -130,5 +130,22 @@ func TestThePromptIsOneShortLineAboutKeysAndClicks(t *testing.T) {
 				t.Errorf("the notice for %s lacks %q: %q", term, want, line)
 			}
 		}
+		// The row is cut at the window's width (an 80-column window draws 76 cells of
+		// it), so what the notice is for comes first and the aside after.
+		if n := utf8.RuneCountInString(line[:strings.Index(line, "clicks")+len("clicks")]); n > 76 {
+			t.Errorf("the notice for %s says what it is for only by cell %d, past an 80-column window's 76: %q", term, n, line)
+		}
+	}
+}
+
+// What the verb does differs by terminal (it writes the keys for three and prints the
+// steps for the rest), so the notice promises only what holds for all: that it helps
+// with keys and checks clicks.
+func TestThePromptDoesNotPromiseToWriteWhatTheVerbOnlyPrints(t *testing.T) {
+	line := fmt.Sprintf(promptTerminalSetupOnceFormat, "Terminal.app")
+	for _, claim := range []string{"sets up Shift+Enter", "Cmd+Left/Right"} {
+		if strings.Contains(line, claim) {
+			t.Errorf("the notice claims %q, which the verb only prints steps for in Terminal.app: %q", claim, line)
+		}
 	}
 }

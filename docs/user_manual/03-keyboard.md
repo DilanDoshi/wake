@@ -143,8 +143,9 @@ has mouse reporting on.
 
 ### Clicks and your terminal
 
-Wake reads five kinds of click, and every one has a key that does the same, so a terminal that keeps
-a click for itself takes nothing from you:
+Wake reads five kinds of click. Four have a key that does the same, and the fifth (selecting a word or
+a row) falls back to your terminal's own selection, so a terminal that keeps a click for itself takes
+nothing you cannot do another way:
 
 | Click | Does | Without it |
 |---|---|---|

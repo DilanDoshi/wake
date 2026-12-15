@@ -20,6 +20,13 @@ func TestGhosttyAuditWarnsOnlyOnTheSettingsThatRefuseClicks(t *testing.T) {
 		{"shift capture true", "mouse-shift-capture = true\n", "", 0},
 		{"shift capture always", "mouse-shift-capture = always\n", "", 0},
 		{"reporting off", "mouse-reporting = false\n", "mouse-reporting", 1},
+		{"reporting off, spelled f", "mouse-reporting = f\n", "mouse-reporting", 1},
+		{"reporting off, spelled F", "mouse-reporting = F\n", "mouse-reporting", 1},
+		{"reporting off, spelled 0", "mouse-reporting = 0\n", "mouse-reporting", 1},
+		{"reporting on, spelled t", "mouse-reporting = t\n", "", 0},
+		{"reporting on, spelled 1", "mouse-reporting = 1\n", "", 0},
+		{"a bare key is true", "mouse-reporting\n", "", 0},
+		{"an empty value resets to the default", "mouse-reporting = false\nmouse-reporting =\n", "", 0},
 		{"reporting on", "mouse-reporting = true\n", "", 0},
 		{"no spaces around the equals", "mouse-shift-capture=never\n", "mouse-shift-capture", 1},
 		{"a quoted value", "mouse-shift-capture = \"never\"\n", "mouse-shift-capture", 1},
@@ -54,25 +61,80 @@ func TestAGhosttyWarningNamesTheFix(t *testing.T) {
 	}
 }
 
-func TestClickWarningsReadsTheTerminalsOwnConfig(t *testing.T) {
+// ghosttyEnv is a scratch HOME and config home, as detection reads them.
+func ghosttyEnv(t *testing.T) map[string]string {
+	t.Helper()
 	home := t.TempDir()
-	path := InfoFor(Ghostty).ConfigPath(home)
+	return map[string]string{"HOME": home, "XDG_CONFIG_HOME": filepath.Join(home, ".config")}
+}
+
+func writeAt(t *testing.T, path, content string) {
+	t.Helper()
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(path, []byte("mouse-reporting = false\n"), 0o644); err != nil {
+	if err := os.WriteFile(path, []byte(content), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	got, err := ClickWarnings(Ghostty, home)
+}
+
+func TestClickWarningsReadsTheTerminalsOwnConfig(t *testing.T) {
+	env := ghosttyEnv(t)
+	writeAt(t, filepath.Join(env["XDG_CONFIG_HOME"], "ghostty", "config"), "mouse-reporting = false\n")
+	got, err := ClickWarnings(Ghostty, env)
 	if err != nil || len(got) != 1 {
 		t.Fatalf("ClickWarnings = %q, %v, want one warning", got, err)
 	}
 }
 
+// Ghostty loads config.ghostty and config under XDG, then - on macOS - the same two
+// names under Application Support, and a later file overrides an earlier one
+// (ghostty.org/docs/config). The audit reads them in that order, last wins.
+func TestTheAuditReadsEveryFileGhosttyLoadsInItsOrder(t *testing.T) {
+	appSupport := func(env map[string]string, name string) string {
+		return filepath.Join(env["HOME"], "Library", "Application Support", "com.mitchellh.ghostty", name)
+	}
+	xdg := func(env map[string]string, name string) string {
+		return filepath.Join(env["XDG_CONFIG_HOME"], "ghostty", name)
+	}
+	for _, tc := range []struct {
+		name  string
+		files func(env map[string]string) map[string]string
+		want  int
+	}{
+		{"config.ghostty alone", func(e map[string]string) map[string]string {
+			return map[string]string{xdg(e, "config.ghostty"): "mouse-reporting = false\n"}
+		}, 1},
+		{"Application Support alone", func(e map[string]string) map[string]string {
+			return map[string]string{appSupport(e, "config"): "mouse-reporting = false\n"}
+		}, 1},
+		{"Application Support turns it back on", func(e map[string]string) map[string]string {
+			return map[string]string{xdg(e, "config"): "mouse-reporting = false\n", appSupport(e, "config"): "mouse-reporting = true\n"}
+		}, 0},
+		{"Application Support turns it off", func(e map[string]string) map[string]string {
+			return map[string]string{xdg(e, "config"): "mouse-reporting = true\n", appSupport(e, "config.ghostty"): "mouse-reporting = false\n"}
+		}, 1},
+		{"config after config.ghostty", func(e map[string]string) map[string]string {
+			return map[string]string{xdg(e, "config.ghostty"): "mouse-reporting = false\n", xdg(e, "config"): "mouse-reporting = true\n"}
+		}, 0},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			env := ghosttyEnv(t)
+			for path, content := range tc.files(env) {
+				writeAt(t, path, content)
+			}
+			got, err := ClickWarnings(Ghostty, env)
+			if err != nil || len(got) != tc.want {
+				t.Errorf("ClickWarnings = %q, %v, want %d warnings", got, err, tc.want)
+			}
+		})
+	}
+}
+
 func TestClickWarningsIsQuietWithoutAConfigOrAnAudit(t *testing.T) {
-	home := t.TempDir()
+	env := ghosttyEnv(t)
 	for _, e := range every {
-		got, err := ClickWarnings(e, home)
+		got, err := ClickWarnings(e, env)
 		if err != nil || len(got) != 0 {
 			t.Errorf("%v with no config: %q, %v", e, got, err)
 		}
@@ -81,16 +143,11 @@ func TestClickWarningsIsQuietWithoutAConfigOrAnAudit(t *testing.T) {
 
 // The audit only reads. Whatever it finds, the config is byte-for-byte what it was.
 func TestClickWarningsNeverWrites(t *testing.T) {
-	home := t.TempDir()
-	path := InfoFor(Ghostty).ConfigPath(home)
-	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
-		t.Fatal(err)
-	}
+	env := ghosttyEnv(t)
+	path := filepath.Join(env["XDG_CONFIG_HOME"], "ghostty", "config")
 	const config = "mouse-shift-capture = never\n"
-	if err := os.WriteFile(path, []byte(config), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := ClickWarnings(Ghostty, home); err != nil {
+	writeAt(t, path, config)
+	if _, err := ClickWarnings(Ghostty, env); err != nil {
 		t.Fatal(err)
 	}
 	if got, _ := os.ReadFile(path); string(got) != config {

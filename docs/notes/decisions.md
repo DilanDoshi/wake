@@ -7466,7 +7466,10 @@ or header, `⇧↑↓` and `↵`), so a click that cannot arrive costs nothing t
     `src/Surface.zig` `mouseShiftCapture`. Ctrl-click arrives: on macOS the context-menu path is skipped while the program
     has the mouse (`SurfaceView_AppKit.swift` `menu(for:)`, "so that we can handle ctrl+left-click in the terminal
     app"); the docs are silent. Two config lines refuse clicks, `mouse-reporting = false` and `mouse-shift-capture = never`,
-    so a read-only audit warns on them (last assignment wins; only the main file, not a `config-file` it includes).
+    so a read-only audit warns on them. It reads the four files Ghostty loads, in its order (`config.ghostty` then `config`
+    under XDG, then the same two under `~/Library/Application Support/com.mitchellh.ghostty`; a later file overrides an
+    earlier one, ghostty.org/docs/config), the last assignment winning, and a boolean is false as `0`, `f`, `F` or `false`
+    (`src/cli/args.zig` `parseBool`); it does not follow a `config-file` include.
   - **cmux.** Libghostty-based, "not a fork of Ghostty", reads `~/.config/ghostty/config` (its README). Its own AppKit
     view is its own code, so only the owner's probe of 2026-12-15 proves it: plain, Shift, Ctrl, Ctrl+Shift and
     right-click all arrived with XTSHIFTESCAPE on. A second probe by the owner in the check: all five ticked, but "ctrl
@@ -7505,12 +7508,17 @@ or header, `⇧↑↓` and `↵`), so a click that cannot arrive costs nothing t
   same bytes in the same chunks a room does and `⌃C⌃C` works (its farewell names no fleet: `killSwitch.farewell`);
   XTSHIFTESCAPE is asked for and given back on every way out (`q`, ⌃C, SIGTERM, the emergency exit; held by
   `TestTheClickCheckGivesTheShiftBehaviourBackOnEveryWayOut`). **What arrived beats what the docs forecast**, both ways, and
-  a Shift-click that arrives as a plain click is named as such. There are no timers: `n` skips a click that sent nothing.
+  a Shift-click that arrives as a plain click is named as such, **without claiming why** ("if Shift was held, the terminal
+  kept it": a person who never held it sends the same click). There are no timers: `n` skips a click that sent nothing.
 - **The one-time first-run notice is for every terminal** (**D2**). It fired only for an unconfigured Ghostty, Kitty or
   Alacritty, so the terminals where clicks are most likely wrong (Terminal.app, iTerm2, an unknown one) were never told.
   The once-ever marker is unchanged, so a machine that has seen it does not see it again. **Consequence:** every pty test and
-  every demo recording in a scratch config home is a "new machine", so `startWakeIn` and `demo/setup.sh` pre-mark it told;
-  a harness that launches the room without doing so draws the notice in its first frame.
+  every demo recording in a scratch config home is a "new machine", so `startWakeIn`, `demo/setup.sh` and the two take
+  tapes that re-point HOME (`_workflow-take`, `_atmenu-take`) pre-mark it told, and `env.sh` unsets `XDG_CONFIG_HOME` so
+  the scratch HOME's config home is the one read; a harness that launches the room without doing so draws the notice in
+  its first frame. The notice's words put what it is for first (it is cut at the window's width: 76 cells at 80 columns) and
+  promise only what holds for every terminal - it helps with keys and checks clicks - since the verb writes the keys for
+  three and prints the steps for the rest.
 - **Untested, and said so in the table:** Kitty's two lines and its Ctrl-click on macOS, iTerm2's Shift-click, Terminal.app's
   drag, VS Code's Ctrl-click, WezTerm's modifier bits. None of Kitty, WezTerm, Alacritty or iTerm2 is installed on the
   machine this was built on.

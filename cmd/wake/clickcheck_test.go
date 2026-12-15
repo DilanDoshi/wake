@@ -1,6 +1,7 @@
 package main
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 
@@ -100,14 +101,32 @@ func TestAClickOutsideTheBoxIsNotACheck(t *testing.T) {
 	}
 }
 
-func TestTheWheelAndMotionWithNoButtonAreNotClicks(t *testing.T) {
-	m := newModel()
-	m = feed(m,
-		at(m, tea.MouseActionPress, tea.MouseButtonWheelUp, false, false),
-		at(m, tea.MouseActionMotion, tea.MouseButtonNone, false, false),
-	)
-	if m.probe.Step(termsetup.ClickPlain).State != termsetup.StepPending {
-		t.Errorf("the wheel or a hover ticked a step: %+v", m.probe)
+// At the drag step with a press held: a hover (motion with no button) is no movement,
+// and a wheel notch is neither a press nor a release - it must not replace the press
+// that is down, or the drag after it goes unjudged.
+func TestAHoverAndAWheelNotchDuringAPressAreNotPartOfTheDrag(t *testing.T) {
+	atDrag := func() clickCheckModel {
+		m := newModel()
+		return feed(m, press(m, false, false), release(m), press(m, true, false), release(m), press(m, false, true), release(m))
+	}
+	hover := func(m clickCheckModel) tea.Msg {
+		return at(m, tea.MouseActionMotion, tea.MouseButtonNone, false, false)
+	}
+	wheel := func(m clickCheckModel) tea.Msg {
+		return at(m, tea.MouseActionPress, tea.MouseButtonWheelUp, false, false)
+	}
+
+	m := atDrag()
+	m = feed(m, press(m, false, false), hover(m), release(m))
+	if got := m.probe.Step(termsetup.ClickDrag); got.State != termsetup.StepPending || !strings.Contains(got.Hint, "no movement") {
+		t.Errorf("a hover counted as movement: %+v", got)
+	}
+
+	m = atDrag()
+	moved := at(m, tea.MouseActionMotion, tea.MouseButtonLeft, false, false)
+	m = feed(m, press(m, false, false), wheel(m), moved, release(m))
+	if got := m.probe.Step(termsetup.ClickDrag); got.State != termsetup.StepArrived {
+		t.Errorf("a wheel notch mid-drag replaced the press: %+v", got)
 	}
 }
 
@@ -204,5 +223,82 @@ func TestACtrlHeldDragDoesNotTickTheDragAndTheScreenSaysWhy(t *testing.T) {
 	}
 	if v := m.View(); !strings.Contains(v, "Ctrl held: drag with no key held") {
 		t.Errorf("the screen does not say why:\n%s", v)
+	}
+}
+
+func TestTheScreenNamesTheMultiplexerTheCheckIsInside(t *testing.T) {
+	for m, want := range map[termsetup.Multiplexer]string{
+		termsetup.Tmux: "inside tmux", termsetup.Cmux: "inside cmux",
+	} {
+		v := sized(newClickCheck(termsetup.Ghostty, m), 80, 24).View()
+		if !strings.Contains(v, want) {
+			t.Errorf("the screen does not say %q:\n%s", want, v)
+		}
+	}
+	if v := newModel().View(); strings.Contains(v, "inside ") {
+		t.Errorf("the screen names a multiplexer when there is none:\n%s", v)
+	}
+}
+
+func TestTheStepCountComesFromTheStepsAsked(t *testing.T) {
+	want := fmt.Sprintf("step 1 of %d", len(termsetup.ProbeOrder))
+	if v := newModel().View(); !strings.Contains(v, want) {
+		t.Errorf("the title does not say %q:\n%s", want, v)
+	}
+}
+
+// The longest line is a step carrying a hint; in a window narrower than it, it is cut
+// with an ellipsis rather than wrapped into the next row or clipped mid-word.
+func TestALongHintIsCutWithAnEllipsisInANarrowWindow(t *testing.T) {
+	m := sized(newClickCheck(termsetup.Ghostty, termsetup.NoMultiplexer), 60, 24)
+	m = feed(m, press(m, false, false), release(m), press(m, false, false), release(m)) // Shift came plain
+	var cut string
+	for _, l := range strings.Split(m.View(), "\n") {
+		if strings.Contains(l, "Shift-click") {
+			cut = l
+		}
+		if w := lipgloss.Width(l); w > 60 {
+			t.Errorf("a %d-cell row in a 60-column window: %q", w, l)
+		}
+	}
+	if !strings.HasSuffix(cut, "…") {
+		t.Errorf("the Shift step's hint is not cut with an ellipsis: %q", cut)
+	}
+	if got := strings.Count(m.View(), "\n") + 1; got > 24 {
+		t.Errorf("the view is %d rows in a 24-row window: a long row wrapped", got)
+	}
+}
+
+// A right-button press at the Ctrl step is named, and a plain right-click elsewhere is not a click.
+func TestARightClickAtTheCtrlStepIsNamedOnTheScreen(t *testing.T) {
+	m := newModel()
+	m = feed(m, press(m, false, false), release(m), press(m, true, false), release(m),
+		at(m, tea.MouseActionPress, tea.MouseButtonRight, false, false))
+	if v := m.View(); !strings.Contains(v, "arrived as a right-click") {
+		t.Errorf("the screen does not name a right-click at the Ctrl step:\n%s", v)
+	}
+	if m.probe.Step(termsetup.ClickCtrl).State == termsetup.StepArrived {
+		t.Error("a right-click ticked the Ctrl step")
+	}
+}
+
+// The box's own corners are inside it, and the cell beyond each is not: a first or
+// last cell lost to an off-by-one is a click that does not count.
+func TestTheBoxCountsItsFirstAndLastCellsAndDrawsWhereItCounts(t *testing.T) {
+	m := newModel()
+	r := m.box()
+	for _, cell := range []struct{ x, y int }{{r.x, r.y}, {r.x + r.w - 1, r.y + r.h - 1}} {
+		got := feed(m, tea.MouseMsg{X: cell.x, Y: cell.y, Action: tea.MouseActionPress, Button: tea.MouseButtonLeft})
+		if got.probe.Step(termsetup.ClickPlain).State != termsetup.StepArrived {
+			t.Errorf("a press on the box's cell (%d,%d) did not count", cell.x, cell.y)
+		}
+	}
+	// And it is drawn there: the top-left corner at (x, y), the bottom-right at (x+w-1, y+h-1).
+	rows := strings.Split(m.View(), "\n")
+	if top := []rune(rows[r.y]); len(top) <= r.x || top[r.x] != '┌' {
+		t.Errorf("the box's top-left corner is not drawn at (%d,%d): %q", r.x, r.y, rows[r.y])
+	}
+	if bottom := []rune(rows[r.y+r.h-1]); len(bottom) <= r.x+r.w-1 || bottom[r.x+r.w-1] != '┘' {
+		t.Errorf("the box's bottom-right corner is not drawn at (%d,%d): %q", r.x+r.w-1, r.y+r.h-1, rows[r.y+r.h-1])
 	}
 }

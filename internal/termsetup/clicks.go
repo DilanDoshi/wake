@@ -19,7 +19,8 @@ const (
 	ClickMulti
 )
 
-// ClickKinds is every kind, in the order they are asked for and printed.
+// ClickKinds is every kind, in the order the report and the section print them
+// (the order they are asked for is ProbeOrder).
 var ClickKinds = []ClickKind{ClickPlain, ClickDrag, ClickShift, ClickCtrl, ClickMulti}
 
 // String is the name a person reads.

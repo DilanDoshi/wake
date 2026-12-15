@@ -41,7 +41,7 @@ func installFakeCheck(t *testing.T, onATerminal bool) *fakeCheck {
 	onATerminalNow = func() bool { return onATerminal }
 	clickCheckRunner = func(e termsetup.Emulator, m termsetup.Multiplexer) (termsetup.Probe, error) {
 		f.calls, f.mux = append(f.calls, e), append(f.mux, m)
-		p := termsetup.NewProbe()
+		p := termsetup.Probe{}
 		left := termsetup.Press{Button: termsetup.ButtonLeft}
 		shift := termsetup.Press{Button: termsetup.ButtonLeft, Shift: true}
 		return p.Press(left).Release().Press(shift).Release(), f.err
@@ -292,8 +292,8 @@ func TestCheckClicksPassesTheMultiplexerAndSaysWhatItMeans(t *testing.T) {
 	if len(f.mux) != 1 || f.mux[0] != termsetup.Tmux {
 		t.Errorf("the check was told the multiplexer %v, want tmux", f.mux)
 	}
-	if !strings.Contains(out.String(), "reports what tmux passes on") {
-		t.Errorf("the output does not say the check sees what tmux passes on:\n%s", out.String())
+	if !strings.Contains(out.String(), "as tmux sends them on") {
+		t.Errorf("the output does not say clicks reach Wake as tmux sends them on:\n%s", out.String())
 	}
 }
 
@@ -324,5 +324,34 @@ func TestCheckClicksWarnsAboutAGhosttySettingAfterTheReport(t *testing.T) {
 	s := out.String()
 	if i, j := strings.Index(s, "click check - Ghostty"), strings.Index(s, "`mouse-shift-capture = never`"); i < 0 || j < i {
 		t.Errorf("the warning does not follow the report:\n%s", s)
+	}
+}
+
+// The forecast in the section assumes nothing stands between the terminal and
+// Wake; inside a multiplexer it says so, since there it is the multiplexer's.
+func TestTheClicksSectionSaysWhenAMultiplexerStandsBetween(t *testing.T) {
+	scratchTerminal(t, "ghostty")
+	t.Setenv("TMUX", "/tmp/tmux-1/default,1,0")
+	installFakeCheck(t, false)
+	var out bytes.Buffer
+	if err := runSetupTerminal([]string{"--yes"}, strings.NewReader(""), &out); err != nil {
+		t.Fatal(err)
+	}
+	s := out.String()
+	i, j := strings.Index(s, "clicks in Ghostty"), strings.Index(s, "as tmux sends them on")
+	if i < 0 || j < i {
+		t.Errorf("the section does not carry the multiplexer note after its heading:\n%s", s)
+	}
+}
+
+func TestTheClicksSectionIsQuietWithNoMultiplexer(t *testing.T) {
+	scratchTerminal(t, "ghostty")
+	installFakeCheck(t, false)
+	var out bytes.Buffer
+	if err := runSetupTerminal([]string{"--yes"}, strings.NewReader(""), &out); err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(out.String(), "sends them on") {
+		t.Errorf("a multiplexer note with none present:\n%s", out.String())
 	}
 }

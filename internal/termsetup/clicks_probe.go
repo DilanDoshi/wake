@@ -16,8 +16,8 @@ const (
 
 // Press is a button going down, with the modifiers the terminal said were held.
 type Press struct {
-	Button           Button
-	Shift, Ctrl, Alt bool
+	Button      Button
+	Shift, Ctrl bool
 }
 
 // StepState is how one asked-for click went.
@@ -38,11 +38,11 @@ type Step struct {
 	Hint  string
 }
 
-// probeOrder is the order the clicks are asked for. A double or triple click
+// ProbeOrder is the order the clicks are asked for. A double or triple click
 // is not asked: Wake counts it from plain clicks.
-var probeOrder = []ClickKind{ClickPlain, ClickShift, ClickCtrl, ClickDrag}
+var ProbeOrder = []ClickKind{ClickPlain, ClickShift, ClickCtrl, ClickDrag}
 
-// Probe is the check's state. The zero value is not ready; use NewProbe.
+// Probe is the check's state; the zero value is a check that has asked for nothing yet.
 type Probe struct {
 	steps [ClickMulti + 1]Step
 	cur   int
@@ -55,15 +55,12 @@ type Probe struct {
 	moved  bool
 }
 
-// NewProbe is a check that has asked for nothing yet.
-func NewProbe() Probe { return Probe{} }
-
 // Asking is the click being asked for, or false once all four have been.
 func (p Probe) Asking() (ClickKind, bool) {
-	if p.cur >= len(probeOrder) {
+	if p.cur >= len(ProbeOrder) {
 		return 0, false
 	}
-	return probeOrder[p.cur], true
+	return ProbeOrder[p.cur], true
 }
 
 // Done is whether every click has been asked for.
@@ -90,7 +87,7 @@ func (p Probe) Press(e Press) Probe {
 	case ClickShift:
 		return p.modified(k, e, e.Shift && !e.Ctrl, "Shift", "")
 	case ClickCtrl:
-		return p.modified(k, e, e.Ctrl && !e.Shift, "Ctrl", "; the terminal turned the Ctrl-click into one")
+		return p.modified(k, e, e.Ctrl && !e.Shift, "Ctrl", ": if Ctrl was held, the terminal turned it into one")
 	case ClickDrag:
 		// Wake has no modified drag: say what was held rather than let it pass in silence.
 		if e.Button == ButtonLeft && (e.Shift || e.Ctrl) {
@@ -119,7 +116,7 @@ func (p Probe) modified(k ClickKind, e Press, held bool, key, rightNote string) 
 	case e.Button == ButtonLeft && held:
 		return p.arrived(k)
 	case e.Button == ButtonLeft && !e.Shift && !e.Ctrl:
-		return p.hinted(k, "arrived as a plain click: the terminal kept the "+key)
+		return p.hinted(k, "arrived as a plain click: if "+key+" was held, the terminal kept it")
 	case e.Button == ButtonRight:
 		return p.hinted(k, "arrived as a right-click"+rightNote)
 	}
@@ -136,9 +133,9 @@ func (p Probe) Motion() Probe {
 
 // Release folds a button coming up, which is also where a drag is judged.
 func (p Probe) Release() Probe {
-	moved := p.moved
+	wasHeld, moved := p.isHeld, p.moved
 	p.isHeld, p.moved = false, false
-	if k, ok := p.Asking(); ok && k == ClickDrag && p.held.Button == ButtonLeft && !p.held.Shift && !p.held.Ctrl {
+	if k, ok := p.Asking(); ok && wasHeld && k == ClickDrag && p.held.Button == ButtonLeft && !p.held.Shift && !p.held.Ctrl {
 		if moved {
 			return p.arrived(k)
 		}

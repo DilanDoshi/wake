@@ -91,7 +91,7 @@ func TestAShiftClickThatArrivesPlainIsNamedOnTheScreenAndInTheReport(t *testing.
 	s.await("✔ click")
 	// A terminal that keeps the Shift for itself sends the click bare.
 	s.send(clickSGR(0, true, 0) + clickSGR(0, false, 0))
-	s.await("arrived as a plain click: the terminal kept the Shift")
+	s.await("arrived as a plain click: if Shift was held, the terminal kept it")
 	// One key at a time: two arriving in one read are one "nq" to Bubble Tea.
 	s.send("n")
 	s.await("▸ Ctrl-click")
@@ -119,6 +119,13 @@ func TestTheClickCheckGivesTheShiftBehaviourBackOnEveryWayOut(t *testing.T) {
 			}
 			return s.exited()
 		}, 0},
+		// Bubble Tea handles neither: the kill switch's signal watch ends it, after its grace.
+		{"SIGHUP", func(t *testing.T, s *screen) error {
+			if err := s.cmd.Process.Signal(syscall.SIGHUP); err != nil {
+				t.Fatal(err)
+			}
+			return s.exited()
+		}, exitEmergency},
 		{"the emergency exit", func(t *testing.T, s *screen) error { s.send("\x03\x03"); return s.exited() }, exitEmergency},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -139,8 +146,8 @@ func TestTheClickCheckGivesTheShiftBehaviourBackOnEveryWayOut(t *testing.T) {
 			if on < 0 || off < on {
 				t.Errorf("Shift-clicks were asked for at %d and given back at %d; the bytes: %q", on, off, raw)
 			}
-			// Cell-motion tracking and SGR encoding: the modes a room reads clicks in.
-			for _, mode := range []string{"\x1b[?1002h", "\x1b[?1006h"} {
+			// The alt screen, cell-motion tracking and SGR encoding: how a room reads clicks.
+			for _, mode := range []string{"\x1b[?1049h", "\x1b[?1002h", "\x1b[?1006h"} {
 				if !strings.Contains(raw, mode) {
 					t.Errorf("the check never turned on %q", mode)
 				}
