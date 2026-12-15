@@ -100,7 +100,7 @@ const noAgents = "No agents are running."
 func RollUp(st rpc.Status) string {
 	live := liveSessions(st)
 	if len(live) == 0 {
-		return noAgents
+		return emptyFleet(st)
 	}
 
 	d := newDigest(len(live))

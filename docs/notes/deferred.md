@@ -6776,3 +6776,14 @@ A verb that opens the room reopens the fleet as `⌃Q` left it (`decisions.md`, 
 - **The watch is let go when the waiter next looks.** A proof that comes while the waiter is inside `claude auth status`
   releases the watch when that call returns, at most about 32 s. Quitting while the pin stands never stops it; the process
   exits.
+
+## FROM `fix/fresh-fleet-can-spawn`, 2026-12-15 — what the spawn directory note left out
+
+- **With agents running, `list_agents` and `roll_up` still show no full path** (`list_agents` none, `roll_up` a basename). A
+  manager learns the accepted directories from an empty fleet's answer or a refusal. *Closes with:* a directories line or a
+  `Dir` column, with `rollUpMaxBytes`' arithmetic redone for 50 sessions of 200-byte paths.
+- **A path past `dirBytes` (200) is cut in the list, and the cut form is not accepted.** The refusal names the place, the
+  model cannot type it back.
+- **The match is exact.** A trailing slash, or `/tmp` for `/private/tmp`, is refused; the refusal lists the accepted spelling.
+- **`directory` is required.** If a manager on a small model still fails "start an agent called test" in a fresh fleet within
+  two tool calls with the note in place, default it to the manager's own start directory (same reach, one call fewer).

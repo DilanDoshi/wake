@@ -6,6 +6,7 @@ package mcp
 import (
 	"context"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -116,7 +117,7 @@ func listAgents() Tool {
 			}
 			live := liveSessions(st)
 			if len(live) == 0 {
-				return noAgents, nil
+				return emptyFleet(st), nil
 			}
 			return framed(agentLines(live)), nil
 		},
@@ -385,9 +386,10 @@ const (
 // argument it takes is a path. Unbounded, that is a model choosing any
 // directory on the machine to start an agent in - which is the manager's own
 // escalation path with the shell taken out and a repository put back in. The
-// fleet's directories are exactly the set the manager can already see through
-// list_agents, so this adds no reach: it lets the manager put an agent where
-// work is already happening, and nowhere else.
+// fleet's directories are the ones the report already carries, the manager's own
+// start directory included (spawndirs.go), and it is told them: an empty fleet's
+// listing and a refusal name them. So this adds no reach: it lets the manager
+// put an agent where the operator already put one, and nowhere else.
 //
 // It takes an optional name and no label. A name the manager asks for rides on
 // Frame.Text to the daemon's own claim()/normalizeName, which stays the sole
@@ -408,7 +410,8 @@ func spawnAgent() Tool {
 	return Tool{
 		Name: "spawn_agent",
 		Description: "Start one new agent in a directory the fleet is already working in, and return its id. " +
-			"The directory must be one list_agents shows - you cannot start an agent somewhere new. " +
+			"The directory must be one the fleet is already in: where an agent is running, or the folder the operator opened this fleet in, which is where you started. " +
+			"list_agents names it when no agent is running, and a refused call lists what it accepts - you cannot start an agent somewhere new. " +
 			"Optionally give it a name to call it (e.g. \"x\"); omit the name to have one assigned. " +
 			"Give it an effort or a model only when the operator asked for one; omit both otherwise. " +
 			"This costs a process and money for as long as it runs, and there is a fleet-wide cap: " +
@@ -424,7 +427,7 @@ func spawnAgent() Tool {
 				return "", err
 			}
 			if !fleetOccupies(st, dir) {
-				return "", fmt.Errorf("no agent is working in %s. Start one only where the fleet already is - list_agents has the directories", oneLine(dir, dirBytes))
+				return "", spawnRefusal(st, dir)
 			}
 			// An impersonation name is refused here because only this surface
 			// knows the requester is the manager. Everything else the name has
@@ -445,18 +448,13 @@ func spawnAgent() Tool {
 	}
 }
 
-// fleetOccupies reports whether any session the manager can see runs in dir.
-//
-// Every session rather than the live ones: a parked agent's directory is one
-// the operator chose, and the point of the bound is that the path came from
-// them rather than from a model.
+// fleetOccupies reports whether any session in the report - the manager's own
+// included - was started in dir. The set is fleetDirs: what is accepted is what
+// is shown. Every session rather than the live ones: a parked agent's directory
+// is one the operator chose, and the point of the bound is that the path came
+// from them rather than from a model.
 func fleetOccupies(st rpc.Status, dir string) bool {
-	for _, s := range st.Sessions {
-		if s.Dir == dir {
-			return true
-		}
-	}
-	return false
+	return slices.Contains(fleetDirs(st), dir)
 }
 
 // sendToAgent starts a turn on one agent.

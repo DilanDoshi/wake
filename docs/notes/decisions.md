@@ -7444,3 +7444,34 @@ terminal draws it.
 - **Untested.** Ghostty, cmux and iTerm; they decode UTF-8 across reads and are expected to be fine. A take that shows
   `Ready  working` again, or a row a cell short, is this: check that it ran under the relay. Left alone: the relay's own
   `tcsetattr(TCSADRAIN)` on the way out fails the same way if a resize lands then (it prints a traceback after the take).
+
+## 2026-12-15 — a manager alone in a fresh fleet may start an agent where it was opened, and is told so (the owner, via wake-orch)
+
+A bare `wake` opens the room with the manager alone (2026-10-16), and `spawn_agent` was written for a fleet that already had
+agents: "a directory the fleet is already working in … one `list_agents` shows". In a fresh fleet the manager refused every
+request to start one (the owner's two screenshots, a manager in each of two fresh fleets).
+
+- **The bound never refused it.** `fleetOccupies` reads every session in the report, the manager's own row included
+  (`liveSessions` hides it from `list_agents`, `roll_up` and send targets, not from the report), and that row's `Dir` is its
+  start directory, absolute, from `os.Getwd` on every path (bare `wake`, `wake manager`, `/manager`) or from the park record on
+  a wake. A probe on a manager-only report: `spawn_agent` in the manager's own `Dir` started an agent, any other directory was
+  refused. **The gap was knowledge.** `list_agents` prints no directory at all, `roll_up` only a basename (`workspaceLabel`),
+  an empty fleet said "No agents are running.", and the manager has `--tools SendMessage` only, so no `pwd`. The description,
+  and the `FrameSpawn` verdict in `cmd/wake/mcpguard_test.go`, said `list_agents` showed the directories: true in no state.
+  The wording of the screenshots' refusal is not the tool's own, so the model likely refused without calling it; the
+  live clip is the evidence (below).
+- **The manager's own start directory is a fleet directory; nothing else is added.** One function, `fleetDirs`, is the set
+  `spawn_agent` accepts and the set the manager is shown: every session's `Dir` (never `Cwd`: an agent that moved itself
+  widens nothing), the manager's own first, then the rest sorted. `fleetOccupies` is `slices.Contains` over it, so the bound
+  cannot drift from what is offered. A spawn still adds no reach onto the machine.
+- **Where it is shown.** The empty-fleet answer, one sentence for `list_agents` and `roll_up` (it still opens with
+  `noAgents`, so "no agents" reads differently from "broken"); the refusal, which lists what it would have accepted so a wrong
+  guess corrects itself in one call; the tool's description; the manager's scope. At most `spawnDirsShown` (8) directories,
+  then `(+N more)`, each through `oneLine` at `dirBytes`. With agents running the listings are unchanged.
+- **`directory` stays required.** Defaulting it to the manager's start directory would make "start an agent called test" a
+  zero-round-trip call, and is the alternative if a manager on a small model still fails the first ask with the note in
+  place (`deferred.md`).
+- **Held by** `internal/mcp/spawndirs_test.go`, `cmd/wake/mcpfreshfleet_test.go` (a real daemon, a real manager spawn, the
+  tools over its socket) and the scope test in `internal/daemon/manager_test.go`; the manager-only pin is green on `main`
+  and says so. Twelve mutations each turn a named test red (the manager skipped, the bound widened, the note dropped from
+  either surface, a decoy in the list, no containment, no cap, the manager not first, `Cwd` in the set, and both prompts).

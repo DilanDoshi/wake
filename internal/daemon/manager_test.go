@@ -627,6 +627,22 @@ func TestAResumedManagerGetsItsNameBack(t *testing.T) {
 	}
 }
 
+// The scope tells the manager that the folder the operator opened the fleet in
+// is somewhere it may start an agent. A manager alone in a fresh fleet reads
+// "a directory the fleet is already working in", finds no agent, and gives up.
+func TestTheScopeSaysTheFolderTheFleetWasOpenedInCountsForASpawn(t *testing.T) {
+	for _, line := range strings.Split(managerScope, "\n") {
+		if !strings.HasPrefix(line, "- spawn_agent ") {
+			continue
+		}
+		if !strings.Contains(line, "opened") {
+			t.Errorf("the scope's spawn_agent line is %q and does not say the folder the operator opened the fleet in counts: a fresh fleet has no agent to be in a directory, so the manager reads the bound as a refusal", line)
+		}
+		return
+	}
+	t.Fatal("the scope has no spawn_agent line")
+}
+
 // The scope names every tool the manager has, and no others.
 //
 // Derived from internal/mcp's own Tools() rather than checked against a list
