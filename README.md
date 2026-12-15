@@ -6,7 +6,7 @@ A terminal app for developers running many Claude Code sessions at once.
 
 **Website:** [wake-landing-rouge.vercel.app](https://wake-landing-rouge.vercel.app/)
 
-Wake turns your fleet into a room. A group chat is the primary surface: `@name` an individual,
+Wake turns your fleet into a room. Main chat is the primary surface: `@name` an individual,
 or broadcast to everyone. Agents stay quiet unless they're blocked or have something to report.
 A roster ranks every agent by whether it needs you. Any agent opens as a full 1:1 conversation
 at Claude Code fidelity.
@@ -147,7 +147,7 @@ Flags on the verbs that start a session (`new`, `manager`):
 - `/wake-name <name>` renames the fleet you are in, so `wake --fleet <name>` and `wake fleets` know it by the new name. The agents already running keep reaching it, and every open window says so. A bare `/wake-name` says what the fleet is called. The unnamed fleet keeps its name.
 - Every window titles its terminal tab with the fleet's name, retitles it on a `/wake-name`, and gives the shell its own title back when you leave.
 - `/status [@who]` shows an agent's own facts — state, ids, model, context, effort, permission mode, team, builds — without sending it anything, the manager's included.
-- A bare `/clear` typed in the room is Wake's own: it empties this window's group chat and reaches no agent (conversations and `↑` history are kept). `@name /clear`, and `/clear` in a conversation, still clear that agent.
+- A bare `/clear` typed in the room is Wake's own: it empties this window's main chat and reaches no agent (conversations and `↑` history are kept). `@name /clear`, and `/clear` in a conversation, still clear that agent.
 - The room also drops its oldest 1,000 messages itself whenever it holds 3,000, in this window only.
 - Everything else you type is passed to the agent byte for byte.
 

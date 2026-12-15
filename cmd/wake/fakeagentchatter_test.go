@@ -1,7 +1,7 @@
 package main
 
 // The agent behind the room-trim screen test: every turn it says chatterCount
-// short messages, each one line in the group chat.
+// short messages, each one line in main chat.
 
 import (
 	"fmt"

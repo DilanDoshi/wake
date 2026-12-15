@@ -1,7 +1,8 @@
 # 2. The room
 
-The room is a group chat over your whole fleet. It is the product's reason to exist, and the
-thing that makes 30 agents possible rather than merely permitted.
+The room is a group chat over your whole fleet, and its box is titled **`main chat`**: it is always the
+main chat, the one pane that cannot be closed, whatever is filtered. It is the product's reason to
+exist, and the thing that makes 30 agents possible rather than merely permitted.
 
 ## Why it is quiet
 
@@ -49,19 +50,32 @@ it, and a bare `/groupchat-filter` reports which is set.
 The roster's team headers are **channels**. Put the cursor on one with `⇧↑↓` and press `↵`, or click
 it, and the room shows only that team's thread — its members' lines, the turns you sent them, the
 messages sent to or from them, every broadcast, and the manager, which has a seat in every channel —
-titled with the team's name instead of `group chat` (an agent on several teams is in every one of its teams' channels). It lasts until you pick another team or
+titled `main chat / backend` — still the main chat, with the team it shows after it (an agent on several teams is in every one of its teams' channels). It lasts until you pick another team or
 `all`, the first row of the sidebar's list, which is where every window starts. `all` scrolls away with the list like any
 row; the channel you picked stands while it is out of view.
 
-Inside a channel the room works as it always does. A lone `@name` narrows further (`backend › @kit`),
+Inside a channel the room works as it always does. A lone `@name` narrows further (`main chat / backend › @kit`),
 `⌃A` widens back to the channel, and where a message goes does not change: a draft with no `@` still
 goes to the manager. Conversations open as usual and the channel stays. A team that leaves the roster
 takes its channel with it, and the room goes back to everyone.
 
+### What the box says
+
+The top edge of the room's box always says which chat it is: the room is **`main chat`**, and whatever
+filters it follows.
+
+| You see | It means |
+|---|---|
+| `main chat` | nothing is filtered: every agent |
+| `main chat / backend` | the team `backend` is picked in the sidebar |
+| `main chat › @kit` | a lone `@kit` has narrowed it |
+| `main chat / backend › @kit` | both |
+| `group chat · backend` | not the room: the team's own chat pane (next section) |
+
 ### A team's own chat
 
 A channel filters the one room. A team can also have a **chat of its own**: a second group chat pane
-beside the room that shows that team and nothing else, whatever you pick in the sidebar. It holds the
+beside main chat that shows that team and nothing else, whatever you pick in the sidebar. It holds the
 team's members' lines, the turns you sent them and the manager's seat, and its box is titled
 `group chat · backend`. It is a pane like any other, so it opens the ways an agent does, from the team's
 header in the sidebar: **drag the header** out onto the panes (let go on the lower half of a pane to open

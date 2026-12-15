@@ -22,7 +22,7 @@ func TestARoomBangFoldsItsOutputAndCtrlEOpensIt(t *testing.T) {
 	s.await("ready")
 	name := s.agentName()
 	s.send("\x17") // ⌃W
-	s.await("group chat")
+	s.await("main chat")
 
 	s.send("@" + name + " !" + roomBangRows + "\r")
 	s.await("+3 lines")
@@ -53,7 +53,7 @@ func TestAFoldedRoomBangStillShowsItsExitStatus(t *testing.T) {
 	s.await("ready")
 	name := s.agentName()
 	s.send("\x17") // ⌃W
-	s.await("group chat")
+	s.await("main chat")
 
 	s.send("@" + name + " !" + roomBangRows + "; exit 3\r")
 	s.await("… exited 3")

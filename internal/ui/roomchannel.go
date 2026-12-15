@@ -1,6 +1,6 @@
 package ui
 
-// Channels: a team picked by its roster header is the group chat's base, so the
+// Channels: a team picked by its roster header is main chat's base, so the
 // room shows that team's thread - what a lone @team narrows to - until the
 // operator picks `all` or another team. A lone @name or @team still narrows,
 // within it: a line draws when both keys admit it, through the one predicate
@@ -21,12 +21,12 @@ import (
 	"github.com/DilanDoshi/wake/internal/notice"
 )
 
-// channelGone is what the room says when the team it showed has left the roster.
-const channelGone = "%s has no one on the roster now - the group chat shows everyone"
+// channelGone is what main chat says when the team it showed has left the roster.
+const channelGone = "%s has no one on the roster now - main chat shows everyone"
 
 // outsideChannel is said when the operator's own send is aimed outside the channel
 // this window shows: it draws here, its replies only in their own thread.
-const outsideChannel = "%s is outside the %s channel: replies show under all"
+const outsideChannel = "%s is outside main chat / %s: replies show under all"
 
 // roomFilter is what the room draws through, the channel's key and the effective
 // focus, as one comparable value. admits reads the channel's name too, which a key

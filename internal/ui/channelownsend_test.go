@@ -194,7 +194,7 @@ func TestTheOutsideNoticeOutlastsTheRoomsTrimNotice(t *testing.T) {
 	if !a.room.reclaimed {
 		t.Fatal("precondition: the send did not bring the room to its cap")
 	}
-	if n := notice.Count(roomTrimNotice(roomTrimEvents)); n != 1 {
+	if n := notice.Count(roomTrimNotice("", roomTrimEvents)); n != 1 {
 		t.Fatalf("precondition: the trim was announced %d times, want once", n)
 	}
 	if got, want := noticeNow(), fmt.Sprintf(outsideChannel, "@backend", "frontend"); got != want {

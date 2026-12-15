@@ -10,7 +10,7 @@ KeyRow = namedtuple("KeyRow", "show seqs name desc")
 
 KEYS_TITLE = "Keyboard shortcuts."
 KEYS_SUB = (
-    "The keys for the group chat and for a conversation, and what each one does. "
+    "The keys for main chat and for a conversation, and what each one does. "
     "The menus inside Wake have keys of their own; <code>/wake-help</code> lists them."
 )
 
@@ -95,7 +95,7 @@ KEY_GROUPS = [
             key(
                 ["⌃A"],
                 "Show all",
-                "After an @name or @team has narrowed the group chat, shows every "
+                "After an @name or @team has narrowed main chat, shows every "
                 "agent's messages again. Press it again to narrow.",
                 ("⌃A",),
             ),
@@ -171,7 +171,7 @@ KEY_GROUPS = [
             key(
                 ["⌃W"],
                 "Close pane",
-                "Closes the open conversation. The group chat stays.",
+                "Closes the open conversation. Main chat stays.",
                 ("⌃W",),
             ),
         ],

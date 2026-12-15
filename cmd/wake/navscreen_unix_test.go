@@ -24,11 +24,11 @@ func TestShiftArrowsPickAnAgentAndCtrlDOpensIt(t *testing.T) {
 	s.await("ready")
 
 	s.send("\x17") // ⌃W
-	s.await("group chat")
+	s.await("main chat")
 	s.send("/new robin\r")
 	s.await("@robin")
 	s.send("\x17")
-	s.await("group chat")
+	s.await("main chat")
 
 	s.settle()
 	names := agentsOnRoster(s)
@@ -46,7 +46,7 @@ func TestShiftArrowsPickAnAgentAndCtrlDOpensIt(t *testing.T) {
 	s.await("@" + names[0])
 
 	s.send("\x17") // ⌃W
-	s.await("group chat")
+	s.await("main chat")
 	s.pickRoster(names[0], names[1])
 	s.send("\x04")
 	s.await("@" + names[1])
@@ -62,12 +62,12 @@ func TestClickingARosterRowOpensThatAgent(t *testing.T) {
 	s.await("ready")
 
 	s.send("\x17")
-	s.await("group chat")
+	s.await("main chat")
 	s.send("/new robin\r")
 	s.await("@robin")
 	// No ⌃R: the sidebar is open on arrival and nothing here closes it.
 	s.send("\x17")
-	s.await("group chat")
+	s.await("main chat")
 	s.settle()
 
 	names := agentsOnRoster(s)
@@ -99,7 +99,7 @@ func TestCtrlCFromTheRoomRefusesAnAgentYouCannotSee(t *testing.T) {
 	name := s.agentName()
 
 	s.send("\x17") // ⌃W: back to the room
-	s.await("group chat")
+	s.await("main chat")
 	s.send("\x12") // ⌃R: close it, so nothing on screen says who ⌃C is about
 	s.settle()
 
@@ -154,7 +154,7 @@ func TestEnterOpensTheAgentTheCursorIsOn(t *testing.T) {
 	name := s.agentName()
 
 	s.send("\x17") // ⌃W
-	s.await("group chat")
+	s.await("main chat")
 	s.settle()
 
 	// No ↑ first. The cursor is already on this agent - opening its

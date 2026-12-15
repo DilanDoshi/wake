@@ -36,7 +36,7 @@ pick, because expanding is about what you are reading.
 
 **In the room** `⌃E` does the same for the responses the room folds into a `⤷ … ⌃D open DM` pointer:
 it opens every folded response at once, and a second press folds them back. A long response is a
-summary in the room by design — the group chat is a hub, not a place for deep reading — so the
+summary in the room by design — main chat is a hub, not a place for deep reading — so the
 default stays folded and `⌃E` is the way to see them all in full without leaving the room. To open
 just one, **click** its folded pointer.
 

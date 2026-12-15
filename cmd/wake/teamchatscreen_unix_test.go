@@ -100,7 +100,7 @@ func TestAChatOpenedBelowOnceAndClosedByCtrlW(t *testing.T) {
 	y := s.header(cols, "backend")
 	s.send(sgr(4, "M", cols-4, y) + sgr(4, "m", cols-4, y))
 	frame := s.awaitFrame("the chat under the room", func(rows []string) bool { return rowIn(rows, chatTitle) >= 0 })
-	if room, chat := rowIn(frame, "group chat ─"), rowIn(frame, chatTitle); chat <= room {
+	if room, chat := rowIn(frame, "main chat ─"), rowIn(frame, chatTitle); chat <= room {
 		t.Errorf("the chat's box is on row %d, the room's on row %d: it did not open below.\n%s", chat, room, s.dump())
 	}
 
@@ -114,7 +114,7 @@ func TestAChatOpenedBelowOnceAndClosedByCtrlW(t *testing.T) {
 	// ⌃W closes the chat and leaves the room.
 	s.send("\x17")
 	s.awaitGone(chatTitle)
-	if !strings.Contains(s.text(), "group chat") {
+	if !strings.Contains(s.text(), "main chat") {
 		t.Errorf("the room went with the chat.\n%s", s.dump())
 	}
 }
@@ -214,12 +214,12 @@ func TestATeamChatInAOneColumnWindowReplacesThePaneShownAndShiftArrowsReachIt(t 
 	teamedFleet(t, s)
 	s.send("/chat backend\r")
 	s.await(chatTitle)
-	if strings.Contains(s.text(), "group chat ─") {
+	if strings.Contains(s.text(), "main chat ─") {
 		t.Errorf("the room is drawn beside the chat in a window that carries one column.\n%s", s.dump())
 	}
 	s.send("\x1b[1;2D") // ⇧←
 	s.awaitGone(chatTitle)
-	s.await("group chat")
+	s.await("main chat")
 	s.send("\x1b[1;2C") // ⇧→
 	s.await(chatTitle)
 }
@@ -235,7 +235,7 @@ func TestATeamChatIsNotRestoredWhenTheFleetReopens(t *testing.T) {
 	s.await("Parking")
 
 	again := startWake(t, cols, rows)
-	again.await("group chat")
+	again.await("main chat")
 	again.settle()
 	if strings.Contains(again.text(), chatTitle) {
 		t.Errorf("a reopened fleet drew the team chat that was open when it was left.\n%s", again.dump())

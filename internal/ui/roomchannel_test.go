@@ -158,23 +158,23 @@ func TestAChannelTitlesTheRoomAndAMentionNarrowsWithinIt(t *testing.T) {
 	}
 
 	a = a.selectChannel("backend")
-	if got := roomTitleOf(a); got != "backend" {
-		t.Errorf("the backend channel is titled %q, want the team's name", got)
+	if got := roomTitleOf(a); got != "main chat / backend" {
+		t.Errorf("the backend channel is titled %q, want main chat / backend", got)
 	}
 	assertRoomShows(t, a,
 		[]string{"sydney migrations green", "thea api rebased"},
 		[]string{"delta bundle building", "iris reading docs"})
 
 	a = a.withDraft("@sydney ")
-	if got := roomTitleOf(a); got != "backend › @sydney" {
-		t.Errorf("@sydney inside backend is titled %q, want backend › @sydney", got)
+	if got := roomTitleOf(a); got != "main chat / backend › @sydney" {
+		t.Errorf("@sydney inside backend is titled %q, want main chat / backend › @sydney", got)
 	}
 	assertRoomShows(t, a, []string{"sydney migrations green"}, []string{"thea api rebased", "delta bundle building"})
 
 	// Clearing the mention returns to the channel, not to all.
 	a = a.clearDraft()
-	if got := roomTitleOf(a); got != "backend" {
-		t.Errorf("a cleared draft left the room titled %q, want backend", got)
+	if got := roomTitleOf(a); got != "main chat / backend" {
+		t.Errorf("a cleared draft left the room titled %q, want main chat / backend", got)
 	}
 	assertRoomShows(t, a,
 		[]string{"sydney migrations green", "thea api rebased"},
@@ -296,7 +296,7 @@ func TestCtrlAInsideAChannelTogglesOnlyTheMention(t *testing.T) {
 		t.Fatalf("⌃A: focus %q, channel %q; want the mention widened and the channel kept", a.room.effectiveFocus(), a.room.channel)
 	}
 	assertRoomShows(t, a, []string{"thea api rebased"}, []string{"delta bundle building"})
-	if got := roomTitleOf(a); got != "backend" {
+	if got := roomTitleOf(a); got != "main chat / backend" {
 		t.Errorf("widened inside backend, the room is titled %q", got)
 	}
 

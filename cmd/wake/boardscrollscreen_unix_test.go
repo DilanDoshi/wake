@@ -37,7 +37,7 @@ func TestTheTiledBoardIsThreeAcrossAndScrollsOnAScreen(t *testing.T) {
 	s := startWakeInAConversation(t, 140, 50)
 	s.await("ready")
 	s.send("\x17") // ⌃W to the room
-	s.await("group chat")
+	s.await("main chat")
 	var names []string
 	for i := range 6 {
 		name := fmt.Sprintf("tile%d", i)
@@ -50,7 +50,7 @@ func TestTheTiledBoardIsThreeAcrossAndScrollsOnAScreen(t *testing.T) {
 		s.send("\x1b")
 		s.settle() // or bubbletea reads esc and the next byte as one alt-modified key
 		s.send("\x17")
-		s.await("group chat")
+		s.await("main chat")
 		s.settle()
 	}
 

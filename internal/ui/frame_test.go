@@ -94,10 +94,10 @@ func TestTheWorkspacesSidebarIsHidden(t *testing.T) {
 			"owns the left edge (groups.go)", r.Groups)
 	}
 	// Gone from the frame, not merely zero in the arithmetic: the room is the
-	// leftmost region, so "group chat" is drawn inside column 0's own columns
+	// leftmost region, so "main chat" is drawn inside column 0's own columns
 	// with no sidebar and no divider before it.
 	_, end := colRange(r, 0)
-	if got := textIn(screen(a), 0, end, 0, len(screen(a))); !strings.Contains(got, "group chat") {
+	if got := textIn(screen(a), 0, end, 0, len(screen(a))); !strings.Contains(got, "main chat") {
 		t.Fatalf("the room is not drawn at the left edge, so something is still left of it:\n%s", got)
 	}
 }
@@ -114,9 +114,9 @@ func TestEachColumnDrawsItsOwnConversation(t *testing.T) {
 		wants    []string
 		wantsNot []string
 	}{
-		{0, []string{"group chat"}, []string{"@sydney", "@john", "@marcus"}},
-		{1, []string{"@sydney", "@john"}, []string{"@marcus", "group chat"}},
-		{2, []string{"@marcus"}, []string{"@sydney", "@john", "group chat"}},
+		{0, []string{"main chat"}, []string{"@sydney", "@john", "@marcus"}},
+		{1, []string{"@sydney", "@john"}, []string{"@marcus", "main chat"}},
+		{2, []string{"@marcus"}, []string{"@sydney", "@john", "main chat"}},
 	} {
 		x0, x1 := colRange(r, tc.col)
 		got := textIn(rows, x0, x1, 0, len(rows))
@@ -250,7 +250,7 @@ func TestTheFrameNeverExceedsTheTerminalForEveryArrangement(t *testing.T) {
 // taking keystrokes is the failure App.withFocus exists to prevent, and it is
 // the one HANDOFF-NEXT §2 says a rendered frame is the only witness to.
 func TestTheFocusedConversationIsDrawnAtEveryWidth(t *testing.T) {
-	names := map[string]string{"": "group chat", "s1": "@sydney", "s2": "@john", "s3": "@marcus"}
+	names := map[string]string{"": "main chat", "s1": "@sydney", "s2": "@john", "s3": "@marcus"}
 
 	for _, w := range []int{240, 200, 160, 130, 110, 90} {
 		for _, id := range []string{"", "s1", "s2", "s3"} {

@@ -27,7 +27,7 @@ func TestCtrlDOpensAConversationFromTheRoom(t *testing.T) {
 	name := s.agentName()
 
 	s.send("\x17") // ⌃W
-	s.await("group chat")
+	s.await("main chat")
 
 	s.send("\x04") // ⌃D
 	s.await("@" + name)
@@ -43,7 +43,7 @@ func TestShiftTabJumpsToTheBlockedAgent(t *testing.T) {
 	name := s.agentName()
 
 	s.send("\x17") // ⌃W
-	s.await("group chat")
+	s.await("main chat")
 	s.send("@" + name + " write the file\r")
 	// The roster is what says an agent is blocked from the room: the card is in
 	// that agent's conversation, which is the pane ⌃W just closed. This used to
@@ -99,7 +99,7 @@ func TestBroadcastReachesEveryAgentAndEchoesOnce(t *testing.T) {
 	s.await("ready")
 
 	s.send("\x17") // ⌃W
-	s.await("group chat")
+	s.await("main chat")
 	s.send("/new robin\r")
 	s.await("> @robin") // the draft itself: an esc before it clears nothing
 
@@ -199,7 +199,7 @@ func TestQuitParksTheFleetAndTheNextRunComesBackAsItWasLeft(t *testing.T) {
 	again := startWake(t, 100, 30)
 	// A durable fact rather than a notice: the room's composer names the group
 	// chat on every frame, where the notice row shows only the newest thing said.
-	again.await("group chat")
+	again.await("main chat")
 	again.await(name)
 	again.settle() // an assertion about absence is worth nothing until the frame stops moving
 
@@ -218,7 +218,7 @@ func TestCtrlQsLineReturnsTheCarriage(t *testing.T) {
 	withScriptedAgent(t, "")
 	t.Setenv("WAKE_SOCKET", tempSocket(t))
 	s := startWake(t, 200, 30)
-	s.await("group chat")
+	s.await("main chat")
 
 	s.send("\x11") // ⌃Q (arm)
 	s.await("park all & quit")
@@ -348,7 +348,7 @@ func TestALongMessageIsReadableInTheRoom(t *testing.T) {
 	name := s.agentName()
 
 	s.send("\x17") // ⌃W - close the conversation, leaving the room
-	s.await("group chat")
+	s.await("main chat")
 
 	// Long enough that it cannot fit one row of this pane, so the assertion is
 	// about wrapping rather than about a message that happened to be short.
@@ -396,12 +396,12 @@ func TestGrowingTheWindowBringsTheRoomBack(t *testing.T) {
 	s := startWakeInAConversation(t, 100, 30)
 	s.await("ready")
 	s.settle()
-	if strings.Contains(s.text(), "group chat") {
+	if strings.Contains(s.text(), "main chat") {
 		t.Fatalf("the room is drawn below the takeover width.\n%s", s.dump())
 	}
 
 	s.resize(200, 45)
-	s.await("group chat")
+	s.await("main chat")
 }
 
 // ⇞ moves the reader back through the conversation and ⇟ returns.
@@ -448,7 +448,7 @@ func TestAnUnaddressedRoomDraftReachesTheManager(t *testing.T) {
 	s.await("ready")
 
 	s.send("\x17") // ⌃W
-	s.await("group chat")
+	s.await("main chat")
 	s.send("who is on this")
 	s.await("→ @manager")
 }
@@ -471,7 +471,7 @@ func TestAnUnaddressedRoomDraftIsRefusedWithTheManagerParked(t *testing.T) {
 	s.await("ready")
 
 	s.send("\x17") // ⌃W
-	s.await("group chat")
+	s.await("main chat")
 	s.awaitManagerRow()
 	s.send("/manager\r")
 	s.await("▪ manager")
@@ -500,7 +500,7 @@ func TestManagerStopEndsTheManagerRatherThanParkingIt(t *testing.T) {
 	s.await("ready")
 
 	s.send("\x17") // ⌃W
-	s.await("group chat")
+	s.await("main chat")
 	// The seated manager, before anything is done to it.
 	s.awaitManagerRow()
 
@@ -564,7 +564,7 @@ func TestTheRosterSaysAnAgentIsBlockedWhileItIs(t *testing.T) {
 	s.await("○ " + name)
 
 	s.send("\x17") // ⌃W
-	s.await("group chat")
+	s.await("main chat")
 	s.send("@" + name + " write the file\r")
 
 	s.await("● " + name)
@@ -584,7 +584,7 @@ func TestEscapeInTheRoomClearsTheDraft(t *testing.T) {
 	name := s.agentName()
 
 	s.send("\x17") // ⌃W
-	s.await("group chat")
+	s.await("main chat")
 	s.send("@" + name + " take your time\r")
 	s.await(workingMarker)
 

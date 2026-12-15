@@ -36,7 +36,7 @@ func TestAChannelPickedInTheRosterFiltersTheRoom(t *testing.T) {
 
 	// all is pinned at the top; a click on it is the whole room again.
 	s.click(s.cols-3, s.allRow())
-	s.await("group chat ─╮")
+	s.await("main chat ─╮")
 	s.await("gammaword")
 
 	// The cursor is on all: ⇧↑ wraps onto the last row (w3) and once more onto
@@ -57,7 +57,7 @@ func TestAChannelPickedInTheRosterFiltersTheRoom(t *testing.T) {
 	s.send("\x1b[1;2B") // ⇧↓
 	s.settle()
 	s.send("\r")
-	s.await("group chat ─╮")
+	s.await("main chat ─╮")
 	s.await("alphaword")
 }
 
@@ -74,13 +74,13 @@ func TestYourOwnSendStaysInTheChannelItWasTypedIn(t *testing.T) {
 	s.click(s.cols-3, s.rowOf("─ frontend ─"))
 	s.await("frontend ─╮")
 	s.send("@backend crossword\r")
-	s.await("@backend is outside the frontend channel: replies show under all")
+	s.await("@backend is outside main chat / frontend: replies show under all")
 	s.await("@backend crossword")
 
 	// Both backend members have answered once all shows both replies, so the
 	// frontend channel drawing neither is the channel's choice, not a race.
 	s.click(s.cols-3, s.allRow())
-	s.await("group chat ─╮")
+	s.await("main chat ─╮")
 	s.await("@backend crossword")
 	s.awaitCount("agent heard: crossword", 2)
 

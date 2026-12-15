@@ -7444,3 +7444,25 @@ terminal draws it.
 - **Untested.** Ghostty, cmux and iTerm; they decode UTF-8 across reads and are expected to be fine. A take that shows
   `Ready  working` again, or a row a cell short, is this: check that it ran under the relay. Left alone: the relay's own
   `tcsetattr(TCSADRAIN)` on the way out fails the same way if a resize lands then (it prints a traceback after the take).
+
+## 2026-12-15 — the room is always `main chat`, and a filter shows after the name (the owner, via wake-orch)
+
+The owner's ask: "because this is the main chat and can't be closed, switch group chat to main chat and when a filter is
+up have like main chat / <team name> or another way to display that so the user knows that it is always the main chat."
+
+- **The room's box says `main chat`**, and what filters it follows: `main chat / backend` for a team a header picked,
+  `main chat › @maya` for a lone mention, `main chat / backend › @maya` for both. A filter never replaces the name (the
+  channel used to: the box read just `backend`). One pair builds every one of them, `roomName` and `Room.title` in
+  `chat.go`; the pane-view headings (`main chat › wake-help`, `› workflows`) and the notices that name a chat go
+  through `roomName` too, so a clear or a trim says `main chat` in the room and `group chat · backend` in a team's chat.
+- **A team's own chat is unchanged**: `group chat · backend` (and `› @kit` narrowed). It is a second group chat beside
+  the main one, and the contrast is the point. `/groupchat-filter` keeps its name.
+- **Strings that named the room by its old label follow**: `main chat stays open` (⌃W), the legend and command help,
+  the channel notices (`@who is outside main chat / <team>`, `… main chat shows everyone`), `⌃A`'s refusals and the
+  filter's reports (which cover team chats too, so they say `the chat`).
+- **Left alone on purpose** (wake-orch's call for this change; the wider rename is offered to the owner as a follow-up): the prose word "the room" in the other
+  operator-facing strings (`from the room`, `reopens the room`, the manual's chapter name), the site's and the spec's
+  genre phrases (`one group chat`, "the group chat is the product") and the manager's prompt (model-facing). The roster's
+  pinned `all` row keeps its name.
+- **A long title is cut at its end**, as every title is, so `main chat /` survives a long team name and the `› @name` goes
+  first in a narrow pane (`TestANarrowPaneCutsTheTitleAtItsEndAndKeepsMainChat`).

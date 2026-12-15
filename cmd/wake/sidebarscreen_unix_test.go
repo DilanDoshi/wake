@@ -24,7 +24,7 @@ func fleetOfNine(t *testing.T, s *screen) []string {
 	t.Helper()
 	s.await("ready")
 	s.send("\x17") // ⌃W
-	room := s.awaitFrame("the room", func(rows []string) bool { return rowIn(rows, "group chat") >= 0 })
+	room := s.awaitFrame("the room", func(rows []string) bool { return rowIn(rows, "main chat") >= 0 })
 
 	// The one agent already on the roster - `/new` opens no pane and selects
 	// nothing (starts.go's draftMention), so the cursor stays on whichever
@@ -57,7 +57,7 @@ func fleetOfNine(t *testing.T, s *screen) []string {
 		s.send("\x1b")
 		s.settle()
 		s.send("\x17") // ⌃W, harmless: the room is what has the keys throughout
-		s.await("group chat")
+		s.await("main chat")
 	}
 	// No ⌃R: the sidebar is open on arrival and nothing above closes it. Every
 	// agent started has a row before the walk below reads the bottom one.

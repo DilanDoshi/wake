@@ -40,7 +40,7 @@ var commandHelp = map[string]commandHelpLine{
 	managerStopCommand:     {"", "end the manager for good; a fresh " + managerVerb + " starts a new one"},
 	boardCommand:           {"", "the fleet as one row per agent; ⇥ tiles it into a live wall"},
 	loginCommand:           {"", "the auth panel: sign in, or check whether this machine is"},
-	groupchatFilterCommand: {"[on|off]", "whether a lone " + agentPrefix + "name narrows the room by default; bare reports"},
+	groupchatFilterCommand: {"[on|off]", "whether a lone " + agentPrefix + "name narrows main chat and team chats by default; bare reports"},
 	reauthCommand:          {"", "recover sessions an expired shared login knocked out"},
 	workflowsCommand:       {"", "a Workflow run's phases and agents: filter, stop or save one"},
 	statusCommand:          {"", "an agent's own facts: state, ids, model, context, effort, team, builds; read-only"},
@@ -50,7 +50,7 @@ var commandHelp = map[string]commandHelpLine{
 	chatCommand:            {"<team>", "open that team's group chat in a new column; a plain line typed in it goes to the whole team"},
 	forkCommand:            {"", "branch a conversation: a new agent with its history so far, as `wake fork` does; bare is the one with the keys, or in the room the one the sidebar has picked"},
 	friendsCommand:         {"[" + strings.Join(friendOptions(), "|") + "]", "the friend on the usage bar; bare opens a picker that previews in the corner"},
-	clearCommand:           {"", "empty the group chat in this window; no agent is touched"},
+	clearCommand:           {"", "empty main chat in this window (a team chat empties itself); no agent is touched"},
 	effortCommand:          {"", "pick a reasoning level"},
 	modelCommand:           {"", "pick a model"},
 }

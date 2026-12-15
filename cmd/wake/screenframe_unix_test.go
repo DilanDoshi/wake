@@ -77,7 +77,7 @@ func TestSettleNeverSettlesOnHalfAFrame(t *testing.T) {
 func TestSettleReturnsOnTheScreenLeftAfterTheAltScreen(t *testing.T) {
 	const cols, rows = 30, 8
 	term := vt10x.New(vt10x.WithSize(cols, rows))
-	left := "\x1b[?1049h" + altFrame([]string{"group chat"}, cols, rows) + "\x1b[?1049lParked 1 agent.\r\n"
+	left := "\x1b[?1049h" + altFrame([]string{"main chat"}, cols, rows) + "\x1b[?1049lParked 1 agent.\r\n"
 	if _, err := term.Write([]byte(left)); err != nil {
 		t.Fatal(err)
 	}

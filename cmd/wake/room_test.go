@@ -125,7 +125,7 @@ func TestTheRoomBareWakeOpensHasTheFleetAndNoConversation(t *testing.T) {
 	// not expose its panes. A frame that gained a *conversation* instead would
 	// carry a second composer, not this line.
 	shut := drawRoom(t, app, tea.KeyMsg{Type: tea.KeyCtrlW})
-	if !strings.Contains(shut, "the room stays open") {
+	if !strings.Contains(shut, "main chat stays open") {
 		t.Errorf("⌃W did not report that the room is what it was pressed in, so bare `wake` opened a conversation beside the room. "+
 			"There is no target - naming a person to see the room is the thing this replaces:\n%s", shut)
 	}
