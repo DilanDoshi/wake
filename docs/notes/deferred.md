@@ -6784,6 +6784,6 @@ A verb that opens the room reopens the fleet as `⌃Q` left it (`decisions.md`, 
   `Dir` column, with `rollUpMaxBytes`' arithmetic redone for 50 sessions of 200-byte paths.
 - **A path past `dirBytes` (200) is cut in the list, and the cut form is not accepted.** The refusal names the place, the
   model cannot type it back.
-- **The match is exact.** A trailing slash, or `/tmp` for `/private/tmp`, is refused; the refusal lists the accepted spelling.
+- **A path is compared as written beyond symlinks.** A trailing slash or `..` is not cleaned (`/repo/api/` is refused, and the refusal lists the accepted spelling); a symlinked spelling is matched.
 - **`directory` is required.** If a manager on a small model still fails "start an agent called test" in a fresh fleet within
   two tool calls with the note in place, default it to the manager's own start directory (same reach, one call fewer).

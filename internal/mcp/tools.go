@@ -6,7 +6,6 @@ package mcp
 import (
 	"context"
 	"fmt"
-	"slices"
 	"strings"
 	"time"
 
@@ -426,7 +425,8 @@ func spawnAgent() Tool {
 			if err != nil {
 				return "", err
 			}
-			if !fleetOccupies(st, dir) {
+			at, ok := fleetOccupies(st, dir)
+			if !ok {
 				return "", spawnRefusal(st, dir)
 			}
 			// An impersonation name is refused here because only this surface
@@ -439,22 +439,13 @@ func spawnAgent() Tool {
 			if impersonatesChrome(o.Name) {
 				return "", fmt.Errorf("%q reads as the operator or the system on the roster and in the room, which an operator reads as Wake's own; a name you give an agent must not be one of those - pick a plain name, or leave it out to have one assigned", o.Name)
 			}
-			id, err := f.Spawn(ctx, dir, o)
+			id, err := f.Spawn(ctx, at, o)
 			if err != nil {
 				return "", err
 			}
-			return "Started " + id + " in " + oneLine(dir, dirBytes) + o.chosen() + ". It has no work yet; send_to_agent gives it some.", nil
+			return "Started " + id + " in " + oneLine(at, dirBytes) + o.chosen() + ". It has no work yet; send_to_agent gives it some.", nil
 		},
 	}
-}
-
-// fleetOccupies reports whether any session in the report - the manager's own
-// included - was started in dir. The set is fleetDirs: what is accepted is what
-// is shown. Every session rather than the live ones: a parked agent's directory
-// is one the operator chose, and the point of the bound is that the path came
-// from them rather than from a model.
-func fleetOccupies(st rpc.Status, dir string) bool {
-	return slices.Contains(fleetDirs(st), dir)
 }
 
 // sendToAgent starts a turn on one agent.

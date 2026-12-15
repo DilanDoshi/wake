@@ -799,7 +799,7 @@ One line each; the full argument is in the named file or `docs/notes/decisions.m
 - **May send, interrupt, spawn (optionally named, under the fleet's cap - `daemon.liveCap` until `--max-agents` set it - into a directory the fleet
   already occupies, **its own start directory included** (owner's 2026-12-15 ruling: a bare `wake` is the manager alone, so
   the folder the operator opened it in is where its first agent goes), which an empty fleet's `list_agents`/`roll_up` and a
-  refused spawn name (`internal/mcp/spawndirs.go`'s `fleetDirs`: the bound and what is shown, one function); at an effort and
+  refused spawn name (`internal/mcp/spawndirs.go`'s `fleetDirs`: the bound and what is shown, one function; a path is also matched by where it resolves, and the agent starts in the fleet's own spelling); at an effort and
   model when the operator asks, a prompt rule), and group
   (`set_team`, which adds, or with `leave: true` removes one team, or `none` clears all, and `set_color`)** — nothing else on the fleet. Rename, label, park, wake, fork, import,
   stop, allow/deny, mode and the four MCP frames are refused, each argued in
