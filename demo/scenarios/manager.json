@@ -27,7 +27,7 @@
             "exclude": ["manager"],
             "message": "Add a metrics counter on the rate-limit reject path, labelled by plan.",
             "pace": 0.8,
-            "say": "Sent to {who} — everyone working in `api/`. It's a turn each, so you'll see them pick it up in the room."
+            "say": "Sent to {who} — everyone working in `api/`. It's a turn each, so you'll see them pick it up in main chat."
         } }
       ]
     }

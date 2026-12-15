@@ -96,7 +96,7 @@ CARD_GROUPS = [
                 "/clear in main chat",
                 "<code>/clear</code> in main chat empties that window's view of it and "
                 "is sent to no agent. When a chat reaches 3,000 messages, Wake also drops "
-                "the oldest 1,000 from the window by itself, so a long-running room stays "
+                "the oldest 1,000 from the window by itself, so a long-running main chat stays "
                 "quick.",
             ),
             card(

@@ -199,7 +199,7 @@ line, the room line and the `/board` row never fire for a default agent.
   anywhere - and follows Claude Code's own default, since claude is going that way. An operator who wants the list
   exports the variable before the first `wake` of a fleet: Wake passes the environment through (`core.agentEnv`
   scrubs only the nested-session and launcher variables) and a daemon starts its agents with the one it began with.
-  `docs/user_manual/02-the-room.md` says so.
+  `docs/user_manual/02-main-chat.md` says so.
 - **Why not forced.** Observed once, unrecorded (haiku-5-5, claude 2.1.328, tools on): a three-item job cost ten extra
   tool calls - a `ToolSearch` to load the deferred tools, three `TaskCreate`, six `TaskUpdate` - and the tools'
   definitions and reminders sit in every agent's context, times thirty agents. The docs say newer models keep track of
@@ -7469,3 +7469,33 @@ up have like main chat / <team name> or another way to display that so the user 
   first in a narrow pane (`TestANarrowPaneCutsTheTitleAtItsEndAndKeepsMainChat`: at 36 columns `… › @sydn…`, at 20 `main chat /…`).
 - **The site**: the box-naming sentences in `demo/*.py` changed with it; the genre phrases did not. The filmed clips still
   show the old title until they are re-filmed, and the site regenerates at the next release.
+
+## 2026-12-15 — `main chat` in every string and document an operator or a model reads (the owner, via wake-orch)
+
+The owner's follow-up to the entry above: "rename those too". It supersedes that entry's "Left alone on purpose" bullet;
+the box's title, the filter forms and the team chat's `group chat · <team>` are unchanged.
+
+- **Renamed, 26 strings an operator reads**: the DM head `› you · from main chat`, the help and slash lines (`/new`
+  "without leaving main chat", `/adopt`, `/fork`, the `main chat only` tag, `/wake-help`'s rows), the no-addressee and
+  parked-manager refusals, the `/mcp` and `/status` hints, the adopt picker's notice, `⌃Q`'s and `⌃C⌃C`'s and
+  `wake manager`'s lines (`reopens main chat`, `opens main chat`), `wake`'s no-daemon error, the daemon's `/resume … in main chat`
+  refusals, and the reserved-name error, which now names no surface (`how a message is addressed`) since the manager's
+  `spawn_agent` can meet it too. The reclaimed-history line reads `… older chat history reclaimed`: one constant is drawn in
+  main chat and in a team's chat, so it names neither.
+- **Renamed, 6 strings a model reads** (the owner's yes): `send_to_agent`, `send_to_team` and `set_color` say `main chat`, so does the
+  spawn-name refusal, and the manager's prompt says `You do not read main chat or a team's chat` (there are two group chats now,
+  so "the group chat" was ambiguous to it). **`cardDenyReason` drops the surface word**: `the operator denied this`. A card is drawn in
+  the agent's own conversation, never in main chat, so "from the room" was already wrong and "from main chat" would be wrong
+  the other way. A manager woken after an upgrade launches with the new prompt; no fixture pins any of the six.
+- **Two guards keep it so.** `internal/core/mainchatword_test.go` reads every non-test string literal of the tree
+  (argv_test.go's walk) and refuses `\broom\b` and `the group chat`, with no allowlist; `mainchatdocs_test.go` refuses a determiner
+  before "room" (and `room's`) in the README and the manual, leaving "make room for this" and "a card with room" alone. A new
+  string that says "the room" fails the first, a new paragraph the second. live-testing.md is renamed too but unguarded
+  (it cites test files and a `decisions.md` heading by name: `what the room costs at 30 agents` stays verbatim).
+- **The manual's chapter 2 is `Main chat`** (`02-main-chat.md`, its headings follow; no link outside the repo was found). Taglines on the site and in the
+  film follow ("One main chat.", "`wake` opens main chat.", "Every fleet seats a manager.", "Pick a team. Main chat shows only them."); the site's
+  `group chat` genre wording (title, description, "one group chat") is unchanged by the owner's choice.
+- **Left alone**: identifiers, files and wire names (`Room`, `room*.go`, `room_history`, `from_room`), comments, test names and messages, the
+  specs, `goals.md`, `deferred.md`, `bugs.md` and this file's earlier entries, and the tape, setup.sh and demo README comments.
+- **The site and the film** regenerate at the next release (`demo/page.py`): the clips already filmed show the old words, and the
+  captions burned into them stay until the film is rebuilt.

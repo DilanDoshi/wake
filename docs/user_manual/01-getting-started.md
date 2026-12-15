@@ -16,7 +16,7 @@ if `claude` is missing or not signed in. `wake --version` says which build you h
 
 **Signed in, by any means.** A Claude account (`claude auth login`), an API key, a token or a cloud
 provider all count; `claude auth status` says which one you have. If claude is not signed in, `wake`
-still opens the room, with `Claude Code is not signed in. Run claude auth login in a terminal, or
+still opens main chat, with `Claude Code is not signed in. Run claude auth login in a terminal, or
 /login` pinned on the notice row at the foot. It goes by itself once you are signed in (a login in
 another terminal, `/login` reporting you signed in, or any agent's turn going through), and a
 notice that appears meanwhile shows over it for its moment.
@@ -28,10 +28,10 @@ cd ~/your-project
 wake
 ```
 
-One command starts a background daemon and opens **the room** — **main chat**, the group chat over your whole
-fleet — with one session in it: **the manager**, on the roster as `manager-<fleet>`. Anything you
-type in the room without an `@name` goes to it, and it can start agents for you. Or start one
-yourself, in the room:
+One command starts a background daemon and opens **main chat**, the group chat over your whole
+fleet, with one session in it: **the manager**, on the roster as `manager-<fleet>`. Anything you
+type in main chat without an `@name` goes to it, and it can start agents for you. Or start one
+yourself, in main chat:
 
 ```
 /new
@@ -45,9 +45,9 @@ out where the session started, falling back to the directory name. Set your own 
 
 Press `↵` on that row and the conversation opens. Type and press `↵` again. You are in Claude
 Code: the same rendering, the same `/commands`, the same `@file` completion. `⌃W` closes the pane
-and leaves you in the room.
+and leaves you in main chat.
 
-`wake` starts no agent of its own because the room is what it is a request about — you will be
+`wake` starts no agent of its own because main chat is what it is a request about — you will be
 running fifteen of these, not one. `wake new` is the verb that means *an agent, and put me in it*.
 
 ## The four things to know before your second agent
@@ -77,10 +77,10 @@ wake new                 # a name from the pool
 wake new backend         # a name you choose
 ```
 
-Both open a conversation with the new agent and put it in the room with the others.
+Both open a conversation with the new agent and put it in main chat with the others.
 
 You can also start one without leaving Wake: `/new [name]` in the composer spawns an agent from
-inside the room, and takes the spawn flags too — `/new backend --worktree fix-42 in ~/api`.
+inside main chat, and takes the spawn flags too — `/new backend --worktree fix-42 in ~/api`.
 
 ## Finding your way back
 

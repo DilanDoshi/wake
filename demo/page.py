@@ -302,7 +302,7 @@ def page(active: str, body: str, head: str = "") -> str:
 <meta property="og:description" content="{description}">
 <meta property="og:url" content="{url}">
 <meta property="og:image" content="{SITE}/media/{SHARE_IMAGE}.jpg">
-<meta property="og:image:alt" content="Wake's ⌃F finder over the room: a few letters of a name and any agent in the fleet is one key away">
+<meta property="og:image:alt" content="Wake's ⌃F finder over main chat: a few letters of a name and any agent in the fleet is one key away">
 <meta name="twitter:card" content="summary_large_image">{head}
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -389,14 +389,14 @@ def requirements_section() -> str:
             "Claude Code, signed in",
             "Installed, on your <code>PATH</code>, and authenticated — a Claude subscription or an "
             "API key that Claude&nbsp;Code accepts. Wake adds no model access of its own. "
-            "<code>/login</code> inside the room shows the auth status it found.",
+            "<code>/login</code> inside main chat shows the auth status it found.",
         )
     }{
         note(
             "Install",
             f'<code>{breakable(INSTALL)}</code> installs the <a href="{LATEST}">latest release</a> for macOS or '
             "Linux and puts <code>wake</code> on your <code>PATH</code>; <code>wake upgrade</code> keeps "
-            "it current. Run <code>wake</code> in a project: a daemon starts and the room opens "
+            "it current. Run <code>wake</code> in a project: a daemon starts and main chat opens "
             "with the manager alone — ask it for agents, or start one with <code>/new</code>.",
         )
     }{
@@ -448,7 +448,7 @@ def built_section() -> str:
     }
     </div>
     <div class="disclosure">
-      <p>Every frame here is the real binary in a real terminal — the daemon, the room, the
+      <p>Every frame here is the real binary in a real terminal — the daemon, main chat, the
         rendering and the wire protocol are all genuine, and the git branch in the status bar is a
         real branch. What is scripted is <em>what the models say</em>: the recordings drive a
         stand-in <code>claude</code> so takes are deterministic, cost nothing, and cannot leak
