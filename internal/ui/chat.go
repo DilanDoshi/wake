@@ -621,14 +621,20 @@ func roomName(chat string) string {
 	return chatTitle + chatTitleSep + chat
 }
 
-// title is the chat's name on its pane's edge, the one place the forms are
-// composed: main chat, main chat / <team> for a channel, a team chat's own name,
-// and a lone @name's narrowing after any of them.
-func (r Room) title() string {
-	title := roomName(r.chat)
+// name is the chat with the channel it shows: main chat, main chat / <team> for
+// a channel, or a team chat's own name. The one place those forms are composed.
+func (r Room) name() string {
+	name := roomName(r.chat)
 	if r.chat == "" && r.channel != "" {
-		title += channelSep + r.channel
+		name += channelSep + r.channel
 	}
+	return name
+}
+
+// title is the chat's name on its pane's edge: name, then a lone @name's
+// narrowing.
+func (r Room) title() string {
+	title := r.name()
 	if r.effectiveFocus() != "" && r.focusName != "" {
 		title += " › @" + r.focusName
 	}

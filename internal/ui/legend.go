@@ -50,7 +50,7 @@ var legendEntries = []legendEntry{
 	{escGlyph, escInterruptLabel, "interrupt the running turn; twice, clear the draft - or, on an idle empty conversation, open the rewind picker"},
 	{detachGlyph, detachLabel, "arm a detach (close Wake, every agent keeps working): ↵ confirms, ⌃O again cancels"},
 	{"⌃C", "park", "park the agent in front of you; " + resumeVerb + " brings it back"},
-	{"⇥", "complete", "complete the slash or @ word being typed; in main chat or a conversation it does nothing else - ⇧←→ steps between panes"},
+	{"⇥", "complete", "complete the slash or @ word being typed; in a chat or a conversation it does nothing else - ⇧←→ steps between panes"},
 	{"⇧⇥", "permissions", "cycle the picked agent's permission mode, in Claude Code's own order"},
 	{"⌃X", "next blocked", "jump to the next agent waiting on an answer from you"},
 	{"↑↓", "prompt history", "recall earlier prompts; in a multi-line draft they move the cursor; ↑ takes queued messages back"},

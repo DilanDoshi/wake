@@ -107,8 +107,9 @@ SHOTS = [
         (
             "Every team heading in the sidebar is a channel. Put the cursor on "
             "<code>backend</code> and press <code>↵</code>, or click it, and main chat shows "
-            "only that team's messages, titled <code>backend</code> instead of <code>group "
-            "chat</code>, until you pick <code>all</code> or another team. The manager has a seat "
+            "only that team's messages. Its box reads <code>main chat / backend</code>, still the "
+            "main chat with the team after it, until you pick <code>all</code> or another "
+            "team. The manager has a seat "
             "in every channel, so you can ask it from whichever one you are in. Inside a channel "
             "everything else works as usual: starting a draft with an <code>@name</code> narrows "
             "it further, <code>⌃A</code> shows the whole channel again, and messages are routed "

@@ -85,13 +85,38 @@ func TestAPaneViewHeadingNamesTheChatItIsIn(t *testing.T) {
 	}
 }
 
-// A narrow pane cuts a title at its end, so main chat survives a long team name.
+// A narrow pane cuts a title at its end: the `› @name` goes first and main chat
+// is the last thing to go.
 func TestANarrowPaneCutsTheTitleAtItsEndAndKeepsMainChat(t *testing.T) {
 	a := channelRoom(t).selectChannel("backend").withDraft("@sydney ")
-	view := ansi.Strip(a.roomFor("").View(40, 20))
-	got := titleOf(view)
-	if !strings.HasPrefix(got, "main chat /") {
-		t.Errorf("a 40-column room is titled %q, want main chat first", got)
+	for _, c := range []struct {
+		width int
+		want  string
+	}{
+		{40, "main chat / backend › @sydney"},
+		{36, "main chat / backend › @sydn…"},
+		{30, "main chat / backend ›…"},
+		{20, "main chat /…"},
+	} {
+		if got := titleOf(a.roomFor("").View(c.width, 20)); got != c.want {
+			t.Errorf("a %d-column room is titled %q, want %q", c.width, got, c.want)
+		}
+	}
+}
+
+// The notice for a line aimed outside the channel it was typed in names the pane
+// it was typed in: main chat with its channel, or the team's own chat.
+func TestTheOutsideNoticeNamesThePaneItWasTypedIn(t *testing.T) {
+	notice.Reset()
+	typeAndSubmit(channelRoom(t).selectChannel("backend"), "@delta ship it")
+	if got, want := noticeNow(), "@delta is outside main chat / backend: replies show under all"; got != want {
+		t.Errorf("a line typed in main chat / backend said %q, want %q", got, want)
+	}
+
+	notice.Reset()
+	typeAndSubmit(backendChat(t), "@delta ship it")
+	if got, want := noticeNow(), "@delta is outside group chat · backend: replies show under all"; got != want {
+		t.Errorf("a line typed in the backend team chat said %q, want %q", got, want)
 	}
 }
 
@@ -158,7 +183,7 @@ func TestTheRoomsOwnNoticesSayMainChatNotGroupChat(t *testing.T) {
 	for name, c := range map[string]struct{ got, want string }{
 		"roomNeverCloses":  {roomNeverCloses, "main chat stays open. ⌃W closes a conversation, and ⌃F finds one"},
 		"channelGone":      {channelGone, "%s has no one on the roster now - main chat shows everyone"},
-		"outsideChannel":   {outsideChannel, "%s is outside main chat / %s: replies show under all"},
+		"outsideChannel":   {outsideChannel, "%s is outside %s: replies show under all"},
 		"roomFilterDMOnly": {roomFilterDMOnly, "⌃A widens a chat, not a conversation - press ⇧← to reach main chat"},
 	} {
 		if c.got != c.want {
@@ -173,7 +198,7 @@ func TestHelpLinesNameMainChat(t *testing.T) {
 	for _, c := range []struct{ key, want string }{
 		{"⌃W", "close the open conversation; main chat stays"},
 		{"⌃A", "widen a chat a lone @name or @team narrowed back to every agent's lines; again to narrow"},
-		{"⇥", "complete the slash or @ word being typed; in main chat or a conversation it does nothing else - ⇧←→ steps between panes"},
+		{"⇥", "complete the slash or @ word being typed; in a chat or a conversation it does nothing else - ⇧←→ steps between panes"},
 	} {
 		if got := legendHelpFor(t, c.key); got != c.want {
 			t.Errorf("%s reads %q, want %q", c.key, got, c.want)

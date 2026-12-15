@@ -70,9 +70,9 @@ typed into the room, mention and all.
 | `⌃D` | Open the selected agent **into the focused pane** (with the cursor on a team's header, that team's own chat) |
 | `⌃Y` | Open the selected agent, or a team header's chat, in a **new column** |
 | `⌃B` | Open the selected agent, or a team header's chat, **below** the focused pane |
-| `⌃W` | Close the open conversation, or a team's chat (the room stays) |
+| `⌃W` | Close the open conversation, or a team's chat (main chat stays) |
 | `⌃R` | Toggle the activity sidebar |
-| `⌃A` | **Show all** — widen a room a lone `@name` or `@team` has narrowed back to every agent's lines (inside a channel, back to the channel's), while still addressing them; a second `⌃A` re-narrows |
+| `⌃A` | **Show all** — widen a chat a lone `@name` or `@team` has narrowed back to every agent's lines (inside a channel, back to the channel's), while still addressing them; a second `⌃A` re-narrows |
 | `⇧←` `⇧→` | The keys that step between neighbouring panes. They walk the panes already open — a column the window has slid off screen included — and open nothing, so a direction with no pane in it says so instead of wrapping. There is no vertical version: the lower pane of a split column takes a click, or `⌃F` by name. A conversation that lost its pane to another opened over it comes back with `⌃F`, a click on its row, or `⌃D` on the roster cursor |
 | `⌃N` `⌃P` | Walk the **dispatch list** — the subagents the focused conversation has spawned. While a completion menu is open they walk that instead |
 

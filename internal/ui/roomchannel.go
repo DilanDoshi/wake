@@ -25,8 +25,9 @@ import (
 const channelGone = "%s has no one on the roster now - main chat shows everyone"
 
 // outsideChannel is said when the operator's own send is aimed outside the channel
-// this window shows: it draws here, its replies only in their own thread.
-const outsideChannel = "%s is outside main chat / %s: replies show under all"
+// this window shows: it draws here, its replies only in their own thread. The
+// second word is the pane's own name (Room.name), as it reads on its edge.
+const outsideChannel = "%s is outside %s: replies show under all"
 
 // roomFilter is what the room draws through, the channel's key and the effective
 // focus, as one comparable value. admits reads the channel's name too, which a key
@@ -75,7 +76,7 @@ func (a App) noteOutside(to, who string) {
 	room := a.roomAt(a.focus) // the room it is typed in: a team chat's channel is its team's
 	line := roomLine{ev: core.Event{Kind: core.KindUserText}, to: to}
 	if !focusAdmits(line, room.channelKey) { // all's key is "", which admits every line
-		notice.Report(outsideChannel, agentPrefix+who, room.channel)
+		notice.Report(outsideChannel, agentPrefix+who, room.name())
 	}
 }
 

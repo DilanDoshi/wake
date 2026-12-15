@@ -7459,10 +7459,13 @@ up have like main chat / <team name> or another way to display that so the user 
   the main one, and the contrast is the point. `/groupchat-filter` keeps its name.
 - **Strings that named the room by its old label follow**: `main chat stays open` (⌃W), the legend and command help,
   the channel notices (`@who is outside main chat / <team>`, `… main chat shows everyone`), `⌃A`'s refusals and the
-  filter's reports (which cover team chats too, so they say `the chat`).
+  filter's reports (which cover team chats too, so they say `the chat`). The outside notice names the pane the line was
+  typed in (`Room.name`): in a team chat it says `@who is outside group chat · backend`, never `main chat`.
 - **Left alone on purpose** (wake-orch's call for this change; the wider rename is offered to the owner as a follow-up): the prose word "the room" in the other
   operator-facing strings (`from the room`, `reopens the room`, the manual's chapter name), the site's and the spec's
   genre phrases (`one group chat`, "the group chat is the product") and the manager's prompt (model-facing). The roster's
   pinned `all` row keeps its name.
 - **A long title is cut at its end**, as every title is, so `main chat /` survives a long team name and the `› @name` goes
-  first in a narrow pane (`TestANarrowPaneCutsTheTitleAtItsEndAndKeepsMainChat`).
+  first in a narrow pane (`TestANarrowPaneCutsTheTitleAtItsEndAndKeepsMainChat`: at 36 columns `… › @sydn…`, at 20 `main chat /…`).
+- **The site**: the box-naming sentences in `demo/*.py` changed with it; the genre phrases did not. The filmed clips still
+  show the old title until they are re-filmed, and the site regenerates at the next release.
