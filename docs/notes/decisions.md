@@ -7461,6 +7461,12 @@ header that was the wrong half: the owner reaches for a modified click and expec
 - **Why both.** The owner's cmux delivers each modifier as its own report once `CSI > 1 s` is on (a probe, `live-testing.md`
   §4): `<0` plain, `<4` Shift, `<16` Ctrl, `<20` both, `<2` a right-click. Ctrl was never read before, so a header
   Ctrl-click was a plain click. Right-clicks stay ignored.
+- **Terminal.app sends a Ctrl or Ctrl+Shift press twice** before its one release (the probe, `live-testing.md` §4). A second
+  press while a drag is armed re-arms it (`press` clears `a.dragged` and the roster press arms it again), so the release
+  opens once whatever the multi-click counter made of the pair (a double click, on a surface with no selection): a header's
+  chat once, an agent's Ctrl+Shift-click below once. No code change; held by the doubled-press cases of
+  `teamheaderclick_test.go` and the two pty tests that send the exact reports, each turned red by a press that disarms the
+  drag and by a double click that opens nothing. Option-click (`<8`) is a plain click: Alt is not read.
 - **A plain click is unchanged** (it picks the room's channel and opens nothing), and so is a modifier held through a
   drag: the drop zone decides, a pane's lower half opening below. An agent's Ctrl-click is the plain click.
 - **Below stays reachable** by `⌃B` with the cursor on the header and by dropping the header on a pane's lower half;

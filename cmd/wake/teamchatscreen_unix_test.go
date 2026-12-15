@@ -132,8 +132,9 @@ func TestAShiftClickOnATeamHeaderOpensItsChatToTheRightAndCtrlBOpensItBelow(t *t
 	}
 }
 
-// A Ctrl-click, which cmux reports as SGR button 0 plus bit 16 (live-testing.md §4), opens the chat the
-// way a Shift-click does, and so does both held (bit 20).
+// A Ctrl-click, which cmux and Terminal.app report as SGR button 0 plus bit 16 (live-testing.md §4),
+// opens the chat the way a Shift-click does, and so does both held (bit 20). Terminal.app sends the press
+// of either twice before the one release, and that opens it once.
 func TestACtrlClickOnATeamHeaderOpensItsChatToTheRight(t *testing.T) {
 	const cols, rows = 200, 40
 	withScriptedAgent(t, "")
@@ -142,17 +143,23 @@ func TestACtrlClickOnATeamHeaderOpensItsChatToTheRight(t *testing.T) {
 	teamedFleet(t, s)
 
 	for _, held := range []struct {
-		name string
-		bits int
-	}{{"Ctrl", 16}, {"Ctrl+Shift", 20}} {
+		name          string
+		bits, presses int
+	}{{"Ctrl", 16, 1}, {"Ctrl, press doubled", 16, 2}, {"Ctrl+Shift, press doubled", 20, 2}} {
 		y := s.header(cols, "backend")
-		s.send(sgr(held.bits, "M", cols-4, y) + sgr(held.bits, "m", cols-4, y))
-		frame := s.awaitFrame("the chat beside the room after a "+held.name+"-click", func(rows []string) bool { return rowIn(rows, chatTitle) >= 0 })
+		s.send(strings.Repeat(sgr(held.bits, "M", cols-4, y), held.presses) + sgr(held.bits, "m", cols-4, y))
+		frame := s.awaitFrame("the chat beside the room after a "+held.name+" click", func(rows []string) bool { return rowIn(rows, chatTitle) >= 0 })
 		if room, chat := rowIn(frame, "group chat ─"), rowIn(frame, chatTitle); max(chat-room, room-chat) > besideRows {
-			t.Errorf("%s-click: the chat's box is on row %d, the room's on row %d: it did not open beside the room.\n%s", held.name, chat, room, s.dump())
+			t.Errorf("%s: the chat's box is on row %d, the room's on row %d: it did not open beside the room.\n%s", held.name, chat, room, s.dump())
+		}
+		if n := strings.Count(strings.Join(s.settle(), "\n"), chatTitle); n != 1 {
+			t.Errorf("%s: %d boxes are titled %q, want the one chat.\n%s", held.name, n, chatTitle, s.dump())
 		}
 		s.send("\x17") // ⌃W
 		s.awaitGone(chatTitle)
+		if !strings.Contains(s.text(), "group chat ─") {
+			t.Errorf("%s: the room is no longer titled for all: a click filtered it.\n%s", held.name, s.dump())
+		}
 	}
 }
 

@@ -81,6 +81,31 @@ func paneNamed(rows []string, cols int, name string) (pane, bool) {
 	return pane{}, false
 }
 
+// Terminal.app reports a Ctrl+Shift-click as the press twice and one release: it opens the agent below
+// the focused pane once, not twice and not as a double-click.
+func TestADoubledCtrlShiftPressOnAnAgentRowOpensItBelowOnce(t *testing.T) {
+	withScriptedAgent(t, "")
+	t.Setenv("WAKE_SOCKET", tempSocket(t))
+
+	const cols, rows = 200, 40
+	s := startWakeInAConversation(t, cols, rows)
+	fleetOfNine(t, s)
+	frame := s.settle()
+	s.click(cols-4, sidebarRowOf(frame, cols, "w1"))
+	frame = s.awaitFrame("w1's column", func(rows []string) bool { _, ok := paneNamed(rows, cols, "w1"); return ok })
+
+	y := sidebarRowOf(frame, cols, "w2")
+	s.send(sgr(20, "M", cols-4, y) + sgr(20, "M", cols-4, y) + sgr(20, "m", cols-4, y))
+	frame = s.awaitFrame("w2 under w1", func(rows []string) bool { _, ok := paneNamed(rows, cols, "w2"); return ok })
+	w1, _ := paneNamed(frame, cols, "w1")
+	if w2, _ := paneNamed(frame, cols, "w2"); w2.x != w1.x || w2.y <= w1.y {
+		t.Errorf("w2 opened at %+v, want it under w1 at %+v.\n%s", w2, w1, s.dump())
+	}
+	if got := panesLeftOfTheSidebar(s.settle(), cols); len(got) != 2 {
+		t.Errorf("panes %v are open, want w1 and w2 and nothing else.\n%s", got, s.dump())
+	}
+}
+
 func TestAClickOnASidebarAgentOpensItAndADragPlacesIt(t *testing.T) {
 	withScriptedAgent(t, "")
 	t.Setenv("WAKE_SOCKET", tempSocket(t))

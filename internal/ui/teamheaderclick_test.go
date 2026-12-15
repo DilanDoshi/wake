@@ -152,3 +152,60 @@ func TestACtrlClickOnAnAgentRowIsAPlainClick(t *testing.T) {
 		t.Errorf("a Ctrl-click left columns %+v focus %q, the plain click %+v focus %q", ctrl.grid.Cols, ctrl.focus, plain.grid.Cols, plain.focus)
 	}
 }
+
+// Terminal.app reports a Ctrl-click, and a Ctrl+Shift-click, as the press twice and one
+// release (`<16;x;y M`, `<16;x;y M`, `<16;x;y m`): to the multi-click counter a double
+// click, to the drag one gesture. It must do what the click does once.
+func doubledClickAt(t testing.TB, a App, x, y int, mod func(*tea.MouseMsg)) App {
+	t.Helper()
+	press := pressAt(x, y)
+	mod(&press)
+	a, _ = a.mouse(press)
+	a, _ = a.mouse(press)
+	if a.clicks.n != 2 {
+		t.Fatalf("setup: two presses on one cell counted %d, want a double click for the test to mean anything", a.clicks.n)
+	}
+	a, _ = a.mouse(tea.MouseMsg{Action: tea.MouseActionRelease, X: x, Y: y})
+	return a
+}
+
+func TestADoubledPressOnATeamHeaderOpensItsChatOnce(t *testing.T) {
+	for _, m := range modifiers {
+		t.Run(m.name, func(t *testing.T) {
+			a := channelRoom(t)
+			chat := teamChatID("backend")
+			a = doubledClickAt(t, a, sidebarX(a), rowOfHeader(t, a, "backend"), m.set)
+			if want := []string{"", chat}; !slices.Equal(tops(a), want) || a.grid.Cols[0].Bottom != "" || len(a.teamChats) != 1 {
+				t.Errorf("columns %+v with %d chats, want the one chat in one new column", a.grid.Cols, len(a.teamChats))
+			}
+			if a.focus != chat || a.room.channel == "backend" {
+				t.Errorf("focus %q, room channel %q: want the chat focused and the room unfiltered", a.focus, a.room.channel)
+			}
+			if a.dragged.id != "" || a.selecting || !a.sel.empty() {
+				t.Errorf("a drag %q, selecting %v, selection %+v are left after the release", a.dragged.id, a.selecting, a.sel)
+			}
+		})
+	}
+}
+
+// An agent's row on the same report: Ctrl is the plain click and Ctrl+Shift opens below,
+// each once, and exactly what the click reported once does.
+func TestADoubledPressOnAnAgentRowDoesWhatTheSingleClickDoes(t *testing.T) {
+	for _, m := range modifiers[1:] { // Ctrl and Ctrl+Shift: the two Terminal.app doubles
+		t.Run(m.name, func(t *testing.T) {
+			once, twice := dragFleet(t), dragFleet(t)
+			x, y := sidebarX(once), rowOfAgent(t, once, "s3")
+			press := pressAt(x, y)
+			m.set(&press)
+			once, _ = once.mouse(press)
+			once, _ = once.mouse(tea.MouseMsg{Action: tea.MouseActionRelease, X: x, Y: y})
+			twice = doubledClickAt(t, twice, x, y, m.set)
+			if !slices.Equal(tops(twice), tops(once)) || twice.focus != once.focus || len(twice.grid.Cols) != len(once.grid.Cols) {
+				t.Errorf("a doubled press left columns %+v focus %q, the single click %+v focus %q", twice.grid.Cols, twice.focus, once.grid.Cols, once.focus)
+			}
+			if twice.dragged.id != "" || twice.selecting || !twice.sel.empty() {
+				t.Errorf("a drag %q, selecting %v, selection %+v are left after the release", twice.dragged.id, twice.selecting, twice.sel)
+			}
+		})
+	}
+}

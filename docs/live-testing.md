@@ -297,12 +297,16 @@ selects text. Drop the `\033[>1s` and repeat to see what it does by default.
 |---|---|---|---|
 | cmux | yes (`<4`) | unchecked | 2026-12-15, version not recorded |
 | Ghostty | unchecked | unchecked | |
-| Terminal.app | unchecked | unchecked | |
+| Terminal.app | yes (`<4`) | unchecked | 2026-12-15, version not recorded |
 | iTerm2 | unchecked | unchecked | |
 | tmux (inside any of the above) | unchecked | unchecked | |
 
 cmux, with `CSI > 1 s` on (2026-12-15): Ctrl-click prints `<16`, Ctrl+Shift `<20` and a right-click `<2`, all
 decoded by Bubble Tea as the left button with Ctrl (and Shift) held, or as the right one.
+
+Terminal.app, the same probe (2026-12-15): plain `<0`, Shift `<4`, Ctrl `<16`, Ctrl+Shift `<20`, Option `<8` and
+right `<2` all arrive. **A Ctrl or Ctrl+Shift click sends its press twice and one release** (`<16;x;y M`,
+`<16;x;y M`, `<16;x;y m`): Wake counts it as one click, so a header's chat or an agent's pane opens once.
 
 A terminal that does not know the sequence ignores it (check none prints stray characters), and
 the click then opens an agent in the new column, as without Shift, if it never delivers the Shift
