@@ -6794,3 +6794,23 @@ A verb that opens the room reopens the fleet as `⌃Q` left it (`decisions.md`, 
   matched by which directory it names, so slashes, dots and symlinks are fine.
 - **`directory` is required.** If a manager on a small model still fails "start an agent called test" in a fresh fleet within
   two tool calls with the note in place, default it to the manager's own start directory (same reach, one call fewer).
+
+## FROM `test/daemon-reclaim-waits-on-the-write`, 2026-12-15 — what the held signal left out
+
+- **`writeReportedAgentIsLaterOSReclaimed` (`lifetime_test.go`, behind two tests) still races its own 1 s `silenceLimit`.** The
+  write must be applied within that limit of "held", or the watchdog reclaims first. Forced by delaying the test's send 1.5 s
+  (a throwaway `time.Sleep` in the harness's `send`): the test fails differently from the flake this branch fixed ("never
+  reached state silent", with an `unknown session` error frame, the rows `silent` then `ended` both at quiet 1316 ms). Only the
+  test goroutine being late triggers it; a stalled daemon most likely applies the pending send before the probe's `ps` can
+  finish, which no test here checks. Widening the limit is capped by core's `waitDelay` (2 s after the leader is reaped, a
+  `const` the tests cannot move), past which the wedge self-detect ends the agent instead. *Closes with:* a test-visible
+  `waitDelay`, or keeping the probe off until the write was reported.
+- **That test is blind to both mutations its header names.** With `quietAndDue` excluding `a.unreachable != nil`, or with
+  `lostProcess` returning when the write already reported the agent, it still PASSES (2/2 each, 3.06 s against 2.41 s
+  unmutated). A direct-path agent whose leader is reaped while a grandchild holds stdout is ended by core's `awaitExit` one
+  `waitDelay` later whatever the watchdog does, inside the test's 4 s `waitForExitWithin`. The mutated run ends with no
+  `ended:` log line (a clean wedge ending); the unmutated one logs `stopped reading stdout` (the reclaim's cancel).
+  `TestAnAgentThatDiesAfterItsLastTurnIsNotReportedIdleForever` and `TestASupervisedAgentThatGoesSilentIsReclaimed` assert
+  that text on the ended row's `Error`, and this test does not. *Closes with:* polling the ended row and requiring `stopped
+  reading stdout`, then mutating again. `TestLastDetachedSilentAgentIsReclaimedRetiredAndEndsTheDaemon` waits 3 s, past the
+  2 s `waitDelay`, so it is probably blind to its own header's mutation too; it was not mutated here.
