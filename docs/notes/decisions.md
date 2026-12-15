@@ -7536,22 +7536,28 @@ request to start one (the owner's two screenshots, a manager in each of two fres
 The owner's follow-up to the entry above: "rename those too". It supersedes that entry's "Left alone on purpose" bullet;
 the box's title, the filter forms and the team chat's `group chat · <team>` are unchanged.
 
-- **Renamed, 26 strings an operator reads**: the DM head `› you · from main chat`, the help and slash lines (`/new`
-  "without leaving main chat", `/adopt`, `/fork`, the `main chat only` tag, `/wake-help`'s rows), the no-addressee and
-  parked-manager refusals, the `/mcp` and `/status` hints, the adopt picker's notice, `⌃Q`'s and `⌃C⌃C`'s and
-  `wake manager`'s lines (`reopens main chat`, `opens main chat`), `wake`'s no-daemon error, the daemon's `/resume … in main chat`
-  refusals, and the reserved-name error, which now names no surface (`how a message is addressed`) since the manager's
-  `spawn_agent` can meet it too. The reclaimed-history line reads `… older chat history reclaimed`: one constant is drawn in
-  main chat and in a team's chat, so it names neither.
+- **Renamed, 26 strings an operator reads**: the DM head, the help and slash lines (`/new` "without leaving main chat",
+  `/adopt`, `/fork`, `/wake-help`'s rows), the no-addressee and parked-manager refusals, the `/mcp` and `/status` hints, the
+  adopt picker's notice, `⌃Q`'s and `⌃C⌃C`'s and `wake manager`'s lines (`reopens main chat`, `opens main chat`), `wake`'s
+  no-daemon error, the daemon's `/resume … in main chat` refusals, and the reserved-name error, which now names no surface
+  (`how a message is addressed`) since the manager's `spawn_agent` can meet it too.
+- **Where a team's chat reaches the same code, the words name neither pane** (both reviews caught the first draft saying
+  `main chat` there). The DM head is `› you · from chat`: one `FromRoom` bool heads a team chat's send and every restored turn,
+  and a restore remembers no pane. The two no-addressee refusals say `this chat does not guess who you meant` and `this chat
+  has no default addressee`, since `@typo hi` with no manager is refused in a team chat too. The tag on `/clear`, which runs in
+  both, is `main chat or a team chat only`. The reclaimed-history line reads `… older chat history reclaimed` for the same reason.
+  The hints for `@who /status`, `@who /mcp` and `@who !cmd` name main chat, the surface they work from first; a team chat takes
+  the same forms, so the sentences are incomplete there, not false.
 - **Renamed, 6 strings a model reads** (the owner's yes): `send_to_agent`, `send_to_team` and `set_color` say `main chat`, so does the
   spawn-name refusal, and the manager's prompt says `You do not read main chat or a team's chat` (there are two group chats now,
   so "the group chat" was ambiguous to it). **`cardDenyReason` drops the surface word**: `the operator denied this`. A card is drawn in
   the agent's own conversation, never in main chat, so "from the room" was already wrong and "from main chat" would be wrong
   the other way. A manager woken after an upgrade launches with the new prompt; no fixture pins any of the six.
 - **Two guards keep it so.** `internal/core/mainchatword_test.go` reads every non-test string literal of the tree
-  (argv_test.go's walk) and refuses `\broom\b` and `the group chat`, with no allowlist; `mainchatdocs_test.go` refuses a determiner
-  before "room" (and `room's`) in the README and the manual, leaving "make room for this" and "a card with room" alone. A new
-  string that says "the room" fails the first, a new paragraph the second. live-testing.md is renamed too but unguarded
+  (argv_test.go's walk) and refuses `\broom\b` and `the group chat`, with no allowlist; `mainchatdocs_test.go` refuses any "room"
+  in the README and the manual but three English phrases ("make room for this", "a card with room", "until there is room"). A
+  new string that says "the room" fails the first, a new paragraph the second. Pinned by their words, not through a
+  constant: the six model-facing strings, the DM head, the `/clear` tag and the two refusals. live-testing.md is renamed too but unguarded
   (it cites test files and a `decisions.md` heading by name: `what the room costs at 30 agents` stays verbatim).
 - **The manual's chapter 2 is `Main chat`** (`02-main-chat.md`, its headings follow; no link outside the repo was found). Taglines on the site and in the
   film follow ("One main chat.", "`wake` opens main chat.", "Every fleet seats a manager.", "Pick a team. Main chat shows only them."); the site's

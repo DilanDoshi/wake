@@ -94,13 +94,13 @@ every chat. When nobody on the team is running, a line without an `@` is refused
 running · /resume backend wakes them`) and your draft is kept; the history stays. An agent you add with
 `/team` shows up in the chat at once, and one on several teams is in each team's chat.
 
-### What you said from main chat shows up in their conversation
+### What you said in a chat shows up in their conversation
 
-A message you route from main chat lands in main chat *and* in the conversation of everyone it
-reached, headed `› you · from main chat` and still carrying the `@name` you typed:
+A message you route from main chat, or from a team's chat, lands there *and* in the conversation of everyone it
+reached, headed `› you · from chat` and still carrying the `@name` you typed:
 
 ```
-› you · from main chat
+› you · from chat
 @sydney look at the retry logic
 ```
 

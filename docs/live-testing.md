@@ -328,7 +328,7 @@ The breakpoints are pure arithmetic and well tested. Whether they *feel* right i
       mode; at 80 you keep `↵ esc ⌃O ⌃C ⇥ ⇧⇥` whole and lose the rest. **Does the truncated version
       read as helpful or as broken?** This got a third longer with the rebinding, and **every
       ordinary terminal now truncates it** — the main chat pane is the terminal less 36, so the whole
-      legend needs a terminal at least **231** columns wide, main-chat-only. At 200 the main chat pane is 164
+      legend needs a terminal at least **231** columns wide with main chat alone. At 200 the main chat pane is 164
       and 31 short. So what you see is decided by the order of `legendEntries`, which makes the
       question sharper than it was: is `↵ ⎋ ⌃O ⌃C ⇥ ⇧⇥` the right six? **If you do run at 231+,
       say so** — that is the one width where the mode is visible and the whole thing fits.
