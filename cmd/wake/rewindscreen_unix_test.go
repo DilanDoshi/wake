@@ -176,3 +176,38 @@ func TestARewindRedrawsThePaneWithoutTheTurnItDropped(t *testing.T) {
 		t.Fatalf("the pane draws the turn the rewind dropped:\n%s", s.dump())
 	}
 }
+
+// TestARewindToTheFirstPromptEmptiesThePane: the oldest prompt has nothing before
+// it, so claude's marker names no leaf and the re-read the receipt asks for comes back
+// with no turns at all. The pane the receipt emptied must draw that; it kept drawing
+// what it had until something else was read (qa-020, 2.1.347).
+func TestARewindToTheFirstPromptEmptiesThePane(t *testing.T) {
+	withScriptedAgent(t, scriptRewinds)
+	projects := t.TempDir()
+	t.Setenv("WAKE_PROJECTS", projects)
+	t.Setenv("WAKE_SOCKET", tempSocket(t))
+	t.Setenv(fakeRewindLagEnv, "150|") // a marker with no leaf, as a rewind to the first prompt writes
+
+	s := startWakeInAConversation(t, 100, 30)
+	s.await("ready")
+	s.send("first words\r")
+	s.await(heardPrefix + "first words") // the pane draws a turn the rewind will remove
+	fixture, err := os.ReadFile(filepath.Join("..", "..", "testdata", "transcript", "rewind-tree.jsonl"))
+	if err != nil {
+		t.Fatalf("read fixture: %v", err)
+	}
+	plantedTranscript(t, projects, liveSessionID(t, s.agentName()), strings.Split(strings.TrimRight(string(fixture), "\n"), "\n")...)
+
+	s.send("\x1b")
+	s.settle()
+	s.send("\x1b")
+	s.await(rewindFixtureOldestText)
+	s.send("\x1b[B") // ↓ onto the first prompt
+	s.settle()
+	s.send("\r")
+	s.await("Restore conversation")
+	s.send("\r")
+
+	s.await(rewindPrefillPrefix + rewindFixtureOldestUUID)
+	s.awaitGone(heardPrefix + "first words")
+}
