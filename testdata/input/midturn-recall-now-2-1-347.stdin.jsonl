@@ -1,0 +1,4 @@
+{"type":"user","message":{"role":"user","content":[{"type":"text","text":"Run the bash command: ping -c 20 127.0.0.1 and then reply with only done."}]},"uuid":"08f7704a-f359-4842-987f-c753f8076e0b"}
+{"type":"user","message":{"role":"user","content":[{"type":"text","text":"after that, also say world"}]},"uuid":"49684295-cadc-4b4c-b9a8-ae8bb7749ad3"}
+{"type":"control_request","request_id":"f8a07ed2-125c-44b2-b9d2-d93c607d4d2b","request":{"subtype":"cancel_async_message","message_uuid":"49684295-cadc-4b4c-b9a8-ae8bb7749ad3"}}
+{"type":"user","message":{"role":"user","content":[{"type":"text","text":"after that, also say world"}]},"uuid":"6d8cb41f-9efe-4642-84d9-6067dd4a8708","priority":"now","origin":{"kind":"human"}}

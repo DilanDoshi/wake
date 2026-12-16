@@ -88,12 +88,19 @@ DEAD_KEYS = [
 ]
 
 # The same dump in an initialize reply's payload: the machine's agents, the
-# operator's own among them. Keep in step with replyEnvironmentKeys. Its
-# `commands` is decoded (core.SessionFacts.SlashCommands), so it is kept, reduced
-# to each entry's name - see scrub_reply.
+# operator's own among them, and the organization the stored login belongs to.
+# Keep in step with replyEnvironmentKeys. Its `commands` is decoded
+# (core.SessionFacts.SlashCommands), so it is kept, reduced to each entry's name -
+# see scrub_reply.
 REPLY_DEAD_KEYS = [
     "agents",
+    "stored_login_organization_uuid",
 ]
+
+# A signed-in session's `account` names the person, their organization and plan;
+# a recording into a sterile HOME carries only how it authenticated. Anything
+# else is deleted from the reply, whatever claude adds to it next.
+REPLY_ACCOUNT_KEEP = ("tokenSource", "apiProvider")
 
 # A home directory with its owner attached. Two patterns rather than one, and
 # the difference is a single `-` in the name class, because the two spellings
@@ -173,6 +180,12 @@ def scrub_reply(body, slash_mapping):
     held = [k for k in REPLY_DEAD_KEYS if k in body]
     for key in held:
         del body[key]
+    account = body.get("account")
+    if isinstance(account, dict):
+        named = [k for k in account if k not in REPLY_ACCOUNT_KEEP]
+        for key in named:
+            del account[key]
+        held += named
     cmds = body.get("commands")
     if isinstance(cmds, list):
         body["commands"] = [
