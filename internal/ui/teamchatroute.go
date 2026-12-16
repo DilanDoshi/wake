@@ -8,12 +8,35 @@ package ui
 import (
 	"strings"
 	"unicode"
+
+	"github.com/DilanDoshi/wake/internal/core"
+	"github.com/DilanDoshi/wake/internal/notice"
 )
 
 // teamChatEmpty is what a team chat says to a plain line when nobody on its team is
 // running. The router would pass the line on to the manager (a team with no live
 // member is no route), so the chat refuses it first and keeps the draft.
 const teamChatEmpty = "no one on @%s is running · %s %s wakes them"
+
+// noTeamChatEmpty is the same refusal in the no-team chat: `/resume none` wakes no one, and
+// the manager, which the box shows, is reached by its own name.
+const noTeamChatEmpty = "no agent without a team is running · " + resumeVerb + " <name> wakes one"
+
+// noTeamChatManager is said after it while a manager is running, which the box shows
+// but a plain line never reaches.
+const noTeamChatManager = " · " + agentPrefix + core.ManagerName + " reaches the manager"
+
+// reportEmptyChat says a plain line was refused for want of a live member.
+func (a App) reportEmptyChat(team string) {
+	switch {
+	case team != core.NoTeamName:
+		notice.Report(teamChatEmpty, team, resumeVerb, team)
+	case a.service().ID != "":
+		notice.Report("%s%s", noTeamChatEmpty, noTeamChatManager)
+	default:
+		notice.Report("%s", noTeamChatEmpty)
+	}
+}
 
 // teamDraft is wire as routed in a team's chat: `@team ` ahead of a plain line - an
 // image alone included - and wire as it is for a room (team ""), a mention, a

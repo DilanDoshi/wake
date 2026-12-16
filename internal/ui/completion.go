@@ -98,6 +98,9 @@ const (
 	// is display only: the offer itself is the bare `@backend` the router fans
 	// out, so an accept inserts the routable mention and not the tag.
 	teamMenuSuffix = " (team)"
+
+	// noTeamMenuSuffix tags `@none`, which reaches the agents with no team.
+	noTeamMenuSuffix = " (no team)"
 )
 
 // completionRows is the most offers drawn at once: the floor above, or the
@@ -386,6 +389,9 @@ func (a App) addressees(typed string, leading bool) (names []string, tags map[st
 		}
 		names, tags = tagged(names, tags, offer, offerTag{suffix: teamMenuSuffix})
 	}
+	if offer := agentPrefix + core.NoTeamName; strings.HasPrefix(core.NoTeamName, lower) && liveTeam[offer] && !live[offer] {
+		names, tags = tagged(names, tags, offer, offerTag{suffix: noTeamMenuSuffix})
+	}
 	if strings.HasPrefix(core.BroadcastName, lower) {
 		names = append(names, agentPrefix+core.BroadcastName)
 	}
@@ -404,6 +410,9 @@ func (a App) liveTeamOffers() map[string]bool {
 	for _, addr := range a.live() {
 		for _, team := range addr.Teams {
 			liveTeam[agentPrefix+team] = true
+		}
+		if addr.OnTeam(core.NoTeamName) {
+			liveTeam[agentPrefix+core.NoTeamName] = true
 		}
 	}
 	return liveTeam

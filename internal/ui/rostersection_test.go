@@ -4,6 +4,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/DilanDoshi/wake/internal/core"
 	"github.com/DilanDoshi/wake/internal/rpc"
 )
 
@@ -15,8 +16,8 @@ func TestSectionRowsAddsOnlyTheNoTeamHeaderWithoutTeams(t *testing.T) {
 		t.Fatalf("sectionRows returned %d items for 2 agents, want all and one per agent", len(rows))
 	}
 	for i, item := range rows {
-		if item.teamHeader() {
-			t.Errorf("item %d draws a team's header for a fleet with no teams", i)
+		if item.hasHeader() && item.channel() != core.NoTeamName {
+			t.Errorf("item %d draws the %q channel's header for a fleet with no teams", i, item.channel())
 		}
 		if want := i == 1; item.hasHeader() != want {
 			t.Errorf("item %d has a header: %v, want %v (only the first agent heads the no-team box)", i, item.hasHeader(), want)
@@ -49,10 +50,13 @@ func TestRosterDrawsTeamHeadersAndAHeaderClickSelectsNoAgent(t *testing.T) {
 	// Layout: row 0 all, row 1 the no-team header, row 2 alex (top block), row 3 its
 	// box's closing row, row 4 a blank, row 5 the `backend` header, rows 6-7 thea,
 	// john, row 8 the closing row.
-	for _, y := range []int{1, 3, 4, 8} {
+	for _, y := range []int{3, 4, 8} {
 		if spot, ok := r.At(agents, noSubs, width, height, y); ok {
-			t.Errorf("a click on row %d, a header that is no channel, a blank or a closing row, resolved to %+v; it belongs to no one", y, spot)
+			t.Errorf("a click on row %d, a blank or a closing row, resolved to %+v; it belongs to no one", y, spot)
 		}
+	}
+	if spot, ok := r.At(agents, noSubs, width, height, 1); !ok || spot.header != core.NoTeamName || spot.agent.ID != "" {
+		t.Errorf("a click on row 1, the no-team header, resolved to (%+v, %v); want its channel and no agent", spot, ok)
 	}
 	if spot, ok := r.At(agents, noSubs, width, height, 5); !ok || spot.header != "backend" || spot.agent.ID != "" {
 		t.Errorf("a click on row 5, the team header, resolved to (%+v, %v); want the backend header and no agent", spot, ok)

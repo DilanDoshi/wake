@@ -117,7 +117,8 @@ var namePool = []string{
 // reservedNames are the words the room's routing spends on something other
 // than one agent, so no agent may wear one. `wake new all` would otherwise
 // silently disable broadcast, and an agent called manager would take every
-// message meant for the service.
+// message meant for the service; `none` is the agents with no team, so an agent
+// called none would take `@none`'s place.
 //
 // They are the router's own constants rather than a second spelling of them.
 // The alternative - writing "all" and "manager" out here so the daemon does
@@ -134,6 +135,7 @@ var namePool = []string{
 var reservedNames = map[string]bool{
 	core.BroadcastName: true,
 	core.ManagerName:   true,
+	core.NoTeamName:    true,
 }
 
 // nameRegistry is which names the live fleet is using.

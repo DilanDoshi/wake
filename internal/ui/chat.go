@@ -618,7 +618,7 @@ func roomName(chat string) string {
 	if chat == "" {
 		return roomTitle
 	}
-	return chatTitle + chatTitleSep + chat
+	return chatTitle + chatTitleSep + channelLabel(chat)
 }
 
 // name is the chat with the channel it shows: main chat, main chat / <team> for
@@ -626,7 +626,7 @@ func roomName(chat string) string {
 func (r Room) name() string {
 	name := roomName(r.chat)
 	if r.chat == "" && r.channel != "" {
-		name += channelSep + r.channel
+		name += channelSep + channelLabel(r.channel)
 	}
 	return name
 }

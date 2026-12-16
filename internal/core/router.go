@@ -75,6 +75,11 @@ const (
 	// ManagerPrefix begins the name claude knows a fleet's manager by,
 	// manager-<part>, which the daemon refuses to every other agent.
 	ManagerPrefix = ManagerName + "-"
+
+	// NoTeamName addresses the live agents that wear no team, as a team's name
+	// addresses its members. It is reserved for the same reason, and it can never
+	// be a team: rpc.NormalizeTeam reads it as "clear".
+	NoTeamName = "none"
 )
 
 // IsManager reports whether name is the manager's: Wake's own word for it, or
@@ -103,6 +108,16 @@ type Addressee struct {
 	// each once. Carried on the Addressee so Resolve stays pure - it groups the
 	// list it is handed rather than reaching for fleet state it does not have.
 	Teams []string
+}
+
+// OnTeam is whether the addressee is a member of team: it carries the tag, or the
+// team is NoTeamName and it carries none. Membership among the live addressees, read
+// by Resolve and by the room's team lists over them (ui's Agent.OnTeam is the roster's).
+func (a Addressee) OnTeam(team string) bool {
+	if team == NoTeamName {
+		return len(a.Teams) == 0
+	}
+	return slices.Contains(a.Teams, team)
 }
 
 // Route is where a message is going and what will be sent.
@@ -193,7 +208,8 @@ func Resolve(text string, live []Addressee, service Addressee) Route {
 	// `backend` - the header's rule, and what the daemon refuses a collision to
 	// keep true; before the service, though `manager` is a reserved team name so
 	// the order is moot for it. Team and Resolved name it; Broadcast stays false,
-	// because that word means the whole fleet.
+	// because that word means the whole fleet. NoTeamName is the one word that is
+	// no tag: it fans out to the live agents wearing none, never to the service.
 	if members := teamMembers(mention, live); len(members) > 0 {
 		// Matched case-insensitively (a team is stored lower-case by NormalizeTeam),
 		// and Team/Resolved carry the canonical name so the room draws `→ @backend`
@@ -244,7 +260,7 @@ func splitWord(s string) (word, rest string) {
 	return s[:i], strings.TrimLeftFunc(s[i:], unicode.IsSpace)
 }
 
-// teamMembers is the live ids with a team tag among their teams, in the order live
+// teamMembers is the live ids on team (NoTeamName: those with none), in the order live
 // is given and each once, and nil when the tag names no live member. nil rather than a route means the
 // mention was not a team, so the caller falls through to the service or the CLI -
 // the same shape an ended agent's name takes.
@@ -252,7 +268,7 @@ func teamMembers(team string, live []Addressee) []string {
 	team = strings.ToLower(team)
 	var ids []string
 	for _, a := range live {
-		if slices.Contains(a.Teams, team) {
+		if a.OnTeam(team) {
 			ids = append(ids, a.ID)
 		}
 	}

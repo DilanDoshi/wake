@@ -93,19 +93,38 @@ func (r Room) WithChannel(name, key string) Room {
 	return r.rerenderOnFocusChange(old.filter())
 }
 
+// channelLabel is how a channel is named to the operator: a team by its name, the
+// reserved word `none` by the label of the box it stands for.
+func channelLabel(channel string) string {
+	if channel == core.NoTeamName {
+		return unteamedLabel
+	}
+	return channel
+}
+
+// channelNoun names a channel in a sentence: a team as prefix and its name, the
+// no-team box as itself.
+func channelNoun(channel, prefix string) string {
+	if channel == core.NoTeamName {
+		return "the " + unteamedLabel + " box"
+	}
+	return prefix + channel
+}
+
 // channelKey is a team's thread as the roster draws it: the members under its
 // header, parked ones included, and the manager's seat; "" when no header is
-// drawn for it.
+// drawn for it. `none` is the box of the agents with no team, the top block, which
+// sections lists even when nobody is in it and the roster then draws no header for.
 func (f Fleet) channelKey(team string) string {
 	for _, s := range f.sections(f.OnRoster()) {
-		if team == "" || s.Team != team {
+		if team == "" || boxChannel(s.Team) != team || len(s.Agents) == 0 {
 			continue
 		}
 		ids := make([]string, 0, len(s.Agents)+1)
 		for _, a := range s.Agents {
 			ids = append(ids, a.ID)
 		}
-		if m, ok := f.manager(); ok {
+		if m, ok := f.manager(); ok && !slices.Contains(ids, m.ID) {
 			ids = append(ids, m.ID)
 		}
 		return joinIDs(ids)
@@ -143,7 +162,7 @@ func (a App) rechanneled() App {
 	prev := a.room.filter()
 	name, key := a.room.channel, a.fleet.channelKey(a.room.channel)
 	if key == "" {
-		notice.Report(channelGone, name)
+		notice.Report(channelGone, channelNoun(name, ""))
 		name = ""
 	}
 	a.room = a.room.WithChannel(name, key)

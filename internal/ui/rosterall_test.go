@@ -108,16 +108,20 @@ func TestAllIsTheFirstItemAndTheNoTeamHeaderRidesTheFirstLooseAgent(t *testing.T
 	}
 }
 
-// A click on `all` is the all channel; the `no team` header and the gap above a team
-// pick nothing; the agents below sit where they are drawn.
-func TestAClickOnAllPicksItAndOnTheNoTeamHeaderNothing(t *testing.T) {
+// A click on `all` is the all channel and one on the `no team` header is the channel
+// `none`; the gap above a team and a box's closing row pick nothing; the agents below
+// sit where they are drawn.
+func TestAClickOnAllPicksItAndOnTheNoTeamHeaderItsChannel(t *testing.T) {
 	agents := boxFleet(t)
 	at := func(y int) (rosterSpot, bool) { return Roster{}.At(agents, noSubsOf, boxedWidth, 40, y) }
 
 	if spot, ok := at(0); !ok || spot.header != core.BroadcastName {
 		t.Errorf("row 0 resolves to (%+v, %v), want the all channel", spot, ok)
 	}
-	for y, what := range map[int]string{1: "the no team header", 5: "the gap above backend", 4: "the loose box's closing row"} {
+	if spot, ok := at(1); !ok || spot.header != core.NoTeamName {
+		t.Errorf("row 1 (the no team header) resolves to (%+v, %v), want the channel %q", spot, ok, core.NoTeamName)
+	}
+	for y, what := range map[int]string{5: "the gap above backend", 4: "the loose box's closing row"} {
 		if spot, ok := at(y); ok {
 			t.Errorf("row %d (%s) resolves to %+v, want nothing", y, what, spot)
 		}
@@ -130,15 +134,15 @@ func TestAClickOnAllPicksItAndOnTheNoTeamHeaderNothing(t *testing.T) {
 	}
 }
 
-// ⇧↑↓ stop on `all` and on each team's header, and never on `no team`.
-func TestTheWalkStopsOnAllAndNeverOnTheNoTeamHeader(t *testing.T) {
+// ⇧↑↓ stop on `all`, on `no team` (its channel is `none`) and on each team's header.
+func TestTheWalkStopsOnAllTheNoTeamHeaderAndEachTeamsHeader(t *testing.T) {
 	var headers []string
 	for _, stop := range channelStops(boxFleet(t), noSubsOf) {
 		if stop.Header != "" {
 			headers = append(headers, stop.Header)
 		}
 	}
-	want := []string{core.BroadcastName, "backend", "frontend", "qa"}
+	want := []string{core.BroadcastName, core.NoTeamName, "backend", "frontend", "qa"}
 	if strings.Join(headers, ",") != strings.Join(want, ",") {
 		t.Errorf("the walk's headers are %v, want %v", headers, want)
 	}
@@ -159,9 +163,9 @@ func rosterLinesOf(r Roster, agents []Agent) []string {
 	return strings.Split(stripANSI(r.View(agents, noSubsOf, boxedWidth, 40)), "\n")
 }
 
-// The `no team` box is never lit, whichever channel is picked: it is no channel, and
-// only the `all` rule says all is picked.
-func TestTheNoTeamBoxIsMutedWhateverChannelIsPicked(t *testing.T) {
+// The `no team` box is muted while any other channel is picked: only a pick of its
+// own lights it (TestTheNoTeamBoxIsLitWhileItsChannelIsPicked).
+func TestTheNoTeamBoxIsMutedWhileAnotherChannelIsPicked(t *testing.T) {
 	prev := lipgloss.ColorProfile()
 	lipgloss.SetColorProfile(0) // termenv.TrueColor, so the hues render apart
 	t.Cleanup(func() { lipgloss.SetColorProfile(prev) })
@@ -187,6 +191,41 @@ func TestTheNoTeamBoxIsMutedWhateverChannelIsPicked(t *testing.T) {
 		if closing := lines[rowContaining(plain, "alex")+1]; !strings.Contains(closing, HintStyle.Render(rule)) {
 			t.Errorf("channel %q: the no team box's closing row is not muted: %q", picked, closing)
 		}
+	}
+}
+
+// The `no team` box is a channel as a team's is: its edge, walls and closing row are
+// lit while it is the room's channel, and its name is bold under the cursor.
+func TestTheNoTeamBoxIsLitWhileItsChannelIsPicked(t *testing.T) {
+	prev := lipgloss.ColorProfile()
+	lipgloss.SetColorProfile(0)
+	t.Cleanup(func() { lipgloss.SetColorProfile(prev) })
+	agents := boxFleet(t)
+	rule := "╰" + strings.Repeat("─", boxedWidth-2) + "╯"
+
+	out := Roster{channel: core.NoTeamName}.View(agents, noSubsOf, boxedWidth, 40)
+	lines, plain := strings.Split(out, "\n"), strings.Split(stripANSI(out), "\n")
+	at := rowContaining(plain, " "+unteamedLabel+" ")
+	if at < 0 {
+		t.Fatalf("no %s box is drawn:\n%s", unteamedLabel, strings.Join(plain, "\n"))
+	}
+	if want := centredEdge(boxBorder.TopLeft, boxBorder.TopRight, unteamedLabel, boxedWidth, AccentStyle, AccentStyle); lines[at] != want {
+		t.Errorf("the picked no team edge is %q, want it lit: %q", lines[at], want)
+	}
+	if wall := lines[rowContaining(plain, "bea")]; !strings.Contains(wall, AccentStyle.Render("│ ")) {
+		t.Errorf("bea's walls are not lit: %q", wall)
+	}
+	if closing := lines[rowContaining(plain, "alex")+1]; !strings.Contains(closing, AccentStyle.Render(rule)) {
+		t.Errorf("the closing row is not lit: %q", closing)
+	}
+	// A team's box beside it stays muted: one channel is lit at a time.
+	if edge := lines[rowContaining(plain, " backend ")]; strings.Contains(edge, AccentStyle.Render("╭")) {
+		t.Errorf("backend's edge is lit while no team is picked: %q", edge)
+	}
+	// Under the cursor and unpicked, the name is bright and bold as a team's is.
+	cursored := strings.Split(Roster{Header: core.NoTeamName}.View(agents, noSubsOf, boxedWidth, 40), "\n")
+	if !strings.Contains(cursored[at], TextStyle.Bold(true).Render(" "+unteamedLabel+" ")) {
+		t.Errorf("the cursored no team name is not bold: %q", cursored[at])
 	}
 }
 
@@ -340,6 +379,7 @@ func TestAChannelPickStandsWhileAllIsScrolledOff(t *testing.T) {
 func TestACursorOnAllThatScrolledOffTakesNoKey(t *testing.T) {
 	a := wheelFleet(t)
 	a, _ = keyVia(a, tea.KeyShiftDown) // the first agent
+	a, _ = keyVia(a, tea.KeyShiftUp)   // the no team header
 	a, _ = keyVia(a, tea.KeyShiftUp)   // all
 	if a.roster.Header != core.BroadcastName {
 		t.Fatalf("the cursor is %+v, want all", a.roster)
@@ -439,9 +479,9 @@ func TestTheNoTeamLabelCanNeverBeARealTeamsName(t *testing.T) {
 }
 
 // The channel the room shows reaches the drawn sidebar: its box is lit (and its name bold,
-// the cursor being on the header a pick leaves it on), all and the no-team box are muted -
-// through the App, where the picked channel is forwarded.
-func TestTheSidebarLightsThePickedChannelsBoxAndNeitherAllNorNoTeam(t *testing.T) {
+// the cursor being on the header a pick leaves it on), all and the other boxes are muted -
+// through the App, where the picked channel is forwarded; the no-team box is lit by its own pick.
+func TestTheSidebarLightsThePickedChannelsBoxAndNoOtherBox(t *testing.T) {
 	forceColour(t)
 	a := wheelFleet(t).selectChannel("backend")
 	width := a.regions().Roster - dividerWidth
@@ -468,6 +508,26 @@ func TestTheSidebarLightsThePickedChannelsBoxAndNeitherAllNorNoTeam(t *testing.T
 	} {
 		if got := litRow(label); !strings.Contains(got, want) {
 			t.Errorf("the %q row is %q, want it drawn as %q", label, got, want)
+		}
+	}
+}
+
+func TestTheSidebarLightsTheNoTeamBoxWhenThatIsThePickedChannel(t *testing.T) {
+	forceColour(t)
+	a := wheelFleet(t).selectChannel(core.NoTeamName)
+	width := a.regions().Roster - dividerWidth
+	from := a.layout.Width - width
+	edges := map[string]string{
+		" no team ":  centredEdge(boxBorder.TopLeft, boxBorder.TopRight, unteamedLabel, width, AccentStyle, AccentStyle.Bold(true)),
+		" backend ":  centredEdge(boxBorder.TopLeft, boxBorder.TopRight, "backend", width, HintStyle, HintStyle),
+		" frontend ": centredEdge(boxBorder.TopLeft, boxBorder.TopRight, "frontend", width, HintStyle, HintStyle),
+	}
+	for _, row := range strings.Split(a.View(), "\n") {
+		cut := ansi.Cut(row, from, a.layout.Width)
+		for label, want := range edges {
+			if strings.Contains(stripANSI(cut), label) && !strings.Contains(cut, want) {
+				t.Errorf("the %q row is %q, want it drawn as %q", label, cut, want)
+			}
 		}
 	}
 }

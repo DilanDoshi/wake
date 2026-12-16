@@ -326,7 +326,8 @@ const quitVerb = SlashPrefix + quitCommand
 // chatCommand opens a team's group chat in a new column (chatcmd.go). No recorded
 // slash_commands carries the word, so it is claimed on the corpus rule.
 const chatCommand = "chat"
-const chatUsage = SlashPrefix + chatCommand + " <team> opens that team's group chat in a new column"
+const chatVerb = SlashPrefix + chatCommand
+const chatUsage = chatVerb + " <team|none> opens that team's group chat in a new column (none: the agents with no team)"
 
 // parkCommand is ⌃C as a typed verb, which can also name a team (teamverbs.go). No
 // recorded slash_commands carries `park`, so it is claimed on the corpus rule.

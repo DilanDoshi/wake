@@ -262,7 +262,7 @@ func TestTheWheelsWindowSurvivesAReportAndAClick(t *testing.T) {
 // headerDrawn is whether the sidebar draws a channel header's rule.
 func headerDrawn(a App, header string) bool {
 	for _, row := range sidebarRows(a)[:a.rosterHeight()] {
-		if text := ansi.Strip(row); strings.Contains(text, "─") && strings.Contains(text, " "+header+" ") {
+		if text := ansi.Strip(row); strings.Contains(text, "─") && strings.Contains(text, " "+channelLabel(header)+" ") {
 			return true
 		}
 	}
@@ -498,8 +498,8 @@ func TestEveryWindowDrawsWhatAClickHits(t *testing.T) {
 								t.Errorf("%s: the closing row %d hits %+v", where, y, spot)
 							}
 						case isTopEdge(strings.TrimRight(line, " ")) && strings.Contains(line, " "+unteamedLabel+" "):
-							if ok {
-								t.Errorf("%s: the no team header row %d hits %+v: it is no channel", where, y, spot)
+							if !ok || spot.header != core.NoTeamName {
+								t.Errorf("%s: the no team header row %d hits %+v (%v), want its channel", where, y, spot, ok)
 							}
 						case strings.Contains(line, "─"):
 							if !ok || spot.header == "" || !strings.Contains(line, " "+spot.header+" ") {
@@ -534,9 +534,10 @@ func TestEveryWindowDrawsWhatAClickHits(t *testing.T) {
 func TestHeadersUnderTheWheel(t *testing.T) {
 	a := wheelFleet(t)
 	a, _ = keyVia(a, tea.KeyShiftDown)
+	a, _ = keyVia(a, tea.KeyShiftUp) // onto the no team header
 	a, _ = keyVia(a, tea.KeyShiftUp) // onto all
 	if a.roster.Header != core.BroadcastName {
-		t.Fatalf("⇧↑ from the first agent is on %+v, not all", a.roster)
+		t.Fatalf("⇧↑⇧↑ from the first agent is on %+v, not all", a.roster)
 	}
 	a = wheelSidebar(a, true, 100)
 	if _, ok := a.pickedHeader(); ok {
@@ -670,12 +671,12 @@ func TestForkInAConversationWhoseRowTheWheelHid(t *testing.T) {
 // nothing: the window is stored where it was drawn after the move.
 func TestAReRankKeepsTheWindowAKeyMoved(t *testing.T) {
 	a := wheelFleet(t)
-	for _, k := range []tea.KeyType{tea.KeyShiftDown, tea.KeyShiftUp, tea.KeyShiftUp} { // wraps to the last agent
+	for _, k := range []tea.KeyType{tea.KeyShiftDown, tea.KeyShiftUp, tea.KeyShiftUp, tea.KeyShiftUp} { // wraps to the last agent
 		a, _ = keyVia(a, k)
 	}
 	last := rankedNames(a)[len(rankedNames(a))-1]
 	if selectedName(a) != last {
-		t.Fatalf("⇧↓⇧↑⇧↑ is on %q, want the wrap to %s", selectedName(a), last)
+		t.Fatalf("⇧↓⇧↑⇧↑⇧↑ is on %q, want the wrap to %s", selectedName(a), last)
 	}
 	drawn := drawnAgents(a)
 	a = viaUpdate(a, rpc.Frame{Kind: rpc.FrameStatusPush, Status: wheelStatus(25, map[string]string{a.roster.Selected: rpc.StateBlocked})})

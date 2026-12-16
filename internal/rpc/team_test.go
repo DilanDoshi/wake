@@ -4,6 +4,8 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/DilanDoshi/wake/internal/core"
 )
 
 // A team tag is an operator's own grouping of the fleet, and NormalizeTeam is
@@ -143,5 +145,13 @@ func TestTeamsJoinAndSplitRoundTrip(t *testing.T) {
 	}
 	if got := SplitTeams(""); len(got) != 0 {
 		t.Errorf("SplitTeams(\"\") = %v, want nothing", got)
+	}
+}
+
+// "none" is one word with two jobs: it clears an agent's teams (here) and addresses
+// the agents with no team (core.NoTeamName, the one constant). So it is never a team.
+func TestTheWordThatAddressesNoTeamNeverBecomesATeam(t *testing.T) {
+	if got, err := NormalizeTeam(core.NoTeamName); err != nil || got != "" {
+		t.Errorf("NormalizeTeam(%q) = %q, %v, want it cleared: the word may never be a team", core.NoTeamName, got, err)
 	}
 }

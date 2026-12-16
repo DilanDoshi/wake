@@ -160,7 +160,7 @@ command that ships without a line here fails the build; `/wake-help` draws the s
 /workflows [@who]                   a Workflow run's phases and agents: filter them, stop the run, or save its script as a command
 /wake-name [<name>]                 rename this fleet; bare says its name
 /jump [<filter>]                    find an agent by a few letters of its name and open it in a new pane; ⌃F is the same (see below)
-/chat <team>                        open that team's group chat in a new column; a plain line in it goes to the whole team (chapter 2)
+/chat <team|none>                   open that team's group chat in a new column, or `none` for the agents with no team; a plain line in it goes to the whole group (chapter 2)
 /fork [@who]                        branch a conversation: a new agent with its history so far; bare is the one with the keys, or in main chat the one the sidebar has picked
 /wake-help [<filter>]               every key and command Wake has, narrowed as you type; read-only (see below)
 /friends [skip|ollie|bo|puff|none]  the friend on the usage bar; bare opens a picker that previews in the corner
@@ -331,7 +331,7 @@ anything else, so `!ls` works in a conversation with an agent that has ended or 
 sent nothing, and a notice says so.
 
 In main chat, `@name !git status` runs the line in that agent's directory, draws it in its thread, and
-sends it there; `@team` and `@all` are refused, because a shell line has one directory. A bare `!cmd`
+sends it there; `@team`, `@none` and `@all` are refused, because a shell line has one directory. A bare `!cmd`
 in main chat runs where `wake` started and reaches nobody. Main chat draws the line as your own row and
 folds what it printed under it — three rows and a `⤷ +N lines · ⌃E or click to expand` pointer, while
 `… exited N` and `… timed out` stay drawn — and a reopened main chat draws it the same way.

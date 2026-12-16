@@ -96,7 +96,7 @@ the sidebar and drop it where you want it: on the lower half of a pane it opens 
 else in a new column, with `esc` to cancel; a Shift-click opens below the focused pane where your terminal
 delivers one. The search bar at the top of the sidebar filters the roster in place as you type, and each
 sidebar section is drawn as a box with its team as the top edge; the agents with no team have a `no team`
-box under `all · N`, which counts the fleet and scrolls with the list. `⌃F` used to fork a conversation; that is
+box under `all · N`, which counts the fleet and scrolls with the list; it is a group like a team, with a channel and a chat of its own (`/chat none`). `⌃F` used to fork a conversation; that is
 `/fork` now.
 
 A message to a working agent is read at its next tool boundary and pinned `⧗` until then; `↑` takes

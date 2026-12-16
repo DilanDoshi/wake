@@ -329,7 +329,7 @@ func TestJumpingFromAnAgentThatNoLongerNeedsYouLandsOnTheFirstThatDoes(t *testin
 // below -len, and a negative index is a panic in the draw loop rather than a
 // wrong row.
 func TestMovingWrapsInBothDirectionsForAnyDistance(t *testing.T) {
-	// The walk is all, a, b, c: the all row is a stop the cursor wraps through.
+	// The walk is all, no team, a, b, c: the two headers are stops the cursor wraps through.
 	agents := []Agent{{ID: "a"}, {ID: "b"}, {ID: "c"}}
 	for _, tc := range []struct {
 		from  string
@@ -337,21 +337,24 @@ func TestMovingWrapsInBothDirectionsForAnyDistance(t *testing.T) {
 		want  string
 	}{
 		{"a", 1, "b"},
-		{"c", 2, "a"},
-		{"a", -2, "c"},
-		{"a", -6, "c"},
-		{"a", -402, "c"},
-		{"b", 9, "c"},
+		{"c", 3, "a"},
+		{"a", -3, "c"},
+		{"a", -8, "c"},
+		{"a", -403, "c"},
+		{"b", 11, "c"},
 		{"a", 0, "a"},
 	} {
 		if got := (Roster{Selected: tc.from}).Move(agents, nil, tc.delta).Selected; got != tc.want {
 			t.Errorf("Move(%q, %d) selected %q, want %q", tc.from, tc.delta, got, tc.want)
 		}
 	}
-	for _, from := range []string{"a", "c"} {
-		delta := map[string]int{"a": -1, "c": 1}[from]
-		if got := (Roster{Selected: from}).Move(agents, nil, delta); got.Header != core.BroadcastName {
-			t.Errorf("Move(%q, %d) = %+v, want the all header between the ends", from, delta, got)
+	for _, tc := range []struct {
+		from   string
+		delta  int
+		header string
+	}{{"a", -1, core.NoTeamName}, {"a", -2, core.BroadcastName}, {"c", 1, core.BroadcastName}, {"c", 2, core.NoTeamName}} {
+		if got := (Roster{Selected: tc.from}).Move(agents, nil, tc.delta); got.Header != tc.header {
+			t.Errorf("Move(%q, %d) = %+v, want the %s header between the ends", tc.from, tc.delta, got, tc.header)
 		}
 	}
 }

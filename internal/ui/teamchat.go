@@ -117,7 +117,7 @@ func (a App) showChat(team string, place func(Grid) Grid) App {
 	if _, open := a.teamChats[id]; !open {
 		key := a.fleet.channelKey(team)
 		if key == "" {
-			notice.Report(noChatTeam, agentPrefix+team)
+			notice.Report(noChatTeam, channelNoun(team, agentPrefix))
 			return a
 		}
 		a = a.withChat(id, a.seededChat(team, key))

@@ -77,8 +77,8 @@ func TestABareAtOffersTheAgentLastMessagedFirstWithTheCursorOnIt(t *testing.T) {
 	if a.completion.cursor != 0 {
 		t.Errorf("the cursor is on row %d, want 0: ↵ must take the agent just messaged", a.completion.cursor)
 	}
-	if tail := got[len(got)-2:]; !slices.Equal(tail, []string{"@backend", "@" + core.BroadcastName}) {
-		t.Errorf("the offers end %v: the teams and @all stay behind the agents", tail)
+	if tail := got[len(got)-3:]; !slices.Equal(tail, []string{"@backend", "@" + core.NoTeamName, "@" + core.BroadcastName}) {
+		t.Errorf("the offers end %v: the teams, @none and @all stay behind the agents", tail)
 	}
 }
 

@@ -169,6 +169,7 @@ func addressingRows() []helpRow {
 	return []helpRow{
 		{lead: at + "name", text: "address one agent; the mention mode (⌃T) decides how far it reaches: " + mentionDirectMeans + ", or " + mentionOpenMeans + "; with no words after it, ↵ keeps the draft and sends nothing"},
 		{lead: at + "team", text: "send to every live member of a team (" + teamVerb + " groups them)"},
+		{lead: at + core.NoTeamName, text: "send to every live agent with no team, not the manager; " + chatVerb + " " + core.NoTeamName + " opens them as a group chat"},
 		{lead: at + core.BroadcastName, text: "send to every live agent; the target line says what that costs"},
 		{lead: at + core.ManagerName, text: "send to the manager, the session that can see and run the fleet"},
 		{lead: at + mentionQuote + "session name" + mentionQuote, text: "relay to one of the machine's other Claude sessions, through the manager"},
@@ -176,7 +177,7 @@ func addressingRows() []helpRow {
 		{lead: at + subagentMention + "<type>", text: "ask the agent to use one of its subagent types; the menu lists them"},
 		{lead: at + "who <command>", text: "aim one command at one agent from main chat, as " + at + "alex " + statusVerb + " does"},
 		{lead: bangPrefix + "cmd", text: "run a shell line where this conversation runs; the output is drawn and goes to its agent (a bare one in main chat reaches nobody)"},
-		{lead: at + "who " + bangPrefix + "cmd", text: "in main chat: run in that agent's directory and send the output to it; " + at + "team and " + at + core.BroadcastName + " are refused"},
+		{lead: at + "who " + bangPrefix + "cmd", text: "in main chat: run in that agent's directory and send the output to it; " + at + "team, " + at + core.NoTeamName + " and " + at + core.BroadcastName + " are refused"},
 	}
 }
 

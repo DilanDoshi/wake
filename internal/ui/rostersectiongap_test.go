@@ -143,8 +143,8 @@ func TestEveryRosterRowResolvesToWhatIsDrawnThereAtEveryHeight(t *testing.T) {
 				noTeam := isTopEdge(strings.TrimRight(line, " ")) && strings.Contains(line, " "+unteamedLabel+" ")
 				switch {
 				case noTeam:
-					if ok {
-						t.Errorf("height %d, cursor %s: the no team header on row %d resolves to %+v, want no one: it is no channel", height, sel, y, spot)
+					if !ok || spot.header != core.NoTeamName || a.ID != "" {
+						t.Errorf("height %d, cursor %s: the no team header on row %d resolves to (%+v, %v), want its channel and no agent", height, sel, y, spot, ok)
 					}
 				case strings.Contains(line, "─") && !isFooter(strings.TrimRight(line, " ")) && (!ok || spot.header == "" || a.ID != ""):
 					t.Errorf("height %d, cursor %s: the header on row %d resolves to (%+v, %v), want its channel and no agent", height, sel, y, spot, ok)

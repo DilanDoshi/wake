@@ -263,13 +263,13 @@ func (r Roster) At(agents []Agent, subs subsOf, width, height, y int) (rosterSpo
 			return rosterSpot{header: core.BroadcastName}, true
 		}
 		// The gap and the header lead the item and belong to no agent: a click on
-		// a team's header picks its channel, and one on the gap or on the no-team
-		// header nothing - the discriminator fable named. The agent's own rows follow
-		// them, which is why an agent is resolved only past item.lead(), and the
-		// box's closing row, under them, is no one's either.
+		// a header picks its channel, and one on the gap nothing - the discriminator
+		// fable named. The agent's own rows follow them, which is why an agent is
+		// resolved only past item.lead(), and the box's closing row, under them, is
+		// no one's either.
 		if within < item.lead() {
-			if item.teamHeader() && within == item.lead()-1 {
-				return rosterSpot{header: item.header}, true
+			if item.hasHeader() && within == item.lead()-1 {
+				return rosterSpot{header: item.channel()}, true
 			}
 			return rosterSpot{}, false
 		}

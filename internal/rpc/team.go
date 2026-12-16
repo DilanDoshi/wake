@@ -18,6 +18,8 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+
+	"github.com/DilanDoshi/wake/internal/core"
 )
 
 // FrameTeam sets a session's team tag: the operator's own grouping of the
@@ -40,7 +42,8 @@ const FrameTeamLeave = "team_leave" // client → daemon: take a session off one
 
 // TeamNone clears an agent's teams, all of them. A word rather than a name, and
 // it may not be a real team, or clearing and setting one called "none" would collide.
-const TeamNone = "none"
+// It is core's word for the agents with no team, which the router addresses.
+const TeamNone = core.NoTeamName
 
 // TeamLeave is the word `/team leave <name>` is read by, so it is no team's name
 // either: a team called leave could not be typed.
