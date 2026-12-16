@@ -27,6 +27,11 @@ sidebar as activity, not in main chat as prose.
 | `@none update the notes` | every running agent that is on no team (not the manager) |
 | anything with no `@` | the **manager** — a fleet seats one by default |
 
+In main chat and in a team's chat, a draft that is only a mention (`@sydney`, `@backend`, `@all`, `@none`, `@manager`, or the name
+of a session outside the fleet, an ended agent or a typo) with nothing after it is not sent: `↵` and `⌃]` leave it in the box until
+words, an image, a `/command` or a `!cmd` follow. A path (`@src/main.go`, or one starting `./` or `~/`) is not a mention and sends
+as before, but a bare file name such as `@README.md` is held like a name. A conversation sends such a draft as text.
+
 An unaddressed message goes to the **manager**, the session Wake seats in every fleet to field exactly
 this (`@manager` reaches it by name too). Only when there is no manager at all does an unaddressed
 message resolve to nobody — in a group chat with thirty members, "send to whoever" is not otherwise
@@ -82,9 +87,9 @@ beside main chat that shows that team and nothing else, whatever you pick in the
 team's members' lines, the turns you sent them and the manager's seat, and its box is titled
 `group chat · backend`. It is a pane like any other, so it opens the ways an agent does, from the team's
 header in the sidebar: **drag the header** out onto the panes (let go on the lower half of a pane to open
-it below, anywhere else for a new column), **Shift-click or Ctrl-click** it (a new column, as a click on an agent's row opens one), or put the cursor
+it below, anywhere else for a new column), **Shift-click or Ctrl-click** it (a new column, as a click on an agent's row opens one; in a window under 120 columns, in place of the pane on screen), or put the cursor
 on it with `⇧↑↓` and press `⌃Y` (a new column), `⌃B` (below) or `⌃D` (in the focused pane). Or type
-`/chat backend`, with the `@` or without it, which opens it in a new column. A plain click or `↵` on the
+`/chat backend`, with the `@` or without it, which opens it in a new column (as above, in place of the pane on screen in a window under 120 columns). A team with nobody on the roster has no chat to open: Wake says so. A plain click or `↵` on the
 header still picks the channel in main chat. There is one chat per team: opening one that is open only
 focuses it. `⌃W` closes it, and main chat stays. A chat is not kept when you leave (no pane is), so a
 window starts with main chat alone.
