@@ -7801,6 +7801,6 @@ waited on for good): claude gave nothing back, so the line is treated as read, a
 **Not changed:** claude's wire, the daemon, `rpc` and the airlock (the receipt's new `message_uuid` is ignored); a conversation's `↑`
 and `⌃]`; the legend and `/wake-help` lines (they already say `↑` takes queued messages back).
 
-**Held by** `recallchat_test.go` (each ruling; twenty-nine mutants of the behaviour all killed), `recall347_test.go` and the recorded
+**Held by** `recallchat_test.go` (each ruling; twenty-eight mutants of the behaviour all killed), `recall347_test.go` and the recorded
 `midturn-recall-now-2-1-347.jsonl` (claude 2.1.347's cancel, its receipt and the send-now), and the pty
 `cmd/wake/takebackchatscreen_unix_test.go` (the real binary, a fake agent that honours the cancel).
