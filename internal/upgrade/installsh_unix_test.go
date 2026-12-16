@@ -40,7 +40,14 @@ func installEnv(t *testing.T, rel Releases) (env []string, home, dir string) {
 // a CI box or a piped, non-interactive shell gives it: nothing may prompt.
 func runDetached(t *testing.T, env []string) (string, error) {
 	t.Helper()
-	cmd := exec.Command("sh", installScript)
+	return runDetachedUnder(t, env, "sh")
+}
+
+// runDetachedUnder is runDetached under a named shell, the first word being the
+// program and the rest its flags.
+func runDetachedUnder(t *testing.T, env []string, shell ...string) (string, error) {
+	t.Helper()
+	cmd := exec.Command(shell[0], append(shell[1:], installScript)...)
 	cmd.Env = env
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
 	out, err := cmd.CombinedOutput()
@@ -63,6 +70,31 @@ func TestInstallScriptInstallsTheLatestBuildAndSaysWhatIsMissing(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(home, ".zshrc")); !os.IsNotExist(err) {
 		t.Errorf("a run with nobody to ask edited ~/.zshrc (stat: %v)", err)
+	}
+}
+
+// A shell that cannot open /dev/tty must not end the script: POSIX makes a
+// failed redirection on a special builtin fatal to a non-interactive shell, so
+// the tty probe has to be a command that is not one. dash is /bin/sh on Debian
+// and Ubuntu (WSL's default distro), and the POSIX-mode bash is how /bin/sh runs
+// it on macOS; a shell that is not installed is skipped.
+func TestInstallScriptFinishesUnderEveryPOSIXShellWithNoTerminal(t *testing.T) {
+	shells := [][]string{{"sh"}, {"dash"}, {"bash", "--posix"}}
+	for _, shell := range shells {
+		if _, err := exec.LookPath(shell[0]); err != nil {
+			t.Logf("%s is not installed here", shell[0])
+			continue
+		}
+		t.Run(strings.Join(shell, " "), func(t *testing.T) {
+			env, _, _ := installEnv(t, serve(t, release(t, []byte("new build"))))
+			out, err := runDetachedUnder(t, env, shell...)
+			if err != nil {
+				t.Fatalf("install.sh: %v\n%s", err, out)
+			}
+			if !strings.Contains(out, "Run wake inside a project") {
+				t.Errorf("install.sh stopped before its last line:\n%s", out)
+			}
+		})
 	}
 }
 
