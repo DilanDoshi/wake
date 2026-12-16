@@ -150,14 +150,14 @@ emit something distinguishable — that is what its `/terminal-setup` writes —
 choice is `ESC CR`, which bubbletea names `alt+enter`. Wake binds that, and `⌃J` beside it.
 `wake setup-terminal` writes that terminal config for Ghostty, Kitty and Alacritty, using each
 format's correct escape — the Alacritty one is `\u001b` rather than Claude Code's `\x1b`, which is
-invalid TOML; main chat also offers it once, the first time it opens on an unconfigured one of
-those three.
+invalid TOML; main chat also offers it once, the first time it opens on a machine (every
+terminal, since 2026-12-15: a click can be wrong where the keys are done).
 
 - [ ] **`⌃J` puts a newline in the draft** on any terminal, with nothing configured.
 - [ ] **`⌥↵` does too.** On macOS this needs the option key to send Meta — iTerm2 calls it
       *"Left Option key: Esc+"*; Ghostty and WezTerm send it by default.
 - [ ] **`wake setup-terminal` on Ghostty, Kitty or Alacritty** — confirm the notice appears the
-      *first* time main chat opens on an unconfigured one and never again, run the verb, and confirm
+      *first* time main chat opens on the machine and never again, run the verb, and confirm
       `⇧↵` then sends a newline. `--undo` should remove exactly what it added and nothing else.
 - [ ] **`⇧↵`, if you have run Claude Code's `/terminal-setup`, `wake setup-terminal`, or bound
       Shift+Enter to send `\x1b\r` yourself.** If it sends the draft instead, the terminal is not
@@ -1090,6 +1090,24 @@ The suite drives the pin against a fake claude and a rewritten config file
 
 - [ ] **A cmux window after `wake setup-terminal` and `cmux reload-config`.** Shift+Enter in main chat's
       composer starts a new line, and Cmd+Left / Cmd+Right go to the line's start and end.
+
+## Clicks — what only a real terminal shows
+
+`wake setup-terminal --check-clicks` reads what a terminal sends. The suite sends it the bytes a terminal
+sends (`clickcheckscreen_unix_test.go`); only a window shows what the terminal sends *itself*. It writes
+nothing, so run it in your own terminal. Each is about twenty seconds.
+
+- [ ] **cmux (or Ghostty):** `wake setup-terminal --check-clicks`, then click, Shift-click, Ctrl-click and
+      drag in the box. Expect every step ticked and the report with no `✘`.
+- [x] **Terminal.app:** the same. Checked 2026-12-15: all five ticked, the drag included, and the doubled Ctrl
+      press counted once. Re-check after a macOS upgrade.
+- [ ] **VS Code's terminal (macOS):** the same. Shift-click should arrive; say what Ctrl-click does.
+- [ ] **Any other terminal you have** (iTerm2, Kitty, WezTerm, Alacritty): say which steps arrived, and
+      whether the report's setting for the ones that did not (`✘`) then makes them arrive.
+- [ ] **`⌃C⌃C` in the box** leaves at once, prints one line that names no fleet, and gives your shell back
+      Shift-drag selection (select text in the shell afterwards with Shift held).
+- [ ] **`wake setup-terminal` with no flag, on a terminal** ends with `check your clicks now? [y/N]`;
+      `y` opens the same box, `n` leaves the terminal alone.
 
 ## Reporting back
 

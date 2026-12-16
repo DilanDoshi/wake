@@ -432,7 +432,7 @@ func converseRoom(socket string, seed *rpc.Status, conn net.Conn, stream ui.Stre
 // itself a terminal, and the reader it gets here is a pipe - so the restore is
 // deferred here, on the one path every conversation leaves through.
 func converseModel(socket string, model ui.App, out io.Writer) error {
-	kill, err := armKillSwitch(socket)
+	kill, err := armKillSwitch(socket, "")
 	if err != nil {
 		return err
 	}

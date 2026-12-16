@@ -47,6 +47,14 @@ With Go 1.26+ you can instead run `go install github.com/DilanDoshi/wake/cmd/wak
 puts `wake` in `$(go env GOPATH)/bin`. The binaries are not signed: one downloaded in a browser is
 blocked by macOS until you run `xattr -d com.apple.quarantine <path-to-wake>`.
 
+**Your terminal.** Run `wake setup-terminal` once. It makes Shift+Enter a newline and Cmd+←/→ jump to
+the start and end of a line (it writes the config for Ghostty, Kitty and Alacritty, and prints the steps
+for iTerm2, VS Code, WezTerm and Terminal.app), and it says which **clicks** your terminal gives Wake: a
+click, a drag, Shift-click and Ctrl-click. `wake setup-terminal --check-clicks` shows what really
+arrives, by asking you to click, Shift-click, Ctrl-click and drag in a box. A terminal that keeps a click
+for itself costs you nothing you cannot do another way: each click has a key that does the same, or, for
+selecting text, your terminal's own selection ([the mouse](docs/user_manual/03-keyboard.md#the-mouse)).
+
 ## Getting started
 
 ```sh
@@ -109,7 +117,7 @@ wake new [name]         open a conversation with a new agent, with a name you ch
 wake attach <who>       open a conversation with one already running, by name or id
 wake fork <who> [name]  branch a conversation: a new agent with the same history so far
 wake import [<id>]      adopt a claude session this machine already has
-wake setup-terminal     configure your terminal: Shift+Enter → a newline, Cmd+←/→ → line start/end
+wake setup-terminal     configure your terminal: Shift+Enter → a newline, Cmd+←/→ → line start/end; which clicks reach Wake (`--check-clicks` tests them)
 wake upgrade            install the newest release over this one
 wake --version          which build you have
 wake manager            start the manager from a shell (a fleet seats one by default)

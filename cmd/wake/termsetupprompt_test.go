@@ -1,9 +1,12 @@
 package main
 
 import (
+	"fmt"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+	"unicode/utf8"
 
 	"github.com/DilanDoshi/wake/internal/notice"
 	"github.com/DilanDoshi/wake/internal/termsetup"
@@ -51,54 +54,98 @@ func TestPromptTerminalSetupOnceNeverFiresTwice(t *testing.T) {
 	}
 }
 
-func TestPromptTerminalSetupOnceIsSilentWhenAlreadyConfigured(t *testing.T) {
-	notice.Reset()
-	t.Cleanup(notice.Reset)
-	clearDetectionEnv(t)
-	t.Setenv("TERM_PROGRAM", "ghostty")
-	home := t.TempDir()
-	t.Setenv("HOME", home)
-	configHome := filepath.Join(home, ".config")
-	t.Setenv("XDG_CONFIG_HOME", configHome)
+// D2 (2026-12-15): the notice is for every terminal on a new machine, since a
+// click can be wrong in one whose keys are already set up - or that no key
+// setup can reach. The once-ever marker is unchanged, so a machine that has
+// seen it does not see it again.
+func TestPromptTerminalSetupOnceFiresWhateverTheTerminalAndItsConfig(t *testing.T) {
+	for _, tc := range []struct {
+		name, termProgram string
+		prepare           func(t *testing.T, configHome string)
+		wantTerminal      string
+	}{
+		{"already configured", "ghostty", func(t *testing.T, ch string) {
+			if _, err := termsetup.Apply(termsetup.Ghostty, ch); err != nil {
+				t.Fatal(err)
+			}
+		}, "Ghostty"},
+		{"a manual-only terminal", "iTerm.app", nil, "iTerm2"},
+		{"Terminal.app", "Apple_Terminal", nil, "Terminal.app"},
+		{"an unrecognised terminal", "", nil, "your terminal"},
+		{"a config that conflicts", "alacritty", func(t *testing.T, ch string) {
+			path := termsetup.InfoFor(termsetup.Alacritty).ConfigPath(ch)
+			if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(path, []byte("[keyboard]\nbindings = []\n"), 0o644); err != nil {
+				t.Fatal(err)
+			}
+		}, "Alacritty"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			notice.Reset()
+			t.Cleanup(notice.Reset)
+			clearDetectionEnv(t)
+			t.Setenv("TERM_PROGRAM", tc.termProgram)
+			if tc.termProgram == "alacritty" {
+				t.Setenv("TERM_PROGRAM", "")
+				t.Setenv("ALACRITTY_WINDOW_ID", "1")
+			}
+			home := t.TempDir()
+			t.Setenv("HOME", home)
+			configHome := filepath.Join(home, ".config")
+			t.Setenv("XDG_CONFIG_HOME", configHome)
+			if tc.prepare != nil {
+				tc.prepare(t, configHome)
+			}
 
-	if _, err := termsetup.Apply(termsetup.Ghostty, configHome); err != nil {
-		t.Fatal(err)
-	}
+			promptTerminalSetupOnce()
 
-	promptTerminalSetupOnce()
-	if _, ok := notice.Latest(); ok {
-		t.Error("the prompt fired for a terminal that was already configured")
-	}
-	if termsetup.PromptSeen(configHome) {
-		t.Error("an already-configured terminal marked the prompt as seen, closing the gate for no reason")
+			n, ok := notice.Latest()
+			if !ok {
+				t.Fatal("no notice was reported")
+			}
+			if !strings.Contains(n.Text, tc.wantTerminal) {
+				t.Errorf("the notice does not name the terminal %q: %q", tc.wantTerminal, n.Text)
+			}
+			if !termsetup.PromptSeen(configHome) {
+				t.Error("the notice fired but was not recorded as seen")
+			}
+		})
 	}
 }
 
-func TestPromptTerminalSetupOnceIsSilentForAManualOnlyTerminal(t *testing.T) {
-	notice.Reset()
-	t.Cleanup(notice.Reset)
-	clearDetectionEnv(t)
-	t.Setenv("TERM_PROGRAM", "iTerm.app")
-	home := t.TempDir()
-	t.Setenv("HOME", home)
-	t.Setenv("XDG_CONFIG_HOME", filepath.Join(home, ".config"))
-
-	promptTerminalSetupOnce()
-	if _, ok := notice.Latest(); ok {
-		t.Error("the prompt fired for a terminal wake setup-terminal cannot write to")
+// One line: a notice owns one row, and a second line would be cut or wrap.
+func TestThePromptIsOneShortLineAboutKeysAndClicks(t *testing.T) {
+	for _, term := range []string{"Ghostty", "your terminal", "Terminal.app"} {
+		line := fmt.Sprintf(promptTerminalSetupOnceFormat, term)
+		if strings.ContainsAny(line, "\n\r") {
+			t.Errorf("the notice for %s is more than one line: %q", term, line)
+		}
+		if n := utf8.RuneCountInString(line); n > 140 {
+			t.Errorf("the notice for %s is %d characters: %q", term, n, line)
+		}
+		for _, want := range []string{"wake setup-terminal", "clicks", "One-time notice"} {
+			if !strings.Contains(line, want) {
+				t.Errorf("the notice for %s lacks %q: %q", term, want, line)
+			}
+		}
+		// The row is cut at the window's width (an 80-column window draws 76 cells of
+		// it), so what the notice is for comes first and the aside after.
+		if n := utf8.RuneCountInString(line[:strings.Index(line, "clicks")+len("clicks")]); n > 76 {
+			t.Errorf("the notice for %s says what it is for only by cell %d, past an 80-column window's 76: %q", term, n, line)
+		}
 	}
 }
 
-func TestPromptTerminalSetupOnceIsSilentForAnUnrecognisedTerminal(t *testing.T) {
-	notice.Reset()
-	t.Cleanup(notice.Reset)
-	clearDetectionEnv(t)
-	home := t.TempDir()
-	t.Setenv("HOME", home)
-	t.Setenv("XDG_CONFIG_HOME", filepath.Join(home, ".config"))
-
-	promptTerminalSetupOnce()
-	if _, ok := notice.Latest(); ok {
-		t.Error("the prompt fired for a terminal wake could not identify")
+// What the verb does differs by terminal (it writes the keys for three and prints the
+// steps for the rest), so the notice promises only what holds for all: that it helps
+// with keys and checks clicks.
+func TestThePromptDoesNotPromiseToWriteWhatTheVerbOnlyPrints(t *testing.T) {
+	line := fmt.Sprintf(promptTerminalSetupOnceFormat, "Terminal.app")
+	for _, claim := range []string{"sets up Shift+Enter", "Cmd+Left/Right"} {
+		if strings.Contains(line, claim) {
+			t.Errorf("the notice claims %q, which the verb only prints steps for in Terminal.app: %q", claim, line)
+		}
 	}
 }
