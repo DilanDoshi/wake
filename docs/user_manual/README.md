@@ -1,6 +1,6 @@
 # Wake — user manual
 
-Wake runs many Claude Code sessions at once and puts them in a room.
+Wake runs many Claude Code sessions at once and puts them in one chat.
 
 Everything here describes what the build **actually does today**. Where something is not built,
 it says so rather than describing the plan — this project's rule is that a missing feature is not
@@ -9,7 +9,7 @@ trusted and a lying one is, and a manual is the easiest place to break it.
 | | |
 |---|---|
 | **[1. Getting started](01-getting-started.md)** | Your first agent, and the four things to know before the second |
-| **[2. The room](02-the-room.md)** | Main chat, `@name`, `@all`, and why agents stay quiet |
+| **[2. Main chat](02-main-chat.md)** | `@name`, `@all`, the panes, and why agents stay quiet |
 | **[3. Keyboard shortcuts](03-keyboard.md)** | Every key, what it does, and the ones that are deliberately absent |
 | **[4. The lifecycle](04-lifecycle.md)** | Park, detach, stop, quit — four different things, and which are reversible |
 | **[5. Forking](05-forking.md)** | Branching a conversation you want to take two directions |
@@ -22,11 +22,11 @@ trusted and a lying one is, and a manual is the easiest place to break it.
 make build && ./bin/wake
 ```
 
-You get a daemon and the room, with the manager in it. Then:
+You get a daemon and main chat, with the manager in it. Then:
 
-- **`/new`** starts an agent. Anything you type in the room without an `@name` goes to the manager,
+- **`/new`** starts an agent. Anything you type in main chat without an `@name` goes to the manager,
   which can start agents for you; in an open conversation, you talk to that agent.
-- **`@name`** in the room talks to one agent; **`@all`** talks to everybody.
+- **`@name`** in main chat talks to one agent; **`@all`** talks to everybody.
 - **`⌃C`** parks the agent you are looking at — its process stops, its conversation is kept, and
   `/resume` brings it back.
 - **`⌃O`** detaches. Wake closes, every agent keeps working. `wake --fleet <name>` reopens.

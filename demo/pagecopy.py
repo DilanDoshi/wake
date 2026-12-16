@@ -103,7 +103,7 @@ SHOTS = [
         "▪",
         "backend",
         "channel",
-        "Pick a team. The room is theirs.",
+        "Pick a team. Main chat shows only them.",
         (
             "Every team heading in the sidebar is a channel. Put the cursor on "
             "<code>backend</code> and press <code>↵</code>, or click it, and main chat shows "
@@ -122,13 +122,13 @@ SHOTS = [
         18,
         "●",
         "you",
-        "the room",
+        "main chat",
         "One message. Six agents.",
         (
             "<code>@all</code> sends your message to every live agent at once, one turn each, "
             "and the line under the message box says what that costs. They all answer in the "
             "same conversation, so a message that gives each agent its own piece of the work, "
-            "as in this clip, keeps a room of fifty useful. A message with no address goes to "
+            "as in this clip, keeps a fleet of fifty useful. A message with no address goes to "
             "the manager, not to everyone."
         ),
     ),
@@ -141,7 +141,7 @@ SHOTS = [
         "feat/rate-limit",
         "Tell the agents working on the api to…",
         (
-            "Every room seats a manager, and a bare <code>wake</code> opens with the manager "
+            "Every fleet seats a manager, and a bare <code>wake</code> opens with the manager "
             "alone: ask it for agents and it starts them. It has only a few abilities on purpose: "
             "send messages, interrupt, start agents, and sort agents into teams. “Tell the agents "
             "working on the api” makes the manager list the fleet, decide which agents match from "

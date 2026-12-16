@@ -180,7 +180,7 @@ func (s *server) heldRefusal(sourceID string) string {
 			who = short(p.ID)
 		}
 		return fmt.Sprintf("session %s is parked in this fleet rather than gone, so there is nothing to import: "+
-			"bring it back with `/resume %s` in the room. `wake attach` refuses a parked session, and "+
+			"bring it back with `/resume %s` in main chat. `wake attach` refuses a parked session, and "+
 			"`%s` would make a second one and leave this one parked", sourceID, who, rpc.FleetCommand(fleet, "fork", short(sourceID)))
 	}
 	return fmt.Sprintf("session %s is already in this fleet, so there is nothing to import: "+

@@ -96,12 +96,12 @@ CARD_GROUPS = [
                 "/clear in main chat",
                 "<code>/clear</code> in main chat empties that window's view of it and "
                 "is sent to no agent. When a chat reaches 3,000 messages, Wake also drops "
-                "the oldest 1,000 from the window by itself, so a long-running room stays "
+                "the oldest 1,000 from the window by itself, so a long-running main chat stays "
                 "quick.",
             ),
             card(
                 "Messages between agents",
-                "When one Claude session sends a message to another, it appears in the group "
+                "When one Claude session sends a message to another, it appears in main "
                 "chat as <code>↪ sender → recipient</code>, folded to three lines if it is "
                 "long; click it or press <code>⌃E</code> to open it. A conversation shows "
                 "the messages its own agent sends the same way, and a pasted look-alike is "

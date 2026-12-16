@@ -41,7 +41,7 @@ func sendToTeam() Tool {
 	}
 	return Tool{
 		Name:        "send_to_team",
-		Description: "Send a message to every live member of a team, which starts a turn on each. Address the team by the name from list_agents. This costs what N turns cost and the operator sees each one in the room, so it is not a way to check on a team - agent_status is. A team with no live member sends nothing.",
+		Description: "Send a message to every live member of a team, which starts a turn on each. Address the team by the name from list_agents. This costs what N turns cost and the operator sees each one in main chat, so it is not a way to check on a team - agent_status is. A team with no live member sends nothing.",
 		Schema:      schema,
 		Call: func(ctx context.Context, f Fleet, args map[string]any) (string, error) {
 			team, _ := args[teamArg].(string)

@@ -106,7 +106,7 @@ func redialRoom(socket string, held *connection) (net.Conn, ui.Stream, rpc.Sessi
 		return nil, ui.Stream{}, rpc.SessionStatus{}, nil, fmt.Errorf("ask what is running: %w", err)
 	}
 	if !st.Running {
-		return nil, ui.Stream{}, rpc.SessionStatus{}, nil, errors.New("no daemon is running, so there is no room to get back to")
+		return nil, ui.Stream{}, rpc.SessionStatus{}, nil, errors.New("no daemon is running, so there is no main chat to get back to")
 	}
 	// io.Discard rather than the terminal: Bubble Tea owns the screen while this
 	// runs, and connect's "waiting…" line would be written straight onto the alt

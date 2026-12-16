@@ -74,7 +74,7 @@ KEY_GROUPS = [
             key(
                 ["⇥"],
                 "Complete",
-                "Completes the / or @ word you are typing. In the room or a conversation it "
+                "Completes the / or @ word you are typing. In main chat or a conversation it "
                 "does nothing else; ⇧← and ⇧→ step between panes.",
                 ("⇥",),
             ),

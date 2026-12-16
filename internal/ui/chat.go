@@ -32,7 +32,7 @@ const (
 	chatTitle            = "group chat" // a team's own chat, beside the main one
 	channelSep           = " / "        // between main chat and the team the roster picked
 	chatTitleSep         = " · "        // between the title and the team a team chat is locked to
-	roomReclaimedHistory = "… older room history reclaimed"
+	roomReclaimedHistory = "… older chat history reclaimed"
 )
 
 // Room is the group conversation.

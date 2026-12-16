@@ -57,7 +57,7 @@ import (
 // whether it worked, and `@manager` is not guessable from a command called
 // `manager`. The first thing to ask it is the check this line cannot make.
 // It names the fleet (rpc.FleetCommand): a bare `wake` opens a new one.
-const managerStarted = "The manager is started. `%s` opens the room, where @manager reaches it and an unaddressed message goes to it - ask it to list its agents to confirm its tools came up."
+const managerStarted = "The manager is started. `%s` opens main chat, where @manager reaches it and an unaddressed message goes to it - ask it to list its agents to confirm its tools came up."
 
 // startManager asks the daemon for the manager and reports what happened.
 //
