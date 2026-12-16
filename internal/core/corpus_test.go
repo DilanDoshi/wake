@@ -116,11 +116,11 @@ var environmentKeys = []string{
 }
 
 // replyEnvironmentKeys are the same dump one frame over: an initialize reply
-// lists the machine's agents - the operator's own among them - and nothing
-// decodes them. Its `commands` is not here: controlResponseEvent decodes it into
-// SessionFacts.SlashCommands, so it stays, reduced to each entry's name - see
-// TestAReplyCommandCarriesNothingButItsName.
-var replyEnvironmentKeys = []string{"agents"}
+// lists the machine's agents - the operator's own among them - and the organization
+// its stored login belongs to, and nothing decodes either. Its `commands` is not
+// here: controlResponseEvent decodes it into SessionFacts.SlashCommands, so it
+// stays, reduced to each entry's name - see TestAReplyCommandCarriesNothingButItsName.
+var replyEnvironmentKeys = []string{"agents", "stored_login_organization_uuid"}
 
 // corpusFiles is every file the repository tracks *or* would track, as a path
 // this test can open.

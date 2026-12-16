@@ -22,6 +22,9 @@ package ui
 // A held /rename is never taken back (its mirror waits with it), and send-now
 // leaves a queued command where it is: claude runs commands after the turn, and
 // one folded into a message would be text.
+//
+// A group chat (main chat, a team's) has no one conversation's queue, so there both
+// gestures ask for what was typed in that chat: recallchat.go.
 
 import (
 	"slices"
@@ -44,18 +47,24 @@ const noticeTakenBack core.Notice = "taken_back"
 const takenBackClosed = "%s's conversation closed before claude gave this back: %s"
 
 // recall is a take-back or send-now waiting on claude. back is what it has
-// given back so far, in queue order; draft is a send-now's own message.
+// given back so far, in queue order; draft is a send-now's own message. chat is
+// a take-back in a group chat (recallchat.go): it asks for what was typed in pane
+// and returns it to pane's box.
 type recall struct {
 	now   bool
 	draft *queuedMsg
 	back  []queuedMsg
+	chat  bool
+	pane  string
+	late  bool // claude read a line first while a chat's take-back asked for it
 }
 
 // recallable is what a gesture may ask back: written, not already on its way,
-// never a /rename, and for send-now never a command, which claude runs after the
-// turn (midturn-slash.jsonl) rather than reading as a message.
-func recallable(m queuedMsg, now bool) bool {
-	return !m.held && m.recallID == "" && m.rename == "" && (!now || !leadingCommand(m.wire))
+// never a /rename, for send-now never a command, which claude runs after the
+// turn (midturn-slash.jsonl) rather than reading as a message, and for a group
+// chat's take-back only what was typed in that chat.
+func recallable(m queuedMsg, r recall) bool {
+	return !m.held && m.recallID == "" && m.rename == "" && (!r.now || !leadingCommand(m.wire)) && (!r.chat || m.fromRoom && m.pane == r.pane)
 }
 
 // startRecall marks what id's gesture asks back and returns the frames that
@@ -67,7 +76,7 @@ func (a App) startRecall(id string, r recall) (App, []rpc.Frame, bool) {
 	q := slices.Clone(a.queued[id])
 	var frames []rpc.Frame
 	for i, m := range q {
-		if recallable(m, r.now) {
+		if recallable(m, r) {
 			q[i].recallID = uuid.NewString()
 			frames = append(frames, rpc.Frame{Kind: rpc.FrameRecall, SessionID: id, RequestID: q[i].recallID, MessageID: m.id})
 		}
@@ -98,10 +107,15 @@ func (a App) withoutRecall(id string) App {
 	return a
 }
 
-// takeBack is ↑ in a conversation with messages queued: ask them all back. ok is
-// false with nothing to take, so ↑ goes on to the prompt history; while one is
-// already out ↑ waits for it rather than walking the history under it.
+// takeBack is ↑ in a pane with messages queued: ask them all back. ok is false
+// with nothing to take, so ↑ goes on to the prompt history; while one is already
+// out ↑ waits for it rather than walking the history under it. In a group chat
+// the messages are the lines it sent (recallchat.go), in a conversation its
+// agent's queue.
 func (a App) takeBack(id string) (App, tea.Cmd, bool) {
+	if a.isRoom(id) {
+		return a.takeBackChat(id)
+	}
 	if _, out := a.recalls[id]; out {
 		return a, nil, true
 	}
@@ -189,6 +203,9 @@ func (a App) settleRecall(id string) App {
 	if !out || r.now || !a.claudeAnswered(id) {
 		return a
 	}
+	if r.chat {
+		return a.settleChat(r.pane)
+	}
 	return a.withoutRecall(id).putBack(id, r.back, nil)
 }
 
@@ -200,6 +217,9 @@ func (a App) dropRecall(id string) App {
 	if !out {
 		return a
 	}
+	if r.chat {
+		return a.settleChat(r.pane) // its queue is gone: it has answered all it will
+	}
 	return a.withoutRecall(id).putBack(id, r.back, r.draft)
 }
 
@@ -209,13 +229,7 @@ func (a App) dropRecall(id string) App {
 // With the conversation closed, a notice says what came back.
 func (a App) putBack(id string, back []queuedMsg, draft *queuedMsg) App {
 	agent, _ := a.fleet.Agent(id)
-	for _, m := range back {
-		if m.fromRoom {
-			a = a.eachRoom(func(r Room) Room {
-				return r.Append(core.Event{Kind: core.KindSystem, SessionID: id, Notice: noticeTakenBack}, agent)
-			})
-		}
-	}
+	a = a.recordTakenBack(id, back)
 	if draft != nil {
 		back = append(slices.Clone(back), *draft)
 	}
@@ -226,12 +240,44 @@ func (a App) putBack(id string, back []queuedMsg, draft *queuedMsg) App {
 		notice.Report(takenBackClosed, agent.Name, joined(back, nil).wire)
 		return a
 	}
-	c := a.dms[id].Composer()
+	lines := make([]backLine, len(back))
+	for i, m := range back {
+		lines[i] = backLine{m.wire, m.images}
+	}
+	return a.returned(id, lines)
+}
+
+// backLine is one message's words and images on their way back to a box.
+type backLine struct {
+	text   string
+	images []core.ImageBlock
+}
+
+// recordTakenBack tells every group chat that a room send never reached id.
+func (a App) recordTakenBack(id string, back []queuedMsg) App {
+	agent, _ := a.fleet.Agent(id)
+	for _, m := range back {
+		if m.fromRoom {
+			a = a.eachRoom(func(r Room) Room {
+				return r.Append(core.Event{Kind: core.KindSystem, SessionID: id, Notice: noticeTakenBack}, agent)
+			})
+		}
+	}
+	return a
+}
+
+// returned puts lines in pane's box, one per line, oldest first, ahead of what is
+// typed there.
+func (a App) returned(pane string, lines []backLine) App {
+	c, ok := a.composerFor(pane)
+	if !ok {
+		return a
+	}
 	typed := c.Value()
 	c = c.WithDraft("")
-	for _, m := range back {
-		c = c.InsertText(m.wire)
-		for _, img := range m.images {
+	for _, l := range lines {
+		c = c.InsertText(l.text)
+		for _, img := range l.images {
 			c = c.Attach(img)
 		}
 		c = c.InsertText("\n")
@@ -241,7 +287,11 @@ func (a App) putBack(id string, back []queuedMsg, draft *queuedMsg) App {
 	} else {
 		c = c.InsertText(typed)
 	}
-	return a.withComposerFor(id, c)
+	a = a.withComposerFor(pane, c)
+	if a.isRoom(pane) {
+		a = a.retarget().recompleted() // the words moved, so where ↵ would send them did too
+	}
+	return a
 }
 
 // sendRecalled writes each send-now claude has answered: what came back and the
@@ -280,8 +330,9 @@ func joined(parts []queuedMsg, draft *queuedMsg) queuedMsg {
 		images = append(images, m.images...)
 	}
 	msg := newQueued(uuid.NewString(), strings.Join(wire, "\n"), strings.Join(echo, "\n"), images, parts[0].fromRoom)
+	msg.pane = parts[0].pane
 	if draft != nil {
-		msg.id, msg.fromRoom = draft.id, draft.fromRoom
+		msg.id, msg.fromRoom, msg.pane = draft.id, draft.fromRoom, draft.pane
 	}
 	return msg
 }
@@ -294,7 +345,8 @@ func (a App) sendNow() (tea.Model, tea.Cmd, bool) {
 		return m, cmd, true
 	}
 	if a.inRoom() {
-		return a, nil, true
+		next, cmd, _ := a.askBack(recall{now: true, pane: a.focus})
+		return next, cmd, true
 	}
 	next, frames, ok := a.startRecall(a.focus, recall{now: true})
 	if !ok {

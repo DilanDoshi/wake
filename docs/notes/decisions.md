@@ -7760,3 +7760,47 @@ or header, `⇧↑↓` and `↵`), so a click that cannot arrive costs nothing t
   "arrives" names a way round; the snippets and marker carry no click line), `clicks_audit_test.go`, `clicks_probe_test.go`
   (the doubled press; a lost release; a drag with no motion; what arrived beats the docs), `setupclicks_test.go`,
   `clickcheck_test.go`, and the pty `clickcheckscreen_unix_test.go` (the bytes of each click through the real binary).
+
+---
+
+## 2026-12-16 — `↑` and `⌃]` in a group chat take back and hurry what was typed in that chat (wake-orch, from the v0.1.20 pre-release test)
+
+**What changed.** A message sent to a working agent from main chat, then `↑`, came back to the draft and the agent still ran it. The
+cause was Wake's, not claude's (`docs/superpowers/notes/2026-12-16-take-back-in-main-chat-findings.md`, BUG-80): the take-back
+asked claude for a *conversation's* queue, and main chat (`""`) and a team chat (`team:<name>`) are no conversation, so `↑` there
+walked the prompt history - which draws the last prompt back with no notice - and `⌃]` with nothing typed did nothing. Never a
+regression: both guards came in the commit that added the gestures (`8e5cb8b6`). 2026-10-02's rulings 2 and 3 said a room send
+waits at each held conversation and is taken back from there; they never said what `↑` does in main chat, and no test pressed it.
+
+**Ruling 1 — a group chat's `↑` asks claude for every line typed in that chat that its agent has not read.**
+One recall per agent (`FrameRecall`, `cancel_async_message`, the conversation's own), only lines typed in the chat pressed
+(`queuedMsg.pane`: a line typed in an agent's conversation is that conversation's, and a plain line routes by the chat it is typed in,
+so one returned to another chat's box would reach someone else - a team chat's `ship it` in main chat's box goes to the manager).
+Nothing returns until every agent asked has answered; then the words go to **the box that was pressed**, as typed (mention and
+all), **once per send however many agents it reached** (a broadcast's copies share their send bytes, `queuedMsg.sendKey`), oldest
+first (`queuedMsg.seq`, stamped when enqueued, since the copies sit at different agents), ahead of what is typed there, and the
+target line that says where `↵` would send them is read again with them. The room keeps its muted "took back a message to X" record per copy claude gave back (`recordTakenBack`).
+With nothing of the room's queued, `↑` is the prompt history; while a chat's take-back is out `↑` waits, as a conversation's does.
+
+**Ruling 2 — a copy claude read first stays sent, and one timed notice names every agent that read it first** (`too late: sydney,
+alex had already read it`, the ordinary notice and its timing, raised when the take-back settles, so it says so when nothing came back
+at all). A conversation's pin moving into its transcript says so; a group chat draws no pin, so without the notice nothing would.
+Only a chat's take-back says it (`recall.chat`); a conversation's is unchanged.
+
+**Ruling 3 — `⌃]` with nothing typed in a group chat hurries the agents holding a line typed in that chat**: per such agent the
+**whole queue** is taken back, a line typed in its conversation included (a `now` behind a queued line ends the turn instead of
+backgrounding its work, so a partial take-back would defeat the gesture), and written again as one message sent now, the path a draft
+already took from main chat (`hurry`). The message keeps the chat it was typed in. A queued command is left where it is, as ever.
+Its uuid is a fresh one, so a later restore of main chat does not draw it as a room send (`deferred.md`, 2026-10-02: accepted).
+
+**Ruling 4 — a take-back ends with its agents.** An agent that parks or ends, or a reattach, no longer owes an answer: what the
+others gave back returns (`dropRecall` settles the chat; `forgetInflight` wipes the queue first so every recall reads as answered).
+**A refusal of the cancel is an answer too** (a receipt with an error and no `cancelled`, as a conversation's recall would have
+waited on for good): claude gave nothing back, so the line is treated as read, and ↑ is free again.
+
+**Not changed:** claude's wire, the daemon, `rpc` and the airlock (the receipt's new `message_uuid` is ignored); a conversation's `↑`
+and `⌃]`; the legend and `/wake-help` lines (they already say `↑` takes queued messages back).
+
+**Held by** `recallchat_test.go` (each ruling; twenty-eight mutants of the behaviour all killed), `recall347_test.go` and the recorded
+`midturn-recall-now-2-1-347.jsonl` (claude 2.1.347's cancel, its receipt and the send-now), and the pty
+`cmd/wake/takebackchatscreen_unix_test.go` (the real binary, a fake agent that honours the cancel).

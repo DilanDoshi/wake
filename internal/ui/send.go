@@ -393,6 +393,7 @@ func (a App) roomSends(r roomRoute, text string, images []core.ImageBlock, now b
 	}
 	for _, id := range r.Targets {
 		msg := newQueued(send.ID(), r.Text, text, images, true)
+		msg.pane = a.focus
 		if id == mirrorID {
 			msg.rename = mirror
 		}

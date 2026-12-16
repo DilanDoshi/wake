@@ -1262,7 +1262,6 @@ var notInTheCorpus = map[string]string{
 	"serverName":                  "outbound only; the field the reconnect and toggle requests carry",
 	"stop_task":                   "outbound only; a recording of stdout cannot contain it",
 	"cancel_async_message":        "outbound only; a recording of stdout cannot contain it",
-	"message_uuid":                "outbound only; the field the cancel request carries",
 	"priority":                    "outbound only; the key a send-now carries",
 	"rewind_files":                "outbound only; a recording of stdout cannot contain it",
 	"user_message_id":             "outbound only; the rewind_files request field Wake writes",

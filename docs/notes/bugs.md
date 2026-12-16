@@ -1942,6 +1942,25 @@ parent where the marker names one). Fixtures: `testdata/transcript/rewind-hop-*.
 recordings (ids, parents, text, markers). Tests: `activebranch_test.go`, `daemon/rewindmarker_test.go`, and the pty
 `TestARewindRedrawsThePaneWithoutTheTurnItDropped`, each mutated red with its fix reverted.
 
+## BUG-80 — `↑` and `⌃]` in main chat never took a message back, and `↑` looked as if it had
+
+**Found 2026-12-16** by the v0.1.20 pre-release live test: a line sent to a working agent from main chat, then `↑`,
+came back to the draft and the agent still ran it ("done" then "world"). **Cause, in Wake, not in claude:** main chat
+holds the keys as `""` (a team chat as `team:<name>`), and the take-back asked claude for a *conversation's* queue only,
+so in a group chat `↑` fell through to the prompt history, which draws the last prompt back as a draft with no round trip and
+no notice, and `⌃]` with nothing typed did nothing. Claude was fine: its cancel stuck on 2.1.347 about 1.7 s after the send in
+the committed recording and 50 ms after it in an uncommitted probe, with the Bash still running, and answered `cancelled:false` once the line had started
+(`docs/superpowers/notes/2026-12-16-take-back-in-main-chat-findings.md`).
+**Never a regression:** the guards (`a.focus != ""` for `↑`, `a.focus == ""` for an empty-draft `⌃]`) came in the commit
+that added both, `8e5cb8b6` (2026-10-02), and the team-chat commit `9e1c2044` (2026-12-13) widened them to `inRoom()`.
+**Why no test caught it:** `TestATakenBackRoomMessageLeavesTheRoomARecord` takes a room send back from the recipient's
+*conversation* (`idleDM`, focus on the agent), and `TestSendNowInTheRoomHurriesOnlyTheWorkingTargets` sends a draft, so
+nothing ever pressed `↑` with main chat holding the keys. Reproduced live, real Wake and real claude, the shim's log
+of the agent's stdin showing no cancel at all.
+**Fixed** in `internal/ui/recallchat.go` (`decisions.md`, 2026-12-16): `↑` and `⌃]` in a group chat ask claude, per
+agent, for what was typed in the chat pressed. Tests: `recallchat_test.go`, `recall347_test.go`, and the pty
+`cmd/wake/takebackchatscreen_unix_test.go`.
+
 ## Live acceptance of BUG-73, 75, 76 (2026-11-12, claude 2.1.322, `--model haiku`)
 
 A scratch fleet per take (a fresh socket directory, a `/tmp` project, the operator's own login), a background

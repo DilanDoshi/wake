@@ -6848,3 +6848,16 @@ A verb that opens the room reopens the fleet as `⌃Q` left it (`decisions.md`, 
   late (`quitGrace` is 30 s).
 - **`startsFrom` takes the newest post-marker child of a hop**, so a non-message sibling written after the replacement
   would win and drop it. No recording shows claude writing one.
+
+## FROM `fix/taken-back-message-still-runs`, 2026-12-16 — what the group chats' take-back left out
+
+- **A broadcast claude read at some agents and gave back at others returns whole.** `@all stop` taken back, with sydney already
+  past it, comes back as `@all stop`, so sending it again reaches sydney twice. The notice (`too late: sydney had already read it`)
+  names who; the box does not drop her. *Closes with:* returning `@name` for the agents that gave it back, which the routing
+  would have to re-derive from the fleet now rather than when it was typed.
+- **`⌃]` with an empty box in a group chat takes back the whole queue of each agent holding one of its lines**, a line typed in that
+  agent's conversation too (a `now` behind a queued line ends the turn), and resends it as one message under a fresh uuid, so a later
+  restore of main chat does not draw it as a room send (the 2026-10-02 entry above says the same of a draft's). Accepted.
+- **A chat closed before claude answers puts its words in a notice, not a box** (`takenBackChatClosed`, every line, one per row of the
+  notice); main chat cannot be closed, a team chat can.
+- **A line typed with an image returns with the chip at the end of its words**, as a conversation's take-back already does.
