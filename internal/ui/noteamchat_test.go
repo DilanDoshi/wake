@@ -112,15 +112,23 @@ func TestDraggingTheNoTeamHeaderOpensItsChatInANewColumn(t *testing.T) {
 	}
 }
 
-func TestShiftClickOnTheNoTeamHeaderOpensItsChatBelowTheFocusedPane(t *testing.T) {
-	a := noTeamRoom(t)
-	y := rowOfHeader(t, a, core.NoTeamName)
-	press := pressAt(sidebarX(a), y)
-	press.Shift = true
-	a, _ = a.mouse(press)
-	a, _ = a.mouse(tea.MouseMsg{Action: tea.MouseActionRelease, X: sidebarX(a), Y: y})
-	if got := a.grid.Cols[0]; got.Top != "" || got.Bottom != teamChatID(core.NoTeamName) {
-		t.Errorf("column 0 is %+v, want the room over the no team chat", got)
+// A Shift- or Ctrl-click on the no team header, as on a team's, opens its chat in a new column to the
+// right (teamheaderclick_test.go); below stays ⌃B's and a drop on a pane's lower half. A plain click filters.
+func TestAModifiedClickOnTheNoTeamHeaderOpensItsChatInANewColumn(t *testing.T) {
+	for _, m := range modifiers {
+		t.Run(m.name, func(t *testing.T) {
+			a := clickHeaderWith(t, noTeamRoom(t), core.NoTeamName, m.set)
+			chat := teamChatID(core.NoTeamName)
+			if want := []string{"", chat}; !slices.Equal(tops(a), want) || a.grid.Cols[0].Bottom != "" {
+				t.Fatalf("columns %+v, want main chat and a new column holding the chat, nothing below it", a.grid.Cols)
+			}
+			if a.focus != chat {
+				t.Errorf("focus %q, want the chat that was opened", a.focus)
+			}
+			if a.room.channel == core.NoTeamName {
+				t.Error("a modified click also picked the channel: only a plain click filters main chat")
+			}
+		})
 	}
 }
 

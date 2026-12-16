@@ -76,23 +76,26 @@ func TestAnAgentGivenATeamLeavesTheNoTeamChat(t *testing.T) {
 	}
 }
 
-func TestAHeaderClickFiltersTheRoomAndShiftClickOpensTheChatBelowUntilCtrlWClosesIt(t *testing.T) {
+func TestAHeaderClickFiltersMainChatAndAShiftClickOpensTheChatToTheRightUntilCtrlWClosesIt(t *testing.T) {
 	const cols, rows = 200, 40
 	s := noTeamFleet(t, cols, rows)
 
-	// A plain click picks the channel for the room and opens no pane.
+	// A plain click picks the channel for main chat and opens no pane.
 	s.click(cols-4, s.header(cols, "no team"))
-	s.await("no team ─╮") // the room's title is the channel's now
+	s.await("no team ─╮") // main chat's title is `main chat / no team` now
 	if strings.Contains(s.text(), noTeamTitle) {
 		t.Errorf("a plain click opened the chat.\n%s", s.dump())
 	}
 
-	// Shift-click opens it below the focused pane.
+	// Shift-click opens it in a new column beside main chat, as on a team's header.
 	y := s.header(cols, "no team")
 	s.send(sgr(4, "M", cols-4, y) + sgr(4, "m", cols-4, y))
-	frame := s.awaitFrame("the chat under the room", func(rows []string) bool { return rowIn(rows, noTeamTitle) >= 0 })
-	if room, chat := rowIn(frame, "no team ─╮"), rowIn(frame, noTeamTitle); chat <= room {
-		t.Errorf("the chat's box is on row %d, the room's on row %d: it did not open below.\n%s", chat, room, s.dump())
+	frame := s.awaitFrame("the chat beside main chat", func(rows []string) bool { return rowIn(rows, noTeamTitle) >= 0 })
+	if room, chat := rowIn(frame, "no team ─╮"), rowIn(frame, noTeamTitle); max(chat-room, room-chat) > besideRows {
+		t.Errorf("the chat's box is on row %d, main chat's on row %d: it did not open beside it.\n%s", chat, room, s.dump())
+	}
+	if !strings.Contains(region(frame, chatLeft, cols-sidebarCols, 0, rows), noTeamTitle) {
+		t.Errorf("the chat is not in the second column.\n%s", s.dump())
 	}
 
 	// One chat per window: asking again only focuses it.
@@ -101,8 +104,41 @@ func TestAHeaderClickFiltersTheRoomAndShiftClickOpensTheChatBelowUntilCtrlWClose
 	if n := strings.Count(s.text(), noTeamTitle); n != 1 {
 		t.Errorf("%d boxes are titled %q, want one.\n%s", n, noTeamTitle, s.dump())
 	}
-	s.send("\x17") // ⌃W
+
+	// ⌃W closes it; ⌃B, the cursor still on the header, opens it below.
+	s.send("\x17")
 	s.awaitGone(noTeamTitle)
+	s.send("\x02") // ⌃B
+	frame = s.awaitFrame("the chat under main chat", func(rows []string) bool { return rowIn(rows, noTeamTitle) >= 0 })
+	if room, chat := rowIn(frame, "no team ─╮"), rowIn(frame, noTeamTitle); chat <= room {
+		t.Errorf("the chat's box is on row %d, main chat's on row %d: ⌃B did not open it below.\n%s", chat, room, s.dump())
+	}
+}
+
+// A Ctrl-click, which some terminals report as SGR button 0 plus bit 16, opens the chat the way a Shift-click
+// does, and so does both held (bit 20); Terminal.app doubles the press, which opens it once (#284).
+func TestACtrlClickOnTheNoTeamHeaderOpensItsChatToTheRight(t *testing.T) {
+	const cols, rows = 200, 40
+	s := noTeamFleet(t, cols, rows)
+	for _, held := range []struct {
+		name          string
+		bits, presses int
+	}{{"Ctrl", 16, 1}, {"Ctrl, press doubled", 16, 2}, {"Ctrl+Shift, press doubled", 20, 2}} {
+		y := s.header(cols, "no team")
+		s.send(strings.Repeat(sgr(held.bits, "M", cols-4, y), held.presses) + sgr(held.bits, "m", cols-4, y))
+		frame := s.awaitFrame("the chat beside main chat after a "+held.name+" click", func(rows []string) bool { return rowIn(rows, noTeamTitle) >= 0 })
+		if room, chat := rowIn(frame, "main chat ─"), rowIn(frame, noTeamTitle); max(chat-room, room-chat) > besideRows {
+			t.Errorf("%s: the chat's box is on row %d, main chat's on row %d: it did not open beside it.\n%s", held.name, chat, room, s.dump())
+		}
+		if n := strings.Count(strings.Join(s.settle(), "\n"), noTeamTitle); n != 1 {
+			t.Errorf("%s: %d boxes are titled %q, want the one chat.\n%s", held.name, n, noTeamTitle, s.dump())
+		}
+		s.send("\x17") // ⌃W
+		s.awaitGone(noTeamTitle)
+		if !strings.Contains(s.text(), "main chat ─") {
+			t.Errorf("%s: main chat is no longer titled for all: a click filtered it.\n%s", held.name, s.dump())
+		}
+	}
 }
 
 func TestAtManagerInTheNoTeamChatReachesTheManagerAlone(t *testing.T) {

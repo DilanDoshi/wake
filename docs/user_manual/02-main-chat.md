@@ -101,7 +101,7 @@ running · /resume backend wakes them`) and your draft is kept; the history stay
 
 The `no team` box is a group like a team: **click it** (or put the cursor on it with `⇧↑↓` and press `↵`) and main chat
 shows the agents with no team and the manager's seat, its box lit and its title reading `main chat / no team`. **Drag its
-header** out, Shift-click it, or press `⌃Y`, `⌃B` or `⌃D` on it, or type `/chat none`, and it opens a pane of its own,
+header** out, Shift- or Ctrl-click it (a new column, as on a team's header), or press `⌃Y`, `⌃B` or `⌃D` on it, or type `/chat none`, and it opens a pane of its own,
 `group chat · no team`, that works as a team's chat does: one per window, `⌃W` closes it, a lone `@name` narrows it.
 
 A line with no `@` typed there goes to every running agent with no team, once each, and not to the manager, which is
