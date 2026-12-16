@@ -83,3 +83,40 @@ func TestTheTipIgnoresALocalCommandOnTheBranchARewindDropped(t *testing.T) {
 		t.Errorf("targets %+v, tip %q, err %v: want one target and the tip u1, the command having been rewound away", targets, tip, err)
 	}
 }
+
+// A message the operator sent a working agent is taken up mid-turn as a
+// queued_command attachment: no prompt and no target, and still a turn claude
+// counts. Declared behind it, the prompt before is refused as "unseen later turn"
+// (probed against a scripted model: the attachment's own uuid is accepted).
+func TestTheTipIsAMessageClaudeTookUpMidTurn(t *testing.T) {
+	const absorbed = "c2ca34b2-ac6b-459b-bda5-f119436a07ed"
+	rec := recordedLines(t, "midturn-absorbed", "") // the typed prompt, and the attachment under a tool result
+	plantTranscript(t, idGamma,
+		rec[0],
+		`{"type":"assistant","uuid":"a1","parentUuid":"29f1d565-3815-47c3-b9d2-eb97fc2b984d","isSidechain":false,"message":{"role":"assistant","content":[{"type":"text","text":"running it"}]}}`,
+		`{"type":"user","uuid":"ecf67b5a-62f4-4d42-a78f-ac6192be32b4","parentUuid":"a1","isSidechain":false,"message":{"role":"user","content":[{"type":"tool_result","tool_use_id":"t","content":"done"}]}}`,
+		rec[1],
+		`{"type":"assistant","uuid":"a2","parentUuid":"`+absorbed+`","isSidechain":false,"message":{"role":"assistant","content":[{"type":"text","text":"answer PINEAPPLE"}]}}`,
+	)
+	targets, tip, err := RewindTargets(idGamma)
+	if err != nil || len(targets) != 1 || tip != absorbed {
+		t.Errorf("targets %+v, tip %q, err %v: want the one typed prompt as the only target and the attachment %s as the tip", targets, tip, err, absorbed)
+	}
+}
+
+// Two commands after the newest prompt (Wake's /model probe, then the operator's
+// /rename): claude refuses the older one, so the newest is the tip.
+func TestTheTipIsTheNewestOfTwoLocalCommands(t *testing.T) {
+	command := func(id, parent, name string) string {
+		return `{"type":"user","uuid":"` + id + `","parentUuid":"` + parent + `","isSidechain":false,"message":{"role":"user","content":"<command-name>` + name + `</command-name><command-message>m</command-message><command-args></command-args>"}}`
+	}
+	plantTranscript(t, idGamma,
+		`{"type":"user","uuid":"u1","parentUuid":null,"isSidechain":false,"message":{"role":"user","content":[{"type":"text","text":"one"}]}}`,
+		`{"type":"assistant","uuid":"a1","parentUuid":"u1","isSidechain":false,"message":{"role":"assistant","content":[{"type":"text","text":"answer"}]}}`,
+		command("cmd1", "a1", "/model"),
+		command("cmd2", "cmd1", "/rename"),
+	)
+	if _, tip, err := RewindTargets(idGamma); err != nil || tip != "cmd2" {
+		t.Errorf("tip %q, err %v, want the newest command cmd2: the older one is refused as an unseen later turn", tip, err)
+	}
+}

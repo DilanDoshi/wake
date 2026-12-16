@@ -24,6 +24,7 @@
 package core
 
 import (
+	"bytes"
 	"encoding/json"
 	"path/filepath"
 	"regexp"
@@ -389,6 +390,9 @@ func IsLocalCommandRecord(line []byte) bool {
 		} `json:"message"`
 	}
 	var content string
+	if !bytes.Contains(line, []byte("<command-name>")) { // every line of a transcript is asked
+		return false
+	}
 	if json.Unmarshal(line, &f) != nil || f.Type != "user" || f.IsMeta || json.Unmarshal(f.Message.Content, &content) != nil {
 		return false
 	}

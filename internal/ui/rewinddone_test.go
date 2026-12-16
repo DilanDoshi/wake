@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/DilanDoshi/wake/internal/core"
+	"github.com/DilanDoshi/wake/internal/rpc"
 )
 
 func rewindReceipt(rewound bool) core.Event {
@@ -44,4 +45,32 @@ func TestATurnAfterARewindIsDoneAgain(t *testing.T) {
 	a := turnOf(t, twoAgents(t), fixtureLines(t, "basic-turn.jsonl"))
 	a = a.observe("s1", rewindReceipt(true))
 	wantDone(t, "a turn after a rewind", turnOf(t, a, fixtureLines(t, "basic-turn.jsonl")), true)
+}
+
+// The rewound agent's line goes and nobody else's, whether or not a pane holds it:
+// the roster's tick and the strip's count are the fleet's, and read off no pane.
+func TestARewindForgetsOnlyTheRewoundAgentsDoneLine(t *testing.T) {
+	fresh(t)
+	for name, paneless := range map[string]bool{"with its pane": false, "with no pane": true} {
+		a := turnOf(t, twoAgents(t), fixtureLines(t, "basic-turn.jsonl"))
+		ev := core.Event{SessionID: "s2", Kind: core.KindTurnEnd}
+		a = reportStates(a, map[string]string{"s1": "idle", "s2": "working"})
+		a = a.apply(rpc.Frame{Kind: rpc.FrameEvent, SessionID: "s2", Event: &ev})
+		a = reportStates(a, map[string]string{"s1": "idle", "s2": "idle"})
+		other, _ := a.fleet.Agent("s2")
+		if other.doneAt.IsZero() {
+			t.Fatalf("%s: setup: the other agent's turn was never captured as done", name)
+		}
+		if paneless {
+			delete(a.dms, "s1")
+			a.focus = "" // the keys are in main chat, with no conversation open
+		}
+		a = a.observe("s1", rewindReceipt(true))
+		if ag, _ := a.fleet.Agent("s1"); !ag.doneAt.IsZero() {
+			t.Errorf("%s: the rewound agent keeps its done line", name)
+		}
+		if ag, _ := a.fleet.Agent("s2"); ag.doneAt.IsZero() {
+			t.Errorf("%s: another agent's done line went with the rewound one's", name)
+		}
+	}
 }

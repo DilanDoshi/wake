@@ -1,6 +1,7 @@
 package core
 
 import (
+	"bytes"
 	"reflect"
 	"slices"
 	"strings"
@@ -328,10 +329,10 @@ func TestARecordedModelReplyOnDiskRestoresAsNothing(t *testing.T) {
 	}
 }
 
-// A built-in local command leaves three records: the invocation, a caveat (meta)
-// and its output. Only the invocation is a turn claude counts - declared behind
-// it, a rewind to an earlier prompt is refused (2.1.347) - and a skill's call,
-// typed text that quotes the tags and an array block are none of them.
+// A built-in local command leaves three records: the invocation, a caveat and its
+// output. Only the invocation is a turn claude counts - declared behind it, a
+// rewind to an earlier prompt is refused (2.1.288 to 2.1.347) - and a skill's call
+// and a block of array content are not it.
 func TestIsLocalCommandRecord(t *testing.T) {
 	for _, tc := range []struct {
 		name string
@@ -358,12 +359,32 @@ func TestIsLocalCommandRecord(t *testing.T) {
 	}
 }
 
-func TestIsLocalCommandRecordOverTheRecordedEnvelopes(t *testing.T) {
-	var found []bool
-	for _, l := range readLines(t, "testdata/transcript/local-command-envelopes.jsonl") {
-		found = append(found, IsLocalCommandRecord(l))
-	}
-	if len(found) < 2 || !found[0] || found[1] {
-		t.Errorf("the recorded invocation and its caveat read %v, want [true false ...]", found)
+// The envelopes fixture is hand-written (the older shape: the command, then its
+// meta caveat); the 2.1.347 skeleton is recorded (the caveat, the command, then the
+// output as a system record).
+func TestIsLocalCommandRecordOverTheFixtures(t *testing.T) {
+	for _, tc := range []struct {
+		file string
+		want int // invocations found, whatever else the file holds
+	}{
+		{"local-command-envelopes", 1},
+		{"rewind-hop-localcommand-2.1.347", 1},
+		{"rewind-hop-localcommand-2.1.310", 1},
+	} {
+		t.Run(tc.file, func(t *testing.T) {
+			found := 0
+			for _, l := range readLines(t, "testdata/transcript/"+tc.file+".jsonl") {
+				got := IsLocalCommandRecord(l)
+				if got {
+					found++
+				}
+				if got != bytes.Contains(l, []byte(`"content":"<command-name>`)) {
+					t.Errorf("IsLocalCommandRecord = %v for %.100s", got, l)
+				}
+			}
+			if found != tc.want {
+				t.Errorf("found %d invocations, want %d", found, tc.want)
+			}
+		})
 	}
 }

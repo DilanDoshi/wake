@@ -35,8 +35,8 @@ func (s *server) sendRewindTargets(c *client, id string) {
 
 // RewindTargets is one session's active-branch user prompts, oldest first, and the
 // tip a FrameRewind's RewindLastSeen wants: the newest active turn claude knows of,
-// which is a prompt, one it started itself (a loop's wakeup) or a local command
-// (/model, /rename). Declared as the prompt before one, a rewind is refused as an
+// which is a prompt, one it started itself (a loop's wakeup), a message it took up
+// mid-turn or a local command (/model, /rename). Declared as the prompt before one, a rewind is refused as an
 // "unseen later turn" (2.1.329, 2.1.347).
 //
 // An id with no transcript is not an error, on History's own terms: a
@@ -121,7 +121,8 @@ func livePrompts(r io.Reader, active map[string]bool) ([]rpc.RewindTarget, strin
 // Notice (Claude's own "[Request interrupted by user]" marker resolves to
 // one) or one that is Echoed is on-disk chatter rather than something typed.
 // An Absorbed one was typed, but claude stored it as an attachment taken up
-// mid-turn, and rewinding to one is unrecorded.
+// mid-turn, and rewinding to one is unrecorded: it is no target, and is a turn
+// claude counts, so its uuid is the tip.
 //
 // A turn claude started itself (a loop's wakeup) is no prompt and offers no target,
 // but it is a turn claude knows of: started is true and only its uuid is set, for
@@ -140,7 +141,9 @@ func promptTarget(line []byte, active map[string]bool) (t rpc.RewindTarget, star
 		return rpc.RewindTarget{UUID: node.UUID}, true, true
 	}
 	var text strings.Builder
+	absorbed := false
 	for _, ev := range events {
+		absorbed = absorbed || ev.Absorbed
 		if ev.Kind != core.KindUserText || ev.Notice != "" || ev.Echoed || ev.Absorbed {
 			continue
 		}
@@ -150,6 +153,9 @@ func promptTarget(line []byte, active map[string]bool) (t rpc.RewindTarget, star
 		text.WriteString(ev.Text)
 	}
 	if text.Len() == 0 {
+		if absorbed { // a turn claude counts, with no target: the tip only
+			return rpc.RewindTarget{UUID: node.UUID}, true, true
+		}
 		return rpc.RewindTarget{}, false, false
 	}
 	return rpc.RewindTarget{UUID: node.UUID, Text: text.String()}, false, true
