@@ -290,28 +290,29 @@ func (a App) noteRewind(sessionID string, ev core.Event) App {
 	return a
 }
 
-// resetDM empties one conversation's transcript back to nothing, so the
-// history ask noteRewind issues next repopulates it from the daemon's reply
-// alone rather than merging onto what streamed before the rewind.
+// resetDM empties one conversation back to nothing, so the history ask noteRewind
+// issues next repopulates it from the daemon's reply alone rather than merging onto
+// what streamed before the rewind.
 //
-// events and marks both index into the same sequence, so both go: Before
-// shifts marks by what it prepends, which is only correct when they were
-// indices into the *live* half of a merge - and after a rewind there is no
-// live half to be indices into, since the whole conversation is being
-// replaced. Before already resets the checklist and the run tally themselves
-// and re-renders unconditionally, so nothing else here needs clearing by hand.
+// events and marks both index into the same sequence, so both go: Before shifts
+// marks by what it prepends, which is only correct when they were indices into the
+// *live* half of a merge - and after a rewind there is no live half to be indices
+// into, since the whole conversation is being replaced. The pinned checklist and
+// the room's seed go with them, and the pane is drawn again at once: a rewind to the
+// first prompt leaves nothing before it, the reply has no events, and Before - which
+// draws a restored conversation - is never asked to (qa-020, 2.1.347).
 //
-// A no-op for a conversation this client never opened: a receipt for a DM with
-// no pane to re-read into, which is what "held" is asking. A later open reads
-// it fresh off disk, correctly, the ordinary path any new conversation takes.
+// A no-op for a conversation this client never opened: a receipt for a DM with no
+// pane to re-read into, which is what "held" is asking. A later open reads it fresh
+// off disk, correctly, the ordinary path any new conversation takes.
 func (a App) resetDM(id string) App {
 	dm, held := a.dms[id]
 	if !held {
 		return a
 	}
 	next := *dm
-	next.events, next.marks = chunked[core.Event]{}, nil
-	return a.withDM(id, next)
+	next.events, next.marks, next.checklist = chunked[core.Event]{}, nil, checklist{}
+	return a.withDM(id, next.withoutSeed().redrawn())
 }
 
 // View draws it, through the same rows a card and a Picker draw. agent is the

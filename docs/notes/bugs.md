@@ -1998,9 +1998,18 @@ and the strip's `N done` kept describing a turn the rewind had removed. A succes
 (`Fleet.forgetDone`, the `notDone` family), for the rewound agent alone and whether or not a pane holds it; a refusal keeps
 it, and the next turn is done again.
 
+**3. A rewind to the first prompt left the pane drawing the removed turns** (qa-020 on #292's head, four windows; a fresh
+attach drew the banner alone). `noteRewind` empties the conversation (`resetDM`) and asks for it again, and the pane is
+drawn again by `DM.Before`, which a reply with events calls. The oldest prompt has nothing before it, so the reply has none,
+`historyArrived` ignores a reply with no events, and `resetDM` had emptied the events but not the rendered transcript: the
+pane kept drawing what it had, with the pinned checklist, for good. A rewind to any later prompt redrew through `Before`.
+**Fixed:** `resetDM` draws the emptied conversation itself (`DM.redrawn`, the tail `Before` ends with, shared), and also
+clears the checklist and the room's seed. Main chat keeps a removed turn's lines until it is reopened, for a rewind to any
+prompt alike (`deferred.md`); not changed.
+
 Tests: `daemon/rewindtip_test.go` (the recorded `rewind-hop-localcommand-2.1.347.jsonl` cut after the probe, after a
 rewind and before the newest prompt; two commands; a command on a rewound branch; a mid-turn message),
-`core/localreply_test.go`, `ui/rewinddone_test.go`; each mutated red.
+`core/localreply_test.go`, `ui/rewinddone_test.go`, `ui/rewindempty_test.go` and the pty `TestARewindToTheFirstPromptEmptiesThePane`; each mutated red.
 
 ## Live acceptance of BUG-73, 75, 76 (2026-11-12, claude 2.1.322, `--model haiku`)
 
