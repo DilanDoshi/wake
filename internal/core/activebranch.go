@@ -35,11 +35,10 @@ type TranscriptNode struct {
 // child written after the latest marker may be descended into.
 //
 // The marker's leaf is the last user or assistant record before the cut, not
-// the cut prompt's parent: claude chains a turn-end attachment, or a local
-// command's system record, between them, and writes those before the marker
-// (2.1.288 on, testdata/transcript/rewind-hop-*). The replacement prompt hangs
-// off the last of them, so the walk first hops through such records - see
-// startsFrom.
+// the cut prompt's parent: the replacement prompt hangs off an attachment or a
+// local command's system record written before the marker, so the walk first
+// hops through those (startsFrom; testdata/transcript/rewind-hop-*). A rewind to
+// the first prompt names no leaf at all (null): the root stands in for it.
 //
 // The latest marker is trusted only once it resolves. A marker naming a leaf
 // no node carries - never written by a real rewind, since the target has to
@@ -84,14 +83,14 @@ func ActiveBranch(nodes []TranscriptNode) map[string]bool {
 	// The newest marker whose leaf actually names a node. None resolving - no
 	// rewind at all, or every marker malformed - reads the same as no rewind:
 	// start from the last node written, with no cutoff.
-	start, markerOrder := "", -1
+	start, markerOrder, found := "", -1, false
 	for i := len(markers) - 1; i >= 0; i-- {
-		if _, ok := order[markers[i].leaf]; ok {
-			start, markerOrder = markers[i].leaf, markers[i].idx
+		if _, ok := order[markers[i].leaf]; ok || markers[i].leaf == "" {
+			start, markerOrder, found = markers[i].leaf, markers[i].idx, true
 			break
 		}
 	}
-	if start == "" {
+	if !found {
 		start = lastWritten(order)
 	}
 	leaf := descendNewest(startsFrom(start, children, order, message, markerOrder), children, order, markerOrder)
@@ -120,11 +119,9 @@ func lastWritten(order map[string]int) string {
 
 // startsFrom is where the descent from a marker's leaf begins: the newest node
 // written after the marker whose parent is the leaf or a hop - a record written
-// before the marker that is neither a user nor an assistant record, reached from
-// the leaf through such records. With none the leaf stands, so a rewind not yet
-// followed by a prompt shows the marker's own leaf. A hop never enters a user or
-// assistant record written before the marker, so the cut branch stays dead, and
-// its own trailing attachment is out of reach behind its first prompt.
+// before the marker that is neither a user nor an assistant one, reached from the
+// leaf through such records. None found, the leaf stands. A hop never enters a
+// user or assistant record, so the cut branch stays dead.
 func startsFrom(leaf string, children map[string][]string, order map[string]int, message map[string]bool, cutoff int) string {
 	best, bi := leaf, cutoff
 	seen := map[string]bool{}
