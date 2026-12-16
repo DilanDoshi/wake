@@ -64,10 +64,10 @@ var legendEntries = []legendEntry{
 	// 80-column pane. Placing it higher would push ⇧⇥ out of that set, which is a
 	// change to what a narrow pane advertises.
 	{"⇧←→", "move focus", "step the keys to the pane beside this one"},
-	{"⌃D", "open DM", "open the picked agent in the focused pane"},
-	{"⌃Y", "open right", "open the picked agent in a new column"},
-	{"⌃B", "open below", "open the picked agent below the focused pane"},
-	{"⌃W", "close pane", "close the open conversation; main chat stays"},
+	{"⌃D", "open DM", "open the picked agent - or, on a team's header (`no team` too), that team's chat - in the focused pane"},
+	{"⌃Y", "open right", "open the picked agent - or, on a team's header (`no team` too), that team's chat - in a new column"},
+	{"⌃B", "open below", "open the picked agent - or, on a team's header (`no team` too), that team's chat - below the focused pane"},
+	{"⌃W", "close pane", "close the focused conversation or team chat; main chat stays"},
 	// ⌃G workspaces is gone with the left sidebar it toggled, hidden for now;
 	// restored with the multi-groupchat version. See groups.go and keys.go.
 	{"⌃R", "activity", "show or hide the activity sidebar"},

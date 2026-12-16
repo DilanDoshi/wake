@@ -187,9 +187,9 @@ var knownInfo = map[Emulator]Info{
 				"yours already assigns `bindings` as an inline array under it. Add these by hand instead, " +
 				"inside your existing [keyboard] table (or as their own [[keyboard.bindings]] entries if " +
 				"yours already uses that form):",
-			`{ key = "Return", mods = "Shift", chars = "` + alacrittyEscape + `" }`,
-			`{ key = "Left", mods = "Command", chars = "` + unicodeHome + `" }`,
-			`{ key = "Right", mods = "Command", chars = "` + unicodeEnd + `" }`,
+			snippet(`{ key = "Return", mods = "Shift", chars = "` + alacrittyEscape + `" }`),
+			snippet(`{ key = "Left", mods = "Command", chars = "` + unicodeHome + `" }`),
+			snippet(`{ key = "Right", mods = "Command", chars = "` + unicodeEnd + `" }`),
 		},
 	},
 	ITerm2: {
@@ -223,12 +223,12 @@ var knownInfo = map[Emulator]Info{
 		ManualSteps: []string{
 			`VS Code's integrated terminal takes these in keybindings.json (Cmd/Ctrl+Shift+P -> ` +
 				`"Preferences: Open Keyboard Shortcuts (JSON)"). Add:`,
-			`{"key": "shift+enter", "command": "workbench.action.terminal.sendSequence", ` +
-				`"args": {"text": "` + vscodeEscape + `"}, "when": "terminalFocus"},`,
-			`{"key": "cmd+left", "command": "workbench.action.terminal.sendSequence", ` +
-				`"args": {"text": "` + unicodeHome + `"}, "when": "terminalFocus"},`,
-			`{"key": "cmd+right", "command": "workbench.action.terminal.sendSequence", ` +
-				`"args": {"text": "` + unicodeEnd + `"}, "when": "terminalFocus"}`,
+			snippet(`{"key": "shift+enter", "command": "workbench.action.terminal.sendSequence", ` +
+				`"args": {"text": "` + vscodeEscape + `"}, "when": "terminalFocus"},`),
+			snippet(`{"key": "cmd+left", "command": "workbench.action.terminal.sendSequence", ` +
+				`"args": {"text": "` + unicodeHome + `"}, "when": "terminalFocus"},`),
+			snippet(`{"key": "cmd+right", "command": "workbench.action.terminal.sendSequence", ` +
+				`"args": {"text": "` + unicodeEnd + `"}, "when": "terminalFocus"}`),
 		},
 		ReloadHint: "Applies as soon as you save keybindings.json.",
 	},
@@ -238,10 +238,10 @@ var knownInfo = map[Emulator]Info{
 			"WezTerm's config is Lua (~/.config/wezterm/wezterm.lua or ~/.wezterm.lua), so " +
 				"wake setup-terminal won't edit it for you - a bad append to a .lua file breaks every " +
 				"binding, not just this one. Add to your config:",
-			`config.keys = config.keys or {}`,
-			`table.insert(config.keys, { key = "Enter", mods = "SHIFT", action = wezterm.action.SendString("\x1b\r") })`,
-			`table.insert(config.keys, { key = "LeftArrow", mods = "SUPER", action = wezterm.action.SendString("\x1b[H") })`,
-			`table.insert(config.keys, { key = "RightArrow", mods = "SUPER", action = wezterm.action.SendString("\x1b[F") })`,
+			snippet(`config.keys = config.keys or {}`),
+			snippet(`table.insert(config.keys, { key = "Enter", mods = "SHIFT", action = wezterm.action.SendString("\x1b\r") })`),
+			snippet(`table.insert(config.keys, { key = "LeftArrow", mods = "SUPER", action = wezterm.action.SendString("\x1b[H") })`),
+			snippet(`table.insert(config.keys, { key = "RightArrow", mods = "SUPER", action = wezterm.action.SendString("\x1b[F") })`),
 		},
 		ReloadHint: "WezTerm reloads wezterm.lua automatically.",
 	},

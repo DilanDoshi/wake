@@ -205,7 +205,7 @@ func finished(p Probe) Probe {
 func TestTheReportHasATickForEveryClickThatArrived(t *testing.T) {
 	p := Probe{}.Press(plain).Release().Press(shiftP).Release().Press(ctrlP).Release()
 	p = drag(p)
-	out := strings.Join(ClickReport(Ghostty, p), "\n")
+	out := strings.Join(ClickReport(Ghostty, p, 0), "\n")
 	for _, k := range ClickKinds {
 		line := lineFor(t, out, k)
 		if !strings.HasPrefix(strings.TrimSpace(line), "✔") {
@@ -226,7 +226,7 @@ func TestTheReportHasATickForEveryClickThatArrived(t *testing.T) {
 func TestAClickThatDidNotArriveSaysWhyAndWhatToPressInstead(t *testing.T) {
 	// Alacritty: Shift came as a plain click, then was skipped.
 	p := Probe{}.Press(plain).Release().Press(plain).Release().Skip() // then quit: Ctrl and drag never asked
-	out := strings.Join(ClickReport(Alacritty, p), "\n")
+	out := strings.Join(ClickReport(Alacritty, p, 0), "\n")
 	for _, want := range []string{
 		"✘ Shift-click",
 		"plain click",                   // what arrived
@@ -242,7 +242,7 @@ func TestAClickThatDidNotArriveSaysWhyAndWhatToPressInstead(t *testing.T) {
 
 func TestAClickThatNeedsASettingPrintsTheSteps(t *testing.T) {
 	p := Probe{}.Press(plain).Release().Skip()
-	out := strings.Join(ClickReport(WezTerm, finished(p)), "\n")
+	out := strings.Join(ClickReport(WezTerm, finished(p), 0), "\n")
 	if !strings.Contains(out, "bypass_mouse_reporting_modifiers") {
 		t.Errorf("WezTerm's Shift-click report carries no steps:\n%s", out)
 	}
@@ -251,7 +251,7 @@ func TestAClickThatNeedsASettingPrintsTheSteps(t *testing.T) {
 // The terminal's docs are a forecast; what arrived is the fact.
 func TestWhatArrivedBeatsWhatTheDocsSay(t *testing.T) {
 	p := Probe{}.Press(plain).Release().Press(shiftP).Release()
-	out := strings.Join(ClickReport(Alacritty, finished(p)), "\n")
+	out := strings.Join(ClickReport(Alacritty, finished(p), 0), "\n")
 	if !strings.HasPrefix(strings.TrimSpace(lineFor(t, out, ClickShift)), "✔") {
 		t.Errorf("a Shift-click that arrived in Alacritty was reported as lost:\n%s", out)
 	}
@@ -259,7 +259,7 @@ func TestWhatArrivedBeatsWhatTheDocsSay(t *testing.T) {
 
 func TestADocsSaysArrivesButItDidNotPointsAtTheSettings(t *testing.T) {
 	p := finished(Probe{})
-	out := strings.Join(ClickReport(Ghostty, p), "\n")
+	out := strings.Join(ClickReport(Ghostty, p, 0), "\n")
 	if !strings.Contains(out, "should arrive") {
 		t.Errorf("a click Ghostty documents as arriving, which did not, is not flagged:\n%s", out)
 	}
@@ -267,11 +267,11 @@ func TestADocsSaysArrivesButItDidNotPointsAtTheSettings(t *testing.T) {
 
 func TestDoubleAndTripleFollowThePlainClickInTheReport(t *testing.T) {
 	p := Probe{}.Press(plain).Release()
-	out := strings.Join(ClickReport(Ghostty, finished(p)), "\n")
+	out := strings.Join(ClickReport(Ghostty, finished(p), 0), "\n")
 	if !strings.HasPrefix(strings.TrimSpace(lineFor(t, out, ClickMulti)), "✔") {
 		t.Errorf("double/triple not ticked after a plain click arrived:\n%s", out)
 	}
-	out = strings.Join(ClickReport(Ghostty, Probe{}), "\n")
+	out = strings.Join(ClickReport(Ghostty, Probe{}, 0), "\n")
 	if !strings.HasPrefix(strings.TrimSpace(lineFor(t, out, ClickMulti)), "-") {
 		t.Errorf("double/triple claimed with no plain click tried:\n%s", out)
 	}
@@ -304,7 +304,7 @@ func TestTheClickSectionLabelsEachClickByWhatIsKnown(t *testing.T) {
 		{AppleTerminal, ClickDrag, "arrives"},
 		{ITerm2, ClickShift, "untested"},
 	} {
-		line := lineWithLabel(t, ClickSection(tc.e), tc.k)
+		line := lineWithLabel(t, ClickSection(tc.e, 0), tc.k)
 		if !strings.Contains(line, tc.want) {
 			t.Errorf("%v %v: %q does not say %q", tc.e, tc.k, line, tc.want)
 		}
@@ -312,17 +312,17 @@ func TestTheClickSectionLabelsEachClickByWhatIsKnown(t *testing.T) {
 }
 
 func TestTheClickSectionOffersTheKeysOnlyForWhatDoesNotArrive(t *testing.T) {
-	if s := strings.Join(ClickSection(Ghostty), "\n"); strings.Contains(s, "instead") {
+	if s := strings.Join(ClickSection(Ghostty, 0), "\n"); strings.Contains(s, "instead") {
 		t.Errorf("Ghostty's clicks all arrive, but the section says instead:\n%s", s)
 	}
-	s := strings.Join(ClickSection(Alacritty), "\n")
+	s := strings.Join(ClickSection(Alacritty, 0), "\n")
 	if !strings.Contains(s, "instead: "+ClickShift.Instead()) {
 		t.Errorf("Alacritty's Shift-click has no keys named:\n%s", s)
 	}
 }
 
 func TestTheClickSectionPrintsTheStepsForASettingToChange(t *testing.T) {
-	s := strings.Join(ClickSection(Kitty), "\n")
+	s := strings.Join(ClickSection(Kitty, 0), "\n")
 	for _, want := range []string{"mouse_map shift+left press grabbed", "every program"} {
 		if !strings.Contains(s, want) {
 			t.Errorf("Kitty's section lacks %q:\n%s", want, s)
@@ -332,7 +332,7 @@ func TestTheClickSectionPrintsTheStepsForASettingToChange(t *testing.T) {
 
 func TestTheClickSectionPointsAtTheCheck(t *testing.T) {
 	for _, e := range every {
-		if s := strings.Join(ClickSection(e), "\n"); !strings.Contains(s, "wake setup-terminal --check-clicks") {
+		if s := strings.Join(ClickSection(e, 0), "\n"); !strings.Contains(s, "wake setup-terminal --check-clicks") {
 			t.Errorf("%v's section does not point at the check:\n%s", e, s)
 		}
 	}

@@ -184,26 +184,18 @@ func reattachedText(target string, s rpc.SessionStatus) string {
 	}
 }
 
-// reattachAdvice is the way back when reattaching automatically did not work.
-// It names a verb that exists, which is the whole of what C1 was missing.
+// reattachAdvice is the way back when reattaching did not work: the command
+// first (the notice row cuts its tail), then what `wake stop` makes of it. The
+// window cannot tell a stop from a crash or a ⌃Q - it redials before a stop has
+// removed the fleet (BUG-21), so the disk still looks like a crash - and after one
+// the command starts a new, empty fleet, or `attach` finds nothing.
 //
-// ⌃O rather than ⌃C: the key that leaves is ⌃O now, and ⌃C parks. A ⌃C here
-// would ask the daemon to park a session over a connection that has already
-// hung up - nothing would happen, on the one surface whose job is to say what
-// will.
-//
-// **And "a verb that exists" is a claim about the invocation, not only about the
-// word.** `wake attach` with nothing after it is refused by cmd/wake.checkArity
-// - *"`wake attach` takes one session id or name"* - because attaching to
-// whichever session happens to be running is a guess that is wrong the moment
-// there are two. So a room, which has no session id to put there, is told to
-// reopen the room instead. Both name the fleet (rpc.FleetCommand): a bare `wake`
-// starts a new one, and a bare `wake attach` looks in the unnamed one. Naming a
-// wake verb that does not work is the legend rule broken at the shell, and a
-// failure path is the worst place to break it.
+// ⌃O leaves; ⌃C would ask a daemon that has hung up to park a session. Both forms
+// name the fleet (rpc.FleetCommand), and a room has no session id, so it reopens
+// the room: a bare `wake attach` is refused by cmd/wake.checkArity.
 func reattachAdvice(fleet, sessionID string) string {
 	if sessionID == "" {
-		return fmt.Sprintf("⌃O, then `%s`", rpc.FleetCommand(fleet))
+		return fmt.Sprintf("⌃O, then `%s` (a new, empty fleet after `wake stop`)", rpc.FleetCommand(fleet))
 	}
-	return fmt.Sprintf("⌃O, then `%s`", rpc.FleetCommand(fleet, "attach", sessionID))
+	return fmt.Sprintf("⌃O, then `%s` (nothing to attach to after `wake stop`)", rpc.FleetCommand(fleet, "attach", sessionID))
 }
