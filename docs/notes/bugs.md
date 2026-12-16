@@ -1901,6 +1901,47 @@ Tests: `composerwordmove_test.go`, each case under a deadline so a regression fa
 caret of its drafts at a wide and two narrow widths (soft-wrapped rows, wide and Unicode spaces), with the caret
 read off a typed marker, not the line info the guard reads.
 
+## BUG-79 — a rewind redrew the pane with the turns it had dropped, and a re-read lost the next prompt
+
+**Found 2026-12-16** by wake-qa-020's live test of v0.1.20: restore the conversation to the second of three
+prompts and the draft is prefilled, but the pane still draws one, two and three, even after a new prompt. A
+fresh window on the same fleet draws the right history. It reproduces on v0.1.19. Two defects, neither claude
+drift (probed on claude 2.1.288, .310, .335 and .347, Wake's argv, Sonnet at low effort):
+
+**1. The redraw read the file before the marker was on it.** Claude answers `rewind_conversation` on stdout at once
+and appends the `last-prompt{rewound}` marker about 100 ms later, in its transcript writer's next batch (receipt
+1-2 ms after the request, marker 100-107 ms after the receipt, on all four versions). `noteRewind` asks for the
+history on the receipt and the daemon read the file in between: no marker, so the full tree came back and the pane,
+just reset, drew it. `ui/rewind.go` said the receipt follows the marker; no version ever did it, and no fake wrote a
+marker, so nothing could notice. **Fixed in the daemon, the UI untouched:** a rewound receipt is held in `fanOut`
+(that agent's events alone) until a `rewound` marker is in the transcript past the length it had when the request
+went out, bounded at 2 s and forwarded with one log line if the bound passes (`daemon/rewindmarker.go`).
+
+**2. A rewind followed by a prompt lost the prompt on every re-read.** The marker's `leafUuid` is the last user or
+assistant record before the cut (the `/model` command's user record when a local command came between). The cut
+prompt, and so its replacement, hangs off a *later* record claude chained under it before writing the marker: the
+turn-end `attachment` (every turn, 2.1.288 on) or the local command's `system` record. `descendNewest` follows only
+children written after the marker, so it never reached the replacement: after any rewind and a new prompt, reopening
+the pane or a second window showed the conversation up to the cut and none of what came after. The recorded Aug fixture
+had the replacement under the leaf itself, so it passed. **Fixed in `core.ActiveBranch`:** the descent begins at the
+newest post-marker child of the leaf or of a hop, a record written before the marker that is neither a user nor an
+assistant one, reached from the leaf through such records (`startsFrom`). A hop never enters a user or assistant
+record, so the cut branch stays dead and its trailing attachment is out of reach.
+
+**3. A rewind to the first prompt named no leaf.** Found by the adversarial review and probed on 2.1.347: the marker is
+`leafUuid:null` with `cutUuid` set, and the next prompt is a new root. A marker that names no node was ignored, so
+the walk fell back to the last node written with no cutoff: right once a replacement existed, the whole dead
+conversation drawn until then, and a stacked one could pick the wrong branch. A rewound marker with no leaf now
+stands for the root (`ActiveBranch`: nothing before the first prompt is live; a root written after the marker, or
+under a root attachment, is). It predates this branch and is the same symptom, so it is fixed here.
+`testdata/transcript/rewind-first-prompt-2.1.347.jsonl`.
+
+`cutUuid` (2.1.335 on) is not read: 2.1.288 and .310 markers lack it, and the hop rule gives the same path on every
+recorded transcript (`TestActiveBranchKeepsTheReplacementAfterARewindOnEveryRecordedVersion` holds it to the cut's
+parent where the marker names one). Fixtures: `testdata/transcript/rewind-hop-*.jsonl`, skeletons of four live
+recordings (ids, parents, text, markers). Tests: `activebranch_test.go`, `daemon/rewindmarker_test.go`, and the pty
+`TestARewindRedrawsThePaneWithoutTheTurnItDropped`, each mutated red with its fix reverted.
+
 ## Live acceptance of BUG-73, 75, 76 (2026-11-12, claude 2.1.322, `--model haiku`)
 
 A scratch fleet per take (a fresh socket directory, a `/tmp` project, the operator's own login), a background

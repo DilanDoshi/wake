@@ -34,6 +34,12 @@ type TranscriptNode struct {
 // turn. markerOrder is the cutoff that keeps that dead branch out: only a
 // child written after the latest marker may be descended into.
 //
+// The marker's leaf is the last user or assistant record before the cut, not
+// the cut prompt's parent: the replacement prompt hangs off an attachment or a
+// local command's system record written before the marker, so the walk first
+// hops through those (startsFrom; testdata/transcript/rewind-hop-*). A rewind to
+// the first prompt names no leaf at all (null): the root stands in for it.
+//
 // The latest marker is trusted only once it resolves. A marker naming a leaf
 // no node carries - never written by a real rewind, since the target has to
 // already exist on disk to be rewound to - used to fall straight through to
@@ -50,6 +56,7 @@ func ActiveBranch(nodes []TranscriptNode) map[string]bool {
 	parent := make(map[string]string, len(nodes))
 	order := make(map[string]int, len(nodes))
 	children := map[string][]string{}
+	message := make(map[string]bool, len(nodes))
 	type rewindMarker struct {
 		leaf string
 		idx  int
@@ -69,23 +76,24 @@ func ActiveBranch(nodes []TranscriptNode) map[string]bool {
 		}
 		parent[n.UUID] = n.ParentUUID
 		order[n.UUID] = i
+		message[n.UUID] = n.IsMessage()
 		children[n.ParentUUID] = append(children[n.ParentUUID], n.UUID)
 	}
 
 	// The newest marker whose leaf actually names a node. None resolving - no
 	// rewind at all, or every marker malformed - reads the same as no rewind:
 	// start from the last node written, with no cutoff.
-	start, markerOrder := "", -1
+	start, markerOrder, found := "", -1, false
 	for i := len(markers) - 1; i >= 0; i-- {
-		if _, ok := order[markers[i].leaf]; ok {
-			start, markerOrder = markers[i].leaf, markers[i].idx
+		if _, ok := order[markers[i].leaf]; ok || markers[i].leaf == "" {
+			start, markerOrder, found = markers[i].leaf, markers[i].idx, true
 			break
 		}
 	}
-	if start == "" {
+	if !found {
 		start = lastWritten(order)
 	}
-	leaf := descendNewest(start, children, order, markerOrder)
+	leaf := descendNewest(startsFrom(start, children, order, message, markerOrder), children, order, markerOrder)
 
 	set := make(map[string]bool, len(nodes))
 	for u := leaf; u != ""; u = parent[u] {
@@ -104,6 +112,35 @@ func lastWritten(order map[string]int) string {
 	for u, i := range order {
 		if i > bi {
 			best, bi = u, i
+		}
+	}
+	return best
+}
+
+// startsFrom is where the descent from a marker's leaf begins: the newest node
+// written after the marker whose parent is the leaf or a hop - a record written
+// before the marker that is neither a user nor an assistant one, reached from the
+// leaf through such records. None found, the leaf stands. A hop never enters a
+// user or assistant record, so the cut branch stays dead.
+func startsFrom(leaf string, children map[string][]string, order map[string]int, message map[string]bool, cutoff int) string {
+	best, bi := leaf, cutoff
+	seen := map[string]bool{}
+	for stack := []string{leaf}; len(stack) > 0; {
+		u := stack[len(stack)-1]
+		stack = stack[:len(stack)-1]
+		if seen[u] {
+			continue
+		}
+		seen[u] = true
+		for _, k := range children[u] {
+			switch {
+			case order[k] > cutoff:
+				if order[k] > bi {
+					best, bi = k, order[k]
+				}
+			case !message[k]:
+				stack = append(stack, k)
+			}
 		}
 	}
 	return best

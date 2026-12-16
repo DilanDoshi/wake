@@ -54,6 +54,7 @@ func (s *server) fanOut(a *agent) {
 		if ev.ModelOutput() {
 			s.apiAnswered(now) // any agent's, a subagent's too: the API answers
 		}
+		a.holdRewindReceipt(ev) // before any window can re-read what it rewound
 		// One Event, one pointer, shared by every client's copy of the
 		// frame. Nothing mutates an Event after the airlock decodes it, and
 		// at 30 sessions a copy per client per event is the difference

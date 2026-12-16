@@ -287,6 +287,9 @@ type agent struct {
 	// restore, by request id. See rewindAfterRestore.
 	restoresAwaited map[string]chan core.Event
 
+	// rewindMark is the transcript the rewind in flight will mark. See rewind.
+	rewindMark rewindMark
+
 	tool    string
 	toolArg string
 

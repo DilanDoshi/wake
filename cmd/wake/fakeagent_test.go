@@ -746,6 +746,7 @@ func fakeAgentRewinds(sid string) int {
 				`"response":{"rewound":true,"targetMessageUuid":%q,"prefillText":%q,`+
 				`"precedingAssistantUuid":"fake-leaf"}}}`+"\n",
 				id, target, rewindPrefillPrefix+target)
+			appendLaggedMarker(sid, target)
 			continue
 		}
 		text, ok := userTextOf(line)
@@ -756,6 +757,31 @@ func fakeAgentRewinds(sid string) int {
 		sayResult(sid)
 	}
 	return 0
+}
+
+// fakeRewindLagEnv is "<lag ms>|<leaf uuid>": claude appends its marker to the
+// transcript about 100 ms after it answers a rewind (testdata/transcript/
+// rewind-hop-*.jsonl), and fakeAgentRewinds does the same to the session's
+// planted transcript when a test names the lag and the leaf. Unset, it writes none.
+const fakeRewindLagEnv = "WAKE_E2E_FAKE_REWIND_LAG"
+
+func appendLaggedMarker(sid, target string) {
+	spec := strings.Split(os.Getenv(fakeRewindLagEnv), "|")
+	paths, _ := filepath.Glob(filepath.Join(os.Getenv("WAKE_PROJECTS"), "*", sid+".jsonl"))
+	if len(spec) != 2 || len(paths) != 1 {
+		return
+	}
+	lag, err := strconv.Atoi(spec[0])
+	if err != nil {
+		return
+	}
+	time.Sleep(time.Duration(lag) * time.Millisecond)
+	f, err := os.OpenFile(paths[0], os.O_APPEND|os.O_WRONLY, 0o600)
+	if err != nil {
+		return
+	}
+	defer func() { _ = f.Close() }()
+	_, _ = fmt.Fprintf(f, `{"type":"last-prompt","lastPrompt":"x","leafUuid":%q,"explicit":true,"rewound":true,"cutUuid":%q}`+"\n", spec[1], target)
 }
 
 // rewindPrefillPrefix is what fakeAgentRewinds' receipt puts in front of the

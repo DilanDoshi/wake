@@ -126,3 +126,53 @@ func TestEscEscRestoresCodeAndConversation(t *testing.T) {
 	s.await("files were restored")
 	s.await(rewindPrefillPrefix + rewindFixtureOldestUUID)
 }
+
+// The newest prompt of the same planted conversation, and the answer the rewind
+// to it leaves as the live leaf.
+const (
+	rewindFixtureNewestUUID = "54bef517-1e4c-48a2-a09b-0fc6fbac2841"
+	rewindFixtureKeptLeaf   = "e1a3188f-12d6-4b11-9ba5-86f2a346ac32"
+
+	// A line of the dropped turn's answer, which a pane drawing it shows.
+	rewindFixtureDroppedAnswer = "So the only number they asked me to remember is 7."
+)
+
+// TestARewindRedrawsThePaneWithoutTheTurnItDropped: claude answers a rewind a
+// moment before its marker reaches disk, and the pane the receipt redraws must
+// still come back without the prompt that was rewound. Before the daemon held
+// the receipt for the marker, the redraw read the file in between and drew the
+// whole conversation again, the dropped turn included.
+func TestARewindRedrawsThePaneWithoutTheTurnItDropped(t *testing.T) {
+	withScriptedAgent(t, scriptRewinds)
+	projects := t.TempDir()
+	t.Setenv("WAKE_PROJECTS", projects)
+	t.Setenv("WAKE_SOCKET", tempSocket(t))
+	t.Setenv(fakeRewindLagEnv, "150|"+rewindFixtureKeptLeaf)
+
+	s := startWakeInAConversation(t, 100, 30)
+	s.await("ready")
+	fixture, err := os.ReadFile(filepath.Join("..", "..", "testdata", "transcript", "rewind-tree.jsonl"))
+	if err != nil {
+		t.Fatalf("read fixture: %v", err)
+	}
+	plantedTranscript(t, projects, liveSessionID(t, s.agentName()), strings.Split(strings.TrimRight(string(fixture), "\n"), "\n")...)
+
+	s.send("\x1b")
+	s.settle()
+	s.send("\x1b")
+	s.await(rewindFixtureNewestText)
+	s.send("\r") // the cursor rests on the newest prompt
+	s.await("Restore conversation")
+	s.send("\r")
+
+	s.await(rewindPrefillPrefix + rewindFixtureNewestUUID)
+	// The pane is redrawn from the daemon's read: the turn the rewind kept, or,
+	// on a stale read, the whole conversation with the dropped answer at its foot.
+	s.awaitFrame("the pane redrawn on the receipt", func(rows []string) bool {
+		text := strings.Join(rows, "\n")
+		return strings.Contains(text, rewindFixtureOldestText) || strings.Contains(text, rewindFixtureDroppedAnswer)
+	})
+	if text := s.text(); strings.Contains(text, rewindFixtureDroppedAnswer) || strings.Contains(text, rewindFixtureNewestText) {
+		t.Fatalf("the pane draws the turn the rewind dropped:\n%s", s.dump())
+	}
+}

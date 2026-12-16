@@ -7,8 +7,11 @@ package core
 
 import (
 	"bytes"
+	"encoding/json"
 	"maps"
+	"strings"
 	"testing"
+	"time"
 )
 
 // u, a and marker build the three node shapes ActiveBranch reads: a user node,
@@ -24,6 +27,16 @@ func a(uuid, parent string) TranscriptNode {
 
 func marker(leaf string) TranscriptNode {
 	return TranscriptNode{Kind: "last-prompt", Rewound: true, LeafUUID: leaf}
+}
+
+// att and sys are the two records claude chains between a rewind marker's leaf
+// and the prompt it cut: a turn-end attachment, a local command's output.
+func att(uuid, parent string) TranscriptNode {
+	return TranscriptNode{UUID: uuid, ParentUUID: parent, Kind: "attachment"}
+}
+
+func sys(uuid, parent string) TranscriptNode {
+	return TranscriptNode{UUID: uuid, ParentUUID: parent, Kind: "system"}
 }
 
 func TestActiveBranch(t *testing.T) {
@@ -104,6 +117,134 @@ func TestActiveBranch(t *testing.T) {
 			},
 			want: []string{"a", "b", "e", "f"},
 			gone: []string{"c", "d", "x"},
+		},
+		{
+			// 2.1.288 on: the marker names the last assistant (b), but the cut
+			// prompt - and so the replacement - hangs off the turn-end attachment
+			// t written under it, before the marker.
+			name: "a turn-end attachment between the leaf and the cut is a hop",
+			in: []TranscriptNode{
+				u("a", ""), a("b", "a"), att("t", "b"),
+				u("c", "t"), a("d", "c"),
+				marker("b"),
+				u("e", "t"), a("f", "e"),
+			},
+			want: []string{"a", "b", "t", "e", "f"},
+			gone: []string{"c", "d"},
+		},
+		{
+			// A local command: its user record is the leaf, its output the
+			// system record the next prompt hangs off.
+			name: "a local command's system record after the leaf is a hop",
+			in: []TranscriptNode{
+				u("a", ""), a("b", "a"), att("t", "b"),
+				u("cav", "t"), u("cmd", "cav"), sys("out", "cmd"),
+				u("c", "out"), a("d", "c"),
+				marker("cmd"),
+				u("e", "out"), a("f", "e"),
+			},
+			want: []string{"a", "b", "t", "cav", "cmd", "out", "e", "f"},
+			gone: []string{"c", "d"},
+		},
+		{
+			name: "hops chain: a system record under an attachment under the leaf",
+			in: []TranscriptNode{
+				u("a", ""), a("b", "a"), att("t", "b"), sys("s", "t"),
+				u("c", "s"), a("d", "c"),
+				marker("b"),
+				u("e", "s"), a("f", "e"),
+			},
+			want: []string{"a", "b", "t", "s", "e", "f"},
+			gone: []string{"c", "d"},
+		},
+		{
+			name: "a rewind through a hop with no continuation stays on the marker's leaf",
+			in: []TranscriptNode{
+				u("a", ""), a("b", "a"), att("t", "b"),
+				u("c", "t"), a("d", "c"),
+				marker("b"),
+			},
+			want: []string{"a", "b"},
+			gone: []string{"c", "d", "t"},
+		},
+		{
+			// The dead branch's own trailing attachment (x, under the dead
+			// answer d) is no hop: a hop never enters a user or assistant record
+			// written before the marker, so nothing grafted onto x lives.
+			name: "the dead branch's trailing attachment is not a hop into the old turn",
+			in: []TranscriptNode{
+				u("a", ""), a("b", "a"), att("t", "b"),
+				u("c", "t"), a("d", "c"), att("x", "d"),
+				marker("b"),
+				u("e", "t"), a("f", "e"),
+				u("y", "x"), a("z", "y"), // newer still, and naming the dead branch
+			},
+			want: []string{"a", "b", "t", "e", "f"},
+			gone: []string{"c", "d", "x", "y", "z"},
+		},
+		{
+			name: "stacked rewinds through hops keep only the newest branch",
+			in: []TranscriptNode{
+				u("a", ""), a("b", "a"), att("t", "b"),
+				u("c", "t"), a("d", "c"), att("t2", "d"),
+				marker("b"),
+				u("e", "t"), a("f", "e"), att("t3", "f"), // first continuation
+				marker("b"), // rewound to b again
+				u("g", "t"), a("h", "g"),
+			},
+			want: []string{"a", "b", "t", "g", "h"},
+			gone: []string{"c", "d", "t2", "e", "f", "t3"},
+		},
+		{
+			// Two prompts sent after a rewind through a hop: the newer one lives.
+			name: "the newest of two continuations through a hop wins",
+			in: []TranscriptNode{
+				u("a", ""), a("b", "a"), att("t", "b"),
+				u("c", "t"), a("d", "c"),
+				marker("b"),
+				u("e", "t"), a("f", "e"),
+				u("g", "t"), a("h", "g"),
+			},
+			want: []string{"a", "b", "t", "g", "h"},
+			gone: []string{"c", "d", "e", "f"},
+		},
+		{
+			// 2.1.347: a rewind to the first prompt writes leafUuid null, and what
+			// is sent next is a new root.
+			name: "a rewind to the first prompt leaves nothing live",
+			in:   []TranscriptNode{u("a", ""), a("b", "a"), u("c", "b"), a("d", "c"), marker("")},
+			gone: []string{"a", "b", "c", "d"},
+		},
+		{
+			name: "a rewind to the first prompt continues from a new root",
+			in: []TranscriptNode{
+				u("a", ""), a("b", "a"), u("c", "b"), a("d", "c"),
+				marker(""),
+				u("g", ""), a("h", "g"),
+			},
+			want: []string{"g", "h"},
+			gone: []string{"a", "b", "c", "d"},
+		},
+		{
+			name: "a rewind to the first prompt after an earlier rewind keeps only the new root",
+			in: []TranscriptNode{
+				u("a", ""), a("b", "a"), u("c", "b"), a("d", "c"), marker("b"),
+				u("e", "b"), a("f", "e"),
+				marker(""),
+				u("g", ""), a("h", "g"),
+			},
+			want: []string{"g", "h"},
+			gone: []string{"a", "b", "c", "d", "e", "f"},
+		},
+		{
+			name: "a rewind to the first prompt continues under a root attachment",
+			in: []TranscriptNode{
+				att("t0", ""), u("a", "t0"), a("b", "a"),
+				marker(""),
+				u("g", "t0"), a("h", "g"),
+			},
+			want: []string{"t0", "g", "h"},
+			gone: []string{"a", "b"},
 		},
 	}
 	for _, tc := range cases {
@@ -190,5 +331,104 @@ func TestFileHistoryLinesAreNeitherNodesNorEvents(t *testing.T) {
 	}
 	if got, want := ActiveBranch(all), ActiveBranch(without); !maps.Equal(got, want) || len(got) == 0 {
 		t.Errorf("the active branch moved with file-history lines in it: %d nodes, want %d", len(got), len(want))
+	}
+}
+
+// The recordings of a rewind followed by a new prompt, on claude 2.1.288, 2.1.310
+// and 2.1.347 (skeletons: ids, parents, text and markers only). In each the marker
+// names the last assistant, a local command's own user record, or - for a rewind
+// to the first prompt - nothing, while the replacement hangs off a record written
+// after that and before the marker, or is a new root: every re-read lost it.
+func TestActiveBranchKeepsTheReplacementAfterARewindOnEveryRecordedVersion(t *testing.T) {
+	cutAtThree := [2][]string{{"one", "threeb"}, {"two", "three"}}
+	for _, tc := range []struct {
+		name       string
+		live, dead []string
+	}{
+		{"rewind-hop-attachment-2.1.288", cutAtThree[0], cutAtThree[1]},
+		{"rewind-hop-localcommand-2.1.310", cutAtThree[0], cutAtThree[1]},
+		{"rewind-hop-attachment-2.1.347", cutAtThree[0], cutAtThree[1]},
+		{"rewind-hop-localcommand-2.1.347", cutAtThree[0], cutAtThree[1]},
+		{"rewind-first-prompt-2.1.347", []string{"oneb"}, []string{"one", "two"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			lines := readLines(t, "testdata/transcript/"+tc.name+".jsonl")
+			var nodes []TranscriptNode
+			for _, l := range lines {
+				if n, ok := DecodeTranscriptNode(l); ok {
+					nodes = append(nodes, n)
+				}
+			}
+			set := ActiveBranch(nodes)
+			byText := recordedPrompts(t, lines)
+			for _, word := range tc.live {
+				if !set[byText[word]] {
+					t.Errorf("the prompt %q is on the live branch but the reconstruction dropped it", word)
+				}
+			}
+			for _, word := range tc.dead {
+				if set[byText[word]] {
+					t.Errorf("the prompt %q was rewound away but the reconstruction kept it", word)
+				}
+			}
+			if cut, parent := recordedCut(t, lines); cut != "" && parent[cut] != "" && !set[parent[cut]] {
+				t.Errorf("the cut prompt's parent %s is not on the live branch", parent[cut])
+			}
+		})
+	}
+}
+
+// recordedPrompts maps each typed prompt's last word to its record's uuid -
+// "reply with the word two and nothing else" is "two".
+func recordedPrompts(t *testing.T, lines [][]byte) map[string]string {
+	t.Helper()
+	out := map[string]string{}
+	for _, l := range lines {
+		var f struct {
+			Type, UUID string
+			Message    struct{ Content []struct{ Text string } }
+		}
+		if err := json.Unmarshal(l, &f); err != nil || f.Type != "user" || len(f.Message.Content) == 0 {
+			continue
+		}
+		fields := strings.Fields(f.Message.Content[0].Text)
+		if len(fields) >= 6 && fields[0] == "reply" {
+			out[fields[4]] = f.UUID
+		}
+	}
+	return out
+}
+
+// recordedCut is the marker's cutUuid (claude 2.1.335 on; empty before) and
+// every record's parent, so a test can hold the hop rule to the exact answer.
+func recordedCut(t *testing.T, lines [][]byte) (string, map[string]string) {
+	t.Helper()
+	parent, cut := map[string]string{}, ""
+	for _, l := range lines {
+		var f struct {
+			Type, UUID, ParentUUID, CutUUID string
+			Rewound                         bool
+		}
+		if err := json.Unmarshal(l, &f); err != nil {
+			continue
+		}
+		if f.UUID != "" {
+			parent[f.UUID] = f.ParentUUID
+		}
+		if f.Type == "last-prompt" && f.Rewound {
+			cut = f.CutUUID
+		}
+	}
+	return cut, parent
+}
+
+// A parent cycle among hops is a malformed transcript, and must end the walk.
+func TestActiveBranchEndsOnACycleOfHops(t *testing.T) {
+	done := make(chan map[string]bool, 1)
+	go func() { done <- ActiveBranch([]TranscriptNode{att("x", "y"), att("y", "x"), marker("x")}) }()
+	select {
+	case <-done:
+	case <-time.After(2 * time.Second):
+		t.Fatal("ActiveBranch never returned over a cycle of hops")
 	}
 }
