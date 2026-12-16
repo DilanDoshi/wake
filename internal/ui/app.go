@@ -372,6 +372,9 @@ type App struct {
 	queued   map[string][]queuedMsg
 	inflight map[string]map[string]bool
 	recalls  map[string]recall
+	// queueSeq stamps each message enqueued, so lines queued at different agents
+	// come back in the order they were sent (recallchat.go).
+	queueSeq uint64
 
 	// authFailed are sessions whose last turn failed on the API - an expired
 	// login, a rejected key, an overload (core.KindAPIError). observe marks each

@@ -117,7 +117,8 @@ turn unless a tool was running.
   drawn where the model read it. A `/rename` to a busy agent is still held and goes one per turn, for
   `renamesync.go`'s hold. `internal/ui/queue.go`.
 - `↑` with messages queued takes them back (§6) into the draft; `⌃]` takes them back and sends them with the draft
-  as one `now`+human (§3, §5, §6). `internal/ui/recall.go`.
+  as one `now`+human (§3, §5, §6). `internal/ui/recall.go`. In a group chat they ask for what the window sent from
+  one (`recallchat.go`); 2.1.347 still behaves as §6 records: `2026-12-16-take-back-in-main-chat-findings.md`.
 - `decodeTranscript` restores a `queued_command` as the user turn it was, under `source_uuid`, marked
   `Event.Absorbed`; rewind targets skip it (§9). The daemon's agent owes a result again on `started` (§10).
 

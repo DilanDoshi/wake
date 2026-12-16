@@ -81,6 +81,22 @@ type queuedMsg struct {
 	rename   string
 	held     bool
 	recallID string
+	seq      uint64
+	pane     string // the group chat a room send was typed in: "" is main chat
+}
+
+// sendKey names one send however many agents it reached: its send bytes
+// (roomprovenance.go) and wording. A line a group chat hurried is written under a
+// fresh uuid per agent, so its copies are told by the chat and the words; any
+// other message is its own id.
+func (m queuedMsg) sendKey() string {
+	key := m.id
+	if send, _, ok := roomSendOf(m.id); ok {
+		key = string(send[:])
+	} else if m.fromRoom {
+		key = "hurried\x00" + m.pane
+	}
+	return key + "\x00" + m.echo
 }
 
 // newQueued builds a message under the uuid it will be stamped with, minted at
@@ -122,6 +138,8 @@ func (a App) queue(id string, msg queuedMsg) (App, []rpc.Frame) {
 // enqueue appends one message to an agent's queue, copy-on-write for the reason
 // App.dms is: a discarded App must keep the queue it had.
 func (a App) enqueue(id string, msg queuedMsg) App {
+	a.queueSeq++
+	msg.seq = a.queueSeq
 	return a.withQueue(id, append(slices.Clone(a.queued[id]), msg))
 }
 
@@ -199,11 +217,11 @@ func (a App) withInflightSet(id string, edit func(map[string]bool)) App {
 // go out on the next idle.
 func (a App) forgetInflight() App {
 	a.inflight = map[string]map[string]bool{}
-	for id := range a.recalls {
-		a = a.dropRecall(id)
-	}
 	for id, q := range a.queued {
 		a = a.withQueue(id, slices.DeleteFunc(slices.Clone(q), func(m queuedMsg) bool { return !m.held }))
+	}
+	for id := range a.recalls {
+		a = a.dropRecall(id)
 	}
 	return a
 }
@@ -226,8 +244,10 @@ func (a App) observeMessageState(id string, ev core.Event) App {
 			a = a.takenUp(id, msgID, false)
 		}
 		ended = ev.Answered
-	case ev.Kind == core.KindControlReceipt && ev.Control != nil && ev.Control.Recalled != nil:
-		a = a.recallAnswered(id, ev.RequestID, *ev.Control.Recalled)
+	case ev.Kind == core.KindControlReceipt && ev.Control != nil && (ev.Control.Recalled != nil || ev.Control.Error != ""):
+		// A refusal answers a take-back too: claude gave nothing back, and a recall
+		// left waiting would hold every group chat's ↑.
+		a = a.recallAnswered(id, ev.RequestID, ev.Control.Recalled != nil && *ev.Control.Recalled)
 	}
 	for _, msgID := range ended {
 		if a.inflight[id][msgID] {
@@ -244,6 +264,7 @@ func (a App) takenUp(id, msgID string, running bool) App {
 		return a
 	}
 	a, msg, _ := a.unqueue(id, msgID)
+	a = a.markedLate(id, msg)
 	if running {
 		a = a.withInflight(id, msgID)
 	}

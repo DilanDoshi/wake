@@ -33,11 +33,7 @@ func (a App) queuedNow() []QueuedMessage {
 	for _, agent := range a.fleet.Agents() {
 		name := a.agentName(agent.ID)
 		for _, msg := range a.unread(agent.ID) {
-			key := msg.id
-			if send, _, ok := roomSendOf(msg.id); ok {
-				key = string(send[:])
-			}
-			key += "\x00" + msg.echo
+			key := msg.sendKey()
 			if i, seen := at[key]; seen {
 				out[i].To = append(out[i].To, name)
 				continue

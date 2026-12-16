@@ -268,11 +268,10 @@ func (a App) key(m tea.KeyMsg) (tea.Model, tea.Cmd, bool) {
 			return a.walkCompletion(-1), nil, true
 		}
 		// With messages queued, ↑ takes them back into the draft instead -
-		// Claude Code's own ↑ over its queue. See recall.go.
-		if !a.inRoom() {
-			if next, cmd, ok := a.takeBack(a.focus); ok {
-				return next, cmd, true
-			}
+		// Claude Code's own ↑ over its queue, in a group chat the lines it sent.
+		// See recall.go.
+		if next, cmd, ok := a.takeBack(a.focus); ok {
+			return next, cmd, true
 		}
 		return a.walkPrompts(1)
 	case tea.KeyDown:
