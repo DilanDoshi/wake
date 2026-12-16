@@ -27,20 +27,20 @@ absent — and is not drawn from the bindings.
 | `⌃]` | **Send now** to a working agent: takes your queued messages back and sends them with the draft as one message, which moves a running Bash command to the background and is read in the same turn |
 | `⎋⎋` | Clear a conversation's draft — the first `⎋` interrupts *and* arms, the second clears. On an **idle conversation with no draft**, that second `⎋` opens a rewind picker to an earlier prompt instead — restore the conversation, the code, or both; restoring code previews the files first and takes `↵` twice |
 | `⇞` `⇟` | Scroll the pane with the keys |
-| `⌃E` | Expand what the pane folded — a conversation's tool results, or the room's folded responses — and collapse it again |
+| `⌃E` | Expand what the pane folded — a conversation's tool results, or main chat's folded responses — and collapse it again |
 
 A long tool result is cut to its first ten lines with a `… +N lines` footer, so an agent that read a
 300-line file shows you thirty of them. `⌃E` shows the whole of every result in that conversation,
 and a second press puts them back. It acts on the **pane with the keys** rather than the roster's
 pick, because expanding is about what you are reading.
 
-**In the room** `⌃E` does the same for the responses the room folds into a `⤷ … ⌃D open DM` pointer:
+**In main chat** `⌃E` does the same for the responses main chat folds into a `⤷ … ⌃D open DM` pointer:
 it opens every folded response at once, and a second press folds them back. A long response is a
-summary in the room by design — the group chat is a hub, not a place for deep reading — so the
-default stays folded and `⌃E` is the way to see them all in full without leaving the room. To open
+summary in main chat by design — main chat is a hub, not a place for deep reading — so the
+default stays folded and `⌃E` is the way to see them all in full without leaving main chat. To open
 just one, **click** its folded pointer.
 
-A message one Claude session sends another (`↪ sender → recipient`) folds too, in the room and in a
+A message one Claude session sends another (`↪ sender → recipient`) folds too, in main chat and in a
 conversation, at its first three rows under a `⤷ +N lines · ⌃E or click to expand` pointer; a message of
 three rows or fewer is drawn whole. `⌃E` opens every fold in the pane and a click opens one, as for a
 tool result.
@@ -53,26 +53,26 @@ draft they recall your previous prompts, and on a multi-line one they move the q
 its lines. `⌥` held behaves identically. The **roster** moved to `⇧↑↓` to make room for this — the
 job plain `↑↓` used to do. A conversation's history is the conversation:
 Wake keeps no prompt file, it reads the user turns already in the pane, and a pane filled from
-claude's own transcript has a history the first time you open it. The room's history is what you
-typed into the room, mention and all.
+claude's own transcript has a history the first time you open it. Main chat's history is what you
+typed into it, mention and all.
 
 ## Moving between things
 
 | Key | Does |
 |---|---|
-| `⇥` | Complete the `/` or `@` word you are typing (see below). In the room and in a conversation it does nothing else: the keys stay in their pane and the draft is left as typed. (`/board`, the `/resume` picker and the workflow save box read it first and give it their own job.) Stepping between panes is `⇧←` `⇧→` |
+| `⇥` | Complete the `/` or `@` word you are typing (see below). In main chat and in a conversation it does nothing else: the keys stay in their pane and the draft is left as typed. (`/board`, the `/resume` picker and the workflow save box read it first and give it their own job.) Stepping between panes is `⇧←` `⇧→` |
 | `⇧⇥` | Cycle the permission mode of the agent the roster has selected: `default` → `acceptEdits` → `plan` → `auto`, the same four Claude Code walks |
 | `⌃X` | Jump to the next blocked agent |
 | `⌃F` | **Jump to any agent by name** — a box over the composer, a few letters narrow the fleet, `↵` opens the agent in a new column (in a window one column wide, in place of the pane on screen, as a click on its row does), `⌃B` below, `⌃D` in the focused pane, `⎋` closes it. Also `/jump [<filter>]` (see [chapter 6](06-commands.md#jump--find-an-agent-by-name)) |
-| `⇧↑` `⇧↓` | Move the roster cursor — which is what the open keys below read. It stops on the channel headers too, `all` and each team's, where `↵` picks that channel for the room. (Plain `↑↓` are prompt history; the roster took `⇧` when they did) |
-| *click the search bar* | Filter the sidebar by a few letters of a name; `↑↓`/`⇧↑↓` walk the matches, `↵` `⌃B` `⌃D` open the one under the cursor, `esc` clears the filter and returns the keys (see [the panes](02-the-room.md#the-panes)) |
-| *click an agent's row* | Open it in a **new column** next to the sidebar (in a window under 120 columns, in place of the pane on screen); an agent already on screen is only focused. **Drag** the row out to place it — the lower half of a pane opens it below, anywhere else a new column; `esc` cancels. **Shift-click** opens it below the focused pane where the terminal delivers one (see [the panes](02-the-room.md#the-panes)) |
+| `⇧↑` `⇧↓` | Move the roster cursor — which is what the open keys below read. It stops on the channel headers too, `all` and each team's, where `↵` picks that channel for main chat. (Plain `↑↓` are prompt history; the roster took `⇧` when they did) |
+| *click the search bar* | Filter the sidebar by a few letters of a name; `↑↓`/`⇧↑↓` walk the matches, `↵` `⌃B` `⌃D` open the one under the cursor, `esc` clears the filter and returns the keys (see [the panes](02-main-chat.md#the-panes)) |
+| *click an agent's row* | Open it in a **new column** next to the sidebar (in a window under 120 columns, in place of the pane on screen); an agent already on screen is only focused. **Drag** the row out to place it — the lower half of a pane opens it below, anywhere else a new column; `esc` cancels. **Shift-click** opens it below the focused pane where the terminal delivers one (see [the panes](02-main-chat.md#the-panes)) |
 | `⌃D` | Open the selected agent **into the focused pane** (with the cursor on a team's header, that team's own chat) |
 | `⌃Y` | Open the selected agent, or a team header's chat, in a **new column** |
 | `⌃B` | Open the selected agent, or a team header's chat, **below** the focused pane |
-| `⌃W` | Close the open conversation, or a team's chat (the room stays) |
+| `⌃W` | Close the open conversation, or a team's chat (main chat stays) |
 | `⌃R` | Toggle the activity sidebar |
-| `⌃A` | **Show all** — widen a room a lone `@name` or `@team` has narrowed back to every agent's lines (inside a channel, back to the channel's), while still addressing them; a second `⌃A` re-narrows |
+| `⌃A` | **Show all** — widen a chat a lone `@name` or `@team` has narrowed back to every agent's lines (inside a channel, back to the channel's), while still addressing them; a second `⌃A` re-narrows |
 | `⇧←` `⇧→` | The keys that step between neighbouring panes. They walk the panes already open — a column the window has slid off screen included — and open nothing, so a direction with no pane in it says so instead of wrapping. There is no vertical version: the lower pane of a split column takes a click, or `⌃F` by name. A conversation that lost its pane to another opened over it comes back with `⌃F`, a click on its row, or `⌃D` on the roster cursor |
 | `⌃N` `⌃P` | Walk the **dispatch list** — the subagents the focused conversation has spawned. While a completion menu is open they walk that instead |
 
@@ -129,9 +129,9 @@ Wheel scrolls the pane you are over. Over the right sidebar it scrolls a roster 
 column, and the count row says what is out of view (`+5 above · +2 below`); it never moves the
 selection, and a selected agent scrolled out of view takes no keys until it is back. Over a query box
 whose draft is taller than the box, it scrolls the draft's rows and leaves the cursor where it was;
-the next key brings the view back to the cursor. Clicking a pane gives it the keys. The divider between the
-room and a conversation can be grabbed and dragged. Clicking a folded block opens just that one — a
-tool result or a run's rollup in a conversation, or a folded response in the room — where `⌃E`
+the next key brings the view back to the cursor. Clicking a pane gives it the keys. The divider between
+main chat and a conversation can be grabbed and dragged. Clicking a folded block opens just that one — a
+tool result or a run's rollup in a conversation, or a folded response in main chat — where `⌃E`
 opens all of them.
 
 Wake selects text itself, anywhere on screen: drag across it and the release copies it.

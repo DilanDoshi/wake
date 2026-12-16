@@ -29,7 +29,7 @@ func TestAnAgentTheAPIStoppedResumesWhenAnotherTurnGoesThrough(t *testing.T) {
 		t.Fatal(err)
 	}
 	s.send("\x17") // ⌃W, so the draft reaches the room
-	s.await("group chat")
+	s.await("main chat")
 	s.send("/new robin\r")
 	// The draft /new leaves narrows the room to robin, which hides the stopped
 	// agent's line: esc widens it, and the line comes back.

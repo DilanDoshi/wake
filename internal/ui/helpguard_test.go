@@ -159,7 +159,7 @@ func TestTheHelpCarriesTheKeyLinesTheSurfacesDraw(t *testing.T) {
 	for _, level := range []mcpLevel{mcpList, mcpDetail, mcpTools} {
 		check("/mcp", MCPMenu{Level: level}.keyHint())
 	}
-	check("/resume in the room", ResumePicker{Multi: true}.keyHint())
+	check("/resume in main chat", ResumePicker{Multi: true}.keyHint())
 	check("/resume in a conversation", ResumePicker{}.keyHint())
 
 	view := WorkflowView{}

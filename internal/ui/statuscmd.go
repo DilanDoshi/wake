@@ -25,7 +25,7 @@ import (
 
 const (
 	statusUsage    = statusVerb + " shows the conversation you are in, or " + statusVerb + " " + agentPrefix + "<who> shows that agent's"
-	statusNoTarget = "whose status? Open a conversation, or " + agentPrefix + "<who> " + statusVerb + " from the room"
+	statusNoTarget = "whose status? Open a conversation, or " + agentPrefix + "<who> " + statusVerb + " from main chat"
 	statusTitle    = "Status"
 	statusHint     = "any key closes"
 )

@@ -15,7 +15,7 @@ func TestAFreshAgentsSkillsCompleteInTheRoomBeforeItsFirstTurn(t *testing.T) {
 	s := startWakeInAConversation(t, 120, 32)
 	s.await(handshakeKnown)
 	s.send("\x17") // ⌃W: the room, with one fresh agent on its roster
-	s.await("group chat")
+	s.await("main chat")
 	s.settle()
 	names := agentsOnRoster(s)
 	if len(names) != 1 {

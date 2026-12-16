@@ -75,7 +75,7 @@ func TestAConversationOpensWithWhatItAlreadySaid(t *testing.T) {
 	s.await("Detached")
 
 	again := startWake(t, 100, 30)
-	again.await("group chat")
+	again.await("main chat")
 	// By name rather than ⌃D, which opens whoever ranks first. This window has
 	// no cursor of its own - it opened no conversation - and the room seats a
 	// manager beside this agent, so "first among equals" became whichever order
@@ -101,7 +101,7 @@ func TestAConversationWithNoTranscriptOpensQuietly(t *testing.T) {
 	name := s.agentName()
 
 	s.send("\x17") // ⌃W
-	s.await("group chat")
+	s.await("main chat")
 	s.send("\x04") // ⌃D
 	s.await("@" + name)
 	s.settle()
@@ -132,7 +132,7 @@ func TestTheTranscriptIsDrawnAboveWhatArrivedSince(t *testing.T) {
 	s.await("Detached")
 
 	s = startWake(t, 100, 30)
-	s.await("group chat")
+	s.await("main chat")
 	s.openAgent(name) // by name, for the reason the test above gives
 	s.await("said before this window")
 

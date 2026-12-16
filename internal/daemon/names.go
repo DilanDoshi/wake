@@ -201,7 +201,7 @@ func (s *server) claimName(requested string) (string, error) {
 	}
 	for _, p := range s.fleet().Sessions {
 		if p.Name == string(held) && p.State == rpc.StateParked {
-			return "", fmt.Errorf("a parked session is already called %q: bring it back with `/resume %s` in the room, "+
+			return "", fmt.Errorf("a parked session is already called %q: bring it back with `/resume %s` in main chat, "+
 				"or choose another name", p.Name, p.Name)
 		}
 	}
@@ -363,7 +363,7 @@ func normalizeName(requested string) (string, error) {
 		return "", fmt.Errorf("a name that can be the front of a session id would shadow somebody else's conversation, and %q is one; `wake status` prints eight of those characters and `wake attach` resolves them", name)
 	}
 	if reservedNames[name] {
-		return "", fmt.Errorf("%q is how the room addresses something other than one agent, so it cannot also be an agent's name; choose another", name)
+		return "", fmt.Errorf("%q is how a message is addressed to something other than one agent, so it cannot also be an agent's name; choose another", name)
 	}
 	if strings.HasPrefix(name, core.ManagerPrefix) {
 		return "", fmt.Errorf("%q is how Claude Code knows a fleet's manager, so it cannot also be an agent's name; choose another", name)

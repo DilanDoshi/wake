@@ -36,7 +36,7 @@ import (
 
 // roomHistoryFailed names the write that could not happen, so the notice row
 // says what was being asked for rather than only what the socket said about it.
-const roomHistoryFailed = "asking what the room already said"
+const roomHistoryFailed = "asking what main chat already said"
 
 // roomAsk is the room's ledger: which sessions it has asked about, when each
 // ask went out, and which frames are queued to go.

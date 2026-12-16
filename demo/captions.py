@@ -133,8 +133,8 @@ def caption(path, lines, chip=None, top=False):
 # --- the film's text ---------------------------------------------------------
 
 CAPTIONS = {
-    "hook": (["Six Claude Code sessions.", "One room."], None),
-    "start": (["`wake` opens the room.", "Every session lives in it."], None),
+    "hook": (["Six Claude Code sessions.", "One main chat."], None),
+    "start": (["`wake` opens main chat.", "Every session lives in it."], None),
     "broadcast": (
         [
             "Type once. Every agent hears it.",
@@ -143,7 +143,7 @@ CAPTIONS = {
         "@all",
     ),
     "mention": (
-        ["`@name` when you mean one of them.", "The room still sees the answer."],
+        ["`@name` when you mean one of them.", "Main chat still sees the answer."],
         "@name",
     ),
     "blocked": (
@@ -171,7 +171,7 @@ CAPTIONS = {
     ),
     "manager": (
         [
-            "Every room seats a manager.",
+            "Every fleet seats a manager.",
             "It can see the fleet, and send, interrupt and spawn.",
         ],
         "@manager",

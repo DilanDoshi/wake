@@ -37,7 +37,7 @@ import (
 const (
 	mcpFailed   = "asking about MCP servers"
 	mcpUsage    = mcpVerb + " shows the servers of the conversation you are in, or " + mcpVerb + " " + agentPrefix + "<who> shows that agent's"
-	mcpNoTarget = "whose servers? Open a conversation, or " + agentPrefix + "<who> " + mcpVerb + " from the room"
+	mcpNoTarget = "whose servers? Open a conversation, or " + agentPrefix + "<who> " + mcpVerb + " from main chat"
 	mcpNotLive  = "%s%s is %s, so it has no servers running - " + resumeVerb + " it first"
 )
 

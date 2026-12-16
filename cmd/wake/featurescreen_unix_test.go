@@ -23,7 +23,7 @@ func TestClosingTheConversationLeavesTheRoomTypeable(t *testing.T) {
 	s.await("ready")
 
 	s.send("\x17") // ⌃W
-	s.await("group chat")
+	s.await("main chat")
 
 	s.send("typed into the room")
 	s.await("typed into the room")
@@ -38,7 +38,7 @@ func TestSlashNewStartsAnAgentTheRosterShows(t *testing.T) {
 	s.await("ready")
 
 	s.send("\x17") // ⌃W, so the draft reaches the room
-	s.await("group chat")
+	s.await("main chat")
 	s.send("/new robin\r")
 	s.await("robin")
 
@@ -72,7 +72,7 @@ func TestSlashTaskRelabelsTheAgent(t *testing.T) {
 	name := s.agentName()
 
 	s.send("\x17") // ⌃W
-	s.await("group chat")
+	s.await("main chat")
 	s.send("/task @" + name + " shipping the room\r")
 
 	// The label is drawn beside the handle on a room line, so it takes a line
@@ -105,7 +105,7 @@ func TestTheComposerNamesWhereEnterWillSend(t *testing.T) {
 	name := s.agentName()
 
 	s.send("\x17") // ⌃W
-	s.await("group chat")
+	s.await("main chat")
 	s.send("@" + name + " hello")
 	s.await("→ @" + name)
 }
@@ -123,7 +123,7 @@ func TestParkingAnAgentAndWakingItAgain(t *testing.T) {
 	s.await("parked")
 
 	s.send("\x17") // ⌃W, so /resume reaches the room
-	s.await("group chat")
+	s.await("main chat")
 	s.send("/resume " + name + "\r")
 	// Awaited rather than settled for: the wake is a verb still in flight, and
 	// the frame goes quiet with `! bringing @name back…` under a strip still
@@ -150,10 +150,10 @@ func TestADMStaysOutOfTheRoom(t *testing.T) {
 	s.await(heardPrefix + "a question asked in private")
 
 	s.send("\x17") // ⌃W: the room, with the DM shut
-	s.await("group chat")
+	s.await("main chat")
 	s.settle()
 	if strings.Contains(s.text(), heardPrefix) {
-		t.Fatalf("the agent's DM reply is in the group chat.\n%s", s.dump())
+		t.Fatalf("the agent's DM reply is in main chat.\n%s", s.dump())
 	}
 }
 
@@ -168,7 +168,7 @@ func TestARoomTurnIsDrawnInTheRoom(t *testing.T) {
 	name := s.agentName()
 
 	s.send("\x17") // ⌃W
-	s.await("group chat")
+	s.await("main chat")
 	s.send("@" + name + " a question asked in public\r")
 	s.await(heardPrefix + "a question asked in public")
 }
@@ -214,7 +214,7 @@ func TestClosingAConversationDoesNotMoveItsCardToTheRoom(t *testing.T) {
 	s.await("[a]llow")
 
 	s.send("\x17") // ⌃W
-	s.await("group chat")
+	s.await("main chat")
 	s.settle()
 
 	if strings.Contains(s.text(), "[a]llow") {
@@ -340,7 +340,7 @@ func TestMentionModeChangesWhatTheComposerPromises(t *testing.T) {
 	name := s.agentName()
 
 	s.send("\x17") // ⌃W
-	s.await("group chat")
+	s.await("main chat")
 	s.send("@" + name + " ship it")
 	s.await("→ @" + name)
 
@@ -358,7 +358,7 @@ func TestShiftLeftMovesTheKeysToTheRoom(t *testing.T) {
 	s.await("ready")
 
 	s.send("\x1b[1;2D")
-	s.await("group chat")
+	s.await("main chat")
 	s.send("typed after shift-left")
 	s.await("typed after shift-left")
 }

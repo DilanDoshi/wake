@@ -4,6 +4,7 @@ package ui
 // nothing else: no agent, no conversation, no frame to the daemon.
 
 import (
+	"fmt"
 	"maps"
 	"slices"
 	"strings"
@@ -62,8 +63,8 @@ func TestClearEmptiesTheGroupChatAndWritesNothing(t *testing.T) {
 	if frames := recorderOf(t, a).taken(t); len(frames) != 0 {
 		t.Errorf("/clear in the room wrote %d frames, want none - it may not reach an agent: %+v", len(frames), frames)
 	}
-	if got := noticeNow(); !strings.Contains(got, roomCleared) {
-		t.Errorf("the clear said %q, want %q", got, roomCleared)
+	if got, want := noticeNow(), fmt.Sprintf(roomCleared, roomTitle); !strings.Contains(got, want) {
+		t.Errorf("the clear said %q, want %q", got, want)
 	}
 	if !a.composerEmpty() {
 		t.Errorf("the draft survived the clear: %q", a.composer().Value())

@@ -134,7 +134,7 @@ func TestTheCompletionMenuSitsAboveAConversationsComposer(t *testing.T) {
 // findable string on the box's own top border. Spelled here because cmd/wake
 // cannot import internal/ui's unexported constant; a conversation's box uses
 // attach.go's agentPrefix beside the agent's name for the same purpose.
-const roomBoxTitle = "group chat"
+const roomBoxTitle = "main chat"
 
 // completionKeyHint is a fragment of the line the menu draws about itself. A
 // fragment rather than internal/ui's own constant, because cmd/wake cannot

@@ -9,9 +9,9 @@ Every Wake agent is a Claude Code session, so Wake checks for `claude` before it
 Claude Code ([setup](https://code.claude.com/docs/en/setup)), sign in, open a new terminal, and run
 `wake` again.
 
-## "Claude Code is not signed in" is pinned at the foot of the room
+## "Claude Code is not signed in" is pinned at the foot of main chat
 
-Wake asked claude (`claude auth status`) when the room opened, and it said nobody is signed in, so
+Wake asked claude (`claude auth status`) when main chat opened, and it said nobody is signed in, so
 every agent would answer "Not logged in". Run `claude auth login` in a terminal, or type `/login` to
 see the same command. The warning goes by itself once you are signed in: when Claude's config file
 changes to name an account and claude confirms it, when `/login` reports you signed in, or when any
@@ -31,7 +31,7 @@ page for who gets auto mode.
 ## "this fleet's daemon runs wake … and this is wake …"
 
 You upgraded while that fleet was running, and its daemon is still the old build. `⌃Q⌃Q`, then
-`wake --fleet <name>`, and `/resume all` if the room opens empty — see [Upgrading](04-lifecycle.md#upgrading). "The wake binary
+`wake --fleet <name>`, and `/resume all` if main chat opens empty — see [Upgrading](04-lifecycle.md#upgrading). "The wake binary
 was replaced while its fleet's daemon kept running" on a spawn is the same thing, found by an agent.
 
 ## "session … is parked, so its process has stopped"
@@ -94,8 +94,8 @@ reset, or when you sign in to another account` until a turn goes through.
 You don't have to send anything. Wake writes `continue` to every agent the limit stopped, once, either
 when the reset it named has passed or as soon as you sign in to a different Claude account in any
 other terminal (`/login` in another Claude Code session counts). It shows as `↻ resumed after the
-usage limit`, not as your words. When the limit stops an agent again each time you switch accounts, the
-room folds its repeated resumes into the first line, `↻ … resumed after the usage limit ×3`, and a room
+usage limit`, not as your words. When the limit stops an agent again each time you switch accounts, main chat
+folds its repeated resumes into the first line, `↻ … resumed after the usage limit ×3`, and main chat
 narrowed to one agent or team draws only that agent's own. If you message the agent first, the resume waits for that turn, and
 if it goes through nothing more is sent; `esc` on the agent cancels the resume. Signing in again to the same account changes nothing — only
 a different account, or the reset, lifts the limit.
@@ -104,7 +104,7 @@ a different account, or the reset, lifts the limit.
 
 With the network gone, claude retries a request ten times over about three minutes before it gives
 up. While it retries, the agent's working row says so — in its conversation
-`⚠ API unreachable · retrying in 38s (attempt 3 of 10 · 1m 12s)`, in the room
+`⚠ API unreachable · retrying in 38s (attempt 3 of 10 · 1m 12s)`, in main chat
 `⚠ API unreachable · retrying 3/10 for 1m 12s`, and `⚠` on its roster row. A retry the API answered
 with a status reads `API error 529` instead.
 
@@ -142,7 +142,7 @@ on screen.
 
 It is. The legend is wider than most panes and truncates from the right, ordered so the keys you
 need most survive. Note it is cut to the width of the **pane**, not the terminal — with a
-conversation open beside the room, each side of a 120-column terminal gets about 50.
+conversation open beside main chat, each side of a 120-column terminal gets about 50.
 
 ## Something looks wrong and you want to report it
 

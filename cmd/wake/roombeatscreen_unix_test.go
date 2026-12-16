@@ -22,7 +22,7 @@ func TestTheRoomDrawsAWorkingLineOnARealScreen(t *testing.T) {
 	name := s.agentName()
 
 	s.send("\x17") // ⌃W - close the conversation, leaving the room alone
-	s.await("group chat")
+	s.await("main chat")
 	s.send("@" + name + " take your time\r")
 	s.await(workingMarker)
 	s.settle()

@@ -62,7 +62,7 @@ the live agents; their conversations stay, and `/resume` can reopen one. Members
 and a card with room says so. In a short pane the card drops that line and the parked line first, then
 counts the members instead of naming them, so the choice and its keys stay on screen. Each row leaves your roster once its ending lands.
 
-In the room, `@backend /park` and `@backend /quit` do the same. A live agent that happens to share the
+In main chat, `@backend /park` and `@backend /quit` do the same. A live agent that happens to share the
 team's name wins it, as it does for `@backend` messages. The manager is never part of a team's verbs:
 `/manager` parks it and `/manager-stop` ends it.
 
@@ -70,14 +70,14 @@ team's name wins it, as it does for `@backend` messages. The manager is never pa
 
 `⌃Q` parks the fleet and exits, and it is armed: the first press arms it (the cue reads
 `⌃Q park all & quit`), a second confirms. The next `wake --fleet <name>` brings the fleet back as you
-left it: the room is not empty, the manager is there, and every agent that had taken a turn is back under
+left it: main chat is not empty, the manager is there, and every agent that had taken a turn is back under
 its own name, colour and teams.
 
 - An agent that was **idle** comes back idle, and nothing is sent to it.
 - An agent that was **mid-turn**, one waiting on a permission question included, is told `continue`
-  once and picks the turn up. The room draws it as `↻ maya resumed after the fleet was reopened`.
+  once and picks the turn up. Main chat draws it as `↻ maya resumed after the fleet was reopened`.
 - An agent you **parked by hand** before you quit stays parked, a `▪` row, until you `/resume` it. The manager is the
-  exception: every verb that opens the room starts it again.
+  exception: every verb that opens main chat starts it again.
 - Panes and layout are not restored.
 - Under `--max-agents` the manager comes first, then the agents that were working, then the idle ones,
   the longest parked first. Whatever does not fit stays parked and a notice says so; `/resume <name>`
@@ -119,7 +119,7 @@ A `/quit` also beats a `⌃C` park still waiting for the turn to end: the agent 
 
 That is the whole difference from `⌃C`: park pauses and `/resume` brings the agent back as itself;
 `/quit` ends the live agent. Its transcript stays on disk, so `/resume` can still find the conversation
-and open it in a new process. `@who /quit` from the room ends that agent instead. The manager is
+and open it in a new process. `@who /quit` from main chat ends that agent instead. The manager is
 refused and pointed at `/manager-stop`, its one ending.
 
 ## Ending the fleet
@@ -155,19 +155,19 @@ wake upgrade
 ```
 
 Installs the newest release over the `wake` you ran it as, checked against the release's checksums.
-Wake also looks when the room opens, and again when you type in it an hour or more later - never
+Wake also looks when main chat opens, and again when you type in it an hour or more later - never
 while it sits untouched - asking GitHub about once a day. A newer release is announced in the notice
-row once a day and named at the end of the strip (`↑ wake 0.1.9`) for as long as that room runs, so a
-room left open for days still finds out; `WAKE_NO_UPDATE_CHECK=1` turns that off.
+row once a day and named at the end of the strip (`↑ wake 0.1.9`) for as long as that window runs, so a
+window left open for days still finds out; `WAKE_NO_UPDATE_CHECK=1` turns that off.
 
 **A fleet that is already running keeps the build it started from.** Its daemon is a process, and
 replacing the file on disk does not change a process that is running. `wake upgrade` names the
-fleets this applies to; a room opened over one says so, and so do `wake status` and `wake fleets`.
+fleets this applies to; a window opened over one says so, and so do `wake status` and `wake fleets`.
 To move a fleet onto the new build:
 
-1. `⌃Q⌃Q` in its room — parks everything and ends the daemon.
+1. `⌃Q⌃Q` in its main chat — parks everything and ends the daemon.
 2. `wake --fleet <name>` — a fresh daemon on the new build. From v0.1.19 on it brings the fleet back as you
-   left it; upgrading from an older build opens an empty room once, because that build did not note what
+   left it; upgrading from an older build opens an empty main chat once, because that build did not note what
    each agent was doing.
 3. `/resume` — what is not back yet: everything, when you upgrade from before v0.1.19, and afterwards only
    what you had parked by hand.
