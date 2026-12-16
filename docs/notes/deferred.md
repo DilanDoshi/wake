@@ -6861,3 +6861,13 @@ A verb that opens the room reopens the fleet as `⌃Q` left it (`decisions.md`, 
 - **A chat closed before claude answers puts its words in a notice, not a box** (`takenBackChatClosed`, every line, one per row of the
   notice); main chat cannot be closed, a team chat can.
 - **A line typed with an image returns with the chip at the end of its words**, as a conversation's take-back already does.
+
+## FROM `fix/rewind-twice-in-a-row`, 2026-12-16 — what the rewind tip left out
+
+- **A rewind behind a `!cmd` turn is unprobed.** The tip counts a local command's invocation record (claude refuses a
+  rewind that declares an earlier prompt behind one, probed logged out, 2.1.347). A bash-mode record written with
+  `shouldQuery:false` did not count, but the record of a `!cmd` the model answers is a turn, costs a model turn to
+  record, and `promptTarget` skips it as echoed, so the tip may miss it the same way. *Closes with:* a live rewind
+  after a `!cmd`, and `localCommandTip` taking its record if refused.
+- **Other user records claude may count are unprobed too** (a subagent's `SubagentHandback` line, an interrupt's
+  `[Request interrupted by user]` record, a skill's call, all of which need a model turn). The same recording closes them.

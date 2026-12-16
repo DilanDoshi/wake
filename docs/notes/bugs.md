@@ -1961,6 +1961,39 @@ of the agent's stdin showing no cancel at all.
 agent, for what was typed in the chat pressed. Tests: `recallchat_test.go`, `recall347_test.go`, and the pty
 `cmd/wake/takebackchatscreen_unix_test.go`.
 
+## BUG-81 — a second rewind was refused as an "unseen later turn", and a rewind left the removed turn's done line
+
+**Found 2026-12-16** by wake-qa-020 on the #290 stack (2.1.347): rewind to turn 2 of three, then `esc esc` and rewind to
+`one`: `! @ann refused that rewind: unseen later turn`, the pane unmoved; and the removed turn's `✻ … done` line still
+drawn under `one`.
+
+**1. The tip.** `RewindTargets` returned the newest typed prompt (or a turn claude started) as the tip a rewind declares
+as its last-seen message. Claude also counts a built-in local command's invocation, the user record
+`<command-name>/model</command-name>…`, as a turn, so declared behind one the earlier prompt is refused. **Probed
+free, logged out** (a scratch HOME: the prompt fails "Not logged in" and still is a valid target; the commands are local
+and spend nothing; claude 2.1.347): a prompt, then `/model`, `/rename x`, `/effort low` or `/context`, then a rewind to the
+prompt declaring the prompt: `unseen later turn`; declaring the command's own record: accepted. A command *before* the
+newest prompt changes nothing, which is why three turns rewound fine. So the hole is any rewind to the newest prompt
+once a local command follows it, with no prior rewind needed: Wake's own `/model` probe lands after turn one of every
+agent (and again after every `/effort` or `/model`), so a one-turn conversation could not be rewound at all, and the
+operator's `/rename` or `/context` does the same. After a rewind the marker's leaf is that command's record, which is
+how qa met it. **Fixed:** the tip counts a local command's invocation on the active branch
+(`core.IsLocalCommandRecord`, `daemon/rewindtargets.go`'s `localCommandTip`); its caveat (meta) and output are not it,
+and one on a dropped branch is not. The picker offers the same prompts as before.
+
+**Unprobed, deferred:** a `!cmd` turn. A bash-mode record written with `shouldQuery:false` did not count (declaring
+the prompt behind it was accepted); the record of a `!cmd` the model answers is not free to probe, and `promptTarget`
+skips it as echoed, so if claude counts it a rewind behind a bang is refused the same way. *Closes with:* a live rewind
+after a `!cmd`.
+
+**2. The done line.** `noteRewind` re-read the conversation but left the agent's `doneAt`, so the line, the roster's ✔
+and the strip's `N done` kept describing a turn the rewind had removed. A successful receipt now forgets it
+(`Fleet.forgetDone`, the `notDone` family); a refusal keeps it, and the next turn is done again.
+
+Tests: `daemon/rewindtip_test.go` (the recorded `rewind-hop-localcommand-2.1.347.jsonl` cut after the probe, after a
+rewind and before the newest prompt, plus a command on a rewound branch), `core/localreply_test.go`,
+`ui/rewinddone_test.go`; each mutated red.
+
 ## Live acceptance of BUG-73, 75, 76 (2026-11-12, claude 2.1.322, `--model haiku`)
 
 A scratch fleet per take (a fresh socket directory, a `/tmp` project, the operator's own login), a background
