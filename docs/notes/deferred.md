@@ -6776,3 +6776,21 @@ A verb that opens the room reopens the fleet as `⌃Q` left it (`decisions.md`, 
 - **The watch is let go when the waiter next looks.** A proof that comes while the waiter is inside `claude auth status`
   releases the watch when that call returns, at most about 32 s. Quitting while the pin stands never stops it; the process
   exits.
+
+## FROM `fix/fresh-fleet-can-spawn`, 2026-12-15 — what the spawn directory note left out
+
+- **With agents running, `list_agents` and `roll_up` still show no full path** (`list_agents` none, `roll_up` a basename). A
+  manager learns the accepted directories from an empty fleet's answer, a refusal, or `agent_status` for one live agent.
+  *Closes with:* a directories line or a `Dir` column, with `rollUpMaxBytes`' arithmetic redone for 50 sessions of 200-byte paths.
+- **Only the first 8 directories are named** (`spawnDirsShown`, the live manager's own first, then sorted); the rest are counted
+  and accepted, and no tool lists them. **A path past `dirBytes` (200) is cut in the list**, and a cut or contained form (a control
+  character is a space) is not one the tool accepts. A name holding `, ` or a space is ambiguous in the list.
+- **Matching a path stats it, and a fleet directory, with no timeout.** `fleetOccupies` does `os.Stat` on the requested path
+  and, if that exists, on the fleet's directories until one matches; `mcp.Serve` answers one call at a time and the package keeps
+  no clock, so a directory on a hung network mount stalls every manager tool until the kernel returns. Rare, and the daemon
+  touches a session's `Dir` too. *Closes with:* a bounded stat (a goroutine and a deadline, which `TestNothingInThisPackageKeepsTime`
+  would need told).
+- **A path that does not exist is compared as written** (`/repo/api/` is refused for a missing `/repo/api`); an existing one is
+  matched by which directory it names, so slashes, dots and symlinks are fine.
+- **`directory` is required.** If a manager on a small model still fails "start an agent called test" in a fresh fleet within
+  two tool calls with the note in place, default it to the manager's own start directory (same reach, one call fewer).

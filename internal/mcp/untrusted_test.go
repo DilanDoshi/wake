@@ -363,6 +363,10 @@ func TestNoSurfaceEmitsACharacterThatCanActAsStructure(t *testing.T) {
 				"list_agents":  strings.Join(agentLines([]rpc.SessionStatus{s}), "\n"),
 				"roll_up":      RollUp(rpc.Status{Running: true, Sessions: []rpc.SessionStatus{s}}),
 				"agent_status": statusReport(s),
+				// A directory is whoever-made-it text too: the ended row leaves the
+				// fleet empty, so the empty-fleet answer is the one that names it.
+				"an empty fleet":  emptyFleet(rpc.Status{Sessions: []rpc.SessionStatus{{ID: idPeter, Name: "peter", Dir: s.Dir, State: rpc.StateEnded}}}),
+				"a spawn refusal": spawnRefusal(rpc.Status{Sessions: []rpc.SessionStatus{s}}, s.Dir).Error(),
 			} {
 				body := out
 				if r == '\n' {

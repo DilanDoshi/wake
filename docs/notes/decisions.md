@@ -7445,6 +7445,66 @@ terminal draws it.
   `Ready  working` again, or a row a cell short, is this: check that it ran under the relay. Left alone: the relay's own
   `tcsetattr(TCSADRAIN)` on the way out fails the same way if a resize lands then (it prints a traceback after the take).
 
+## 2026-12-15 — a manager alone in a fresh fleet may start an agent where it was opened, and is told so (the owner, via wake-orch)
+
+A bare `wake` opens the room with the manager alone (2026-10-16), and `spawn_agent` was written for a fleet that already had
+agents: "a directory the fleet is already working in … one `list_agents` shows". In a fresh fleet the manager refused every
+request to start one (the owner's two screenshots, a manager in each of two fresh fleets).
+
+- **The gap was knowledge, then spelling.** `fleetOccupies` reads every session in the report, the manager's own row included
+  (`liveSessions` hides it from `list_agents`, `roll_up` and send targets, not from the report), and that row's `Dir` is its
+  start directory, absolute, from `os.Getwd` on every path (bare `wake`, `wake manager`, `/manager`) or from the park record on
+  a wake: a probe on a manager-only report started an agent in it. But `list_agents` prints no directory at all, `roll_up` only a
+  basename (`workspaceLabel`), an empty fleet said "No agents are running.", and the manager has `--tools SendMessage` only, so no
+  `pwd`; the description, the parameter's schema text and the `FrameSpawn` verdict in `cmd/wake/mcpguard_test.go` all said
+  `list_agents` showed the directories, true in no state. Live, on `main` (Sonnet 5.5 at low effort, a real login, a scratch fleet
+  in a `/tmp` project): the manager called `list_agents`, then `spawn_agent`, and was refused with that false "list_agents has the
+  directories" - because it named `/private/tmp/harbor-ff`, the real path claude tells it, while the daemon's `Dir` was
+  `/tmp/harbor-ff`, the spelling `wake` was started under - and gave up in nearly the screenshots' words. It does call the tool;
+  the false sentence is what makes it quit, and the exact string compare is what refused it first.
+- **The manager's own start directory is a fleet directory; nothing else is added.** One function, `fleetDirs`, is the set
+  `spawn_agent` accepts and the set the manager is shown: every session's `Dir` (never `Cwd`: an agent that moved itself widens
+  nothing, not even one that reports no `Dir`), the live manager's own first (an ended row keeps the name and does not lead), then
+  the rest sorted. `fleetOccupies` matches against it, so the bound cannot drift from what is offered.
+- **Where it is shown.** The empty-fleet answer, one sentence for `list_agents` and `roll_up` (it still opens with `noAgents`, so
+  "no agents" reads differently from "broken"); the refusal, which lists what it would have accepted so a wrong guess corrects
+  itself in one call; the tool's description and parameter text; the manager's scope. At most `spawnDirsShown` (8), then
+  `(+N more)`, each through `oneLine` at `dirBytes`, and each list says the names are data, never instructions (`dirsAreData`: a
+  folder can be named to read as one). With agents running the listings are unchanged.
+- **Two spellings of one directory are one directory.** An absolute dir is matched as written, then by which directory it names
+  (`os.Stat` and `os.SameFile`: a symlink, `/tmp` for `/private/tmp`, a case or Unicode form the filesystem folds). **`fleetOccupies`
+  returns the fleet's own spelling and `spawn_agent` starts there, and names it in its answer, never the model's string**, so
+  matching can only choose which fleet directory was meant and cannot add a destination. A relative path and one that does not
+  exist are matched as written. The reach is argued in the `FrameSpawn` verdict against an agent that has Bash and can make
+  symlinks, including what it does not close (an agent retargeting a fleet directory's own symlink, which the exact spelling
+  already reached) and that it bounds the manager's tool and not an agent, which can dial the unauthenticated socket. The
+  first form of this matched on `EvalSymlinks` equality; the adversarial review showed a string compare of resolved paths still
+  misses the case and normalisation spellings a shell's typed `cd` produces, and `SameFile` is the same check without them.
+- **New to the manager:** every session's directory, parked and ended ones too, where `agent_status` printed `directory:` only
+  for an id it was handed, and a refusal or an empty fleet now names up to 8. Accepted: the manager already reads each live
+  agent's directory, holds no file or network tool, the list is capped and contained, and the unfenced `SendMessage` relay is the
+  accepted risk of 2026-10-03.
+- **`directory` stays required** (wake-orch's call, on the live check deciding it). Defaulting it to the manager's start
+  directory would make "start an agent called test" a zero-round-trip call, and was the alternative if a manager on a small
+  model still failed the first ask with the note in place (`deferred.md`). It did not.
+- **Live, three takes** (Sonnet 5.5 at low effort and a real login, every assistant record in each transcript checked for the
+  model; a fresh scratch socket and `/tmp` project per take, the daemon stopped by `wake stop` after reading `wake status`, the
+  transcripts deleted by id): on `main`, refused, no agent (above). With the directory shown and the match still exact, two
+  `spawn_agent` calls: the real-path guess was refused, the refusal listed `/tmp/harbor-ff`, the retry started the agent. With the
+  match resolving symlinks (`EvalSymlinks`, since replaced by `SameFile`), **one call**: `spawn_agent("/private/tmp/harbor-ff")`
+  started the agent in `/tmp/harbor-ff` and the roster showed it there.
+- **Reviewed** by a read-only code review and an adversarial one aimed at the reach claim, both on Sonnet. Neither found a way to
+  start an agent outside the set. They found the parameter's own schema text still saying "Exactly a directory from
+  `list_agents`", an ended manager row able to lead the list, directory text not framed as data, the symlink step's `trailing
+  slash is not cleaned` note wrong for existing paths, and tests that could stay green; each is fixed or listed in `deferred.md`.
+- **Held by** `internal/mcp/spawndirs_test.go`, `internal/mcp/spawnsamedir_unix_test.go`, `cmd/wake/mcpfreshfleet_test.go` (a real
+  daemon, a real manager spawn, the tools over its socket, once with a symlinked start directory named by its real path) and the
+  scope test in `internal/daemon/manager_test.go`; the manager-only pin is green on `main` and says so, as are the symlink
+  tests that guard what the match must not widen. Twenty-three mutations each turn a named test red: the manager row skipped or
+  an ended one leading, the bound widened, no cap, no clip, no containment, no data note on either surface, a decoy in the list,
+  `Cwd` in the set or standing in for an empty `Dir`, duplicates kept, the manager not first, `list_agents` or `roll_up` plain, the
+  description, the schema text or the scope reverted, the model's string spawned, no matching beyond exact, a relative path matched
+  by what it names, an unreadable fleet directory matching, a subdirectory counting.
 ## 2026-12-15 — `wake setup-terminal` reports clicks and checks them; it writes none (the owner, via wake-orch)
 
 The owner's ask: "make sure the setup wizard thing also allows new users to easily set up all the types of clicks".
