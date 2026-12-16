@@ -213,7 +213,7 @@ type parkAll struct {
 func WayBack(fleet string, interrupted bool) string {
 	back := "`" + rpc.FleetCommand(fleet) + "`"
 	if !interrupted {
-		return ". " + back + " reopens the room, and `" + resumeVerb + " " + resumeAll + "` brings back whatever finished in time."
+		return ". " + back + " reopens main chat, and `" + resumeVerb + " " + resumeAll + "` brings back whatever finished in time."
 	}
 	return " (a turn in flight is interrupted). " + back + " brings the fleet back as you left it: working agents carry on, an agent you parked by hand waits for `" + resumeVerb + "`, and the manager is always back."
 }

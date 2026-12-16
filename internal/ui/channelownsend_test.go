@@ -172,10 +172,10 @@ func assertOutsideNotice(t *testing.T, who, channel string, reported bool) {
 	if reported {
 		want = 1
 	}
-	if n := notice.Count(fmt.Sprintf(outsideChannel, who, channel)); n != want {
+	if n := notice.Count(fmt.Sprintf(outsideChannel, who, roomTitle+channelSep+channel)); n != want {
 		t.Errorf("the notice for %s outside %s was reported %d times, want %d", who, channel, n, want)
 	}
-	if latest, ok := notice.Latest(); !reported && ok && strings.Contains(latest.String(), " is outside the ") {
+	if latest, ok := notice.Latest(); !reported && ok && strings.Contains(latest.String(), " is outside ") {
 		t.Errorf("a send the channel admits reported %q", latest.String())
 	}
 }
@@ -194,10 +194,10 @@ func TestTheOutsideNoticeOutlastsTheRoomsTrimNotice(t *testing.T) {
 	if !a.room.reclaimed {
 		t.Fatal("precondition: the send did not bring the room to its cap")
 	}
-	if n := notice.Count(roomTrimNotice(roomTrimEvents)); n != 1 {
+	if n := notice.Count(roomTrimNotice("", roomTrimEvents)); n != 1 {
 		t.Fatalf("precondition: the trim was announced %d times, want once", n)
 	}
-	if got, want := noticeNow(), fmt.Sprintf(outsideChannel, "@backend", "frontend"); got != want {
+	if got, want := noticeNow(), fmt.Sprintf(outsideChannel, "@backend", roomTitle+channelSep+"frontend"); got != want {
 		t.Errorf("the notice reads %q, want %q", got, want)
 	}
 }

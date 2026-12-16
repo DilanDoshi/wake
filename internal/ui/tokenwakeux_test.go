@@ -289,14 +289,14 @@ func TestLettingTokensWaitChangesNothingDrawn(t *testing.T) {
 	// A narrowed room: a lone @name, then a lone @team.
 	tw.do("the room takes the keys", func(a App) App { return a.refocus("") })
 	tw.keys("narrowed to bea", "@bea ")
-	tw.shows("narrowed to bea", "group chat › @bea")
+	tw.shows("narrowed to bea", "main chat › @bea")
 	tw.talk("narrowed to bea", 3, "s2", "s3", "s1")
 	tw.frame("bea's block lands in her thread", eventFrame("s2", "bea wrote the migration."))
 	for range len("@bea ") {
 		tw.msg("draft cleared", tea.KeyMsg{Type: tea.KeyBackspace})
 	}
 	tw.keys("narrowed to the api team", "@api ")
-	tw.shows("narrowed to the api team", "group chat › @api")
+	tw.shows("narrowed to the api team", "main chat › @api")
 	tw.talk("narrowed to the api team", 3, "s3", "s2", "s4")
 	for range len("@api ") {
 		tw.msg("draft cleared", tea.KeyMsg{Type: tea.KeyBackspace})

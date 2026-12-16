@@ -19,7 +19,7 @@ func teamedFleet(t *testing.T, s *screen) {
 	t.Helper()
 	s.await("ready")
 	s.send("\x17") // ⌃W: close the opened pane, room focused
-	s.await("group chat")
+	s.await("main chat")
 
 	for _, n := range []string{"w1", "w2", "w3"} {
 		s.send("/new " + n + "\r")

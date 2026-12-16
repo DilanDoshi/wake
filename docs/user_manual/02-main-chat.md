@@ -1,21 +1,22 @@
-# 2. The room
+# 2. Main chat
 
-The room is a group chat over your whole fleet. It is the product's reason to exist, and the
-thing that makes 30 agents possible rather than merely permitted.
+Main chat is a group chat over your whole fleet, and its box is always titled **`main chat`**, whatever is
+filtered: it is the one pane that cannot be closed. It is the product's reason to
+exist, and the thing that makes 30 agents possible rather than merely permitted.
 
 ## Why it is quiet
 
 **You should only see a session's output if it needs something from you or is talking to you.**
 
-That single rule is the difference between a room and a log. Thirty agents all narrating their
-work is thirty agents you stop reading. So the room shows you:
+That single rule is the difference between a chat and a log. Thirty agents all narrating their
+work is thirty agents you stop reading. So main chat shows you:
 
 - messages addressed to you,
 - agents that are **blocked** and waiting on a decision,
 - an agent's own closing words when it finishes,
 
 and nothing else. Everything an agent does that is *not* addressed to you shows up in the right
-sidebar as activity, not in the room as prose.
+sidebar as activity, not in main chat as prose.
 
 ## Talking
 
@@ -23,9 +24,9 @@ sidebar as activity, not in the room as prose.
 |---|---|
 | `@sydney look at the retry logic` | just sydney |
 | `@all pause what you are doing` | everybody, with a count of the turns it starts |
-| anything with no `@` | the **manager** — the room seats one by default |
+| anything with no `@` | the **manager** — a fleet seats one by default |
 
-An unaddressed message goes to the **manager**, the session Wake seats in every room to field exactly
+An unaddressed message goes to the **manager**, the session Wake seats in every fleet to field exactly
 this (`@manager` reaches it by name too). Only when there is no manager at all does an unaddressed
 message resolve to nobody — in a group chat with thirty members, "send to whoever" is not otherwise
 a thing you can mean.
@@ -34,59 +35,72 @@ a thing you can mean.
 called that; otherwise `@src/main.go` is a file path and passes straight through to the agent.
 Live names win, and Wake shows you what it resolved to.
 
-### Narrowing the room to one agent
+### Narrowing main chat to one agent
 
-Type a lone `@name` and the room **narrows to that agent's thread** — their lines, every broadcast,
+Type a lone `@name` and main chat **narrows to that agent's thread** — their lines, every broadcast,
 your own messages to them, and the messages sent to or from them — for as long as it is what the
-composer is addressing. The manager's own lines, and what you said to the manager, are not in it. It is a view filter, not a mode: `@sydney hi` still routes to sydney, and the room widens
-again when you change or clear the target. `⌃A` **shows all** — it widens a narrowed room back to
+composer is addressing. The manager's own lines, and what you said to the manager, are not in it. It is a view filter, not a mode: `@sydney hi` still routes to sydney, and main chat widens
+again when you change or clear the target. `⌃A` **shows all** — it widens a narrowed main chat back to
 every agent while still addressing `@sydney`, and a second `⌃A` re-narrows. `/groupchat-filter off`
 flips the default so a lone `@name` no longer narrows (`⌃A` then narrows on demand); `on` restores
 it, and a bare `/groupchat-filter` reports which is set.
 
-### Channels: one team's room
+### Channels: one team's view
 
 The roster's team headers are **channels**. Put the cursor on one with `⇧↑↓` and press `↵`, or click
-it, and the room shows only that team's thread — its members' lines, the turns you sent them, the
+it, and main chat shows only that team's thread — its members' lines, the turns you sent them, the
 messages sent to or from them, every broadcast, and the manager, which has a seat in every channel —
-titled with the team's name instead of `group chat` (an agent on several teams is in every one of its teams' channels). It lasts until you pick another team or
+titled `main chat / backend` — still the main chat, with the team it shows after it (an agent on several teams is in every one of its teams' channels). It lasts until you pick another team or
 `all`, the first row of the sidebar's list, which is where every window starts. `all` scrolls away with the list like any
 row; the channel you picked stands while it is out of view.
 
-Inside a channel the room works as it always does. A lone `@name` narrows further (`backend › @kit`),
+Inside a channel main chat works as it always does. A lone `@name` narrows further (`main chat / backend › @kit`),
 `⌃A` widens back to the channel, and where a message goes does not change: a draft with no `@` still
 goes to the manager. Conversations open as usual and the channel stays. A team that leaves the roster
-takes its channel with it, and the room goes back to everyone.
+takes its channel with it, and main chat goes back to everyone.
+
+### What the box says
+
+The top edge of main chat's box always says which chat it is: **`main chat`**, and whatever
+filters it follows.
+
+| You see | It means |
+|---|---|
+| `main chat` | nothing is filtered: every agent |
+| `main chat / backend` | the team `backend` is picked in the sidebar |
+| `main chat › @kit` | a lone `@kit` has narrowed it |
+| `main chat / backend › @kit` | both |
+| `group chat · backend` | not main chat: the team's own chat pane (next section) |
 
 ### A team's own chat
 
-A channel filters the one room. A team can also have a **chat of its own**: a second group chat pane
-beside the room that shows that team and nothing else, whatever you pick in the sidebar. It holds the
+A channel filters main chat. A team can also have a **chat of its own**: a second group chat pane
+beside main chat that shows that team and nothing else, whatever you pick in the sidebar. It holds the
 team's members' lines, the turns you sent them and the manager's seat, and its box is titled
 `group chat · backend`. It is a pane like any other, so it opens the ways an agent does, from the team's
 header in the sidebar: **drag the header** out onto the panes (let go on the lower half of a pane to open
-it below, anywhere else for a new column), **Shift-click** it (below the focused pane), or put the cursor
+it below, anywhere else for a new column), **Shift-click or Ctrl-click** it (a new column, as a click on an agent's row opens one), or put the cursor
 on it with `⇧↑↓` and press `⌃Y` (a new column), `⌃B` (below) or `⌃D` (in the focused pane). Or type
 `/chat backend`, with the `@` or without it, which opens it in a new column. A plain click or `↵` on the
-header still picks the channel in the room. There is one chat per team: opening one that is open only
-focuses it. `⌃W` closes it, and the room stays. A chat is not kept when you leave (no pane is), so a
-window starts with the room alone.
+header still picks the channel in main chat. There is one chat per team: opening one that is open only
+focuses it. `⌃W` closes it, and main chat stays. A chat is not kept when you leave (no pane is), so a
+window starts with main chat alone.
 
 A line with no `@` typed in it goes to every running member of the team, once each, exactly as
-`@backend …` does in the room. `@kit …` goes to one agent and `@manager …` to the manager, and `/park @backend`,
-`@kit /status` and `!cmd` work as they do in the room. A lone `@name` narrows the chat to that thread
+`@backend …` does in main chat. `@kit …` goes to one agent and `@manager …` to the manager, and `/park @backend`,
+`@kit /status` and `!cmd` work as they do in main chat. A lone `@name` narrows the chat to that thread
 (`group chat · backend › @kit`), `⌃A` widens it back to the team, and `/groupchat-filter` sets the default for
 every chat. When nobody on the team is running, a line without an `@` is refused (`no one on @backend is
 running · /resume backend wakes them`) and your draft is kept; the history stays. An agent you add with
 `/team` shows up in the chat at once, and one on several teams is in each team's chat.
 
-### What you said from the room shows up in their conversation
+### What you said in a chat shows up in their conversation
 
-A message you route from the room lands in the room *and* in the conversation of everyone it
-reached, headed `› you · from the room` and still carrying the `@name` you typed:
+A message you route from main chat, or from a team's chat, lands there *and* in the conversation of everyone it
+reached, headed `› you · from chat` and still carrying the `@name` you typed:
 
 ```
-› you · from the room
+› you · from chat
 @sydney look at the retry logic
 ```
 
@@ -98,7 +112,7 @@ in a conversation what you type is sent *verbatim*, so `@sydney …` typed there
 her with the `@sydney` on it.
 
 An `@all` lands in every conversation it reached, for the same reason: a pane that is missing it
-shows an agent answering something that pane never mentions. The room still draws it once — one
+shows an agent answering something that pane never mentions. Main chat still draws it once — one
 broadcast is one thing you said.
 
 **One limit worth knowing.** This applies to conversations Wake is holding — ones you have open,
@@ -111,7 +125,7 @@ is labelled.
 
 ```
 ┌───────────────────────────────────────────┬──────────┐
-│                 the room                   │ activity │
+│                 main chat                  │ activity │
 │                                            │   (⌃R)   │
 ├───────────────────────────────────────────┤          │
 │               composer                     │          │
@@ -148,14 +162,15 @@ end drop sooner. **Click an agent's row** and it opens in a new column at the ri
 the sidebar (in a window under 120 columns it takes the place of the pane on screen, as `⌃D` does); an agent
 already on screen is only focused, and a click on a team's header still picks that channel. **Drag a row out
 of the sidebar** to place it (a team's header drags out the same way, and opens that team's own chat, above): the agent's name follows the pointer and the pane it will become is outlined.
-Let go on the lower half of a pane and it opens below that pane (one split to a column, the room included);
+Let go on the lower half of a pane and it opens below that pane (one split to a column, main chat included);
 let go anywhere else and it opens in a new column. `esc`, any other key, a resize or letting go back on the
 sidebar cancels the drag, and `esc` is nothing else — it does not interrupt the agent in the pane with the
-keys. A **Shift-click** on a row opens it below the focused pane, as `⌃B` does, in a terminal that delivers
-one. A drag over a row's own name, or over a team's header, moves it instead of selecting its text; `all` and the blank
+keys. A **Shift-click** on an agent's row opens it below the focused pane, as `⌃B` does, in a terminal that delivers
+one; on a team's header a Shift-click or a Ctrl-click opens that team's chat in a new column instead, and `⌃B` or a drop
+on a pane's lower half opens the chat below. A drag over a row's own name, or over a team's header, moves it instead of selecting its text; `all` and the blank
 sidebar cells still select.
 
-**Middle — the room**, and below it the composer, outlined in orange so you can find where you type.
+**Middle — main chat**, and below it the composer, outlined in orange so you can find where you type.
 
 The box **grows as you type**. An empty one is a single row; it gains a row for every line the draft
 wraps onto or every newline you put in with `⌥↵`, up to ten — and less than ten in a pane too short
@@ -163,7 +178,7 @@ to spare them, because the conversation above keeps its floor. Past that the dra
 cursor, so what you are typing now is always the part you can see; the wheel over the box scrolls
 the rest into view without moving the cursor. It shrinks back as you delete.
 
-Open a conversation with `⌃D` and it appears **beside** the room, with a divider you can drag. The
+Open a conversation with `⌃D` and it appears **beside** main chat, with a divider you can drag. The
 right sidebar stays open — picking a row is a request to read that conversation, not to put the
 fleet away, and `⌃R` is what closes it when you want the columns. Below 120 columns the
 conversation takes the whole pane instead of splitting, because a split there leaves each side too
@@ -171,9 +186,9 @@ narrow to read.
 
 ## What a working agent says it is doing
 
-While an agent works, its conversation, the room and a `/board` row each name what it is on:
+While an agent works, its conversation, main chat and a `/board` row each name what it is on:
 
-- **The working line** (`✻ Sailed for 49s` in the room, `✻ Sailing… (49s · ↓ 11k tokens)` in a conversation) carries
+- **The working line** (`✻ Sailed for 49s` in main chat, `✻ Sailing… (49s · ↓ 11k tokens)` in a conversation) carries
   the item the agent has marked in progress on its own task list, in its words, or by its subject when it gave none; an
   agent with no list gets a word from Wake's own pool (`✻ Sailing…`). **`/board`** shows that item, or else the tool
   running (`Bash`), then the agent's last line of prose.
@@ -189,7 +204,7 @@ While an agent works, its conversation, the room and a `/board` row each name wh
 
 ## Answering a blocked agent
 
-When an agent needs a decision it becomes a card at the top of the room rather than a line in it.
+When an agent needs a decision it becomes a card at the top of main chat rather than a line in it.
 Three kinds arrive through one mechanism:
 
 - **A permission request** — it wants to run a tool.
@@ -209,11 +224,11 @@ message works. No respawn.
 
 ## Reading long replies
 
-The room is for what is addressed to you. A long answer belongs in the conversation, so a reply
-that would fill more than about two dozen rows of the room collapses to a pointer and you open the
-DM to read it. The measure is how tall the reply renders *at the room's current width*, so the same
-message shows in full when the room has the whole terminal and folds to a pointer when it is a
-narrow column beside a conversation — the room shows more when it has the space and defers to the
+Main chat is for what is addressed to you. A long answer belongs in the conversation, so a reply
+that would fill more than about two dozen rows of main chat collapses to a pointer and you open the
+DM to read it. The measure is how tall the reply renders *at main chat's current width*, so the same
+message shows in full when main chat has the whole terminal and folds to a pointer when it is a
+narrow column beside a conversation — main chat shows more when it has the space and defers to the
 DM when it does not.
 
 Inside a conversation, **the last-read marker** remembers where you stopped. Leave mid-way through

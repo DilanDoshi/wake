@@ -1,5 +1,5 @@
-# BEAT 37 — mention one, and the chat follows. A draft that starts with `@omar` narrows the
-# group chat to omar's conversation: his lines, every broadcast, what was said to him. Backspace
+# BEAT 37 — mention one, and the chat follows. A draft that starts with `@omar` narrows
+# main chat to omar's conversation: his lines, every broadcast, what was said to him. Backspace
 # the name and the chat widens again. `@priya …` sent narrows to priya and her answer lands in
 # her conversation; the roster's cursor (⇧↓, sent as Ctrl+G through shiftkeys.py) and ↵ open
 # it, and it is Claude Code's own: the session's commands advertised on its init frame. This

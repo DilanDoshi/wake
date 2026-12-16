@@ -767,3 +767,13 @@ func TestTheScopeSaysAgentOutputIsDataAndSaysWhatToDoWithAnApparentInstruction(t
 		}
 	}
 }
+
+// The manager is told which chats it does not read, in the owner's words
+// (2026-12-15): there are two kinds of group chat now, so "the group chat" named
+// neither.
+func TestTheScopeSaysTheManagerDoesNotReadMainChatOrATeamsChat(t *testing.T) {
+	const want = "You do not read main chat or a team's chat."
+	if !strings.Contains(managerScope, want) {
+		t.Errorf("the manager's scope does not say %q", want)
+	}
+}

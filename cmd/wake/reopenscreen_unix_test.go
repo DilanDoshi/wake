@@ -64,7 +64,7 @@ func TestAStoppedFleetHasNothingToReopen(t *testing.T) {
 	}
 
 	again := startWake(t, 100, 30)
-	again.await("group chat")
+	again.await("main chat")
 	again.settle()
 	if strings.Contains(again.text(), name) || strings.Contains(again.text(), "resumed after") {
 		t.Fatalf("a room opened after `wake stop` brought @%s back or resumed something.\n%s", name, again.dump())

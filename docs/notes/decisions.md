@@ -199,7 +199,7 @@ line, the room line and the `/board` row never fire for a default agent.
   anywhere - and follows Claude Code's own default, since claude is going that way. An operator who wants the list
   exports the variable before the first `wake` of a fleet: Wake passes the environment through (`core.agentEnv`
   scrubs only the nested-session and launcher variables) and a daemon starts its agents with the one it began with.
-  `docs/user_manual/02-the-room.md` says so.
+  `docs/user_manual/02-main-chat.md` says so.
 - **Why not forced.** Observed once, unrecorded (haiku-5-5, claude 2.1.328, tools on): a three-item job cost ten extra
   tool calls - a `ToolSearch` to load the deferred tools, three `TaskCreate`, six `TaskUpdate` - and the tools'
   definitions and reminders sit in every agent's context, times thirty agents. The docs say newer models keep track of
@@ -7251,7 +7251,7 @@ each split once - are unchanged, so it is no tiling and no multiplexer).
 - **A leading `@word` that names nobody** (a file mention) goes where the room sends it, to the manager (parity; the
   owner, via wake-orch).
 - **It opens the ways an agent does, from the header**: drag (`dragSource` takes a header; outline, tag and drop zones
-  are id-based and unchanged), Shift-click below the focused pane, `⌃Y` `⌃B` `⌃D` with the roster cursor on a header,
+  are id-based and unchanged), Shift-click (below the focused pane; a new column since 2026-12-15), `⌃Y` `⌃B` `⌃D` with the roster cursor on a header,
   `/chat <team>` (with or without the `@`; its open is handed back through Update, since the command table is read
   while the package initializes). A plain click or `↵` on a header still filters the room. One per team: opening an open
   one focuses it. `all` is no team and no drag source.
@@ -7445,6 +7445,31 @@ terminal draws it.
   `Ready  working` again, or a row a cell short, is this: check that it ran under the relay. Left alone: the relay's own
   `tcsetattr(TCSADRAIN)` on the way out fails the same way if a resize lands then (it prints a traceback after the take).
 
+## 2026-12-15 — the room is always `main chat`, and a filter shows after the name (the owner, via wake-orch)
+
+The owner's ask: "because this is the main chat and can't be closed, switch group chat to main chat and when a filter is
+up have like main chat / <team name> or another way to display that so the user knows that it is always the main chat."
+
+- **The room's box says `main chat`**, and what filters it follows: `main chat / backend` for a team a header picked,
+  `main chat › @maya` for a lone mention, `main chat / backend › @maya` for both. A filter never replaces the name (the
+  channel used to: the box read just `backend`). One pair builds every one of them, `roomName` and `Room.title` in
+  `chat.go`; the pane-view headings (`main chat › wake-help`, `› workflows`) and the notices that name a chat go
+  through `roomName` too, so a clear or a trim says `main chat` in the room and `group chat · backend` in a team's chat.
+- **A team's own chat is unchanged**: `group chat · backend` (and `› @kit` narrowed). It is a second group chat beside
+  the main one, and the contrast is the point. `/groupchat-filter` keeps its name.
+- **Strings that named the room by its old label follow**: `main chat stays open` (⌃W), the legend and command help,
+  the channel notices (`@who is outside main chat / <team>`, `… main chat shows everyone`), `⌃A`'s refusals and the
+  filter's reports (which cover team chats too, so they say `the chat`). The outside notice names the pane the line was
+  typed in (`Room.name`): in a team chat it says `@who is outside group chat · backend`, never `main chat`.
+- **Left alone on purpose** (wake-orch's call for this change; the wider rename is offered to the owner as a follow-up): the prose word "the room" in the other
+  operator-facing strings (`from the room`, `reopens the room`, the manual's chapter name), the site's and the spec's
+  genre phrases (`one group chat`, "the group chat is the product") and the manager's prompt (model-facing). The roster's
+  pinned `all` row keeps its name.
+- **A long title is cut at its end**, as every title is, so `main chat /` survives a long team name and the `› @name` goes
+  first in a narrow pane (`TestANarrowPaneCutsTheTitleAtItsEndAndKeepsMainChat`: at 36 columns `… › @sydn…`, at 20 `main chat /…`).
+- **The site**: the box-naming sentences in `demo/*.py` changed with it; the genre phrases did not. The filmed clips still
+  show the old title until they are re-filmed, and the site regenerates at the next release.
+
 ## 2026-12-15 — a manager alone in a fresh fleet may start an agent where it was opened, and is told so (the owner, via wake-orch)
 
 A bare `wake` opens the room with the manager alone (2026-10-16), and `spawn_agent` was written for a fleet that already had
@@ -7505,6 +7530,81 @@ request to start one (the owner's two screenshots, a manager in each of two fres
   `Cwd` in the set or standing in for an empty `Dir`, duplicates kept, the manager not first, `list_agents` or `roll_up` plain, the
   description, the schema text or the scope reverted, the model's string spawned, no matching beyond exact, a relative path matched
   by what it names, an unreadable fleet directory matching, a subdirectory counting.
+
+## 2026-12-15 — `main chat` in every string and document an operator or a model reads (the owner, via wake-orch)
+
+The owner's follow-up to the entry above: "rename those too". It supersedes that entry's "Left alone on purpose" bullet;
+the box's title, the filter forms and the team chat's `group chat · <team>` are unchanged.
+
+- **Renamed, 26 strings an operator reads**: the DM head, the help and slash lines (`/new` "without leaving main chat",
+  `/adopt`, `/fork`, `/wake-help`'s rows), the no-addressee and parked-manager refusals, the `/mcp` and `/status` hints, the
+  adopt picker's notice, `⌃Q`'s and `⌃C⌃C`'s and `wake manager`'s lines (`reopens main chat`, `opens main chat`), `wake`'s
+  no-daemon error, the daemon's `/resume … in main chat` refusals, and the reserved-name error, which now names no surface
+  (`how a message is addressed`) since the manager's `spawn_agent` can meet it too.
+- **Where a team's chat reaches the same code, the words name neither pane** (both reviews caught the first draft saying
+  `main chat` there). The DM head is `› you · from chat`: one `FromRoom` bool heads a team chat's send and every restored turn,
+  and a restore remembers no pane. The two no-addressee refusals say `this chat does not guess who you meant` and `this chat
+  has no default addressee`, since `@typo hi` with no manager is refused in a team chat too. The tag on `/clear`, which runs in
+  both, is `main chat or a team chat only`. The reclaimed-history line reads `… older chat history reclaimed` for the same reason.
+  The hints for `@who /status`, `@who /mcp` and `@who !cmd` name main chat, the surface they work from first; a team chat takes
+  the same forms, so the sentences are incomplete there, not false.
+- **Renamed, 6 strings a model reads** (the owner's yes): `send_to_agent`, `send_to_team` and `set_color` say `main chat`, so does the
+  spawn-name refusal, and the manager's prompt says `You do not read main chat or a team's chat` (there are two group chats now,
+  so "the group chat" was ambiguous to it). **`cardDenyReason` drops the surface word**: `the operator denied this`. A card is drawn in
+  the agent's own conversation, never in main chat, so "from the room" was already wrong and "from main chat" would be wrong
+  the other way. A manager woken after an upgrade launches with the new prompt; no fixture pins any of the six.
+- **Two guards keep it so.** `internal/core/mainchatword_test.go` reads every non-test string literal of the tree
+  (argv_test.go's walk) and refuses `\broom\b` and `the group chat`, with no allowlist; `mainchatdocs_test.go` refuses any "room"
+  in the README and the manual but three English phrases ("make room for this", "a card with room", "until there is room"). A
+  new string that says "the room" fails the first, a new paragraph the second. Pinned by their words, not through a
+  constant: the six model-facing strings, the DM head, the `/clear` tag and the two refusals. live-testing.md is renamed too but unguarded
+  (it cites test files and a `decisions.md` heading by name: `what the room costs at 30 agents` stays verbatim).
+- **The manual's chapter 2 is `Main chat`** (`02-main-chat.md`, its headings follow; no link outside the repo was found). Taglines on the site and in the
+  film follow ("One main chat.", "`wake` opens main chat.", "Every fleet seats a manager.", "Pick a team. Main chat shows only them."); the site's
+  `group chat` genre wording (title, description, "one group chat") is unchanged by the owner's choice.
+- **Left alone**: identifiers, files and wire names (`Room`, `room*.go`, `room_history`, `from_room`), comments, test names and messages, the
+  specs, `goals.md`, `deferred.md`, `bugs.md` and this file's earlier entries, and the tape, setup.sh and demo README comments.
+- **The site and the film** regenerate at the next release (`demo/page.py`): the clips already filmed show the old words, and the
+  captions burned into them stay until the film is rebuilt.
+
+## 2026-12-15 — a Shift- or Ctrl-click on a team's header opens its chat to the right, not below (the owner, via wake-orch)
+
+The owner's words: "click on team bar should open the group chat to the right not below". 2026-12-13 made a
+header's Shift-click open the chat below the focused pane, mirroring an agent's row, where Shift-click is `⌃B`. On a
+header that was the wrong half: the owner reaches for a modified click and expects the chat beside the room.
+
+- **A header's Shift-click or Ctrl-click (either, or both) is a new column**, through `openInNewPane` - the placement
+  of a click on an agent's row, not `⌃Y`'s, which is `openRight`, beside the focused pane. So the chat goes to the
+  grid's right end whichever column holds the keys, a window that carries one column replaces the pane on screen
+  (2026-11-20), and a chat already open is only focused. The branch is `dropped`'s alone: an agent's Shift-click stays
+  `openBelow`, now guarded `!chat`, and a header's falls through to the new-column case; `pressedBy` records Ctrl
+  (`agentDrag.ctrl`), which only a header reads. The rule keys on `teamChatTeam(id)`, never on a team's name, so any
+  header that is a chat source (the no-team header, once it is one) takes it.
+- **Why both.** The owner's cmux delivers each modifier as its own report once `CSI > 1 s` is on (a probe, `live-testing.md`
+  §4): `<0` plain, `<4` Shift, `<16` Ctrl, `<20` both, `<2` a right-click. Ctrl was never read before, so a header
+  Ctrl-click was a plain click. Right-clicks stay ignored.
+- **Terminal.app sends a Ctrl or Ctrl+Shift press twice** before its one release (the probe, `live-testing.md` §4). A second
+  press while a drag is armed re-arms it (`press` clears `a.dragged` and the roster press arms it again), so the release
+  opens once whatever the multi-click counter made of the pair (a double click, on a surface with no selection): a header's
+  chat once, an agent's Ctrl+Shift-click below once. No code change; held by the doubled-press cases of
+  `teamheaderclick_test.go` and the two pty tests that send the exact reports, each turned red by a press that disarms the
+  drag and by a double click that opens nothing. Option-click (`<8`) is a plain click: Alt is not read.
+- **A plain click is unchanged** (it picks the room's channel and opens nothing), and so is a modifier held through a
+  drag: the drop zone decides, a pane's lower half opening below. An agent's Ctrl-click is the plain click.
+- **Below stays reachable** by `⌃B` with the cursor on the header and by dropping the header on a pane's lower half;
+  that is also why the header's click no longer says `noRowBelow` from a lower pane: it never goes below.
+- **The owner's report did not reproduce on `c8e00d71`.** "It opened below when I did Ctrl-click, not Shift-click": the
+  exact `<16` report on that build is a plain click (the room's composer title becomes the channel and no chat opens,
+  the pty test run against that build's `agentdrag.go`), and a Shift report opened it below. What reached Wake in that
+  session is not known.
+- **Held by** `teamheaderclick_test.go` (each of Shift, Ctrl and both: a new column; not refused from a lower pane; the
+  chat replaces the conversation shown in a one-column window; appended at the right end from a column that is not the
+  last; an open chat only focused; a drag still drops below; an agent's Ctrl-click is a plain click) and the pty
+  `TestAShiftClickOnATeamHeaderOpensItsChatToTheRightAndCtrlBOpensItBelow` and `TestACtrlClickOnATeamHeaderOpensItsChatToTheRight`.
+  Eight mutations each turn a named test red: the header branch back to `openBelow`; the agent's Shift-click going right;
+  a plain header click opening the chat; a modified drag ignoring its below zone; Ctrl not recorded; Ctrl still picking
+  the channel; `openRight` in place of `openInNewPane`; an agent row reading Ctrl.
+
 ## 2026-12-15 — `wake setup-terminal` reports clicks and checks them; it writes none (the owner, via wake-orch)
 
 The owner's ask: "make sure the setup wizard thing also allows new users to easily set up all the types of clicks".

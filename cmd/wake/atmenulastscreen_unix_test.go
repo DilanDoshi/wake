@@ -89,7 +89,7 @@ func roomOf(t *testing.T, first string, rest ...string) *screen {
 	s := startWake(t, 160, 44, cmdNew, first)
 	s.await("ready")
 	s.send("\x17") // ⌃W to the room
-	s.await("group chat")
+	s.await("main chat")
 	for _, name := range rest {
 		s.send("/new " + name + "\r")
 		s.await("> @" + name)
@@ -148,7 +148,7 @@ func TestAtMenuLeadsWithTheAgentLastMessagedFromItsConversation(t *testing.T) {
 	s.openAgent(lastAlex)
 	tellAgent(s, "hello", "hello")
 	s.send("\x17") // ⌃W closes the pane and hands the keys back to the room
-	s.await("group chat")
+	s.await("main chat")
 	got, cursor := offersAfter(t, s, "@")
 	if want := append([]string{"@" + lastAlex}, offersLess(base, "@"+lastAlex)...); !slices.Equal(got, want) || cursor != 0 {
 		t.Fatalf("after typing in %s's conversation a bare @ offers %v (cursor %d), want %v.\n%s", lastAlex, got, cursor, want, s.dump())
@@ -229,7 +229,7 @@ func TestAtMenuLeavesTheOrderAloneForAParkedAgent(t *testing.T) {
 func TestAtMenuStartsAFreshWindowInTheRostersOrder(t *testing.T) {
 	s := lastRoom(t)
 	early := startWake(t, 160, 44)
-	early.await("group chat")
+	early.await("main chat")
 	early.settle()
 	base, _ := offersAfter(t, early, "@")
 
@@ -241,7 +241,7 @@ func TestAtMenuStartsAFreshWindowInTheRostersOrder(t *testing.T) {
 	tellAgent(s, "@"+name+" ping", "ping")
 
 	late := startWake(t, 160, 44)
-	late.await("group chat")
+	late.await("main chat")
 	late.settle()
 	if got, _ := offersAfter(t, late, "@"); !slices.Equal(got, base) {
 		t.Fatalf("a window opened after the message offers %v, want the order a window with no message has: %v.\n%s", got, base, late.dump())

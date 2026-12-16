@@ -12,9 +12,9 @@ Nothing you say to one reaches the other.
 ```
 wake fork alex           # from the shell, a name from the pool
 wake fork alex backend   # a name you choose
-/fork                    # in the conversation with the keys (in the room: the agent the sidebar has picked)
+/fork                    # in the conversation with the keys (in main chat: the agent the sidebar has picked)
 /fork @alex              # from anywhere: that agent's conversation
-@alex /fork              # the same, aimed from the room
+@alex /fork              # the same, aimed from main chat
 ```
 
 The fork's own conversation opens when the daemon confirms it, and its header names where it came

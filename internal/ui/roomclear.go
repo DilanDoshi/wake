@@ -2,7 +2,7 @@ package ui
 
 // The room's own /clear.
 //
-// A bare /clear in the room empties the group chat in this window and touches
+// A bare /clear in the room empties main chat in this window and touches
 // nothing else: no agent, no conversation, no frame (owner's 2026-10-19 ruling).
 // The room trims its oldest messages by itself now (roomtrim.go), so this is for
 // emptying it by hand. A re-opened window restores its history from the
@@ -17,8 +17,8 @@ import (
 )
 
 const (
-	roomCleared    = "cleared the group chat — agents and their conversations are untouched"
-	roomClearUsage = "/clear on its own clears the group chat; @name /clear clears one agent's conversation"
+	roomCleared    = "cleared %s — agents and their conversations are untouched"
+	roomClearUsage = "/clear on its own clears the chat; @name /clear clears one agent's conversation"
 )
 
 // clearRoom is the room's /clear. An argument is refused rather than guessed at:
@@ -34,7 +34,7 @@ func (a App) clearRoom(arg string) (App, tea.Cmd) {
 	}
 	a = a.withRoomIn(a.focus, a.roomAt(a.focus).cleared(clock()))
 	a.sel, a.selecting = selection{}, false
-	notice.Report("%s", roomCleared)
+	notice.Report(roomCleared, roomName(a.roomAt(a.focus).chat))
 	return a, nil
 }
 

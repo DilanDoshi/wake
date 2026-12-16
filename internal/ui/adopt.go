@@ -113,7 +113,7 @@ const (
 	// pickerDrawn is said on the notice row when the listing lands, because
 	// below 120 columns the room is not drawn at all - so an operator in a
 	// conversation would otherwise see nothing happen.
-	pickerDrawn = "the claude sessions on this machine are listed in the room"
+	pickerDrawn = "the claude sessions on this machine are listed in main chat"
 
 	// adoptAsked and adoptAskedN are said when the frames go out rather than
 	// when they are confirmed: the daemon refuses an import for real reasons -

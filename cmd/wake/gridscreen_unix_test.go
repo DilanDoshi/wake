@@ -38,7 +38,7 @@ func scriptedGridScreen(t *testing.T, script string, cols, rows int) (*screen, [
 	s := startWakeInAConversation(t, cols, rows)
 	s.await("ready")
 	s.send("\x17") // ⌃W back to the room
-	s.await("group chat")
+	s.await("main chat")
 	s.send("/new robin\r")
 	s.await("> @robin") // the draft itself: an esc before it clears nothing
 	// /new drafts a mention instead of opening a pane (starts.go's
@@ -49,7 +49,7 @@ func scriptedGridScreen(t *testing.T, script string, cols, rows int) (*screen, [
 	s.send("\x1b")
 	s.settle()
 	s.send("\x17")
-	s.await("group chat")
+	s.await("main chat")
 
 	s.settle()
 
@@ -79,7 +79,7 @@ func panesOnScreen(s *screen) int {
 // the label and greedy about the fill on both sides of it, and matched per
 // occurrence rather than per line: two boxes' top borders can share one
 // terminal row (a narrow room beside a freshly opened pane), and reading the
-// whole row as one field list let the room's own title - "group chat ›
+// whole row as one field list let the room's own title - "main chat ›
 // @robin" once a fresh spawn has drafted a mention into it, see starts.go's
 // draftMention - be misread as a *pane* named @robin.
 var titleSegment = regexp.MustCompile(`╭─*(.*?)─*╮`)
@@ -101,10 +101,10 @@ func paneTitles(s *screen) []string {
 			switch {
 			case label == "":
 				continue
-			case strings.Contains(label, "group chat"):
+			case strings.Contains(label, "main chat"):
 				// The room's own title, narrowed or not - never a pane named
 				// for whichever agent it narrowed to.
-				out = append(out, "group chat")
+				out = append(out, "main chat")
 			default:
 				for _, f := range strings.Fields(label) {
 					if strings.HasPrefix(f, "@") {
@@ -139,7 +139,7 @@ func TestCtrlYOpensAColumnOnScreen(t *testing.T) {
 	if got := panesOnScreen(s); got != 2 {
 		t.Fatalf("want the room and one conversation on screen, got %d panes.\n%s", got, s.dump())
 	}
-	if !strings.Contains(s.text(), "group chat") {
+	if !strings.Contains(s.text(), "main chat") {
 		t.Fatalf("⌃Y lost the room, which is the pane that never closes.\n%s", s.dump())
 	}
 
@@ -210,8 +210,8 @@ func TestCtrlWClosesOnePaneOnScreen(t *testing.T) {
 	s.send("\x17")
 	s.settle()
 	s.send("\x17")
-	s.await("the room stays open")
-	if !titled(s, "group chat") {
+	s.await("main chat stays open")
+	if !titled(s, "main chat") {
 		t.Fatalf("⌃W closed the room, which is the one pane always drawn.\n%s", s.dump())
 	}
 }
@@ -227,7 +227,7 @@ func TestAClickFocusesAColumnOnScreen(t *testing.T) {
 
 	// The room's own composer row, on the left half of the frame. Clicking it
 	// must move the keys off the conversation that just opened.
-	row := s.rowOf("group chat")
+	row := s.rowOf("main chat")
 	if row < 0 {
 		t.Fatalf("the room is not on screen.\n%s", s.dump())
 	}

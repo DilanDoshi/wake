@@ -153,7 +153,7 @@ var killSignalGrace = 2 * time.Second
 // fleet (rpc.FleetCommand), since a bare `wake` starts a new one.
 func emergencyLine(fleet string) string {
 	return fmt.Sprintf("Wake stopped responding and was closed without parking anything. "+
-		"The fleet is untouched - `%s` reopens the room, `%s` says what is there.",
+		"The fleet is untouched - `%s` reopens main chat, `%s` says what is there.",
 		rpc.FleetCommand(fleet), rpc.FleetCommand(fleet, cmdStatus))
 }
 

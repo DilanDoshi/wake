@@ -437,7 +437,7 @@ func spawnAgent() Tool {
 				return "", err
 			}
 			if impersonatesChrome(o.Name) {
-				return "", fmt.Errorf("%q reads as the operator or the system on the roster and in the room, which an operator reads as Wake's own; a name you give an agent must not be one of those - pick a plain name, or leave it out to have one assigned", o.Name)
+				return "", fmt.Errorf("%q reads as the operator or the system on the roster and in main chat, which an operator reads as Wake's own; a name you give an agent must not be one of those - pick a plain name, or leave it out to have one assigned", o.Name)
 			}
 			id, err := f.Spawn(ctx, at, o)
 			if err != nil {
@@ -463,7 +463,7 @@ func sendToAgent() Tool {
 
 	return Tool{
 		Name:        "send_to_agent",
-		Description: "Send a message to one agent, which starts a turn. Address it by the id from list_agents, never by display name. This costs what a turn costs and the operator sees it in the room, so it is not a way to check on somebody - agent_status is.",
+		Description: "Send a message to one agent, which starts a turn. Address it by the id from list_agents, never by display name. This costs what a turn costs and the operator sees it in main chat, so it is not a way to check on somebody - agent_status is.",
 		Schema:      schema,
 		Call: func(ctx context.Context, f Fleet, args map[string]any) (string, error) {
 			id, err := agentID(args)

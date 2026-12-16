@@ -5,14 +5,14 @@ Three kinds, in three places.
 ## `wake …` — at the shell
 
 ```
-wake                    start a new fleet, name it, and open it on the room
+wake                    start a new fleet, name it, and open it on main chat
 wake --fleet <name>     open a fleet that already exists (a bare `wake` always makes a new one)
 wake fleets             every fleet on this machine, and what each is: running, parked, crashed or stopped
 wake new [name]         open a conversation with a new agent, with a name you choose
 wake attach <who>       open a conversation with one already running, by name or id
 wake fork <who> [name]  branch a conversation: a new agent with the same history so far
 wake import [<id>]      adopt a claude session this machine already has
-wake manager            start the manager from a shell (the room seats one by default)
+wake manager            start the manager from a shell (a fleet seats one by default)
 wake setup-terminal     configure your terminal: Shift+Enter → a newline, Cmd+←/→ → line start/end; which clicks reach Wake
 wake status             what is running, and each agent's teams (`--team <name>`: one team's members)
 wake stop               stop every session and the daemon, forget what was parked, and remove the fleet
@@ -21,10 +21,10 @@ wake --version          which build you have
 wake help               this list
 ```
 
-**`wake` starts a fleet and opens the room; `wake new` opens a conversation.** A bare `wake` makes a
+**`wake` starts a fleet and opens main chat; `wake new` opens a conversation.** A bare `wake` makes a
 *new* fleet each time and names it from the pool, so the obvious command is no longer the way back —
 `wake --fleet <name>` reopens one you already have, and `wake fleets` lists them. A fleet you left with
-`⌃Q⌃Q` comes back as you left it (chapter 4); a new one spawns no agent: the room opens with the
+`⌃Q⌃Q` comes back as you left it (chapter 4); a new one spawns no agent: main chat opens with the
 manager alone, and `/new` or `wake new` starts one.
 
 **`wake setup-terminal`** sets your terminal up for Wake and says what it could not. For Ghostty,
@@ -143,7 +143,7 @@ command that ships without a line here fails the build; `/wake-help` draws the s
 
 ```
 /resume [<name>|<team>|all]         bring a parked session back, or every parked one of a team
-/new [<name>] [in <dir>]            start an agent without leaving the room; takes the spawn flags too
+/new [<name>] [in <dir>]            start an agent without leaving main chat; takes the spawn flags too
 /name [@who] <new-name>             rename a session
 /task [@who] <what it is on>        set the label beside its name
 /color [@who] <colour>|none         an identity hue — seven named colours, or none to clear
@@ -152,7 +152,7 @@ command that ships without a line here fails the build; `/wake-help` draws the s
 /team [@who] none                    take it off every team
 /park [@who|@team]                  park one session, as ⌃C does, or every live one of a team
 /quit [@who|@team]                  end one session and what it started and drop its row (transcript stays for /resume), or a team's after a confirm
-/adopt                              adopt a claude session this machine already has, from the room
+/adopt                              adopt a claude session this machine already has, from main chat
 /manager                            the switch: start one, wake a parked one, or park a running one
 /manager-stop                       end the manager for good (a fresh /manager starts a new one)
 /board                              the fleet as one row per agent; ⇥ tiles it into a live wall; a fleet bigger than the screen scrolls
@@ -161,11 +161,11 @@ command that ships without a line here fails the build; `/wake-help` draws the s
 /wake-name [<name>]                 rename this fleet; bare says its name
 /jump [<filter>]                    find an agent by a few letters of its name and open it in a new pane; ⌃F is the same (see below)
 /chat <team>                        open that team's group chat in a new column; a plain line in it goes to the whole team (chapter 2)
-/fork [@who]                        branch a conversation: a new agent with its history so far; bare is the one with the keys, or in the room the one the sidebar has picked
+/fork [@who]                        branch a conversation: a new agent with its history so far; bare is the one with the keys, or in main chat the one the sidebar has picked
 /wake-help [<filter>]               every key and command Wake has, narrowed as you type; read-only (see below)
 /friends [skip|ollie|bo|puff|none]  the friend on the usage bar; bare opens a picker that previews in the corner
-/groupchat-filter [on|off]          whether a lone @name narrows the room by default (bare reports)
-/clear                              in the room only: empty the group chat in this window (agents untouched)
+/groupchat-filter [on|off]          whether a lone @name narrows main chat and team chats by default (bare reports)
+/clear                              in main chat or a team chat only: empty it in this window (agents untouched)
 /reauth                             recover a fleet knocked out by an expired shared login
 /mcp [@who]                         an agent's MCP servers: status, sign in, reconnect, on/off, tools
 /login                              the auth panel — sign in or check status
@@ -187,11 +187,11 @@ expanded — nothing else on the way from a composer would do it.
 
 **Everything else beginning with `/` goes straight to the agent**, exactly as in Claude Code —
 `/model opus`, `/clear`, `/compact`, `/context`, and every command you have in `.claude/commands/`.
-The one exception is a bare `/clear` typed in the room: it empties the group chat in this window and
-reaches no agent. In a conversation, and as `@name /clear` in the room, `/clear` still clears that
-agent's conversation. The room keeps itself light: when it holds 3,000 messages it drops the oldest 1,000
+The one exception is a bare `/clear` typed in main chat or a team's chat: it empties that chat in this window and
+reaches no agent. In a conversation, and as `@name /clear` in main chat, `/clear` still clears that
+agent's conversation. Main chat keeps itself light: when it holds 3,000 messages it drops the oldest 1,000
 and says so, briefly, in the notice row. No agent or conversation is touched.
-A window opened later rebuilds the room from the transcripts, so the clear and the trim are this window's.
+A window opened later rebuilds main chat from the transcripts, so the clear and the trim are this window's.
 Wake claims those words and passes the rest through untouched, and there is a guard whose whole job
 is to keep it that way. If Wake ever swallowed one of yours you would lose a Claude Code feature
 with no error, which is why the guard is over *what Wake must not claim* rather than over what it does.
@@ -207,7 +207,7 @@ in other terminals, and under tmux or an editor's terminal, it is a small block 
 `WAKE_FRIEND_ART=blocks` asks for the block drawing anywhere.
 
 `/park`, `/quit` and `/resume` take a **team** as well as one agent - see
-[Parking or quitting a team](04-lifecycle.md#parking-or-quitting-a-team). In the room, `@backend /park`
+[Parking or quitting a team](04-lifecycle.md#parking-or-quitting-a-team). In main chat, `@backend /park`
 and `@backend /quit` mean the same; every other `@team /command` of Wake's is refused, since it is
 per-agent.
 
@@ -231,7 +231,7 @@ within each anyone **blocked on you comes first**. With nothing typed the box is
 (no wrap), the border counts what is above and below the window, and `↵` opens the cursored agent **in a new
 column** exactly as a click on its sidebar row does. `⌃B` opens it below the focused pane (from a pane that is
 already the bottom of its column it says so and the box stays up) and `⌃D` opens it in the focused pane,
-never replacing the room. `⎋` or a second `⌃F` closes it, and `⌃C` closes it and parks the agent in front of
+never replacing main chat. `⎋` or a second `⌃F` closes it, and `⌃C` closes it and parks the agent in front of
 you, as it does from every menu.
 
 The box is a search box, so it owns the keyboard while it is up: a key it has no use for is swallowed rather
@@ -241,7 +241,7 @@ deletes a word, `⌃U` and `⌃K` delete to either end. `/resume`'s search box d
 parked in an earlier run is still `/resume`'s.
 
 `/fork` is what `⌃F` was before it became the finder. It branches the conversation you are in, `/fork @alex` branches
-that agent's from anywhere, and `@alex /fork` is the same aimed from the room; see [chapter 5](05-forking.md).
+that agent's from anywhere, and `@alex /fork` is the same aimed from main chat; see [chapter 5](05-forking.md).
 
 ## `/wake-help` — the list, inside Wake
 
@@ -308,9 +308,9 @@ reaches the rest). The names appear at once and the
 paths a moment later, because the directory is read off the goroutine that draws: a file share that
 has stopped answering costs you the file list and never the window.
 
-**In the room the agent you messaged last comes first.** Start a message with `@` and the agent you last
+**In main chat the agent you messaged last comes first.** Start a message with `@` and the agent you last
 sent something to is at the top with the highlight on it, so `↵` or `⇥` addresses it again. It counts when
-you named it in the room (`@cg-orch …`), when you sent anything in its own conversation, and when a `!cmd` was
+you named it in main chat (`@cg-orch …`), when you sent anything in its own conversation, and when a `!cmd` was
 delivered to it; a message to a team, to `@all`, or one with no `@name` (which goes to the manager) does not
 count, and neither does a message that reached the whole fleet in open mention mode. With a few letters typed it
 moves up only if it matches them (`@cg` puts `cg-merge-agent` above `cg-orch` if that was the last one), a
@@ -330,11 +330,11 @@ output to that agent, as Claude Code's own `!` does — it reads them and answer
 anything else, so `!ls` works in a conversation with an agent that has ended or is parked; that agent is
 sent nothing, and a notice says so.
 
-In the room, `@name !git status` runs the line in that agent's directory, draws it in its thread, and
+In main chat, `@name !git status` runs the line in that agent's directory, draws it in its thread, and
 sends it there; `@team` and `@all` are refused, because a shell line has one directory. A bare `!cmd`
-in the room runs where `wake` started and reaches nobody. The room draws the line as your own row and
+in main chat runs where `wake` started and reaches nobody. Main chat draws the line as your own row and
 folds what it printed under it — three rows and a `⤷ +N lines · ⌃E or click to expand` pointer, while
-`… exited N` and `… timed out` stay drawn — and a reopened room draws it the same way.
+`… exited N` and `… timed out` stay drawn — and a reopened main chat draws it the same way.
 
 Output is capped so a runaway command cannot fill your transcript, and there is a deadline — but the
 deadline signals the whole process group rather than one pid, so a command that spawned children
@@ -345,7 +345,7 @@ commands. It is one line, run, and its output.
 
 ## `@…` — addressing
 
-In the room, `@name` addresses one agent and `@all` addresses everybody. With no `@`, the room
+In main chat, `@name` addresses one agent and `@all` addresses everybody. With no `@`, main chat
 refuses the message and says so — in a group chat with thirty members, "send to whoever" is not
 something you can mean.
 

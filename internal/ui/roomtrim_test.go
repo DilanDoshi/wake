@@ -323,7 +323,7 @@ func TestATrimIsAnnouncedOnceInATimedNotice(t *testing.T) {
 		}
 		return a
 	}
-	want := roomTrimNotice(roomTrimEvents)
+	want := roomTrimNotice("", roomTrimEvents)
 	if !strings.Contains(want, "1,000") || !strings.Contains(want, "agents untouched") {
 		t.Fatalf("the notice %q does not name the count and say agents are untouched", want)
 	}
@@ -375,7 +375,7 @@ func TestTrimsOwedWhileAConversationHoldsTheKeysAreSaidTogether(t *testing.T) {
 		t.Fatalf("announced while a conversation held the keys: %q", noticeNow())
 	}
 	a = a.showRoom()
-	if got, want := noticeNow(), roomTrimNotice(2*roomTrimEvents); got != want {
+	if got, want := noticeNow(), roomTrimNotice("", 2*roomTrimEvents); got != want {
 		t.Errorf("back in the room the notice reads %q, want %q", got, want)
 	}
 	if a.room.trimmed != 0 {
@@ -442,7 +442,7 @@ func TestTrimsOwedAreSaidWhenAConversationIsClosed(t *testing.T) {
 		t.Fatalf("announced while a conversation held the keys: %q", noticeNow())
 	}
 	a = a.closeDM()
-	if got, want := noticeNow(), roomTrimNotice(roomTrimEvents); got != want {
+	if got, want := noticeNow(), roomTrimNotice("", roomTrimEvents); got != want {
 		t.Errorf("closing the conversation said %q, want %q", got, want)
 	}
 }
