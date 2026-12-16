@@ -556,7 +556,8 @@ One line each; the full argument is in the named file or `docs/notes/decisions.m
   pane Grid.OpenBelow's rules allow (`CanOpenBelow`, one split per column, the room included) it opens below
   that pane, anywhere else in a new column (the pane shown, in a window that carries one column), and an agent
   already on screen is focused, never moved. **A team's header is a drag source too** (owner's 2026-12-13 ask): its drag
-  drops that team's chat, a Shift-click opens it below the focused pane, and a plain click still picks the channel; a
+  drops that team's chat, a Shift- or Ctrl-click opens it in a new column (`openInNewPane`, as a click on an agent's
+  row does; below is `⌃B` or a drop on a pane's lower half; owner's 2026-12-15 ask), and a plain click still picks the channel; a
   team's name cannot be copied by dragging or double-clicking it, as an agent's cannot. Esc,
   any other key, a resize, a button-less motion (what a terminal reports after a lost release) or letting go
   anywhere in the sidebar's column, the strip under it included, cancels, and esc is nothing else (it must
@@ -564,7 +565,7 @@ One line each; the full argument is in the named file or `docs/notes/decisions.m
   alt+esc and runes, and that report is not typed). It is drawn at the pointer as a tag in the agent's hue
   with the zone outlined where the agent will be drawn, laid over the frame like a screen selection: the outline
   is built when the zone changes (the drop recomputes it, so a layout that changes mid-drag only leaves the
-  drawing stale), nothing re-lays out until the drop, and a frame with no live drag is untouched. A **Shift-click**
+  drawing stale), nothing re-lays out until the drop, and a frame with no live drag is untouched. An agent's **Shift-click**
   opens below the focused pane as `⌃B` does; Wake asks the terminal to deliver one with XTSHIFTESCAPE
   (`CSI > 1 s`, in the title stack's push) and gives it back (`CSI > 0 s`) on the ordinary exit, the
   emergency exit and around a hand-over - not after a SIGKILL or a panic Bubble Tea does not recover, as with
@@ -723,7 +724,7 @@ One line each; the full argument is in the named file or `docs/notes/decisions.m
   (`Fleet.channelKey`), and its title reads `main chat / no team` (`channelLabel`, the one place the word becomes the label).
 - **A team has a group chat of its own** (owner's 2026-12-13 ask, reversing `deferred.md`'s one-room ruling): a pane locked
   to one team (`group chat · backend`, `· backend › @kit` narrowed), a `Room` with `Room.chat` set, opened from the
-  roster's header by the drag, a Shift-click, `⌃D` `⌃Y` `⌃B` with the cursor on it, or `/chat <team>`; one per team,
+  roster's header by the drag, a Shift- or Ctrl-click (a new column), `⌃D` `⌃Y` `⌃B` with the cursor on it, or `/chat <team>`; one per team,
   `⌃W` closes it and it is not restored. The pane id is `team:<team>` (`App.teamChats`); `inRoom()` is "the focus is a
   group chat" and `roomAt`/`withRoomAt` the one door to a room by pane id. Every event and line of yours goes to the room
   and each chat (`eachRoom`; a hidden line is an append, not a render), a history reply folds into all of them and a chat
