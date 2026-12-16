@@ -7804,3 +7804,24 @@ and `⌃]`; the legend and `/wake-help` lines (they already say `↑` takes queu
 **Held by** `recallchat_test.go` (each ruling; twenty-eight mutants of the behaviour all killed), `recall347_test.go` and the recorded
 `midturn-recall-now-2-1-347.jsonl` (claude 2.1.347's cancel, its receipt and the send-now), and the pty
 `cmd/wake/takebackchatscreen_unix_test.go` (the real binary, a fake agent that honours the cancel).
+
+## 2026-12-16 — Linux and WSL2: the clipboard tool, and what the first Linux run found (Phase A of `windows-audit.md`, via wake-orch)
+
+**Wake runs on Linux and under WSL2; native Windows is not supported** (README, manual chapter 1). The suite had only ever run on
+macOS, and one plain-lane run in a Linux container (`docs/notes/windows-audit.md`) found:
+
+- **`scripts/install.sh` ended at once under dash with no controlling terminal.** `{ : </dev/tty; } 2>/dev/null` is a failed redirection
+  on a *special* builtin, which POSIX makes fatal to a non-interactive shell, and dash is `/bin/sh` on Debian and Ubuntu (WSL's
+  default). The probe is `true </dev/tty` now. Held by running the script under `sh`, `dash` and `bash --posix`.
+- **Three daemon tests assumed the maintainer's Mac**: the socket-path limit (`kernelMaxSocketPath`: 103 on darwin, 107 on Linux;
+  `maxSocketPath` stays the smaller, held to it), the lease check (it called any open fd 3 the lease, and Go on Linux holds its
+  cgroup `cpu.max` there - the lease is now recognised as a pipe), and a wake that started the machine's real `claude`.
+
+**The machine's own clipboard on Linux is the tool for the session in use** (`nativeCommands`): `wl-copy` with `WAYLAND_DISPLAY`,
+else `xclip` or `xsel` with `DISPLAY`, when installed; none over ssh or on a console, where OSC 52 alone carries the copy, as before.
+WSLg's Wayland and X11 clipboards reach Windows', so this is also WSL2's native copy. Not matched against Claude Code: these tools are
+Wake's own addition to the layers `clipboard.go` names.
+
+**`clip.exe` is left out on purpose.** It reads its input in the console's code page, not UTF-8, so a non-ASCII copy would reach the
+Windows clipboard mangled - and a native copy runs beside OSC 52, so a mangled one could replace a correct one. A WSL2 user without
+WSLg has OSC 52, which Windows Terminal is reported to honour (unconfirmed on Windows). Revisit only with a way to hand clip.exe UTF-16 that someone has checked on Windows.

@@ -9,6 +9,14 @@ Every Wake agent is a Claude Code session, so Wake checks for `claude` before it
 Claude Code ([setup](https://code.claude.com/docs/en/setup)), sign in, open a new terminal, and run
 `wake` again.
 
+## Copying does nothing on Linux or in WSL2
+
+A copy goes to the terminal as OSC 52, which most terminals turn into a clipboard write. When yours
+does not (some terminals, and most over ssh without their setting on), Wake also uses the tool for your
+session if it is installed: `wl-copy` on Wayland (WSLg included), or `xclip` or `xsel` on X11. Install
+`wl-clipboard` or `xclip` with your package manager. With no display at all (a plain ssh session) only
+OSC 52 is left, and it needs your terminal's permission to write the clipboard.
+
 ## "Claude Code is not signed in" is pinned at the foot of main chat
 
 Wake asked claude (`claude auth status`) when main chat opened, and it said nobody is signed in, so
