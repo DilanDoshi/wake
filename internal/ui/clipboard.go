@@ -224,13 +224,52 @@ func (a App) writeSequence(turn uint64, seq string) tea.Cmd {
 // when there is one. Neither is fatal: OSC 52 is still on its way.
 func nativeCopy(text string) error {
 	var errs []error
-	if os.Getenv("TMUX") != "" {
-		errs = append(errs, run(text, "tmux", "load-buffer", "-w", "-"))
-	}
-	if runtime.GOOS == "darwin" {
-		errs = append(errs, run(text, "pbcopy"))
+	for _, argv := range nativeCommands(runtime.GOOS, os.Getenv, exec.LookPath) {
+		errs = append(errs, run(text, argv[0], argv[1:]...))
 	}
 	return errors.Join(errs...)
+}
+
+// nativeCommands are the clipboard tools to run, in order: tmux's buffer under
+// tmux, then the platform's own. macOS has pbcopy. On Linux (WSL2 with WSLg
+// included, whose Wayland and X11 clipboards reach Windows') it is the tool for
+// the session in use - wl-copy on Wayland, xclip or xsel on X11 - when one is
+// installed; with no display (ssh, a console) there is none and OSC 52 carries
+// the copy. Windows has none: clip.exe reads the console's code page, not UTF-8.
+func nativeCommands(goos string, env func(string) string, look func(string) (string, error)) [][]string {
+	var cmds [][]string
+	if env("TMUX") != "" {
+		cmds = append(cmds, []string{"tmux", "load-buffer", "-w", "-"})
+	}
+	switch goos {
+	case "darwin":
+		cmds = append(cmds, []string{"pbcopy"})
+	case "linux":
+		if argv := linuxClipboardTool(env, look); argv != nil {
+			cmds = append(cmds, argv)
+		}
+	}
+	return cmds
+}
+
+// linuxClipboardTool is the first installed tool whose display this session has.
+func linuxClipboardTool(env func(string) string, look func(string) (string, error)) []string {
+	for _, c := range []struct {
+		display string
+		argv    []string
+	}{
+		{"WAYLAND_DISPLAY", []string{"wl-copy"}},
+		{"DISPLAY", []string{"xclip", "-selection", "clipboard"}},
+		{"DISPLAY", []string{"xsel", "--clipboard", "--input"}},
+	} {
+		if env(c.display) == "" {
+			continue
+		}
+		if _, err := look(c.argv[0]); err == nil {
+			return c.argv
+		}
+	}
+	return nil
 }
 
 // run feeds text to a command's stdin, bounded so a clipboard tool that hangs
