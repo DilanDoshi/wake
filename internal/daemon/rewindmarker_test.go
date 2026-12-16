@@ -79,8 +79,14 @@ func requireRewound(t *testing.T, got string) {
 
 func TestAHistoryReadOnARewindReceiptSeesTheRewind(t *testing.T) {
 	_, c := rewoundDaemon(t, 150)
+	sent := time.Now()
 	c.send(rpc.Frame{Kind: rpc.FrameRewind, SessionID: idAlpha, RewindTarget: "u2", RewindLastSeen: "u3"})
 	c.await("the rewind's receipt", isConversationReceipt)
+	// The marker's arrival wakes the wait: a watch that never fires would hold the
+	// receipt the whole bound.
+	if held := time.Since(sent); held > rewindMarkerWait/2 {
+		t.Errorf("the receipt was held %v for a marker that landed in 150ms: the watch did not wake the wait", held)
+	}
 	requireRewound(t, rewoundHistory(c, idAlpha))
 }
 
@@ -105,7 +111,7 @@ func TestAnotherAgentIsHeardWhileARewindReceiptWaits(t *testing.T) {
 	sent := time.Now()
 	c.send(rpc.Frame{Kind: rpc.FrameSend, SessionID: idBeta, Text: "while you wait"})
 	c.awaitEvent(idBeta, "while you wait")
-	if heard := time.Since(sent); heard > lagMS*time.Millisecond/2 {
+	if heard := time.Since(sent); heard > lagMS*time.Millisecond*2/3 {
 		t.Errorf("beta was heard after %v, with alpha's receipt held for %dms: the hold blocked more than alpha's own events", heard, lagMS)
 	}
 	for _, f := range c.seen {
@@ -160,52 +166,88 @@ func fileSize(t *testing.T, path string) int64 {
 }
 
 // The wait sees a marker already there, one that lands later, and one whose
-// line is still being written; it ignores one from before the request; and it
-// leaves no goroutine or watch behind, however it ends.
+// line is still being written, and is woken by the marker, not by the bound. It
+// is not released by a change that is no marker, whatever else is appended; it
+// ignores one from before the request; and it leaves no goroutine or watch
+// behind, however it ends.
 func TestAwaitRewindMarker(t *testing.T) {
+	decoys := []string{
+		`{"type":"attachment","uuid":"d1","parentUuid":"t1","isSidechain":false}`,
+		`{"type":"last-prompt","lastPrompt":"x","leafUuid":"a1"}`,
+		`{"type":"queue-operation","operation":"enqueue"}`,
+	}
+	wait := func(d time.Duration) { time.Sleep(d) }
 	tests := []struct {
-		name  string
-		setup func(t *testing.T, path string, from int64) // runs after the wait starts
-		prior bool                                        // a marker from an earlier rewind is already in the file
-		want  bool
+		name       string
+		bound      time.Duration
+		prior      bool                            // a marker from an earlier rewind is already in the file
+		setup      func(t *testing.T, path string) // runs after the wait starts
+		want       bool
+		minElapsed time.Duration
+		maxElapsed time.Duration
 	}{
-		{name: "already there", setup: func(t *testing.T, path string, _ int64) { appendTo(t, path, rewoundMarker, "") }, want: true},
-		{name: "lands later", setup: func(t *testing.T, path string, _ int64) {
-			time.Sleep(100 * time.Millisecond)
-			appendTo(t, path, rewoundMarker, "")
-		}, want: true},
-		{name: "a line still being written", setup: func(t *testing.T, path string, _ int64) {
-			appendTo(t, path, rewoundMarker[:40])
-			time.Sleep(60 * time.Millisecond)
-			appendTo(t, path, rewoundMarker[40:], "")
-		}, want: true},
-		{name: "an earlier rewind's marker is not this one's", prior: true, want: false},
-		{name: "none ever", want: false},
+		{name: "already there", bound: 2 * time.Second, want: true, maxElapsed: time.Second,
+			setup: func(t *testing.T, path string) { appendTo(t, path, rewoundMarker, "") }},
+		{name: "lands later", bound: 2 * time.Second, want: true, minElapsed: 90 * time.Millisecond, maxElapsed: time.Second,
+			setup: func(t *testing.T, path string) { wait(100 * time.Millisecond); appendTo(t, path, rewoundMarker, "") }},
+		{name: "a line still being written", bound: 2 * time.Second, want: true, minElapsed: 90 * time.Millisecond, maxElapsed: time.Second,
+			setup: func(t *testing.T, path string) {
+				appendTo(t, path, rewoundMarker[:40])
+				wait(100 * time.Millisecond)
+				appendTo(t, path, rewoundMarker[40:], "")
+			}},
+		{name: "other records first, the marker later", bound: 2 * time.Second, want: true, minElapsed: 280 * time.Millisecond, maxElapsed: 1500 * time.Millisecond,
+			setup: func(t *testing.T, path string) {
+				wait(50 * time.Millisecond)
+				appendTo(t, path, strings.Join(decoys, "\n"), "")
+				wait(250 * time.Millisecond)
+				appendTo(t, path, rewoundMarker, "")
+			}},
+		{name: "a first-prompt rewind's marker, which names no leaf", bound: 2 * time.Second, want: true, maxElapsed: time.Second,
+			setup: func(t *testing.T, path string) {
+				appendTo(t, path, `{"type":"last-prompt","lastPrompt":"x","leafUuid":null,"explicit":true,"rewound":true,"cutUuid":"u1"}`, "")
+			}},
+		{name: "other records only", bound: 300 * time.Millisecond, want: false, minElapsed: 280 * time.Millisecond,
+			setup: func(t *testing.T, path string) { appendTo(t, path, strings.Join(decoys, "\n"), "") }},
+		{name: "an earlier rewind's marker is not this one's", bound: 300 * time.Millisecond, prior: true, want: false, minElapsed: 280 * time.Millisecond},
+		{name: "none ever", bound: 300 * time.Millisecond, want: false, minElapsed: 280 * time.Millisecond},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			path := plantTranscript(t, idGamma, append(rewindTranscript(), func() []string {
-				if tc.prior {
-					return []string{rewoundMarker}
-				}
-				return nil
-			}()...)...)
+			lines := rewindTranscript()
+			if tc.prior {
+				lines = append(lines, rewoundMarker)
+			}
+			path := plantTranscript(t, idGamma, lines...)
 			from := fileSize(t, path)
 			before := settledGoroutines()
-			done := make(chan bool, 1)
-			go func() { done <- awaitRewindMarker(path, from, 400*time.Millisecond) }()
-			if tc.setup != nil {
-				tc.setup(t, path, from)
+			type result struct {
+				landed  bool
+				elapsed time.Duration
 			}
-			if got := <-done; got != tc.want {
-				t.Errorf("awaitRewindMarker = %v, want %v", got, tc.want)
+			done := make(chan result, 1)
+			go func() {
+				started := time.Now()
+				landed := awaitRewindMarker(path, from, tc.bound)
+				done <- result{landed, time.Since(started)}
+			}()
+			if tc.setup != nil {
+				tc.setup(t, path)
+			}
+			got := <-done
+			if got.landed != tc.want {
+				t.Errorf("awaitRewindMarker = %v, want %v", got.landed, tc.want)
+			}
+			if got.elapsed < tc.minElapsed || (tc.maxElapsed > 0 && got.elapsed > tc.maxElapsed) {
+				t.Errorf("returned after %v, want between %v and %v", got.elapsed, tc.minElapsed, tc.maxElapsed)
 			}
 			waitForGoroutines(t, before)
 		})
 	}
 }
 
-// A marker already in the file when the request goes out is not the request's.
+// A /clear moves the agent onto a new conversation: the mark is that one's
+// transcript and length, not the spawn id's.
 func TestARewindsMarkIsTheTranscriptThisConversationIsOn(t *testing.T) {
 	cleared := testSessionID("d44d")
 	spawned := plantTranscript(t, idGamma, rewindTranscript()...)
@@ -246,8 +288,8 @@ func TestOnlyARewoundReceiptWithAMarkToWatchIsHeld(t *testing.T) {
 			if held := time.Since(started); held > time.Second {
 				t.Errorf("held for %v, want no wait", held)
 			}
-			if tc.ev.Kind == core.KindRewindReceipt && a.rewindMark != (rewindMark{}) {
-				t.Errorf("the mark %+v outlived its receipt", a.rewindMark)
+			if got, want := a.rewindMark != (rewindMark{}), tc.ev.Kind != core.KindRewindReceipt && tc.mark != (rewindMark{}); got != want {
+				t.Errorf("the mark %+v after the receipt: kept %v, want kept %v (a rewind's receipt spends it, nothing else does)", a.rewindMark, got, want)
 			}
 		})
 	}

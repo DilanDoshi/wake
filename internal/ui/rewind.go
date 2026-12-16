@@ -252,9 +252,10 @@ func (a App) moveRewind(by int) App {
 // succeeded, so the transcript is exactly what it was and the draft is
 // untouched, and notice.Report is the only account of it.
 //
-// A success means Claude has already rewritten the transcript on disk - the
-// receipt follows the marker landing, never a race this client has to wait
-// out - so the rewound conversation is re-read tree-aware regardless of which
+// A success means the transcript on disk has been rewritten - claude's own
+// receipt goes out ~100 ms before its marker, so the daemon holds it until the
+// marker lands (daemon/rewindmarker.go) - so the rewound conversation is re-read
+// tree-aware regardless of which
 // pane has the focus: an operator who tabbed away still finds the dead branch
 // gone next time they look. Only the prefill is focus-gated, because handing
 // the rewound prompt to a composer nobody is reading is a draft that appears

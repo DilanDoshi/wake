@@ -2,13 +2,11 @@ package daemon
 
 // Holding a rewind's receipt until claude's marker is on disk.
 //
-// Claude answers a rewind_conversation on stdout at once and appends the
-// last-prompt marker that makes the rewind real about 100 ms later, in its
-// transcript writer's next batch (2.1.288 to 2.1.347, rewind-hop-*.jsonl). A
-// window re-reads the conversation when the receipt reaches it, so a receipt
-// that went out first sent the read to a file with no marker yet: it came back
-// with the turns just rewound. fanOut waits here instead, so the receipt is
-// what the window's re-read has always taken it for.
+// Claude answers a rewind_conversation at once and appends the last-prompt
+// marker in its transcript writer's next flush, about 100 ms later (2.1.288 to
+// 2.1.347, rewind-hop-*.jsonl). A window re-reads the conversation on the
+// receipt, so one that went out first read a file with no marker yet. fanOut
+// waits here, so the receipt is what that re-read has always taken it for.
 
 import (
 	"bufio"
@@ -19,8 +17,11 @@ import (
 	"github.com/DilanDoshi/wake/internal/core"
 )
 
-// rewindMarkerWait bounds how long a rewind's receipt is held for its marker.
-var rewindMarkerWait = 2 * time.Second
+// claudeFlush is how long claude's transcript writer batches before it appends.
+const claudeFlush = 100 * time.Millisecond
+
+// rewindMarkerWait bounds how long a receipt is held: twenty flushes.
+var rewindMarkerWait = 20 * claudeFlush
 
 // rewindMark is where a rewind's marker will land: the transcript the agent was
 // writing, and how long it was before the request went out.
@@ -38,7 +39,8 @@ func (a *agent) rewind(target, lastSeen string) error {
 }
 
 // noteRewindMark records the conversation claude is writing now - after a
-// /clear that is not the id this agent was spawned under - and its length.
+// /clear that is not the id this agent was spawned under - and its length. No
+// transcript yet means no marker to wait for: the receipt is not held.
 func (a *agent) noteRewindMark() {
 	var mark rewindMark
 	if path, ok := transcriptPath(a.conversation()); ok {
@@ -52,7 +54,8 @@ func (a *agent) noteRewindMark() {
 }
 
 // holdRewindReceipt blocks fanOut, and so this agent's events alone, until the
-// marker a rewound receipt stands for is on disk, or the bound passes.
+// marker a rewound receipt stands for is on disk, or the bound passes. One mark
+// is noted at a time: of two rewinds in flight the second goes out unheld.
 func (a *agent) holdRewindReceipt(ev core.Event) {
 	if ev.Kind != core.KindRewindReceipt || ev.Rewind == nil {
 		return
@@ -65,7 +68,7 @@ func (a *agent) holdRewindReceipt(ev core.Event) {
 		return
 	}
 	if !awaitRewindMarker(mark.path, mark.from, rewindMarkerWait) {
-		logf("wake: session %s: claude's rewind marker was not on disk after %s; its receipt goes out without it", a.id, rewindMarkerWait)
+		logf("wake: session %s: claude's rewind marker was not on disk when its receipt was forwarded (waits up to %s)", a.id, rewindMarkerWait)
 	}
 }
 
@@ -96,12 +99,17 @@ func awaitRewindMarker(path string, from int64, bound time.Duration) bool {
 // markerPast reads only what the transcript gained since from. A line still
 // being written does not decode, and is looked at again on the next change.
 func markerPast(path string, from int64) bool {
+	if _, ok := regularTranscript(path); !ok {
+		return false
+	}
 	f, err := os.Open(path)
 	if err != nil {
+		logf("wake: could not read %s for a rewind's marker: %v", path, err)
 		return false
 	}
 	defer func() { _ = f.Close() }()
 	if _, err := f.Seek(from, io.SeekStart); err != nil {
+		logf("wake: could not read %s for a rewind's marker: %v", path, err)
 		return false
 	}
 	br := bufio.NewReaderSize(f, 64*1024)
