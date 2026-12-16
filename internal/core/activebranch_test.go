@@ -7,7 +7,9 @@ package core
 
 import (
 	"bytes"
+	"encoding/json"
 	"maps"
+	"strings"
 	"testing"
 )
 
@@ -24,6 +26,16 @@ func a(uuid, parent string) TranscriptNode {
 
 func marker(leaf string) TranscriptNode {
 	return TranscriptNode{Kind: "last-prompt", Rewound: true, LeafUUID: leaf}
+}
+
+// att and sys are the two records claude chains between a rewind marker's leaf
+// and the prompt it cut: a turn-end attachment, a local command's output.
+func att(uuid, parent string) TranscriptNode {
+	return TranscriptNode{UUID: uuid, ParentUUID: parent, Kind: "attachment"}
+}
+
+func sys(uuid, parent string) TranscriptNode {
+	return TranscriptNode{UUID: uuid, ParentUUID: parent, Kind: "system"}
 }
 
 func TestActiveBranch(t *testing.T) {
@@ -104,6 +116,83 @@ func TestActiveBranch(t *testing.T) {
 			},
 			want: []string{"a", "b", "e", "f"},
 			gone: []string{"c", "d", "x"},
+		},
+		{
+			// 2.1.288 on: the marker names the last assistant (b), but the cut
+			// prompt - and so the replacement - hangs off the turn-end attachment
+			// t written under it, before the marker.
+			name: "a turn-end attachment between the leaf and the cut is a hop",
+			in: []TranscriptNode{
+				u("a", ""), a("b", "a"), att("t", "b"),
+				u("c", "t"), a("d", "c"),
+				marker("b"),
+				u("e", "t"), a("f", "e"),
+			},
+			want: []string{"a", "b", "t", "e", "f"},
+			gone: []string{"c", "d"},
+		},
+		{
+			// A local command: its user record is the leaf, its output the
+			// system record the next prompt hangs off.
+			name: "a local command's system record after the leaf is a hop",
+			in: []TranscriptNode{
+				u("a", ""), a("b", "a"), att("t", "b"),
+				u("cav", "t"), u("cmd", "cav"), sys("out", "cmd"),
+				u("c", "out"), a("d", "c"),
+				marker("cmd"),
+				u("e", "out"), a("f", "e"),
+			},
+			want: []string{"a", "b", "t", "cav", "cmd", "out", "e", "f"},
+			gone: []string{"c", "d"},
+		},
+		{
+			name: "hops chain: a system record under an attachment under the leaf",
+			in: []TranscriptNode{
+				u("a", ""), a("b", "a"), att("t", "b"), sys("s", "t"),
+				u("c", "s"), a("d", "c"),
+				marker("b"),
+				u("e", "s"), a("f", "e"),
+			},
+			want: []string{"a", "b", "t", "s", "e", "f"},
+			gone: []string{"c", "d"},
+		},
+		{
+			name: "a rewind through a hop with no continuation stays on the marker's leaf",
+			in: []TranscriptNode{
+				u("a", ""), a("b", "a"), att("t", "b"),
+				u("c", "t"), a("d", "c"),
+				marker("b"),
+			},
+			want: []string{"a", "b"},
+			gone: []string{"c", "d", "t"},
+		},
+		{
+			// The dead branch's own trailing attachment (x, under the dead
+			// answer d) is no hop: a hop never enters a user or assistant record
+			// written before the marker, so nothing grafted onto x lives.
+			name: "the dead branch's trailing attachment is not a hop into the old turn",
+			in: []TranscriptNode{
+				u("a", ""), a("b", "a"), att("t", "b"),
+				u("c", "t"), a("d", "c"), att("x", "d"),
+				marker("b"),
+				u("e", "t"), a("f", "e"),
+				u("y", "x"), a("z", "y"), // newer still, and naming the dead branch
+			},
+			want: []string{"a", "b", "t", "e", "f"},
+			gone: []string{"c", "d", "x", "y", "z"},
+		},
+		{
+			name: "stacked rewinds through hops keep only the newest branch",
+			in: []TranscriptNode{
+				u("a", ""), a("b", "a"), att("t", "b"),
+				u("c", "t"), a("d", "c"), att("t2", "d"),
+				marker("b"),
+				u("e", "t"), a("f", "e"), att("t3", "f"), // first continuation
+				marker("b"), // rewound to b again
+				u("g", "t"), a("h", "g"),
+			},
+			want: []string{"a", "b", "t", "g", "h"},
+			gone: []string{"c", "d", "t2", "e", "f", "t3"},
 		},
 	}
 	for _, tc := range cases {
@@ -191,4 +280,87 @@ func TestFileHistoryLinesAreNeitherNodesNorEvents(t *testing.T) {
 	if got, want := ActiveBranch(all), ActiveBranch(without); !maps.Equal(got, want) || len(got) == 0 {
 		t.Errorf("the active branch moved with file-history lines in it: %d nodes, want %d", len(got), len(want))
 	}
+}
+
+// The four recordings of a rewind followed by a new prompt, on claude 2.1.288,
+// 2.1.310 and 2.1.347 (skeletons: ids, parents, text and markers only). In each
+// the marker names the last assistant, or a local command's own user record,
+// while the replacement hangs off a record written after that and before the
+// marker - so every re-read lost the new exchange.
+func TestActiveBranchKeepsTheReplacementAfterARewindOnEveryRecordedVersion(t *testing.T) {
+	for _, name := range []string{
+		"rewind-hop-attachment-2.1.288",
+		"rewind-hop-localcommand-2.1.310",
+		"rewind-hop-attachment-2.1.347",
+		"rewind-hop-localcommand-2.1.347",
+	} {
+		t.Run(name, func(t *testing.T) {
+			lines := readLines(t, "testdata/transcript/"+name+".jsonl")
+			var nodes []TranscriptNode
+			for _, l := range lines {
+				if n, ok := DecodeTranscriptNode(l); ok {
+					nodes = append(nodes, n)
+				}
+			}
+			set := ActiveBranch(nodes)
+			byText := recordedPrompts(t, lines)
+			for _, word := range []string{"one", "threeb"} {
+				if !set[byText[word]] {
+					t.Errorf("the prompt %q is on the live branch but the reconstruction dropped it", word)
+				}
+			}
+			for _, word := range []string{"two", "three"} {
+				if set[byText[word]] {
+					t.Errorf("the prompt %q was rewound away but the reconstruction kept it", word)
+				}
+			}
+			if cut, parent := recordedCut(t, lines); cut != "" && !set[parent[cut]] {
+				t.Errorf("the cut prompt's parent %s is not on the live branch", parent[cut])
+			}
+		})
+	}
+}
+
+// recordedPrompts maps each typed prompt's last word to its record's uuid -
+// "reply with the word two and nothing else" is "two".
+func recordedPrompts(t *testing.T, lines [][]byte) map[string]string {
+	t.Helper()
+	out := map[string]string{}
+	for _, l := range lines {
+		var f struct {
+			Type, UUID string
+			Message    struct{ Content []struct{ Text string } }
+		}
+		if err := json.Unmarshal(l, &f); err != nil || f.Type != "user" || len(f.Message.Content) == 0 {
+			continue
+		}
+		fields := strings.Fields(f.Message.Content[0].Text)
+		if len(fields) >= 6 && fields[0] == "reply" {
+			out[fields[4]] = f.UUID
+		}
+	}
+	return out
+}
+
+// recordedCut is the marker's cutUuid (claude 2.1.335 on; empty before) and
+// every record's parent, so a test can hold the hop rule to the exact answer.
+func recordedCut(t *testing.T, lines [][]byte) (string, map[string]string) {
+	t.Helper()
+	parent, cut := map[string]string{}, ""
+	for _, l := range lines {
+		var f struct {
+			Type, UUID, ParentUUID, CutUUID string
+			Rewound                         bool
+		}
+		if err := json.Unmarshal(l, &f); err != nil {
+			continue
+		}
+		if f.UUID != "" {
+			parent[f.UUID] = f.ParentUUID
+		}
+		if f.Type == "last-prompt" && f.Rewound {
+			cut = f.CutUUID
+		}
+	}
+	return cut, parent
 }
