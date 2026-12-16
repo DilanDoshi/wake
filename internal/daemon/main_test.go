@@ -411,7 +411,9 @@ func fakeLeaseEnvironment(sid string) int {
 func fakeFDCheck(sid string) int {
 	fd, _ := strconv.Atoi(os.Getenv("WAKE_FAKE_FORBIDDEN_FD"))
 	file := os.NewFile(uintptr(fd), "test lease")
-	if _, err := file.Stat(); err == nil {
+	// The lease is an anonymous pipe. An open descriptor that is not one is the
+	// runtime's own (Go on Linux keeps its cgroup cpu.max open, usually as fd 3).
+	if info, err := file.Stat(); err == nil && info.Mode()&os.ModeNamedPipe != 0 {
 		emitText(sid, "test lease descriptor inherited")
 	} else {
 		emitText(sid, "test lease descriptor closed")
