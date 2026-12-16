@@ -181,6 +181,46 @@ func TestADebugLogLandsBesideTheSocket(t *testing.T) {
 	}
 }
 
+// A name that already ends in the extension is the file's name, not a stem:
+// `--debug-file qa.log` is debug/qa.log, never debug/qa.log.log. The extension
+// is read the way the claim key folds case, since the two can be one file.
+func TestADebugNameThatEndsInTheExtensionIsNotGivenASecondOne(t *testing.T) {
+	socket := filepath.Join(t.TempDir(), "wake.sock")
+	dir := filepath.Join(filepath.Dir(socket), debugDirName)
+
+	for name, want := range map[string]string{
+		"qa":         "qa.log",
+		"qa.log":     "qa.log",
+		"qa.LOG":     "qa.LOG",
+		"v1.2":       "v1.2.log",
+		"qa.log.old": "qa.log.old.log",
+	} {
+		got, err := debugFilePath(socket, name)
+		if err != nil {
+			t.Fatalf("debugFilePath(%q): %v", name, err)
+		}
+		if got != filepath.Join(dir, want) {
+			t.Errorf("--debug-file %s is placed at %q, want %q", name, got, filepath.Join(dir, want))
+		}
+	}
+}
+
+// `qa` and `qa.log` are one file, so they are one claim: the second is refused
+// as a repeat of the first would be.
+func TestADebugNameAndItsExtensionedFormClaimTheSameLog(t *testing.T) {
+	s := newServer(filepath.Join(t.TempDir(), "wake.sock"))
+	if _, err := s.configFor(rpc.Frame{SessionID: idAlpha, DebugFile: "qa"}); err != nil {
+		t.Fatalf("the first session could not claim the debug log: %v", err)
+	}
+	second, err := s.configFor(rpc.Frame{SessionID: idBeta, DebugFile: "qa.log"})
+	if err == nil {
+		t.Fatalf("qa.log claimed %q beside qa; both are debug/qa.log", second.DebugFile)
+	}
+	if !strings.Contains(err.Error(), "qa.log") {
+		t.Errorf("the refusal does not name the file the operator asked for: %v", err)
+	}
+}
+
 // A log that cannot be placed refuses the spawn rather than starting a session
 // that logs nowhere - the same ruling addWorktree makes one file over.
 func TestADebugLogThatCannotBePlacedIsAnError(t *testing.T) {

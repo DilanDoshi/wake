@@ -17,6 +17,8 @@ import (
 // running under (this machine's own dev shell has TERM_PROGRAM=ghostty).
 func clearDetectionEnv(t *testing.T) {
 	t.Helper()
+	// Nothing here is on a terminal, whatever the one `go test` was run from is.
+	pinOutputWidth(t, 0)
 	for _, k := range []string{
 		"TERM_PROGRAM", "TERM", "WEZTERM_PANE", "KITTY_WINDOW_ID",
 		"ALACRITTY_WINDOW_ID", "ALACRITTY_SOCKET", "ALACRITTY_LOG",

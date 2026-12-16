@@ -37,8 +37,8 @@ package rpc
 // this is daemon/manager.go's ruling arriving one field over - **a path on the
 // wire lets anything that can dial this socket choose where a session writes**.
 // The wire carries one segment, Wake owns the directory (see
-// daemon/debuglog.go), and Wake appends the extension, so the name cannot
-// choose one either.
+// daemon/debuglog.go), and Wake appends `.log` unless the name ends in it, so the
+// name cannot choose any other extension.
 
 import (
 	"fmt"

@@ -35,13 +35,11 @@ func runSetupTerminalClicks(e termsetup.Emulator, env map[string]string, mux ter
 	if err := say(out, ""); err != nil {
 		return err
 	}
-	for _, line := range termsetup.ClickSection(e) {
-		if err := say(out, "%s", line); err != nil {
-			return err
-		}
+	if err := sayLines(out, termsetup.ClickSection(e, outputWidth())); err != nil {
+		return err
 	}
 	if mux != termsetup.NoMultiplexer {
-		if err := say(out, "%s", termsetup.MultiplexerClickNote(mux)); err != nil {
+		if err := sayWrapped(out, "", termsetup.MultiplexerClickNote(mux)); err != nil {
 			return err
 		}
 	}
@@ -65,7 +63,7 @@ func runCheckClicksOnly(e termsetup.Emulator, env map[string]string, mux termset
 		return errors.New("wake setup-terminal --check-clicks needs a terminal: run it in the window whose clicks you want to check")
 	}
 	if mux != termsetup.NoMultiplexer {
-		if err := say(out, "%s", termsetup.MultiplexerClickNote(mux)); err != nil {
+		if err := sayWrapped(out, "", termsetup.MultiplexerClickNote(mux)); err != nil {
 			return err
 		}
 	}
@@ -81,12 +79,7 @@ func checkClicks(e termsetup.Emulator, mux termsetup.Multiplexer, out io.Writer)
 	if err != nil {
 		return fmt.Errorf("click check: %w", err)
 	}
-	for _, line := range termsetup.ClickReport(e, probe) {
-		if err := say(out, "%s", line); err != nil {
-			return err
-		}
-	}
-	return nil
+	return sayLines(out, termsetup.ClickReport(e, probe, outputWidth()))
 }
 
 func sayClickWarnings(e termsetup.Emulator, env map[string]string, out io.Writer) error {
@@ -95,7 +88,7 @@ func sayClickWarnings(e termsetup.Emulator, env map[string]string, out io.Writer
 		return err
 	}
 	for _, w := range warnings {
-		if err := say(out, "warning: %s", w); err != nil {
+		if err := sayWrapped(out, "warning: ", w); err != nil {
 			return err
 		}
 	}
