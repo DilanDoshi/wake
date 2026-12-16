@@ -19,6 +19,10 @@ const chatTitle = "group chat · backend"
 // column and its divider, left of the sidebar.
 const chatLeft = 90
 
+// besideRows is how far apart two boxes in neighbouring columns may sit and still be side by side:
+// their tops differ by a row today, and a chat opened below is a pane's height away.
+const besideRows = 1
+
 // header is the sidebar row drawing a team's header, or -1.
 func (s *screen) header(cols int, team string) int {
 	return sidebarRowOf(s.lines(), cols, "─ "+team+" ─")
@@ -89,19 +93,23 @@ func TestDraggingATeamHeaderOpensItsChatAndAPlainLineReachesTheWholeTeam(t *test
 	s.send("\x15") // ⌃U: clear the draft
 }
 
-func TestAChatOpenedBelowOnceAndClosedByCtrlW(t *testing.T) {
+func TestAShiftClickOnATeamHeaderOpensItsChatToTheRightAndCtrlBOpensItBelow(t *testing.T) {
 	const cols, rows = 200, 40
 	withScriptedAgent(t, "")
 	t.Setenv("WAKE_SOCKET", tempSocket(t))
 	s := startWakeInAConversation(t, cols, rows)
 	teamedFleet(t, s)
 
-	// Shift-click opens it below the focused pane, which is the room's.
+	// Shift-click opens it in a new column, beside the room: its box is level with the room's,
+	// give or take the row the room's working line takes, not a pane's height under it.
 	y := s.header(cols, "backend")
 	s.send(sgr(4, "M", cols-4, y) + sgr(4, "m", cols-4, y))
-	frame := s.awaitFrame("the chat under the room", func(rows []string) bool { return rowIn(rows, chatTitle) >= 0 })
-	if room, chat := rowIn(frame, "main chat ─"), rowIn(frame, chatTitle); chat <= room {
-		t.Errorf("the chat's box is on row %d, the room's on row %d: it did not open below.\n%s", chat, room, s.dump())
+	frame := s.awaitFrame("the chat beside the room", func(rows []string) bool { return rowIn(rows, chatTitle) >= 0 })
+	if room, chat := rowIn(frame, "main chat ─"), rowIn(frame, chatTitle); max(chat-room, room-chat) > besideRows {
+		t.Errorf("the chat's box is on row %d, the room's on row %d: it did not open beside the room.\n%s", chat, room, s.dump())
+	}
+	if !strings.Contains(region(frame, chatLeft, cols-sidebarCols, 0, rows), chatTitle) {
+		t.Errorf("the chat is not in the second column.\n%s", s.dump())
 	}
 
 	// A team has one chat: asking for it again only focuses it.
@@ -111,11 +119,47 @@ func TestAChatOpenedBelowOnceAndClosedByCtrlW(t *testing.T) {
 		t.Errorf("%d boxes are titled %q, want one chat per team.\n%s", n, chatTitle, s.dump())
 	}
 
-	// ⌃W closes the chat and leaves the room.
+	// ⌃W closes the chat and leaves the room; ⌃B, the cursor still on the header, opens it below.
 	s.send("\x17")
 	s.awaitGone(chatTitle)
 	if !strings.Contains(s.text(), "main chat") {
 		t.Errorf("the room went with the chat.\n%s", s.dump())
+	}
+	s.send("\x02") // ⌃B
+	frame = s.awaitFrame("the chat under the room", func(rows []string) bool { return rowIn(rows, chatTitle) >= 0 })
+	if room, chat := rowIn(frame, "main chat ─"), rowIn(frame, chatTitle); chat <= room {
+		t.Errorf("the chat's box is on row %d, the room's on row %d: ⌃B did not open it below.\n%s", chat, room, s.dump())
+	}
+}
+
+// A Ctrl-click, which cmux and Terminal.app report as SGR button 0 plus bit 16 (live-testing.md §4),
+// opens the chat the way a Shift-click does, and so does both held (bit 20). Terminal.app sends the press
+// of either twice before the one release, and that opens it once.
+func TestACtrlClickOnATeamHeaderOpensItsChatToTheRight(t *testing.T) {
+	const cols, rows = 200, 40
+	withScriptedAgent(t, "")
+	t.Setenv("WAKE_SOCKET", tempSocket(t))
+	s := startWakeInAConversation(t, cols, rows)
+	teamedFleet(t, s)
+
+	for _, held := range []struct {
+		name          string
+		bits, presses int
+	}{{"Ctrl", 16, 1}, {"Ctrl, press doubled", 16, 2}, {"Ctrl+Shift, press doubled", 20, 2}} {
+		y := s.header(cols, "backend")
+		s.send(strings.Repeat(sgr(held.bits, "M", cols-4, y), held.presses) + sgr(held.bits, "m", cols-4, y))
+		frame := s.awaitFrame("the chat beside the room after a "+held.name+" click", func(rows []string) bool { return rowIn(rows, chatTitle) >= 0 })
+		if room, chat := rowIn(frame, "main chat ─"), rowIn(frame, chatTitle); max(chat-room, room-chat) > besideRows {
+			t.Errorf("%s: the chat's box is on row %d, the room's on row %d: it did not open beside the room.\n%s", held.name, chat, room, s.dump())
+		}
+		if n := strings.Count(strings.Join(s.settle(), "\n"), chatTitle); n != 1 {
+			t.Errorf("%s: %d boxes are titled %q, want the one chat.\n%s", held.name, n, chatTitle, s.dump())
+		}
+		s.send("\x17") // ⌃W
+		s.awaitGone(chatTitle)
+		if !strings.Contains(s.text(), "main chat ─") {
+			t.Errorf("%s: the room is no longer titled for all: a click filtered it.\n%s", held.name, s.dump())
+		}
 	}
 }
 

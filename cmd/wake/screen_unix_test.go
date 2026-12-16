@@ -29,6 +29,7 @@ import (
 	"github.com/hinshun/vt10x"
 
 	"github.com/DilanDoshi/wake/internal/core"
+	"github.com/DilanDoshi/wake/internal/termsetup"
 )
 
 // screenTimeout bounds every wait for something to appear on screen. Generous,
@@ -89,7 +90,13 @@ type screen struct {
 	cols int
 	rows int
 	raw  rawTail // the bytes the binary wrote, for what vt10x reads and forgets
+
+	configHome string // the scratch XDG_CONFIG_HOME the binary ran under
 }
+
+// screenConfigHomeTold is whether startWakeIn marks the first-run notice seen in
+// the scratch config home. True for every test but the one about the notice itself.
+var screenConfigHomeTold = true
 
 // rawTail keeps at least the newest rawTailKeep bytes a pty carried: a sequence
 // the screen does not show (a title stack push, the pop that restores it) is
@@ -172,7 +179,17 @@ func startWakeIn(t *testing.T, dir string, cols, rows int, args ...string) *scre
 	// every room it opens, which is a real behaviour change no screen test here
 	// is asserting on - and it is what made TestTheRoomDrawsAWorkingLineOnARealScreen
 	// flake under full-suite load.
-	cmd.Env = append(withoutTerminalDetectionEnv(os.Environ()), "TERM=xterm-256color", "XDG_CONFIG_HOME="+t.TempDir())
+	//
+	// The notice is for every terminal on a machine that has not been told, so the
+	// scratch config home carries the once-ever marker: a screen test is never the
+	// machine's first launch.
+	configHome := t.TempDir()
+	if screenConfigHomeTold {
+		if err := termsetup.MarkPromptSeen(configHome); err != nil {
+			t.Fatalf("mark the first-run notice seen: %v", err)
+		}
+	}
+	cmd.Env = append(withoutTerminalDetectionEnv(os.Environ()), "TERM=xterm-256color", "XDG_CONFIG_HOME="+configHome)
 	cmd.Env = append(cmd.Env, home...)
 	if testParentLeaseRead != nil {
 		childFD := 3 + len(cmd.ExtraFiles)
@@ -192,6 +209,8 @@ func startWakeIn(t *testing.T, dir string, cols, rows int, args ...string) *scre
 		term: vt10x.New(vt10x.WithSize(cols, rows), vt10x.WithWriter(ptmx)),
 		cols: cols,
 		rows: rows,
+
+		configHome: configHome,
 	}
 
 	go func() {

@@ -22,7 +22,8 @@
 //   - wake fleets           the named fleets on this machine.
 //   - wake setup-terminal   make Shift+Enter send a newline and Cmd+Left/Right
 //     jump to line start/end in the composer, by configuring the host terminal
-//     to send the byte sequences Wake reads for them. See internal/termsetup.
+//     to send the byte sequences Wake reads for them; and say which clicks the
+//     terminal gives Wake, with a check of what arrives. See internal/termsetup.
 //   - wake daemon           serve: what EnsureRunning forks. Not a user
 //     command.
 //   - wake mcp              serve the manager's tools on stdin and stdout.
@@ -143,7 +144,7 @@ var usage = `usage:
   wake status             what is running, and each agent's team
   wake stop               stop every session and the daemon
   wake fleets             the named fleets on this machine
-  wake setup-terminal     Shift+Enter newline, Cmd+Left/Right line start/end, via your terminal
+  wake setup-terminal     Shift+Enter newline, Cmd+Left/Right line start/end, and which clicks reach Wake
   wake upgrade            install the newest release over this binary
   wake --version          the build installed here
 
@@ -167,7 +168,8 @@ flags, on wake status:
 
 flags, on wake setup-terminal:
   --yes, -y               skip the confirmation prompt
-  --undo                  remove what wake setup-terminal added`
+  --undo                  remove what wake setup-terminal added
+  --check-clicks          click, Shift-click, Ctrl-click and drag in a box, and say which reach Wake; changes nothing`
 
 func main() {
 	// Before any verb dispatch: a wake binary re-exec'd as an agent's supervisor

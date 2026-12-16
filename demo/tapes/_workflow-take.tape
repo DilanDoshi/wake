@@ -14,6 +14,6 @@
 # The socket path is left in .work/take-socket for record.sh's fleet check.
 
 Set TypingSpeed 1ms
-Type `source ./.work/env.sh && take=$(mktemp -d /tmp/wake-take.XXXXXX) && mkdir $take/tally && export HOME=$(cd -P $take && pwd)/home WAKE_SOCKET=$take/tally/wake.sock PATH=${WF_BIN:+$WF_BIN:}$PATH && echo $WAKE_SOCKET > ./.work/take-socket && mkdir -p $HOME/.claude/projects $HOME/tally && cd $HOME/tally && seq 3 > a.txt && seq 5 > b.txt && seq 12 > c.txt && seq 8 > d.txt && git init -q -b main && git -c user.name=tally -c user.email=dev@tally.dev add -A && git -c user.name=tally -c user.email=dev@tally.dev commit -qm init && clear || exit 1`
+Type `source ./.work/env.sh && take=$(mktemp -d /tmp/wake-take.XXXXXX) && mkdir $take/tally && export HOME=$(cd -P $take && pwd)/home WAKE_SOCKET=$take/tally/wake.sock PATH=${WF_BIN:+$WF_BIN:}$PATH && echo $WAKE_SOCKET > ./.work/take-socket && mkdir -p $HOME/.claude/projects $HOME/tally $HOME/.config/wake && : > $HOME/.config/wake/terminal-setup-prompted && cd $HOME/tally && seq 3 > a.txt && seq 5 > b.txt && seq 12 > c.txt && seq 8 > d.txt && git init -q -b main && git -c user.name=tally -c user.email=dev@tally.dev add -A && git -c user.name=tally -c user.email=dev@tally.dev commit -qm init && clear || exit 1`
 Enter
 Sleep 2s

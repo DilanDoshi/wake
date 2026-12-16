@@ -7251,7 +7251,7 @@ each split once - are unchanged, so it is no tiling and no multiplexer).
 - **A leading `@word` that names nobody** (a file mention) goes where the room sends it, to the manager (parity; the
   owner, via wake-orch).
 - **It opens the ways an agent does, from the header**: drag (`dragSource` takes a header; outline, tag and drop zones
-  are id-based and unchanged), Shift-click below the focused pane, `⌃Y` `⌃B` `⌃D` with the roster cursor on a header,
+  are id-based and unchanged), Shift-click (below the focused pane; a new column since 2026-12-15), `⌃Y` `⌃B` `⌃D` with the roster cursor on a header,
   `/chat <team>` (with or without the `@`; its open is handed back through Update, since the command table is read
   while the package initializes). A plain click or `↵` on a header still filters the room. One per team: opening an open
   one focuses it. `all` is no team and no drag source.
@@ -7608,3 +7608,123 @@ the box's title, the filter forms and the team chat's `group chat · <team>` are
   specs, `goals.md`, `deferred.md`, `bugs.md` and this file's earlier entries, and the tape, setup.sh and demo README comments.
 - **The site and the film** regenerate at the next release (`demo/page.py`): the clips already filmed show the old words, and the
   captions burned into them stay until the film is rebuilt.
+
+## 2026-12-15 — a Shift- or Ctrl-click on a team's header opens its chat to the right, not below (the owner, via wake-orch)
+
+The owner's words: "click on team bar should open the group chat to the right not below". 2026-12-13 made a
+header's Shift-click open the chat below the focused pane, mirroring an agent's row, where Shift-click is `⌃B`. On a
+header that was the wrong half: the owner reaches for a modified click and expects the chat beside the room.
+
+- **A header's Shift-click or Ctrl-click (either, or both) is a new column**, through `openInNewPane` - the placement
+  of a click on an agent's row, not `⌃Y`'s, which is `openRight`, beside the focused pane. So the chat goes to the
+  grid's right end whichever column holds the keys, a window that carries one column replaces the pane on screen
+  (2026-11-20), and a chat already open is only focused. The branch is `dropped`'s alone: an agent's Shift-click stays
+  `openBelow`, now guarded `!chat`, and a header's falls through to the new-column case; `pressedBy` records Ctrl
+  (`agentDrag.ctrl`), which only a header reads. The rule keys on `teamChatTeam(id)`, never on a team's name, so any
+  header that is a chat source (the no-team header, once it is one) takes it.
+- **Why both.** The owner's cmux delivers each modifier as its own report once `CSI > 1 s` is on (a probe, `live-testing.md`
+  §4): `<0` plain, `<4` Shift, `<16` Ctrl, `<20` both, `<2` a right-click. Ctrl was never read before, so a header
+  Ctrl-click was a plain click. Right-clicks stay ignored.
+- **Terminal.app sends a Ctrl or Ctrl+Shift press twice** before its one release (the probe, `live-testing.md` §4). A second
+  press while a drag is armed re-arms it (`press` clears `a.dragged` and the roster press arms it again), so the release
+  opens once whatever the multi-click counter made of the pair (a double click, on a surface with no selection): a header's
+  chat once, an agent's Ctrl+Shift-click below once. No code change; held by the doubled-press cases of
+  `teamheaderclick_test.go` and the two pty tests that send the exact reports, each turned red by a press that disarms the
+  drag and by a double click that opens nothing. Option-click (`<8`) is a plain click: Alt is not read.
+- **A plain click is unchanged** (it picks the room's channel and opens nothing), and so is a modifier held through a
+  drag: the drop zone decides, a pane's lower half opening below. An agent's Ctrl-click is the plain click.
+- **Below stays reachable** by `⌃B` with the cursor on the header and by dropping the header on a pane's lower half;
+  that is also why the header's click no longer says `noRowBelow` from a lower pane: it never goes below.
+- **The owner's report did not reproduce on `c8e00d71`.** "It opened below when I did Ctrl-click, not Shift-click": the
+  exact `<16` report on that build is a plain click (the room's composer title becomes the channel and no chat opens,
+  the pty test run against that build's `agentdrag.go`), and a Shift report opened it below. What reached Wake in that
+  session is not known.
+- **Held by** `teamheaderclick_test.go` (each of Shift, Ctrl and both: a new column; not refused from a lower pane; the
+  chat replaces the conversation shown in a one-column window; appended at the right end from a column that is not the
+  last; an open chat only focused; a drag still drops below; an agent's Ctrl-click is a plain click) and the pty
+  `TestAShiftClickOnATeamHeaderOpensItsChatToTheRightAndCtrlBOpensItBelow` and `TestACtrlClickOnATeamHeaderOpensItsChatToTheRight`.
+  Eight mutations each turn a named test red: the header branch back to `openBelow`; the agent's Shift-click going right;
+  a plain header click opening the chat; a modified drag ignoring its below zone; Ctrl not recorded; Ctrl still picking
+  the channel; `openRight` in place of `openInNewPane`; an agent row reading Ctrl.
+
+## 2026-12-15 — `wake setup-terminal` reports clicks and checks them; it writes none (the owner, via wake-orch)
+
+The owner's ask: "make sure the setup wizard thing also allows new users to easily set up all the types of clicks".
+Wake reads five: a click, a drag, a Shift-click, a Ctrl-click and a double or triple one. A terminal may keep a
+modified click for its own selection or context menu, and Wake can only ask for it (XTSHIFTESCAPE, `CSI > 1 s`).
+
+**The finding that shaped it: no terminal Wake already writes needs a click line.** Ghostty works as it is, Alacritty
+cannot be changed, and Kitty can only be changed globally. So the verb **prints** what each terminal does, prints the
+steps for a setting, and **checks** what arrives; it writes nothing for clicks, and the marker and snippets stay byte
+for byte what earlier versions wrote (the marker's text is part of recognition: a line added to a snippet would not reach
+a user who has the marker, and would break their Undo). Every click has a key that does the same (`⌃B`/`⌃Y` on a row
+or header, `⇧↑↓` and `↵`), so a click that cannot arrive costs nothing that cannot be done from the keyboard.
+
+- **What each terminal does** (`internal/termsetup/knowledge_clicks.go`; every row is its docs, or its open source where
+  the docs are silent, or an observation, and `wake setup-terminal --check-clicks` is the proof):
+  - **Ghostty.** Shift-click arrives once the program asks (`mouse-shift-capture`'s default `false` "can be
+    conditionally overridden by the running program with the `XTSHIFTESCAPE` sequence"; `never` refuses it, `true` and
+    `always` send it): docs `ghostty.org/docs/config/reference`, `tip.ghostty.org/docs/vt/csi/xtshiftescape`; source
+    `src/Surface.zig` `mouseShiftCapture`. Ctrl-click arrives: on macOS the context-menu path is skipped while the program
+    has the mouse (`SurfaceView_AppKit.swift` `menu(for:)`, "so that we can handle ctrl+left-click in the terminal
+    app"); the docs are silent. Two config lines refuse clicks, `mouse-reporting = false` and `mouse-shift-capture = never`,
+    so a read-only audit warns on them. It reads the four files Ghostty loads, in its order (`config.ghostty` then `config`
+    under XDG, then the same two under `~/Library/Application Support/com.mitchellh.ghostty`; a later file overrides an
+    earlier one, ghostty.org/docs/config), the last assignment winning, and a boolean is false as `0`, `f`, `F` or `false`
+    (`src/cli/args.zig` `parseBool`); it does not follow a `config-file` include.
+  - **cmux.** Libghostty-based, "not a fork of Ghostty", reads `~/.config/ghostty/config` (its README). Its own AppKit
+    view is its own code, so only the owner's probe of 2026-12-15 proves it: plain, Shift, Ctrl, Ctrl+Shift and
+    right-click all arrived with XTSHIFTESCAPE on. A second probe by the owner in the check: all five ticked, but "ctrl
+    click/drag didn't work but click drag did": **a drag with Ctrl held does not arrive as a drag in cmux** (a Ctrl-click
+    does). Wake has no Ctrl-drag, so it is recorded, and the check's drag step asks for a plain drag and says "pressed with
+    Ctrl held: drag with no key held" rather than tick, or stay silent, on a modified one (`Probe.Press`).
+  - **Terminal.app.** Observed, not documented: the owner's probe (2026-12-15) saw plain `<0`, Shift `<4`, Ctrl `<16`,
+    Ctrl+Shift `<20`, Option `<8` and right `<2` all arrive in SGR encoding. **Ctrl and Ctrl+Shift send the press twice, then
+    one release**, so the check counts a press identical to the one still held as the same click (`Probe.Press`). A drag was
+    not in that probe, **but the owner's full `--check-clicks` in Terminal.app (2026-12-15) ticked all five, the drag
+    included, and counted the doubled Ctrl press once.** Apple's page says only "View > Allow Mouse Reporting", on by
+    default for a new window.
+  - **Kitty.** Keeps Shift-click for itself even while a program has the mouse (the default `mouse_map` has
+    `shift+left press grabbed mouse_selection normal`); no XTSHIFTESCAPE in its repository. Its docs say "If you want to
+    unmap a button, map it to nothing", so `mouse_map shift+left press grabbed` and `mouse_map shift+left click grabbed`
+    should give it back, **untested against a real Kitty, and global: it takes Shift-drag selection from vim, tmux and
+    every program that uses the mouse.** Plain Ctrl-click is in no default mapping. **D1 (the owner): print the two lines
+    with that cost, never write them.**
+  - **Alacritty.** Shift-click never arrives: "When an application running within Alacritty captures the mouse, the Shift
+    modifier can be used to suppress mouse reporting", and `on_mouse_press` reports only `if !shift_key() &&
+    mouse_mode()`; no setting. Ctrl is reported (`mods += 16`). Sources: its config reference, `alacritty/src/input/mod.rs`.
+  - **iTerm2.** Profiles → Terminal → "Report mouse clicks & drags"; Option, not Shift, "temporarily disables" reporting, so
+    Shift-click should arrive (not confirmed; no XTSHIFTESCAPE in its repository); Pointer → General → "^-Click reported to
+    apps, does not open menu" is what lets a Ctrl-click through (its default is not documented). Manual steps only.
+  - **VS Code (xterm.js).** On macOS only Option (with `terminal.integrated.macOptionClickForcesSelection`) forces
+    selection, so Shift and Ctrl clicks go to the program with their modifier bits; on Windows and Linux `shouldForceSelection`
+    is `event.shiftKey`, so Shift-click never arrives there. XTSHIFTESCAPE is a `test.skip` TODO in xterm.js. Ctrl/Cmd-click
+    over a link opens the link (its docs); elsewhere unconfirmed.
+  - **WezTerm.** "When mouse event tracking is enabled, mouse events are NOT matched against the mouse assignments", and
+    SHIFT is the documented bypass, so Shift-click never reaches Wake by default; `config.bypass_mouse_reporting_modifiers
+    = 'ALT'` (the docs' own example) makes it arrive, at the price of ALT becoming the select-natively key. The default
+    bindings have no CTRL-only click. Manual steps only.
+- **The click check** (`--check-clicks`, and `check your clicks now? [y/N]` at the end of an interactive run; never with
+  `--yes`, `--undo` or a piped stdin; **D3**) is a flag, not a verb: one name to learn, its advice is per terminal (it needs
+  `Detect` and the table), and a verb would trip every derived verb list. It runs through `armKillSwitch`, so it reads the
+  same bytes in the same chunks main chat does and `⌃C⌃C` works (its farewell names no fleet: `killSwitch.farewell`);
+  XTSHIFTESCAPE is asked for and given back on every way out (`q`, ⌃C, SIGTERM, the emergency exit; held by
+  `TestTheClickCheckGivesTheShiftBehaviourBackOnEveryWayOut`). **What arrived beats what the docs forecast**, both ways, and
+  a Shift-click that arrives as a plain click is named as such, **without claiming why** ("if Shift was held, the terminal
+  kept it": a person who never held it sends the same click). There are no timers: `n` skips a click that sent nothing.
+- **The one-time first-run notice is for every terminal** (**D2**). It fired only for an unconfigured Ghostty, Kitty or
+  Alacritty, so the terminals where clicks are most likely wrong (Terminal.app, iTerm2, an unknown one) were never told.
+  The once-ever marker is unchanged, so a machine that has seen it does not see it again. **Consequence:** every pty test and
+  every demo recording in a scratch config home is a "new machine", so `startWakeIn`, `demo/setup.sh` and the two take
+  tapes that re-point HOME (`_workflow-take`, `_atmenu-take`) pre-mark it told, and `env.sh` unsets `XDG_CONFIG_HOME` so
+  the scratch HOME's config home is the one read; a harness that launches main chat without doing so draws the notice in
+  its first frame. The notice's words put what it is for first (it is cut at the window's width: 76 cells at 80 columns) and
+  promise only what holds for every terminal - it helps with keys and checks clicks - since the verb writes the keys for
+  three and prints the steps for the rest.
+- **Untested, and said so in the table:** Kitty's two lines and its Ctrl-click on macOS, iTerm2's Shift-click, Terminal.app's
+  drag, VS Code's Ctrl-click, WezTerm's modifier bits. None of Kitty, WezTerm, Alacritty or iTerm2 is installed on the
+  machine this was built on.
+- **Held by** `knowledge_clicks_test.go` (every terminal classifies every click with a reason; a status that is not
+  "arrives" names a way round; the snippets and marker carry no click line), `clicks_audit_test.go`, `clicks_probe_test.go`
+  (the doubled press; a lost release; a drag with no motion; what arrived beats the docs), `setupclicks_test.go`,
+  `clickcheck_test.go`, and the pty `clickcheckscreen_unix_test.go` (the bytes of each click through the real binary).

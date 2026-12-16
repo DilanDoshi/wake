@@ -82,7 +82,7 @@ beside main chat that shows that team and nothing else, whatever you pick in the
 team's members' lines, the turns you sent them and the manager's seat, and its box is titled
 `group chat · backend`. It is a pane like any other, so it opens the ways an agent does, from the team's
 header in the sidebar: **drag the header** out onto the panes (let go on the lower half of a pane to open
-it below, anywhere else for a new column), **Shift-click** it (below the focused pane), or put the cursor
+it below, anywhere else for a new column), **Shift-click or Ctrl-click** it (a new column, as a click on an agent's row opens one), or put the cursor
 on it with `⇧↑↓` and press `⌃Y` (a new column), `⌃B` (below) or `⌃D` (in the focused pane). Or type
 `/chat backend`, with the `@` or without it, which opens it in a new column. A plain click or `↵` on the
 header still picks the channel in main chat. There is one chat per team: opening one that is open only
@@ -184,8 +184,9 @@ of the sidebar** to place it (a team's header drags out the same way, and opens 
 Let go on the lower half of a pane and it opens below that pane (one split to a column, main chat included);
 let go anywhere else and it opens in a new column. `esc`, any other key, a resize or letting go back on the
 sidebar cancels the drag, and `esc` is nothing else — it does not interrupt the agent in the pane with the
-keys. A **Shift-click** on a row opens it below the focused pane, as `⌃B` does, in a terminal that delivers
-one. A drag over a row's own name, or over a team's header, moves it instead of selecting its text; `all` and the blank
+keys. A **Shift-click** on an agent's row opens it below the focused pane, as `⌃B` does, in a terminal that delivers
+one; on a team's header a Shift-click or a Ctrl-click opens that team's chat in a new column instead, and `⌃B` or a drop
+on a pane's lower half opens the chat below. A drag over a row's own name, or over a team's header, moves it instead of selecting its text; `all` and the blank
 sidebar cells still select.
 
 **Middle — main chat**, and below it the composer, outlined in orange so you can find where you type.

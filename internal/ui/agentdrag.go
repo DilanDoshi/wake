@@ -6,8 +6,10 @@ package ui
 // now. Motion past dragSlop makes it live, and it is drawn at the pointer
 // (agentdragdraw.go) with nothing laid out again until release - the divider
 // drags' rule. A click, which never went live, opens the agent in a new column, or
-// in place of the pane shown where the window fits one (openInNewPane); a Shift-click, where the terminal delivers one, opens it
-// below the focused pane as ⌃B does. A live drag drops where dropZoneFor says,
+// in place of the pane shown where the window fits one (openInNewPane); a Shift-click, where the terminal delivers one, opens an
+// agent below the focused pane as ⌃B does. A team's header is a source too: a plain click picks the channel, a Shift- or
+// Ctrl-click opens its chat in a new column as a click on a row does, and below is ⌃B's or a drop on a pane's lower half.
+// A live drag drops where dropZoneFor says,
 // and esc, any other key, a resize, a lost release or letting go back on the
 // sidebar leaves everything as it was.
 
@@ -23,7 +25,7 @@ const (
 	// dragVerb and dragKeys are the help's row for the drag: the gesture and the
 	// keys that end it.
 	dragVerb = "drag an agent, or a team's header, from the sidebar (a header opens that team's chat)"
-	dragKeys = "drop on a pane's lower half to open below it, anywhere else for a new column (in place of the pane shown, in a window that fits one) · esc cancels, and so does letting go on the sidebar"
+	dragKeys = "drop on a pane's lower half to open below it, anywhere else for a new column (in place of the pane shown, in a window that fits one) · esc cancels, and so does letting go on the sidebar. A Shift-click opens an agent below the focused pane; a Shift- or Ctrl-click on a team's header opens its chat in a new column"
 )
 
 // dragSlop is how many cells the pointer moves from the press before it is a
@@ -51,7 +53,8 @@ type agentDrag struct {
 	id, name string
 	box      string // the box of the row pressed: an agent on several teams has a row in each
 	x0, y0   int    // the press
-	shifted  bool   // pressed with Shift: a click opens below the focused pane
+	shifted  bool   // pressed with Shift: a click opens an agent below the focused pane
+	ctrl     bool   // pressed with Ctrl: read on a header alone
 	live     bool   // past the slop: drawn at the pointer, and a release drops
 	x, y     int    // the pointer, while live
 	zone     dropZone
@@ -78,11 +81,12 @@ func (a App) dragSource(y int) (agentDrag, bool) {
 	return agentDrag{id: spot.agent.ID, name: spot.agent.Name, box: spot.agent.Box()}, true
 }
 
-// pressedBy is a left press: the agent row under it arms a drag, and Shift held
-// makes a click on it open below the focused pane.
+// pressedBy is a left press: the row under it arms a drag, and the Shift and Ctrl held
+// with it decide what a click does (dropped).
 func (a App) pressedBy(m tea.MouseMsg) App {
 	a = a.pressed(m.X, m.Y)
-	a.dragged.shifted = a.dragged.id != "" && m.Shift
+	armed := a.dragged.id != ""
+	a.dragged.shifted, a.dragged.ctrl = armed && m.Shift, armed && m.Ctrl
 	return a
 }
 
@@ -125,9 +129,10 @@ func (a App) dropped(x, y int) App {
 	}
 	zone := a.dropZoneFor(d.id, x, y)
 	switch {
-	case chat && !d.live && !d.shifted:
-		return a.selectChannel(team) // a click on a header still picks the room's channel
-	case !d.live && d.shifted && !a.grid.Has(d.id):
+	case chat && !d.live && !d.shifted && !d.ctrl:
+		return a.selectChannel(team) // a plain click on a header still picks the room's channel
+	case !d.live && d.shifted && !chat && !a.grid.Has(d.id):
+		// An agent's Shift-click is below. A header's Shift- or Ctrl-click falls to a new column.
 		a = a.openBelow(d.id, d.name)
 	case d.live && zone.kind == zoneBelow:
 		a = a.withFocus(zone.pane).openBelow(d.id, d.name)

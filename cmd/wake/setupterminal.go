@@ -23,11 +23,12 @@ import (
 
 // setupTerminalOpts is what `wake setup-terminal` was asked to do.
 type setupTerminalOpts struct {
-	Yes  bool
-	Undo bool
+	Yes         bool
+	Undo        bool
+	CheckClicks bool
 }
 
-// setupTerminalFlags parses this verb's own two flags. Separate from
+// setupTerminalFlags parses this verb's own three flags. Separate from
 // spawnFlags because these mean something on no other verb, the same
 // reasoning fleetFlag's header gives for staying its own function.
 func setupTerminalFlags(args []string) (setupTerminalOpts, error) {
@@ -38,10 +39,15 @@ func setupTerminalFlags(args []string) (setupTerminalOpts, error) {
 			opts.Yes = true
 		case "--undo":
 			opts.Undo = true
+		case "--check-clicks":
+			opts.CheckClicks = true
 		default:
 			return setupTerminalOpts{}, fmt.Errorf(
-				"wake setup-terminal does not take %q; it takes --yes/-y and --undo\n\n%s", a, usage)
+				"wake setup-terminal does not take %q; it takes --yes/-y, --undo and --check-clicks\n\n%s", a, usage)
 		}
+	}
+	if opts.CheckClicks && (opts.Yes || opts.Undo) {
+		return setupTerminalOpts{}, errors.New("wake setup-terminal --check-clicks runs by itself: it takes neither --yes nor --undo")
 	}
 	return opts, nil
 }
@@ -58,6 +64,10 @@ func runSetupTerminal(args []string, in io.Reader, out io.Writer) error {
 		return err
 	}
 
+	// One reader for every prompt: each confirmYesNo would otherwise make its
+	// own and the first could swallow the line the second is waiting for.
+	in = bufio.NewReader(in)
+
 	env := termsetup.EnvMap(os.Environ())
 	term := termsetup.Detect(env)
 	configHome := termsetup.ConfigHome(env)
@@ -66,27 +76,36 @@ func runSetupTerminal(args []string, in io.Reader, out io.Writer) error {
 	if err := say(out, "detected: %s", term); err != nil {
 		return err
 	}
+	if opts.CheckClicks {
+		return runCheckClicksOnly(term, env, mux, out)
+	}
 	if inMux {
 		if err := say(out, "%s", termsetup.MultiplexerWarning(mux)); err != nil {
 			return err
 		}
 	}
-
 	if opts.Undo {
-		// A manual-only terminal has nothing wake wrote, so Undo returns the
-		// same add-steps ManualOnly result Apply does - which reads as
-		// instructions to add the binding, the opposite of undo. Say the
-		// undo-shaped thing here instead.
-		if !termsetup.InfoFor(term).AutoWritable {
-			return say(out, "nothing to undo: wake setup-terminal never writes %s's config. If you added the binding by hand, remove it where you added it.", term)
-		}
-		result, err := termsetup.Undo(term, configHome)
-		if err != nil {
-			return err
-		}
-		return printSetupTerminalResult(result, out)
+		return runSetupTerminalUndo(term, configHome, out)
 	}
-	return runSetupTerminalApply(term, configHome, opts.Yes, mux == termsetup.Cmux, in, out)
+	if err := runSetupTerminalApply(term, configHome, opts.Yes, mux == termsetup.Cmux, in, out); err != nil {
+		return err
+	}
+	return runSetupTerminalClicks(term, env, mux, opts.Yes, in, out)
+}
+
+// runSetupTerminalUndo removes what Apply added. A manual-only terminal has
+// nothing wake wrote, so termsetup.Undo would return the same add-steps
+// ManualOnly result Apply does - which reads as instructions to add the binding,
+// the opposite of undo - so the undo-shaped thing is said here instead.
+func runSetupTerminalUndo(term termsetup.Emulator, configHome string, out io.Writer) error {
+	if !termsetup.InfoFor(term).AutoWritable {
+		return say(out, "nothing to undo: wake setup-terminal never writes %s's config. If you added the binding by hand, remove it where you added it.", term)
+	}
+	result, err := termsetup.Undo(term, configHome)
+	if err != nil {
+		return err
+	}
+	return printSetupTerminalResult(result, out)
 }
 
 // runSetupTerminalApply is the non-undo half: preview, confirm, write. cmux

@@ -13,6 +13,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/DilanDoshi/wake/internal/termsetup"
 )
 
 // title is what vt10x has read off an OSC 0, 1 or 2, under the lock the
@@ -107,4 +109,29 @@ func TestTheTabTitleIsTheFleetsNameAndComesBackOnExit(t *testing.T) {
 	if n := strings.Count(raw, push); n != 1 {
 		t.Errorf("the title stack was pushed %d times, want once", n)
 	}
+}
+
+// The first-run notice, on a real screen, for a terminal nothing recognises: the
+// one case the notice used to skip. It shows once main chat is up, and the
+// once-ever marker is what keeps it from showing again.
+func TestTheFirstRunNoticeShowsOnANewMachineWhateverTheTerminal(t *testing.T) {
+	withScriptedAgent(t, "")
+	home, err := os.MkdirTemp("", "wakeh")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.RemoveAll(home) })
+	t.Setenv("HOME", home)
+	t.Setenv("WAKE_SOCKET", filepath.Join(home, ".wake", "fleets", "atlas", "daemon.sock"))
+	screenConfigHomeTold = false
+	t.Cleanup(func() { screenConfigHomeTold = true })
+
+	s := startWake(t, 200, 40)
+	s.await("main chat")
+	s.await("your terminal: run `wake setup-terminal` to set up keys and check clicks")
+	if !termsetup.PromptSeen(s.configHome) {
+		t.Error("the notice showed but the once-ever marker was not written")
+	}
+	s.send("\x0f\r") // ⌃O arms the detach and ↵ confirms it
+	s.await("Detached")
 }

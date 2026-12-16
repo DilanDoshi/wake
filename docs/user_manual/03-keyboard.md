@@ -66,7 +66,7 @@ typed into it, mention and all.
 | `⌃F` | **Jump to any agent by name** — a box over the composer, a few letters narrow the fleet, `↵` opens the agent in a new column (in a window one column wide, in place of the pane on screen, as a click on its row does), `⌃B` below, `⌃D` in the focused pane, `⎋` closes it. Also `/jump [<filter>]` (see [chapter 6](06-commands.md#jump--find-an-agent-by-name)) |
 | `⇧↑` `⇧↓` | Move the roster cursor — which is what the open keys below read. It stops on the channel headers too, `all` and each team's, where `↵` picks that channel for main chat. (Plain `↑↓` are prompt history; the roster took `⇧` when they did) |
 | *click the search bar* | Filter the sidebar by a few letters of a name; `↑↓`/`⇧↑↓` walk the matches, `↵` `⌃B` `⌃D` open the one under the cursor, `esc` clears the filter and returns the keys (see [the panes](02-main-chat.md#the-panes)) |
-| *click an agent's row* | Open it in a **new column** next to the sidebar (in a window under 120 columns, in place of the pane on screen); an agent already on screen is only focused. **Drag** the row out to place it — the lower half of a pane opens it below, anywhere else a new column; `esc` cancels. **Shift-click** opens it below the focused pane where the terminal delivers one (see [the panes](02-main-chat.md#the-panes)) |
+| *click an agent's row* | Open it in a **new column** next to the sidebar (in a window under 120 columns, in place of the pane on screen); an agent already on screen is only focused. **Drag** the row out to place it — the lower half of a pane opens it below, anywhere else a new column; `esc` cancels. **Shift-click** opens it below the focused pane where the terminal delivers one (on a team's header a Shift- or Ctrl-click opens that team's chat in a new column; see [the panes](02-main-chat.md#the-panes)) |
 | `⌃D` | Open the selected agent **into the focused pane** (with the cursor on a team's header, that team's own chat) |
 | `⌃Y` | Open the selected agent, or a team header's chat, in a **new column** |
 | `⌃B` | Open the selected agent, or a team header's chat, **below** the focused pane |
@@ -140,6 +140,44 @@ still does its usual job, such as opening a folded block or a roster row, and a 
 nothing. A word is any run of characters that are not spaces, so a path or an `@name` comes whole.
 Your terminal's own selection is still there with a modifier held (often `⌥` or `⇧`), since Wake
 has mouse reporting on.
+
+### Clicks and your terminal
+
+Wake reads five kinds of click. Four have a key that does the same, and the fifth (selecting a word or
+a row) falls back to your terminal's own selection, so a terminal that keeps a click for itself takes
+nothing you cannot do another way:
+
+| Click | Does | Without it |
+|---|---|---|
+| click | Opens or focuses an agent or a pane, picks a channel from a team's header, opens a folded block | `⇧↑↓` to the row, then `↵` |
+| drag | Drags an agent or a team's header into the grid; drags across text to select and copy it | `⇧↑↓` to the row, then `⌃Y` (a new column) or `⌃B` (below) |
+| Shift-click | An agent's row opens below the focused pane; a team's header opens its chat in a new column | `⌃B` on a row, `⌃Y` on a header |
+| Ctrl-click | A team's header opens its chat in a new column; on an agent's row it is a plain click | `⌃Y` on the header |
+| double- and triple-click | Select a word, and a row — Wake counts them from plain clicks | your terminal's own selection |
+
+A terminal may keep a modified click for its own selection or its context menu, and Wake can only ask
+for it: it asks for Shift-clicks with xterm's `XTSHIFTESCAPE`, which Ghostty (and so cmux) honours and
+no other terminal here is known to. What each terminal does, from its own documentation and source, and the setting
+that changes it:
+
+| Terminal | click, drag | Shift-click | Ctrl-click |
+|---|---|---|---|
+| Ghostty, cmux | arrive (in cmux a drag with Ctrl held does not arrive as a drag; Wake uses none) | arrives (Wake asks; `mouse-shift-capture = never` refuses it) | arrives |
+| Terminal.app | arrive (seen) | arrives (seen) | arrives (seen; it sends the press twice, and the check counts one) |
+| iTerm2 | arrive, with "Report mouse clicks & drags" ticked in the profile | not confirmed | needs Preferences → Pointer → General → "^-Click reported to apps, does not open menu" |
+| Kitty | arrive | kept by Kitty; two optional `mouse_map` lines give it back, at the price of Shift-drag selection in every program that uses the mouse | arrives |
+| Alacritty | arrive | never arrives, and has no setting | arrives |
+| WezTerm | arrive | needs `config.bypass_mouse_reporting_modifiers = 'ALT'` in `wezterm.lua` | arrives |
+| VS Code | arrive | arrives on macOS, kept for selection on Windows and Linux | not confirmed |
+
+`wake setup-terminal` prints this for your terminal, with the exact steps; it writes none of the click
+settings itself. These are what the terminals' documentation and source say, and a terminal's own
+version can differ: `wake setup-terminal --check-clicks` is what proves it. It asks for a click, a
+Shift-click, a Ctrl-click and a drag in a box and names what arrived — a Shift-click that comes
+through as a plain one, a Ctrl-click that comes through as a right-click — then lists each click with
+what it is for, and the keys to use for any that did not arrive. `n` skips a click that sends nothing,
+`q` finishes, and `⌃C⌃C` leaves at once; it touches no fleet and writes no config. Inside tmux or
+screen it reports what they pass on, not what the terminal sends.
 
 ## Keys that are deliberately absent
 

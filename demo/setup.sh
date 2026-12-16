@@ -50,6 +50,12 @@ ln -sf "$here/agent/claude" "$work/bin/claude"
 # home directory — and the shorter name trips it on the `.claude` beneath.
 mkdir -p "$work/claudehome/.claude/projects/harbor"
 
+# Wake offers `wake setup-terminal` once on a machine that has not been told, in
+# every terminal; the scratch HOME is a new machine every setup, so mark it told
+# or the first take of each setup draws the notice.
+mkdir -p "$work/claudehome/.config/wake"
+: > "$work/claudehome/.config/wake/terminal-setup-prompted"
+
 # POSIX: zsh sources it in a tape, bash in record.sh. The terminal's variables go
 # (cmux's would draw the friend as a Kitty image VHS cannot show), and wake runs
 # under shiftkeys.py - whichever wake PATH names, so WF_BIN still wins.
@@ -64,7 +70,7 @@ export HARBOR="$harbor"
 export PS1="%F{244}harbor%f %F{209}\$%f "
 export WAKE_FRIEND_ART=blocks COLORTERM=truecolor
 for v in \$(env | sed -n 's/^\\(CMUX[A-Za-z0-9_]*\\)=.*/\\1/p'); do unset "\$v"; done
-unset TERM_PROGRAM TERM_PROGRAM_VERSION GHOSTTY_RESOURCES_DIR GHOSTTY_SURFACE_ID GHOSTTY_BIN GHOSTTY_SHELL_FEATURES KITTY_WINDOW_ID WEZTERM_PANE TMUX STY
+unset XDG_CONFIG_HOME TERM_PROGRAM TERM_PROGRAM_VERSION GHOSTTY_RESOURCES_DIR GHOSTTY_SURFACE_ID GHOSTTY_BIN GHOSTTY_SHELL_FEATURES KITTY_WINDOW_ID WEZTERM_PANE TMUX STY
 wake() { "$here/shiftkeys.py" wake "\$@"; }
 EOF
 

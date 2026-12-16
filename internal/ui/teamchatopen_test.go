@@ -112,18 +112,6 @@ func TestEscCancelsATeamHeaderDragAndOpensNothing(t *testing.T) {
 	}
 }
 
-func TestShiftClickOnATeamHeaderOpensItsChatBelowTheFocusedPane(t *testing.T) {
-	a := channelRoom(t)
-	y := rowOfHeader(t, a, "backend")
-	press := pressAt(sidebarX(a), y)
-	press.Shift = true
-	a, _ = a.mouse(press)
-	a, _ = a.mouse(tea.MouseMsg{Action: tea.MouseActionRelease, X: sidebarX(a), Y: y})
-	if got := a.grid.Cols[0]; got.Top != "" || got.Bottom != teamChatID("backend") {
-		t.Errorf("column 0 is %+v, want the room over the backend chat", got)
-	}
-}
-
 func TestCtrlYAndCtrlBOnATeamHeaderOpenItsChat(t *testing.T) {
 	onHeader := func() App {
 		a := channelRoom(t)
