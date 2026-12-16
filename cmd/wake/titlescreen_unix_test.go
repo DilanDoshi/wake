@@ -127,7 +127,7 @@ func TestTheFirstRunNoticeShowsOnANewMachineWhateverTheTerminal(t *testing.T) {
 	t.Cleanup(func() { screenConfigHomeTold = true })
 
 	s := startWake(t, 200, 40)
-	s.await("group chat")
+	s.await("main chat")
 	s.await("your terminal: run `wake setup-terminal` to set up keys and check clicks")
 	if !termsetup.PromptSeen(s.configHome) {
 		t.Error("the notice showed but the once-ever marker was not written")
