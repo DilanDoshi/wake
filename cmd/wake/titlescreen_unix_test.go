@@ -112,7 +112,7 @@ func TestTheTabTitleIsTheFleetsNameAndComesBackOnExit(t *testing.T) {
 }
 
 // The first-run notice, on a real screen, for a terminal nothing recognises: the
-// one case the notice used to skip. It shows once the room is up, and the
+// one case the notice used to skip. It shows once main chat is up, and the
 // once-ever marker is what keeps it from showing again.
 func TestTheFirstRunNoticeShowsOnANewMachineWhateverTheTerminal(t *testing.T) {
 	withScriptedAgent(t, "")

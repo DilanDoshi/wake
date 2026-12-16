@@ -7565,7 +7565,7 @@ or header, `⇧↑↓` and `↵`), so a click that cannot arrive costs nothing t
 - **The click check** (`--check-clicks`, and `check your clicks now? [y/N]` at the end of an interactive run; never with
   `--yes`, `--undo` or a piped stdin; **D3**) is a flag, not a verb: one name to learn, its advice is per terminal (it needs
   `Detect` and the table), and a verb would trip every derived verb list. It runs through `armKillSwitch`, so it reads the
-  same bytes in the same chunks a room does and `⌃C⌃C` works (its farewell names no fleet: `killSwitch.farewell`);
+  same bytes in the same chunks main chat does and `⌃C⌃C` works (its farewell names no fleet: `killSwitch.farewell`);
   XTSHIFTESCAPE is asked for and given back on every way out (`q`, ⌃C, SIGTERM, the emergency exit; held by
   `TestTheClickCheckGivesTheShiftBehaviourBackOnEveryWayOut`). **What arrived beats what the docs forecast**, both ways, and
   a Shift-click that arrives as a plain click is named as such, **without claiming why** ("if Shift was held, the terminal
@@ -7575,7 +7575,7 @@ or header, `⇧↑↓` and `↵`), so a click that cannot arrive costs nothing t
   The once-ever marker is unchanged, so a machine that has seen it does not see it again. **Consequence:** every pty test and
   every demo recording in a scratch config home is a "new machine", so `startWakeIn`, `demo/setup.sh` and the two take
   tapes that re-point HOME (`_workflow-take`, `_atmenu-take`) pre-mark it told, and `env.sh` unsets `XDG_CONFIG_HOME` so
-  the scratch HOME's config home is the one read; a harness that launches the room without doing so draws the notice in
+  the scratch HOME's config home is the one read; a harness that launches main chat without doing so draws the notice in
   its first frame. The notice's words put what it is for first (it is cut at the window's width: 76 cells at 80 columns) and
   promise only what holds for every terminal - it helps with keys and checks clicks - since the verb writes the keys for
   three and prints the steps for the rest.

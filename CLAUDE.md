@@ -116,7 +116,7 @@ screen-scrapes** — all state comes from structured JSON on stdout.
   marker and snippets stay what earlier versions wrote. A read-only audit warns on Ghostty's `mouse-shift-capture =
   never` and `mouse-reporting = false`. **`--check-clicks`**, also offered at the end of an interactive run (never with
   `--yes`, `--undo` or a piped stdin), runs `cmd/wake/clickcheck.go`: a Bubble Tea program through `armKillSwitch` (it
-  reads a room's bytes; ⌃C⌃C works), XTSHIFTESCAPE asked for and given back on every exit, no socket, no config. Its
+  reads main chat's bytes; ⌃C⌃C works), XTSHIFTESCAPE asked for and given back on every exit, no socket, no config. Its
   state is `termsetup.Probe` (a press repeated with no release is one click: Terminal.app doubles a Ctrl-click's), its
   words `ClickReport`; what arrived beats what the docs forecast. **The one-time first-run notice is for every
   terminal on a machine not yet told** (owner's ruling), so the pty harness, `demo/setup.sh` and the take tapes that re-point HOME

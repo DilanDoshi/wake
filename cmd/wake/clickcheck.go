@@ -2,7 +2,7 @@
 // Shift-click, a Ctrl-click and a drag inside a box, and keeps what the
 // terminal reported of each (termsetup.Probe). It reads the clicks the way
 // Wake does - the same kill-switch pipe, cell-motion tracking and
-// XTSHIFTESCAPE - so what it finds is what a room would receive. It touches no
+// XTSHIFTESCAPE - so what it finds is what main chat would receive. It touches no
 // socket and no fleet, and writes no config.
 
 package main
@@ -220,7 +220,7 @@ func orElse(s, fallback string) string {
 	return s
 }
 
-// runClickCheckProgram takes the terminal the way a room does - raw through the
+// runClickCheckProgram takes the terminal the way main chat does - raw through the
 // kill switch, the alt screen, cell-motion mouse reporting, Shift-clicks asked
 // for and given back on every way out - runs the check and returns what it saw.
 func runClickCheckProgram(e termsetup.Emulator, mux termsetup.Multiplexer) (termsetup.Probe, error) {

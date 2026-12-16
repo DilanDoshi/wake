@@ -17,7 +17,7 @@ import (
 // The real binary, in a real pty, sent the bytes a terminal sends for each
 // click (SGR encoding, the modifier in the button code: Shift +4, Ctrl +16,
 // motion +32). The click check is the one place Wake reads a modified click
-// whose bytes this suite did not write for a room, so it is held to them here.
+// whose bytes this suite did not write for main chat, so it is held to them here.
 
 const (
 	boxCellX, boxCellY = boxX + 3, boxY + 1 // a cell inside the box, 0-based as sgr takes it
@@ -146,7 +146,7 @@ func TestTheClickCheckGivesTheShiftBehaviourBackOnEveryWayOut(t *testing.T) {
 			if on < 0 || off < on {
 				t.Errorf("Shift-clicks were asked for at %d and given back at %d; the bytes: %q", on, off, raw)
 			}
-			// The alt screen, cell-motion tracking and SGR encoding: how a room reads clicks.
+			// The alt screen, cell-motion tracking and SGR encoding: how main chat reads clicks.
 			for _, mode := range []string{"\x1b[?1049h", "\x1b[?1002h", "\x1b[?1006h"} {
 				if !strings.Contains(raw, mode) {
 					t.Errorf("the check never turned on %q", mode)
