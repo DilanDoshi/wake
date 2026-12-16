@@ -61,6 +61,7 @@ const (
 	fakeDaemonPIDEnv = "WAKE_FAKE_DAEMON_PID"
 	fakeLingerEnv    = "WAKE_FAKE_LINGER"
 	fakeLingerSayEnv = "WAKE_FAKE_LINGER_SAY"
+	fakeHoldStayEnv  = "WAKE_FAKE_HOLD_STAY"
 	fakeScriptEnv    = "WAKE_FAKE_SCRIPT"
 	fakeCountEnv     = "WAKE_FAKE_COUNT"
 	fakeDelayEnv     = "WAKE_FAKE_DELAY"
@@ -84,6 +85,9 @@ const (
 // that a test timing out means a bound is missing rather than that the
 // machine was slow.
 const lingerFor = 30 * time.Second
+
+// holdStayPoll is how often a leader held by fakeHoldStayEnv looks for its release.
+const holdStayPoll = 10 * time.Millisecond
 
 func TestMain(m *testing.M) {
 	// Before the switch, so it reaches every daemon this binary runs: the
@@ -215,7 +219,8 @@ func runFakePs() int {
 // a message straight after the agent's last frame could still be writing to a
 // process that had not quite gone - which is a test that passes for the wrong
 // reason on a fast machine and fails on a slow one. This waits, then speaks
-// on the stdout it inherited: a frame from here proves the agent is gone.
+// on the stdout it inherited: a frame from here proves the agent has exited,
+// and its input has no reader because fakeHold closed it first.
 func runLinger() int {
 	if sid := os.Getenv(fakeLingerSayEnv); sid != "" {
 		waitForParentToExit()
@@ -247,7 +252,8 @@ const parentAliveFD = 3
 //
 // The pipe has neither problem. Its only write end is held by the agent, so
 // the read here returns EOF the moment that process's descriptors are
-// released, which is exactly when its stdin stops being writable.
+// released. That does not order its stdin's release, which the kernel may
+// leave for later: fakeHold closes the stdin itself, first.
 func waitForParentToExit() {
 	alive := os.NewFile(parentAliveFD, "parent-alive")
 	if alive == nil {
@@ -1104,6 +1110,13 @@ func fakeHold(sid string) int {
 	emitResult(sid)
 	_ = os.Stdout.Sync()
 
+	// Input first. The grandchild's "held" is the kernel releasing aliveW at
+	// exit, and nothing orders that after it releases this stdin: a write could
+	// land in a leader its own death signal calls gone, and succeed. On the
+	// direct launcher this leaves the input with no reader; a supervisor keeps
+	// its own copy of it.
+	_ = os.Stdin.Close()
+
 	// The write end is never closed and never written to: this process
 	// holding it is the whole signal, and its exit is what delivers the EOF
 	// that tells the grandchild the wedge is real.
@@ -1112,13 +1125,13 @@ func fakeHold(sid string) int {
 	// close it while this process is still very much alive, which is exactly
 	// the wrong moment and cost a debugging round. Only process exit may
 	// deliver this EOF, because process exit is what the reader is waiting to
-	// learn about.
+	// learn about. The one exception is fakeHoldStayEnv, which sends it early
+	// and stays alive until its file appears: an order the kernel is free to take.
 	aliveR, aliveW, err := os.Pipe()
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "hold:", err)
 		return 1
 	}
-	_ = aliveW // held open until this process exits; see above
 
 	cmd := exec.Command(os.Args[0])
 	cmd.Env = append(os.Environ(), fakeLingerEnv+"=1", fakeLingerSayEnv+"="+sid)
@@ -1132,6 +1145,14 @@ func fakeHold(sid string) int {
 	_ = aliveR.Close()
 	if pidfile := os.Getenv("WAKE_FAKE_PIDFILE"); pidfile != "" {
 		_ = os.WriteFile(pidfile, []byte(strconv.Itoa(cmd.Process.Pid)), 0o600)
+	}
+	if release := os.Getenv(fakeHoldStayEnv); release != "" {
+		_ = aliveW.Close()
+		for deadline := time.Now().Add(lingerFor); time.Now().Before(deadline); time.Sleep(holdStayPoll) {
+			if _, err := os.Stat(release); err == nil {
+				break
+			}
+		}
 	}
 	return 0
 }

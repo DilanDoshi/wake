@@ -299,21 +299,49 @@ func TestLastDetachedSilentAgentIsReclaimedRetiredAndEndsTheDaemon(t *testing.T)
 	}
 }
 
-// Restoring quietAndDue's unreachable exclusion, or making lostProcess return
-// when the write already reported the agent, leaves this row live forever.
+// The probe is meant to reclaim a row the write already reported, and restoring
+// quietAndDue's unreachable exclusion or making lostProcess return would stop
+// it; this does not catch that today, since core's wedge self-detect ends the
+// agent anyway (docs/notes/deferred.md).
 func TestWriteReportedAgentIsLaterOSReclaimedAndLetsEmptyDaemonExit(t *testing.T) {
+	writeReportedAgentIsLaterOSReclaimed(t, false)
+}
+
+// "held" is the leader's death signal, and the kernel may deliver it while the
+// leader still holds its stdin. Here the leader stays alive until the write has
+// been reported, so the write lands while it is: the fake closes its stdin
+// first, which is why that write fails. Take the close out and the write
+// succeeds, no error comes, and the test waits out its 15 s.
+func TestWriteReportedAgentWhenHeldArrivesBeforeTheLeaderIsGone(t *testing.T) {
+	writeReportedAgentIsLaterOSReclaimed(t, true)
+}
+
+// writeReportedAgentIsLaterOSReclaimed holds the leader alive past the report
+// when leaderStays, through fakeHoldStayEnv's release file.
+func writeReportedAgentIsLaterOSReclaimed(t *testing.T, leaderStays bool) {
+	t.Helper()
+	var release string
+	if leaderStays {
+		release = filepath.Join(t.TempDir(), "release")
+		t.Setenv(fakeHoldStayEnv, release)
+	}
 	shortSilence(t, time.Second)
 	fakeClaudeOnPath(t, "hold")
 	d := startDaemon(t)
 	c := attach(t, d.socket)
 	c.spawn(idAlpha, "sydney")
 	c.awaitEvent(idAlpha, "ready")
-	c.awaitEvent(idAlpha, "held") // the leader is gone before the write
+	c.awaitEvent(idAlpha, "held") // the leader has no stdin reader before the write
 
 	c.send(rpc.Frame{Kind: rpc.FrameSend, SessionID: idAlpha, Text: "report first"})
 	c.await("the failed write reporting the agent before an OS probe", func(f rpc.Frame) bool {
 		return f.Kind == rpc.FrameError && f.SessionID == idAlpha
 	})
+	if leaderStays {
+		if err := os.WriteFile(release, nil, 0o600); err != nil {
+			t.Fatalf("release the leader: %v", err)
+		}
+	}
 	if row := c.pollState(idAlpha, rpc.StateSilent); row.Error == "" {
 		t.Fatal("failed write reported a silent agent without its error")
 	}
