@@ -5,7 +5,10 @@ package daemon
 // Session.RewindFiles and the airlock have their own tests in internal/core.
 
 import (
+	"encoding/json"
 	"fmt"
+	"os"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -43,6 +46,7 @@ func fakeRewind(sid string) int {
 			fmt.Printf(`{"type":"control_response","response":{"subtype":"success","request_id":%q,"response":{"canRewind":true,"skippedLinks":0}}}`+"\n", id)
 		case strings.Contains(line, `"subtype":"rewind_conversation"`):
 			fmt.Printf(`{"type":"control_response","response":{"subtype":"success","request_id":%q,"response":{"rewound":true,"targetMessageUuid":"T","prefillText":"again","precedingAssistantUuid":"A","error":null}}}`+"\n", id)
+			writeLaggedMarker(line)
 		case strings.Contains(line, "hold"):
 			emitText(sid, "echo: "+line) // and no result: the turn stays open
 		default:
@@ -51,6 +55,34 @@ func fakeRewind(sid string) int {
 		}
 	}
 	return 0
+}
+
+// fakeRewindMarkerEnv is "<transcript>|<leaf>|<lag ms>": claude 2.1.288 on answers a
+// rewind and, about 100 ms later, appends its marker (rewind-hop-*.jsonl), so
+// fakeRewind does the same once a test names where. Unset, it writes none.
+const fakeRewindMarkerEnv = "WAKE_FAKE_REWIND_MARKER"
+
+func writeLaggedMarker(request string) {
+	spec := strings.Split(os.Getenv(fakeRewindMarkerEnv), "|")
+	if len(spec) != 3 {
+		return
+	}
+	var req struct {
+		Request struct {
+			Target string `json:"target_message_uuid"`
+		} `json:"request"`
+	}
+	lag, err := strconv.Atoi(spec[2])
+	if err != nil || json.Unmarshal([]byte(request), &req) != nil {
+		return
+	}
+	time.Sleep(time.Duration(lag) * time.Millisecond)
+	f, err := os.OpenFile(spec[0], os.O_APPEND|os.O_WRONLY, 0o600)
+	if err != nil {
+		return
+	}
+	defer func() { _ = f.Close() }()
+	_, _ = fmt.Fprintf(f, `{"type":"last-prompt","lastPrompt":"x","leafUuid":%q,"explicit":true,"rewound":true,"cutUuid":%q}`+"\n", spec[1], req.Request.Target)
 }
 
 func isFilesReceipt(f rpc.Frame) bool {
