@@ -73,7 +73,7 @@ func TestTheTabTitleIsTheFleetsNameAndComesBackOnExit(t *testing.T) {
 	t.Setenv("WAKE_SOCKET", filepath.Join(home, ".wake", "fleets", "atlas", "daemon.sock"))
 
 	s := startWake(t, 200, 40)
-	s.await("group chat")
+	s.await("main chat")
 	s.awaitTitle("atlas")
 	s.send("/wake-name dev\r")
 	s.await("fleet atlas is now dev")

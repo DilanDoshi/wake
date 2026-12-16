@@ -68,7 +68,7 @@ const maxQueuedPinRows = 3
 // is stamped with, so its command_lifecycle can be matched back; wire is what
 // reaches the agent (chip- and mention-stripped, as sendDM/sendRoom produce);
 // echo is what the transcript draws (as typed). fromRoom marks a broadcast, so
-// its held-DM echo heads `from the room` and its provenance is public. rename is
+// its held-DM echo heads `from chat` and its provenance is public. rename is
 // a `/rename`'s mirror name, "" for none. held is a /rename not yet written (see
 // the header); recallID is the request id of a take-back on its way to claude,
 // "" for none (recall.go).
@@ -323,7 +323,7 @@ func (a App) flushQueued() (App, tea.Cmd) {
 
 // pinText is the message as the queued pin draws it for its recipient. A room
 // broadcast keeps its addressing @name in the echo - the transcript needs it
-// under a "from the room" head (dm_blocks.go) - but in the recipient's own DM the
+// under a "from chat" head (dm_blocks.go) - but in the recipient's own DM the
 // pin has no such head, so a bare @<own name> reads as a stray self-mention.
 // Strip exactly that: this agent's own leading @name, whole word, with a body
 // after it. Everything else is kept as typed - a different agent's mention (an

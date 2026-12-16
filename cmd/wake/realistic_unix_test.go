@@ -108,7 +108,7 @@ func TestARoomOpensFromALifelikePath(t *testing.T) {
 	t.Setenv("WAKE_SOCKET", tempSocket(t))
 
 	s := startWakeIn(t, realisticWorkspace(t), 200, 50)
-	s.await("group chat")
+	s.await("main chat")
 	s.await("~/Documents/Project Pufferfish/Singularity")
 }
 

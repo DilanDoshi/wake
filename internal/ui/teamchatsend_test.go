@@ -221,7 +221,7 @@ func TestALineInATeamChatIsNotOutsideTheChannelOfTheRoomBesideIt(t *testing.T) {
 		t.Fatalf("setup: focus %q, want the team chat", a.focus)
 	}
 	typeAndSubmit(a, "ship it")
-	if n := notice.Count(fmt.Sprintf(outsideChannel, agentPrefix+"backend", "frontend")); n != 0 {
+	if n := notice.Count(fmt.Sprintf(outsideChannel, agentPrefix+"backend", roomTitle+channelSep+"frontend")); n != 0 {
 		t.Errorf("the chat said its own team is outside the left room's channel (%d times)", n)
 	}
 }

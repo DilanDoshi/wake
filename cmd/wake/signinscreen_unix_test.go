@@ -36,7 +36,7 @@ func signedOutRoom(t *testing.T, cols int) (*screen, string) {
 func TestASignedOutClaudeGetsTheRoomWithTheWarningPinned(t *testing.T) {
 	s, _ := signedOutRoom(t, 80)
 	s.await(signInRow)
-	s.await("group chat")
+	s.await("main chat")
 	s.settle()
 
 	if at := s.rowOf(signInRow); at < s.rows-4 {

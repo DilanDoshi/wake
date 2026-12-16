@@ -38,7 +38,7 @@ func TestTheStripIsInEveryView(t *testing.T) {
 	}
 
 	s.send("\x17") // ⌃W: the room
-	s.await("group chat")
+	s.await("main chat")
 	s.settle()
 	if got := stripRow(s); !strings.Contains(got, "idle") && !strings.Contains(got, "working") {
 		t.Fatalf("no strip in the room: %q\n%s", got, s.dump())
@@ -61,12 +61,12 @@ func TestTheStripCountsTheFleetAndFollowsIt(t *testing.T) {
 	s := startWakeInAConversation(t, 120, 30)
 	s.await("ready")
 	s.send("\x17") // ⌃W
-	s.await("group chat")
+	s.await("main chat")
 
 	s.send("/new robin\r")
 	s.await("@robin started")
 	s.send("\x17")
-	s.await("group chat")
+	s.await("main chat")
 	// Three, not two: the room seats a manager, and the strip counts the fleet
 	// rather than the agents somebody made. That is the count an operator reads
 	// to answer "what is my fleet doing", and the service is part of it - it
@@ -94,7 +94,7 @@ func TestTheStripLeadsWithAnAgentThatNeedsYou(t *testing.T) {
 	name := s.agentName()
 
 	s.send("\x17") // ⌃W
-	s.await("group chat")
+	s.await("main chat")
 	s.send("@" + name + " write the file\r")
 	s.await("1 need you")
 
@@ -120,7 +120,7 @@ func TestTheStripNamesTheWorkspaceYouAreIn(t *testing.T) {
 	}
 
 	s.send("\x17") // ⌃W: the room is not one workspace
-	s.await("group chat")
+	s.await("main chat")
 	s.settle()
 	if got := stripRow(s); strings.Contains(got, "#") {
 		t.Fatalf("the room's strip names a workspace: %q\n%s", got, s.dump())

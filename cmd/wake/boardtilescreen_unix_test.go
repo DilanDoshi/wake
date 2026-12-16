@@ -18,7 +18,7 @@ func TestTheTiledBoardDrawsAndClicksOnAScreen(t *testing.T) {
 	s := startWakeInAConversation(t, 100, 30)
 	s.await("ready")
 	s.send("\x17") // ⌃W back to the room
-	s.await("group chat")
+	s.await("main chat")
 	names := agentsOnRoster(s)
 	if len(names) != 1 {
 		t.Fatalf("want one agent on the roster, got %v.\n%s", names, s.dump())

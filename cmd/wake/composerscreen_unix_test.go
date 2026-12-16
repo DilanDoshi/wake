@@ -106,7 +106,7 @@ func TestTheFirstLineOfAWrappingDraftStaysVisible(t *testing.T) {
 	s := startWakeInAConversation(t, 100, 30)
 	s.await("ready")
 	s.send("\x17") // ⌃W: back to the room, where the reported draft goes
-	s.await("group chat")
+	s.await("main chat")
 	s.settle()
 
 	const head = "HEADSTART"
@@ -136,7 +136,7 @@ func TestTheComposerWithBlankRowsKeepsItsTail(t *testing.T) {
 	s := startWakeInAConversation(t, 100, 30)
 	s.await("ready")
 	s.send("\x17") // ⌃W: back to the room, where the reported draft goes
-	s.await("group chat")
+	s.await("main chat")
 	s.settle()
 
 	// Eight lines with a blank row after each (⌃J⌃J is the newline key twice),
@@ -214,7 +214,7 @@ func TestAGrownComposerDoesNotPushTheStripOffTheScreen(t *testing.T) {
 	s := startWakeInAConversation(t, 100, 30)
 	s.await("ready")
 	s.send("\x17") // ⌃W: back to the room, which is where the draft goes
-	s.await("group chat")
+	s.await("main chat")
 	s.settle()
 
 	// ⌃J between them, which is the newline key - see NewComposer.

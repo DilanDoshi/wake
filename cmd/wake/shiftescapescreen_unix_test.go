@@ -25,7 +25,7 @@ func TestShiftClicksAreAskedForWithTheTitleStackAndGivenBackAfterTheAltScreen(t 
 	t.Setenv("WAKE_SOCKET", "") // this session's own is a real fleet; the scratch HOME draws one
 
 	s := startWake(t, 200, 40)
-	s.await("group chat")
+	s.await("main chat")
 	s.send("\x0f\r") // ⌃O arms the detach and ↵ confirms it
 	s.await("Detached")
 	done := make(chan error, 1)

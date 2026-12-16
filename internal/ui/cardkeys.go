@@ -49,7 +49,7 @@ const (
 	// refusal reads as a tool that failed for no reason. There is no way to
 	// type a longer one yet - the composer has to be empty for this key to be
 	// read at all - which is recorded in docs/notes/deferred.md.
-	cardDenyReason = "the operator denied this from the room"
+	cardDenyReason = "the operator denied this"
 
 	// cardFirstOption is the digit that picks the first option of a question.
 	// Digits rather than arrows, so a question is answerable without spending a

@@ -91,17 +91,17 @@ const (
 	// roomFilterDMOnly and roomFilterNoTarget are ⌃A's two refusals: it is a room
 	// view control, so it does nothing from a DM pane and nothing in a room that
 	// nothing has narrowed. Each names the way in rather than just saying no.
-	roomFilterDMOnly   = "⌃A widens the group chat, which is a room view - press ⇧← to reach the room"
-	roomFilterNoTarget = "⌃A widens the group chat once a lone @name or @team has narrowed it - address one agent or team first"
+	roomFilterDMOnly   = "⌃A widens a chat, not a conversation - press ⇧← to reach main chat"
+	roomFilterNoTarget = "⌃A widens the chat once a lone @name or @team has narrowed it - address one agent or team first"
 
 	// roomFilterOn and roomFilterOff are what /groupchat-filter reports, set or
 	// asked. roomFilterUsage is the refusal for a word that is neither on nor off.
-	roomFilterOn    = "the @name view filter is on: a lone @name or @team narrows the group chat to that thread (⌃A widens)"
-	roomFilterOff   = "the @name view filter is off: a lone @name or @team no longer narrows the group chat (⌃A narrows on demand)"
+	roomFilterOn    = "the @name view filter is on: a lone @name or @team narrows the chat to that thread (⌃A widens)"
+	roomFilterOff   = "the @name view filter is off: a lone @name or @team no longer narrows the chat (⌃A narrows on demand)"
 	roomFilterUsage = "/groupchat-filter takes on or off"
 )
 
-// toggleRoomFilter is ⌃A: widen the group chat when a lone @name or @team has
+// toggleRoomFilter is ⌃A: widen a chat when a lone @name or @team has
 // narrowed it, or re-narrow. Refused off the room and refused with no target,
 // because it is a control over one surface's view and nothing to do anywhere
 // else. It clears any room selection on the flip for rerenderOnFocusChange's

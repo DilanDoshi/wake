@@ -23,8 +23,8 @@ func TestTheRoomFoldsAnAgentsRepeatedResumesIntoOneCountedLine(t *testing.T) {
 	name := s.agentName()
 	s.send("ship it\r")
 	s.await("Wake resumes it")
-	s.send("\x17") // ⌃W: the group chat
-	s.await("group chat")
+	s.send("\x17") // ⌃W: main chat
+	s.await("main chat")
 
 	signInAs(t, dir, "acct-2")
 	s.await("resumed after the usage limit")

@@ -43,5 +43,5 @@ func TestAllScrollsAwayWithTheListAndAPickedChannelStands(t *testing.T) {
 	s.awaitFrame("all back under the bar", func(rows []string) bool { return rowIn(rows, "─ all · ") >= searchBarRows })
 	s.settle()
 	s.click(boxDivider+8, s.allRow())
-	s.await("group chat ─╮")
+	s.await("main chat ─╮")
 }

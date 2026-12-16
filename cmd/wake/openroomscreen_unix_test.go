@@ -25,13 +25,13 @@ func TestBareWakeOpensTheRoomWithOnlyTheManager(t *testing.T) {
 	t.Setenv("WAKE_SOCKET", tempSocket(t))
 
 	s := startWake(t, 200, 40)
-	s.await("group chat")
+	s.await("main chat")
 	// Waited for, so the assertions below are made over a fleet that has
 	// started what it is going to start rather than over the first frame.
 	s.awaitManagerRow()
 	s.settle()
 
-	if got := paneTitles(s); len(got) != 1 || got[0] != "group chat" {
+	if got := paneTitles(s); len(got) != 1 || got[0] != "main chat" {
 		t.Fatalf("bare `wake` drew panes %v, want the room alone.\n%s", got, s.dump())
 	}
 	if names := agentsOnRoster(s); len(names) != 0 {

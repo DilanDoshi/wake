@@ -22,7 +22,7 @@ const (
 	// merge or a trim (a rebuild of the whole room allocates far past it).
 	roomEventBudget = 6 * 1024
 
-	wantReclaimedLine = "… older room history reclaimed"
+	wantReclaimedLine = "… older chat history reclaimed"
 )
 
 func retainedRoom(n int) Room {
@@ -706,13 +706,13 @@ func TestNarrowReclamationMarkerClipboardMatchesTheVisibleHighlight(t *testing.T
 		{
 			name: "marker only",
 			head: point{line: marker, col: width - 1},
-			want: "… older room history rec",
+			want: "… older chat history rec",
 		},
 		{
 			name: "marker into content",
 			head: point{line: content, col: 2},
 			want: func() string {
-				lines := []string{"… older room history rec"}
+				lines := []string{"… older chat history rec"}
 				for line := base.room.tr.lines.first(); line < content; line++ {
 					visible := ansi.Truncate(base.room.tr.lines.at(line), width, "")
 					lines = append(lines, strings.TrimRight(ansi.Strip(visible), " "))

@@ -37,7 +37,7 @@ func TestTabStaysInItsPaneWhileShiftArrowsMove(t *testing.T) {
 
 	s := startWakeInAConversation(t, 200, 40)
 	s.await("ready")
-	s.await("group chat") // the room is drawn beside the conversation
+	s.await("main chat") // the room is drawn beside the conversation
 
 	// In the conversation: ⇥ x3 between the halves of one word.
 	s.send("one")
@@ -88,7 +88,7 @@ func TestTabAloneInTheRoomSaysNothingAndTypesNothing(t *testing.T) {
 	s := startWakeInAConversation(t, 100, 30)
 	s.await("ready")
 	s.send("\x17") // ⌃W: the room alone
-	s.await("group chat")
+	s.await("main chat")
 
 	s.send("room\t\tonly")
 	s.await("roomonly")

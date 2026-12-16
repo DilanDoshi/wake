@@ -18,7 +18,7 @@ const (
 	// helpRoomOnly and helpBareOnly tag the two kinds of command that work in less
 	// than every form: roomCommands is the room's alone, bareOnlyCommands is Wake's
 	// only without an argument and reaches the agent with one.
-	helpRoomOnly = "room only"
+	helpRoomOnly = "main chat or a team chat only"
 	helpBareOnly = "bare only; with an argument it reaches the agent"
 )
 
@@ -27,20 +27,20 @@ type commandHelpLine struct{ args, what string }
 
 var commandHelp = map[string]commandHelpLine{
 	resumeCommand:          {"[<name>|<team>|" + resumeAll + "]", "bring a parked session, or a team's parked ones, back; bare opens a picker"},
-	newCommand:             {"[<name>] [" + dirKeyword + " <dir>] [flags]", "start an agent without leaving the room; flags: " + strings.Join(newFlagNames(), " ")},
+	newCommand:             {"[<name>] [" + dirKeyword + " <dir>] [flags]", "start an agent without leaving main chat; flags: " + strings.Join(newFlagNames(), " ")},
 	nameCommand:            {"<new-name>", "rename a session"},
 	taskCommand:            {"<what it is on>", "set the label beside a session's name"},
 	colorCommand:           {"<colour>", "an identity hue (" + strings.Join(rpc.ColorNames, " ") + "), or " + rpc.ColorNone + " to clear"},
 	teamCommand:            {"<name>|" + rpc.TeamLeave + " <name>|" + rpc.TeamNone, "put a session on a team - it can be on several, and " + agentPrefix + "<name> then reaches them all - " + rpc.TeamLeave + " <name> leaves one, " + rpc.TeamNone + " leaves every one"},
 	quitCommand:            {"", "end one session and what it started, and drop its row - its transcript stays for /resume - or every live one of a team after a confirm"},
 	parkCommand:            {"", "park one session, as ⌃C does, or every live one of a team; " + resumeVerb + " brings them back"},
-	adoptCommand:           {"[<id> ...]", "adopt a claude session this machine already has; bare lists them in the room"},
+	adoptCommand:           {"[<id> ...]", "adopt a claude session this machine already has; bare lists them in main chat"},
 	mcpCommand:             {"", "an agent's MCP servers: status, sign in, reconnect, turn on or off, tools"},
 	managerCommand:         {"", "the switch: start the manager, wake a parked one, or park a running one"},
 	managerStopCommand:     {"", "end the manager for good; a fresh " + managerVerb + " starts a new one"},
 	boardCommand:           {"", "the fleet as one row per agent; ⇥ tiles it into a live wall"},
 	loginCommand:           {"", "the auth panel: sign in, or check whether this machine is"},
-	groupchatFilterCommand: {"[on|off]", "whether a lone " + agentPrefix + "name narrows the room by default; bare reports"},
+	groupchatFilterCommand: {"[on|off]", "whether a lone " + agentPrefix + "name narrows main chat and team chats by default; bare reports"},
 	reauthCommand:          {"", "recover sessions an expired shared login knocked out"},
 	workflowsCommand:       {"", "a Workflow run's phases and agents: filter, stop or save one"},
 	statusCommand:          {"", "an agent's own facts: state, ids, model, context, effort, team, builds; read-only"},
@@ -48,9 +48,9 @@ var commandHelp = map[string]commandHelpLine{
 	wakeHelpCommand:        {"[<filter>]", "every key and command Wake has, narrowed as you type"},
 	jumpCommand:            {"[<filter>]", "find an agent by a few letters of its name and open it in a new pane; ⌃F is the same"},
 	chatCommand:            {"<team>", "open that team's group chat in a new column; a plain line typed in it goes to the whole team"},
-	forkCommand:            {"", "branch a conversation: a new agent with its history so far, as `wake fork` does; bare is the one with the keys, or in the room the one the sidebar has picked"},
+	forkCommand:            {"", "branch a conversation: a new agent with its history so far, as `wake fork` does; bare is the one with the keys, or in main chat the one the sidebar has picked"},
 	friendsCommand:         {"[" + strings.Join(friendOptions(), "|") + "]", "the friend on the usage bar; bare opens a picker that previews in the corner"},
-	clearCommand:           {"", "empty the group chat in this window; no agent is touched"},
+	clearCommand:           {"", "empty main chat in this window (a team chat empties itself); no agent is touched"},
 	effortCommand:          {"", "pick a reasoning level"},
 	modelCommand:           {"", "pick a model"},
 }

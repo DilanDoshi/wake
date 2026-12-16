@@ -105,7 +105,7 @@ func TestAShiftClickOnATeamHeaderOpensItsChatToTheRightAndCtrlBOpensItBelow(t *t
 	y := s.header(cols, "backend")
 	s.send(sgr(4, "M", cols-4, y) + sgr(4, "m", cols-4, y))
 	frame := s.awaitFrame("the chat beside the room", func(rows []string) bool { return rowIn(rows, chatTitle) >= 0 })
-	if room, chat := rowIn(frame, "group chat ─"), rowIn(frame, chatTitle); max(chat-room, room-chat) > besideRows {
+	if room, chat := rowIn(frame, "main chat ─"), rowIn(frame, chatTitle); max(chat-room, room-chat) > besideRows {
 		t.Errorf("the chat's box is on row %d, the room's on row %d: it did not open beside the room.\n%s", chat, room, s.dump())
 	}
 	if !strings.Contains(region(frame, chatLeft, cols-sidebarCols, 0, rows), chatTitle) {
@@ -122,12 +122,12 @@ func TestAShiftClickOnATeamHeaderOpensItsChatToTheRightAndCtrlBOpensItBelow(t *t
 	// ⌃W closes the chat and leaves the room; ⌃B, the cursor still on the header, opens it below.
 	s.send("\x17")
 	s.awaitGone(chatTitle)
-	if !strings.Contains(s.text(), "group chat") {
+	if !strings.Contains(s.text(), "main chat") {
 		t.Errorf("the room went with the chat.\n%s", s.dump())
 	}
 	s.send("\x02") // ⌃B
 	frame = s.awaitFrame("the chat under the room", func(rows []string) bool { return rowIn(rows, chatTitle) >= 0 })
-	if room, chat := rowIn(frame, "group chat ─"), rowIn(frame, chatTitle); chat <= room {
+	if room, chat := rowIn(frame, "main chat ─"), rowIn(frame, chatTitle); chat <= room {
 		t.Errorf("the chat's box is on row %d, the room's on row %d: ⌃B did not open it below.\n%s", chat, room, s.dump())
 	}
 }
@@ -149,7 +149,7 @@ func TestACtrlClickOnATeamHeaderOpensItsChatToTheRight(t *testing.T) {
 		y := s.header(cols, "backend")
 		s.send(strings.Repeat(sgr(held.bits, "M", cols-4, y), held.presses) + sgr(held.bits, "m", cols-4, y))
 		frame := s.awaitFrame("the chat beside the room after a "+held.name+" click", func(rows []string) bool { return rowIn(rows, chatTitle) >= 0 })
-		if room, chat := rowIn(frame, "group chat ─"), rowIn(frame, chatTitle); max(chat-room, room-chat) > besideRows {
+		if room, chat := rowIn(frame, "main chat ─"), rowIn(frame, chatTitle); max(chat-room, room-chat) > besideRows {
 			t.Errorf("%s: the chat's box is on row %d, the room's on row %d: it did not open beside the room.\n%s", held.name, chat, room, s.dump())
 		}
 		if n := strings.Count(strings.Join(s.settle(), "\n"), chatTitle); n != 1 {
@@ -157,7 +157,7 @@ func TestACtrlClickOnATeamHeaderOpensItsChatToTheRight(t *testing.T) {
 		}
 		s.send("\x17") // ⌃W
 		s.awaitGone(chatTitle)
-		if !strings.Contains(s.text(), "group chat ─") {
+		if !strings.Contains(s.text(), "main chat ─") {
 			t.Errorf("%s: the room is no longer titled for all: a click filtered it.\n%s", held.name, s.dump())
 		}
 	}
@@ -258,12 +258,12 @@ func TestATeamChatInAOneColumnWindowReplacesThePaneShownAndShiftArrowsReachIt(t 
 	teamedFleet(t, s)
 	s.send("/chat backend\r")
 	s.await(chatTitle)
-	if strings.Contains(s.text(), "group chat ─") {
+	if strings.Contains(s.text(), "main chat ─") {
 		t.Errorf("the room is drawn beside the chat in a window that carries one column.\n%s", s.dump())
 	}
 	s.send("\x1b[1;2D") // ⇧←
 	s.awaitGone(chatTitle)
-	s.await("group chat")
+	s.await("main chat")
 	s.send("\x1b[1;2C") // ⇧→
 	s.await(chatTitle)
 }
@@ -279,7 +279,7 @@ func TestATeamChatIsNotRestoredWhenTheFleetReopens(t *testing.T) {
 	s.await("Parking")
 
 	again := startWake(t, cols, rows)
-	again.await("group chat")
+	again.await("main chat")
 	again.settle()
 	if strings.Contains(again.text(), chatTitle) {
 		t.Errorf("a reopened fleet drew the team chat that was open when it was left.\n%s", again.dump())

@@ -23,7 +23,7 @@ const (
 	// per chunk appended rather than by every message at the cap.
 	roomTrimEvents = 1_000
 
-	roomTrimmedFmt = "cleared the oldest %s group-chat messages — agents untouched"
+	roomTrimmedFmt = "cleared the oldest %s messages from %s — agents untouched"
 )
 
 // roomTrimCount is how many of the oldest messages a room holding held sheds:
@@ -37,8 +37,11 @@ func roomTrimCount(held int) int {
 	return ((held-roomRetentionEvents)/roomTrimEvents + 1) * roomTrimEvents
 }
 
-// roomTrimNotice is the notice for n messages trimmed.
-func roomTrimNotice(n int) string { return fmt.Sprintf(roomTrimmedFmt, thousands(n)) }
+// roomTrimNotice is the notice for n messages the chat (a team's, or "" for main
+// chat) trimmed.
+func roomTrimNotice(chat string, n int) string {
+	return fmt.Sprintf(roomTrimmedFmt, thousands(n), roomName(chat))
+}
 
 // announceTrim says so once for every message trimmed since it last did, in an
 // ordinary notice that times out like every other. App.withRoom asks only while
@@ -46,7 +49,7 @@ func roomTrimNotice(n int) string { return fmt.Sprintf(roomTrimmedFmt, thousands
 // said as the room takes them back (App.withFocus), the thousands added together.
 func (r Room) announceTrim() Room {
 	if r.trimmed > 0 {
-		notice.Report("%s", roomTrimNotice(r.trimmed))
+		notice.Report("%s", roomTrimNotice(r.chat, r.trimmed))
 		r.trimmed = 0
 	}
 	return r

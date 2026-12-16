@@ -131,7 +131,7 @@ func setColor() Tool {
 	return Tool{
 		Name: "set_color",
 		Description: "Set one agent's identity colour, addressed by the id from list_agents - the hue its name-tag and roster row are drawn in, so the operator can tell agents apart by more than name. One of " +
-			strings.Join(rpc.ColorNames, ", ") + ", or \"none\" to clear. The operator sees the change in the roster and the room.",
+			strings.Join(rpc.ColorNames, ", ") + ", or \"none\" to clear. The operator sees the change in the roster and main chat.",
 		Schema: schema,
 		Call: func(ctx context.Context, f Fleet, args map[string]any) (string, error) {
 			id, err := agentID(args)
