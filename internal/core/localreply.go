@@ -24,6 +24,7 @@
 package core
 
 import (
+	"encoding/json"
 	"path/filepath"
 	"regexp"
 	"slices"
@@ -373,4 +374,23 @@ func unwrapSkillCall(s string) string {
 		return name + " " + args
 	}
 	return name
+}
+
+// IsLocalCommandRecord reports whether a transcript line is a built-in local
+// command's invocation (<command-name>/model</command-name>...): a user record
+// no one typed text into, which claude still counts as its newest turn when it
+// checks a rewind's last-seen message. Its caveat and its output are not it.
+func IsLocalCommandRecord(line []byte) bool {
+	var f struct {
+		Type    string `json:"type"`
+		IsMeta  bool   `json:"isMeta"`
+		Message struct {
+			Content json.RawMessage `json:"content"`
+		} `json:"message"`
+	}
+	var content string
+	if json.Unmarshal(line, &f) != nil || f.Type != "user" || f.IsMeta || json.Unmarshal(f.Message.Content, &content) != nil {
+		return false
+	}
+	return isLocalCommandPlumbing(content) && strings.HasPrefix(strings.TrimSpace(content), "<command-name>")
 }
