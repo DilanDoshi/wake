@@ -22,7 +22,7 @@ func noTeamFleet(t *testing.T, cols, rows int) *screen {
 	s := startWakeInAConversation(t, cols, rows)
 	s.await("ready")
 	s.send("\x17") // ⌃W: close the opened pane, room focused
-	s.await("group chat")
+	s.await("main chat")
 	for _, n := range []string{"n1", "t1"} {
 		s.send("/new " + n + "\r")
 		s.await("@" + n + " started")

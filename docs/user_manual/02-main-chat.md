@@ -69,9 +69,11 @@ filters it follows.
 |---|---|
 | `main chat` | nothing is filtered: every agent |
 | `main chat / backend` | the team `backend` is picked in the sidebar |
+| `main chat / no team` | the `no team` box is picked: the agents with no team and the manager (below) |
 | `main chat › @kit` | a lone `@kit` has narrowed it |
 | `main chat / backend › @kit` | both |
 | `group chat · backend` | not main chat: the team's own chat pane (next section) |
+| `group chat · no team` | not main chat: the chat pane of the agents with no team (below) |
 
 ### A team's own chat
 

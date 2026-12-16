@@ -71,8 +71,8 @@ func TestClickingTheNoTeamHeaderFiltersTheRoomToTheLooseAgentsAndTheManager(t *t
 			t.Errorf("the no team channel draws a teamed agent's %q:\n%s", not, room)
 		}
 	}
-	if got := roomTitleOf(a); got != "no team" {
-		t.Errorf("the room's title is %q, want the label of the channel, not its word", got)
+	if got := roomTitleOf(a); got != "main chat / no team" {
+		t.Errorf("main chat's title is %q, want main chat and the label of the channel, not its word", got)
 	}
 	if want := []string{""}; !slices.Equal(tops(a), want) || len(a.teamChats) != 0 {
 		t.Errorf("a plain click opened a pane: columns %q", tops(a))
@@ -293,7 +293,7 @@ func TestAPaneViewInTheNoTeamChatIsTitledForTheChat(t *testing.T) {
 func TestALineAimedOutsideTheNoTeamChannelSaysSoByItsLabel(t *testing.T) {
 	a, _ := click(noTeamRoom(t), sidebarX(noTeamRoom(t)), rowOfHeader(t, noTeamRoom(t), core.NoTeamName))
 	typeAndSubmit(a, "@sydney status?")
-	want := fmt.Sprintf(outsideChannel, agentPrefix+"sydney", unteamedLabel)
+	want := fmt.Sprintf(outsideChannel, agentPrefix+"sydney", "main chat / no team")
 	if n := notice.Count(want); n != 1 {
 		t.Errorf("notice %q was said %d times, want once", want, n)
 	}
@@ -364,5 +364,23 @@ func TestTheNoTeamHeaderIsNotFilteredOutWhileALooseAgentMatches(t *testing.T) {
 	got, _ := pressKey(a, tea.KeyMsg{Type: tea.KeyEnter})
 	if got.room.channel != core.NoTeamName {
 		t.Errorf("↵ in the bar picked channel %q, want the no team channel", got.room.channel)
+	}
+}
+
+// Every title the no team channel appears in reads its label, in main chat's own forms and a chat's.
+func TestTheNoTeamChannelReadsItsLabelInEveryTitle(t *testing.T) {
+	a := noTeamRoom(t).selectChannel(core.NoTeamName)
+	if got := a.room.name(); got != "main chat / no team" {
+		t.Errorf("main chat on the no team channel is named %q, want main chat / no team", got)
+	}
+	if got := a.withDraft("@kit ").room.title(); got != "main chat / no team › @kit" {
+		t.Errorf("narrowed to kit its title is %q, want main chat / no team › @kit", got)
+	}
+	chat := noTeamChat(t).roomAt(teamChatID(core.NoTeamName))
+	if got := chat.name(); got != "group chat · no team" {
+		t.Errorf("the chat is named %q, want group chat · no team", got)
+	}
+	if got := roomName(core.NoTeamName); got != "group chat · no team" {
+		t.Errorf("roomName(none) = %q, want the chat's name by its label", got)
 	}
 }
