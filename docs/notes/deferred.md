@@ -6873,3 +6873,6 @@ A verb that opens the room reopens the fleet as `⌃Q` left it (`decisions.md`, 
   record did not count); `/compact`'s summary, after which the review's scripted run offered two picker targets, not inspected.
 - **The picker's tip is a snapshot from the moment it opens.** A Wake probe or a `/rename` sync landing before ↵ is refused as
   an "unseen later turn", correctly; reopening the picker works.
+- **Main chat keeps a rewound turn's lines until it is reopened**, for a rewind to any prompt, the first included: `noteRewind`
+  re-reads the one conversation and a room restore (a reopen) is what drops them (checked with a first-prompt rewind and one to a
+  later prompt: both leave the line). *Closes with:* the owner asking for the live room to follow a rewind.
