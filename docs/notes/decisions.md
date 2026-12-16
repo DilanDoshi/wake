@@ -4380,9 +4380,13 @@ through such records (a turn-end attachment, a local command's system record). I
 markers lack it and the rule matches it on every recorded transcript. The "user or assistant" test is
 `TranscriptNode.IsMessage`, in an airlock file, since the two words may not be spelled outside one.
 
-**Accepted:** the receipt reaches windows about 100 ms later; one rewind is noted at a time, so two in flight at once
-(two windows) make the first receipt wait out the bound; an agent quit during the hold retires up to 2 s later. The
-room's own history restore reads the same tree and so gains the hop too.
+A rewound marker with no leaf (`leafUuid:null`, a rewind to the first prompt) stands for the root, so nothing before
+it is live and a new root written after it is.
+
+**Accepted:** the receipt reaches windows about 100 ms later; one rewind is noted at a time, so of two in flight at once
+(two windows within a flush) the second receipt goes out unheld and its window may redraw stale; an agent quit or parked
+during the hold retires up to 2 s later. The bound is twenty of claude's flushes (`claudeFlush`). The room's own history
+restore reads the same tree and so gains the hop too.
 
 ## Ruling: §2c narrows to "not panes you *operate*", 2026-08-27 — the tiled board
 

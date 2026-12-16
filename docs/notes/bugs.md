@@ -1928,6 +1928,14 @@ newest post-marker child of the leaf or of a hop, a record written before the ma
 assistant one, reached from the leaf through such records (`startsFrom`). A hop never enters a user or assistant
 record, so the cut branch stays dead and its trailing attachment is out of reach.
 
+**3. A rewind to the first prompt named no leaf.** Found by the adversarial review and probed on 2.1.347: the marker is
+`leafUuid:null` with `cutUuid` set, and the next prompt is a new root. A marker that names no node was ignored, so
+the walk fell back to the last node written with no cutoff: right once a replacement existed, the whole dead
+conversation drawn until then, and a stacked one could pick the wrong branch. A rewound marker with no leaf now
+stands for the root (`ActiveBranch`: nothing before the first prompt is live; a root written after the marker, or
+under a root attachment, is). It predates this branch and is the same symptom, so it is fixed here.
+`testdata/transcript/rewind-first-prompt-2.1.347.jsonl`.
+
 `cutUuid` (2.1.335 on) is not read: 2.1.288 and .310 markers lack it, and the hop rule gives the same path on every
 recorded transcript (`TestActiveBranchKeepsTheReplacementAfterARewindOnEveryRecordedVersion` holds it to the cut's
 parent where the marker names one). Fixtures: `testdata/transcript/rewind-hop-*.jsonl`, skeletons of four live
