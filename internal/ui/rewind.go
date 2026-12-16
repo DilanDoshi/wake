@@ -276,6 +276,7 @@ func (a App) noteRewind(sessionID string, ev core.Event) App {
 		notice.Report(rewindRefusedFormat, agentPrefix, a.agentName(sessionID), ev.Rewind.Error)
 		return a
 	}
+	a.fleet = a.fleet.forgetDone(sessionID)
 	if _, held := a.dms[sessionID]; held {
 		// Emptied first, then asked again: askHistory refuses a session already
 		// in askedHistory, and forgetHistoryAsk is what makes it askable. The
