@@ -163,6 +163,33 @@ func TestAFailedReattachNamesTheFleet(t *testing.T) {
 	}
 }
 
+// The window cannot tell a daemon `wake stop` ended from one that crashed or was
+// quit with ⌃Q, and the way back differs: after a stop the fleet is gone (a named
+// one's directory is removed), so the command starts a new, empty fleet or finds
+// nothing. The line says so after the command, where a narrow notice row cuts
+// last, rather than promise a return.
+func TestAFailedReattachDoesNotPromiseAReturnAfterAStop(t *testing.T) {
+	for _, tc := range []struct {
+		name, session, command, gone string
+	}{
+		{name: "main chat", command: "⌃O, then `wake --fleet quay`", gone: "a new, empty fleet after `wake stop`"},
+		{name: "a conversation", session: "s1", command: "⌃O, then `wake attach s1 --fleet quay`", gone: "nothing to attach to after `wake stop`"},
+	} {
+		fresh(t)
+		d := &stubDialer{err: errors.New("daemon closed the connection without answering")}
+		a := NewRoomApp(newRecorder(t), Stream{}, &rpc.Status{Running: true, Fleet: "quay"}).withSize(200, 40).
+			WithOpenDM(tc.session, "alex").WithDialer(d.dial)
+		_, cmd := a.hungUp(errors.New("hung up"))
+		msg, ok := cmd().(errMsg)
+		if !ok {
+			t.Fatalf("%s: a failed reattach did not report an error", tc.name)
+		}
+		if want := tc.command + " (" + tc.gone + ")"; !strings.Contains(msg.Err.Error(), want) {
+			t.Errorf("%s: the failed reattach said %q, want it to contain %q", tc.name, msg.Err, want)
+		}
+	}
+}
+
 // cmd/wake's exit line reads the name the last report gave, a rename's included.
 func TestTheFleetNameFollowsTheReport(t *testing.T) {
 	fresh(t)

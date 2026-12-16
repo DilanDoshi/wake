@@ -80,7 +80,7 @@ func runSetupTerminal(args []string, in io.Reader, out io.Writer) error {
 		return runCheckClicksOnly(term, env, mux, out)
 	}
 	if inMux {
-		if err := say(out, "%s", termsetup.MultiplexerWarning(mux)); err != nil {
+		if err := sayWrapped(out, "", termsetup.MultiplexerWarning(mux)); err != nil {
 			return err
 		}
 	}
@@ -99,7 +99,7 @@ func runSetupTerminal(args []string, in io.Reader, out io.Writer) error {
 // the opposite of undo - so the undo-shaped thing is said here instead.
 func runSetupTerminalUndo(term termsetup.Emulator, configHome string, out io.Writer) error {
 	if !termsetup.InfoFor(term).AutoWritable {
-		return say(out, "nothing to undo: wake setup-terminal never writes %s's config. If you added the binding by hand, remove it where you added it.", term)
+		return sayProse(out, "nothing to undo: wake setup-terminal never writes %s's config. If you added the binding by hand, remove it where you added it.", term)
 	}
 	result, err := termsetup.Undo(term, configHome)
 	if err != nil {
@@ -127,7 +127,7 @@ func runSetupTerminalApply(term termsetup.Emulator, configHome string, yes, cmux
 		return err
 	}
 	if configured {
-		return say(out, "already configured at %s - nothing to do.", path)
+		return sayProse(out, "already configured at %s - nothing to do.", path)
 	}
 	if conflict {
 		// Same result Apply would refuse with, checked first so the operator
@@ -140,7 +140,10 @@ func runSetupTerminalApply(term termsetup.Emulator, configHome string, yes, cmux
 		return printSetupTerminalResult(result, out)
 	}
 
-	if err := say(out, "this will add to %s:\n\n%s\n", path, info.Snippet); err != nil {
+	if err := sayProse(out, "this will add to %s:", path); err != nil {
+		return err
+	}
+	if err := say(out, "\n%s\n", info.Snippet); err != nil {
 		return err
 	}
 	if !yes {
@@ -172,49 +175,42 @@ func runSetupTerminalApply(term termsetup.Emulator, configHome string, yes, cmux
 func printSetupTerminalResult(r termsetup.Result, out io.Writer) error {
 	switch r.Outcome {
 	case termsetup.ManualOnly:
-		if err := say(out, "%s isn't a config wake setup-terminal writes for you:", r.Emulator); err != nil {
+		if err := sayProse(out, "%s isn't a config wake setup-terminal writes for you:", r.Emulator); err != nil {
 			return err
 		}
-		for _, step := range r.ManualSteps {
-			if err := say(out, "%s", step); err != nil {
-				return err
-			}
+		if err := saySteps(out, r.ManualSteps); err != nil {
+			return err
 		}
 		if r.ReloadHint != "" {
-			return say(out, "%s", r.ReloadHint)
+			return sayWrapped(out, "", r.ReloadHint)
 		}
 		return nil
 	case termsetup.AlreadyConfigured:
-		return say(out, "already configured at %s - nothing to do.", r.ConfigPath)
+		return sayProse(out, "already configured at %s - nothing to do.", r.ConfigPath)
 	case termsetup.Conflict:
-		if err := say(out, "%s at %s already has something that makes an automatic change risky:", r.Emulator, r.ConfigPath); err != nil {
+		if err := sayProse(out, "%s at %s already has something that makes an automatic change risky:", r.Emulator, r.ConfigPath); err != nil {
 			return err
 		}
-		for _, step := range r.ManualSteps {
-			if err := say(out, "%s", step); err != nil {
-				return err
-			}
-		}
-		return nil
+		return saySteps(out, r.ManualSteps)
 	case termsetup.Wrote:
-		if err := say(out, "wrote %s.", r.ConfigPath); err != nil {
+		if err := sayProse(out, "wrote %s.", r.ConfigPath); err != nil {
 			return err
 		}
 		if r.BackupPath != "" {
-			if err := say(out, "the previous file is backed up at %s.", r.BackupPath); err != nil {
+			if err := sayProse(out, "the previous file is backed up at %s.", r.BackupPath); err != nil {
 				return err
 			}
 		}
 		if r.ReloadHint != "" {
-			return say(out, "%s", r.ReloadHint)
+			return sayWrapped(out, "", r.ReloadHint)
 		}
 		return nil
 	case termsetup.Removed:
-		return say(out, "removed from %s.", r.ConfigPath)
+		return sayProse(out, "removed from %s.", r.ConfigPath)
 	case termsetup.NothingToUndo:
-		return say(out, "nothing to undo at %s: wake setup-terminal's own marker isn't there.", r.ConfigPath)
+		return sayProse(out, "nothing to undo at %s: wake setup-terminal's own marker isn't there.", r.ConfigPath)
 	case termsetup.MarkerNotRemovable:
-		return say(out, "found wake setup-terminal's marker in %s, but lines were added after it, so removing it automatically would risk taking one of yours. Delete the marker comment and the line below it by hand.", r.ConfigPath)
+		return sayProse(out, "found wake setup-terminal's marker in %s, but lines were added after it, so removing it automatically would risk taking one of yours. Delete the marker comment and the line below it by hand.", r.ConfigPath)
 	default:
 		// Unreachable: termsetup.Outcome's seven values are all above. Stated
 		// rather than silent, on main.go's own "a default that runs nothing

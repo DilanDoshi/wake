@@ -1,6 +1,9 @@
 package termsetup
 
-import "fmt"
+import (
+	"fmt"
+	"strings"
+)
 
 // What the click check says when it ends: one line per click, a tick when it
 // arrived and, when it did not, what arrived instead, what the terminal's own
@@ -13,8 +16,19 @@ const (
 	dash  = "-"
 )
 
-// ClickReport is the check's report on e, one line per element.
-func ClickReport(e Emulator, p Probe) []string {
+// noteRoom is the least a note's column may have. A window with less sets each
+// note under its label instead, where a command in backticks still fits.
+const noteRoom = 40
+
+// detailIndent sets a click's own lines (its note, its steps, the keys) under it.
+const detailIndent = "      "
+
+// detailLines is s under a click: prose wrapped to width, a snippet left whole.
+func detailLines(s string, width int) []string { return fit(detailIndent, s, width) }
+
+// ClickReport is the check's report on e, one element per click, every line no
+// wider than width (0 is no limit: see Wrap).
+func ClickReport(e Emulator, p Probe, width int) []string {
 	info := InfoFor(e)
 	lines := []string{"click check - " + e.String()}
 	for _, k := range ClickKinds {
@@ -22,18 +36,20 @@ func ClickReport(e Emulator, p Probe) []string {
 		if k == ClickMulti {
 			step = Step{State: p.Step(ClickPlain).State}
 		}
-		lines = append(lines, reportLines(e, info.Click(k), k, step)...)
+		lines = append(lines, reportLines(e, info.Click(k), k, step, width)...)
 	}
 	return lines
 }
 
-func reportLines(e Emulator, known Click, k ClickKind, step Step) []string {
-	head := func(mark, text string) string { return fmt.Sprintf("  %s %-19s %s", mark, k, text) }
+func reportLines(e Emulator, known Click, k ClickKind, step Step, width int) []string {
+	head := func(mark, text string) []string {
+		return Wrap(fmt.Sprintf("  %s %-19s ", mark, k), text, width)
+	}
 	switch {
 	case step.State == StepArrived:
-		return []string{head(tick, k.Enables())}
+		return head(tick, k.Enables())
 	case step.State == StepPending && step.Hint == "":
-		return []string{head(dash, "not checked")}
+		return head(dash, "not checked")
 	}
 	why := step.Hint
 	if why == "" {
@@ -42,8 +58,8 @@ func reportLines(e Emulator, known Click, k ClickKind, step Step) []string {
 	if k == ClickMulti {
 		why = "needs plain clicks to arrive; Wake counts it from them"
 	}
-	lines := []string{head(cross, why)}
-	detail := func(s string) { lines = append(lines, "      "+s) }
+	lines := head(cross, why)
+	detail := func(s string) { lines = append(lines, detailLines(s, width)...) }
 	if k != ClickMulti {
 		detail(known.Note)
 		if known.Status == ClickArrives {
@@ -69,18 +85,24 @@ var clickLabels = map[ClickStatus]string{
 // ClickSection is what `wake setup-terminal` prints about e's clicks after the
 // keys: each click's status from the terminal's docs and source, the steps for
 // one that needs a setting, and the keys that do the same for one that
-// does not arrive. It forecasts; the check is what proves.
-func ClickSection(e Emulator) []string {
+// does not arrive. It forecasts; the check is what proves. Every line is no
+// wider than width (0 is no limit: see Wrap), and a note hangs under its column.
+func ClickSection(e Emulator, width int) []string {
 	info := InfoFor(e)
-	lines := []string{fmt.Sprintf("clicks in %s - from its docs and source; `wake setup-terminal --check-clicks` shows what arrives:", e)}
+	lines := Wrap("", fmt.Sprintf("clicks in %s - from its docs and source; `wake setup-terminal --check-clicks` shows what arrives:", e), width)
 	for _, k := range ClickKinds {
 		c := info.Click(k)
-		lines = append(lines, fmt.Sprintf("  %-19s %-16s %s", k, clickLabels[c.Status], c.Note))
+		head := fmt.Sprintf("  %-19s %-16s ", k, clickLabels[c.Status])
+		if width > 0 && width-len(head) < noteRoom {
+			lines = append(append(lines, strings.TrimRight(head, " ")), detailLines(c.Note, width)...)
+		} else {
+			lines = append(lines, Wrap(head, c.Note, width)...)
+		}
 		for _, s := range c.Steps {
-			lines = append(lines, "      "+s)
+			lines = append(lines, detailLines(s, width)...)
 		}
 		if c.Status != ClickArrives {
-			lines = append(lines, "      instead: "+k.Instead())
+			lines = append(lines, detailLines("instead: "+k.Instead(), width)...)
 		}
 	}
 	return lines
