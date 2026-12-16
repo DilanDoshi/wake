@@ -38,7 +38,7 @@ META = {
     ),
     "keys.html": (
         "Wake keyboard shortcuts — find a key by pressing it",
-        "The keys for Wake's group chat and conversations, and what each one does. "
+        "The keys for Wake's main chat and conversations, and what each one does. "
         "Press a key to find it, or search by word.",
     ),
 }
@@ -65,10 +65,10 @@ SHOTS = [
         28.5,
         "●",
         "you",
-        "group chat › @omar",
+        "main chat › @omar",
         "Mention one agent, and the chat shows only that agent. Open it, and it looks and works like Claude Code.",
         (
-            "Start a message with <code>@omar</code> and the group chat shows only omar's "
+            "Start a message with <code>@omar</code> and main chat shows only omar's "
             "conversation: what omar has said, every broadcast, what you have said to omar, and "
             "anything sent to or from omar. Use a team name instead and the chat shows that "
             "team's live members. Delete the name, or send the message, and the full chat "
@@ -89,7 +89,7 @@ SHOTS = [
         (
             "<code>/team backend</code> adds an agent to a team you name. The sidebar draws each "
             "team as a box, and <code>@backend</code> reaches every live member at once, and only "
-            "them. While your draft starts with <code>@backend</code>, the group chat shows just "
+            "them. While your draft starts with <code>@backend</code>, main chat shows just "
             "that team's conversation. A team is a label, not a directory: agents in three "
             "repositories can be one team. An agent can be on several teams, and shows in each "
             "team's box; <code>/team leave backend</code> takes it off one. The manager can "
@@ -106,9 +106,10 @@ SHOTS = [
         "Pick a team. The room is theirs.",
         (
             "Every team heading in the sidebar is a channel. Put the cursor on "
-            "<code>backend</code> and press <code>↵</code>, or click it, and the group chat shows "
-            "only that team's messages, titled <code>backend</code> instead of <code>group "
-            "chat</code>, until you pick <code>all</code> or another team. The manager has a seat "
+            "<code>backend</code> and press <code>↵</code>, or click it, and main chat shows "
+            "only that team's messages. Its box reads <code>main chat / backend</code>, still the "
+            "main chat with the team after it, until you pick <code>all</code> or another "
+            "team. The manager has a seat "
             "in every channel, so you can ask it from whichever one you are in. Inside a channel "
             "everything else works as usual: starting a draft with an <code>@name</code> narrows "
             "it further, <code>⌃A</code> shows the whole channel again, and messages are routed "

@@ -197,7 +197,7 @@ func openAgentAny(t *testing.T, s *screen, name string) {
 	t.Errorf("no roster row for %q in any state.\n%s", name, s.dump())
 }
 
-// focusRoom puts the keys back on the group chat.
+// focusRoom puts the keys back on main chat.
 //
 // `/new` opens no pane and leaves the keys on whichever pane already had them
 // (starts.go's draftMention), so this is not undoing a spawn - it is undoing
@@ -207,7 +207,7 @@ func openAgentAny(t *testing.T, s *screen, name string) {
 // back that does not depend on how many panes are open.
 func focusRoom(t *testing.T, s *screen) {
 	t.Helper()
-	row := s.rowOf("group chat")
+	row := s.rowOf("main chat")
 	if row < 0 {
 		t.Fatalf("no room on screen to focus.\n%s", s.dump())
 	}
@@ -238,7 +238,7 @@ func TestLiveJourney(t *testing.T) {
 	// Setup is the one hard stop. A room that never drew, or a fleet with no
 	// agent in it, makes every phase below report noise about a screen that was
 	// never there.
-	if !awaitLive(t, s, "setup", "group chat") {
+	if !awaitLive(t, s, "setup", "main chat") {
 		t.Fatal("the room never drew - nothing below would mean anything")
 	}
 	s.settle()

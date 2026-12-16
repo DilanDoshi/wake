@@ -28,7 +28,7 @@ cd ~/your-project
 wake
 ```
 
-One command starts a background daemon and opens **the room** — the group chat over your whole
+One command starts a background daemon and opens **the room** — **main chat**, the group chat over your whole
 fleet — with one session in it: **the manager**, on the roster as `manager-<fleet>`. Anything you
 type in the room without an `@name` goes to it, and it can start agents for you. Or start one
 yourself, in the room:

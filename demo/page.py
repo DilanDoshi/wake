@@ -367,7 +367,7 @@ def more_section() -> str:
            to read: questions, <code>!cmd</code>, team boxes, sidebar search, workflows, parking
            and resuming.</p></a>
       <a class="card" href="keys.html"><h3>Keys →</h3>
-        <p>The main shortcuts for the group chat and conversations, with a search: press a key to
+        <p>The main shortcuts for main chat and conversations, with a search: press a key to
            see what it does.</p></a>
       <a class="card" href="releases.html"><h3>Releases →</h3>
         <p>What changed in each version, newest first, straight from the release notes.</p></a>

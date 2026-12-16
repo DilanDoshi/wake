@@ -154,8 +154,8 @@ func TestCtrlWInTheRoomIsRefusedAndSaysSo(t *testing.T) {
 		t.Errorf("⌃W in the room changed the grid to %v", got)
 	}
 	n, ok := notice.Latest()
-	if !ok || !strings.Contains(n.String(), "room stays open") {
-		t.Errorf("the refusal was %q, want it to say the room stays open", n)
+	if !ok || !strings.Contains(n.String(), "main chat stays open") {
+		t.Errorf("the refusal was %q, want it to say main chat stays open", n)
 	}
 }
 

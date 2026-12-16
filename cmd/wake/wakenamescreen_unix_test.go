@@ -47,7 +47,7 @@ func TestCtrlQAfterAWakeNameAndASpawnNamesTheFleet(t *testing.T) {
 	t.Setenv("WAKE_SOCKET", "")
 
 	s := startWake(t, 200, 40)
-	s.await("group chat")
+	s.await("main chat")
 	s.send("/wake-name dev\r")
 	s.await("is now dev")
 	s.send("/new otto\r")
@@ -83,7 +83,7 @@ func TestARelativeHomeKeepsTheFleetsName(t *testing.T) {
 	t.Setenv("PWD", dir)
 
 	s := startWakeIn(t, dir, 200, 40)
-	s.await("group chat")
+	s.await("main chat")
 	s.send("/wake-name dev\r")
 	s.await("is now dev")
 	if info, err := os.Stat(filepath.Join(dir, "h", ".wake", "fleets", "dev")); err != nil || !info.IsDir() {
@@ -125,7 +125,7 @@ func renamedAtlas(t *testing.T) (*screen, string) {
 	t.Setenv("WAKE_SOCKET", old)
 
 	s := startWake(t, 200, 40)
-	s.await("group chat")
+	s.await("main chat")
 	s.send("/wake-name dev\r")
 	s.await("fleet atlas is now dev")
 	return s, old

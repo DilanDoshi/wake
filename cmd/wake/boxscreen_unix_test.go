@@ -108,7 +108,7 @@ func TestTeamSectionsAreBoxesInTheRosterAndClicksFollowTheRows(t *testing.T) {
 	} else {
 		s.click(boxDivider+8, y)
 		s.settle()
-		if !strings.Contains(s.text(), "group chat") {
+		if !strings.Contains(s.text(), "main chat") {
 			t.Errorf("a click on a closing row left the room.\n%s", s.dump())
 		}
 	}

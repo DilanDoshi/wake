@@ -74,7 +74,7 @@ func TestAtMenuOffersPeersSessionsAgentsAndFiles(t *testing.T) {
 
 	// A second agent, the one fleet peer that starts with w.
 	s.send("\x17") // ⌃W to the room
-	s.await("group chat")
+	s.await("main chat")
 	s.send("/new " + atMenuPeer + "\r")
 	s.await("> @" + atMenuPeer) // the draft itself: an esc before it clears nothing
 	s.send("\x1b")              // clears the mention /new drafted
@@ -134,7 +134,7 @@ func TestAtMenuOffersPeersSessionsAgentsAndFiles(t *testing.T) {
 	// The room's leading @w: the fleet's peer, then the outside session the live
 	// manager would relay to (owner, 2026-10-03), and no subagent type.
 	s.send("\x17")
-	s.await("group chat")
+	s.await("main chat")
 	s.send("@w")
 	s.await("@" + atMenuPeer)
 	s.await("@wf-alpha")

@@ -19,7 +19,7 @@ func TestTheBoardTakesTheFrameAndEscGivesItBack(t *testing.T) {
 	s := startWakeInAConversation(t, 100, 30)
 	s.await("ready")
 	s.send("\x17") // ⌃W back to the room
-	s.await("group chat")
+	s.await("main chat")
 	names := agentsOnRoster(s)
 	if len(names) != 1 {
 		t.Fatalf("want one agent on the roster, got %v.\n%s", names, s.dump())
@@ -33,10 +33,10 @@ func TestTheBoardTakesTheFrameAndEscGivesItBack(t *testing.T) {
 		t.Fatalf("the board draws no row for @%s.\n%s", name, s.dump())
 	}
 	// The takeover is real: the room's own composer is not on screen.
-	if strings.Contains(s.text(), "group chat") {
+	if strings.Contains(s.text(), "main chat") {
 		t.Fatalf("the room composer is still drawn under the board.\n%s", s.dump())
 	}
 
-	s.send("\x1b")        // esc
-	s.await("group chat") // the room composer is back - the legend row is armed-only now
+	s.send("\x1b")       // esc
+	s.await("main chat") // the room composer is back - the legend row is armed-only now
 }

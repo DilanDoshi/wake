@@ -80,9 +80,9 @@ func (v WorkflowView) runKeyLine(run workflowRunView) string {
 // viewTitle is the row a pane view wears over its body: whose pane it is (the
 // room's, or an agent's) and then the view's own name.
 func (a App) viewTitle(session, suffix string, width int) string {
-	title, style := roomTitle, AccentStyle
+	title, style := roomName(""), AccentStyle
 	if team, chat := teamChatTeam(session); chat {
-		title += chatTitleSep + team // a team's chat is the group chat, locked to one team
+		title = roomName(team) // a team's chat is a group chat locked to one team
 	} else if session != "" {
 		ag, _ := a.fleet.Agent(session)
 		title, style = agentPrefix+a.agentName(session), speakerStyle(ag)

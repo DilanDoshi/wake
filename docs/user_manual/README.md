@@ -9,7 +9,7 @@ trusted and a lying one is, and a manual is the easiest place to break it.
 | | |
 |---|---|
 | **[1. Getting started](01-getting-started.md)** | Your first agent, and the four things to know before the second |
-| **[2. The room](02-the-room.md)** | The group chat, `@name`, `@all`, and why agents stay quiet |
+| **[2. The room](02-the-room.md)** | Main chat, `@name`, `@all`, and why agents stay quiet |
 | **[3. Keyboard shortcuts](03-keyboard.md)** | Every key, what it does, and the ones that are deliberately absent |
 | **[4. The lifecycle](04-lifecycle.md)** | Park, detach, stop, quit — four different things, and which are reversible |
 | **[5. Forking](05-forking.md)** | Branching a conversation you want to take two directions |

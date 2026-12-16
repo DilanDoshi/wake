@@ -50,7 +50,7 @@ var legendEntries = []legendEntry{
 	{escGlyph, escInterruptLabel, "interrupt the running turn; twice, clear the draft - or, on an idle empty conversation, open the rewind picker"},
 	{detachGlyph, detachLabel, "arm a detach (close Wake, every agent keeps working): ↵ confirms, ⌃O again cancels"},
 	{"⌃C", "park", "park the agent in front of you; " + resumeVerb + " brings it back"},
-	{"⇥", "complete", "complete the slash or @ word being typed; in the room or a conversation it does nothing else - ⇧←→ steps between panes"},
+	{"⇥", "complete", "complete the slash or @ word being typed; in a chat or a conversation it does nothing else - ⇧←→ steps between panes"},
 	{"⇧⇥", "permissions", "cycle the picked agent's permission mode, in Claude Code's own order"},
 	{"⌃X", "next blocked", "jump to the next agent waiting on an answer from you"},
 	{"↑↓", "prompt history", "recall earlier prompts; in a multi-line draft they move the cursor; ↑ takes queued messages back"},
@@ -67,7 +67,7 @@ var legendEntries = []legendEntry{
 	{"⌃D", "open DM", "open the picked agent in the focused pane"},
 	{"⌃Y", "open right", "open the picked agent in a new column"},
 	{"⌃B", "open below", "open the picked agent below the focused pane"},
-	{"⌃W", "close pane", "close the open conversation; the room stays"},
+	{"⌃W", "close pane", "close the open conversation; main chat stays"},
 	// ⌃G workspaces is gone with the left sidebar it toggled, hidden for now;
 	// restored with the multi-groupchat version. See groups.go and keys.go.
 	{"⌃R", "activity", "show or hide the activity sidebar"},
@@ -76,7 +76,7 @@ var legendEntries = []legendEntry{
 	{"⌃F", "jump to agent", "open the jump picker: type a few letters of an agent's name, ↵ opens it in a new pane, ⌃B below, ⌃D here"},
 	{"⌃Q", "quit & park all", "park every agent and quit; a second ⌃Q confirms"},
 	{"⌃T", "mention mode", "flip the mention mode: " + mentionDirectMeans + ", or " + mentionOpenMeans},
-	{"⌃A", "show all", "widen a room a lone @name or @team narrowed back to every agent's lines; again to narrow"},
+	{"⌃A", "show all", "widen a chat a lone @name or @team narrowed back to every agent's lines; again to narrow"},
 }
 
 const (

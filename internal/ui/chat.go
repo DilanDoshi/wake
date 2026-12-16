@@ -28,8 +28,10 @@ import (
 // roomTitle heads the pane. It names the surface rather than an agent, which
 // is the one visible difference from the DM's header.
 const (
-	roomTitle            = "group chat"
-	chatTitleSep         = " · " // between the title and the team a team chat is locked to
+	roomTitle            = "main chat"
+	chatTitle            = "group chat" // a team's own chat, beside the main one
+	channelSep           = " / "        // between main chat and the team the roster picked
+	chatTitleSep         = " · "        // between the title and the team a team chat is locked to
 	roomReclaimedHistory = "… older room history reclaimed"
 )
 
@@ -605,16 +607,38 @@ func (r Room) View(width, height int) string {
 	}
 	// The pane names its channel and the focused agent so the narrowing is
 	// discoverable; the composer's own target line is the secondary tell.
-	title := cmp.Or(r.channel, roomTitle)
-	if r.chat != "" {
-		title = roomTitle + chatTitleSep + r.chat
+	comp := r.composer.WithBar(r.bar).WithTitle(cmp.Or(r.writing, r.title())).View(w)
+	comp = highlightComposerBlock(comp, r.csel, composerTextLeft, w-composerRightInset)
+	return strings.Join(append(rows, comp), "\n")
+}
+
+// roomName is what a pane calls the chat it draws: main chat, or a team's own
+// group chat. Every title and pane view heading goes through it.
+func roomName(chat string) string {
+	if chat == "" {
+		return roomTitle
 	}
+	return chatTitle + chatTitleSep + chat
+}
+
+// name is the chat with the channel it shows: main chat, main chat / <team> for
+// a channel, or a team chat's own name. The one place those forms are composed.
+func (r Room) name() string {
+	name := roomName(r.chat)
+	if r.chat == "" && r.channel != "" {
+		name += channelSep + r.channel
+	}
+	return name
+}
+
+// title is the chat's name on its pane's edge: name, then a lone @name's
+// narrowing.
+func (r Room) title() string {
+	title := r.name()
 	if r.effectiveFocus() != "" && r.focusName != "" {
 		title += " › @" + r.focusName
 	}
-	comp := r.composer.WithBar(r.bar).WithTitle(cmp.Or(r.writing, title)).View(w)
-	comp = highlightComposerBlock(comp, r.csel, composerTextLeft, w-composerRightInset)
-	return strings.Join(append(rows, comp), "\n")
+	return title
 }
 
 // ScrollUp moves the reader lines back, or forward for a negative count.

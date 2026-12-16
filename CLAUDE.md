@@ -41,7 +41,7 @@ the screen tests fail under `/tmp` or very long paths. **Releasing is manual** (
 ## Project overview
 
 A terminal app for developers running 15–30 Claude Code sessions at once. The fleet is a room: a
-filtered group chat as the primary surface, `@name` routing, a manager session, an attention-ranked
+filtered main chat as the primary surface, `@name` routing, a manager session, an attention-ranked
 roster. Any agent opens as a full 1:1 DM at Claude Code fidelity.
 
 An agent is a headless `claude` in stream-json mode with a Wake-assigned session UUID. **Wake never
@@ -78,7 +78,7 @@ screen-scrapes** — all state comes from structured JSON on stdout.
 - **Wake's slash commands** (`internal/ui/slash.go`): `/resume`, `/new`, `/name`, `/task`, `/color`,
   `/team`, `/quit`, `/park`, `/adopt`, `/mcp`, `/login`, `/reauth`, `/manager`, `/manager-stop`, `/board`,
   `/workflows`, `/groupchat-filter`, `/status`, `/wake-name`, `/wake-help`, `/jump`, `/fork`, `/chat`, `/friends`, plus bare `/effort`/`/model` menus, and in the room alone a
-  bare `/clear` (`roomCommands`, `roomclear.go`): it empties this window's group chat and reaches no agent,
+  bare `/clear` (`roomCommands`, `roomclear.go`): it empties this window's main chat and reaches no agent,
   keeps ↑'s prompts and keeps restored history older than it out. **The room trims itself too** (owner's
   2026-11-23 ruling, `roomtrim.go`): the moment it holds `roomRetentionEvents` (3,000) messages - lines of its
   canonical store, a focus-hidden one included - it drops the oldest `roomTrimEvents` (1,000) at once, so it swings
@@ -686,14 +686,19 @@ One line each; the full argument is in the named file or `docs/notes/decisions.m
   `/cmd` or `!cmd` after it send as before, and so does a path (`@src/x`, by the menu's name rule `canBeginName`). Open
   mode is held on the same terms (it fanned the bare mention out). A conversation is untouched, and a mention draft
   does not take the empty box's `↵`, which opens the cursored conversation. `internal/ui/mention.go`.
+- **The room is always `main chat`** (owner's 2026-12-15 ask: the pane that cannot be closed says so, and a filter
+  shows after the name, never instead of it): `main chat`, `main chat / <team>` for a channel, `main chat › @who` for a
+  lone mention and `main chat / <team> › @who` for both, from one trio - `roomName`, `Room.name` and `Room.title` in `chat.go`, which
+  the pane-view headings (`viewTitle`) and the clear and trim notices use too. A team's own chat keeps `group chat · <team>`
+  (below); `/groupchat-filter` keeps its name. The prose word "the room" is unchanged. `decisions.md` (2026-12-15).
 - **A roster team header is a channel** (owner, 2026-10-24; an agent on several teams is in each of its teams'): `↵` on it or a click makes that team's thread the
-  room's base, titled with the team, until `all` (the sidebar's first row, the default) or another
+  room's base, titled `main chat / <team>`, until `all` (the sidebar's first row, the default) or another
   team is picked, and the pick stands while `all` is scrolled off; per window, never persisted (`roomchannel.go`). It is the same predicate, keyed on the
   members the roster draws under the header (parked ones too) plus the manager's seat; a lone `@name`/`@team`
-  narrows within it (`orchs › @who`), and `⌃A`, `/groupchat-filter` and routing are unchanged. The working
+  narrows within it (`main chat / orchs › @who`), and `⌃A`, `/groupchat-filter` and routing are unchanged. The working
   line is the channel's; a team left with no header returns the window to all. **Your own line always draws in
   the channel it was typed in** (`Room.typedIn`; a room bang keeps its dispatch channel), and one aimed
-  outside it says `@who is outside the <team> channel: replies show under all`, a timed notice; the replies
+  outside it says `@who is outside main chat / <team>: replies show under all` (`Room.name`: a team chat says `group chat · <team>`), a timed notice; the replies
   stay their own thread's, and a restore keeps the channel's own rule (owner, 2026-11-03).
 - **A team has a group chat of its own** (owner's 2026-12-13 ask, reversing `deferred.md`'s one-room ruling): a pane locked
   to one team (`group chat · backend`, `· backend › @kit` narrowed), a `Room` with `Room.chat` set, opened from the
@@ -883,7 +888,7 @@ yet says so in bold.**
 | Slash commands | `internal/ui/slash.go` · `slashhelp.go` (each command's help line) · `help.go`/`helpcontent.go`/`helpdraw.go` (`/wake-help`) · `statuscmd.go` · `friendsmenu.go` (`/friends`) · `fleetname.go` (`/wake-name`) · `new.go`/`newflags.go` · `resume.go`/`resumepicker.go`/`resumefill.go` (the picker's rows read behind it) · `jumppicker.go` (`⌃F` and `/jump`; pty test `cmd/wake/jumpscreen_unix_test.go`) · `queryedit.go` (the jump box's and `/resume`'s filter line: caret, edit keys, paste at the caret) · `fork.go` (`/fork`) · `chatcmd.go` (`/chat`) · `agentfind.go` (finding an agent by its name) · `quit.go` · `teamverbs.go` (a team's park, quit and resume; pty test `cmd/wake/teamverbsscreen_unix_test.go`) · `quitconfirm.go` (the team-quit confirm, drawn as a card) · `service.go` · `adopt.go` · `color.go` · `team.go` (`/team`, `leave`; pty test `cmd/wake/severalteamsscreen_unix_test.go`) · `board.go` · `authapp.go` · `signin.go` (the not-signed-in pin; pty test `cmd/wake/signinscreen_unix_test.go`) · `reauth.go` · `apirecover.go` · `picker.go` |
 | Legend, arms, escape, rewind | `internal/ui/legend.go` · `detach.go` · `escape.go` · `rewind.go` · `rewindmenu.go` (the code/conversation step) · `prompts.go` · `mode.go` · frames `internal/rpc/rewind.go` · daemon `rewindtargets.go`, `rewindfiles.go` · findings `docs/superpowers/notes/2026-10-02-file-rewind-findings.md` |
 | Cards | `internal/ui/cards.go` · `cards_blocks.go` · `cardkeys.go` · `cardsteps.go` · `cardreview.go` · `cardanswer.go` · `cardmulti.go` (a multi-select question's ticks) · `cardroom.go` · `pagescroll.go` (the page a card scrolls with its pane) · the box every card is drawn in, `titledbox.go` and `cardFrame` (`cards_blocks.go`): its right wall and its key line's room, `cardwall_test.go` · pty tests `cmd/wake/cardscrollscreen_unix_test.go`, `cardwallscreen_unix_test.go` |
-| Room | `internal/ui/chat.go` · `teamchat.go` (a team's chat: pane id, seed, open, close, `roomAt`) · `teamchatroute.go` (`teamDraft`, the empty-team refusal) · `roomselection.go` (`withRoomIn`, `eachRoom`) · `chat_blocks.go` · `peerfold.go` (a peer message's fold, the DM's too) · `roomhistory.go` · `roomprovenance.go` · `roomfocus.go` · `roomfilter.go` · `roomchannel.go` (the channel a roster header picks) · `roomclear.go` (the room's `/clear`) · `roomtrim.go` (the cap, the chunk and the trim's notice) · `roomresumefold.go` (an agent's repeated resumes, folded) · `roomlinemoves.go` (where each line's rows sit, and how a rebuild moves them) · pty tests `cmd/wake/roomresumefoldscreen_unix_test.go`, `roomtrimscreen_unix_test.go`, `teamchatscreen_unix_test.go` (its agent, `fakeagentchatter_test.go`, paces its burst: unpaced, the daemon drops frames) |
+| Room | `internal/ui/chat.go` (`roomName`, `Room.name` and `Room.title`: the one place the room's name and its filter forms are composed; tests `roomtitle_test.go`, pty `cmd/wake/maintitlescreen_unix_test.go`) · `teamchat.go` (a team's chat: pane id, seed, open, close, `roomAt`) · `teamchatroute.go` (`teamDraft`, the empty-team refusal) · `roomselection.go` (`withRoomIn`, `eachRoom`) · `chat_blocks.go` · `peerfold.go` (a peer message's fold, the DM's too) · `roomhistory.go` · `roomprovenance.go` · `roomfocus.go` · `roomfilter.go` · `roomchannel.go` (the channel a roster header picks) · `roomclear.go` (the room's `/clear`) · `roomtrim.go` (the cap, the chunk and the trim's notice) · `roomresumefold.go` (an agent's repeated resumes, folded) · `roomlinemoves.go` (where each line's rows sit, and how a rebuild moves them) · pty tests `cmd/wake/roomresumefoldscreen_unix_test.go`, `roomtrimscreen_unix_test.go`, `teamchatscreen_unix_test.go` (its agent, `fakeagentchatter_test.go`, paces its burst: unpaced, the daemon drops frames) |
 | DM | `internal/ui/dm.go` · `dm_blocks.go` · `dmtranscript.go` · `dmretention.go` · `dmbeat.go` · `partial.go` · `partialchunks.go` (the preview's finished blocks and the synced rule) · `previewrows.go` (the answer's rows under the transcript's last line) · `toolblocks.go` · `rollup.go` · `checklist.go`/`checklistpin.go` · `followbanner.go` · `compacting.go` · `loop.go` |
 | Working/done lines | `internal/ui/beat.go` (start here) · `heartbeat.go` · `shimmer.go` · `heartbeatwords.go` · `roomwords.go` · `donewords.go` · `apiretry.go` (the line while claude retries the API) · `turnoutcome.go` (how the last turn ended: `notDone`, the failed bit) |
 | Roster, strip, status bar | `internal/ui/roster.go` · `sidebarsearch.go` (the search bar over the roster: its filter, keys and the one `rosterAgents`) · `rosterscroll.go` (the window, the wheel over the sidebar; pty test `cmd/wake/sidebarwheelscreen_unix_test.go`) · `rostersubs.go` · `tasktree.go` (running dispatches as a tree) · `subtranscript.go` (a subagent's own file read on open; daemon: `workflowdisk.go`'s `AgentHistory`) · `rostersection.go` (`all`, item 0, and the no-team box; pty test `cmd/wake/sidebarallscreen_unix_test.go`) · `usagebar.go` (the session-usage bar under the roster) · `friends.go` (the friend on it: the corner, its rows), `friendsart_skip.go`/`_ollie.go`/`_bo.go`/`_puff.go` (the art), `kittyplace.go` (as Kitty images), `cmd/wake/friends.go` (the kept pick, detection) · `awareness.go` · `statusbar.go` · `attention.go` (not `internal/core/attention.go` as the spec says) |

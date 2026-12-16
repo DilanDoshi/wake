@@ -7,7 +7,7 @@ import (
 	"testing"
 )
 
-// On a real screen: an agent that fills the group chat past three thousand
+// On a real screen: an agent that fills main chat past three thousand
 // messages makes the room drop its oldest thousand and say so, and the oldest
 // messages are gone from the top of it, behind the reclaimed-history line. The
 // newest is still the one the room is following.
@@ -18,11 +18,11 @@ func TestTheRoomDropsItsOldestThousandAtThreeThousandMessages(t *testing.T) {
 	s := startWakeInAConversation(t, 160, 40)
 	s.await("ready")
 	name := s.agentName()
-	s.send("\x17") // ⌃W: the group chat
-	s.await("group chat")
+	s.send("\x17") // ⌃W: main chat
+	s.await("main chat")
 
 	s.send("@" + name + " talk\r")
-	s.await("cleared the oldest 1,000 group-chat messages")
+	s.await("cleared the oldest 1,000 messages from main chat")
 	s.await(chatterText(chatterCount)) // the room kept following the newest line
 	s.settle()
 	if n := strings.Count(s.text(), "cleared the oldest"); n != 1 {

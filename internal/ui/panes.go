@@ -68,9 +68,9 @@ const (
 	// somewhere to put a conversation.
 	noRowBelow = "this pane is already the bottom of its column. ⌃Y opens a conversation in a new column"
 
-	// roomNeverCloses is ⌃W on the group chat, which is the one pane always
+	// roomNeverCloses is ⌃W on main chat, which is the one pane always
 	// drawn. It says what the key is for rather than doing nothing.
-	roomNeverCloses = "the room stays open. ⌃W closes a conversation, and ⌃F finds one"
+	roomNeverCloses = "main chat stays open. ⌃W closes a conversation, and ⌃F finds one"
 )
 
 // dm is the focused conversation, or the zero DM when the room has the keys.

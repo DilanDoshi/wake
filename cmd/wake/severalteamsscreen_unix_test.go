@@ -89,7 +89,7 @@ func TestAnAgentOnSeveralTeamsKeepsItsBoxesThroughAParkAndAReopen(t *testing.T) 
 	s.await("Parking")
 
 	again := startWake(t, 120, 40)
-	again.await("group chat")
+	again.await("main chat")
 	again.awaitBoxes("after the reopen", both)
 	again.settle()
 	t.Logf("SCREENSHOT the reopened room, w1 still parked in both boxes:\n%s", again.dump())

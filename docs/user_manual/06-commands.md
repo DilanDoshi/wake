@@ -155,8 +155,8 @@ command that ships without a line here fails the build; `/wake-help` draws the s
 /fork [@who]                        branch a conversation: a new agent with its history so far; bare is the one with the keys, or in the room the one the sidebar has picked
 /wake-help [<filter>]               every key and command Wake has, narrowed as you type; read-only (see below)
 /friends [skip|ollie|bo|puff|none]  the friend on the usage bar; bare opens a picker that previews in the corner
-/groupchat-filter [on|off]          whether a lone @name narrows the room by default (bare reports)
-/clear                              in the room only: empty the group chat in this window (agents untouched)
+/groupchat-filter [on|off]          whether a lone @name narrows main chat and team chats by default (bare reports)
+/clear                              in the room only: empty main chat in this window (agents untouched)
 /reauth                             recover a fleet knocked out by an expired shared login
 /mcp [@who]                         an agent's MCP servers: status, sign in, reconnect, on/off, tools
 /login                              the auth panel — sign in or check status
@@ -178,7 +178,7 @@ expanded — nothing else on the way from a composer would do it.
 
 **Everything else beginning with `/` goes straight to the agent**, exactly as in Claude Code —
 `/model opus`, `/clear`, `/compact`, `/context`, and every command you have in `.claude/commands/`.
-The one exception is a bare `/clear` typed in the room: it empties the group chat in this window and
+The one exception is a bare `/clear` typed in the room: it empties main chat in this window and
 reaches no agent. In a conversation, and as `@name /clear` in the room, `/clear` still clears that
 agent's conversation. The room keeps itself light: when it holds 3,000 messages it drops the oldest 1,000
 and says so, briefly, in the notice row. No agent or conversation is touched.

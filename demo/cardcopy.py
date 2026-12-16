@@ -33,11 +33,11 @@ CARD_GROUPS = [
         [
             card(
                 "A question gets answered where it was asked",
-                "When an agent asks you a question, the group chat shows one line saying so, "
+                "When an agent asks you a question, main chat shows one line saying so, "
                 "and <code>⌃X</code> takes you to the question in that agent's own "
                 "conversation. You answer there, step by step, with a last screen to review "
                 "before anything is sent. A question that allows several answers shows boxes "
-                "to tick. Once you answer, the line in the group chat updates in place "
+                "to tick. Once you answer, the line in main chat updates in place "
                 "instead of leaving a stale warning behind.",
                 "26-question",
                 1.0,
@@ -47,7 +47,7 @@ CARD_GROUPS = [
                 "Run it, and the agent sees it",
                 "Type <code>!command</code> in a conversation and Wake runs it, shows the "
                 "output, and passes both to that agent, which answers as it would to any "
-                "message. From the group chat, <code>@omar !sh statuses.sh</code> runs the "
+                "message. From main chat, <code>@omar !sh statuses.sh</code> runs the "
                 "command in omar's directory and sends the result to omar. A shell line has "
                 "one directory, so it cannot go to a team or to everyone: Wake refuses and "
                 "keeps your draft.",
@@ -57,7 +57,7 @@ CARD_GROUPS = [
             ),
             card(
                 "Narrowing, tuned",
-                "The group chat narrows to one agent while your draft starts with that "
+                "Main chat narrows to one agent while your draft starts with that "
                 "agent's name, and to a team's live members when it starts with a team name. "
                 "<code>⌃A</code> shows everything again while keeping that agent or team as "
                 "the one you are writing to, and <code>/groupchat-filter off</code> switches "
@@ -68,7 +68,7 @@ CARD_GROUPS = [
                 "<code>/fork</code> branches a conversation: a new agent starts with "
                 "everything said so far, and the original is left as it was. Type it in a "
                 "conversation, use <code>/fork @name</code> to aim it at one agent, or "
-                "<code>@name /fork</code> from the group chat.",
+                "<code>@name /fork</code> from main chat.",
             ),
             card(
                 "Rewind with esc esc",
@@ -93,8 +93,8 @@ CARD_GROUPS = [
                 "project, matched on a few letters.",
             ),
             card(
-                "/clear in the group chat",
-                "<code>/clear</code> in the group chat empties that window's view of it and "
+                "/clear in main chat",
+                "<code>/clear</code> in main chat empties that window's view of it and "
                 "is sent to no agent. When a chat reaches 3,000 messages, Wake also drops "
                 "the oldest 1,000 from the window by itself, so a long-running room stays "
                 "quick.",
@@ -124,7 +124,7 @@ CARD_GROUPS = [
                 "The sidebar draws each team as a box, with the team's name as its top edge "
                 "and its agents inside. Agents with no team sit in a box of their own headed "
                 "<code>no team</code>. A box is highlighted while its team's channel is the "
-                "one showing, so you can tell which team the group chat is on at a glance. "
+                "one showing, so you can tell which team main chat is on at a glance. "
                 "<code>/team</code> adds an agent to a team and keeps the others it is on, "
                 "so an agent on two teams stands in both boxes; <code>/team leave</code> "
                 "takes it out of one. Clicking a team's name shows that team's channel.",
@@ -179,7 +179,7 @@ CARD_GROUPS = [
             card(
                 "Select and copy with the mouse",
                 "Wake handles the mouse itself, so you can drag to select text, double-click "
-                "a word or triple-click a line in the group chat, in conversations and in "
+                "a word or triple-click a line in main chat, in conversations and in "
                 "most other views, and the selection is copied when you let go. Two places "
                 "do not select: an agent's own row in the sidebar, where a drag moves the "
                 "agent, and the search bar, where a press focuses it.",
@@ -195,7 +195,7 @@ CARD_GROUPS = [
                 "Press <code>⌃O</code> to start a detach and <code>↵</code> to confirm. Wake "
                 "closes but every agent keeps running, and the line it prints gives the "
                 "commands for that fleet: <code>wake --fleet &lt;name&gt;</code> brings the "
-                "group chat back, rebuilt from Claude's own transcripts, and "
+                "main chat back, rebuilt from Claude's own transcripts, and "
                 "<code>wake --fleet &lt;name&gt; status</code> lists the agents from any "
                 "shell. To stop on purpose, "
                 "<code>⌃Q</code> twice parks every agent and quits. The next "
@@ -249,7 +249,7 @@ CARD_GROUPS = [
             card(
                 "/color",
                 "<code>/color</code> gives an agent one of seven named colours. Its messages "
-                "in the group chat, its message box and its sidebar row all use it, so you "
+                "in main chat, its message box and its sidebar row all use it, so you "
                 "can tell agents apart at a glance.",
             ),
         ],
