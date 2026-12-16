@@ -6827,6 +6827,28 @@ A verb that opens the room reopens the fleet as `⌃Q` left it (`decisions.md`, 
   reading stdout`, then mutating again. `TestLastDetachedSilentAgentIsReclaimedRetiredAndEndsTheDaemon` waits 3 s, past the
   2 s `waitDelay`, so it is probably blind to its own header's mutation too; it was not mutated here.
 
+## FROM `fix/rewind-restore-redraws`, 2026-12-16 — what the rewind receipt's hold left out
+
+- **The hold is verified on darwin only.** Linux's `WatchConfig` subscribes `IN_CLOSE_WRITE | IN_MOVED_TO | IN_CREATE`, built for a
+  config file claude replaces by rename; an append to a transcript fires only if claude's writer closes its fd after each
+  flush (open, append, close is what a `lsof` on a running claude showed, which is not proof). If it holds the fd open, every
+  rewind's receipt is held the whole 2 s bound and then goes out correctly, with no log line, since the last look finds the
+  marker. *Closes with:* a rewind timed on Linux, or `IN_MODIFY` for this watch.
+- **The marker's lag is measured, not promised**: about 100 ms on 2.1.288, .310, .335 and .347. A claude that writes it later
+  costs each rewind the 2 s bound and one log line (`rewindMarkerWait`, twenty `claudeFlush`es). *Closes with:* the first
+  such log line.
+- **A marker line over `transcriptScanBytes` (1 MiB) is invisible** to the hold, which waits out the bound, and to the walk
+  (`readTranscriptLine`). The marker carries the newest prompt's text whole (`lastPrompt`), so a pasted prompt past 1 MiB
+  would do it. *Closes with:* a recording of such a rewind.
+- **Two rewinds in flight at once keep one mark** (`agent.rewindMark`): the second receipt goes out unheld. Keying it by
+  request id needs `Session.Rewind` to take its id the way `RewindFiles` does. *Closes with:* a report of two windows
+  rewinding within a flush.
+- **While a receipt is held, that agent's later events wait behind it** in its event buffer (256); a rewound agent with a
+  chatty background task could back claude's stdout up for the bound. An agent quit or parked then retires up to the bound
+  late (`quitGrace` is 30 s).
+- **`startsFrom` takes the newest post-marker child of a hop**, so a non-message sibling written after the replacement
+  would win and drop it. No recording shows claude writing one.
+
 ## FROM `fix/taken-back-message-still-runs`, 2026-12-16 — what the group chats' take-back left out
 
 - **A broadcast claude read at some agents and gave back at others returns whole.** `@all stop` taken back, with sydney already

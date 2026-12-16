@@ -32,8 +32,8 @@ const (
 	// entitled to do. Same argument as mcpConfigName.
 	debugDirName = "debug"
 
-	// debugFileExt is appended by Wake, so the name a client chose cannot pick
-	// an extension either.
+	// debugFileExt is appended by Wake unless the name already ends in it, so the
+	// name a client chose cannot pick any other extension.
 	debugFileExt = ".log"
 
 	// debugDirPerm keeps the directory to its owner: a debug log carries this
@@ -67,13 +67,21 @@ func debugFilePath(socket, name string) (string, error) {
 	return debugFileLocation(socket, name), nil
 }
 
+// debugFileLocation adds the extension unless the name already ends in it, so
+// `--debug-file qa.log` is qa.log and not qa.log.log. Case is read as the claim
+// key reads it: the two spellings can be one file.
 func debugFileLocation(socket, name string) string {
-	return filepath.Join(filepath.Dir(socket), debugDirName, name+debugFileExt)
+	if !strings.HasSuffix(strings.ToLower(name), debugFileExt) {
+		name += debugFileExt
+	}
+	return filepath.Join(filepath.Dir(socket), debugDirName, name)
 }
 
+// It names the file beside the name: `qa` and `qa.log` are one file, and the
+// operator may have typed either.
 func debugFileHeldRefusal(path string) string {
 	name := strings.TrimSuffix(filepath.Base(path), debugFileExt)
-	return fmt.Sprintf("--debug-file %q is already reserved for another session; park or end that session before reusing the name, or choose another", name)
+	return fmt.Sprintf("--debug-file %q (the file %s) is already reserved for another session; park or end that session before reusing the name, or choose another", name, filepath.Base(path))
 }
 
 // The default macOS volume aliases ASCII case. Only the claim key folds; the

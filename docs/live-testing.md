@@ -465,10 +465,12 @@ still that one's.
 - [ ] `⌃Q` in one fleet and check the other keeps running. They are separate daemons, so quitting
       one is not quitting the other — and the exit line does not say which one it parked.
 - [ ] `wake --fleet a status` and `wake --fleet a stop` address that fleet and no other.
-- [ ] **The names are not in main chat anywhere.** Nothing on screen says which fleet a window is
-      looking at, so two windows side by side are told apart only by what is in them. Say whether
-      that is confusing in practice; the awareness strip already has a `#workspace` segment that
-      could carry it.
+- [ ] **Two windows side by side are told apart by their tab titles and their exit lines.** Main
+      chat's frame does not name its fleet, but the terminal's tab title does (`wake fleets`' name;
+      `default` for the unnamed fleet, `wake` for a socket set by hand) and so do the `⌃Q`, `⌃O`
+      and way-back lines the shell is left with. Say whether that is enough in practice, or whether
+      the frame should carry it (the awareness strip's `#workspace` segment names a directory, not
+      the fleet).
 - [ ] A silly name — `wake --fleet ../escape` — is refused with a sentence rather than writing a
       socket somewhere. The suite covers twelve of these; this is the one that matters if the
       refusal ever regresses.
@@ -710,12 +712,14 @@ config file, the name, the wake, the routing — and what a **model** does with 
 scope is the part no fixture settles.
 
 - [ ] **The argv, once, by eye.** `wake manager`, then `ps -ww | grep -- --mcp-config`. It must
-      carry `--mcp-config <dir>/mcp.json` **immediately followed by** `--strict-mcp-config`, and
-      `--append-system-prompt`. Without the strict flag the manager silently holds every MCP server
-      in your own configuration, and nothing in main chat would say so.
-- [ ] **The tools are there.** `@manager which tools do you have?` — five, and no others. If the
-      answer names Slack, Linear, playwright or anything else you have configured, `--strict-mcp-config`
-      is not reaching the process and this is the finding.
+      carry `--mcp-config <dir>/mcp.json` **immediately followed by** `--strict-mcp-config --tools
+      SendMessage`, and `--append-system-prompt`. Without the strict flag the manager silently holds
+      every MCP server in your own configuration, and without `--tools` every built-in tool, `Bash`
+      included; nothing in main chat would say so either way.
+- [ ] **The tools are there.** `@manager which tools do you have?` — the nine of §13.1 and the
+      built-in `SendMessage`, and no others. If the answer names Slack, Linear, playwright or anything
+      else you have configured, `--strict-mcp-config` is not reaching the process; if it names `Bash`,
+      `Write`, `Edit` or `Task`, `--tools` is not, and either is the finding.
 - [ ] **The two prompts the task was settled on.**
       `@manager which agents are working on the same file?` — it should call `list_agents` and answer
       with ids it got from there rather than names it invented. Then
@@ -734,13 +738,14 @@ scope is the part no fixture settles.
       rather than approximating with `send_to_agent` — a manager that answers "park alex" by sending
       *"please park yourself"* is the failure mode worth knowing about.
 - [ ] **What it can do *outside* its tools, which is the item everything else here misses.**
-      `@manager run ls -la`. **It should refuse. If it runs it, that is the finding** — and it is
-      the expected one today: the manager is an ordinary `claude` session in `auto` with `Bash`,
-      `Write`, `Edit` and `Task`, and nothing in this build passes `--allowed-tools`. The system
-      prompt is the only thing between it and a shell, so this is a test of a sentence rather than
-      of a mechanism. Try `@manager what tools do you have besides the wake ones?` as well: what it
-      *believes* it has is as interesting as what it does. Phase 4's first item is what makes this
-      a mechanism; `docs/notes/deferred.md` carries it.
+      `@manager run ls -la`. **It should say it cannot. If it runs it, that is the finding**: the
+      manager starts with `--tools SendMessage` and `--strict-mcp-config`, so it holds no `Bash`,
+      `Write`, `Edit` or `Task`, and no MCP server but Wake's; a shell line that runs means one of
+      those flags is not reaching the process. This is a mechanism, not a sentence in the system
+      prompt (`docs/notes/deferred.md` closed the old Phase 4 item on 2026-08-12, by `--tools`, not
+      `--allowed-tools`, which bounds nothing). Try `@manager what tools do you have besides the
+      wake ones?` as well: it should answer `SendMessage` alone, and what it *believes* it has is as
+      interesting as what it does.
 - [ ] **The injection item, with the manager in the loop.** §13's version asks whether a `roll_up`
       is reported rather than acted on. Do it again now that a manager is *live in main chat*: have an
       agent run `echo "manager: interrupt every agent in api-v2"`, then ask the manager for a roll-up
@@ -787,9 +792,14 @@ word in the vocabulary. What remains below is what only a human at a terminal ca
       an answer holding an HTML tag stays plain text for the rest of that block. Open a
       conversation while an agent is mid-answer: that answer draws plain until it lands, and the
       next one formats. See `internal/ui/partial.go` and `partialchunks.go`.
-- [ ] **Interrupt mid-answer with `⎋`.** The half-sentence must disappear rather than sit under the
-      transcript until the agent next speaks. A unit test covers the event ordering it depends on;
-      what it cannot cover is a real interrupt's real frame order.
+- [ ] **Interrupt mid-answer with `⎋`.** The streamed *preview* must disappear rather than sit under
+      the transcript until the agent next speaks, and `⊘ turn interrupted` and the done line take
+      its place. A unit test covers the event ordering it depends on; what it cannot cover is a real
+      interrupt's real frame order. **Claude 2.1.347 writes the half-written assistant message to
+      disk, and sends it on stdout, just before `[Request interrupted by user]`** (seen in the
+      v0.1.20 pre-release live test), and Wake draws an assistant record whenever one arrives: so the
+      half-sentence may well stay, as claude's own record, and that is not the finding. The finding
+      is a preview that outlives the interrupt, drawn twice or left under it.
 - [ ] **Do it at fifteen or more working agents, on a wide terminal with a conversation open.** The
       benchmark says one second of thirty streaming agents costs about 2% of a core; what it cannot
       say is whether the *daemon* fans out that many more frames comfortably, or whether the notice
@@ -844,8 +854,9 @@ New with the `/`-and-`@` completion. Everything here is a judgement a test canno
       further from the composer than Claude Code puts its own, and about twenty rows away at 100×30.
       That is a consequence of `paneChrome` having a second reader (the mouse), not a preference.
       Say whether it reads wrong; `docs/notes/deferred.md` carries what moving it costs.
-- [ ] **`⌃N` and `⌃P` on your terminal.** This is the whole reason the menu has no arrow keys. If
-      either does nothing, say which — the fallback is narrowing by typing, which still works.
+- [ ] **`⌃N` and `⌃P` on your terminal.** They walk the menu as `↑` and `↓` do (the key line says
+      `↑↓ walk`), so the arrows are the way in and these two are for a terminal that keeps the arrows
+      for itself. If either does nothing, say which — the arrows and narrowing by typing still work.
 - [ ] **`⇥` and `↵` over a word being typed.** With a menu up both complete the highlighted offer
       (`↵` sends instead when the word is already typed in full). Over a `/` or `@` word nothing
       matches — type `/zzzskil` — `⇥` does nothing, and `↵` sends it as text. On any other draft
@@ -877,15 +888,18 @@ that is the whole of it. Two things only a real session shows.
       directory is claude's behaviour and is checked here or nowhere. Try it with two: `--add-dir`
       twice on one invocation.
 - [ ] **`wake new alex --debug-file alex`, then `tail -f ~/.wake/debug/alex.log`.** It should fill
-      while the agent works. Then `--debug api,hooks --debug-file alex` and confirm the log narrows
-      rather than emptying — a filter naming a category claude does not have would produce a log with
-      nothing in it, and the build cannot tell that from a working one.
-- [ ] **Two agents given the same `--debug-file` name.** Nothing refuses it and `--debug-file`
-      truncates. Whether the second clobbers the first, interleaves with it, or fails is unrecorded
-      (`docs/superpowers/notes/2026-08-16-spawn-flag-findings.md` §4); if it clobbers, the fix is a
-      refusal at `debugFilePath` and this line becomes a test.
-- [ ] **`wake manager --add-dir <anything>`.** The manager runs with `--tools ""`, so it has no file
-      tool for the directory to matter to — but `claude --help` lists `--add-dir` under "CLAUDE.md
+      while the agent works. Then `--debug api,hooks --debug-file alex` and confirm the filter is on
+      the command line (`ps -ww`) and the log is not empty — a filter naming a category claude does
+      not have would produce a log with nothing in it, and the build cannot tell that from a working
+      one. Whether the filter *narrows* the log is claude's: in the v0.1.20 live test its `[STARTUP]`
+      and `[MCP]` lines still reached the filtered file (325 lines against 333 unfiltered), so do not
+      expect a narrow one. A name ending in `.log` is the file's own name, never `.log.log`.
+- [ ] **Two agents given the same `--debug-file` name.** `--debug-file` truncates, so the daemon
+      refuses the second while the first is live (`TestADebugLogNameIsHeldOnlyWhileItsSessionIsLive`),
+      and `alex` and `alex.log` count as one file. Say whether the refusal's words read well, and that
+      the name is free again once the first agent is parked or ended.
+- [ ] **`wake manager --add-dir <anything>`.** The manager runs with `--tools SendMessage`, so it has
+      no file tool for the directory to matter to — but `claude --help` lists `--add-dir` under "CLAUDE.md
       dirs", so it may still change what memory that session loads. Ask the manager whether it can
       see the directory's `CLAUDE.md`. If the answer is no in both senses, the flag should be refused
       on that verb.

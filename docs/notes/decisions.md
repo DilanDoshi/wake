@@ -4356,6 +4356,38 @@ against the actual `FrameRewind`/`FrameRewindTargets` dispatch, not asserted in 
 
 ---
 
+## Ruling: a rewind's receipt is held until its marker is on disk, and the walk hops the records claude chains after the leaf
+
+**2026-12-16**, `fix/rewind-restore-redraws` (BUG-79). The 2026-08-25 ruling above stands: the pane re-reads
+itself on `rewound:true` and that is the only mechanism, one tree-aware read for the pane, the room and the picker.
+Two facts it assumed were false on every claude from 2.1.288 to 2.1.347 (four versions probed live, `bugs.md`):
+the receipt does not follow the marker, it goes out about 100 ms before it; and the marker's leaf is not the
+parent of the prompt that follows a rewind.
+
+**The receipt waits, in the daemon.** The alternatives were a retry or timer in the UI (the race stays, and it is a
+poll) and a daemon-side pending-cut ledger to patch the read (the ledger 2026-08-25 refused, back as state Wake
+owns). Holding the receipt makes the receipt what `noteRewind` always took it for, and nothing else moves. The wait
+is one agent's `fanOut` only, no lock held; it is a kqueue or inotify wait through the watcher the config file
+already uses (`WatchConfig`), armed before the first look and closed on return, with a one-shot 2 s bound. Past the bound the
+receipt is forwarded and one line is logged: the old behaviour, never a stuck rewind. What it looks for is any
+`rewound` marker in the transcript past the length it had when the request was written, through `core`'s node
+decoder (the daemon decodes no JSON). The conversation is the agent's current one, so a `/clear` since the spawn
+reads the right file. `FrameRewindBoth`'s second half goes through the same wrapper (`agent.rewind`).
+
+**The walk hops.** `core.ActiveBranch` begins the descent from a marker's leaf at the newest post-marker child of
+the leaf or of a hop: a record written before the marker that is neither a user nor an assistant record, reached
+through such records (a turn-end attachment, a local command's system record). It does not read `cutUuid`: older
+markers lack it and the rule matches it on every recorded transcript. The "user or assistant" test is
+`TranscriptNode.IsMessage`, in an airlock file, since the two words may not be spelled outside one.
+
+A rewound marker with no leaf (`leafUuid:null`, a rewind to the first prompt) stands for the root, so nothing before
+it is live and a new root written after it is.
+
+**Accepted:** the receipt reaches windows about 100 ms later; one rewind is noted at a time, so of two in flight at once
+(two windows within a flush) the second receipt goes out unheld and its window may redraw stale; an agent quit or parked
+during the hold retires up to 2 s later. The bound is twenty of claude's flushes (`claudeFlush`). The room's own history
+restore reads the same tree and so gains the hop too.
+
 ## Ruling: §2c narrows to "not panes you *operate*", 2026-08-27 — the tiled board
 
 `board.go`'s header and the 2026-08-12 phase-4 scope call (§2c) said the board is "an overview, not

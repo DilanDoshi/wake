@@ -196,7 +196,7 @@ func TestTheRoomsOwnNoticesSayMainChatNotGroupChat(t *testing.T) {
 // its name where they name a room at all.
 func TestHelpLinesNameMainChat(t *testing.T) {
 	for _, c := range []struct{ key, want string }{
-		{"⌃W", "close the open conversation; main chat stays"},
+		{"⌃W", "close the focused conversation or team chat; main chat stays"},
 		{"⌃A", "widen a chat a lone @name or @team narrowed back to every agent's lines; again to narrow"},
 		{"⇥", "complete the slash or @ word being typed; in a chat or a conversation it does nothing else - ⇧←→ steps between panes"},
 	} {

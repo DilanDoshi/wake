@@ -88,7 +88,7 @@ func (a *agent) rewindAfterRestore(p pending, id string, answered <-chan core.Ev
 		a.refuse(p, fmt.Errorf("claude did not answer the file restore within %s; the conversation was left as it was", restoreAnswerWait))
 		return nil
 	}
-	if _, err := a.sess.Rewind(p.frame.RewindTarget, p.frame.RewindLastSeen); err != nil {
+	if err := a.rewind(p.frame.RewindTarget, p.frame.RewindLastSeen); err != nil {
 		return fmt.Errorf("the files were restored but the conversation was not rewound: %w", err)
 	}
 	return nil

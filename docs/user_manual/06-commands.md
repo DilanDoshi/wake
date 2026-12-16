@@ -110,11 +110,14 @@ fleet's own directory, so a named fleet's logs are under that fleet's.
 It is a **name and not a path**, and that is deliberate. The log is a file a `claude` process
 creates and truncates, and unlike anything an agent writes there is no transcript line and no
 permission ask to see it happen — so the socket carries what to call it and Wake decides where it
-goes. Letters, digits, dot, dash and underscore; Wake adds the `.log`. Nothing stops you giving two
-agents the same name, and `--debug-file` truncates, so give them different ones.
+goes. Letters, digits, dot, dash and underscore; Wake adds the `.log` unless the name already ends in it
+(`--debug-file alex.log` is `alex.log`, and the same file as `alex`). A name belongs to one live agent
+at a time, since `--debug-file` truncates: a second agent given it is refused until the first is parked
+or ended.
 
-**`--debug <categories>`** narrows that log — `--debug api,hooks` keeps two, `--debug '!1p,!file'`
-drops two. It needs `--debug-file` beside it and says so if it is missing: on its own, in the
+**`--debug <categories>`** asks Claude Code to narrow that log — `--debug api,hooks` to two categories,
+`--debug '!1p,!file'` to everything but two. What it then keeps is Claude Code's: its startup lines can
+still reach the file. It needs `--debug-file` beside it and says so if it is missing: on its own, in the
 headless mode every Wake agent runs in, `--debug` writes no log anywhere that can be read.
 
 **Neither survives a park.** An agent you `⌃C` and bring back comes back with no added directories

@@ -505,3 +505,8 @@ func DecodeWorkflowRun(raw []byte) (WorkflowRun, error) {
 		Error: w.Error, Started: time.UnixMilli(w.StartTime), Duration: time.Duration(w.DurationMs) * time.Millisecond,
 		Script: w.Script, Progress: workflowSnapshotOf(w.WorkflowProgress)}), nil
 }
+
+// IsMessage reports whether the record is a user's or the assistant's, the two
+// kinds a rewind marker's leaf can be: the attachments and system records
+// claude chains after one are not.
+func (n TranscriptNode) IsMessage() bool { return n.Kind == "user" || n.Kind == "assistant" }
