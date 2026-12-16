@@ -6864,10 +6864,12 @@ A verb that opens the room reopens the fleet as `⌃Q` left it (`decisions.md`, 
 
 ## FROM `fix/rewind-twice-in-a-row`, 2026-12-16 — what the rewind tip left out
 
-- **A rewind behind a `!cmd` turn is unprobed.** The tip counts a local command's invocation record (claude refuses a
-  rewind that declares an earlier prompt behind one, probed logged out, 2.1.347). A bash-mode record written with
-  `shouldQuery:false` did not count, but the record of a `!cmd` the model answers is a turn, costs a model turn to
-  record, and `promptTarget` skips it as echoed, so the tip may miss it the same way. *Closes with:* a live rewind
-  after a `!cmd`, and `localCommandTip` taking its record if refused.
-- **Other user records claude may count are unprobed too** (a subagent's `SubagentHandback` line, an interrupt's
-  `[Request interrupted by user]` record, a skill's call, all of which need a model turn). The same recording closes them.
+- **The tip is an enumeration of the turns claude counts** (a prompt, a turn it started, a local command, a message it took up
+  mid-turn). Claude accepts any tip at or after its newest counted turn (the review: the final assistant, a `system` record,
+  the file's last uuid), so the newest user, assistant or system record on the active branch would be a tip that needs no
+  list. Not adopted: it changes `RewindLastSeen` for every conversation. *Closes with:* the first refusal of a kind the
+  list misses.
+- **Unprobed:** a real `SubagentHandback` or cross-session message in the tip's place (both are isMeta, and a trailing isMeta
+  record did not count); `/compact`'s summary, after which the review's scripted run offered two picker targets, not inspected.
+- **The picker's tip is a snapshot from the moment it opens.** A Wake probe or a `/rename` sync landing before ↵ is refused as
+  an "unseen later turn", correctly; reopening the picker works.
