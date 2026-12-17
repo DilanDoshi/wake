@@ -2,7 +2,7 @@
 
 package daemon
 
-// The audit's daemon probe (docs/notes/perf-audit-2026-12.md): fleet() runs
+// The large-fleet audit's daemon probe (its C4): fleet() runs
 // parkedStatuses on every status push and every `wake status`, and each park-book
 // row used to cost a transcriptPath lookup - a ReadDir of the projects directory
 // and an lstat per project directory until the file was found. This prices a

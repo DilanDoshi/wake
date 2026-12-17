@@ -3,6 +3,7 @@ package daemon
 import (
 	"encoding/json"
 	"fmt"
+	"slices"
 	"testing"
 
 	"github.com/DilanDoshi/wake/internal/core"
@@ -10,7 +11,7 @@ import (
 )
 
 // advertisedFor is a realistic slash-command list: skills and plugin commands
-// run to a hundred and more names a session (docs/notes/perf-audit-2026-12.md).
+// run to a hundred and more names a session (the large-fleet audit's C5).
 func advertisedFor(n int) []string {
 	names := make([]string, n)
 	for i := range names {
@@ -54,14 +55,12 @@ func TestAnEndedOrParkedRowReportsNoCommands(t *testing.T) {
 }
 
 // The 32 remembered endings ride every report, so a fleet that has ended
-// sessions must not pay their lists again: an ended row costs the report no
-// more than a row with no commands at all.
+// sessions must not pay their lists again: the report weighs what it would with
+// every ended row's list taken out by hand.
 func TestRememberedEndingsDoNotCarryTheirCommandsInTheReport(t *testing.T) {
 	const names = 150
 	s := newServer(tempSocket(t))
 	s.agents[idAlpha] = agentWithCommands(t, idAlpha, names)
-
-	base := reportBytes(t, s.fleet())
 	for i := range recentEndings {
 		a := agentWithCommands(t, fmt.Sprintf("00000000-0000-4000-8000-%012d", i), names)
 		a.finish(nil)
@@ -69,26 +68,19 @@ func TestRememberedEndingsDoNotCarryTheirCommandsInTheReport(t *testing.T) {
 	}
 	st := s.fleet()
 
-	ended := 0
-	for _, row := range st.Sessions {
+	ended, bare := 0, st
+	bare.Sessions = slices.Clone(st.Sessions)
+	for i, row := range bare.Sessions {
 		if row.State == rpc.StateEnded {
 			ended++
-			if len(row.Commands) != 0 {
-				t.Errorf("ended row %s reports %d commands", row.ID, len(row.Commands))
-			}
+			bare.Sessions[i].Commands = nil
 		}
 	}
 	if ended != recentEndings {
 		t.Fatalf("the report holds %d ended rows, want %d: the probe is not exercising what it claims", ended, recentEndings)
 	}
-
-	list, err := json.Marshal(advertisedFor(names))
-	if err != nil {
-		t.Fatal(err)
-	}
-	perEnded := (reportBytes(t, st) - base) / recentEndings
-	if perEnded >= len(list)/4 {
-		t.Errorf("an ended row adds %d bytes to the report, a command list is %d: the list is still riding", perEnded, len(list))
+	if got, want := reportBytes(t, st), reportBytes(t, bare); got != want {
+		t.Errorf("the report is %d bytes and %d without the ended rows' lists: they are still riding", got, want)
 	}
 }
 

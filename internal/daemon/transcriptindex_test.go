@@ -12,7 +12,7 @@ import (
 )
 
 // The park book's transcript check ran a full projects-directory lookup per row
-// on every status report (docs/notes/perf-audit-2026-12.md, C4). These tests
+// on every status report (the large-fleet audit's C4). These tests
 // hold the replacement to the three things it must keep: a report costs one look
 // at the tree plus a lookup only for a row it has not settled, a transcript that
 // appears or goes is never hidden, and a clock too coarse to tell two writes
@@ -316,10 +316,12 @@ func TestTheServerKeepsOneIndexAcrossReports(t *testing.T) {
 	}
 }
 
-// An empty book is the ordinary case and costs the tree no look at all.
+// An empty book is the ordinary case: it costs the tree no look at all, and
+// whatever the index held for rows that left is let go.
 func TestAnEmptyBookDoesNotReadTheTree(t *testing.T) {
-	newParkTree(t, 3)
+	pt := newParkTree(t, 3)
 	idx := newTranscriptIndex()
+	parkedStatuses(records(pt.plant("-work-project-00"), uuid.NewString()), idx)
 	idx.stamps = []dirStamp{{name: "sentinel", mod: 1}}
 
 	if got := parkedStatuses(nil, idx); len(got) != 0 {
@@ -327,5 +329,66 @@ func TestAnEmptyBookDoesNotReadTheTree(t *testing.T) {
 	}
 	if len(idx.stamps) != 1 || idx.stamps[0].name != "sentinel" {
 		t.Errorf("an empty book took a look at the tree: stamps are %v", idx.stamps)
+	}
+	if n := len(idx.found) + len(idx.absent); n != 0 {
+		t.Errorf("the index holds %d rows after the book emptied, want none", n)
+	}
+}
+
+// A book whose every row is a hit needs no more than each row's Lstat: the tree
+// is stamped only when a row has to be looked up.
+func TestABookOfValidatedHitsDoesNotReadTheTree(t *testing.T) {
+	pt := newParkTree(t, 3)
+	recs := records(pt.plant("-work-project-00"), pt.plant("-work-project-02"))
+	pt.settle()
+	idx := newTranscriptIndex()
+	if got := parkedStatuses(recs, idx); len(got) != 2 {
+		t.Fatalf("the first report offers %d rows, want 2", len(got))
+	}
+	idx.stamps = []dirStamp{{name: "sentinel", mod: 1}}
+
+	if got := parkedStatuses(recs, idx); len(got) != 2 {
+		t.Fatalf("the second report offers %d rows, want 2", len(got))
+	}
+	if len(idx.stamps) != 1 || idx.stamps[0].name != "sentinel" {
+		t.Errorf("a report of validated hits took a look at the tree: stamps are %v", idx.stamps)
+	}
+}
+
+// A change older than the settle window by the time the next report comes - a
+// quiet fleet may not report for a minute - is told from the tree's stamps
+// alone: the directory reads settled, and only its different time says a file
+// came. Held apart from the settle rule, which a report right after the change
+// satisfies by itself.
+func TestAChangeAlreadyOlderThanTheSettleWindowIsFoundByTheTreesStamps(t *testing.T) {
+	for _, c := range []struct{ name, dir string }{
+		{"an existing project directory (a fork's first turn)", "-work-project-01"},
+		{"a new project directory", "-work-project-new"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			pt := newParkTree(t, 3)
+			id := uuid.NewString()
+			recs := records(id)
+			pt.settle()
+			idx, lookups := countingIndex()
+			if reported(t, idx, recs)[id] {
+				t.Fatal("a row with no transcript was offered")
+			}
+
+			if c.dir != "-work-project-01" {
+				pt.mkdir(c.dir)
+			}
+			pt.plantAs(c.dir, id)
+			older := time.Now().Add(-5 * settleWindow) // settled, and not the time it had
+			if err := os.Chtimes(filepath.Join(pt.projects, c.dir), older, older); err != nil {
+				t.Fatal(err)
+			}
+			if !reported(t, idx, recs)[id] {
+				t.Errorf("a transcript created in %s stayed hidden by the remembered miss, with the tree settled", c.name)
+			}
+			if *lookups != 2 {
+				t.Errorf("%d lookups, want the miss asked again once the tree changed (2)", *lookups)
+			}
+		})
 	}
 }

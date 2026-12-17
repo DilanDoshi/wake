@@ -1,7 +1,7 @@
 package daemon
 
-// How often the daemon pushes a status report (docs/notes/perf-audit-2026-12.md:
-// "the report rate a busy fleet really pushes" was unmeasured). A report goes out
+// How often the daemon pushes a status report (the large-fleet audit left "the
+// report rate a busy fleet really pushes" unmeasured). A report goes out
 // when an agent's state moves, so this drives N scripted agents through whole turns
 // and counts the pushes one attached client receives per turn. Scripted agents
 // (the "slow" fake, no claude): the daemon's own state machine is what is counted,

@@ -453,10 +453,8 @@ func (p *parkBook) wakeRecord(id string) (parkedRecord, bool, error) {
 // is nothing to bring back, so it is not offered. Pruning the record itself is a
 // separate decision the book does not make here.
 //
-// fleet() calls this on every status broadcast, so the transcript check goes
-// through the server's transcriptIndex: transcriptPath is still the one lookup,
-// asked again only when a row is new or the projects tree has changed. Zero
-// filesystem work when nothing is parked.
+// The transcript check goes through the server's transcriptIndex, since fleet()
+// calls this on every status broadcast; zero filesystem work when nothing is parked.
 func parkedStatuses(recs []parkedRecord, idx *transcriptIndex) []rpc.SessionStatus {
 	minted := make([]parkedRecord, 0, len(recs))
 	ids := make([]string, 0, len(recs))

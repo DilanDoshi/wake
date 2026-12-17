@@ -1,18 +1,15 @@
 package daemon
 
 import (
-	"os"
 	"slices"
 	"sync"
 	"time"
 )
 
 // settleWindow is how recent a project directory's modification time may be
-// before a miss recorded beside it is not trusted. A filesystem whose clock
-// cannot tell two writes apart (HFS+ and ext3 keep whole seconds) leaves the
-// time unchanged by a file created right after a scan, so a directory touched
-// inside the window is looked at again - git's racy-index rule - at twice the
-// coarsest tick.
+// before a miss is not trusted: a clock that cannot tell two writes apart (whole
+// seconds on HFS+ and ext3) leaves it unchanged by a file created right after a
+// scan - git's racy-index rule, at twice the coarsest tick.
 const settleWindow = 2 * time.Second
 
 // dirStamp is one project directory as a report saw it.
@@ -22,16 +19,12 @@ type dirStamp struct {
 }
 
 // transcriptIndex remembers which park-book rows have a transcript, so a status
-// report does not search the projects tree for every row (perf-audit-2026-12,
-// C4: 26 ms of CPU a report at 50 rows). transcriptPath stays the one lookup;
-// this decides only when it is asked again.
-//
-//   - A hit is revalidated by an Lstat each report, so a deleted transcript is
-//     never reported from memory and a moved one is found where it went.
-//   - A miss is remembered only while the tree is unchanged since it was proved
-//     and settled (settleWindow). Creating a file moves its project directory's
-//     time, which is how a fork's first transcript, a new project directory and
-//     one put back by hand are all found. Nothing is read off a slug or decoded.
+// report does not search the projects tree for every row. transcriptPath stays
+// the one lookup; this decides only when it is asked again. A hit is revalidated
+// by an Lstat each report. A miss is kept only while every project directory's
+// time is unchanged and settled: creating a file moves its directory's time, so
+// a fork's first transcript, a new project directory and one put back by hand
+// are found. Nothing is decoded and no slug is read.
 type transcriptIndex struct {
 	mu     sync.Mutex
 	lookup func(id string) (string, bool) // transcriptPath; a field so a test can count it
@@ -45,23 +38,24 @@ func newTranscriptIndex() *transcriptIndex {
 }
 
 // present is which of ids have a transcript. It holds only the rows it is given,
-// so a row that left the park book leaves the index.
+// so a row that left the park book leaves the index. The tree is stamped when a
+// row needs more than its Lstat, and not at all for a book of validated hits.
 func (x *transcriptIndex) present(ids []string) map[string]bool {
-	if len(ids) == 0 {
-		return nil
-	}
 	x.mu.Lock()
 	defer x.mu.Unlock()
-	settled := x.observe()
 	found := make(map[string]string, len(ids))
 	absent := make(map[string]bool, len(ids))
 	has := make(map[string]bool, len(ids))
+	var settled, observed bool
 	for _, id := range ids {
 		if path, ok := x.found[id]; ok {
 			if _, ok := regularTranscript(path); ok {
 				found[id], has[id] = path, true
 				continue
 			}
+		}
+		if !observed {
+			settled, observed = x.observe(), true
 		}
 		if x.absent[id] {
 			absent[id] = true
@@ -95,18 +89,15 @@ func (x *transcriptIndex) observe() bool {
 	return settled
 }
 
-// treeStamps is every project directory's name and modification time, the same
-// directories transcriptPath looks in. False when the tree cannot be read whole.
+// treeStamps is every project directory's name and modification time. False
+// when the tree cannot be read whole.
 func treeStamps(projects string) ([]dirStamp, bool) {
-	entries, err := os.ReadDir(projects)
+	dirs, err := projectDirs(projects)
 	if err != nil {
 		return nil, false
 	}
-	stamps := make([]dirStamp, 0, len(entries))
-	for _, e := range entries {
-		if !e.IsDir() {
-			continue
-		}
+	stamps := make([]dirStamp, 0, len(dirs))
+	for _, e := range dirs {
 		info, err := e.Info()
 		if err != nil {
 			return nil, false
