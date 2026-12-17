@@ -222,7 +222,7 @@ limit: **its result is not known** (see below).
 | `internal/core` | 4 fail, all one cause, an artifact (below) | 60 s |
 | `internal/upgrade` | 6 fail, **one real Linux bug** (below) | 1 s |
 | `internal/daemon` (1,042 test functions) | 3 fail, none in a production path (below) | 161 s |
-| `cmd/wake` (634 test functions, the pty screen suite) | **not run to the end** | stopped at 3 min |
+| `cmd/wake` (634 test functions, the pty screen suite) | not run to the end here; see the follow-up below | stopped at 3 min |
 
 **The first Linux evidence the suite has is good**: the whole UI package and all but three daemon tests
 pass on Linux, including the Linux-only watch files' neighbours. Nothing in the failing set is a
@@ -252,6 +252,38 @@ crash or a data-loss path.
    the test needs a real `claude` installed. It passes on the maintainer's Mac and will fail on any
    machine, runner or contributor box without one. A test-hygiene item (put the fake agent on `PATH`).
 
-**What was not learned.** `cmd/wake` is the suite WSL users care about most (real binary, real pty,
-`vt10x`): layout, keys, mouse. It needs a few more minutes of a quiet machine. A second run of only
-that package, from a plain clone so the corpus tests also pass, would complete the picture.
+**What was not learned here** is answered by the follow-up below.
+
+## Linux results, `cmd/wake` (follow-up, 2026-12-16)
+
+The package this note could not finish, run on its own: PR #294's head `d6443545` (v0.1.20 plus Phase A), a **plain
+`git clone`** of it (so `git ls-files` works and the corpus tests are not in the way), mounted read-only in a
+throwaway `golang:1.26` linux/arm64 container, uid 1000, 2 CPUs, `go test ./cmd/wake -v -timeout 40m`, no `-race`.
+It took 375 s: **1,124 tests and subtests ran, 1,117 passed, 7 failed, none skipped.** The real binary, a real pty and
+`vt10x` work on Linux; the failures are two causes.
+
+1. **`ECONNRESET` where macOS gives EOF (6 failures, one cause, a real Linux bug).** A daemon that is shutting down
+   keeps its listener bound until it has finished, and the kernel completes new dials into the backlog; closing the
+   listener last is what lets a waiting client leave. On macOS the queued connection then reads EOF. On Linux, closing a
+   listening socket with unaccepted connections *resets* them, and the client reads
+   `read: connection reset by peer`. `waitForHello` (`cmd/wake/attach.go`) treats only a clean EOF as "the daemon went
+   away, start afresh" and returns any other read error as a failure, as does `stopFleet`'s read. What a Linux or WSL2
+   user sees: `⌃Q⌃Q`, then `wake` again within the old daemon's shutdown window prints
+   `wake: reading from the daemon: read frames: ... connection reset by peer` and exits, instead of waiting for the old
+   daemon and starting a new one. Failing tests: the two unit tests that model it
+   (`TestASilentListenerIsWaitedOutRatherThanTimedOut`, `TestStopAgainstADaemonThatIsAlreadyStoppingWaitsForIt`) and the four
+   screen tests that quit and reopen (`TestQuitParksTheFleetAndTheNextRunComesBackAsItWasLeft`,
+   `TestAnAgentMidTurnAtQuitComesBackAndIsToldToContinue`,
+   `TestAnAgentOnSeveralTeamsKeepsItsBoxesThroughAParkAndAReopen`, `TestATeamChatIsNotRestoredWhenTheFleetReopens`), whose
+   screens show that line. **Not fixed**: it is outside Phase A. The likely fix is small (treat `syscall.ECONNRESET`
+   like EOF at those two reads) and the two unit tests already pin it.
+2. **A colour test that needs `COLORTERM` (1 failure, an environment dependence).**
+   `TestEveryCopyOfTheSelectedAgentIsLitAndTheCursorsIsBrighter` compares two shades of the accent. The macOS machine
+   running the suite exports `COLORTERM=truecolor` and the harness passes the environment through; the container has
+   none, so Wake draws in 256 colours, where the two shades map to one and the "brighter" cursor copy cannot be told
+   apart. Re-run alone, it **fails without `COLORTERM` and passes with `COLORTERM=truecolor`**. Two follow-ups: pin
+   `COLORTERM` in the harness so the test says what it needs, and ask whether the cursor's own copy is still
+   distinguishable on a 256-colour terminal (macOS Terminal.app is one), which is a product question, not a Linux one.
+
+Nothing else in the package failed on Linux: the key, mouse, completion, card, sidebar, board, workflow and manager screens
+all pass, and so do the tests that fork real daemons and agents.

@@ -11,9 +11,8 @@ or broadcast to everyone. Agents stay quiet unless they're blocked or have somet
 A roster ranks every agent by whether it needs you. Any agent opens as a full 1:1 conversation
 at Claude Code fidelity.
 
-**Wake is Claude Code plus a main chat** — not a replacement. Close the sidebars and open a DM and
-you're in Claude Code: the same `/commands`, the same `@file`, the same rendering. Open main chat
-and you're running a fleet.
+**Wake is a Claude Code tool:** You get multi group chats, dm panes, status boards, and much more. The same `/commands`, the same `@file`, the same rendering as Claude Code to stay familiar to power users.
+
 
 Wake never screen-scrapes. Every agent is a headless `claude` process in stream-json mode with a
 Wake-assigned session id, and all state comes from structured JSON on stdout.
