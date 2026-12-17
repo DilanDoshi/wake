@@ -23,7 +23,7 @@ const (
 	// KindCrossSession is a message another Claude Code session sent to this one
 	// over the peer channel - a user frame whose content is the
 	// <cross-session-message> envelope. Text is the body the peer wrote (the
-	// envelope, its preamble and the harness guidance stripped); FromName and
+	// envelope, its preamble, the harness guidance and a relays-others trailer stripped); FromName and
 	// FromAddr carry who sent it. It reaches the airlock live only under
 	// --replay-user-messages and always from the on-disk transcript.
 	KindCrossSession EventKind = "cross_session"
@@ -618,6 +618,9 @@ type Event struct {
 	// LoopWakeup marks a KindMessageState for a turn claude started for a self-paced loop; daemon-only,
 	// and among these bools so it fills their padding: a retained event may not grow (room_retention).
 	LoopWakeup bool `json:"-"`
+
+	// RelaysOthers: a KindCrossSession's sender noted it had handled others' content (a trailer, off Text).
+	RelaysOthers bool `json:"relays_others,omitempty"`
 
 	// FromName attributes a KindCrossSession event: the peer's display name (its
 	// own --name). It is what the room heads the line with, matched to a fleet

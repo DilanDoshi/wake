@@ -159,7 +159,7 @@ func roomBlock(ev core.Event, a, to Agent, width int, expanded bool) block {
 	case core.KindAssistantText:
 		return block{text: agentSaid(ev.Text, ev.OutputTokens, a, w, expanded), copied: markdownRows, src: strings.TrimSpace(ev.Text)}
 	case core.KindCrossSession:
-		return block{text: crossSaid(ev.Text, a, to, w, expanded)}
+		return block{text: crossSaid(ev, a, to, w, expanded)}
 	case core.KindUserText:
 		if ev.Shell {
 			return bangSaid(ev.Text, w, expanded)
@@ -223,20 +223,23 @@ func agentSaid(text string, count int, a Agent, width int, expanded bool) string
 // peerFoldRows (peerfold.go). Dimmer than a reply so an incoming message reads
 // apart from the agent's own words (crossSessionBody); no token count, since a
 // peer message is not this fleet's spend.
-func crossSaid(text string, a, to Agent, width int, expanded bool) string {
+func crossSaid(ev core.Event, a, to Agent, width int, expanded bool) string {
 	name, recipient := crossSessionLead+speaker(a), ""
 	if to.Name != "" {
 		name += crossSessionArrow
 		recipient = speakerStyle(to).Render(to.Name)
 	}
+	body := crossSessionBody(ev.Text, width)
 	head := clip(speakerStyle(a).Render(name)+recipient, width)
-	return joinBlock(head, peerBody(text, width, expanded))
+	// ⌃E opens a short line too, which has no fold to open: only a real fold is marked.
+	head = withRelaysMark(head, ev, expanded && bodyFolds(body), width)
+	return joinBlock(head, foldRows(body, width, expanded))
 }
 
 // roomCollapsible reports whether an event draws as a pointer at this width -
 // i.e. whether there is anything for ⌃E or a click to expand. Only an agent's
 // reply, a peer's message and what a bang printed collapse; your own turn wraps
-// whole and every marker is one line. It mirrors agentSaid's, peerBody's and
+// whole and every marker is one line. It mirrors agentSaid's, bodyFolds's and
 // bangSaid's own boundaries so they cannot disagree about which lines are expandable, and it renders once,
 // which is affordable on a user gesture and never on a frame.
 func roomCollapsible(ev core.Event, width int) bool {

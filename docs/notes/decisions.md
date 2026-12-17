@@ -7804,3 +7804,38 @@ and `⌃]`; the legend and `/wake-help` lines (they already say `↑` takes queu
 **Held by** `recallchat_test.go` (each ruling; twenty-eight mutants of the behaviour all killed), `recall347_test.go` and the recorded
 `midturn-recall-now-2-1-347.jsonl` (claude 2.1.347's cancel, its receipt and the send-now), and the pty
 `cmd/wake/takebackchatscreen_unix_test.go` (the real binary, a fake agent that honours the cancel).
+
+## 2026-12-16 — a peer's relays-others trailer is taken off the message and noted, and drawn only on a line the reader opened (wake-orch, on the owner's report)
+
+**The report.** In a fleet's main chat, a paragraph under ordinary peer messages (`↪ sender → recipient`) that Wake had never
+named: a tag `<artifact-content-authored-by-others/>` and one sentence about handled Artifact content. It is not Wake's. A sender's
+Claude Code appends it inside the envelope once that session has handled content others wrote, and it spreads to whoever receives
+one (`docs/superpowers/notes/2026-12-16-peer-artifact-trailer-findings.md`: the wire, the numbers, and the hypothesis not proven).
+
+**Ruling 1 — core takes one trailer off and keeps the fact.** `peerEvent` (`localreply.go`, an airlock file; `protocol.go` stays at
+798 lines because `TestCLAUDEmdNamesTheTwoLargestNonTestFiles` reads that number from `CLAUDE.md`) removes the exact paragraph when it
+follows a blank line and is the last thing in a genuine envelope, and sets `Event.RelaysOthers`. A typed turn (array content) and
+a string with no envelope are never touched, so a typed or pasted trailer stays visible; a quote of it mid-body, or the tag alone,
+stays too. Live and from disk it is one decode, so main chat, a team's chat, a conversation and a restore all follow.
+
+**Ruling 2 — the mark is `· may relay others' content`, muted, on the head, and not on every line.** Nearly every peer line
+may carry the flag, and the owner's complaint is noise on ordinary messages. So the mark is drawn only where the reader has opened
+the message: in main chat and a team's chat when a fold is open (`⌃E` or a click; a short line has no fold, so `⌃E` on it adds
+nothing), and in a conversation whenever the block is drawn whole (short, or opened). A folded line is clean. "May", because the
+trailer is the sending session's state, not a claim about this message. **Whole or not at all:** a head with no room for
+the whole mark carries none of it, since `· may relay oth` reads worse than nothing (`withRelaysMark`).
+
+**Ruling 3 — the model's context is not edited.** Wake never changes what claude reads; the paragraph still reaches the agent.
+
+**Accepted limit.** A peer model that types the exact paragraph last in its message is indistinguishable from Claude Code's: the
+same fact is noted and that paragraph is hidden. `peertrailer_test.go` pins what is and is not stripped.
+
+**Not changed:** the daemon, `rpc` (the flag rides `Event`'s JSON), the cross-session envelope's recognition, and every other kind.
+The airlock vocabulary gains the tag and the sentence (`policedWordCount` 267 → 269).
+
+**Held by** `internal/core/peertrailer_test.go` (the recording, both wires, the strip table, a typed trailer, the encoding),
+`internal/ui/peertrailer_test.go` (the mark's place and its boundary on wrapped text, colour, width, a restore through the recorded transcript; thirty-one mutants, three more against the screen test, all killed), and
+the recordings `cross-session-artifact-trailer.jsonl` in `testdata/stream` and `testdata/transcript`.
+
+*Revisit if:* the owner wants the mark on every line, or Claude Code rewords the paragraph (the strip then goes inert and the
+paragraph shows again: re-record both fixtures).
