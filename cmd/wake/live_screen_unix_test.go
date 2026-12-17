@@ -227,6 +227,10 @@ func liveSay(s *screen, text string) {
 // nothing can be asked of an agent that has not been named yet.
 func TestLiveJourney(t *testing.T) {
 	withRealAgent(t)
+	// A scratch fleet and the recipe's environment (livegate_unix_test.go): the
+	// journey could not start without a scratch WAKE_SOCKET, and a session that
+	// exports its own fleet's would have been the one it refused.
+	liveEnv(t)
 	// This package's own directory under the real HOME, not screenWorkspace's
 	// scratch one: a sterile HOME cannot authenticate (withRealAgent).
 	wd, err := os.Getwd()
