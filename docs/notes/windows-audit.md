@@ -120,8 +120,9 @@ WSL2 runs the Linux binary, so the question is whether the Linux build is sound 
 - **Container run** (this audit; `golang:1.26`, linux/arm64, repo mounted read-only, uid 1000,
   2 CPUs, plain lane, no `-race`): see "Linux results" at the end of this note.
 - **Known Linux/WSL gaps from reading the code:**
-  - clipboard: `nativeCopy` has `pbcopy` and tmux only, so a Linux or WSL user gets OSC 52 alone. Windows
-    Terminal hosting WSL needs OSC 52 to work, or a `clip.exe` fallback (callable from WSL);
+  - clipboard: `nativeCopy` had `pbcopy` and tmux only, so a Linux or WSL user got OSC 52 alone. Phase A
+    (`fix/linux-wsl-phase-a`) adds `wl-copy`/`xclip`/`xsel`, which under WSLg should also reach Windows'
+    clipboard (unconfirmed); `clip.exe` stays out (M8);
   - state and projects must stay on the Linux filesystem: `flock`, AF_UNIX sockets and inotify are
     unreliable on `/mnt/c` (DrvFs). `~/.wake` and `~/.claude` are in the Linux home by default, so this
     only bites a project directory on `/mnt/c`, where Claude's transcript slug is of a `/mnt/c/...` path;
