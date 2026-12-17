@@ -7804,3 +7804,58 @@ and `⌃]`; the legend and `/wake-help` lines (they already say `↑` takes queu
 **Held by** `recallchat_test.go` (each ruling; twenty-eight mutants of the behaviour all killed), `recall347_test.go` and the recorded
 `midturn-recall-now-2-1-347.jsonl` (claude 2.1.347's cancel, its receipt and the send-now), and the pty
 `cmd/wake/takebackchatscreen_unix_test.go` (the real binary, a fake agent that honours the cancel).
+
+## 2026-12-16 — a window holds its tool state and its subagents' frames to a bound (the owner, via wake-orch, from the 2026-12 performance audit)
+
+The owner's windows grew to 850 MB over weeks (window A: 36 agents, 19 days). The audit (`perf/large-fleet-audit`) measured three
+stores no retention reached; this is what was ruled and why.
+
+**Ruling 1 — a conversation's tool state follows its events.** `DM.calls`, `DM.outcomes` and `DM.opened` are rebuilt at every
+reclaim (`withToolStateOfWhatIsKept`, `dmretention.go`) for the tool ids the kept events and the dispatches' frames carry, and
+again whenever a dispatch's frames are shed (`withSubs`): a call is no longer pinned, with its input (a Write's whole contents),
+after its events are gone. **New maps, never a delete**: the old ones are shared with older copies and written in place
+(`observedTool`). **A dispatch's ids count**: a subagent's calls are filed in the same maps and drawn from them, but their events
+live in `DM.subs`, not `DM.events`.
+
+**Ruling 2 — one rule bounds a dispatch's frames, in the fleet's copy and a conversation's** (`subretention.go`, `subLog`,
+replacing two copies of the same map code). A dispatch keeps its newest `subRetentionEvents`; a session keeps that many in all,
+and past it the oldest dispatches go whole. **The number is `dmRetentionEvents`, derived, not chosen**: a pane drawn on a dispatch
+re-wraps its frames as a conversation's pane re-wraps its events, and that budget was measured and accepted (248 ms at the cap);
+`TestTheSubagentBudgetIsAConversationsReWrapBudget` fails if the two drift. It is a count, not bytes: a dispatch of large results
+weighs more than a prose one at the same count (a byte budget beside it is the follow-up, audit M4). **Never let go of** the
+dispatch that just spoke, one a row still names as running (the fleet's), or the one a pane is drawing (a conversation's). **A log
+pinned over its budget by what it may not drop is walked once a chunk, not on every frame** (`subLog.settled`). **A pane whose
+dispatch lost its start says so**, as a conversation's does: `… older subagent frames reclaimed` (`subReclaimedHistory`).
+
+**Ruling 3 — a finished dispatch the window holds none of is read back from claude's file** (`askSubagent` asks for any subagent
+row, `agentTask`; a running one is asked on every open, as before). That is what lets Ruling 2 let go of a finished one: a pane
+opened on a dispatch the bound dropped asks for its `subagents/agent-<id>.jsonl`. A finished one the window still holds is not
+asked for, since a file read is decoded again and may hold more or other events than the live frames did, and would replace a whole
+pane with the tail of its file. Only a cursor left on a row that has just finished reaches one (`Roster.Move` drops it on the next
+move), so this is a narrow door. *Evidence that claude keeps it* (checked 2026-12-16, no live turn): Claude Code's sub-agents docs say
+subagent transcripts "persist independently of the main conversation" and are deleted after `cleanupPeriodDays` (30 by default);
+on the machine that ran the audit, 2,399 of 2,439 agent files belonged to dispatches whose parent session was written more than ten
+minutes after the file's last write, the oldest 72 days old. The daemon needed no change: `sendAgentTranscript` is keyed by agent id
+and never gated on running. **The caveats**: past `cleanupPeriodDays` the file is gone, `AgentHistory` answers empty, and a pane
+opened on an old dispatch the bound let go of shows only what the window still holds. And a dispatch an operator saw whole can later
+reopen with at most the newest 400 events: a conversation lets go of a dispatch it no longer draws once it is over budget, and the
+fleet's copy of a finished one went first. The daemon's read is itself bounded (400
+events, 4 MB), so "whole" has always meant as whole as a late-attaching client's pane.
+
+**Ruling 4 — the ask's "longer than what the pane holds" is a count of what is kept**, not how many frames ever arrived
+(`chunked.len()` never falls; `count()` does). "Nothing arrived since the ask" still reads the absolute length, which is the
+monotonic one.
+
+**Ruling 5 — a park, an end and a `/quit` free the session's frames** (`WithStatus`, `Fleet.drop`) beside its rows: with the rows
+gone nothing can open them, and a woken session starts none of them again.
+
+**Ruling 6 — `/status` says what the window holds**: the conversations held, their events and tool calls, and the subagent frames
+the fleet's copy and the conversations' copies each hold (`statusmemory.go`), counted once when the view opens, like the branch. Client
+side only, **no `rpc.SessionStatus` field** (three reflective guards). It is how the next report of a window that grew is read off
+the window instead of inferred.
+
+**Not changed:** the daemon, `rpc` and the airlock; the conversation's 3,000-event retention; what a closed pane keeps (audit M3,
+the owner's call: `deferred.md`).
+
+**Held by** `dmtoolstate_test.go`, `fleetsubsbound_test.go`, `dmsubsbound_test.go` and `statusmemory_test.go`, each bound asserted on
+a long feed (the audit's probes' shapes), mutation-checked.
