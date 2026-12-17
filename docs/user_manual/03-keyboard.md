@@ -22,9 +22,9 @@ absent — and is not drawn from the bindings.
 |---|---|
 | `↵` | Send |
 | `⎋` | Interrupt the current turn — safe on a blocked agent, no respawn |
-| `↑↓` | Recall your previous prompts into **this** pane (Claude Code's own history keys), on an empty or single-line draft; on a multi-line one they move the query cursor between its lines. `⌥` held does the same — it is not a separate binding. With messages queued to a working agent, `↑` takes them back into the draft instead |
+| `↑↓` | Recall your previous prompts into **this** pane (Claude Code's own history keys), on an empty or single-line draft; on a multi-line one they move the query cursor between its lines. `⌥` held does the same — it is not a separate binding. With messages queued to a working agent, `↑` takes them back into the draft instead; in main chat or a team's chat it takes back the lines you typed there that no agent has read yet |
 | `⌥↵` `⌃J` | A newline in the draft, rather than sending it |
-| `⌃]` | **Send now** to a working agent: takes your queued messages back and sends them with the draft as one message, which moves a running Bash command to the background and is read in the same turn |
+| `⌃]` | **Send now** to a working agent: takes your queued messages back and sends them with the draft as one message, which moves a running Bash command to the background and is read in the same turn. In main chat or a team's chat, with an empty box, it hurries the agents holding a line you typed there |
 | `⎋⎋` | Clear a conversation's draft — the first `⎋` interrupts *and* arms, the second clears. On an **idle conversation with no draft**, that second `⎋` opens a rewind picker to an earlier prompt instead — restore the conversation, the code, or both; restoring code previews the files first and takes `↵` twice |
 | `⇞` `⇟` | Scroll the pane with the keys |
 | `⌃E` | Expand what the pane folded — a conversation's tool results, or main chat's folded responses — and collapse it again |
@@ -120,7 +120,7 @@ and `⌃P` are how you move between the lines of a multi-line draft.
 
 | Key | Does |
 |---|---|
-| `⌃T` | Flip the mention mode — whether `@name …` routes to that agent or is read as text |
+| `⌃T` | Flip the mention mode — whether `@name …` reaches that agent alone or the whole fleet, one turn each. A notice says which reading you are in, and the same key puts it back |
 | `PgUp` `PgDn` `Home` `End` | In `/board`: scroll a fleet bigger than the screen by a page, or jump to the first and last stop. The wheel scrolls it freely; the arrows move the selection and scroll the least that keeps it on screen |
 
 ## The mouse
@@ -206,13 +206,13 @@ terminal got better. `⌥`+arrow survives both.
 ## Keys you bring from Claude Code
 
 Wake runs Claude Code sessions, so you arrive with its keyboard in your hands. Several chords mean
-something else here, and `internal/ui/keymap_test.go` holds the list against the bindings read out
-of the shipped `claude` binary — one nobody has ruled on is a build failure rather than a surprise.
+something else here, and `internal/ui/keymap_test.go` holds the list against Claude Code's keymap, kept by
+hand in `claude-keymap.json` — one nobody has ruled on is a build failure rather than a surprise.
 
 | Chord | Claude Code | Wake |
 |---|---|---|
 | `⌃O` | Expand the tool result it just truncated | **Detach.** The only one that costs anything, so it is armed: `⌃O` then `↵`. Pressing `⌃O` again cancels, which is what makes key repeat harmless. `⌃E` expands here |
-| `⌃T` | Raise the todo panel | Flip the mention mode — the line above the keys says which reading is live, and the same key puts it back |
+| `⌃T` | Raise the todo panel | Flip the mention mode — a notice says which reading is live, and the same key puts it back |
 | `⌃R` | Search your prompt history | Toggle the activity sidebar. There is no search here; `↑↓` walks without one |
 | `⌃B` | Background the running task | Open the picked agent below the focused pane — `⌃W` closes it |
 | `⌃E` | Show the whole transcript / edit a custom theme / expand a confirmation's explanation | Expand this conversation's tool results. The first of those is the same meaning on both sides, reached by accident |

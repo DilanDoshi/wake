@@ -36,9 +36,12 @@ func (s *screen) saidRows(text string) int {
 }
 
 // inTheBox reports whether the room's composer holds draft, at its left edge.
-func inTheBox(s *screen, draft string) bool {
+func inTheBox(s *screen, draft string) bool { return boxHolds(s.lines(), draft) }
+
+// boxHolds is inTheBox over rows already read, for a wait on a whole frame.
+func boxHolds(rows []string, draft string) bool {
 	box := regexp.MustCompile(`│ > ` + regexp.QuoteMeta(strings.TrimSpace(draft)) + ` *│`)
-	return box.MatchString(s.text())
+	return box.MatchString(strings.Join(rows, "\n"))
 }
 
 // heldAs fails unless draft is still in the room's box: nothing was sent, so

@@ -148,11 +148,10 @@ That is a bug, not tuning. Wake is meant to be cheap to leave open next to 15–
 anything that costs per frame rather than per change is a design regression. Report it with what was
 on screen.
 
-## The hint line looks cut off
+## There is no key legend under the box
 
-It is. The legend is wider than most panes and truncates from the right, ordered so the keys you
-need most survive. Note it is cut to the width of the **pane**, not the terminal — with a
-conversation open beside main chat, each side of a 120-column terminal gets about 50.
+By design. The line under the box shows a cue only while a key is armed (`↵ detach` / `⌃O cancel`, `esc clear draft`,
+`esc rewind`, `⌃Q park all & quit`); `/wake-help` lists every key and command, read from the build itself.
 
 ## Something looks wrong and you want to report it
 

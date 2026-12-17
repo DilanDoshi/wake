@@ -11,7 +11,7 @@ wake fleets             every fleet on this machine, and what each is: running, 
 wake new [name]         open a conversation with a new agent, with a name you choose
 wake attach <who>       open a conversation with one already running, by name or id
 wake fork <who> [name]  branch a conversation: a new agent with the same history so far
-wake import [<id>]      adopt a claude session this machine already has
+wake import [<id>]      list the claude sessions on this machine, or adopt one
 wake manager            start the manager from a shell (a fleet seats one by default)
 wake setup-terminal     configure your terminal: Shift+Enter → a newline, Cmd+←/→ → line start/end; which clicks reach Wake
 wake status             what is running, and each agent's teams (`--team <name>`: one team's members)
@@ -163,7 +163,7 @@ command that ships without a line here fails the build; `/wake-help` draws the s
 /workflows [@who]                   a Workflow run's phases and agents: filter them, stop the run, or save its script as a command
 /wake-name [<name>]                 rename this fleet; bare says its name
 /jump [<filter>]                    find an agent by a few letters of its name and open it in a new pane; ⌃F is the same (see below)
-/chat <team|none>                   open that team's group chat in a new column, or `none` for the agents with no team; a plain line in it goes to the whole group (chapter 2)
+/chat <team|none>                   open that team's group chat in a new column (in place of the pane on screen under 120 columns), or `none` for the agents with no team; a plain line in it goes to the whole group (chapter 2)
 /fork [@who]                        branch a conversation: a new agent with its history so far; bare is the one with the keys, or in main chat the one the sidebar has picked
 /wake-help [<filter>]               every key and command Wake has, narrowed as you type; read-only (see below)
 /friends [skip|ollie|bo|puff|none]  the friend on the usage bar; bare opens a picker that previews in the corner
@@ -349,12 +349,14 @@ commands. It is one line, run, and its output.
 ## `@…` — addressing
 
 In main chat, `@name` addresses one agent and `@all` addresses everybody. With no `@`, main chat
-refuses the message and says so — in a group chat with thirty members, "send to whoever" is not
-something you can mean.
+sends the message to the manager; only when no manager is running does it refuse the message and say
+so — in a group chat with thirty members, "send to whoever" is not something you can mean.
 
 `@` is overloaded exactly as in Claude Code: a live session name wins, and anything else — like
-`@src/main.go` — is a file path and passes through to the agent, which resolves it the way you are
-used to. Wake completes both as you type them (above) and shows you what it resolved to.
+`@src/main.go` — is a file path and passes through as text, to the manager from main chat and to the agent in its
+own conversation, which resolves it the way you are used to. A path has a `/` in it or starts with `.` or `~`;
+a lone `@README.md` reads as a name and, in main chat, is held in the box. Wake completes both as you type them
+(above) and shows you what it resolved to.
 
 `@team` addresses everyone `/team <name>` has grouped under that name — a section heading in the
 roster and the board, not a routing word you have to spell out per agent. An agent can be on any number of

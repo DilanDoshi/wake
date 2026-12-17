@@ -6862,6 +6862,21 @@ A verb that opens the room reopens the fleet as `⌃Q` left it (`decisions.md`, 
   notice); main chat cannot be closed, a team chat can.
 - **A line typed with an image returns with the chip at the end of its words**, as a conversation's take-back already does.
 
+## FROM `fix/rewind-twice-in-a-row`, 2026-12-16 — what the rewind tip left out
+
+- **The tip is an enumeration of the turns claude counts** (a prompt, a turn it started, a local command, a message it took up
+  mid-turn). Claude accepts any tip at or after its newest counted turn (the review: the final assistant, a `system` record,
+  the file's last uuid), so the newest user, assistant or system record on the active branch would be a tip that needs no
+  list. Not adopted: it changes `RewindLastSeen` for every conversation. *Closes with:* the first refusal of a kind the
+  list misses.
+- **Unprobed:** a real `SubagentHandback` or cross-session message in the tip's place (both are isMeta, and a trailing isMeta
+  record did not count); `/compact`'s summary, after which the review's scripted run offered two picker targets, not inspected.
+- **The picker's tip is a snapshot from the moment it opens.** A Wake probe or a `/rename` sync landing before ↵ is refused as
+  an "unseen later turn", correctly; reopening the picker works.
+- **Main chat keeps a rewound turn's lines until it is reopened**, for a rewind to any prompt, the first included: `noteRewind`
+  re-reads the one conversation and a room restore (a reopen) is what drops them (checked with a first-prompt rewind and one to a
+  later prompt: both leave the line). *Closes with:* the owner asking for the live room to follow a rewind.
+
 ## FROM `fix/linux-wsl-phase-a`, 2026-12-16 — what the Linux clipboard tool left out
 
 - **A stale `DISPLAY` or `WAYLAND_DISPLAY` makes every copy's notice read `copied N chars (system clipboard unavailable: exit status 1)`**:

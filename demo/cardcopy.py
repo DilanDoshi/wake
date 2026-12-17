@@ -127,7 +127,9 @@ CARD_GROUPS = [
                 "one showing, so you can tell which team main chat is on at a glance. "
                 "<code>/team</code> adds an agent to a team and keeps the others it is on, "
                 "so an agent on two teams stands in both boxes; <code>/team leave</code> "
-                "takes it out of one. Clicking a team's name shows that team's channel.",
+                "takes it out of one. Clicking a team's name shows that team's channel. A team "
+                "can also have a chat of its own, a pane that shows that team and nothing else: "
+                "drag its name out of the sidebar, Shift-click it, or type <code>/chat backend</code>.",
                 "36-boxes",
                 1.0,
                 25.5,

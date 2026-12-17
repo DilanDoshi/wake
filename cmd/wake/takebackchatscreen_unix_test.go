@@ -8,7 +8,10 @@ package main
 // there walked the prompt history - the line came back as a draft while claude
 // still ran it - and ⌃] with an empty box did nothing.
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
 
 // mainChatOverAWorkingAgent is main chat over maya, whose first turn is open and
 // who queues every line behind it (scriptSteers), with a line already queued.
@@ -34,10 +37,13 @@ func mainChatOverAWorkingAgent(t *testing.T) *screen {
 func TestUpInMainChatTakesBackTheLineTheRoomSentOnScreen(t *testing.T) {
 	s := mainChatOverAWorkingAgent(t)
 	s.send("\x1b[A")
-	s.await("took back a message to maya")
-	if !inTheBox(s, "@maya steer me") {
-		t.Fatalf("the taken-back line is not in main chat's box.\n%s", s.dump())
-	}
+	// The room's record and the box's words are one update, but a frame is
+	// painted top to bottom: a read that sees the record alone can come before the
+	// box is drawn. Wait for one whole frame that has both.
+	s.awaitFrame("the room's record and the taken-back line in main chat's box", func(rows []string) bool {
+		return strings.Contains(strings.Join(rows, "\n"), "took back a message to maya") &&
+			boxHolds(rows, "@maya steer me")
+	})
 }
 
 // ⌃] with nothing typed takes the queued line back and writes it again as one

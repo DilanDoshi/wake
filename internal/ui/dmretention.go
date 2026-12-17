@@ -148,3 +148,19 @@ func (d DM) rewrapped() transcript {
 	}
 	return d.tr.replaceFrom(renderTranscript(d), d.tr.lines.first(), prefix)
 }
+
+// redrawn is the conversation laid out again from its events, which Before and a
+// rewind's reset both change.
+//
+// The trailing run may now be a restored one this DM never folded live, so the
+// next tool event finds its summary rather than starting a second. It is the one
+// re-render that changes the events - a resize and a toggle leave the tail alone,
+// so runKey and runTally survive them untouched. Rebuilt from the tail once here,
+// where the live path keeps them in step incrementally. The restored ops may have
+// grown the board, which is chrome the transcript's height is taken out of, so
+// the viewport is re-settled for it - as Append does after a live checklist op.
+func (d DM) redrawn() DM {
+	d = d.withTrailingRun()
+	d.tr = d.rewrapped()
+	return d.followed().drawnLayout()
+}

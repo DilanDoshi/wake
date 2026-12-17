@@ -704,18 +704,7 @@ func (d DM) Before(earlier []core.Event) DM {
 		shifted[i] = m + len(earlier)
 	}
 	d.marks = shifted
-	// The trailing run may now be a restored one this DM never folded live, so
-	// the next tool event finds its summary rather than starting a second. It is
-	// the one re-render that changes the events - a resize and a toggle leave the
-	// tail alone, so runKey and runTally survive them untouched. Rebuilt from the
-	// tail once here, where the live path keeps them in step incrementally.
-	d = d.withTrailingRun()
-	d.tr = d.rewrapped()
-	// The restored ops may have grown the board, which is chrome the transcript's
-	// height is taken out of. Re-settle so the viewport is sized for it - the same
-	// thing Append does after a live checklist op, and the reason the old code did
-	// not need it is that the checklist was drawn in the transcript, not pinned.
-	return d.followed().drawnLayout()
+	return d.redrawn()
 }
 
 // Composer is the input box. Hold the one the DM hands back rather than
