@@ -189,9 +189,8 @@ func startWakeIn(t *testing.T, dir string, cols, rows int, args ...string) *scre
 			t.Fatalf("mark the first-run notice seen: %v", err)
 		}
 	}
-	// COLORTERM is pinned because wake draws 256 colours without it, which a Mac
-	// terminal sets and a container does not.
-	cmd.Env = append(withoutTerminalDetectionEnv(os.Environ()), "TERM=xterm-256color", "COLORTERM=truecolor", "XDG_CONFIG_HOME="+configHome)
+	cmd.Env = append(withoutTerminalDetectionEnv(os.Environ()), "TERM=xterm-256color", "XDG_CONFIG_HOME="+configHome)
+	cmd.Env = append(cmd.Env, screenColourEnv...)
 	cmd.Env = append(cmd.Env, home...)
 	if testParentLeaseRead != nil {
 		childFD := 3 + len(cmd.ExtraFiles)
