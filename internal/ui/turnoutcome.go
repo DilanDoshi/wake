@@ -49,3 +49,15 @@ func (a Agent) notDone() Agent {
 	a.doneAt, a.turnDur = time.Time{}, 0
 	return a
 }
+
+// forgetDone drops one agent's done summary: after a rewind the turn it
+// summarised is not in the conversation, and nothing it drew is true of it.
+func (f Fleet) forgetDone(id string) Fleet {
+	a, ok := f.agents[id]
+	if !ok || a.doneAt.IsZero() {
+		return f
+	}
+	f = f.copy()
+	f.agents[id] = a.notDone()
+	return f
+}

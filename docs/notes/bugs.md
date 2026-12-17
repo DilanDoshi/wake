@@ -1961,6 +1961,56 @@ of the agent's stdin showing no cancel at all.
 agent, for what was typed in the chat pressed. Tests: `recallchat_test.go`, `recall347_test.go`, and the pty
 `cmd/wake/takebackchatscreen_unix_test.go`.
 
+## BUG-81 — a second rewind was refused as an "unseen later turn", and a rewind left the removed turn's done line
+
+**Found 2026-12-16** by wake-qa-020 on the #290 stack (2.1.347): rewind to turn 2 of three, then `esc esc` and rewind to
+`one`: `! @ann refused that rewind: unseen later turn`, the pane unmoved; and the removed turn's `✻ … done` line still
+drawn under `one`.
+
+**1. The tip.** `RewindTargets` returned the newest typed prompt (or a turn claude started) as the tip a rewind declares
+as its last-seen message. Claude counts more than that, and declared behind such a turn the earlier prompt is refused.
+**Probed free, logged out** (a scratch HOME: a prompt fails "Not logged in" and is still a valid target; local commands
+spend nothing): a prompt, then `/model`, `/rename x`, `/effort low` or `/context`, then a rewind to the prompt declaring the
+prompt: `unseen later turn`; declaring the command's own user record: accepted. The same on claude 2.1.288, .310, .335
+and .347. A command *before* the newest prompt changes nothing, which is why three turns rewound fine, and after
+`/model` then `/rename` only the newer record is accepted. So a rewind to the newest prompt was refused once any local
+command followed it, with no prior rewind needed: Wake's own `/model` probe lands after turn one of every agent (and again
+after every `/effort` or `/model`), so a one-turn conversation could not be rewound at all, and an operator's `/rename`
+or `/context` did the same. After a rewind the marker's leaf is that command's record, which is how qa met it.
+
+The adversarial review found a second kind, **a message claude took up mid-turn** (the `queued_command` attachment a
+steer leaves, `midturn-absorbed.jsonl`): reproduced against a scripted model on a local endpoint, declaring the prompt
+behind it was refused and the attachment's own uuid accepted. Sending to a working agent is Wake's default path, so this
+one was likelier than a command. **Fixed:** the tip counts both (`core.IsLocalCommandRecord`, `daemon/rewindtargets.go`'s
+`localCommandTip`, and an `Absorbed` line in `promptTarget`); a command's caveat and output are not it, and a record on a
+branch a rewind dropped is not. Neither is a picker target.
+
+**Probed by the review, not counted** (so no change): a bash-mode record (`!cmd`, Wake's exact record, also probed here
+with `shouldQuery:false`), the interrupt marker `[Request interrupted by user]`, a task-notification turn, a skill's call
+(its isMeta body), a trailing isMeta record. Those probes used a scripted model on a loopback endpoint and were not re-run
+here. **Claude accepts a tip at or after the newest turn it counts** (the final assistant, a `system` record, the file's
+last uuid, the interrupt marker all passed; an invented uuid, the caveat or an older command are refused), so a leaf, the
+newest user, assistant or system record on the active branch, would need no per-kind list. Not adopted: it changes what
+`RewindLastSeen` means for every conversation. `deferred.md` keeps it as the fallback.
+
+**2. The done line.** `noteRewind` re-read the conversation but left the agent's `doneAt`, so the line, the roster's ✔
+and the strip's `N done` kept describing a turn the rewind had removed. A successful receipt now forgets it
+(`Fleet.forgetDone`, the `notDone` family), for the rewound agent alone and whether or not a pane holds it; a refusal keeps
+it, and the next turn is done again.
+
+**3. A rewind to the first prompt left the pane drawing the removed turns** (qa-020 on #292's head, four windows; a fresh
+attach drew the banner alone). `noteRewind` empties the conversation (`resetDM`) and asks for it again, and the pane is
+drawn again by `DM.Before`, which a reply with events calls. The oldest prompt has nothing before it, so the reply has none,
+`historyArrived` ignores a reply with no events, and `resetDM` had emptied the events but not the rendered transcript: the
+pane kept drawing what it had, with the pinned checklist, for good. A rewind to any later prompt redrew through `Before`.
+**Fixed:** `resetDM` draws the emptied conversation itself (`DM.redrawn`, the tail `Before` ends with, shared), and also
+clears the checklist and the room's seed. Main chat keeps a removed turn's lines until it is reopened, for a rewind to any
+prompt alike (`deferred.md`); not changed.
+
+Tests: `daemon/rewindtip_test.go` (the recorded `rewind-hop-localcommand-2.1.347.jsonl` cut after the probe, after a
+rewind and before the newest prompt; two commands; a command on a rewound branch; a mid-turn message),
+`core/localreply_test.go`, `ui/rewinddone_test.go`, `ui/rewindempty_test.go` and the pty `TestARewindToTheFirstPromptEmptiesThePane`; each mutated red.
+
 ## Live acceptance of BUG-73, 75, 76 (2026-11-12, claude 2.1.322, `--model haiku`)
 
 A scratch fleet per take (a fresh socket directory, a `/tmp` project, the operator's own login), a background

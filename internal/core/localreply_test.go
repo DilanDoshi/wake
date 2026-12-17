@@ -1,6 +1,7 @@
 package core
 
 import (
+	"bytes"
 	"reflect"
 	"slices"
 	"strings"
@@ -325,5 +326,65 @@ func TestARecordedModelReplyOnDiskRestoresAsNothing(t *testing.T) {
 				}
 			}
 		}
+	}
+}
+
+// A built-in local command leaves three records: the invocation, a caveat and its
+// output. Only the invocation is a turn claude counts - declared behind it, a
+// rewind to an earlier prompt is refused (2.1.288 to 2.1.347) - and a skill's call
+// and a block of array content are not it.
+func TestIsLocalCommandRecord(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		line string
+		want bool
+	}{
+		{"the invocation", `{"type":"user","uuid":"a","message":{"role":"user","content":"<command-name>/model</command-name>\n  <command-message>model</command-message>\n  <command-args></command-args>"}}`, true},
+		{"the invocation with arguments", `{"type":"user","uuid":"a","message":{"role":"user","content":"<command-name>/rename</command-name>\n<command-message>rename</command-message>\n<command-args>ops</command-args>"}}`, true},
+		{"its caveat", `{"type":"user","isMeta":true,"uuid":"a","message":{"role":"user","content":"<local-command-caveat>Caveat: x</local-command-caveat>"}}`, false},
+		{"its caveat from before it was marked meta", `{"type":"user","uuid":"a","message":{"role":"user","content":"<local-command-caveat>Caveat: x</local-command-caveat>"}}`, false},
+		{"its output", `{"type":"system","subtype":"local_command","uuid":"a","content":"<local-command-stdout>x</local-command-stdout>"}`, false},
+		{"a skill's call", `{"type":"user","uuid":"a","message":{"role":"user","content":"<command-message>loop</command-message>\n<command-name>/loop</command-name>"}}`, false},
+		{"a meta invocation", `{"type":"user","isMeta":true,"uuid":"a","message":{"role":"user","content":"<command-name>/model</command-name><command-message>m</command-message><command-args></command-args>"}}`, false},
+		{"the same tags in a block", `{"type":"user","uuid":"a","message":{"role":"user","content":[{"type":"text","text":"<command-name>/model</command-name><command-args></command-args>"}]}}`, false},
+		{"typed text", `{"type":"user","uuid":"a","message":{"role":"user","content":"hello"}}`, false},
+		{"an assistant record", `{"type":"assistant","uuid":"a","message":{"role":"assistant","content":"<command-name>/model</command-name><command-args></command-args>"}}`, false},
+		{"not JSON", `<command-name>/model</command-name></command-args>`, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := IsLocalCommandRecord([]byte(tc.line)); got != tc.want {
+				t.Errorf("IsLocalCommandRecord = %v, want %v", got, tc.want)
+			}
+		})
+	}
+}
+
+// The envelopes fixture is hand-written (the older shape: the command, then its
+// meta caveat); the 2.1.347 skeleton is recorded (the caveat, the command, then the
+// output as a system record).
+func TestIsLocalCommandRecordOverTheFixtures(t *testing.T) {
+	for _, tc := range []struct {
+		file string
+		want int // invocations found, whatever else the file holds
+	}{
+		{"local-command-envelopes", 1},
+		{"rewind-hop-localcommand-2.1.347", 1},
+		{"rewind-hop-localcommand-2.1.310", 1},
+	} {
+		t.Run(tc.file, func(t *testing.T) {
+			found := 0
+			for _, l := range readLines(t, "testdata/transcript/"+tc.file+".jsonl") {
+				got := IsLocalCommandRecord(l)
+				if got {
+					found++
+				}
+				if got != bytes.Contains(l, []byte(`"content":"<command-name>`)) {
+					t.Errorf("IsLocalCommandRecord = %v for %.100s", got, l)
+				}
+			}
+			if found != tc.want {
+				t.Errorf("found %d invocations, want %d", found, tc.want)
+			}
+		})
 	}
 }
