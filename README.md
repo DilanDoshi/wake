@@ -158,7 +158,7 @@ Flags on the verbs that start a session (`new`, `manager`):
   - `/resume backend` wakes the parked ones.
 - `/wake-name <name>` renames the fleet you are in, so `wake --fleet <name>` and `wake fleets` know it by the new name. The agents already running keep reaching it, and every open window says so. A bare `/wake-name` says what the fleet is called. The unnamed fleet keeps its name.
 - Every window titles its terminal tab with the fleet's name, retitles it on a `/wake-name`, and gives the shell its own title back when you leave.
-- `/status [@who]` shows an agent's own facts — state, ids, model, context, effort, permission mode, team, builds — without sending it anything, the manager's included.
+- `/status [@who]` shows an agent's own facts — state, ids, model, context, effort, permission mode, team, builds, and what this window holds in memory — without sending it anything, the manager's included.
 - A bare `/clear` typed in main chat or a team's chat is Wake's own: it empties that chat in this window and reaches no agent (conversations and `↑` history are kept). `@name /clear`, and `/clear` in a conversation, still clear that agent.
 - Main chat also drops its oldest 1,000 messages itself whenever it holds 3,000, in this window only.
 - Everything else you type is passed to the agent byte for byte.
