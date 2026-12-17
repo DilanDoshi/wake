@@ -70,7 +70,10 @@ func BenchmarkAuditParkedStatuses(b *testing.B) {
 				}
 			}
 			if c.touched {
-				if err := os.Chtimes(filepath.Join(projects, entries[0].Name()), time.Now(), time.Now()); err != nil {
+				// In the future, so it is inside the settle window for the whole run
+				// rather than for its first two seconds.
+				soon := time.Now().Add(time.Hour)
+				if err := os.Chtimes(filepath.Join(projects, entries[0].Name()), soon, soon); err != nil {
 					b.Fatal(err)
 				}
 			}

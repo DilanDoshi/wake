@@ -5,8 +5,9 @@ package daemon
 // when an agent's state moves, so this drives N scripted agents through whole turns
 // and counts the pushes one attached client receives per turn. Scripted agents
 // (the "slow" fake, no claude): the daemon's own state machine is what is counted,
-// so the figure is pushes per turn; the rate a real fleet pays is that figure times
-// its turns a second, which only a real fleet's turn lengths can say.
+// so the figure is pushes per turn, and a floor: a real turn adds asks, usage moves,
+// probes and renames. The rate a real fleet pays is that times its turns a second,
+// which only a real fleet's turn lengths can say.
 //
 // Run: WAKE_AUDIT=1 go test ./internal/daemon -run TestAuditStatusPushRate -v -count=1
 //      (WAKE_AUDIT_AGENTS, default 36)
@@ -73,7 +74,7 @@ func TestAuditStatusPushRate(t *testing.T) {
 	t.Logf("%d agents x %d turns: %d status pushes in %v = %.2f pushes a turn (%d frames dropped, which would undercount)",
 		agents, rounds, pushes, span.Round(time.Millisecond), float64(pushes)/float64(turns), dropped)
 	for _, turn := range []time.Duration{20 * time.Second, 60 * time.Second} {
-		t.Logf("  %d agents all working in %v turns: %.2f reports a second", agents, turn,
+		t.Logf("  %d agents all working in %v turns: at least %.2f reports a second", agents, turn,
 			float64(pushes)/float64(turns)*float64(agents)/turn.Seconds())
 	}
 }

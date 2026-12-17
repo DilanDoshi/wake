@@ -237,7 +237,7 @@ func TestAMissIsNotRememberedWhileATreeIsStillSettling(t *testing.T) {
 	pt := newParkTree(t, 3)
 	pt.settle()
 	dir := filepath.Join(pt.projects, "-work-project-01")
-	recent := time.Now().Add(-settleWindow / 2)
+	recent := time.Now()
 	if err := os.Chtimes(dir, recent, recent); err != nil {
 		t.Fatal(err)
 	}
@@ -390,5 +390,69 @@ func TestAChangeAlreadyOlderThanTheSettleWindowIsFoundByTheTreesStamps(t *testin
 				t.Errorf("%d lookups, want the miss asked again once the tree changed (2)", *lookups)
 			}
 		})
+	}
+}
+
+// A hit under a project directory that has since become a symlink is a path
+// transcriptPath would not look in (a wake would be refused), so it is not offered.
+func TestAHitUnderADirectoryThatBecameASymlinkIsNotOffered(t *testing.T) {
+	pt := newParkTree(t, 3)
+	id := pt.plant("-work-project-01")
+	recs := records(id)
+	pt.settle()
+	idx := newTranscriptIndex()
+	if !reported(t, idx, recs)[id] {
+		t.Fatal("the row with a transcript was not offered")
+	}
+
+	away := filepath.Join(t.TempDir(), "-work-project-01")
+	dir := filepath.Join(pt.projects, "-work-project-01")
+	if err := os.Rename(dir, away); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(away, dir); err != nil {
+		t.Fatal(err)
+	}
+	if _, want := transcriptPath(id); want {
+		t.Fatal("transcriptPath finds a transcript behind a symlinked project directory: the probe asserts nothing")
+	}
+	if reported(t, idx, recs)[id] {
+		t.Error("a transcript behind a symlinked project directory was still offered from memory")
+	}
+}
+
+// A lookup that cannot enter a directory records a miss, and putting the
+// permissions back moves no modification time: the directory's mode is part of
+// what a miss is held against.
+func TestAMissFromAnUnreadableDirectoryEndsWhenItsPermissionsReturn(t *testing.T) {
+	pt := newParkTree(t, 3)
+	id := pt.plant("-work-project-02")
+	recs := records(id)
+	pt.settle()
+	dir := filepath.Join(pt.projects, "-work-project-02")
+	if err := os.Chmod(dir, 0); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.Chmod(dir, 0o755) })
+	idx := newTranscriptIndex()
+	if reported(t, idx, recs)[id] {
+		t.Skip("this user can read a directory with no permissions")
+	}
+
+	if err := os.Chmod(dir, 0o755); err != nil { // no Chtimes: the directory's time is what it was
+		t.Fatal(err)
+	}
+	if !reported(t, idx, recs)[id] {
+		t.Error("a transcript stayed hidden after its directory became readable again")
+	}
+}
+
+// settleWindow must outlast the coarsest modification-time tick a filesystem
+// keeps (a whole second on HFS+ and ext3), or a file created right after a scan
+// can leave a directory's time unchanged and the miss stands.
+func TestTheSettleWindowOutlastsTheCoarsestClockTick(t *testing.T) {
+	const coarsestTick = time.Second
+	if settleWindow < 2*coarsestTick {
+		t.Errorf("settleWindow is %v, want at least twice the %v tick of a whole-second clock", settleWindow, coarsestTick)
 	}
 }

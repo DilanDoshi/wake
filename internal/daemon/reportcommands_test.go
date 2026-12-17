@@ -27,10 +27,10 @@ func agentWithCommands(t *testing.T, id string, n int) *agent {
 	return a
 }
 
-// Nothing can be sent to an ended or a parked session, so its command list
-// serves no completion menu a client can use; every report carrying one costs
-// the whole fleet's decode. The agent keeps its own list (a wake and
-// `/list-agents` read it) - only the report leaves it out.
+// Nothing can be sent to an ended or a parked session, so its list is wanted
+// only by a window that never saw it, for a menu that cannot send; every report
+// carrying one costs the whole fleet's decode. The agent keeps its own list
+// (`/list-agents`'s gate reads it) - only the report leaves it out.
 func TestAnEndedOrParkedRowReportsNoCommands(t *testing.T) {
 	const names = 150
 	live := agentWithCommands(t, idAlpha, names)

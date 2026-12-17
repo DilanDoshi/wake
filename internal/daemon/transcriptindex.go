@@ -1,6 +1,9 @@
 package daemon
 
 import (
+	"io/fs"
+	"os"
+	"path/filepath"
 	"slices"
 	"sync"
 	"time"
@@ -12,10 +15,13 @@ import (
 // scan - git's racy-index rule, at twice the coarsest tick.
 const settleWindow = 2 * time.Second
 
-// dirStamp is one project directory as a report saw it.
+// dirStamp is one project directory as a report saw it. The mode is here since
+// a lookup that could not enter a directory records a miss, and putting the
+// permissions back moves no modification time.
 type dirStamp struct {
 	name string
 	mod  int64
+	mode fs.FileMode
 }
 
 // transcriptIndex remembers which park-book rows have a transcript, so a status
@@ -48,11 +54,9 @@ func (x *transcriptIndex) present(ids []string) map[string]bool {
 	has := make(map[string]bool, len(ids))
 	var settled, observed bool
 	for _, id := range ids {
-		if path, ok := x.found[id]; ok {
-			if _, ok := regularTranscript(path); ok {
-				found[id], has[id] = path, true
-				continue
-			}
+		if path, ok := x.found[id]; ok && stillATranscript(path) {
+			found[id], has[id] = path, true
+			continue
 		}
 		if !observed {
 			settled, observed = x.observe(), true
@@ -69,6 +73,17 @@ func (x *transcriptIndex) present(ids []string) map[string]bool {
 	}
 	x.found, x.absent = found, absent
 	return has
+}
+
+// stillATranscript is what transcriptPath would say of this path: a regular file
+// in a real project directory, which a directory since replaced by a symlink is not.
+func stillATranscript(path string) bool {
+	dir, err := os.Lstat(filepath.Dir(path))
+	if err != nil || !dir.IsDir() {
+		return false
+	}
+	_, ok := regularTranscript(path)
+	return ok
 }
 
 // observe takes this report's stamps of the projects tree, forgets the misses
@@ -102,7 +117,7 @@ func treeStamps(projects string) ([]dirStamp, bool) {
 		if err != nil {
 			return nil, false
 		}
-		stamps = append(stamps, dirStamp{name: e.Name(), mod: info.ModTime().UnixNano()})
+		stamps = append(stamps, dirStamp{name: e.Name(), mod: info.ModTime().UnixNano(), mode: info.Mode()})
 	}
 	return stamps, true
 }
