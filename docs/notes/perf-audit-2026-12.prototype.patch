@@ -1,0 +1,161 @@
+diff --git a/internal/ui/beat.go b/internal/ui/beat.go
+index 917cebf7..ad4511c1 100644
+--- a/internal/ui/beat.go
++++ b/internal/ui/beat.go
+@@ -19,6 +19,7 @@ package ui
+ 
+ import (
+ 	"fmt"
++	"os"
+ 	"strconv"
+ 	"strings"
+ 	"time"
+@@ -55,7 +56,7 @@ func (a App) beat() (App, tea.Cmd) {
+ 		return a, nil
+ 	}
+ 	a.beating = true
+-	return a, heartbeatTimer(shimmerStep, func(time.Time) tea.Msg { return heartbeatMsg{} })
++	return a, heartbeatTimer(auditBeatPeriod, func(time.Time) tea.Msg { return heartbeatMsg{} })
+ }
+ 
+ // beatArrived is one tick landing: the frame is already drawn by the time this
+@@ -388,3 +389,11 @@ func loopWorkingClause(l LoopState) string {
+ 	}
+ 	return ""
+ }
++
++// auditBeatPeriod is a measurement-only override of the tick period.
++var auditBeatPeriod = func() time.Duration {
++	if v, err := strconv.Atoi(os.Getenv("WAKE_AUDIT_BEAT_MS")); err == nil && v > 0 {
++		return time.Duration(v) * time.Millisecond
++	}
++	return shimmerStep
++}()
+diff --git a/internal/ui/composer.go b/internal/ui/composer.go
+index 97e47db0..43d03556 100644
+--- a/internal/ui/composer.go
++++ b/internal/ui/composer.go
+@@ -427,6 +427,19 @@ func (c Composer) reposition() Composer {
+ // which is the only on-screen tell that the next keypress is irreversible. See
+ // legend.go.
+ func (c Composer) View(width int) string {
++	if !auditFrozen("composer") {
++		return c.drawn(width)
++	}
++	key := fmt.Sprintf("composer|%d|%s|%s|%s", width, c.target, c.bar, c.Value())
++	if v, ok := auditFrames.Load(key); ok {
++		return v.(string)
++	}
++	v := c.drawn(width)
++	auditFrames.Store(key, v)
++	return v
++}
++
++func (c Composer) drawn(width int) string {
+ 	width = max(width, minComposerWidth)
+ 	c = c.SetWidth(width)
+ 	rows := []string{c.box(width)}
+diff --git a/internal/ui/roster.go b/internal/ui/roster.go
+index 8d989c4f..79432006 100644
+--- a/internal/ui/roster.go
++++ b/internal/ui/roster.go
+@@ -31,6 +31,7 @@ package ui
+ // three of the column's rows and the agents below it fall off the bottom.
+ 
+ import (
++	"fmt"
+ 	"slices"
+ 	"strconv"
+ 	"strings"
+@@ -163,6 +164,19 @@ func (r Roster) retried(id string) bool {
+ // is telling an operator who needs them - and ↑↓ could move the cursor onto a row
+ // nobody could see.
+ func (r Roster) View(agents []Agent, subs subsOf, width, height int) string {
++	if !auditFrozen("roster") {
++		return r.drawn(agents, subs, width, height)
++	}
++	key := fmt.Sprintf("roster|%d|%d", width, height)
++	if v, ok := auditFrames.Load(key); ok {
++		return v.(string)
++	}
++	v := r.drawn(agents, subs, width, height)
++	auditFrames.Store(key, v)
++	return v
++}
++
++func (r Roster) drawn(agents []Agent, subs subsOf, width, height int) string {
+ 	if width <= 0 || height <= 0 {
+ 		// A column nobody has is drawn as nothing at all, and "nothing" has to
+ 		// be the empty string rather than an empty column: a caller composing
+diff --git a/internal/ui/auditfreeze.go b/internal/ui/auditfreeze.go
+new file mode 100644
+--- /dev/null
++++ b/internal/ui/auditfreeze.go
+@@ -0,0 +1,23 @@
++package ui
++
++import (
++	"os"
++	"strings"
++	"sync"
++)
++
++// Measurement-only: WAKE_AUDIT_FREEZE=roster,composer freezes those draws at their first
++// output, the ceiling of what memoizing them could save. Never committed.
++var (
++	auditFrames sync.Map
++	auditList   = strings.Split(os.Getenv("WAKE_AUDIT_FREEZE"), ",")
++)
++
++func auditFrozen(what string) bool {
++	for _, w := range auditList {
++		if w == what {
++			return true
++		}
++	}
++	return false
++}
+diff --git a/cmd/wake/auditprofile_unix.go b/cmd/wake/auditprofile_unix.go
+new file mode 100644
+--- /dev/null
++++ b/cmd/wake/auditprofile_unix.go
+@@ -0,0 +1,39 @@
++//go:build unix
++
++package main
++
++// Measurement-only (never committed): a window started with WAKE_AUDIT_CPUPROFILE=<dir>
++// writes a CPU profile between SIGUSR1 and SIGUSR2, so a scratch window can be profiled
++// where `sample` is not permitted.
++
++import (
++	"fmt"
++	"os"
++	"os/signal"
++	"runtime/pprof"
++	"syscall"
++)
++
++func init() {
++	dir := os.Getenv("WAKE_AUDIT_CPUPROFILE")
++	if dir == "" {
++		return
++	}
++	c := make(chan os.Signal, 4)
++	signal.Notify(c, syscall.SIGUSR1, syscall.SIGUSR2)
++	go func() {
++		var f *os.File
++		n := 0
++		for sig := range c {
++			if sig == syscall.SIGUSR1 {
++				n++
++				f, _ = os.Create(fmt.Sprintf("%s/window-%d.prof", dir, n))
++				_ = pprof.StartCPUProfile(f)
++			} else if f != nil {
++				pprof.StopCPUProfile()
++				_ = f.Close()
++				f = nil
++			}
++		}
++	}()
++}
