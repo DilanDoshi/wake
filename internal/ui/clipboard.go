@@ -231,11 +231,10 @@ func nativeCopy(text string) error {
 }
 
 // nativeCommands are the clipboard tools to run, in order: tmux's buffer under
-// tmux, then the platform's own. macOS has pbcopy. On Linux (WSL2 with WSLg
-// included, whose Wayland and X11 clipboards reach Windows') it is the tool for
-// the session in use - wl-copy on Wayland, xclip or xsel on X11 - when one is
-// installed; with no display (ssh, a console) there is none and OSC 52 carries
-// the copy. Windows has none: clip.exe reads the console's code page, not UTF-8.
+// tmux, then the platform's own. On Linux (WSL2 with WSLg too) that is the tool
+// for the session in use when installed, and none with no display (ssh, a
+// console), where OSC 52 carries the copy. Windows has none: clip.exe reads the
+// console's code page, not UTF-8 (decisions.md, 2026-12-16).
 func nativeCommands(goos string, env func(string) string, look func(string) (string, error)) [][]string {
 	var cmds [][]string
 	if env("TMUX") != "" {
@@ -258,7 +257,7 @@ func linuxClipboardTool(env func(string) string, look func(string) (string, erro
 		display string
 		argv    []string
 	}{
-		{"WAYLAND_DISPLAY", []string{"wl-copy"}},
+		{"WAYLAND_DISPLAY", []string{"wl-copy", "--type", "text/plain"}}, // not sniffed: a JSON selection must paste as text
 		{"DISPLAY", []string{"xclip", "-selection", "clipboard"}},
 		{"DISPLAY", []string{"xsel", "--clipboard", "--input"}},
 	} {

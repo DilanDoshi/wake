@@ -9,6 +9,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 	"sync"
 	"syscall"
@@ -47,7 +48,7 @@ func runDetached(t *testing.T, env []string) (string, error) {
 // program and the rest its flags.
 func runDetachedUnder(t *testing.T, env []string, shell ...string) (string, error) {
 	t.Helper()
-	cmd := exec.Command(shell[0], append(shell[1:], installScript)...)
+	cmd := exec.Command(shell[0], append(slices.Clone(shell[1:]), installScript)...)
 	cmd.Env = env
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
 	out, err := cmd.CombinedOutput()
@@ -76,16 +77,14 @@ func TestInstallScriptInstallsTheLatestBuildAndSaysWhatIsMissing(t *testing.T) {
 // A shell that cannot open /dev/tty must not end the script: POSIX makes a
 // failed redirection on a special builtin fatal to a non-interactive shell, so
 // the tty probe has to be a command that is not one. dash is /bin/sh on Debian
-// and Ubuntu (WSL's default distro), and the POSIX-mode bash is how /bin/sh runs
-// it on macOS; a shell that is not installed is skipped.
-func TestInstallScriptFinishesUnderEveryPOSIXShellWithNoTerminal(t *testing.T) {
-	shells := [][]string{{"sh"}, {"dash"}, {"bash", "--posix"}}
-	for _, shell := range shells {
-		if _, err := exec.LookPath(shell[0]); err != nil {
-			t.Logf("%s is not installed here", shell[0])
-			continue
-		}
+// and Ubuntu (WSL's default distro) and macOS ships it; POSIX-mode bash is how
+// /bin/sh runs there. A shell that is not installed is skipped.
+func TestInstallScriptFinishesWithNoTerminalUnderEachShell(t *testing.T) {
+	for _, shell := range [][]string{{"sh"}, {"dash"}, {"bash", "--posix"}} {
 		t.Run(strings.Join(shell, " "), func(t *testing.T) {
+			if _, err := exec.LookPath(shell[0]); err != nil {
+				t.Skipf("%s is not installed here", shell[0])
+			}
 			env, _, _ := installEnv(t, serve(t, release(t, []byte("new build"))))
 			out, err := runDetachedUnder(t, env, shell...)
 			if err != nil {

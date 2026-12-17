@@ -9,8 +9,8 @@ import (
 	"testing"
 )
 
-// have is a PATH that holds exactly the named tools.
-func have(names ...string) func(string) (string, error) {
+// toolsOnPath is a PATH that holds exactly the named tools.
+func toolsOnPath(names ...string) func(string) (string, error) {
 	return func(name string) (string, error) {
 		for _, n := range names {
 			if n == name {
@@ -21,13 +21,13 @@ func have(names ...string) func(string) (string, error) {
 	}
 }
 
-func envOf(kv map[string]string) func(string) string {
+func envFrom(kv map[string]string) func(string) string {
 	return func(k string) string { return kv[k] }
 }
 
 func TestTheMachinesOwnClipboardToolIsPickedByPlatformAndSession(t *testing.T) {
 	tmux := []string{"tmux", "load-buffer", "-w", "-"}
-	wl := []string{"wl-copy"}
+	wl := []string{"wl-copy", "--type", "text/plain"}
 	xclip := []string{"xclip", "-selection", "clipboard"}
 	xsel := []string{"xsel", "--clipboard", "--input"}
 	for _, c := range []struct {
@@ -42,6 +42,8 @@ func TestTheMachinesOwnClipboardToolIsPickedByPlatformAndSession(t *testing.T) {
 		{"Wayland uses wl-copy", "linux", map[string]string{"WAYLAND_DISPLAY": "wayland-0"}, []string{"wl-copy"}, [][]string{wl}},
 		{"Wayland without wl-copy falls to X11's xclip", "linux",
 			map[string]string{"WAYLAND_DISPLAY": "wayland-0", "DISPLAY": ":0"}, []string{"xclip"}, [][]string{xclip}},
+		{"WSLg sets both: wl-copy wins over xclip", "linux",
+			map[string]string{"WAYLAND_DISPLAY": "wayland-0", "DISPLAY": ":0"}, []string{"xclip", "wl-copy"}, [][]string{wl}},
 		{"X11 uses xclip", "linux", map[string]string{"DISPLAY": ":0"}, []string{"xclip", "xsel"}, [][]string{xclip}},
 		{"X11 falls back to xsel", "linux", map[string]string{"DISPLAY": ":0"}, []string{"xsel"}, [][]string{xsel}},
 		{"X11 with neither tool has none", "linux", map[string]string{"DISPLAY": ":0"}, nil, nil},
@@ -53,7 +55,7 @@ func TestTheMachinesOwnClipboardToolIsPickedByPlatformAndSession(t *testing.T) {
 			map[string]string{"DISPLAY": ":0", "WAYLAND_DISPLAY": "wayland-0"}, []string{"clip.exe", "wl-copy", "xclip"}, nil},
 	} {
 		t.Run(c.name, func(t *testing.T) {
-			if got := nativeCommands(c.goos, envOf(c.env), have(c.path...)); !reflect.DeepEqual(got, c.want) {
+			if got := nativeCommands(c.goos, envFrom(c.env), toolsOnPath(c.path...)); !reflect.DeepEqual(got, c.want) {
 				t.Errorf("nativeCommands(%s) = %v, want %v", c.goos, got, c.want)
 			}
 		})
@@ -75,9 +77,13 @@ func TestNativeCopyFeedsTheChosenToolItsText(t *testing.T) {
 	default:
 		t.Skipf("no native clipboard tool for %s", runtime.GOOS)
 	}
+	cat, err := exec.LookPath("cat")
+	if err != nil {
+		t.Skip("no cat to stand in for the tool")
+	}
 	dir := t.TempDir()
 	out := filepath.Join(dir, "clip")
-	script := "#!/bin/sh\n/bin/cat > '" + out + "'\n"
+	script := "#!/bin/sh\n" + cat + " > '" + out + "'\n"
 	if err := os.WriteFile(filepath.Join(dir, tool), []byte(script), 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -93,13 +99,13 @@ func TestNativeCopyFeedsTheChosenToolItsText(t *testing.T) {
 
 // With no tool to run there is nothing to fail: OSC 52 still carries the copy.
 func TestNativeCopyWithNoToolIsNotAnError(t *testing.T) {
+	if runtime.GOOS == "darwin" {
+		t.Skip("macOS always names pbcopy, which a PATH without it fails")
+	}
 	t.Setenv("PATH", t.TempDir())
 	t.Setenv("TMUX", "")
 	t.Setenv("WAYLAND_DISPLAY", "")
 	t.Setenv("DISPLAY", "")
-	if runtime.GOOS == "darwin" {
-		t.Skip("macOS always names pbcopy, which a PATH without it fails")
-	}
 	if err := nativeCopy("x"); err != nil {
 		t.Errorf("nativeCopy with no clipboard tool = %v, want nil", err)
 	}
