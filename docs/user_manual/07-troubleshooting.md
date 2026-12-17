@@ -11,11 +11,13 @@ Claude Code ([setup](https://code.claude.com/docs/en/setup)), sign in, open a ne
 
 ## Copying does nothing on Linux or in WSL2
 
-A copy goes to the terminal as OSC 52, which most terminals turn into a clipboard write. When yours
-does not (some terminals, and most over ssh without their setting on), Wake also uses the tool for your
-session if it is installed: `wl-copy` on Wayland (WSLg included), or `xclip` or `xsel` on X11. Install
-`wl-clipboard` or `xclip` with your package manager. With no display at all (a plain ssh session) only
-OSC 52 is left, and it needs your terminal's permission to write the clipboard.
+A copy goes to the terminal as OSC 52, which many terminals turn into a clipboard write and some
+(Terminal.app, GNOME Terminal's default) do not. On Linux Wake also copies through the tool for your
+session when it is installed: `wl-copy` on Wayland (WSLg included), or `xclip` or `xsel` on X11.
+Install `wl-clipboard` or `xclip` with your package manager. With no display at all (a plain ssh
+session) only OSC 52 is left, and it needs your terminal's permission to write the clipboard. A
+`DISPLAY` left over from an earlier ssh session makes every copy say `system clipboard unavailable`;
+`unset DISPLAY` in that shell.
 
 ## "Claude Code is not signed in" is pinned at the foot of main chat
 

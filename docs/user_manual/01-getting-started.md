@@ -27,15 +27,17 @@ Wake does not run natively on Windows; it runs inside **WSL2**, as the Linux pro
 WSL1 is not supported.
 
 - Install Wake **and Claude Code inside the distro** (Ubuntu, for instance), with the install line
-  above. Claude Code's Linux install is the one Wake starts; a Windows `claude.exe` reached through
-  WSL's interop is a different program with its own `~/.claude`.
-- Keep your projects, and Wake's own `~/.wake`, on the **Linux filesystem** (`~/code`), not under
-  `/mnt/c`: a Windows drive is mounted without the file locks and sockets the daemon relies on.
-- Use **Windows Terminal**. It reports clicks, focus and paste the way Wake expects. It keeps
-  **Alt+Enter** for full screen, so type a newline with `⌃J`.
-- Copying a selection goes to the terminal as OSC 52. If nothing reaches the Windows clipboard, install
-  `wl-clipboard` (`sudo apt install wl-clipboard`; WSLg provides the Wayland session it needs) and Wake
-  copies through it as well.
+  above and Claude Code's Linux install, so Wake starts the `claude` that lives there and shares its
+  `~/.claude`.
+- Keep Wake's own `~/.wake` (the default) and your projects on the **Linux filesystem** (`~/code`),
+  not under `/mnt/c`: a Windows drive is slow, and does not reliably offer file locks, sockets or
+  change notifications, which the daemon uses.
+- **Windows Terminal** is the terminal to use. It keeps **Alt+Enter** for full screen, so type a
+  newline with `⌃J`. It may keep Shift-click and Ctrl-click for itself;
+  `wake setup-terminal --check-clicks` shows what arrives.
+- A copy goes to the terminal as OSC 52. If nothing reaches the Windows clipboard, install
+  `wl-clipboard` (`sudo apt install wl-clipboard`); Wake then copies through it as well. That needs
+  a Wayland session, which WSLg provides.
 
 ## Set up your terminal
 
