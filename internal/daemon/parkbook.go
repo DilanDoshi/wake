@@ -453,30 +453,33 @@ func (p *parkBook) wakeRecord(id string) (parkedRecord, bool, error) {
 // is nothing to bring back, so it is not offered. Pruning the record itself is a
 // separate decision the book does not make here.
 //
-// The check is a stat per record and fleet() calls this on every status
-// broadcast, so it is filesystem work off a live fleet's state changes - but
-// zero when nothing is parked (the loop never runs) and bounded by the park
-// book otherwise, which is a handful of rows in ordinary use. Batching it into
-// one ProjectsDir scan was declined: a second reader of that directory beside
-// transcriptPath is the parallel implementation the non-negotiables forbid, and
-// transcriptPath is the lookup this must agree with exactly.
-func parkedStatuses(recs []parkedRecord) []rpc.SessionStatus {
-	var out []rpc.SessionStatus
+// fleet() calls this on every status broadcast, so the transcript check goes
+// through the server's transcriptIndex: transcriptPath is still the one lookup,
+// asked again only when a row is new or the projects tree has changed. Zero
+// filesystem work when nothing is parked.
+func parkedStatuses(recs []parkedRecord, idx *transcriptIndex) []rpc.SessionStatus {
+	minted := make([]parkedRecord, 0, len(recs))
+	ids := make([]string, 0, len(recs))
 	for _, rec := range recs {
 		if !mintedByWake(rec.ID) {
 			logf("wake: %q in the park book is not an id Wake minted, so nothing can be resumed under it", rec.ID)
 			continue
 		}
-		// No transcript means nothing to resume - a wake would open an empty
-		// conversation under a live id - so the record is dropped. Silently:
-		// this is routine (a session parked before its first turn is the
-		// ordinary case), and fleet() runs it on every status broadcast, so a
-		// line per stale record here would be a line per record per fleet
-		// state-change. mintedByWake above logs because that one *is* an anomaly.
-		if _, ok := transcriptPath(rec.ID); !ok {
-			continue
+		minted = append(minted, rec)
+		ids = append(ids, rec.ID)
+	}
+	// No transcript means nothing to resume - a wake would open an empty
+	// conversation under a live id - so the record is dropped. Silently:
+	// this is routine (a session parked before its first turn is the ordinary
+	// case), and fleet() runs it on every status broadcast, so a line per stale
+	// record would be a line per record per fleet state-change. mintedByWake
+	// above logs because that one *is* an anomaly.
+	has := idx.present(ids)
+	var out []rpc.SessionStatus
+	for _, rec := range minted {
+		if has[rec.ID] {
+			out = append(out, parkedStatus(rec))
 		}
-		out = append(out, parkedStatus(rec))
 	}
 	return out
 }
