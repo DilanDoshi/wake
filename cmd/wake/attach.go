@@ -689,7 +689,7 @@ func connect(socket string, out io.Writer) (net.Conn, ui.Stream, error) {
 			return conn, ui.Stream{Frames: frames, Errs: errs}, nil
 		}
 
-		// EOF with no hello: that daemon has finished shutting down and
+		// Ended with no hello: that daemon has finished shutting down and
 		// unlinked its socket, so the next EnsureRunning forks a fresh one.
 		_ = conn.Close()
 		last = fmt.Errorf("a daemon on %s shut down while attaching to it", socket)

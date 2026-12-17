@@ -38,6 +38,22 @@ and the 2026-09-29 audit found over forty entries still reading as open that wer
 
 ---
 
+## KNOWN GAP, 2026-12-16 — the cursor's copy of an agent on several teams is told apart by the Faint attribute alone, and Terminal.app is unchecked
+
+An agent on several teams is a row in each box; with it selected, the copy the cursor is on wears the lit style and every other
+copy the same style plus Faint (`copyStyle`, `internal/ui/roster.go`). Same colour, one attribute: the bytes are `38;5;173` and
+`2;38;5;173` at 256 colours and the true-colour pair in true colour (a probe, `windows-audit.md`), so colour depth does not matter.
+What matters is whether the terminal renders SGR 2. xterm.js does; Terminal.app is **unverified** (a compatibility table and a bug
+report say it does, a Claude Code issue says otherwise and blames Claude Code's renderer). The check is
+`printf '\e[2mfaint\e[0m normal\n'` in it. The screen harness now draws every test in true colour, so no test would notice.
+
+- **If a terminal ignores Faint** the cursor's copy and the others read alike there, though every copy is still lit against
+  agents that are not selected. `AccentCopy` (`theme.go`, `#b8806c`, the board tile's dimmer border) is a colour that needs no
+  SGR 2, and at 256 colours it is index 137 against the accent's 173. It is not a drop-in: `copyStyle` serves an agent with its
+  own `/color` hue, which Faint dims whatever it is and a fixed colour does not, so a colour fallback needs a blend toward the
+  greys per hue. Not built.
+- *Closes with:* the owner running the one-liner in Terminal.app, and a ruling if it fails.
+
 ## FOLLOW-UP, 2026-12-15 — the no-team group reaches only part of what a team's name does
 
 `none` is the agents with no team, addressed by `@none` and opened by `/chat none` (`decisions.md`, 2026-12-15). It was not
