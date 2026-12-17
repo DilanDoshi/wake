@@ -43,7 +43,7 @@ var commandHelp = map[string]commandHelpLine{
 	groupchatFilterCommand: {"[on|off]", "whether a lone " + agentPrefix + "name narrows main chat and team chats by default; bare reports"},
 	reauthCommand:          {"", "recover sessions an expired shared login knocked out"},
 	workflowsCommand:       {"", "a Workflow run's phases and agents: filter, stop or save one"},
-	statusCommand:          {"", "an agent's own facts: state, ids, model, context, effort, team, builds; read-only"},
+	statusCommand:          {"", "an agent's own facts: state, ids, model, context, effort, team, builds, and what this window holds; read-only"},
 	wakeNameCommand:        {"[<name>]", "rename this fleet; bare says its name"},
 	wakeHelpCommand:        {"[<filter>]", "every key and command Wake has, narrowed as you type"},
 	jumpCommand:            {"[<filter>]", "find an agent by a few letters of its name and open it in a new pane; ⌃F is the same"},

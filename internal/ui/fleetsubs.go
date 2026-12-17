@@ -21,16 +21,16 @@ package ui
 // # The fleet's copy always wins, never only the DM's own
 //
 // foldSub runs unconditionally in Fleet.Observe, on the very same events
-// App.observe then hands to a live DM's Append - so Fleet.subs is always a
-// prefix-complete history of a dispatch and DM.subs is either that same
-// history or a *suffix* of it, never more: a DM that was not yet open when a
+// App.observe then hands to a live DM's Append - so, bar what the bound has let go
+// of, Fleet.subs is a prefix-complete history of a dispatch and DM.subs is either
+// that same history or a *suffix* of it: a DM that was not yet open when a
 // dispatch's first frames arrived captures only what came after it opened.
 // Skipping the seed whenever DM.subs already held anything - the first
 // version of this - read that partial capture as complete, which permanently
 // dropped the dispatch's opening lines the moment anything live landed before
 // the first open. So withSubBacklog replaces from the fleet's copy whenever it
-// is longer than the DM's, which costs a rebuild on every open rather than only
-// the first, and is correct on all three of them. Longer, not merely non-empty:
+// holds more than the DM keeps, which costs a rebuild on every open rather than only
+// the first, and is correct on all three of them. More, not merely non-empty:
 // a DM completed from claude's own file holds more than the fleet's copy does.
 //
 // "Prefix-complete" holds for a client attached before the dispatch began. One
@@ -43,10 +43,13 @@ package ui
 // A task row is a few strings and counters; a dispatch's forwarded events can
 // carry full assistant text and tool payloads, so folding here as well as into
 // DM.subs (dm.go's appendForwarded, still gated on the DM being open) doubles
-// the memory of every dispatch a client watches live, for the life of the
-// session - neither map is ever trimmed. Read-only and non-clobbering keeps it
-// safe; it does not keep it free. Moving DM off its own copy entirely, the way
-// Tasks moved, is the further step this file does not take.
+// the memory of every dispatch a client watches live. Both are held to
+// subRetentionEvents (subretention.go), and this one goes with the session's
+// rows at a park, an end and a /quit, which is when nothing can open them. What
+// the bound lets go of is read back from claude's own file when a pane opens on
+// the dispatch (subtranscript.go). Read-only and non-clobbering keeps it safe;
+// it does not keep it free. Moving DM off its own copy entirely, the way Tasks
+// moved, is the further step this file does not take.
 
 import "github.com/DilanDoshi/wake/internal/core"
 
@@ -55,23 +58,36 @@ import "github.com/DilanDoshi/wake/internal/core"
 // one to fold - the same discriminator foldTask returns, for the same reason:
 // a forwarded frame moves nothing on Agent, so Observe's early return must not
 // drop it.
-func (f Fleet) foldSub(ev core.Event, sessionID string) (map[string]chunked[core.Event], bool) {
+func (f Fleet) foldSub(ev core.Event, sessionID string) (subLog, bool) {
 	dispatch := forwardedTo(ev)
 	if dispatch == "" {
-		return nil, false
+		return subLog{}, false
 	}
-	bySession := make(map[string]chunked[core.Event], len(f.subs[sessionID])+1)
-	for k, v := range f.subs[sessionID] {
-		bySession[k] = v
+	log, _ := f.subs[sessionID].with(dispatch, f.running(sessionID), ev)
+	return log, true
+}
+
+// running says whether a session's dispatch has a row still running, asked only
+// when the backlog is over its budget and has to choose what to let go of.
+func (f Fleet) running(sessionID string) func(string) bool {
+	var names map[string]bool
+	return func(dispatch string) bool {
+		if names == nil {
+			names = map[string]bool{}
+			for _, row := range f.tasks[sessionID].rows {
+				if row.Status == core.TaskRunning {
+					names[row.Dispatch] = true
+				}
+			}
+		}
+		return names[dispatch]
 	}
-	bySession[dispatch] = bySession[dispatch].append(ev)
-	return bySession, true
 }
 
 // SubBacklog is what a session's dispatch has said so far, for seeding a DM
 // that opens it for the first time. Nil for a dispatch nothing has forwarded.
 func (f Fleet) SubBacklog(sessionID, dispatch string) []core.Event {
-	events, ok := f.subs[sessionID][dispatch]
+	events, ok := f.subs[sessionID].frames[dispatch]
 	if !ok {
 		return nil
 	}
@@ -91,15 +107,10 @@ func (f Fleet) SubBacklog(sessionID, dispatch string) []core.Event {
 // nothing here is drawn yet; renderForwarded builds the block fresh once
 // Viewing runs, reading d.outcomes at that point.
 func (d DM) withSubBacklog(dispatch string, backlog []core.Event) DM {
-	if dispatch == "" || len(backlog) <= d.subs[dispatch].len() {
+	if dispatch == "" || len(backlog) <= d.subs.frames[dispatch].count() {
 		return d
 	}
-	subs := make(map[string]chunked[core.Event], len(d.subs)+1)
-	for k, v := range d.subs {
-		subs[k] = v
-	}
-	subs[dispatch] = chunked[core.Event]{}.append(backlog...)
-	d.subs = subs
+	d = d.withSubs(d.subs.set(dispatch, chunked[core.Event]{}.append(backlog...), keepViewed(d.viewing)))
 	for _, ev := range backlog {
 		d = d.observedTool(ev)
 	}
