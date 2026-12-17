@@ -276,8 +276,7 @@ It took 375 s: **1,124 tests and subtests ran, 1,117 passed, 7 failed, none skip
    `TestAnAgentMidTurnAtQuitComesBackAndIsToldToContinue`,
    `TestAnAgentOnSeveralTeamsKeepsItsBoxesThroughAParkAndAReopen`, `TestATeamChatIsNotRestoredWhenTheFleetReopens`), whose
    screens show that line. **Not fixed**: it is outside Phase A. The likely fix is small (treat `syscall.ECONNRESET`
-   like EOF at those two reads, which also reads as the daemon going away on Windows' `WSAECONNRESET`) and the two unit
-   tests already pin it.
+   like EOF at those two reads) and the two unit tests already pin it.
 2. **A colour test that needs `COLORTERM` (1 failure, an environment dependence).**
    `TestEveryCopyOfTheSelectedAgentIsLitAndTheCursorsIsBrighter` compares two shades of the accent. The macOS machine
    running the suite exports `COLORTERM=truecolor` and the harness passes the environment through; the container has
