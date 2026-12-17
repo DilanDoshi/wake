@@ -177,7 +177,7 @@ func TestAFoundTranscriptThatMovesIsFoundWhereItWent(t *testing.T) {
 	if !reported(t, idx, recs)[id] {
 		t.Error("a transcript moved to another project directory was no longer offered")
 	}
-	if got, _ := idx.found[id]; got != to {
+	if got := idx.found[id]; got != to {
 		t.Errorf("the index remembers %q, want the new path %q", got, to)
 	}
 }
