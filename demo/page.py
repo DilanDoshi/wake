@@ -405,7 +405,9 @@ def requirements_section() -> str:
             "Wake is not a terminal multiplexer and needs nothing from your terminal beyond an ordinary session. "
             "<code>wake setup-terminal</code> teaches Ghostty, Kitty and Alacritty to send "
             "<code>⇧↵</code> as a newline and <code>⌘←</code>/<code>⌘→</code> as line start and "
-            "end, which they cannot do unaided.",
+            "end, which they cannot do unaided. It also says which clicks your terminal passes on to Wake "
+            "(a click, a drag, Shift-click and Ctrl-click), and <code>wake setup-terminal --check-clicks</code> "
+            "tests them: you click inside a box and it reports what arrived.",
         )
     }
     </div>

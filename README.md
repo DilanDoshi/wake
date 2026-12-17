@@ -2,7 +2,7 @@
 
 A terminal app for developers running many Claude Code sessions at once. 
 
-**Current version:** 0.1.19 · **[Download the latest release →](https://github.com/DilanDoshi/wake/releases/latest)**
+**Current version:** 0.1.20 · **[Download the latest release →](https://github.com/DilanDoshi/wake/releases/latest)**
 
 **Website:** [wake-landing-rouge.vercel.app](https://wake-landing-rouge.vercel.app/)
 
@@ -85,7 +85,7 @@ come back.
 roster instead — including a conversation's running subagents in the right sidebar, a subagent's own nested under it — and `↵` or `⌃D`
 opens the one the cursor is on. The roster's team headers are channels: `↵` or a click on one shows
 only that team's thread in main chat, and `all`, the list's first row, shows everyone again. `⌃O` arms the detach and `↵` finishes it; a second `⌃O` cancels.
-While a completion menu is up, `⌃N`/`⌃P` walk it and `⇥` or `↵` completes.
+While a completion menu is up, `⌃N`/`⌃P` walk it and `⇥` or `↵` completes. `⇥` does nothing else in main chat or a conversation; `⇧←→` alone move between panes.
 
 To get an agent on screen without walking the roster: `⌃F` (or `/jump [filter]`) opens a box where a few
 letters of a name narrow the fleet, blocked agents first, and `↵` opens the agent in a new column (`⌃B`
@@ -99,8 +99,11 @@ sidebar section is drawn as a box with its team as the top edge; the agents with
 box under `all · N`, which counts the fleet and scrolls with the list; it is a group like a team, with a channel and a chat of its own (`/chat none`). `⌃F` used to fork a conversation; that is
 `/fork` now.
 
+A team's header can also be opened as a **chat of its own**, a pane that shows that team and nothing else (`group chat · backend`): drag the header out,
+Shift-click or Ctrl-click it for a new column, or type `/chat backend`. A plain click on the header still picks the channel in main chat.
+
 A message to a working agent is read at its next tool boundary and pinned `⧗` until then; `↑` takes
-queued messages back, and `⌃]` takes them back and sends them now, with your draft. On an idle
+queued messages back, and `⌃]` takes them back and sends them now, with your draft. In main chat or a team's chat they work on the lines you typed there that no agent has read yet. On an idle
 conversation with no draft, `⎋⎋` opens the rewind picker: restore the conversation, the code, or both.
 
 Full reference: [Keyboard shortcuts](docs/user_manual/03-keyboard.md). Or type `/wake-help` in Wake: every key and
@@ -116,7 +119,7 @@ wake fleets             every fleet on this machine, and what each is: running, 
 wake new [name]         open a conversation with a new agent, with a name you choose
 wake attach <who>       open a conversation with one already running, by name or id
 wake fork <who> [name]  branch a conversation: a new agent with the same history so far
-wake import [<id>]      adopt a claude session this machine already has
+wake import [<id>]      list the claude sessions on this machine, or adopt one
 wake setup-terminal     configure your terminal: Shift+Enter → a newline, Cmd+←/→ → line start/end; which clicks reach Wake (`--check-clicks` tests them)
 wake upgrade            install the newest release over this one
 wake --version          which build you have
@@ -143,9 +146,10 @@ Flags on the verbs that start a session (`new`, `manager`):
 **Slash commands**
 
 - `/new` takes `--worktree`, `--add-dir`, `--debug-file` and `--debug` too.
-- The other slash commands are `/resume`, `/park`, `/name`, `/task`, `/color`, `/team`, `/quit`, `/adopt`, `/mcp`, `/login`, `/reauth`, `/manager`, `/manager-stop`, `/board`, `/workflows`, `/status`, `/groupchat-filter`, `/wake-name`, `/wake-help`, `/jump`, `/fork` and `/friends`.
+- The other slash commands are `/resume`, `/park`, `/name`, `/task`, `/color`, `/team`, `/quit`, `/adopt`, `/mcp`, `/login`, `/reauth`, `/manager`, `/manager-stop`, `/board`, `/workflows`, `/status`, `/groupchat-filter`, `/wake-name`, `/wake-help`, `/jump`, `/fork`, `/chat` and `/friends`.
 - `/effort` and `/model` configure the session they are addressed to.
 - `/jump [filter]` is `⌃F`.
+- `/chat <team|none>` opens that team's chat, or the one for the agents with no team, in a new column (in a window under 120 columns, in place of the pane on screen); `⌃W` closes it, and a team with nobody on the roster has no chat to open.
 - `/fork [@who]` branches the conversation you are in (`@who /fork` from main chat; a team is refused).
 - `/quit` interrupts the agent as `esc` does, stops it and ends everything it started, within seconds, on a blocked agent too (its question is withdrawn, not answered no). The transcript stays for `/resume`, and `wake stop` interrupts first as well.
 - `/park`, `/quit` and `/resume` take a team as well as one agent:
@@ -161,13 +165,15 @@ Flags on the verbs that start a session (`new`, `manager`):
 
 **Addressing and teams**
 
+- A plain line typed in a team's chat goes to every running member of the team once, as `@team …` does in main chat; `@none …` is the same address for the agents with no team (not the manager), and `/chat none` is their chat.
+- In main chat and a team's chat, a draft that is only a mention (`@name`, `@team`, `@all`, `@manager`, an outside session's name) is held in the box, not sent, until words, an image, a `/command` or a `!cmd` follow it.
 - A lone `@name` narrows main chat to that agent's thread, and a lone `@team` to its members'. `⌃A` widens it back to everyone while still addressing them, and `/groupchat-filter off` flips that default.
 - A leading `@"session name"` that names no agent in your fleet is relayed by the manager to that Claude session.
 - When a message in main chat starts with `@`, the menu opens on the agent you messaged last, with the highlight on it, so `↵` or `⇥` addresses it again.
 - `/team <name>` adds an agent to an operator-named team — heading a roster/board section, addressed as `@team` — and keeps its other teams; `/team leave <name>` takes it off one and `/team none` off all. An agent on several teams is drawn in each team's box, and the manager can fan a message out to one with its own tool.
 - An agent can see its team too: `wake status` prints each agent's `team <name>` (`--team <name>` lists everyone on one team), and every ordinary agent starts with a short note on how to ask.
 - Claude sessions know each fleet's manager as `manager-<fleet>`, so managers of several fleets are told apart in Claude's own peer list (`@manager /rename ops` makes it `manager-ops`).
-- The manager can pick a spawned agent's model and effort when you ask it to.
+- The manager starts agents for you in a directory the fleet already works in (a fresh fleet's own: where you opened it), and can pick a spawned agent's model and effort when you ask it to.
 
 **Shell commands**
 
