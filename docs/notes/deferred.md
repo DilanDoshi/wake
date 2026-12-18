@@ -6443,9 +6443,10 @@ nothing reads back, so the `⌃Q` window prints the words of what it had pinned 
 
 Harness waits now wait on what the test needs (BUG-29, BUG-68's related reads, BUG-71). Left out:
 
-- **Seven files `gofmt -l` flags on `main`**, all whitespace: `internal/daemon/parkwritedown_test.go`,
-  `internal/mcp/grouping.go`, `internal/ui/cards_blocks.go`, `chat_blocks_test.go`, `compactbar_test.go`,
-  `legend_test.go`, `internal/upgrade/upgrade.go`. Nothing in `make ci` runs gofmt. Left alone so the open PRs
+- **Five files `gofmt -l` flags on `main`** (2026-12-18; seven when this was written, `legend_test.go` since formatted and
+  `internal/daemon/parkwritedown_test.go` formatted with BUG-82's PR), all whitespace: `internal/mcp/grouping.go`,
+  `internal/ui/cards_blocks.go`, `chat_blocks_test.go`, `compactbar_test.go`, `internal/upgrade/upgrade.go`.
+  Nothing in `make ci` runs gofmt. Left alone so the open PRs
   that touch those files do not conflict (wake-orch). *Closes with:* one `gofmt -w` chore commit at a quiet moment.
 - **A few raw dials right after `startDaemon`** (`build_test.go`'s `Status`, `manager_test.go`'s `Status`,
   `daemon_test.go`'s `Dial`) have `mustDial`'s window and no retry, since they test the product call itself.
@@ -6593,8 +6594,8 @@ Left out:
   shell's `task_started` (`noteWorldEvent`, coalesced per agent: a burst costs one `ps` and at most one more,
   about 33 ms each on this machine at 1,600 processes) and at the fleet's shutdown. A claude that exits or
   crashes on its own with no Wake-initiated stop has the last look it had; a shell started after the last look
-  of a stop that lets the turn run is noted by the turn's own end (`endIfHeldOpen`'s refresh), or by the
-  shell's `task_started`. *Closes with:* the launcher reporting its group's members.
+  of a stop that lets the turn run is noted by `endIfHeldOpen`, which lists again before it ends an agent (at
+  the turn's end, and at the stop itself since BUG-82), or by the shell's `task_started`. *Closes with:* the launcher reporting its group's members.
 - **Ending a parked-held-open claude takes its own group with it.** `endIfHeldOpen` ends claude by cancelling its
   context, which kills the agent's whole group, so a child a foreground command left *in* the group (rare:
   claude gives each shell a group of its own) is gone at a park that claude held open, where a park that
