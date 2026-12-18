@@ -16,6 +16,12 @@ const (
 	// The reply carries events rather than transcript lines, so nothing above
 	// internal/core sees claude's on-disk format - which is a different format
 	// from the stream, and the one internal/daemon/discover.go already fences.
+	//
+	// A FrameHistory whose MessageID names a record asks for the page before it
+	// - the conversation's events that precede that record, under the same bounds
+	// as the newest page - and the reply's More says whether older ones remain.
+	// The cursor is a record's uuid, which is what a restored event carries as
+	// its MessageID; one the conversation does not hold pages to nothing.
 	FrameHistory      = "history"       // client → daemon: what did this session say
 	FrameHistoryReply = "history_reply" // daemon → client: what it said
 
