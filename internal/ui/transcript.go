@@ -57,6 +57,11 @@ type transcript struct {
 	// by its first row, under the tools map's write rule. See copytext.go.
 	texts map[int]textRows
 
+	// starts is the line each event-bearing block's first row is on, and the
+	// block's `from`: line to event, the way tools is line to call. Under tools'
+	// write rule. See dmposition.go.
+	starts map[int]int
+
 	// scroll is the index of the top line on screen. It is held rather than
 	// derived because it is the reader's position: an event arriving must not
 	// move it, which is the whole reason Append samples atBottom first.
@@ -104,7 +109,7 @@ func (t transcript) replace(blocks []block) transcript {
 // absolute index. A room history merge uses the base to keep retained live
 // lines at the indices a viewport and selection already hold.
 func (t transcript) replaceFrom(blocks []block, base int, prefix string) transcript {
-	t.tools, t.heads, t.runs, t.runHeads, t.texts = nil, nil, nil, nil, nil
+	t.tools, t.heads, t.runs, t.runHeads, t.texts, t.starts = nil, nil, nil, nil, nil, nil
 	lines := make([]string, 0, len(blocks)*2)
 	for _, b := range blocks {
 		added := b.laidOut
@@ -126,6 +131,7 @@ func (t transcript) trimBefore(at int) transcript {
 	t.tools = keptLineMap(t.tools, at)
 	t.runs = keptLineMap(t.runs, at)
 	t.texts = keptLineMap(t.texts, at)
+	t.starts = keptLineMap(t.starts, at)
 	t.heads = keptHeadMap(t.heads, at)
 	t.runHeads = keptHeadMap(t.runHeads, at)
 	return t
@@ -175,6 +181,12 @@ func (t *transcript) mark(b block, at int, added []string) {
 	first := at
 	if len(added) > 0 && added[0] == "" {
 		first++
+	}
+	if b.from != 0 {
+		if t.starts == nil {
+			t.starts = map[int]int{}
+		}
+		t.starts[first] = b.from
 	}
 	if b.copied != rowsAsDrawn {
 		if t.texts == nil {

@@ -325,6 +325,9 @@ type Frame struct {
 	// inbox where it loses tokens. Beside Now so it fits the padding after it: this
 	// frame is copied by value on every event, and growing it cost 8% of a fleet's second.
 	Lost bool `json:"lost,omitempty"`
+	// More is, on FrameHistoryReply, whether older events remain on disk than the
+	// reply holds. In the padding beside Now and Lost, for Lost's reason.
+	More bool `json:"more,omitempty"`
 
 	Event *core.Event `json:"event,omitempty"`
 

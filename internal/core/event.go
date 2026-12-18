@@ -527,12 +527,16 @@ type Event struct {
 	// on a KindMessageState as command_uuid. It is a different id space from
 	// RequestID - a message Wake sent, not a control request Wake sent - so
 	// it gets its own field rather than sharing one and making a consumer
-	// guess which it is holding. A live frame's own top-level uuid is dropped.
+	// guess which it is holding.
 	//
-	// On a restored transcript event it is that record's own uuid, which on a
-	// turn Wake sent is the one Wake stamped, and which a fork copies unchanged
-	// (testdata/transcript/room-stamped-uuid.jsonl, fork-child.jsonl). An
-	// identity, matched and never drawn.
+	// On an assistant or user event it is that record's own uuid, live (the
+	// frame's top-level uuid) and restored (the transcript line's) alike, so the
+	// two reads of one record match: on a turn Wake sent it is the one Wake
+	// stamped, and a fork copies it unchanged (testdata/transcript/
+	// room-stamped-uuid.jsonl, fork-child.jsonl). A cursor into the transcript
+	// and nothing else: no consumer may read a live one as a send's stamp, which
+	// only a KindMessageState or a restored user line is. An identity, matched
+	// and never drawn.
 	MessageID string `json:"message_id,omitempty"`
 
 	// Answered is, on a KindTurnEnd, the stamped uuid of every message the turn

@@ -39,6 +39,7 @@ func (d DM) retained() DM {
 		rows, exact = d.rowsBefore(cut)
 	}
 	d.seed = nil
+	d.win.more, d.win.edge = true, "" // what goes is still on disk, and scrolling to the top reads it back
 	d.events = d.events.trimBefore(cut)
 	d.marks = slices.DeleteFunc(slices.Clone(d.marks), func(m int) bool { return m < cut })
 	switch {
@@ -142,11 +143,7 @@ func (d DM) reclaimed() bool { return d.events.first() > 0 }
 // reclaimed line when the conversation is what the pane draws. The numbering is
 // kept: a reader's place is held in it, and a click that re-wraps keeps that.
 func (d DM) rewrapped() transcript {
-	prefix := ""
-	if d.viewing == "" && d.reclaimed() {
-		prefix = HintStyle.Render(dmReclaimedHistory)
-	}
-	return d.tr.replaceFrom(renderTranscript(d), d.tr.lines.first(), prefix)
+	return d.tr.replaceFrom(renderTranscript(d), d.tr.lines.first(), d.topPrefix())
 }
 
 // redrawn is the conversation laid out again from its events, which Before and a

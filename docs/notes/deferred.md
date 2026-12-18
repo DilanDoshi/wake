@@ -6876,3 +6876,37 @@ A verb that opens the room reopens the fleet as `⌃Q` left it (`decisions.md`, 
 - **Main chat keeps a rewound turn's lines until it is reopened**, for a rewind to any prompt, the first included: `noteRewind`
   re-reads the one conversation and a room restore (a reopen) is what drops them (checked with a first-prompt rewind and one to a
   later prompt: both leave the line). *Closes with:* the owner asking for the live room to follow a rewind.
+
+## FROM `feat/closed-conversation-reloads`, 2026-12-17 — what a closed conversation's reload left out
+
+A conversation is let go on `⌃W` and when another takes its pane, read back off disk on reopen, and scrollback pages back to the
+transcript's start (`decisions.md`, 2026-12-17). Left out on purpose:
+
+- **There is no forward paging.** A reader who goes down through a deep window gets to its bottom row, which is a labelled jump to the
+  newest page (`… newer messages not loaded`), not the next page after the one they were on. *What would reopen it:* a `FrameHistory` that
+  asks for the page after a record (the daemon's half is a forward scan with the same bounds; the window's half is the mirror of
+  `withOlder`, evicting the oldest end) - and what to do with live events at the join, which the jump avoids by reading the newest
+  page from disk.
+- **A page costs two passes over the file.** `liveHistory` reads the tree (every line's node) and then the live lines; a page before a
+  cursor stops decoding at the cursor, but the first pass is the whole file. A scroll to the top of a 60 MB transcript is two reads of
+  it, user-initiated and one at a time per pane, so it was left unmeasured here. *What would reopen it:* a 2 s reading of a very long
+  transcript on a slow disk; the fix is byte offsets for the walk's lines (the first pass already visits each).
+- **A place further back than the window holds ends the search and lands on the newest line**, with a notice. A seek that read up to
+  `dmRetentionEvents` and did not find it asks for nothing more; the reader scrolls up (each page is then an ordinary one).
+- **A bookmark is not written.** A window that exits loses where each conversation was; a reopened fleet opens as it left (`decisions.md`,
+  2026-12-09) with no conversation held, so there is nothing to put back. `parked.json` holds none and Wake still owns almost no state.
+- **A following reader who is away more than a page of events gets neither the rule nor a notice.** The newest record they read is not in the
+  first page, so there is nothing to draw the rule above; the reader lands on the newest line. *What would reopen it:* a rule drawn above
+  the oldest event of the first page, which says only "more than this arrived".
+- **A tool run that merges across a page's seam moves the reader one block down.** The run's first event is no longer a block start, so the
+  reader's place resolves to the next block (`lineOf`); cosmetic, and only for a run that straddles the page.
+- **A cursor that is on no disk pages to nothing.** A live-only record (an API-error line) as the oldest held with an id ends paging; its node
+  matches by uuid in practice, so the exposure is small (`liveHistory`'s "the file never reaches it").
+- **The drop is the window's.** A second window on the same fleet holds its own conversations; nothing is shared or told.
+- **A live record's uuid is read off the frame and only checked against recorded pairs** (`rewind-conversation.jsonl` to `rewind-tree.jsonl`,
+  every uuid matching). The corpus holds no frame with more than one content block, and no live run checked a parallel tool call's results
+  (several events under one uuid). The pages are written to tolerate it (a record is never split) but nothing here proves claude writes
+  one record per block for those. *What would reopen it:* a live run of a turn with two tool calls in one message, compared with its
+  transcript.
+- **`DM.calls`, `outcomes` and `opened` are not trimmed for the events a window lets go of at its newest end** (a detached window); a
+  detached window is reset by a scroll down, a click or a `/clear`, and PR #296's tool-state rebuild covers the retention's end only.

@@ -2,7 +2,7 @@ package ui
 
 // The tiled board's transcripts: one rendered DM per on-screen tile, seeded from
 // disk and fed live while the tiled board is up, dropped whole when it closes.
-// Isolated from the pane map (a.dms) - App.wants and hideDM never see
+// Isolated from the pane map (a.dms) - App.wants never sees
 // these, so a tile costs nothing where a pane is counted. It reuses the DM's
 // render-once-cache machinery (transcriptWindow) so no glamour runs per frame:
 // the cost is a render when a tile is first seeded or paged onto, and a re-wrap
@@ -30,7 +30,7 @@ func (a App) visibleBoardAgents() []Agent {
 // already built stores nothing.
 //
 // A new tile seeds one of two ways. An agent whose pane DM is open (a.dms holds
-// one - it persists for the life of the client, kept by hideDM after ⌃W) seeds
+// one: a conversation is held while it has a pane) seeds
 // from that pane's own events: asking disk for it would lose, because
 // historyArrived routes a reply by a.dms membership, so a board ask for an id
 // with a pane is folded into the pane and the tile stays blank. An agent with no

@@ -568,9 +568,9 @@ func TestFailedRewindReceiptReportsAndLeavesTheTranscript(t *testing.T) {
 func TestRewoundReceiptForAnUnfocusedSessionReReadsButDoesNotPrefill(t *testing.T) {
 	fresh(t)
 	a := dmApp(nil, Stream{}, "s1", "alex").withAgents("alex", "blair").withSize(160, 30)
-	a = a.openDMWith("s2", "blair")
-	if a.focus != "s2" {
-		t.Fatalf("focus = %q after opening blair, want s2: this test is not exercising the unfocused case", a.focus)
+	a = a.openRight("s2", "blair") // beside alex's, which stays held
+	if a.focus != "s2" || a.dms["s1"] == nil {
+		t.Fatalf("focus = %q after opening blair, want s2 with alex held: this test is not exercising the unfocused case", a.focus)
 	}
 	a, _ = a.takeHistoryAsks() // drain blair's own open-time ask; see the tab-away test above
 
