@@ -410,13 +410,16 @@ func fakeLeaseEnvironment(sid string) int {
 
 func fakeFDCheck(sid string) int {
 	fd, _ := strconv.Atoi(os.Getenv("WAKE_FAKE_FORBIDDEN_FD"))
-	file := os.NewFile(uintptr(fd), "test lease")
-	if _, err := file.Stat(); err == nil {
+	// The lease is an anonymous pipe. An open descriptor that is not one is the
+	// runtime's (Go on Linux keeps its cgroup cpu.max open, usually as fd 3), so it
+	// is looked at, never wrapped in an os.File that would close it. (A kqueue
+	// fstats as a FIFO on darwin too; none is open at fd 3 when this runs.)
+	var st syscall.Stat_t
+	if syscall.Fstat(fd, &st) == nil && st.Mode&syscall.S_IFMT == syscall.S_IFIFO {
 		emitText(sid, "test lease descriptor inherited")
 	} else {
 		emitText(sid, "test lease descriptor closed")
 	}
-	_ = file.Close()
 	emitResult(sid)
 	for range stdinLines() {
 	}
