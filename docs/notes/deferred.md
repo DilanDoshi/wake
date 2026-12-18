@@ -6443,9 +6443,10 @@ nothing reads back, so the `⌃Q` window prints the words of what it had pinned 
 
 Harness waits now wait on what the test needs (BUG-29, BUG-68's related reads, BUG-71). Left out:
 
-- **Seven files `gofmt -l` flags on `main`**, all whitespace: `internal/daemon/parkwritedown_test.go`,
-  `internal/mcp/grouping.go`, `internal/ui/cards_blocks.go`, `chat_blocks_test.go`, `compactbar_test.go`,
-  `legend_test.go`, `internal/upgrade/upgrade.go`. Nothing in `make ci` runs gofmt. Left alone so the open PRs
+- **Five files `gofmt -l` flags on `main`** (2026-12-18; seven when this was written, `legend_test.go` since formatted and
+  `internal/daemon/parkwritedown_test.go` formatted with BUG-82's PR), all whitespace: `internal/mcp/grouping.go`,
+  `internal/ui/cards_blocks.go`, `chat_blocks_test.go`, `compactbar_test.go`, `internal/upgrade/upgrade.go`.
+  Nothing in `make ci` runs gofmt. Left alone so the open PRs
   that touch those files do not conflict (wake-orch). *Closes with:* one `gofmt -w` chore commit at a quiet moment.
 - **A few raw dials right after `startDaemon`** (`build_test.go`'s `Status`, `manager_test.go`'s `Status`,
   `daemon_test.go`'s `Dial`) have `mustDial`'s window and no retry, since they test the product call itself.
