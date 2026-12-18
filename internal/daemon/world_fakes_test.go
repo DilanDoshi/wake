@@ -153,8 +153,10 @@ func fakeShellGroup(sid string) int {
 		}
 		time.Sleep(delay)
 		if after := os.Getenv(fakeTurnAfterEnv); after != "" {
-			for _, err := os.Stat(after); err != nil; _, err = os.Stat(after) {
-				time.Sleep(10 * time.Millisecond)
+			for deadline := time.Now().Add(testTimeout); time.Now().Before(deadline); time.Sleep(10 * time.Millisecond) {
+				if _, err := os.Stat(after); err == nil {
+					break
+				}
 			}
 		}
 		if lateMode == fakeLateInTurn && shell == nil {
