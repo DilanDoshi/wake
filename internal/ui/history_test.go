@@ -154,7 +154,7 @@ func TestOpeningAConversationAsksForItsHistory(t *testing.T) {
 // and leave a busy agent's pane with no history at all.
 func TestAnEventThatRacedTheReadIsDrawnOnce(t *testing.T) {
 	fresh(t)
-	a := dmApp(nil, Stream{}, "s1", "alex")
+	a := dmApp(nil, Stream{}, "s1", "alex").withSize(120, 30)
 	a, _ = a.takeHistoryAsks()
 
 	raced := earlierSaid("arrived while the disk was read")
@@ -167,7 +167,7 @@ func TestAnEventThatRacedTheReadIsDrawnOnce(t *testing.T) {
 	if got := a.dms["s1"].events.len(); got != 3 {
 		t.Errorf("the conversation holds %d events, want 3: the two older ones and the raced one, once", got)
 	}
-	if out := stripANSI(a.dms["s1"].View(80, 24)); strings.Count(out, "arrived while the disk was read") != 1 {
+	if out := strings.Join(dmLines(t, a, "s1"), "\n"); strings.Count(out, "arrived while the disk was read") != 1 {
 		t.Errorf("the raced turn is drawn %d times, want once:\n%s", strings.Count(out, "arrived while the disk was read"), out)
 	}
 }

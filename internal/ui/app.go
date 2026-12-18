@@ -602,6 +602,7 @@ func (a App) apply(f rpc.Frame) App {
 		if f.Dropped > 0 {
 			return a.notedGap(f.Dropped)
 		}
+		a = a.olderAbandoned(f.SessionID) // a refused read is an older page that will not come
 
 		// A refused spawn arrives this way rather than as a dropped connection, so a client that
 		// ignored these would show an empty conversation for a session that never started.

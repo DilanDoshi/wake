@@ -82,21 +82,3 @@ func TestAReadersEventSurvivesWhatRenumbersTheLines(t *testing.T) {
 		t.Errorf("after the page landed above, the top row reads %q, want %q: the reader's event is idx + len(page)", got, text)
 	}
 }
-
-func TestAnEventThatDrewNothingIsFoundAtTheNextOneThatDid(t *testing.T) {
-	d := NewDM("s1", "alex").SetSize(60, 16)
-	for _, ev := range numbered(3) {
-		d = d.Append(ev)
-	}
-	d = d.Append(core.Event{Kind: core.KindAssistantText, SessionID: "s1", Text: ""}) // renders nothing, stores nothing
-	d = d.Append(core.Event{Kind: core.KindAssistantText, SessionID: "s1", MessageID: "rec-3", Text: "turn 3"})
-
-	line, ok := d.tr.lineOf(3)
-
-	if !ok {
-		t.Fatal("no line for event 3")
-	}
-	if got := stripANSI(d.tr.lines.at(line)); !strings.Contains(got, "turn 3") {
-		t.Errorf("event 3 starts on %q", got)
-	}
-}

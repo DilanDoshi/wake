@@ -17,27 +17,37 @@ import (
 	"github.com/DilanDoshi/wake/internal/notice"
 )
 
-// couldNotReturn is said when a closed conversation's place is further back than
-// the window holds, or is not in the transcript any more (a /clear moved it on).
-const couldNotReturn = "could not return to where you left off in this conversation: it is further back than the window holds, scroll up to read what came before"
+// What is said when a closed conversation's place cannot be put back: further back
+// than the window holds, or not in the transcript any more (a /clear moved it on).
+const (
+	couldNotReturnFar  = "could not return to where you left off in this conversation: it is further back than the window holds, scroll up to read what came before"
+	couldNotReturnGone = "could not return to where you left off in this conversation: it is no longer in the transcript, as after a /clear"
+)
 
 // bookmark is a closed conversation's reader, by record uuid.
 type bookmark struct {
-	// anchor is the record under the top row and into how many rows of it the top
-	// was, or "" for a reader who was following the newest line.
+	// anchor is the record under the top row, which of its events (a record can
+	// decode to several) and into how many rows of that event's block the top was,
+	// or "" for a reader who was following the newest line.
 	anchor string
+	nth    int
 	into   int
 
 	// readThrough is the newest record the reader had when they left: what came
 	// after it is drawn under the "you left off here" rule.
 	readThrough string
 
-	// draft is what was typed in the box and not sent.
-	draft string
+	// draft is what was typed in the box and not sent, and the images dropped into
+	// it: a chip in the text with no bytes behind it would send as literal words.
+	draft     string
+	images    []imageAttachment
+	nextImage int
 }
 
 // empty is a bookmark that would restore nothing.
-func (b bookmark) empty() bool { return b == bookmark{} }
+func (b bookmark) empty() bool {
+	return b.anchor == "" && b.readThrough == "" && b.draft == "" && len(b.images) == 0
+}
 
 // seekState is a bookmark being looked for in older pages: the pages read so far,
 // oldest first, held unrendered so a place a few pages back costs one layout.
@@ -52,13 +62,17 @@ type seekState struct {
 // folded in since is the arrival the rule is for - so that is where it is read
 // through, not its newest record.
 func (d DM) bookmark(away bool) bookmark {
-	b := bookmark{draft: d.composer.Value(), readThrough: d.newestRecord()}
+	if d.win.seek.on { // a place still being looked for is the place, not the newest line it was waiting at
+		return d.win.seek.mark
+	}
+	b := bookmark{draft: d.composer.Value(), images: d.composer.attachments, nextImage: d.composer.nextImageID, readThrough: d.newestRecord()}
 	if n := len(d.marks); away && n > 0 && d.marks[n-1] > d.events.first() && d.marks[n-1] <= d.events.len() {
 		b.readThrough = d.recordAt(d.marks[n-1] - 1)
 	}
 	if !d.tr.atBottom() {
 		if at, into, ok := d.readerAt(); ok {
 			b.anchor, b.into = d.recordAt(at), into
+			b.nth = d.eventsOfRecordBefore(at)
 		}
 	}
 	return b
@@ -71,6 +85,9 @@ func (b bookmark) withRule(marks []int, events []core.Event) []int {
 		return marks
 	}
 	at := slices.IndexFunc(events, func(ev core.Event) bool { return ev.MessageID == b.readThrough })
+	for at >= 0 && at+1 < len(events) && events[at+1].MessageID == b.readThrough {
+		at++ // the rule goes after the whole record, which can be several events
+	}
 	if at < 0 || at+1 >= len(events) {
 		return marks
 	}
@@ -146,8 +163,9 @@ func (a App) droppedConversations(before Grid, drawn []string) App {
 // was typed in it when it was last closed.
 func (a App) restoredDM(id, name string) DM {
 	d := NewDM(id, name).withRoomSeed(a.room.turnsFor(id))
-	if b, ok := a.bookmarks[id]; ok && b.draft != "" {
+	if b, ok := a.bookmarks[id]; ok && (b.draft != "" || len(b.images) > 0) {
 		d.composer = d.composer.WithDraft(b.draft)
+		d.composer.attachments, d.composer.nextImageID = b.images, b.nextImage
 	}
 	return d
 }
@@ -162,7 +180,7 @@ func (a App) restored(id string, found bool) App {
 	dm := a.dms[id]
 	if b.anchor == "" || found || !dm.win.more {
 		if b.anchor != "" && !found {
-			notice.Report("%s", couldNotReturn)
+			notice.Report("%s", couldNotReturnGone)
 		}
 		return a.withoutBookmark(id)
 	}

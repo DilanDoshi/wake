@@ -7824,7 +7824,7 @@ still held, as before: that is `Leave`'s case, not this one. `/quit`'s `forgetCo
 **Ruling 2 — what is kept is where the reader was** (`dmbookmark.go`, `App.bookmarks`, in memory, never written): the record under the
 top row and how many rows into it (none for a reader who was following the newest line); the newest record read (a conversation that
 was already off screen when it went was read only up to where it was left, so what folded in since is the arrival); and **the unsent
-draft** (the one thing besides the place a drop would have lost silently; wake-orch's yes, since losing it was a regression nobody asked for). Reopening builds a fresh DM, seeds it from
+draft, images dropped into it included** (the one thing besides the place a drop would have lost silently; wake-orch's yes, since losing it was a regression nobody asked for - and a chip with no bytes behind it would be sent as the words). Reopening builds a fresh DM, seeds it from
 main chat, asks `FrameHistory` as a first open does, and on the reply puts the reader back: the "you left off here" rule above what
 arrived, and the place. **A place older than the first page is looked for page by page, held unrendered**, until it is found or the
 window's own bound (`dmRetentionEvents`) says it is out of reach: then the reader lands on the newest line and a notice says so
@@ -7835,7 +7835,10 @@ cursor the file lacks to nothing) or at the window's bound, whichever is first.
 **Ruling 3 — scrolling to the top of a window with an older page reads it** (`dmload.go`). One ask per pane, written by Update when a
 scroll (wheel or `⇞`) lands on the top row, never per frame and never on a timer; a `… loading older messages` row (the transcript's
 `prefix`) above the first line; the reply is matched to the ask by its cursor and lands without moving the reader (the event under
-the top row is found again, `dmposition.go`). **The wire is not a new frame**: `FrameHistory`'s `MessageID` is a record to page before,
+the top row is found again, `dmposition.go`; a line above every block - the separator the first block opens with once the retention
+has let the ones above go - belongs to the first). **An ask that will not be answered is abandoned**: a refused read (`FrameError` for the
+session), a gap that dropped the reply, and a daemon from before pages (it answers the newest page with no request id) each end the
+loading row, let go of a place being looked for and let the next scroll to the top ask again. **The wire is not a new frame**: `FrameHistory`'s `MessageID` is a record to page before,
 the reply's `RequestID` echoes it and `Frame.More` (in the padding beside `Now` and `Lost`, `TestLostAndMoreSitBesideNowInTheFramesPadding`)
 says whether older events remain. The daemon pages through the same walk and the same 400-event / 4 MB bounds as the newest page
 (`liveHistory` stops at the cursor); a record that decodes to several events is never split across a page; a fork reads its source
@@ -7843,14 +7846,16 @@ only to its fork point; a cursor the file lacks pages to nothing. The room's his
 
 **Ruling 4 — a window holds at most `dmRetentionEvents`; past it the newest end goes** (wake-orch's call, on the owner's goal that
 scrollback reach the transcript's start: newest-end eviction, detach, reload). A page that would take the window past the bound lets the newest events go (cut before a non-tool event, as the retention
-cuts) and **detaches** it: live events are not folded into a detached window (`observe`; `Fleet`, main chat, the cards and the
-roster still hear them), its follow banner says `… newer messages not loaded - scroll down or click here to jump to the newest`
+cuts) and **detaches** it: nothing is folded into a detached window - `DM.Append` is the one gate, so a bang's output or an answer
+cannot land under unrelated history either - while `Fleet`, main chat, the cards and the roster still hear the agent, its follow banner says `… newer messages not loaded - scroll down or click here to jump to the newest`
 whatever the scroll, and a scroll down to its bottom row, or a click on the banner, resets it and reads the newest page again (the
-draft kept). A `/clear` blanks it and reattaches. Memory is bounded by the cap and one page per open pane, and by nothing the wheel
+draft kept); **a message sent from it starts the window over with its echo first**, and the read that fills it carries the same message
+under the same uuid. A `/clear` blanks it and reattaches. Memory is bounded by the cap and one page per open pane, and by nothing the wheel
 does. The live conversation's own retention is unchanged (it lets the oldest go, and now says more is on disk).
 
 **Ruling 5 — a live assistant or user event carries its record's uuid** (`Event.MessageID`, `core.frameEvent`): the frame's top-level
-`uuid` is the uuid the transcript holds the record under (every recorded stream/transcript pair agrees; `TestALiveEventAndItsRestoredTwinShareAMessageID`),
+`uuid` is the uuid the transcript holds the record under (every recorded stream/transcript pair agrees - three pairs, 8, 21 and 6 frames; `TestALiveEventAndItsRestoredTwinShareAMessageID` - and one live
+Sonnet-low turn with two Read calls had all 5 of its message frames' uuids in its transcript, one content block per frame),
 so a place in a conversation can be named for what was read live as well as for what was read back. `MessageID` stays an identity, matched and
 never drawn: the queue, the loop's wakeup and the agent's unstarted set read it from a `KindMessageState` alone, and room provenance, fork copies and
 resume labels read restored lines. **Pinned, not assumed**: every stream fixture folded into a window with and without the uuid draws the same
@@ -7860,6 +7865,9 @@ a live record is read as nothing. A message this window sends is echoed under th
 **Ruling 6 — a history reply is merged by record uuid, not dropped when an event raced the read.** The old rule (drop the reply, forget the ask)
 left a busy agent's pane with no history when it was the ordinary case; with every reopen asking, it would have been the common one. The
 read's copy of an event the window already holds is dropped (`DM.withoutHeld`); an event the disk has not flushed yet stays live-only.
+**One thing the old rule did that this does not:** a non-empty read supersedes the room's seed, so a turn routed from main chat that the
+disk has not flushed is missing from a pane opened in that moment until it is (the old rule kept the seed when an event raced the read;
+an empty read still keeps it, `TestARoomReplyShowsInADMOpenedAfterwardWhenTheDiskHoldsNothingOfItYet`).
 
 **Accepted on a reopen, beyond the owner's four** (the owner's: the `✻ … done` line, the `✻ Compacted` line, expanded tool folds, a
 mid-stream answer drawn plain until its block finishes): `↑`'s prompt history is what the reopened window holds; the `from chat` head on an
@@ -7870,5 +7878,7 @@ retention and the audit's M1/M2/M4/M5 (PR #296 bounds an open conversation's too
 
 **Held by** `internal/daemon/historypage_test.go` (a page tiles a conversation exactly, never splits a record, is bounded in bytes, follows a
 rewound branch, finds an absorbed message by its stamp, echoes its cursor), `internal/core/liveuuid_test.go`, `internal/ui/dmdrop_test.go`,
-`dmolder_test.go`, `dmposition_test.go`, `livemessageid_test.go`, and the pty `cmd/wake/closedreloadscreen_unix_test.go` (close and reopen on the
-same turn; the older page; a place older than the first page); each rule mutation-checked.
+`dmwedge_test.go` (what the two reviews found), `dmolder_test.go`, `dmposition_test.go`, `livemessageid_test.go`, and the pty
+`cmd/wake/closedreloadscreen_unix_test.go` (close and reopen on the same turn; the older page; a place older than the first page). The rules
+those tests name were mutation-checked, and the ~30 existing tests that asserted the old keep-on-close rule were rewritten and audited one by
+one (the table is in the PR): five of them were vacuous after the first rewrite and were repaired.

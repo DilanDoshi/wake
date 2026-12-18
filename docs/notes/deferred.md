@@ -6895,6 +6895,13 @@ transcript's start (`decisions.md`, 2026-12-17). Left out on purpose:
   `dmRetentionEvents` and did not find it asks for nothing more; the reader scrolls up (each page is then an ordinary one).
 - **A bookmark is not written.** A window that exits loses where each conversation was; a reopened fleet opens as it left (`decisions.md`,
   2026-12-09) with no conversation held, so there is nothing to put back. `parked.json` holds none and Wake still owns almost no state.
+- **A following reader who is away more than a page of events gets neither the rule nor a notice.** The newest record they read is not in the
+  first page, so there is nothing to draw the rule above; the reader lands on the newest line. *What would reopen it:* a rule drawn above
+  the oldest event of the first page, which says only "more than this arrived".
+- **A tool run that merges across a page's seam moves the reader one block down.** The run's first event is no longer a block start, so the
+  reader's place resolves to the next block (`lineOf`); cosmetic, and only for a run that straddles the page.
+- **A cursor that is on no disk pages to nothing.** A live-only record (an API-error line) as the oldest held with an id ends paging; its node
+  matches by uuid in practice, so the exposure is small (`liveHistory`'s "the file never reaches it").
 - **The drop is the window's.** A second window on the same fleet holds its own conversations; nothing is shared or told.
 - **A live record's uuid is read off the frame and only checked against recorded pairs** (`rewind-conversation.jsonl` to `rewind-tree.jsonl`,
   every uuid matching). The corpus holds no frame with more than one content block, and no live run checked a parallel tool call's results

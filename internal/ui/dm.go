@@ -334,6 +334,12 @@ func (d DM) Append(ev core.Event) DM {
 	if ev.Kind == core.KindSessionReset {
 		return d.clearedBySessionReset()
 	}
+	// A window that let its newest end go holds nothing live (dmwindow.go): what
+	// lands at its old end would sit under unrelated history, and the read that
+	// brings the newest page back carries it.
+	if d.win.detached {
+		return d
+	}
 	ev = d.namedSend(ev)
 
 	// Before the guards below, because a tool result with an empty body draws

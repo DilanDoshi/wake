@@ -39,7 +39,7 @@ func (d DM) retained() DM {
 		rows, exact = d.rowsBefore(cut)
 	}
 	d.seed = nil
-	d.win.more = true // what goes is still on disk, and scrolling to the top reads it back
+	d.win.more, d.win.edge = true, "" // what goes is still on disk, and scrolling to the top reads it back
 	d.events = d.events.trimBefore(cut)
 	d.marks = slices.DeleteFunc(slices.Clone(d.marks), func(m int) bool { return m < cut })
 	switch {

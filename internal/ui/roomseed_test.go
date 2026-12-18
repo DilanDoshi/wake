@@ -12,11 +12,12 @@ import (
 
 // The reported bug: an agent's reply that appeared in the group chat did not
 // appear in that agent's DM. It happens when the DM was never open while the
-// room turn arrived (so the turn lives only on disk), and then the on-disk
-// restore is dropped by the ask-vs-reply race - the ordinary case for an active
-// agent. The room still holds the turn in memory, so a freshly opened DM seeds
-// itself from the room, and that seed survives the race-drop.
-func TestARoomReplyShowsInADMOpenedAfterwardDespiteTheHistoryRace(t *testing.T) {
+// room turn arrived, and the on-disk read has nothing of it yet - the turn not
+// flushed, the transcript not started. The room still holds the turn in memory,
+// so a freshly opened DM seeds itself from the room, and a read that finds
+// nothing leaves that seed standing. (A read that carries the turn supersedes the
+// seed; TestTheDiskReadSupersedesTheRoomSeedWithoutDoubling holds that half.)
+func TestARoomReplyShowsInADMOpenedAfterwardWhenTheDiskHoldsNothingOfItYet(t *testing.T) {
 	a := newRoomApp(t).withSize(200, 40).withAgents("ruth") // s1 == ruth
 	if _, open := a.dms["s1"]; open {
 		t.Fatal("precondition: ruth's DM must not be open yet")
@@ -24,15 +25,11 @@ func TestARoomReplyShowsInADMOpenedAfterwardDespiteTheHistoryRace(t *testing.T) 
 	// A room-routed turn while ruth's DM has never been opened.
 	a = a.observe("s1", core.Event{Kind: core.KindAssistantText, SessionID: "s1", Text: "I am here and ready"})
 
-	// Open ruth's DM. A live event races the on-disk history reply, so the reply
-	// is dropped (historyArrived: events.len != held).
+	// Open ruth's DM, and the read finds nothing on disk.
 	a = a.openDMWith("s1", "ruth")
-	a = a.observe("s1", core.Event{Kind: core.KindUserText, SessionID: "s1", Text: "test"})
-	a = a.historyArrived(rpc.Frame{Kind: rpc.FrameHistoryReply, SessionID: "s1", Events: []core.Event{
-		{Kind: core.KindAssistantText, SessionID: "s1", Text: "I am here and ready", At: base},
-	}})
+	a = a.historyArrived(historyReply("s1", false))
 
-	out := stripANSI(a.dms["s1"].View(70, 40))
+	out := strings.Join(dmLines(t, a, "s1"), "\n")
 	if !strings.Contains(out, "I am here and ready") {
 		t.Errorf("ruth's room reply is missing from the DM opened afterward:\n%s", out)
 	}
@@ -68,7 +65,7 @@ func TestTheRoomSeedIncludesTheOperatorsRoutedTurn(t *testing.T) {
 	a = a.observe("s1", core.Event{Kind: core.KindUserText, SessionID: "s1", Text: "later"})
 	a = a.historyArrived(historyReply("s1", false))
 
-	out := stripANSI(a.dms["s1"].View(70, 40))
+	out := strings.Join(dmLines(t, a, "s1"), "\n")
 	if !strings.Contains(out, "ping") || !strings.Contains(out, "pong-reply") {
 		t.Errorf("the routed turn and its reply should both seed ruth's DM:\n%s", out)
 	}
@@ -93,17 +90,14 @@ func TestSessionResetDropsTheRoomSeed(t *testing.T) {
 	a := newRoomApp(t).withSize(200, 40).withAgents("ruth")
 	a = a.observe("s1", core.Event{Kind: core.KindAssistantText, SessionID: "s1", Text: "pre-clear-room-reply"})
 	a = a.openDMWith("s1", "ruth")
-	// Race the read so the seed stays active.
-	a = a.observe("s1", core.Event{Kind: core.KindUserText, SessionID: "s1", Text: "test"})
-	a = a.historyArrived(rpc.Frame{Kind: rpc.FrameHistoryReply, SessionID: "s1", Events: []core.Event{
-		{Kind: core.KindAssistantText, SessionID: "s1", Text: "pre-clear-room-reply", At: base},
-	}})
-	if !strings.Contains(stripANSI(a.dms["s1"].View(70, 40)), "pre-clear-room-reply") {
+	// The read has found nothing, so the seed stays active.
+	a = a.historyArrived(historyReply("s1", false))
+	if !strings.Contains(strings.Join(dmLines(t, a, "s1"), "\n"), "pre-clear-room-reply") || len(a.dms["s1"].seed) == 0 {
 		t.Fatal("precondition: seed should be active before the clear")
 	}
 
 	a = a.observe("s1", core.Event{Kind: core.KindSessionReset, SessionID: "s1"})
-	if got := stripANSI(a.dms["s1"].View(70, 40)); strings.Contains(got, "pre-clear-room-reply") {
+	if got := strings.Join(dmLines(t, a, "s1"), "\n"); strings.Contains(got, "pre-clear-room-reply") || len(a.dms["s1"].seed) != 0 {
 		t.Errorf("/clear left the pre-clear room seed in the pane:\n%s", got)
 	}
 }

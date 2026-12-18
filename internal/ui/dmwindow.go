@@ -41,6 +41,11 @@ type dmWindow struct {
 	// reader is far back, and what they come back to is the newest page, read again.
 	detached bool
 
+	// edge is the record older pages are read before when the oldest held says
+	// less: a page whose every event drew nothing leaves the window as it was, and
+	// asking before the same record again would read the same page for ever.
+	edge string
+
 	// seek is a closed conversation's place being looked for: the pages read for
 	// it are held unrendered in seek.pages until it is found or the window's bound
 	// says it is further back than this window can hold.
@@ -76,10 +81,23 @@ func (d DM) oldestRecord() string {
 // or - for a place being looked for, whose pages are held unrendered - the
 // oldest of those.
 func (d DM) pageEdge() string {
-	if d.win.seek.on && len(d.win.seek.pages) > 0 {
+	switch {
+	case d.win.seek.on && len(d.win.seek.pages) > 0:
 		return d.win.seek.pages[0].MessageID
+	case d.win.edge != "":
+		return d.win.edge
 	}
 	return d.oldestRecord()
+}
+
+// eventsOfRecordBefore is how many events before index at belong to the record
+// at's does: which of a several-event record a place was on.
+func (d DM) eventsOfRecordBefore(at int) int {
+	id, n := d.events.at(at).MessageID, 0
+	for i := at - 1; i >= d.events.first() && id != "" && d.events.at(i).MessageID == id; i-- {
+		n++
+	}
+	return n
 }
 
 // newestRecord is the uuid of the newest held event that has one.
@@ -124,7 +142,7 @@ func (d DM) wantsOlder() (string, bool) {
 	if d.viewing != "" || !d.win.more || d.win.loading != "" || d.tr.scroll > d.tr.first() {
 		return "", false
 	}
-	id := d.oldestRecord()
+	id := d.pageEdge()
 	return id, id != ""
 }
 
@@ -206,7 +224,7 @@ func (d DM) prepended(earlier []core.Event, bm *bookmark) (DM, bool) {
 	}
 	at, found := d.indexOfRecord(bm.anchor)
 	if found {
-		d = d.scrolledToEvent(at, bm.into)
+		d = d.scrolledToEvent(at+bm.nth, bm.into)
 	}
 	return d, found
 }
@@ -215,15 +233,31 @@ func (d DM) prepended(earlier []core.Event, bm *bookmark) (DM, bool) {
 // event they were reading however far the lines and the event numbers moved.
 func (d DM) withOlder(page []core.Event, more bool) DM {
 	at, into, placed := d.readerAt()
-	first := d.events.first()
+	first, oldest, edge := d.events.first(), d.oldestRecord(), firstRecord(page)
 	for _, ev := range page {
 		d = d.observedTool(ev)
 	}
 	page = d.storable(d.namedSends(page))
-	d.win.loading, d.win.more = "", more
+	d.win.loading, d.win.more, d.win.edge = "", more, ""
+	if len(page) == 0 {
+		d.win.edge = edge // nothing in it drew: the next page is read before its start
+	}
 	d, _ = d.prepended(page, nil)
 	if placed {
-		d = d.scrolledToEvent(at-first+len(page), into)
+		return d.scrolledToEvent(at-first+len(page), into)
+	}
+	if held, ok := d.indexOfRecord(oldest); ok { // no event under the top row: stay on the oldest held
+		d = d.scrolledToEvent(held, 0)
 	}
 	return d
+}
+
+// firstRecord is the uuid of the first event in events that has one.
+func firstRecord(events []core.Event) string {
+	for _, ev := range events {
+		if ev.MessageID != "" {
+			return ev.MessageID
+		}
+	}
+	return ""
 }

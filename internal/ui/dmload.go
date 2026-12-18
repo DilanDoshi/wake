@@ -26,15 +26,48 @@ type historyAsk struct {
 // detached window's reader has come back down to. Asked of the DM the move was
 // made in, so it costs a map read and two comparisons.
 func (a App) windowScrolled(id string) App {
-	dm := a.dms[id]
-	if dm == nil {
-		return a
-	}
-	if dm.win.detached && dm.tr.atBottom() {
+	if dm := a.dms[id]; dm != nil && dm.win.detached && dm.tr.atBottom() {
 		return a.reloadNewest(id)
 	}
-	if cursor, ok := dm.wantsOlder(); ok {
-		return a.askOlder(id, cursor)
+	return a.olderWanted(id)
+}
+
+// olderWanted asks for the older page a reader at the top of a window is owed.
+// It is also what a landing page owes a pane that is still short of its own top
+// (a transcript that does not fill it), and never starts a window over: only a
+// reader's own move down to a detached window's bottom does.
+func (a App) olderWanted(id string) App {
+	if dm := a.dms[id]; dm != nil {
+		if cursor, ok := dm.wantsOlder(); ok {
+			return a.askOlder(id, cursor)
+		}
+	}
+	return a
+}
+
+// olderAbandoned lets a pane go on from an older ask that will not be answered: the
+// daemon refused it, the reply was dropped in a gap, or the daemon is too old to
+// page. The loading row goes, a place being looked for is let go, and the next
+// scroll to the top may ask again.
+func (a App) olderAbandoned(id string) App {
+	dm := a.dms[id]
+	if dm == nil || (dm.win.loading == "" && !dm.win.seek.on) {
+		return a
+	}
+	next := *dm
+	next.win.loading, next.win.seek = "", seekState{}
+	next.tr.prefix = next.topPrefix()
+	return a.withDM(id, next).withoutBookmark(id)
+}
+
+// renumbered lets go of what a highlight, or the click a double-click is counting,
+// names in a conversation whose lines a landing page has just renumbered.
+func (a App) renumbered(id string) App {
+	if a.sel.pane == id {
+		a = a.cleared()
+	}
+	if a.clicks.kept.pane == id {
+		a.clicks.kept = selection{}
 	}
 	return a
 }
@@ -68,13 +101,13 @@ func (a App) olderArrived(f rpc.Frame, dm *DM) App {
 		// The oldest events went to the retention while the page was read, so it
 		// would land above a gap. The next scroll to the top asks again.
 		d.win.loading, d.win.seek = "", seekState{}
-		d.tr = d.rewrapped()
-		return a.withDM(id, d)
+		d.tr.prefix = d.topPrefix()
+		return a.withDM(id, d).withoutBookmark(id)
 	}
 	if d.win.seek.on {
 		return a.seekPage(id, d, f)
 	}
-	return a.withDM(id, d.withOlder(f.Events, f.More)).windowScrolled(id)
+	return a.renumbered(id).withDM(id, d.withOlder(f.Events, f.More)).olderWanted(id)
 }
 
 // seekPage takes a page read for a reopened conversation's place: held unrendered
@@ -92,14 +125,14 @@ func (a App) seekPage(id string, d DM, f rpc.Frame) App {
 			d = d.observedTool(ev)
 		}
 		d, _ = d.prepended(d.storable(d.namedSends(page)), &s.mark)
-		return a.withDM(id, d).withoutBookmark(id)
+		return a.renumbered(id).withDM(id, d).withoutBookmark(id)
 	case f.More && d.events.count()+len(s.pages) < dmRetentionEvents && len(s.pages) > 0 && s.pages[0].MessageID != "":
 		d.win.seek, d.win.loading = s, s.pages[0].MessageID
 		return a.withDM(id, d).queuedOlder(id, d.win.loading)
 	}
 	d.win.seek = seekState{}
-	d.tr = d.rewrapped()
-	notice.Report("%s", couldNotReturn)
+	d.tr.prefix = d.topPrefix()
+	notice.Report("%s", map[bool]string{true: couldNotReturnFar, false: couldNotReturnGone}[f.More])
 	return a.withDM(id, d).withoutBookmark(id)
 }
 

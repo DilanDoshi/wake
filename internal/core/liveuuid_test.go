@@ -89,37 +89,49 @@ func TestNoFrameButAMessageCarriesAUUIDAsItsMessageID(t *testing.T) {
 
 // The reason it is the frame's uuid: a recorded stream and the transcript of the
 // same conversation name each record alike, so a reader that held a live event
-// can ask the disk for what came before it.
+// can ask the disk for what came before it. Held over every recorded pair whose
+// uuids overlap - a rewind, a file checkpoint and its resume.
 func TestALiveEventAndItsRestoredTwinShareAMessageID(t *testing.T) {
-	restored := map[string][]Event{}
-	for _, line := range fixtureLines(t, filepath.Join("..", "..", "testdata", "transcript", "rewind-tree.jsonl")) {
-		events, err := DecodeTranscriptLine([]byte(line))
-		if err != nil {
-			t.Fatalf("transcript line: %v", err)
-		}
-		for _, ev := range events {
-			restored[ev.MessageID] = append(restored[ev.MessageID], ev)
-		}
-	}
-	shared := 0
-	for _, line := range fixtureLines(t, filepath.Join("..", "..", "testdata", "stream", "rewind-conversation.jsonl")) {
-		l := readUUIDLine(t, line)
-		twins, ok := restored[l.UUID]
-		if !isMessageFrame(l) || !ok {
-			continue
-		}
-		live, err := DecodeLine([]byte(line))
-		if err != nil {
-			t.Fatalf("stream line: %v", err)
-		}
-		for _, ev := range live {
-			shared++
-			if ev.MessageID != twins[0].MessageID || !strings.EqualFold(string(ev.Kind), string(twins[0].Kind)) {
-				t.Errorf("live %s event %q and its restored twin %s %q do not match", ev.Kind, ev.MessageID, twins[0].Kind, twins[0].MessageID)
+	for _, pair := range []struct {
+		stream, transcript string
+		least              int
+	}{
+		{"rewind-conversation.jsonl", "rewind-tree.jsonl", 4},
+		{"rewind-files.jsonl", "file-history.jsonl", 10},
+		{"rewind-files-resume.jsonl", "file-history.jsonl", 4},
+	} {
+		t.Run(pair.stream, func(t *testing.T) {
+			restored := map[string][]Event{}
+			for _, line := range fixtureLines(t, filepath.Join("..", "..", "testdata", "transcript", pair.transcript)) {
+				events, err := DecodeTranscriptLine([]byte(line))
+				if err != nil {
+					t.Fatalf("transcript line: %v", err)
+				}
+				for _, ev := range events {
+					restored[ev.MessageID] = append(restored[ev.MessageID], ev)
+				}
 			}
-		}
-	}
-	if shared < 4 {
-		t.Fatalf("only %d live events found their restored twin: the recorded pair no longer overlaps", shared)
+			shared := 0
+			for _, line := range fixtureLines(t, filepath.Join("..", "..", "testdata", "stream", pair.stream)) {
+				l := readUUIDLine(t, line)
+				twins, ok := restored[l.UUID]
+				if !isMessageFrame(l) || !ok {
+					continue
+				}
+				live, err := DecodeLine([]byte(line))
+				if err != nil {
+					t.Fatalf("stream line: %v", err)
+				}
+				for _, ev := range live {
+					shared++
+					if ev.MessageID != twins[0].MessageID || !strings.EqualFold(string(ev.Kind), string(twins[0].Kind)) {
+						t.Errorf("live %s event %q and its restored twin %s %q do not match", ev.Kind, ev.MessageID, twins[0].Kind, twins[0].MessageID)
+					}
+				}
+			}
+			if shared < pair.least {
+				t.Fatalf("only %d live events found their restored twin: the recorded pair no longer overlaps", shared)
+			}
+		})
 	}
 }

@@ -51,7 +51,7 @@ func (d DM) clearedBySessionReset() DM {
 // membership check drop it.
 func (a App) forgetHistoryOnReset(sessionID string, ev core.Event) App {
 	if ev.Kind == core.KindSessionReset {
-		return a.forgetHistoryAsk(sessionID).forgetSubagentAsks(sessionID)
+		return a.forgetHistoryAsk(sessionID).forgetSubagentAsks(sessionID).withoutBookmark(sessionID)
 	}
 	return a
 }

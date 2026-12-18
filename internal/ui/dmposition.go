@@ -9,16 +9,24 @@ package ui
 // was reading and how many rows into it they were: transcript.starts is the
 // line-to-event map that names it, written wherever a block is laid down.
 
-// eventAt is the event whose block a line is in, the line that block's first row
-// is on, and false for a line above every event-bearing block.
+// eventAt is the event whose block a line is in and the line that block's first
+// row is on. A line above every event-bearing block - the banner's, the fixed
+// row, or the separator a block opens with once the retention has let the ones
+// above it go - is the first block's own.
 func (t transcript) eventAt(line int) (event, start int, ok bool) {
-	start = -1
+	start, first, firstEvent := -1, -1, 0
 	for l, from := range t.starts {
 		if l <= line && l > start {
 			start, event = l, from-1
 		}
+		if first < 0 || l < first {
+			first, firstEvent = l, from-1
+		}
 	}
-	return event, start, start >= 0
+	if start < 0 {
+		return firstEvent, first, first >= 0
+	}
+	return event, start, true
 }
 
 // lineOf is the first line of the block that begins with an event - or, for one
@@ -43,7 +51,7 @@ func (d DM) readerAt() (event, into int, ok bool) {
 	d = d.drawnLayout()
 	top := min(max(d.tr.scroll, d.tr.lines.first()), d.tr.bottom())
 	event, start, ok := d.tr.eventAt(top)
-	return event, top - start, ok
+	return event, max(top-start, 0), ok
 }
 
 // scrolledToEvent puts an event's block on the top row, into rows down it.

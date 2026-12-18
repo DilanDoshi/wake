@@ -231,53 +231,56 @@ func (h *historyRing) keep(ev core.Event) {
 // moved it on), so it pages to nothing rather than back to the tail.
 func liveHistory(r io.Reader, id string, active map[string]bool, before string) (historyPage, error) {
 	ring := &historyRing{id: id, events: make([]core.Event, 0, historyEvents)}
-
-	// A probe (probe.go) leaves its command and its reply on disk; Wake
-	// suppresses them live and drops them here on the way back, so a reopened
-	// conversation never shows a question Wake asked on its own. See probeLine.
-	// A resume (usagelimit.go) is kept, marked as Wake's.
-	keepFiltered := func(ev core.Event) {
-		if !probeLine(ev) {
-			ring.keep(resumedLine(ev))
-		}
-	}
-
 	// bufio.Reader rather than Scanner: a Scanner *stops* on a line longer than
 	// its buffer, so one oversized attachment would mean no history at all for
 	// that conversation. This reads the long line in pieces and drops it.
 	br := bufio.NewReaderSize(r, 64*1024)
 	for {
 		line, err := readTranscriptLine(br)
-		if len(line) > 0 {
-			node, ok := core.DecodeTranscriptNode(line)
-			// A message claude took up mid-turn is held under the uuid Wake
-			// stamped, which its attachment records as the source.
-			if before != "" && ok && (node.UUID == before || node.Source == before) {
-				return historyPage{events: ring.events, more: ring.more}, nil
-			}
-			// Skip only a line that carries a uuid the reconstruction ruled
-			// dead; everything else - live nodes, chatter, markers - is kept.
-			if !ok || node.UUID == "" || active[node.UUID] {
-				events, decErr := core.DecodeTranscriptLine(line)
-				if decErr != nil {
-					// One unreadable line is not an unreadable conversation.
-					logf("wake: session %s has a transcript line that could not be decoded: %v", id, decErr)
-				}
-				for _, ev := range events {
-					keepFiltered(ev)
-				}
-			}
+		if len(line) > 0 && ring.foldLine(line, active, before) {
+			return historyPage{events: ring.events, more: ring.more}, nil
 		}
-		if err != nil {
-			if errors.Is(err, io.EOF) && before == "" {
-				return historyPage{events: ring.events, more: ring.more}, nil
-			}
-			if errors.Is(err, io.EOF) {
-				return historyPage{}, nil
-			}
+		switch {
+		case err == nil:
+		case errors.Is(err, io.EOF) && before == "":
+			return historyPage{events: ring.events, more: ring.more}, nil
+		case errors.Is(err, io.EOF):
+			return historyPage{}, nil
+		default:
 			return historyPage{}, err
 		}
 	}
+}
+
+// foldLine puts one transcript line's events in the ring, and reports whether the
+// line is the record a page stops before.
+func (h *historyRing) foldLine(line []byte, active map[string]bool, before string) (stop bool) {
+	node, ok := core.DecodeTranscriptNode(line)
+	// A message claude took up mid-turn is held under the uuid Wake stamped, which
+	// its attachment records as the source.
+	if before != "" && ok && (node.UUID == before || node.Source == before) {
+		return true
+	}
+	// Skip only a line that carries a uuid the reconstruction ruled dead;
+	// everything else - live nodes, chatter, markers - is kept.
+	if ok && node.UUID != "" && !active[node.UUID] {
+		return false
+	}
+	events, err := core.DecodeTranscriptLine(line)
+	if err != nil {
+		// One unreadable line is not an unreadable conversation.
+		logf("wake: session %s has a transcript line that could not be decoded: %v", h.id, err)
+	}
+	for _, ev := range events {
+		// A probe (probe.go) leaves its command and its reply on disk; Wake
+		// suppresses them live and drops them here on the way back, so a reopened
+		// conversation never shows a question Wake asked on its own. See probeLine.
+		// A resume (usagelimit.go) is kept, marked as Wake's.
+		if !probeLine(ev) {
+			h.keep(resumedLine(ev))
+		}
+	}
+	return false
 }
 
 // probeLine reports whether a restored event is a probe's own: its bare command,

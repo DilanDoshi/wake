@@ -213,7 +213,7 @@ func TestAPlaceTheTranscriptDoesNotHoldEndsTheSeekAtOnceAndSaysSo(t *testing.T) 
 
 	a = a.apply(historyReply("s1", false, eventsBetween(0, 10)...))
 
-	if n, ok := notice.Latest(); !ok || !strings.Contains(n.String(), couldNotReturn) {
+	if n, ok := notice.Latest(); !ok || !strings.Contains(n.String(), couldNotReturnGone) {
 		t.Errorf("no notice that the place is gone: %v", n)
 	}
 	if len(a.pendingOlder) != 0 || len(a.bookmarks) != 0 {
@@ -245,7 +245,7 @@ func TestASeekStopsAtTheWindowsBound(t *testing.T) {
 	if held := a.dms["s1"].events.count(); held > dmRetentionEvents {
 		t.Errorf("the window holds %d events after a seek, past the bound of %d", held, dmRetentionEvents)
 	}
-	if n, ok := notice.Latest(); !ok || !strings.Contains(n.String(), couldNotReturn) {
+	if n, ok := notice.Latest(); !ok || !strings.Contains(n.String(), couldNotReturnFar) {
 		t.Errorf("no notice that the place is out of reach: %v", n)
 	}
 }

@@ -181,6 +181,9 @@ func TestAConversationThatLostItsPaneComesBackByTheFinderOrAClick(t *testing.T) 
 		a = a.openDMWith("s1", "agent01")
 		a = said(a, "s1", "the first thing agent one said")
 		onDisk = heldEvents(a, "s1")
+		// A block only the disk holds: the room's seed of agent one's turns has no
+		// thoughts, so what a reopened pane draws of this is the read's alone.
+		onDisk = append(onDisk, core.Event{Kind: core.KindThinking, SessionID: "s1", MessageID: "rec-thought", Text: "a thought only the disk holds"})
 		a = a.openDMWith("s2", "agent02") // s2 takes s1's pane: s1 is let go with it
 		if a.grid.Has("s1") {
 			t.Fatal("s1 still has a pane after s2 took its slot, so this test starts from the wrong place")
@@ -190,7 +193,12 @@ func TestAConversationThatLostItsPaneComesBackByTheFinderOrAClick(t *testing.T) 
 		}
 		return a
 	}
-	read := func(a App) App { return a.apply(historyReply("s1", false, onDisk...)) }
+	read := func(a App) App {
+		if dmHolds(t, a, "s1", "a thought only the disk holds") {
+			t.Fatal("the pane drew what only the disk holds before the read answered")
+		}
+		return a.apply(historyReply("s1", false, onDisk...))
+	}
 
 	t.Run("the finder", func(t *testing.T) {
 		a := jumpTyped(jumpOpened(t, displaced()), "agent01")
@@ -198,7 +206,7 @@ func TestAConversationThatLostItsPaneComesBackByTheFinderOrAClick(t *testing.T) 
 		if a.focus != "s1" || !a.grid.Has("s1") {
 			t.Fatalf("⌃F then ↵ left the keys on %q and s1 in the grid: %v", a.focus, a.grid.Panes())
 		}
-		if !dmHolds(t, read(a), "s1", "the first thing agent one said") {
+		if !dmHolds(t, read(a), "s1", "a thought only the disk holds") {
 			t.Error("the conversation came back without what the disk held")
 		}
 	})
@@ -207,7 +215,7 @@ func TestAConversationThatLostItsPaneComesBackByTheFinderOrAClick(t *testing.T) 
 		if a.focus != "s1" || !a.grid.Has("s1") {
 			t.Fatalf("a click left the keys on %q and s1 in the grid: %v", a.focus, a.grid.Panes())
 		}
-		if !dmHolds(t, read(a), "s1", "the first thing agent one said") {
+		if !dmHolds(t, read(a), "s1", "a thought only the disk holds") {
 			t.Error("the conversation came back without what the disk held")
 		}
 	})

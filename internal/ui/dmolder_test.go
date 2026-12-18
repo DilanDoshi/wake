@@ -262,3 +262,40 @@ func TestASentMessageIsHeldOnceWhenTheDiskReadCarriesItToo(t *testing.T) {
 		t.Errorf("the message is drawn %d times after the read", n)
 	}
 }
+
+// A conversation that has run long enough for its retention to let the oldest go
+// has no event-bearing block at its first line - that row is the separator the
+// first kept block opens with - and the reader on the row above it is still on the
+// first event. An older page must land there without moving them, and without
+// the window mistaking itself for one that fell off the bottom.
+func TestAnOlderPageLandsInAReclaimedWindowWithoutMovingTheReader(t *testing.T) {
+	fresh(t)
+	a := newRoomApp(t).withSize(200, 40).withAgents("sydney")
+	a = a.openDMWith("s1", "sydney")
+	n := dmRetentionEvents + chunkSize + 10
+	for _, ev := range eventsBetween(1000, 1000+n) {
+		a = a.apply(rpc.Frame{Kind: rpc.FrameEvent, SessionID: "s1", Event: &ev})
+	}
+	if !a.dms["s1"].reclaimed() {
+		t.Fatal("the retention did not run, so this tests nothing")
+	}
+	a = a.scrollPane("s1", 1_000_000)
+	cursor := a.dms["s1"].oldestRecord()
+	if len(a.pendingOlder) != 1 || a.pendingOlder[0].before != cursor {
+		t.Fatalf("asks %+v, want one before %s", a.pendingOlder, cursor)
+	}
+	was := topRecord(t, a)
+	if was != cursor {
+		t.Fatalf("the reader is on %s at the top, want the oldest held, %s", was, cursor)
+	}
+	a.pendingOlder, a.pendingHistory = nil, nil // written by Update, in a running window
+
+	a = a.apply(olderReply("s1", cursor, true, eventsBetween(600, 1000)...))
+
+	if got := topRecord(t, a); got != was {
+		t.Errorf("the reader was on %s and is on %s after the page landed", was, got)
+	}
+	if len(a.pendingHistory) != 0 {
+		t.Errorf("the landing threw the window back to the newest page: %v", a.pendingHistory)
+	}
+}

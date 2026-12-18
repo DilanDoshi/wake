@@ -355,8 +355,9 @@ func TestAConversationLeavingMidDragEndsTheDrag(t *testing.T) {
 // must not go on scrolling a conversation that is no longer drawn: the
 // conversation is let go with the pane, and the drag with it.
 //
-// Mutation check: dropping the selection clear from dropDM, and the grid check
-// from extendSelection, each fail this.
+// Mutation check: dropping the selection clear from dropDM fails this. (The grid
+// check in extendSelection is held by the shorter-window test below, which keeps
+// its pane in the grid.)
 func TestAPaneReplacedMidDragIsNotScrolled(t *testing.T) {
 	countEdgeTicks(t)
 	a := heldInDM(t)

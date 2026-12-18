@@ -146,9 +146,9 @@ var lastReadStyle = lipgloss.NewStyle().Foreground(LastRead)
 // reader has read, so a seed-only DM does mark a boundary at index 0.
 //
 // **It also drops the preview, and that is not a second job.** Leaving is the
-// one thing that happens on every path a pane stops being drawn on - closed,
-// displaced by another conversation, or pushed off screen by a width that
-// cannot afford it - which is exactly the set App.wants stops accumulating for.
+// one thing that happens on every path a held pane stops being drawn on - pushed
+// off screen by a width that cannot afford it, or by a column that took its
+// place - which is exactly the set App.wants stops accumulating for.
 // Freezing the tail without dropping it left a pane reopened mid-block
 // appending to text from before it went away, with everything generated in
 // between missing: a sentence the agent never wrote, in the one part of the

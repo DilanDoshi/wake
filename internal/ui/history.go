@@ -92,11 +92,22 @@ func (a App) historyArrived(f rpc.Frame) App {
 	// so this never steals a pane's reply. One wire and one DM.Before fold serve
 	// both; only the map the reply lands in differs.
 	dm, ok := a.dms[f.SessionID]
+	if !ok && f.RequestID != "" {
+		return a // an older page for a conversation let go: nobody asked for it, and it is no tile's tail
+	}
 	if !ok {
 		return a.boardHistoryArrived(f)
 	}
 	if f.RequestID != "" {
 		return a.olderArrived(f, dm)
+	}
+	if dm.win.loading != "" {
+		// An older page was asked for and the newest was answered: a daemon from
+		// before pages cannot be asked for one, so this window has no older to read.
+		next := *dm
+		next.win.more = false
+		a = a.withDM(f.SessionID, next).olderAbandoned(f.SessionID)
+		dm = a.dms[f.SessionID]
 	}
 	if _, asked := a.askedHistory[f.SessionID]; !asked {
 		return a

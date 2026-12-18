@@ -163,6 +163,9 @@ func TestASecondForkAskedForBeforeTheFirstArrivesIsNotLost(t *testing.T) {
 	if _, held := a.dms[second]; !held {
 		t.Errorf("the second fork (%s) has no conversation: it has the pane", second)
 	}
+	if _, held := a.dms[first]; held {
+		t.Errorf("the first fork (%s) is still held: it lost its pane to the second, and a conversation off the grid is let go", first)
+	}
 	if _, row := a.fleet.Agent(first); !row {
 		t.Errorf("the first fork (%s) has no roster row: it is running, and nothing reaches it", first)
 	}
