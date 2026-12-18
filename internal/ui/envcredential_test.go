@@ -142,6 +142,24 @@ func TestAnEnvKeyPinLiftsWhenATurnGoesThrough(t *testing.T) {
 	}
 }
 
+// A park or a wake is no step towards a changed environment, so the pin reads as
+// it was said whatever the agent's state - never as "/resume to bring it back",
+// which would send the operator to wake a process that fails the same way.
+func TestAnEnvKeyPinIsDrawnAsSaidWhateverTheAgentsState(t *testing.T) {
+	a := reportCredentials(twoAgents(t), "sing-dev", map[string]string{"s1": envKey})
+	a, _ = a.apply(apiErrorFrame("s1", "Invalid API key · Fix external API key")).settle()
+	want := a.pinnedNotice()
+	if want == "" {
+		t.Fatal("nothing was pinned")
+	}
+	parked := rpc.Status{Running: true, Fleet: "sing-dev", Sessions: []rpc.SessionStatus{
+		{ID: "s1", Name: "alex", State: rpc.StateParked, Credential: envKey}}}
+	a = a.applyStatus(&parked)
+	if got := a.pinnedNotice(); got != want || strings.Contains(got, resumeVerb) {
+		t.Errorf("a parked agent's pin reads %q, want it as said: %q", got, want)
+	}
+}
+
 // The row is one line cut to the window: the cause and the first step must be
 // on it at 80 columns, since the pin stands until the operator acts on it.
 func TestTheEnvKeyHintShowsItsCauseAndFirstStepIn80Columns(t *testing.T) {
