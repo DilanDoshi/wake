@@ -370,12 +370,26 @@ func TestADisplayChangeReachesTheFleetReportAndTheOnDiskRoster(t *testing.T) {
 				return false
 			})
 
-			if recs := loadRoster(rosterPath(d.socket)); len(recs) != 1 || !tc.recorded(recs[0]) {
+			// The status frame proves the name changed in memory, and any push
+			// since carries it ahead of `published`'s fsynced write, so wait for the file.
+			if recs := awaitRoster(t, d.socket, tc.recorded); len(recs) != 1 || !tc.recorded(recs[0]) {
 				t.Errorf("the roster holds %+v after the %s: `wake status` on a machine whose daemon died "+
 					"reads that file, so it would print what the session was born with", recs, tc.name)
 			}
 		})
 	}
+}
+
+// awaitRoster polls the roster until its one record satisfies ok, and returns the
+// last read, which the caller judges when the wait runs out.
+func awaitRoster(t *testing.T, sock string, ok func(record) bool) []record {
+	t.Helper()
+	recs := loadRoster(rosterPath(sock))
+	for deadline := time.Now().Add(testTimeout); !(len(recs) == 1 && ok(recs[0])) && time.Now().Before(deadline); {
+		time.Sleep(10 * time.Millisecond)
+		recs = loadRoster(rosterPath(sock))
+	}
+	return recs
 }
 
 // And the name it was born with is free again, which is the ruling read from
