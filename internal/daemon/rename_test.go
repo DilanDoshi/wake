@@ -385,7 +385,7 @@ func TestADisplayChangeReachesTheFleetReportAndTheOnDiskRoster(t *testing.T) {
 func awaitRoster(t *testing.T, sock string, ok func(record) bool) []record {
 	t.Helper()
 	recs := loadRoster(rosterPath(sock))
-	for deadline := time.Now().Add(testTimeout); !(len(recs) == 1 && ok(recs[0])) && time.Now().Before(deadline); {
+	for deadline := time.Now().Add(testTimeout); (len(recs) != 1 || !ok(recs[0])) && time.Now().Before(deadline); {
 		time.Sleep(10 * time.Millisecond)
 		recs = loadRoster(rosterPath(sock))
 	}
