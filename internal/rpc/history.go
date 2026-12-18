@@ -21,7 +21,9 @@ const (
 	// - the conversation's events that precede that record, under the same bounds
 	// as the newest page - and the reply's More says whether older ones remain.
 	// The cursor is a record's uuid, which is what a restored event carries as
-	// its MessageID; one the conversation does not hold pages to nothing.
+	// its MessageID; one the conversation does not hold pages to nothing. The reply
+	// echoes the cursor as its RequestID, which is how a window knows it is the page
+	// it asked for and not a stale one.
 	FrameHistory      = "history"       // client → daemon: what did this session say
 	FrameHistoryReply = "history_reply" // daemon → client: what it said
 

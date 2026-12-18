@@ -265,7 +265,7 @@ func (a App) scrollPane(id string, lines int) App {
 	if a.isRoom(id) {
 		return a.withRoomAt(id, a.roomAt(id).ScrollUp(lines))
 	}
-	return a.withDM(id, a.dms[id].ScrollUp(lines))
+	return a.withDM(id, a.dms[id].ScrollUp(lines)).windowScrolled(id)
 }
 
 // columnOf is the column a conversation is drawn in, and 0 - the room's - for
@@ -281,7 +281,10 @@ func (a App) transcriptIn(id string) transcript {
 	if a.isRoom(id) {
 		return a.roomAt(id).tr
 	}
-	return a.dms[id].tr
+	if d := a.dms[id]; d != nil {
+		return d.tr
+	}
+	return transcript{} // a conversation let go with its pane, which a stale id may still name
 }
 
 // selectionIn is the selection resolved for one pane: nothing unless the drag
@@ -351,7 +354,7 @@ func (a App) bannerShowing(id string, rows int) bool {
 	}
 	tr := dm.tr
 	tr.height = rows
-	return tr.followLine() >= 0
+	return tr.followLine() >= 0 || dm.win.detached
 }
 
 // extendSelection moves the end the pointer is on, scrolling the pane when the
@@ -483,6 +486,9 @@ func (a App) clickedTool() App {
 	// stale whenever chrome has moved since the last resize. See
 	// followbanner.go.
 	if a.sel.bannerHit {
+		if dm.win.detached {
+			return a.reloadNewest(a.sel.pane) // its newest end is not held: read it again
+		}
 		return a.withDM(a.sel.pane, dm.JumpToLatest())
 	}
 	if next, hit := dm.openRun(a.sel.anchor.line); hit {

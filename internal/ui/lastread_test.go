@@ -12,14 +12,33 @@ package ui
 // them, at whatever width.
 
 import (
+	"fmt"
 	"strings"
+	"sync/atomic"
 	"testing"
 
 	tea "github.com/charmbracelet/bubbletea"
+
+	"github.com/DilanDoshi/wake/internal/core"
+	"github.com/DilanDoshi/wake/internal/rpc"
 )
 
 // said is one line from an agent, arriving the way the daemon delivers one.
-func said(a App, sessionID, text string) App { return a.applyFrame(eventFrame(sessionID, text)) }
+func said(a App, sessionID, text string) App {
+	f := eventFrame(sessionID, text)
+	f.Event.MessageID = fmt.Sprintf("said-%d", saidSeq.Add(1)) // as a live frame carries its record's uuid
+	return a.applyFrame(f)
+}
+
+var saidSeq atomic.Int64
+
+// inNewColumn opens a conversation in a new column the way ⌃Y does - through the key
+// path, so Update's seam marks what that took off screen as left.
+func inNewColumn(a App, id string) App {
+	a.roster.Selected = id
+	a, _ = pressKey(a, tea.KeyMsg{Type: tea.KeyCtrlY})
+	return a
+}
 
 // dmLines is one conversation as a reader sees it, at the size it is laid out
 // for - so View takes its fast path and re-lays nothing.
@@ -87,12 +106,12 @@ func between(t *testing.T, what string, lines []string, read, unread string) {
 // with another agent, and come back to find more of it than you left.
 func twoAndTwo(t *testing.T) App {
 	t.Helper()
-	a := newRoomApp(t).withSize(200, 40).withAgents("sydney", "john")
+	a := newRoomApp(t).withSize(110, 40).withAgents("sydney", "john")
 	a = a.openDMWith("s1", "sydney")
 	a = said(a, "s1", "read this first")
 	a = said(a, "s1", "and read this second")
 
-	a = a.openDMWith("s2", "john") // an hour with somebody else
+	a = inNewColumn(a, "s2") // an hour with somebody else
 	a = said(a, "s1", "arrived third while away")
 	a = said(a, "s1", "arrived fourth while away")
 
@@ -120,6 +139,8 @@ func TestComingBackToAConversationShowsWhereYouStopped(t *testing.T) {
 // offset fails at "it names a different pair of events".
 func TestTheMarkerSurvivesTheReWrapADividerDragCauses(t *testing.T) {
 	a := twoAndTwo(t)
+	a, _ = a.resized(200, 40) // wide enough for a divider; the absence was spent at 110
+	a = settle(a)
 	before := a.dms["s1"].width
 
 	a = grab(t, a, dividerColumnOf(a))
@@ -140,7 +161,7 @@ func TestTheMarkerSurvivesTheReWrapADividerDragCauses(t *testing.T) {
 //
 // Mutation check: making markerBefore match any index fails this.
 func TestNothingIsMarkedInAConversationNobodyHasLeft(t *testing.T) {
-	a := newRoomApp(t).withSize(200, 40).withAgents("sydney", "john")
+	a := newRoomApp(t).withSize(110, 40).withAgents("sydney", "john")
 	a = a.openDMWith("s1", "sydney")
 	for _, text := range []string{"one", "two", "three"} {
 		a = said(a, "s1", text)
@@ -169,17 +190,17 @@ func TestNothingIsMarkedInAConversationNobodyHasLeft(t *testing.T) {
 //
 // Mutation check: deleting the Resume call from openDMWith fails this.
 func TestAGlanceElsewhereAndStraightBackMarksNothing(t *testing.T) {
-	a := newRoomApp(t).withSize(200, 40).withAgents("sydney", "john")
+	a := newRoomApp(t).withSize(110, 40).withAgents("sydney", "john")
 	a = a.openDMWith("s1", "sydney")
 	a = said(a, "s1", "before the glance")
 
-	a = a.openDMWith("s2", "john")
+	a = inNewColumn(a, "s2")
 	a = a.openDMWith("s1", "sydney") // nothing arrived in between
 	a = said(a, "s1", "after the glance")
 	// And through a re-wrap, so a mark Resume left behind cannot show up later:
 	// the two paths draw from the same anchors, and "no anchor" has to mean the
 	// same thing on both.
-	a, _ = a.resized(160, 40)
+	a, _ = a.resized(100, 40)
 	a = settle(a)
 
 	lines := dmLines(t, a, "s1")
@@ -210,7 +231,7 @@ func TestAGlanceElsewhereAndStraightBackMarksNothing(t *testing.T) {
 // is between the event on line N and the one on line M" for the first absence.
 func TestEveryRuleSurvivesTheReWrap(t *testing.T) {
 	a := twoAndTwo(t)
-	a = a.openDMWith("s2", "john")
+	a = inNewColumn(a, "s2")
 	a = said(a, "s1", "arrived fifth while away")
 	a = a.openDMWith("s1", "sydney")
 
@@ -241,7 +262,7 @@ func TestEveryRuleSurvivesTheReWrap(t *testing.T) {
 // what a single `marked` flag does - fails this at "there is no boundary".
 func TestAGlanceDoesNotDestroyTheRuleAnEarlierAbsenceEarned(t *testing.T) {
 	a := twoAndTwo(t)
-	a = a.openDMWith("s2", "john")   // a glance
+	a = inNewColumn(a, "s2")         // a glance
 	a = a.openDMWith("s1", "sydney") // and straight back, nothing having arrived
 	if n := len(boundaries(dmLines(t, a, "s1"))); n != 1 {
 		t.Fatalf("the glance left %d rules on screen, want the 1 the earlier absence earned", n)
@@ -261,7 +282,7 @@ func TestAGlanceDoesNotDestroyTheRuleAnEarlierAbsenceEarned(t *testing.T) {
 // Mutation check: dropping the `at == 0` guard from Leave fails this at "the
 // transcript opens with a boundary above everything".
 func TestAnEmptyConversationEarnsNoRuleAboveItsFirstLine(t *testing.T) {
-	a := newRoomApp(t).withSize(200, 40).withAgents("sydney", "john")
+	a := newRoomApp(t).withSize(110, 40).withAgents("sydney", "john")
 	a = a.openDMWith("s1", "sydney") // opens empty
 	if a.dms["s1"].events.len() != 0 {
 		t.Fatal("the conversation opened with something in it, so this is not the first-visit case")
@@ -283,15 +304,16 @@ func TestAnEmptyConversationEarnsNoRuleAboveItsFirstLine(t *testing.T) {
 
 // away is one absence: leave, let something arrive, come back.
 //
-// The two ways out alternate, because they are two call sites of the same Leave
-// and a fixture that only ever took one of them would leave the other's
-// intersection with everything below unreached - which is how both findings of
-// the second review round got in.
+// The two ways out alternate - another conversation taking the column on screen,
+// and the keys going to the room - because both are a conversation that stays
+// held and goes off screen, and a fixture that only ever took one of them would
+// leave the other's intersection with everything below unreached. (⌃W is not
+// one: it lets the conversation go, and its rule comes back with the reopen.)
 func away(a App, text string) App {
 	if len(a.dms["s1"].marks)%2 == 0 {
-		a = a.openDMWith("s2", "john")
+		a = inNewColumn(a, "s2")
 	} else {
-		a = a.closeDM()
+		a, _ = pressKey(a, tea.KeyMsg{Type: tea.KeyShiftLeft})
 	}
 	a = said(a, "s1", text)
 	return a.openDMWith("s1", "sydney")
@@ -353,9 +375,9 @@ func TestTheCapIsWhatAReWrapRestoresTheTranscriptTo(t *testing.T) {
 // removing the pending mark on the way back in cannot restore what the trim
 // evicted. A glance disturbing nothing is the design's own promise about it.
 //
-// Both ways out of a conversation, because the trim is on the shared path and a
-// test that took only one of them would leave the other's intersection open in
-// exactly the way this test exists to close.
+// Both ways out of a conversation that stays held, because the trim is on the
+// shared path and a test that took only one of them would leave the other's
+// intersection open in exactly the way this test exists to close.
 //
 // Mutation check: trimming in Leave rather than when the mark is crossed fails
 // this at "none of them is between the event on line N and the one on line M"
@@ -365,8 +387,8 @@ func TestAGlanceCostsNoBoundaryWhenTheCapIsFull(t *testing.T) {
 		what  string
 		leave func(App) App
 	}{
-		{"⇥ to another conversation", func(a App) App { return a.openDMWith("s2", "john") }},
-		{"⌃W back to the room", func(a App) App { return a.closeDM() }},
+		{"⇥ to another conversation", func(a App) App { return inNewColumn(a, "s2") }},
+		{"⇧← to the room", func(a App) App { a, _ = pressKey(a, tea.KeyMsg{Type: tea.KeyShiftLeft}); return a }},
 	} {
 		a := twoAndTwo(t)
 		a = away(a, "absence two")
@@ -401,7 +423,7 @@ func TestAGlanceCostsNoBoundaryWhenTheCapIsFull(t *testing.T) {
 // leaves the second absence unmarked and fails this at "there is no boundary".
 func TestASecondAbsenceGetsItsOwnRuleAndTheFirstStaysWhereItWas(t *testing.T) {
 	a := twoAndTwo(t)
-	a = a.openDMWith("s2", "john") // away a second time
+	a = inNewColumn(a, "s2") // away a second time
 	a = said(a, "s1", "arrived fifth while away")
 	a = a.openDMWith("s1", "sydney")
 
@@ -416,11 +438,11 @@ func TestASecondAbsenceGetsItsOwnRuleAndTheFirstStaysWhereItWas(t *testing.T) {
 // And a rule is never drawn twice for one absence, however much arrives during
 // it - the mark is crossed once.
 func TestOneAbsenceDrawsOneRuleHoweverMuchArrivesDuringIt(t *testing.T) {
-	a := newRoomApp(t).withSize(200, 40).withAgents("sydney", "john")
+	a := newRoomApp(t).withSize(110, 40).withAgents("sydney", "john")
 	a = a.openDMWith("s1", "sydney")
 	a = said(a, "s1", "read before leaving")
 
-	a = a.openDMWith("s2", "john")
+	a = inNewColumn(a, "s2")
 	for _, text := range []string{"one", "two", "three", "four"} {
 		a = said(a, "s1", text)
 	}
@@ -431,31 +453,38 @@ func TestOneAbsenceDrawsOneRuleHoweverMuchArrivesDuringIt(t *testing.T) {
 	}
 }
 
-// Closing the pane is leaving it too. ⌃W is the other way out of a
-// conversation, and a boundary that only ⇥ and ⌃D could set would be missing
-// for exactly the reader who closes the DM to look at the room.
+// Closing the pane is leaving it too. ⌃W lets the conversation go and the reader
+// is kept as a bookmark: the newest record they had read. Nothing folds in while
+// it is shut, and the read the reopen makes brings what arrived back under the
+// rule - for exactly the reader who closes the DM to look at the room.
 func TestClosingTheConversationIsAlsoLeavingIt(t *testing.T) {
 	a := newRoomApp(t).withSize(200, 40).withAgents("sydney")
 	a.roster.Selected = "s1"
 	a, _ = pressKey(a, tea.KeyMsg{Type: tea.KeyCtrlD})
 	a = said(a, "s1", "read before closing")
+	read := heldEvents(a, "s1")
 
 	a, _ = pressKey(a, tea.KeyMsg{Type: tea.KeyCtrlW})
+	if _, held := a.dms["s1"]; held {
+		t.Fatal("⌃W left the conversation held, so this tests nothing")
+	}
 	a = said(a, "s1", "arrived while the pane was shut")
 	a, _ = pressKey(a, tea.KeyMsg{Type: tea.KeyCtrlD})
+	a = a.historyArrived(rpc.Frame{Kind: rpc.FrameHistoryReply, SessionID: "s1",
+		Events: append(read, core.Event{Kind: core.KindAssistantText, SessionID: "s1", MessageID: "said-late", Text: "arrived while the pane was shut"})})
 
-	between(t, "after ⌃W and ⌃D", dmLines(t, a, "s1"), "read before closing", "arrived while the pane was shut")
+	between(t, "after ⌃W, ⌃D and the read", dmLines(t, a, "s1"), "read before closing", "arrived while the pane was shut")
 }
 
 // And the counts the sidebar draws say the same thing the rule does, because
 // both are the answer to "what arrived while I was elsewhere". Two mechanisms
 // that can disagree about that is two accounts of the same absence.
 func TestTheUnreadCountAndTheMarkerAgreeAboutWhatArrivedWhileYouWereAway(t *testing.T) {
-	a := newRoomApp(t).withSize(200, 40).withAgents("sydney", "john")
+	a := newRoomApp(t).withSize(110, 40).withAgents("sydney", "john")
 	a = a.openDMWith("s1", "sydney")
 	a = said(a, "s1", "read this first")
 
-	a = a.openDMWith("s2", "john")
+	a = inNewColumn(a, "s2")
 	a = said(a, "s1", "arrived while away")
 
 	if agent, _ := a.fleet.Agent("s1"); agent.Unread != 1 {

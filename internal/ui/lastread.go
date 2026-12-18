@@ -59,10 +59,12 @@ package ui
 // # What sets it
 //
 // Leaving a conversation, and nothing else: its pane stops being drawn. App.left
-// marks it, run by Update's seam for every message and at once by refocus, and
-// hideDM and show mark a pane they take out of the grid, so a resize, a slid
-// window and a sidebar taking a column leave as closing a pane does; one back
-// with nothing landed resumes (BUG-69).
+// marks it, run by Update's seam for every message and at once by refocus, so a
+// resize, a slid window and a sidebar taking a column leave a conversation that
+// stays in the grid; one back with nothing landed resumes (BUG-69). A pane taken
+// out of the grid (⌃W, or another conversation taking it) is not left but let go:
+// dropDM keeps the same place as a bookmark, and reopening draws the rule from it
+// (dmbookmark.go).
 //
 // A focus change is deliberately *not* leaving: with both panes drawn, a DM that
 // has lost the keyboard is still on screen and still being read. What takes a

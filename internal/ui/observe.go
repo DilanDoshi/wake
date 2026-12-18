@@ -159,7 +159,9 @@ func (a App) observe(sessionID string, ev core.Event) App {
 		// A token for a pane nobody is looking at: it never gets it, so it cannot
 		// vouch for the block it is in (partialchunks.go).
 		a = a.unsynced(sessionID)
-	} else if ok && !replayedUserEcho(ev) {
+	} else if ok && !replayedUserEcho(ev) && (!dm.win.detached || ev.Kind == core.KindSessionReset) {
+		// A window that let its newest end go folds nothing live (dmwindow.go); a
+		// /clear still blanks it, since what it holds is what the model dropped.
 		// Named from the fold above, which has already seen this frame - an
 		// ending says what it ended only once the row is consulted. The rows
 		// are carried across in the same write rather than a second one, and

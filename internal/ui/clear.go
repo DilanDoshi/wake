@@ -26,7 +26,7 @@ import "github.com/DilanDoshi/wake/internal/core"
 // pre-clear transcript. A later reopen reads the fresh one off disk, the ordinary
 // path any conversation takes.
 func (d DM) clearedBySessionReset() DM {
-	d.events = chunked[core.Event]{}
+	d.events, d.win = chunked[core.Event]{}, dmWindow{}
 	d.subs, d.viewing = nil, ""
 	d.checklist = checklist{}
 	d.marks = nil

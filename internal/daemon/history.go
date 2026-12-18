@@ -414,7 +414,7 @@ func (s *server) answerHistory(c *client, id, reply string, room bool, before st
 		ev.SessionID = id
 		kept = append(kept, ev)
 	}
-	c.enqueue(rpc.Frame{Kind: reply, SessionID: id, Events: kept, More: page.more})
+	c.enqueue(rpc.Frame{Kind: reply, SessionID: id, Events: kept, More: page.more, RequestID: before})
 }
 
 // history is the conversation one session holds. claude writes a fork's

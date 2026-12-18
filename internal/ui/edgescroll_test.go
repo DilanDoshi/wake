@@ -352,9 +352,11 @@ func TestAConversationLeavingMidDragEndsTheDrag(t *testing.T) {
 }
 
 // A fork arriving replaces the pane it was asked from, and the drag held in it
-// must not go on scrolling a conversation that is no longer drawn.
+// must not go on scrolling a conversation that is no longer drawn: the
+// conversation is let go with the pane, and the drag with it.
 //
-// Mutation check: dropping the grid check from extendSelection fails this.
+// Mutation check: dropping the selection clear from dropDM, and the grid check
+// from extendSelection, each fail this.
 func TestAPaneReplacedMidDragIsNotScrolled(t *testing.T) {
 	countEdgeTicks(t)
 	a := heldInDM(t)
@@ -362,10 +364,11 @@ func TestAPaneReplacedMidDragIsNotScrolled(t *testing.T) {
 	if a.grid.Has("s1") {
 		t.Fatalf("s1 is still drawn; the replace did not happen: %+v", a.grid)
 	}
-	was := a.transcriptIn("s1").scroll
-	a, cmd := edgeTick(t, a)
-	if now := a.transcriptIn("s1").scroll; now != was || cmd != nil {
-		t.Errorf("a tick scrolled a pane no longer drawn from line %d to %d (rearmed %v)", was, now, cmd != nil)
+	if a.selecting || a.sel.pane == "s1" {
+		t.Errorf("a drag is still held in s1, which was let go: %+v", a.sel)
+	}
+	if _, cmd := edgeTick(t, a); cmd != nil {
+		t.Error("a tick for a pane no longer drawn armed another")
 	}
 }
 

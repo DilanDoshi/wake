@@ -9,6 +9,7 @@ package ui
 // open. In a keyboard-first app that is a hole, not a rough edge.
 
 import (
+	"fmt"
 	"slices"
 	"strings"
 	"testing"
@@ -74,12 +75,13 @@ func TestWithAConversationOpenAtAllIsStillReachableFromTheKeyboard(t *testing.T)
 	}
 }
 
-// ⌃W closes the focused pane and keeps its transcript, at both sides of the
-// takeover width, so reopening it comes back as it was.
+// ⌃W closes the focused pane and lets its conversation go, at both sides of the
+// takeover width: nothing of it is held while it is shut, and reopening it makes
+// a conversation again (owner's 2026-12-17 ruling).
 //
-// Mutation check: making closeDM drop the conversation from dms fails the held
+// Mutation check: making closeDM keep the conversation in dms fails the held
 // assertion.
-func TestClosingAConversationClosesItsPaneAndKeepsItsTranscript(t *testing.T) {
+func TestClosingAConversationClosesItsPaneAndLetsTheConversationGo(t *testing.T) {
 	for _, width := range []int{200, 110} {
 		a := columnsOfThree(t, width)
 
@@ -87,12 +89,12 @@ func TestClosingAConversationClosesItsPaneAndKeepsItsTranscript(t *testing.T) {
 		if got := a.grid.Panes(); !slices.Equal(got, []string{"", "s1", "s2"}) {
 			t.Errorf("at %d columns, after ⌃W the grid is %v, want the room and the two still open", width, got)
 		}
-		if _, held := a.dms["s3"]; !held {
-			t.Errorf("at %d columns ⌃W dropped the conversation itself: closing is about the screen, not about the transcript", width)
+		if _, held := a.dms["s3"]; held {
+			t.Errorf("at %d columns ⌃W left the conversation held: a closed conversation is no events and no lines", width)
 		}
 
 		a = a.openRight("s3", "maya")
-		if !a.grid.Has("s3") || a.focus != "s3" {
+		if !a.grid.Has("s3") || a.focus != "s3" || a.dms["s3"] == nil {
 			t.Errorf("at %d columns reopening left the keys on %q with the grid %v", width, a.focus, a.grid.Panes())
 		}
 	}
@@ -172,41 +174,32 @@ func TestSwitchingBetweenConversationsReWrapsNeitherAndKeepsBothScrollbacks(t *t
 }
 
 // Reopening a conversation that lost its pane - what ⌃D, ⌃F and a click do now
-// that ⇥ no longer walks to it - costs no re-wrap in the pane it comes back to
-// (the width is the same) and brings its scrollback back as it was left.
+// that ⇥ no longer walks to it - reads it off disk and brings the reader back to
+// the line they were on: the scrollback is the transcript's, and what is kept is
+// the place in it.
 //
-// Mutation check: re-wrapping in DM.SetSize whatever the width fails this at
-// "reopening a conversation cost N re-wraps".
-func TestReopeningAConversationInItsOldPaneReWrapsNothingAndKeepsBothScrollbacks(t *testing.T) {
+// Mutation check: dropping the bookmark from dropDM fails this at "came back
+// somewhere else".
+func TestReopeningAConversationInItsOldPaneBringsTheReaderBackToTheirLine(t *testing.T) {
 	a := newRoomApp(t).withSize(200, 40).withAgents("sydney", "john")
 	a = a.openDMWith("s1", "sydney")
 	for i := range 60 {
-		a = said(a, "s1", "sydney line "+string(rune('a'+i%26)))
+		a = said(a, "s1", "sydney line "+string(rune('a'+i%26))+fmt.Sprint(i))
 	}
-	a = a.openDMWith("s2", "john") // john takes sydney's pane; sydney keeps her transcript and no pane
-	for i := range 60 {
-		a = said(a, "s2", "john line "+string(rune('a'+i%26)))
-	}
-	if a.grid.Has("s1") {
-		t.Fatal("s1 still has a pane, so this test starts from the wrong place")
-	}
-
-	a, _ = pressKey(a, tea.KeyMsg{Type: tea.KeyPgUp}) // read back in john
-	johnBefore := strings.Join(dmLines(t, a, "s2"), "\n")
+	a, _ = pressKey(a, tea.KeyMsg{Type: tea.KeyPgUp}) // read back in sydney
+	a, _ = pressKey(a, tea.KeyMsg{Type: tea.KeyPgUp})
 	sydneyBefore := strings.Join(dmLines(t, a, "s1"), "\n")
+	onDisk := heldEvents(a, "s1")
 
-	_, dm := countPaneRenders(t, func() {
-		a = a.openDMWith("s1", "sydney")
-		a = a.openDMWith("s2", "john")
-	})
-	if dm != 0 {
-		t.Errorf("reopening a conversation cost %d re-wraps: each keeps its own transcript and only a width change re-wraps one", dm)
+	a = a.openDMWith("s2", "john") // john takes sydney's pane; sydney is let go
+	if a.grid.Has("s1") || a.dms["s1"] != nil {
+		t.Fatal("s1 is still held, so this test starts from the wrong place")
 	}
-	if got := strings.Join(dmLines(t, a, "s2"), "\n"); got != johnBefore {
-		t.Errorf("john's conversation came back different from how it was left:\n%s", got)
-	}
+
+	a = reopenedWith(t, a, "s1", "sydney", false, onDisk...)
+
 	if got := strings.Join(dmLines(t, a, "s1"), "\n"); got != sydneyBefore {
-		t.Errorf("sydney's conversation changed while it had no pane:\n%s", got)
+		t.Errorf("sydney's conversation came back somewhere else:\n%s\n--- was ---\n%s", got, sydneyBefore)
 	}
 }
 

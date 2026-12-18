@@ -120,7 +120,7 @@ func TestExpandingOneConversationLeavesTheOthersCollapsed(t *testing.T) {
 	a.roster.Selected = "s2"
 	a, _ = pressKey(a, tea.KeyMsg{Type: tea.KeyCtrlY})
 	a.roster.Selected = "s1"
-	a, _ = pressKey(a, tea.KeyMsg{Type: tea.KeyCtrlD})
+	a, _ = pressKey(a, tea.KeyMsg{Type: tea.KeyCtrlY}) // beside john's: ⌃D would let it go
 	if a.focus != "s1" {
 		t.Fatalf("focus is %q, want sydney's conversation", a.focus)
 	}

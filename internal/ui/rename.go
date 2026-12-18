@@ -248,10 +248,9 @@ func (a App) handleList() string {
 //
 // # Over the whole map, not the open one
 //
-// `hideDM` keeps a conversation's transcript so ⌃W is reversible, and
 // `openDMWith` builds a DM only when the map has none - so a refresh keyed on
-// opening would miss exactly the conversation somebody closed before the rename
-// and came back to after it.
+// opening would miss exactly the conversation held off screen across a rename
+// and brought back after it.
 //
 // ParentName travels in the same pass because it is the same defect one surface
 // down: a renamed *parent* leaves `forked from @alex` on a child that is already

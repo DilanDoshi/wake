@@ -280,8 +280,12 @@ func TestTheDaemonPagesAHistoryFrameBeforeTheRecordItNames(t *testing.T) {
 	if len(newest.Events) != historyEvents || !newest.More {
 		t.Fatalf("the newest page holds %d events with more=%v, want %d and more", len(newest.Events), newest.More, historyEvents)
 	}
-	older := historyReply(c, histID, newest.Events[0].MessageID)
+	cursor := newest.Events[0].MessageID
+	older := historyReply(c, histID, cursor)
 
+	if older.RequestID != cursor || newest.RequestID != "" {
+		t.Errorf("the replies carry request ids %q and %q, want the cursor %q echoed on the page and none on the newest: the window matches a page to its ask by it", older.RequestID, newest.RequestID, cursor)
+	}
 	if len(older.Events) != 50 || older.More {
 		t.Errorf("the page before it holds %d events with more=%v, want the remaining 50 and no more", len(older.Events), older.More)
 	}

@@ -62,13 +62,11 @@ func TestTheRoomSeedIncludesTheOperatorsRoutedTurn(t *testing.T) {
 	a = a.observe("s1", core.Event{Kind: core.KindAssistantText, SessionID: "s1", Text: "pong-reply"})
 
 	a = a.openDMWith("s1", "ruth")
-	// A live event arrives before the reply, so a non-empty reply is dropped by
-	// the genuine dm.events.len() != held race branch (not the len==0 early
-	// return) - and the seeded routed turn and its reply must survive that drop.
+	// The read finds nothing on disk yet - the turn is not flushed, or the
+	// transcript not started - so it supersedes nothing, and the seeded routed turn
+	// and its reply must survive it.
 	a = a.observe("s1", core.Event{Kind: core.KindUserText, SessionID: "s1", Text: "later"})
-	a = a.historyArrived(rpc.Frame{Kind: rpc.FrameHistoryReply, SessionID: "s1", Events: []core.Event{
-		{Kind: core.KindAssistantText, SessionID: "s1", Text: "some-disk-tail", At: base},
-	}})
+	a = a.historyArrived(historyReply("s1", false))
 
 	out := stripANSI(a.dms["s1"].View(70, 40))
 	if !strings.Contains(out, "ping") || !strings.Contains(out, "pong-reply") {

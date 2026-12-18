@@ -311,7 +311,7 @@ func (a App) resetDM(id string) App {
 		return a
 	}
 	next := *dm
-	next.events, next.marks, next.checklist = chunked[core.Event]{}, nil, checklist{}
+	next.events, next.marks, next.checklist, next.win = chunked[core.Event]{}, nil, checklist{}, dmWindow{}
 	return a.withDM(id, next.withoutSeed().redrawn())
 }
 

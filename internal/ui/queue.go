@@ -283,7 +283,7 @@ func (a App) markSent(id string, msg queuedMsg) App {
 func (a App) echoSent(id string, msg queuedMsg) App {
 	a.fleet = a.fleet.sending(id, !msg.fromRoom)
 	if d, held := a.dms[id]; held {
-		nd := d.Append(core.Event{Kind: core.KindUserText, SessionID: id, Text: msg.echo, FromRoom: msg.fromRoom})
+		nd := d.Append(core.Event{Kind: core.KindUserText, SessionID: id, MessageID: msg.id, Text: msg.echo, FromRoom: msg.fromRoom})
 		a = a.withDM(id, nd)
 	}
 	return a

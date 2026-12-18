@@ -18,8 +18,12 @@ import (
 func roomWithHeldDMs(t *testing.T, held ...string) App {
 	t.Helper()
 	a := newRoomApp(t).withSize(200, 40).withAgents("sydney", "john", "marcus")
-	for _, id := range held {
-		a = a.openDMWith(id, a.agentName(id))
+	for i, id := range held {
+		if i == 0 {
+			a = a.openDMWith(id, a.agentName(id))
+		} else {
+			a = a.openRight(id, a.agentName(id)) // beside: a conversation that took the pane's place would be let go
+		}
 	}
 	return a.refocus("")
 }
