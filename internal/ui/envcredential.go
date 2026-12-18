@@ -30,18 +30,76 @@ const (
 	envCredentialNotice = "Agents in this fleet use %s from the shell that started it, not your claude.ai login. " +
 		"wake " + rpc.NoAPIKeyFlag + " uses the login instead."
 
-	loginClaudeAI   = "claude.ai login"
-	loginNotSignIn  = "not signed in"
-	loginAPIKey     = "API key (environment)"
-	loginAuthToken  = "auth token (environment)"
-	statusLoginName = "Login"
+	statusLoginName   = "Login"
+	statusClaudeAI    = "claude.ai login"
+	statusNotSignedIn = "not signed in"
+	statusAPIKey      = "API key (environment)"
+	statusAuthToken   = "auth token (environment)"
+	statusOtherLogin  = "another source"
 )
+
+// loginKind is where an agent's login came from, as the Agent holds it: not the
+// word core.Credential resolves (a string would be copied into every retained room
+// line, which carries two Agents), the kinds the surfaces tell apart.
+type loginKind uint8
+
+const (
+	loginUnsaid loginKind = iota
+	loginClaudeAI
+	loginKey
+	loginToken
+	loginOther // a source claude names that Wake has no words for, a key helper's
+)
+
+func loginKindOf(word string) loginKind {
+	switch word {
+	case "":
+		return loginUnsaid
+	case core.CredentialNone:
+		return loginClaudeAI
+	case core.EnvAPIKey:
+		return loginKey
+	case core.EnvAuthToken:
+		return loginToken
+	}
+	return loginOther
+}
+
+// envVar is the environment variable behind the login, or "" when it is none.
+func (k loginKind) envVar() string {
+	switch k {
+	case loginKey:
+		return core.EnvAPIKey
+	case loginToken:
+		return core.EnvAuthToken
+	}
+	return ""
+}
+
+// withCredential takes the report's resolved login. A report that has not heard
+// yet says nothing, and does not blank what an init named.
+func (a Agent) withCredential(word string) Agent {
+	if word != "" {
+		a.login = loginKindOf(word)
+	}
+	return a
+}
+
+// withEnvKey takes an init's key source when it names an environment credential,
+// ahead of the report, so the turn that failed on it already knows. Any other
+// word waits for the report: an init's "none" says nothing of an auth token.
+func (a Agent) withEnvKey(keySource string) Agent {
+	if core.IsEnvCredential(keySource) {
+		a.login = loginKindOf(keySource)
+	}
+	return a
+}
 
 // envCredentialPin is the pin for an agent whose environment credential the API
 // rejected: its row is built from who, so a rename is drawn, and it stands until
 // a turn goes through - a park or a wake changes nothing about the environment.
-func (a App) envCredentialPin(msg, cred string) stuckPin {
-	tail := fmt.Sprintf(envCredentialTail, cred, rpc.FleetCommand(a.daemon.fleet))
+func (a App) envCredentialPin(msg string, kind loginKind) stuckPin {
+	tail := fmt.Sprintf(envCredentialTail, kind.envVar(), rpc.FleetCommand(a.daemon.fleet))
 	// Read again with who and msg: the tail is filled in, and msg is not drawn.
 	return stuckPin{msg: msg, format: "%[1]s: " + strings.ReplaceAll(tail, "%", "%%"), standing: true}
 }
@@ -55,8 +113,8 @@ func (a App) notedEnvCredential() App {
 		return a
 	}
 	for _, agent := range a.fleet.Agents() {
-		if core.IsEnvCredential(agent.Credential) {
-			notice.Report(envCredentialNotice, agent.Credential)
+		if env := agent.login.envVar(); env != "" {
+			notice.Report(envCredentialNotice, env)
 			a.envNoticed = true
 			return a
 		}
@@ -65,22 +123,21 @@ func (a App) notedEnvCredential() App {
 }
 
 // statusLogin is the Login row's words: where the agent's login came from, and
-// nothing until it has said. "none" is a claude.ai login unless this window has
-// found claude not signed in at all, which it is not.
+// nothing until it has said. A claude.ai login is "not signed in" when this
+// window has found claude signed in to nothing at all.
 func (a App) statusLogin(agent Agent) string {
-	switch cred := agent.Credential; cred {
-	case "":
-		return ""
-	case core.CredentialNone:
+	switch agent.login {
+	case loginClaudeAI:
 		if a.signIn.out {
-			return loginNotSignIn
+			return statusNotSignedIn
 		}
-		return loginClaudeAI
-	case core.EnvAPIKey:
-		return loginAPIKey
-	case core.EnvAuthToken:
-		return loginAuthToken
-	default:
-		return cred
+		return statusClaudeAI
+	case loginKey:
+		return statusAPIKey
+	case loginToken:
+		return statusAuthToken
+	case loginOther:
+		return statusOtherLogin
 	}
+	return ""
 }

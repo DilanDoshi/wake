@@ -236,7 +236,7 @@ func TestStatusNamesEachAgentsLogin(t *testing.T) {
 		{core.CredentialNone, "claude.ai login"},
 		{envKey, "API key (environment)"},
 		{envToken, "auth token (environment)"},
-		{"apiKeyHelper", "apiKeyHelper"},
+		{"apiKeyHelper", "another source"},
 	} {
 		st := statusReport()
 		st.Sessions[0].Credential = c.cred

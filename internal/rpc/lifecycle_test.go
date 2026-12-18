@@ -56,6 +56,7 @@ var frameKinds = map[string]string{
 	"FrameParkAll":            FrameParkAll,
 	"FrameReopen":             FrameReopen,
 	"FrameSetMaxAgents":       FrameSetMaxAgents,
+	"FrameNoAPIKey":           FrameNoAPIKey,
 	"FrameRenameFleet":        FrameRenameFleet,
 	"FrameStatus":             FrameStatus,
 	"FrameStatusReply":        FrameStatusReply,

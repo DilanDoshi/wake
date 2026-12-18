@@ -57,8 +57,8 @@ func (a App) apiErrored(sessionID string, ev core.Event) App {
 		notice.Report("%s", said)
 		return a.pinAPIError(sessionID, stuckPin{msg: msg, said: said, format: unreachableFormat})
 	case core.NoticeAPIError:
-		if agent, ok := a.fleet.Agent(sessionID); ok && core.IsEnvCredential(agent.Credential) {
-			pin := a.envCredentialPin(msg, agent.Credential)
+		if agent, ok := a.fleet.Agent(sessionID); ok && agent.login.envVar() != "" {
+			pin := a.envCredentialPin(msg, agent.login)
 			pin.said = fmt.Sprintf(pin.format, who, msg)
 			notice.Report("%s", pin.said)
 			return a.pinAPIError(sessionID, pin)
