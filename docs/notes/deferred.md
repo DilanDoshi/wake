@@ -6593,8 +6593,8 @@ Left out:
   shell's `task_started` (`noteWorldEvent`, coalesced per agent: a burst costs one `ps` and at most one more,
   about 33 ms each on this machine at 1,600 processes) and at the fleet's shutdown. A claude that exits or
   crashes on its own with no Wake-initiated stop has the last look it had; a shell started after the last look
-  of a stop that lets the turn run is noted by the turn's own end (`endIfHeldOpen`'s refresh), or by the
-  shell's `task_started`. *Closes with:* the launcher reporting its group's members.
+  of a stop that lets the turn run is noted by `endIfHeldOpen`, which lists again before it ends an agent (at
+  the turn's end, and at the stop itself since BUG-82), or by the shell's `task_started`. *Closes with:* the launcher reporting its group's members.
 - **Ending a parked-held-open claude takes its own group with it.** `endIfHeldOpen` ends claude by cancelling its
   context, which kills the agent's whole group, so a child a foreground command left *in* the group (rare:
   claude gives each shell a group of its own) is gone at a park that claude held open, where a park that

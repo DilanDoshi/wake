@@ -18,12 +18,14 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"syscall"
 	"testing"
 	"time"
 
 	"github.com/google/uuid"
 
+	"github.com/DilanDoshi/wake/internal/core"
 	"github.com/DilanDoshi/wake/internal/rpc"
 )
 
@@ -471,6 +473,85 @@ func TestAShellStartedAfterTheParksListingIsSweptWhenItsTurnEndsTheAgent(t *test
 		}
 	})
 	left.wantGone(t, "a park whose turn started a shell")
+}
+
+// The same park on a machine whose ps is slow (BUG-82): the turn starts its shell
+// and ends inside the park's listing, before the stop reaches the agent, so the
+// shell is in no listing the park took. The park lists again before it ends an
+// agent a shell holds open, or the shell outlives the fleet. The listings are held
+// by hand and the turn waits on the test, so the order does not depend on how long
+// anything takes: the park's listing is held until the turn has ended, and the one
+// the shell's start asks for until the agent is parked.
+func TestAParkWhoseListingOutlastsTheTurnStillNotesTheShellItStarted(t *testing.T) {
+	dir := t.TempDir()
+	pidfile := filepath.Join(dir, "pids")
+	turnMayGoOn := filepath.Join(dir, "turn-may-go-on")
+	t.Setenv(fakePidfileEnv, pidfile)
+	t.Setenv(fakeTaskEnv, "1")
+	t.Setenv(fakeHoldEnv, "1")
+	t.Setenv(fakeLateEnv, fakeLateInTurn)
+	t.Setenv(fakeTurnAfterEnv, turnMayGoOn)
+	fakeClaudeOnPath(t, "shellgroup")
+
+	var armed atomic.Bool
+	var started atomic.Int32
+	parkSnapshotted, parkListed, shellListed := make(chan struct{}), make(chan struct{}), make(chan struct{})
+	var parkOnce, shellOnce sync.Once
+	releasePark := func() { parkOnce.Do(func() { close(parkListed) }) }
+	releaseShell := func() { shellOnce.Do(func() { close(shellListed) }) }
+	begin := func() func() {
+		if !armed.Load() {
+			return nil
+		}
+		switch started.Add(1) {
+		case 1: // the park's own
+			return func() { close(parkSnapshotted); <-parkListed }
+		case 2: // the shell's start, asking for the world to be noted
+			return func() { <-shellListed }
+		}
+		return nil
+	}
+	listingHold.Store(&begin)
+	t.Cleanup(func() { listingHold.Store(nil) })
+
+	d := startDaemon(t)
+	t.Cleanup(func() { releasePark(); releaseShell() }) // before the daemon's stop, which would wait on a held listing
+	c := attach(t, d.socket)
+	c.spawn(idAlpha, "alex")
+	c.awaitEvent(idAlpha, "ready")
+
+	c.send(rpc.Frame{Kind: rpc.FrameSend, SessionID: idAlpha, Text: "work"})
+	armed.Store(true)
+	c.send(rpc.Frame{Kind: rpc.FramePark, SessionID: idAlpha})
+	select {
+	case <-parkSnapshotted:
+	case <-time.After(testTimeout):
+		t.Fatal("the park never took its listing")
+	}
+	if err := os.WriteFile(turnMayGoOn, nil, 0o600); err != nil { // the shell starts after the snapshot
+		t.Fatal(err)
+	}
+	echoed := false
+	c.await("the end of the turn the park let run", func(f rpc.Frame) bool {
+		if f.Kind != rpc.FrameEvent || f.SessionID != idAlpha || f.Event == nil {
+			return false
+		}
+		echoed = echoed || strings.Contains(f.Event.Text, "echo: {")
+		return echoed && f.Event.Kind == core.KindTurnEnd
+	})
+
+	releasePark() // the turn ended while the park's listing was out
+	c.awaitState(idAlpha, rpc.StateParked)
+	releaseShell() // and the listing the shell's start asked for lands on a parked agent
+	d.stop(t)
+
+	left := leftovers{shell: waitForPid(t, pidfile), shellChild: waitForPid(t, pidfile+".gc"), own: waitForPid(t, pidfile+".own")}
+	t.Cleanup(func() {
+		for _, pid := range left.all() {
+			_ = syscall.Kill(pid, syscall.SIGKILL)
+		}
+	})
+	left.wantGone(t, "a park whose listing outlasted its turn")
 }
 
 // ⌃Q interrupts before it closes stdin, which is what lets claude go while its

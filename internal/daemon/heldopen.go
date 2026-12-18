@@ -14,29 +14,29 @@ import (
 func (a *agent) stopWorld() error {
 	a.noteWorld()
 	err := a.stop()
-	a.endIfHeldOpen(false)
+	a.endIfHeldOpen()
 	return err
 }
 
 // endIfHeldOpen ends a stopped agent claude would otherwise keep, once it is between
 // turns: none open (claude opens one itself when a background task finishes), none
 // owed, and no message Wake wrote still to run. endProcess, not kill, so a park's
-// label survives for completePark. refresh notes the world once more first: from a
-// turn's end, a shell may have started after the stop's listing.
+// label survives for completePark. It notes the world once more first, for a shell
+// that started after the stop's listing: a turn the stop let run can start one and
+// end inside a slow listing, before stopped is set, and ending the agent unnoted
+// leaves the shell to outlive the fleet (BUG-82).
 //
 // It is a park's backstop, not a quit's: an agent being quit was interrupted, which
 // frees claude from its shell (checked live on 2.1.329), so it exits by itself and
 // only the grace's kill is for one that does not.
-func (a *agent) endIfHeldOpen(refresh bool) {
+func (a *agent) endIfHeldOpen() {
 	a.mu.Lock()
 	held := a.stopped && !a.quitting && !a.ended && !a.owed && !a.turnOpen && len(a.unstarted) == 0 && a.runsShellLocked()
 	a.mu.Unlock()
 	if !held {
 		return
 	}
-	if refresh {
-		a.noteWorld()
-	}
+	a.noteWorld()
 	logf("wake: session %s is held open by a background shell after its stop; ending its process", a.id)
 	a.endProcess()
 }

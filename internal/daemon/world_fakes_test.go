@@ -40,6 +40,9 @@ const (
 	// fakeSelfTurnEnv makes the agent open a turn of its own after "ready", this
 	// long: claude does, when a background task finishes.
 	fakeSelfTurnEnv = "WAKE_FAKE_SELFTURN"
+	// fakeTurnAfterEnv names a file a turn waits for before it goes on, so a test
+	// decides what happens first instead of a delay doing it.
+	fakeTurnAfterEnv = "WAKE_FAKE_TURN_AFTER"
 	// fakeIgnoreInterruptEnv makes the agent acknowledge an interrupt and do
 	// nothing about it, as a claude wedged past one would: it is not freed from
 	// its shell, so only the daemon's kill after the grace ends it.
@@ -149,6 +152,11 @@ func fakeShellGroup(sid string) int {
 			fmt.Printf(`{"type":"command_lifecycle","command_uuid":%q,"state":"started","session_id":%q}`+"\n", m[1], sid)
 		}
 		time.Sleep(delay)
+		if after := os.Getenv(fakeTurnAfterEnv); after != "" {
+			for _, err := os.Stat(after); err != nil; _, err = os.Stat(after) {
+				time.Sleep(10 * time.Millisecond)
+			}
+		}
 		if lateMode == fakeLateInTurn && shell == nil {
 			shell = launchShell(sid, pidfile)
 		}
