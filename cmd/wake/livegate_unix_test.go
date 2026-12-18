@@ -4,26 +4,24 @@
 // hand (docs/release-qa.md), each driven through the real binary and a real
 // claude and asserted on the screen. Run by `make live`, never by `make ci`.
 //
-// This file is the setup they share. What it guarantees, because a live test
-// that goes wrong goes wrong on the operator's own machine:
+// The setup they share, because a live test that goes wrong goes wrong on the
+// operator's own machine:
 //
-//   - The fleet is a fresh scratch socket under the temp directory, always: an
-//     inherited WAKE_SOCKET (a Wake session exports its own fleet's) is
-//     replaced, never trusted, and a socket anywhere near ~/.wake is refused.
-//   - No credential or session marker is inherited: ANTHROPIC*, CLAUDE* and
-//     CMUX* are dropped, so an API key cannot bill and a child-session marker
-//     cannot stop transcripts being saved. The login lives in the real HOME,
-//     which is the one thing left alone.
-//   - The model is WAKE_LIVE_MODEL (Sonnet) at low effort, and the transcripts
-//     are read back: a turn that ran on another model fails the test.
-//   - Nothing is left behind: the transcripts, session-env directories and
-//     processes of the sessions the run started are removed or reported.
+//   - The fleet is a fresh scratch socket, always: an inherited WAKE_SOCKET (a Wake
+//     session exports its own fleet's) is replaced, and one near ~/.wake is refused.
+//   - ANTHROPIC*, CLAUDE* and CMUX* are dropped, so an API key cannot bill. The
+//     login lives in the real HOME, the one thing left alone.
+//   - The model is WAKE_LIVE_MODEL (a full id; Sonnet) at low effort, and the
+//     transcripts are read back: a turn on another model fails the test.
+//   - The transcripts and session-env of every session the run started, parked
+//     ones included, are removed (kept when the test failed, for the diagnosis),
+//     and a process still carrying one of their ids is reported. A go test
+//     timeout skips every cleanup: `wake status` on the scratch socket and `ps` say what is left.
 
 package main
 
 import (
 	"cmp"
-	"encoding/json"
 	"fmt"
 	"os"
 	"os/exec"
@@ -36,6 +34,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/DilanDoshi/wake/internal/core"
 	"github.com/DilanDoshi/wake/internal/daemon"
 )
 
@@ -73,6 +72,9 @@ func liveEnv(t *testing.T) string {
 			}
 		}
 	}
+	if model := liveModel(); !strings.HasPrefix(model, "claude-") {
+		t.Fatalf("%s=%q is not a full model id (claude-...): transcripts record full ids, and the model check reads them", liveModelEnv, model)
+	}
 	t.Setenv("ANTHROPIC_MODEL", liveModel())
 	t.Setenv("CLAUDE_CODE_EFFORT_LEVEL", liveEffort)
 	t.Setenv("CLAUDE_CODE_SAFE_MODE", "1")
@@ -82,14 +84,12 @@ func liveEnv(t *testing.T) string {
 	return socket
 }
 
-// refuseARealFleet fails the test before anything starts unless WAKE_SOCKET is
-// the fresh scratch socket this test made, outside ~/.wake.
+// refuseARealFleet fails the test before anything starts unless the scratch
+// socket is under the temp directory and outside ~/.wake.
 func refuseARealFleet(t *testing.T, socket string) {
 	t.Helper()
 	home, _ := os.UserHomeDir()
 	switch {
-	case os.Getenv("WAKE_SOCKET") != socket:
-		t.Fatalf("WAKE_SOCKET is %q, not the scratch socket %q: a live run never uses another fleet", os.Getenv("WAKE_SOCKET"), socket)
 	case !underTempDir(socket, ""):
 		t.Fatalf("the scratch socket %q is not under the temp directory", socket)
 	case home != "" && strings.HasPrefix(socket, filepath.Join(home, ".wake")+string(filepath.Separator)):
@@ -119,24 +119,22 @@ func newLiveRun(t *testing.T) *liveRun {
 // just before the window is closed, while the daemon can still say.
 func (r *liveRun) start(t *testing.T, dir string, args ...string) *screen {
 	t.Helper()
+	if got := os.Getenv("WAKE_SOCKET"); got != r.socket {
+		t.Fatalf("WAKE_SOCKET is %q, not this run's scratch socket %q: a live run never uses another fleet", got, r.socket)
+	}
 	s := startWakeIn(t, dir, liveCols, liveRows, args...)
 	t.Cleanup(r.note)
 	return s
 }
 
-// note adds the sessions the daemon's roster holds to the run's.
+// note adds every session the fleet holds, live or parked, to the run's. The
+// daemon's own report is asked: a session parked by hand has left its roster file.
 func (r *liveRun) note() {
-	raw, err := os.ReadFile(filepath.Join(filepath.Dir(r.socket), "sessions.json"))
+	st, err := daemon.Status(r.socket)
 	if err != nil {
 		return
 	}
-	var rows []struct {
-		ID string `json:"id"`
-	}
-	if json.Unmarshal(raw, &rows) != nil {
-		return
-	}
-	for _, row := range rows {
+	for _, row := range slices.Concat(st.Sessions, st.Parked) {
 		if sessionUUID.MatchString(row.ID) && !slices.Contains(r.ids, row.ID) {
 			r.ids = append(r.ids, row.ID)
 		}
@@ -319,12 +317,16 @@ func (r *liveRun) finish(t *testing.T) {
 	r.reportLeftovers(t)
 	for _, id := range r.ids {
 		r.checkModel(t, id)
+		if path, ok := transcriptPath(id); ok && t.Failed() {
+			t.Logf("kept for the diagnosis (delete it when done): %s", path)
+			continue
+		}
 		forgetSession(t, id)
 	}
 }
 
-// reportLeftovers fails the test for each process still carrying one of the
-// run's session ids, and signals it: the id is the run's own, minted by Wake.
+// reportLeftovers fails the test for each agent process still started with one
+// of the run's session ids, and signals it: the id is the run's own, minted by Wake.
 func (r *liveRun) reportLeftovers(t *testing.T) {
 	t.Helper()
 	for deadline := time.Now().Add(10 * time.Second); ; time.Sleep(250 * time.Millisecond) {
@@ -351,7 +353,9 @@ func (r *liveRun) leftovers() []int {
 	for line := range strings.SplitSeq(string(out), "\n") {
 		pid, cmd, _ := strings.Cut(strings.TrimSpace(line), " ")
 		n, err := strconv.Atoi(pid)
-		if err == nil && slices.ContainsFunc(r.ids, func(id string) bool { return strings.Contains(cmd, id) }) {
+		if err == nil && slices.ContainsFunc(r.ids, func(id string) bool {
+			return slices.ContainsFunc(core.SessionArgvMarkers(id), func(m string) bool { return strings.Contains(cmd, m) })
+		}) {
 			pids = append(pids, n)
 		}
 	}

@@ -54,20 +54,16 @@ func reversed(word string) string {
 }
 
 // liveRewind rewinds the conversation of agent name, in the pane that holds the
-// keys, to the prompt `back` places older than its newest, restoring the
-// conversation only: esc esc opens the picker, ↓ moves, ↵ picks the prompt and ↵
-// again takes the first choice.
-func liveRewind(t *testing.T, s *screen, name string, back int) {
+// keys, to its newest prompt, restoring the conversation only: esc esc opens the
+// picker (which starts on the newest prompt), ↵ picks it and ↵ again takes the
+// first choice.
+func liveRewind(t *testing.T, s *screen, name string) {
 	t.Helper()
 	s.send("\x1b")
 	s.settle()
 	s.send("\x1b")
 	if !awaitLive(t, s, "the rewind picker", "rewind @"+name+" to…") {
 		t.FailNow()
-	}
-	for range back {
-		s.send("\x1b[B")
-		s.settle()
 	}
 	s.send("\r")
 	if !awaitLive(t, s, "the rewind's second step", "Restore conversation") {
@@ -108,7 +104,7 @@ func TestLiveRewindRedrawsThePaneAndKeepsTheReplacement(t *testing.T) {
 
 	liveReply(t, s, askReversed("PLUM"), reversed("PLUM"))
 	liveReply(t, s, askReversed("CHERRY"), reversed("CHERRY"))
-	liveRewind(t, s, "maya", 0)
+	liveRewind(t, s, "maya")
 	awaitRewound(t, s, askReversed("CHERRY"), reversed("CHERRY"))
 	if !strings.Contains(s.text(), reversed("PLUM")) {
 		t.Errorf("the rewind to the second prompt dropped the first turn too.\n%s", s.dump())
@@ -143,7 +139,7 @@ func TestLiveRewindToTheOnlyPromptIsAcceptedAndEmptiesThePane(t *testing.T) {
 	liveReply(t, s, askReversed("LEMON"), reversed("LEMON"))
 	awaitLocalCommandRecord(t, r, "otto")
 	logFrame(t, s, "one turn answered, before the rewind")
-	liveRewind(t, s, "otto", 0)
+	liveRewind(t, s, "otto")
 	awaitRewound(t, s, askReversed("LEMON"), reversed("LEMON"))
 	logFrame(t, s, "after the rewind to the only prompt")
 	if n := strings.Count(s.text(), promptHead(askReversed("LEMON"))); n != 1 {
@@ -166,17 +162,23 @@ func awaitLocalCommandRecord(t *testing.T, r *liveRun, name string) {
 }
 
 // A message taken up mid-turn is not a prompt, and it is a later turn claude
-// counts: a rewind to the prompt before it is accepted.
+// counts: a rewind to the prompt before it is accepted. The first turn comes
+// first, and its /model record: that record is the tip a rewind declares whenever
+// nothing counted is later, so it must be behind the steered turn for the steer
+// to be what decides.
 func TestLiveRewindBehindASteerIsAccepted(t *testing.T) {
 	r := newLiveRun(t)
 	s := startLiveAgent(t, r, "nell")
+
+	liveReply(t, s, askReversed("FIG"), reversed("FIG"))
+	awaitLocalCommandRecord(t, r, "nell")
 
 	s.send(askSlowReversed("KIWI", 8) + "\r")
 	if !seen(s, "working", liveTimeout) {
 		t.Fatalf("the turn never started.\n%s", s.dump())
 	}
 	s.send("Also reply with the word MANGO spelled backwards, in capital letters.\r")
-	if !awaitLive(t, s, "the reply to the first prompt", reversed("KIWI")) || !awaitLive(t, s, "the reply to the steer", reversed("MANGO")) {
+	if !awaitLive(t, s, "the reply to the prompt", reversed("KIWI")) || !awaitLive(t, s, "the reply to the steer", reversed("MANGO")) {
 		t.FailNow()
 	}
 	liveIdle(t, s)
@@ -185,9 +187,9 @@ func TestLiveRewindBehindASteerIsAccepted(t *testing.T) {
 	}
 	r.note()
 
-	liveRewind(t, s, "nell", 0)
+	liveRewind(t, s, "nell")
 	awaitRewound(t, s, askSlowReversed("KIWI", 8), reversed("KIWI"))
-	if strings.Contains(s.text(), reversed("MANGO")) {
-		t.Errorf("the pane still draws the steer's answer after the rewind.\n%s", s.dump())
+	if text := s.text(); strings.Contains(text, reversed("MANGO")) || !strings.Contains(text, reversed("FIG")) {
+		t.Errorf("after the rewind the pane should keep the first turn and lose the steer's answer.\n%s", s.dump())
 	}
 }

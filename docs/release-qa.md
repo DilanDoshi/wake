@@ -28,27 +28,32 @@ The owner's real fleet runs on `~/.wake`, and the owner's login and usage allowa
 `HOME`. A QA run touches neither more than it must.
 
 - **A fresh scratch `WAKE_SOCKET` per scenario, under `$QA_ROOT`.** Never `~/.wake`, never an inherited
-  `WAKE_SOCKET` (a Wake session exports its own fleet's), never a socket set by hand outside the root.
-  `scripts/qa-start.sh` refuses all three. The only `wake` call without one is read-only `wake status` /
-  `wake fleets` against your own sockets.
-- **`QA_ROOT` is under `/tmp`** (default `/tmp/wake-qa`). Project directories, sockets, scratch HOMEs, the
-  driver's files and the build all live there; put nothing outside it and the repo's worktree.
+  `WAKE_SOCKET` (a Wake session exports its own fleet's), never a path that climbs out of the root by a `..`
+  or a symlink. `scripts/qa-start.sh` (every window) and `scripts/qa-wake.sh` (every `wake` call outside a
+  window: `status`, `fleets`, `stop`) refuse all of these. **Never type a bare `wake`**: an exported
+  `WAKE_SOCKET` does not survive from one tool call to the next, and the one you inherit is the owner's
+  fleet. Put the socket on the same line: `WAKE_SOCKET=$QA_ROOT/s1/wake.sock scripts/qa-wake.sh status`.
+- **`QA_ROOT` is under `/tmp`** (default `/tmp/wake-qa`; yours, not a symlink). Project directories,
+  sockets, scratch HOMEs, the driver's files and the build all live there; put nothing outside it and the
+  repo's worktree.
 - **Use only the candidate's binary**: `$QA_ROOT/bin/wake`, a symlink to the build under test, first on the
-  `PATH` `qa-start.sh` gives every window (so an agent's own `wake status` reaches it too). Never `wake` on
-  the owner's `PATH`, `~/go/bin/wake`, or any binary you did not build; never replace one.
-- **Scrub the environment.** `qa-start.sh` drops `ANTHROPIC*`, `CLAUDE*`, `CMUX*` and the terminal-detection
-  variables: an API key would bill, and a child-session variable stops transcripts being saved.
+  `PATH` both scripts give (so an agent's own `wake status` reaches it too), and required by them. Never
+  `wake` on the owner's `PATH`, `~/go/bin/wake`, or any binary you did not build; never replace one.
+- **Scrub the environment.** The scripts drop `ANTHROPIC*`, `CLAUDE*`, `CMUX*`, `WAKE_*` and the
+  terminal-detection variables: an API key would bill, and a child-session variable stops transcripts being
+  saved.
 - **Live turns need the real `HOME`**, because the login lives there. **Named-fleet verbs** (`wake fleets`,
   `--fleet`, `/wake-name`, `--max-agents`, a stop removing the fleet's directory) run in a **scratch
-  `HOME`** (`QA_HOME=$QA_ROOT/home-x QA_NOSOCK=1`): there is no login there, so no real turns, which costs
-  nothing and is enough for them.
+  `HOME`** (`QA_HOME=$QA_ROOT/home-x QA_NOSOCK=1`, which is refused without the `QA_HOME`): there is no
+  login there, so no real turns, which costs nothing and is enough for them.
 - **Models: Haiku 5.5, low effort**, `--model claude-haiku-5-5 --effort low`, and tiny turns (a word spelled
   backwards). *Standing choice pending the owner's confirmation; until then it is what the v0.1.20 run was
   approved for, and every other live test is Sonnet-only.* **Verify it from the transcripts** at the end:
   every assistant record names the model, bar claude's own `<synthetic>` resume-close.
 - **The manager is started without `CLAUDE_CODE_SAFE_MODE`** (safe mode starts no MCP server, so it would
   have no tools): `wake manager --model claude-haiku-5-5 --effort low`. A bare `wake` takes no model flag.
-  Ordinary agents may use `CLAUDE_CODE_SAFE_MODE=1`, except where you test `/mcp`.
+  Ordinary agents may run with `QA_SAFE_MODE=1` (the scripts drop the caller's `CLAUDE_CODE_SAFE_MODE`, so it is
+  asked for by name), except where you test `/mcp`.
 - **A usage cap.** The five-hour bar under the roster is shared with every other session. Read it before each
   batch (it only moves when a turn's `rate_limit_event` lands). **At about 70% stop and tell the
   orchestrator; at 95% never continue.** Tiny turns cost almost nothing, so it is the other sessions that
@@ -58,8 +63,8 @@ The owner's real fleet runs on `~/.wake`, and the owner's login and usage allowa
 - **No `make ci`, no `go test ./...`.** A targeted `go test -run` is fine. No `ScheduleWakeup` fallback timers.
 - **Kill only PIDs you started, by literal PID**, then confirm with `ps -p`. No `pkill`, no `killall`: `ps`
   also lists the owner's own `claude` and `wake` processes.
-- **Before any `wake stop`, run `wake status` on that socket as its own step and read it.** `stop` ends every
-  agent and forgets the park book.
+- **Before any `wake stop`, run `scripts/qa-wake.sh status` on that socket as its own step and read it.**
+  `stop` ends every agent and forgets the park book.
 - **Never paste a raw claude frame** (an `init` is an environment dump: skills, plugins, paths) into a report.
   Cite a fixture and a line, or quote the screen.
 
@@ -83,25 +88,28 @@ test is the one you checked out (`git rev-parse HEAD` there).
 `scripts/qa-start.sh` starts a window with the guards above.
 
 ```sh
+# Shell state does not outlive a tool call: define t and S in each one.
 t() { "$QA_ROOT/venv/bin/python" scripts/qa-term.py "$@"; }
-export WAKE_SOCKET=$QA_ROOT/s1/wake.sock       # a fresh directory per scenario
-scripts/qa-start.sh w1 200 50 "$QA_ROOT/proj/s1" -- wake manager --model claude-haiku-5-5 --effort low
-scripts/qa-start.sh w2 200 50 "$QA_ROOT/proj/s1" -- wake new maya --model claude-haiku-5-5 --effort low
+S=$QA_ROOT/s1/wake.sock                        # a fresh directory per scenario
+WAKE_SOCKET=$S scripts/qa-start.sh w1 200 50 "$QA_ROOT/proj/s1" -- wake manager --model claude-haiku-5-5 --effort low
+WAKE_SOCKET=$S scripts/qa-start.sh w2 200 50 "$QA_ROOT/proj/s1" -- wake new maya --model claude-haiku-5-5 --effort low
 t type w2 'spell the word ready backwards, nothing else'; t key w2 enter
 t wait w2 'ydaer' 60            # a string the prompt never typed; exit 0 on a match, 1 on timeout
 t screen w2                     # the numbered screen;  t rect w2 X0 X1 Y0 Y1;  t grep w2 REGEX
 t click w2 120 4 shift          # 0-based cells; shift|ctrl|both; drag, wheel, status, quit
+WAKE_SOCKET=$S scripts/qa-wake.sh status
 ```
 
 Read a pane with `rect`: `cut -c` on box-drawing text is bytes and lies. A pane's width is the window less the
 sidebar, so count columns from the screen text. The caret is not in the screen buffer (Wake draws its own),
 so probe which pane has the keys by typing a marker character and seeing whose composer receives it.
-`t quit` ends the client only; the daemon and its agents stay until `wake stop`.
+`t quit NAME` ends the client only: the driver goes with it, but the daemon and its agents stay until
+`scripts/qa-wake.sh stop`.
 
 ## Coverage
 
-Run `make live` on the candidate first (the release step does): its scenarios are deterministic and are not
-repeated here. Then, in this order:
+Run `make live` on the candidate first (the release step does): its scenarios are scripted (they still depend on what
+the model does, and say so when it does not) and are not repeated here. Then, in this order:
 
 ### A. Everything new since the last tag
 
@@ -119,8 +127,9 @@ silently dropped. Keep a table: PR, behaviour tried, result.
 
 ### B. The core journey (a regression check of everything before the tag)
 
-1. **Bare `wake`**, then ask the manager for a team of three on Haiku. `@name` routing, `@team`, open
-   mention mode, `↵` sends, `⌃]` sends now.
+1. **The manager first** (`wake manager --model claude-haiku-5-5 --effort low`, which opens no window), then a
+   bare `wake` window on the same scratch socket, and ask the manager for a team of three on
+   `claude-haiku-5-5` at low effort. `@name` routing, `@team`, open mention mode, `↵` sends, `⌃]` sends now.
 2. **A conversation at full fidelity**: a permission ask card and a question card (ask the agent to use
    `AskUserQuestion`), `esc` interrupts, `esc esc` opens the rewind picker (restoring *code* on a git
    repository, too: it is automatable and has never been run), `↑` takes back a queued message.
@@ -129,11 +138,12 @@ silently dropped. Keep a table: PR, behaviour tried, result.
    `@` and `/` completion menus.
 5. **`⌃C` parks, then `/resume`; `/park @team`, `/resume <team>`, `/quit @team`** (the question-card confirm).
    An agent on several teams.
-6. **`⌃Q⌃Q`, then `wake --fleet <name>` reopens as left**: a working agent continues, an idle one stays idle,
-   one parked by hand stays parked, with a manager and teams in the fleet (the `make live` scenario has
-   neither).
+6. **`⌃Q⌃Q`, then a bare `wake` on the same scratch socket reopens as left** (a hand-set socket names no
+   fleet, so not `--fleet`): a working agent continues, an idle one stays idle, one parked by hand stays
+   parked, with teams in the fleet (the `make live` scenario has a manager but no teams).
 7. **`wake fleets`, `wake status --team <name>`, `/wake-name`, `--max-agents`**, and `wake stop` on your own
-   scratch fleet (`wake status` first, as its own step).
+   scratch fleet (`scripts/qa-wake.sh status` first, as its own step). `fleets`, `--fleet` and `/wake-name`
+   run in a scratch `HOME` (above): no login, so no turns.
 8. **A new user's first launch**, in a scratch `HOME` with no login: the not-signed-in warning, and
    `wake setup-terminal` and `--check-clicks` in a pty (they print, and must write nothing unasked).
 
@@ -182,9 +192,11 @@ One entry per finding, sent as you confirm it:
 **The final summary**: pass or fail per area (A's table, B's eight items, C), every finding, the human-only
 list for the owner, the usage the run consumed, **and confirmation of cleanup**:
 
-- every fleet stopped (`wake status` first), no `wake` daemon or `claude` process of yours left (`ps -p` on
-  each literal PID you started);
-- `$QA_ROOT` removed, with its project directories;
+- every fleet stopped (`scripts/qa-wake.sh status` first), every window ended (`t quit NAME`, which ends its
+  driver), no `wake` daemon, driver or `claude` process of yours left (`ps -p` on each literal PID you
+  started; the PIDs are in `$QA_ROOT/drv/NAME.pid`);
+- `$QA_ROOT` removed, with its project directories, **after** the windows are ended: a driver outlives the
+  directory that holds its files;
 - the matching transcript directories under `~/.claude/projects` (the slug of `/private/tmp/wake-qa/…`) and
   `~/.claude/session-env/<id>` removed by literal path, `~/.claude.json` checked for a key naming `$QA_ROOT`,
   and `~/.wake/friends.json` byte-identical to before (`/friends` previews without writing; `esc` cancels);
@@ -212,7 +224,7 @@ severity, each waiver and who gave it, and the areas not run with the reason.
   every turn: poll densely to catch the others.
 - **`env -i` drops `USER`**, which makes `claude auth status` say signed out; scrub by name instead.
 - **A killed daemon leaves its agents** as orphans until the next bare `wake` reaps them (status says
-  `orphaned`). End a fleet with `wake stop`, never a signal.
+  `orphaned`). End a fleet with `scripts/qa-wake.sh stop`, never a signal.
 - **zsh does not split an unquoted `$VAR` into words** (wrap a command in a script); BSD `sed -i` needs a
   suffix argument (use `perl -pi` or Python).
 - **Wake draws what claude records**: after `esc` mid-answer the partial paragraph stays, because claude

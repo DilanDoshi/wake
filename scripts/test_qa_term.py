@@ -6,6 +6,7 @@ No claude and no wake: a pty and `cat -v`.
 """
 import os
 import shutil
+import socket
 import subprocess
 import sys
 import tempfile
@@ -102,6 +103,52 @@ class Driver(unittest.TestCase):
         self.assertNotEqual(out.returncode, 0)
         self.assertIn("under /tmp", out.stderr)
 
+    def test_a_client_that_hangs_up_mid_request_does_not_end_the_driver(self) -> None:
+        self.serve("h", ECHO)
+        for _ in range(3):
+            c = socket.socket(socket.AF_UNIX)
+            c.connect(os.path.join(self.root, "drv", "h.ctl"))
+            c.sendall(b'{"op":"screen"}\n')
+            c.close()
+        time.sleep(0.3)
+        self.assertIn('"alive": true', self.run_verb("status", "h").stdout)
+
+    def test_a_silent_client_does_not_block_the_next_one(self) -> None:
+        self.serve("m", ECHO)
+        silent = socket.socket(socket.AF_UNIX)
+        silent.connect(os.path.join(self.root, "drv", "m.ctl"))
+        started = time.time()
+        self.assertIn('"alive": true', self.run_verb("status", "m").stdout)
+        self.assertLess(time.time() - started, 15)
+        silent.close()
+
+    def test_what_the_driver_writes_is_private(self) -> None:
+        self.serve("p", ECHO)
+        drv = os.path.join(self.root, "drv")
+        self.assertEqual(os.stat(drv).st_mode & 0o077, 0)
+        self.assertEqual(os.stat(os.path.join(drv, "p.raw")).st_mode & 0o077, 0)
+
+    def test_a_name_longer_than_forty_is_refused(self) -> None:
+        out = subprocess.run([sys.executable, DRIVER, "serve", "n" * 41, "10", "3", "--", "true"], env=self.env, capture_output=True, text=True, timeout=30)
+        self.assertNotEqual(out.returncode, 0)
+        self.assertIn("NAME is", out.stderr)
+
+    def test_a_socket_path_too_long_fails_before_the_client_is_started(self) -> None:
+        long_root = "/tmp/" + "r" * 90
+        marker = "31.41592"  # only this test runs a `sleep` for this long
+        try:
+            out = subprocess.run(
+                [sys.executable, DRIVER, "serve", "n", "10", "3", "--", "sleep", marker],
+                env={**self.env, "QA_ROOT": long_root}, capture_output=True, text=True, timeout=30,
+            )
+            self.assertNotEqual(out.returncode, 0)
+            left = subprocess.run(["pgrep", "-f", "sleep " + marker], capture_output=True, text=True).stdout.split()
+            for pid in left:  # ours alone: nothing else sleeps for this long
+                os.kill(int(pid), 9)
+            self.assertEqual(left, [], "the client was started before the socket was bound")
+        finally:
+            shutil.rmtree(long_root, ignore_errors=True)
+
     def test_a_verb_refuses_a_name_that_climbs(self) -> None:
         out = self.run_verb("status", "../x")
         self.assertNotEqual(out.returncode, 0)
@@ -115,9 +162,11 @@ class Driver(unittest.TestCase):
 
 
 class Launcher(unittest.TestCase):
-    """qa-start.sh's refusals: each one before anything starts. They run without pyte."""
+    """The guards of qa-start.sh and qa-wake.sh: each refusal comes before anything starts.
+    They run without pyte."""
 
     START = os.path.join(HERE, "qa-start.sh")
+    WAKE = os.path.join(HERE, "qa-wake.sh")
 
     def setUp(self) -> None:
         self.root = tempfile.mkdtemp(dir="/tmp", prefix="qa-launch-test-")
@@ -129,34 +178,55 @@ class Launcher(unittest.TestCase):
         shutil.rmtree(self.root, ignore_errors=True)
         shutil.rmtree(self.outside, ignore_errors=True)
 
-    def start(self, socket: str | None = None, cwd: str | None = None, **extra: str) -> subprocess.CompletedProcess:
+    def candidate(self) -> None:
+        """A stand-in for the build under test, so the refusals before it can be told apart."""
+        os.makedirs(self.root + "/bin")
+        with open(self.root + "/bin/wake", "w") as f:
+            f.write('#!/bin/sh\necho "ran:$WAKE_SOCKET:$HOME:$*"\n')
+        os.chmod(self.root + "/bin/wake", 0o755)
+
+    def run_script(self, script: str, args: list[str], socket: str | None = None, **extra: str) -> subprocess.CompletedProcess:
         env = {**self.env, **extra}
         if socket is not None:
             env["WAKE_SOCKET"] = socket
-        cmd = [self.START, "x", "80", "10", cwd or os.path.join(self.root, "proj"), "--", "true"]
-        return subprocess.run(cmd, env=env, capture_output=True, text=True, timeout=30)
+        return subprocess.run([script, *args], env=env, capture_output=True, text=True, timeout=30)
+
+    def start(self, socket: str | None = None, cwd: str | None = None, cmd: str = "true", **extra: str) -> subprocess.CompletedProcess:
+        return self.run_script(self.START, ["x", "80", "10", cwd or os.path.join(self.root, "proj"), "--", cmd], socket, **extra)
 
     def refused(self, out: subprocess.CompletedProcess, why: str) -> None:
         self.assertEqual(out.returncode, 2, out.stdout + out.stderr)
         self.assertIn(why, out.stdout + out.stderr)
         self.assertFalse(os.path.exists(os.path.join(self.root, "drv", "x.ctl")))
 
-    def test_a_name_is_a_file_name_and_nothing_else(self) -> None:
-        sock = self.root + "/f/s"
-        for bad in ("../x", "a/b", "", "a b"):
-            self.refused(subprocess.run([self.START, bad, "80", "10", self.root + "/proj", "--", "true"], env={**self.env, "WAKE_SOCKET": sock}, capture_output=True, text=True, timeout=30), "NAME is")
-
     def test_an_inherited_or_missing_socket_is_refused(self) -> None:
         self.refused(self.start(socket=os.path.expanduser("~/.wake/fleets/x/daemon.sock")), "not under")
         self.refused(self.start(), "WAKE_SOCKET is unset")
+
+    def test_a_name_is_a_file_name_and_nothing_else(self) -> None:
+        sock = self.root + "/f/s"
+        for bad in ("../x", "a/b", "", "a b"):
+            out = self.run_script(self.START, [bad, "80", "10", self.root + "/proj", "--", "true"], sock)
+            self.refused(out, "NAME is")
 
     def test_a_dot_dot_cannot_climb_out_of_the_root(self) -> None:
         self.refused(self.start(socket=self.root + "/../" + os.path.basename(self.outside) + "/s"), "has a ..")
 
     def test_a_symlink_inside_the_root_cannot_lead_out_of_it(self) -> None:
         os.symlink(self.outside, os.path.join(self.root, "link"))
-        self.refused(self.start(socket=self.root + "/link/s"), "resolves outside")
+        for sock in ("/link/s", "/link/deeper/s"):
+            self.refused(self.start(socket=self.root + sock), "resolves outside")
         self.assertEqual(os.listdir(self.outside), [])  # nothing was made over there
+
+    def test_a_root_that_is_a_symlink_is_refused(self) -> None:
+        link = self.outside + "-link"
+        os.symlink(self.outside, link)
+        try:
+            out = self.run_script(self.START, ["x", "80", "10", link + "/p", "--", "true"], link + "/f/s", QA_ROOT=link)
+            self.assertEqual(out.returncode, 2, out.stdout + out.stderr)
+            self.assertIn("symlink", out.stdout + out.stderr)
+        finally:
+            os.unlink(link)
 
     def test_the_project_directory_and_config_home_stay_in_the_root(self) -> None:
         sock = self.root + "/f/s"
@@ -165,6 +235,38 @@ class Launcher(unittest.TestCase):
 
     def test_a_scratch_home_must_be_in_the_root_too(self) -> None:
         self.refused(self.start(QA_HOME=self.outside, QA_NOSOCK="1"), "QA_HOME is not under")
+
+    def test_no_socket_needs_a_scratch_home(self) -> None:
+        self.refused(self.start(QA_NOSOCK="1"), "needs QA_HOME")
+        self.refused(self.start(socket=self.root + "/f/s", QA_NOSOCK="1"), "needs QA_HOME")
+
+    def test_a_wake_window_needs_the_candidate_built(self) -> None:
+        self.refused(self.start(socket=self.root + "/f/s", cmd="wake"), "no candidate")
+
+    def test_wake_runs_the_candidate_on_the_scratch_socket_and_nothing_else(self) -> None:
+        sock = self.root + "/f/s"
+        self.assertEqual(self.run_script(self.WAKE, ["status"], os.path.expanduser("~/.wake/fleets/x/daemon.sock")).returncode, 2)
+        self.assertEqual(self.run_script(self.WAKE, ["status"]).returncode, 2)  # no socket
+        self.assertIn("no candidate", self.run_script(self.WAKE, ["status"], sock).stdout)
+        self.candidate()
+        out = self.run_script(self.WAKE, ["status", "--team", "t"], sock)
+        self.assertEqual(out.stdout.strip(), f"ran:{sock}:{os.environ['HOME']}:status --team t", out.stderr)
+
+    def test_the_scrub_leaves_the_scratch_socket_and_the_candidates_path(self) -> None:
+        self.candidate()
+        junk = dict(WAKE_FRIENDS_FILE="x", WAKE_PROJECTS="x", ZELLIJ="1", CLAUDECODE="1", ANTHROPIC_API_KEY="k", CMUX_X="1", GHOSTTY_RESOURCES_DIR="x", QA_SAFE_MODE="1")
+        sock = self.root + "/f/s"
+        out = subprocess.run(
+            ["bash", "-c", f'. "{HERE}/qa-guard.sh"; env'],
+            env={**self.env, **junk, "WAKE_SOCKET": sock},
+            capture_output=True, text=True, timeout=30,
+        )
+        got = dict(l.split("=", 1) for l in out.stdout.splitlines() if "=" in l)
+        for gone in ("WAKE_FRIENDS_FILE", "WAKE_PROJECTS", "ZELLIJ", "CLAUDECODE", "ANTHROPIC_API_KEY", "CMUX_X", "GHOSTTY_RESOURCES_DIR"):
+            self.assertNotIn(gone, got)
+        self.assertEqual(got["WAKE_SOCKET"], sock)
+        self.assertEqual(got["CLAUDE_CODE_SAFE_MODE"], "1")  # given back on request, never inherited
+        self.assertTrue(got["PATH"].startswith(self.root + "/bin:"), got["PATH"])
 
 
 if __name__ == "__main__":

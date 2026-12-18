@@ -27,6 +27,37 @@ func awaitParkedFleet(t *testing.T, socket string, n int) {
 	t.Fatalf("the daemon a ⌃Q parked never left %d sessions in its book", n)
 }
 
+// spawnAnswered starts agent name from main chat and has it answer one turn: a
+// session that never took one has no transcript to be woken from, so it would not
+// come back at all. The word is no palindrome: an answer equal to its prompt proves
+// nothing. Every session is noted as it appears, a parked one included.
+func spawnAnswered(t *testing.T, r *liveRun, s *screen, name, word string) {
+	t.Helper()
+	liveSay(s, "/new "+name+" --max-budget-usd "+liveBudget)
+	awaitRosterState(t, s, name, idleGlyphs)
+	s.send("\x1b") // clears the mention /new drafts
+	s.settle()
+	liveSay(s, "@"+name+" "+askReversed(word))
+	if !awaitLive(t, s, "@"+name+"'s reply", reversed(word)) {
+		t.FailNow()
+	}
+	liveIdle(t, s)
+	r.note()
+}
+
+// quitAndReopen is ⌃Q⌃Q and a second window on the same scratch fleet, which is
+// what brings the fleet back as it was left (a bare wake, never --fleet: a
+// hand-set socket names no fleet).
+func quitAndReopen(t *testing.T, r *liveRun, s *screen, dir string) *screen {
+	t.Helper()
+	s.send("\x11") // ⌃Q (arm)
+	s.await("park all & quit")
+	s.send("\x11") // ⌃Q (confirm)
+	awaitParkedFleet(t, r.socket, 3)
+	r.note()
+	return r.start(t, dir)
+}
+
 func TestLiveQuitReopensTheFleetAsLeft(t *testing.T) {
 	r := newLiveRun(t)
 	dir := liveProject(t)
@@ -35,22 +66,8 @@ func TestLiveQuitReopensTheFleetAsLeft(t *testing.T) {
 		t.Fatalf("`wake new maya` opened a conversation with @%s.\n%s", got, s.dump())
 	}
 	closeConversation(t, s, "maya")
-
-	// Two more agents, each with one answered turn: a session that never took one
-	// has no transcript to be woken from, so it would not come back at all. The
-	// words are not palindromes: an answer equal to its prompt proves nothing.
-	for _, agent := range []struct{ name, word string }{{"otto", "LEMON"}, {"nell", "KIWI"}} {
-		name, word := agent.name, agent.word
-		liveSay(s, "/new "+name+" --max-budget-usd "+liveBudget)
-		awaitRosterState(t, s, name, idleGlyphs)
-		s.send("\x1b") // clears the mention /new drafts
-		s.settle()
-		liveSay(s, "@"+name+" "+askReversed(word))
-		if !awaitLive(t, s, "@"+name+"'s reply", reversed(word)) {
-			t.FailNow()
-		}
-		liveIdle(t, s)
-	}
+	spawnAnswered(t, r, s, "otto", "LEMON")
+	spawnAnswered(t, r, s, "nell", "KIWI")
 
 	// nell, parked by hand from her own conversation.
 	openRosterAgent(t, s, "nell")
@@ -65,12 +82,7 @@ func TestLiveQuitReopensTheFleetAsLeft(t *testing.T) {
 	liveTranscript(t, liveSessionID(t, "maya")) // her turn is on disk: there is something to resume
 	logFrame(t, s, "before the quit: maya working, otto idle, nell parked")
 
-	s.send("\x11") // ⌃Q (arm)
-	s.await("park all & quit")
-	s.send("\x11") // ⌃Q (confirm)
-	awaitParkedFleet(t, r.socket, 3)
-
-	again := r.start(t, dir)
+	again := quitAndReopen(t, r, s, dir)
 	if !awaitLive(t, again, "the reopen", "↻ maya resumed after the fleet was reopened") {
 		t.FailNow()
 	}

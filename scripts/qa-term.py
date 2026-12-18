@@ -56,9 +56,10 @@ MOTION, WHEEL_UP, WHEEL_DOWN = 32, 64, 65
 
 
 def check_name(name: str) -> str:
-    """A window's name is a file name under $QA_ROOT/drv, so nothing else."""
-    if not re.fullmatch(r"[A-Za-z0-9_-]+", name):
-        sys.exit(f"NAME is letters, digits, - and _ only, got {name!r}")
+    """A window's name is a file name under $QA_ROOT/drv, so nothing else (a unix
+    socket path is short: 40 leaves room for a root of 40)."""
+    if not re.fullmatch(r"[A-Za-z0-9_-]{1,40}", name):
+        sys.exit(f"NAME is 1-40 letters, digits, - and _, got {name!r}")
     return name
 
 
@@ -70,8 +71,18 @@ def check_root() -> None:
 def serve(name: str, cols: int, rows: int, cmd: list[str]) -> None:
     import pyte
 
+    check_name(name)
     check_root()
-    os.makedirs(D, exist_ok=True)
+    os.umask(0o077)  # the raw terminal log holds everything on the screen
+    os.makedirs(D, mode=0o700, exist_ok=True)
+    # Bound before the fork: a path too long for a unix socket must fail while
+    # there is no client running.
+    path = f"{D}/{name}.ctl"
+    if os.path.exists(path):
+        os.unlink(path)
+    srv = socket.socket(socket.AF_UNIX)
+    srv.bind(path)
+    srv.listen(8)
     screen = pyte.Screen(cols, rows)
     stream = pyte.ByteStream(screen)
     pid, fd = pty.fork()
@@ -119,15 +130,10 @@ def serve(name: str, cols: int, rows: int, cmd: list[str]) -> None:
             pass
 
     threading.Thread(target=reader, daemon=True).start()
-    path = f"{D}/{name}.ctl"
-    if os.path.exists(path):
-        os.unlink(path)
-    srv = socket.socket(socket.AF_UNIX)
-    srv.bind(path)
-    srv.listen(8)
     open(f"{D}/{name}.pid", "w").write(f"{os.getpid()} {pid}\n")
     while True:
         conn, _ = srv.accept()
+        conn.settimeout(5)  # a client that connects and says nothing must not block the rest
         out = {"ok": True}
         try:
             req = json.loads(conn.makefile().readline())
@@ -155,8 +161,11 @@ def serve(name: str, cols: int, rows: int, cmd: list[str]) -> None:
                 return
         except Exception as e:  # a bad request answers, and never ends the server
             out = {"ok": False, "err": str(e)}
-        conn.sendall((json.dumps(out) + "\n").encode())
-        conn.close()
+        try:  # a client that has gone away must not end the server
+            conn.sendall((json.dumps(out) + "\n").encode())
+            conn.close()
+        except OSError:
+            pass
 
 
 def call(name: str, **req: object) -> dict:

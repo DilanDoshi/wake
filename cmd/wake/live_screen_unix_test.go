@@ -109,7 +109,8 @@ func realClaude(t *testing.T) string {
 			return p
 		}
 	}
-	t.Skip("no real claude binary found - this test spends money and needs one")
+	// Fatal, not a skip: `make live` is a release gate, and a skipped test reads as green.
+	t.Fatal("no real claude binary found - this test spends money and needs one")
 	return ""
 }
 
@@ -226,18 +227,17 @@ func liveSay(s *screen, text string) {
 // session and the phases share it. Ordering is a dependency, not a preference:
 // nothing can be asked of an agent that has not been named yet.
 func TestLiveJourney(t *testing.T) {
-	withRealAgent(t)
-	// A scratch fleet and the recipe's environment (livegate_unix_test.go): the
-	// journey could not start without a scratch WAKE_SOCKET, and a session that
+	// A scratch fleet, the recipe's environment and its cleanup (livegate_unix_test.go):
+	// the journey could not start without a scratch WAKE_SOCKET, and a session that
 	// exports its own fleet's would have been the one it refused.
-	liveEnv(t)
+	r := newLiveRun(t)
 	// This package's own directory under the real HOME, not screenWorkspace's
 	// scratch one: a sterile HOME cannot authenticate (withRealAgent).
 	wd, err := os.Getwd()
 	if err != nil {
 		t.Fatalf("this package's directory: %v", err)
 	}
-	s := startWakeIn(t, wd, liveCols, liveRows)
+	s := r.start(t, wd)
 
 	// Setup is the one hard stop. A room that never drew, or a fleet with no
 	// agent in it, makes every phase below report noise about a screen that was
