@@ -100,6 +100,7 @@ func (a App) statusRows(agent Agent, v StatusView) [][2]string {
 		[2]string{"Directory", shortPath(v.Cwd)},
 		[2]string{"Branch", v.Branch},
 		[2]string{"Model", barModel(agent)},
+		[2]string{statusLoginName, a.statusLogin(agent)},
 		[2]string{"Effort", agent.Effort},
 		[2]string{"Context", contextLeft(agent.ContextTokens, agent.ContextWindow)},
 		[2]string{"Permission mode", a.modeOf(agent.ID) + " (as this window last heard)"},

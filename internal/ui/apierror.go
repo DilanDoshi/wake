@@ -57,6 +57,12 @@ func (a App) apiErrored(sessionID string, ev core.Event) App {
 		notice.Report("%s", said)
 		return a.pinAPIError(sessionID, stuckPin{msg: msg, said: said, format: unreachableFormat})
 	case core.NoticeAPIError:
+		if agent, ok := a.fleet.Agent(sessionID); ok && core.IsEnvCredential(agent.Credential) {
+			pin := a.envCredentialPin(msg, agent.Credential)
+			pin.said = fmt.Sprintf(pin.format, who, msg)
+			notice.Report("%s", pin.said)
+			return a.pinAPIError(sessionID, pin)
+		}
 		said := fmt.Sprintf(apiErrorFormat, who, msg, reauthVerb)
 		if a.signIn.out {
 			// /reauth restarts a session onto a login, and there is none yet: the
@@ -184,6 +190,8 @@ func (a App) pinnedNotice() string {
 	var text string
 	tail, wakes := a.apiParkTail(first.ID)
 	switch {
+	case pin.standing:
+		text = fmt.Sprintf(pin.format, who, pin.msg)
 	case wakes && first.State == rpc.StateParked:
 		text = fmt.Sprintf(apiAwaitFormat, who, pin.msg, tail)
 	case first.State == rpc.StateParked:

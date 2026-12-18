@@ -273,6 +273,8 @@ func runFakeAgent() int {
 		return fakeAgentSends(sid)
 	case scriptSignedOut:
 		return fakeAgentSignedOut(sid)
+	case scriptEnvKey:
+		return fakeAgentEnvKey(sid)
 	}
 	return fakeAgentEcho(sid)
 }

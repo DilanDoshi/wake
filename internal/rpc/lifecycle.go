@@ -134,6 +134,12 @@ const (
 	// lasts the daemon's life and stops nothing already running.
 	FrameSetMaxAgents = "set_max_agents"
 
+	// FrameNoAPIKey makes every agent this fleet starts from now on run without
+	// the environment credentials (core.EnvCredentials), so it uses the claude.ai
+	// login - the operator's `--no-api-key`. One way, like the cap: it lasts the
+	// daemon's life, carries nothing and stops nothing already running.
+	FrameNoAPIKey = "no_api_key"
+
 	// FrameRenameFleet renames this fleet to Frame.Text - `/wake-name`. A
 	// refusal comes back as a FrameError to the asker; the rename itself arrives
 	// as every window's next report naming the new Status.Fleet.
@@ -259,6 +265,10 @@ type Status struct {
 	// MaxAgents is how many sessions this fleet runs at once, the manager
 	// included; zero is a daemon from before it was reported.
 	MaxAgents int `json:"max_agents,omitempty"`
+
+	// NoAPIKey is whether this fleet starts its agents without the environment
+	// credentials (FrameNoAPIKey), so `wake status` can say so.
+	NoAPIKey bool `json:"no_api_key,omitempty"`
 
 	// SessionUsage is the account's five-hour window off the newest reading any
 	// agent's API response carried, nil until one has. See usage.go.
@@ -532,6 +542,13 @@ type SessionStatus struct {
 	// airlock may name.
 	Commands []string `json:"commands,omitempty"`
 
+	// Credential is where this session's login came from, resolved from what its
+	// init and its handshake's reply said (core.Credential): a variable's name
+	// such as ANTHROPIC_API_KEY, "none" for a claude.ai login, any other source
+	// claude names, or "" before it has said. Commands' route and reason: the
+	// report is the only word a window that attached late has on it.
+	Credential string `json:"credential,omitempty"`
+
 	// Agents is the subagent types this session can run, off its last init - what
 	// the conversation's `@` menu offers as `@agent-<type>`. Commands' route and
 	// reason: the report is the only way a client that attached late learns them.
@@ -617,6 +634,10 @@ const MaxAgentsCeiling = 50
 // FleetFlag names the fleet a `wake` command is addressed to. Here rather than in
 // cmd/wake because the UI's way-back lines spell it too, TeamFilterFlag's reason.
 const FleetFlag = "--fleet"
+
+// NoAPIKeyFlag is the flag behind FrameNoAPIKey, spelled once for cmd/wake, which
+// parses it, and the room's notice, which points at it.
+const NoAPIKeyFlag = "--no-api-key"
 
 // FleetCommand is a `wake` command line that reaches the fleet a report names:
 // `--fleet <name>` after the words, since a bare `wake` starts a new fleet and a

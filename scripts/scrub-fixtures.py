@@ -99,8 +99,9 @@ REPLY_DEAD_KEYS = [
 
 # A signed-in session's `account` names the person, their organization and plan;
 # a recording into a sterile HOME carries only how it authenticated. Anything
-# else is deleted from the reply, whatever claude adds to it next.
-REPLY_ACCOUNT_KEEP = ("tokenSource", "apiProvider")
+# else is deleted from the reply, whatever claude adds to it next. The two
+# sources hold a variable's name or "none", never its value.
+REPLY_ACCOUNT_KEEP = ("tokenSource", "apiKeySource", "apiProvider")
 
 # A home directory with its owner attached. Two patterns rather than one, and
 # the difference is a single `-` in the name class, because the two spellings

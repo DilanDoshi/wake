@@ -21,6 +21,23 @@ terminal without your `ANTHROPIC_API_KEY`, say, to a fleet that was started with
 agent's turn goes through. A claude Wake cannot ask (not found, or too old to know `claude auth`)
 gets no warning at all.
 
+## "ANTHROPIC_API_KEY (environment) is rejected"
+
+Claude Code uses `ANTHROPIC_API_KEY` (or `ANTHROPIC_AUTH_TOKEN`) ahead of your claude.ai login whenever
+one is set, and every agent inherits it from the shell that started the fleet. Wake says so once, in
+a notice, when the first agent of a window starts on one, and `/status` shows each agent's `Login`
+(`claude.ai login`, `API key (environment)`, `auth token (environment)`). When the API rejects it, the
+agent's turn fails and the notice at the foot of main chat names the variable instead of sending you
+to `/reauth`: a restarted agent inherits the same environment and fails the same way, so Wake does not
+mark it for `/reauth` or park it either. Quit the fleet with `⌃Q⌃Q`, `unset` the variable (or remove
+the line that exports it from your shell's startup file), and start the fleet again from that shell
+with `wake --fleet <name>`.
+
+To make a fleet use your claude.ai login whatever the shell holds, start it with `wake --no-api-key`,
+or put `export WAKE_NO_API_KEY=1` in your shell's startup file. The agents the fleet starts from then
+on run without both variables; ones already running keep theirs until they are parked and woken or
+the fleet restarts. `wake status` says when a fleet is doing this.
+
 ## Agents ask about everything
 
 Wake starts every agent in `auto` permission mode, which Claude Code offers only on some accounts

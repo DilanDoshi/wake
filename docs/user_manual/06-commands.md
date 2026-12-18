@@ -48,6 +48,13 @@ until enough have finished or been parked (`⌃C`). A parked agent can always be
 a fleet can briefly read more than its cap. `wake status` says how many of the cap are running. The
 setting is sent once, when the command connects; a fleet that stops comes back at 50.
 
+**`--no-api-key`** (or `WAKE_NO_API_KEY=1` in your environment) makes the fleet's agents run without
+`ANTHROPIC_API_KEY` and `ANTHROPIC_AUTH_TOKEN`, which Claude Code would otherwise use ahead of your
+claude.ai login. It goes where `--max-agents` goes, is sent once when the command connects, and lasts
+until the fleet stops. It strips nothing that is already running: the next agent a spawn, fork, import,
+wake or `/resume` starts is the first to lose them. `CLAUDE_CODE_OAUTH_TOKEN`, a cloud provider's
+settings and `ANTHROPIC_BASE_URL` are left alone. `wake status` says when a fleet runs this way.
+
 **`--max-budget-usd <amount>`** stops the agent once it has spent that much, on `new` and on
 `manager`. `wake new alex --max-budget-usd 5` is an agent that cannot cost more than five dollars.
 The cap survives a park, so an agent you `⌃C` and bring back is still capped — there is no way to

@@ -18,7 +18,7 @@ func RunAgentLauncher() error {
 	return errors.New("Wake agent launcher is unavailable on this platform")
 }
 
-func agentCommand(ctx context.Context, _ AgentLauncher, dir string, args []string) (*exec.Cmd, *agentLauncherPipes, error) {
+func agentCommand(ctx context.Context, _ AgentLauncher, dir string, args, _ []string) (*exec.Cmd, *agentLauncherPipes, error) {
 	cmd := execCommand(ctx, claudeBinary, args...)
 	cmd.Dir = dir
 	return cmd, nil, nil

@@ -69,6 +69,9 @@ func formatStatus(st rpc.Status, team string) string {
 		if st.MaxAgents > 0 {
 			fmt.Fprintf(&b, "%d of %d sessions running (%s sets how many).\n", runningCount(st), st.MaxAgents, maxAgentsFlagName)
 		}
+		if st.NoAPIKey {
+			b.WriteString(noAPIKeyStatus())
+		}
 
 	case len(st.Sessions) > 0:
 		// Not "nothing is running". This is a fleet whose daemon died, read

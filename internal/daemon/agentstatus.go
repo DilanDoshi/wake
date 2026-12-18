@@ -5,6 +5,7 @@ import (
 	"slices"
 	"time"
 
+	"github.com/DilanDoshi/wake/internal/core"
 	"github.com/DilanDoshi/wake/internal/rpc"
 )
 
@@ -29,6 +30,7 @@ func (a *agent) snapshot() rpc.SessionStatus {
 		ContextWindow:  a.contextWindow,
 		Budget:         a.budget,
 		Commands:       a.commands,
+		Credential:     core.Credential(a.keySource, a.tokenSource),
 		Agents:         a.agents,
 		PRs:            slices.Clone(a.prs),
 		Goal:           goalStatus(a.goalCondition),

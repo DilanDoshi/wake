@@ -160,6 +160,11 @@ type Config struct {
 	// a Config field buildArgs never reads.
 	Color string
 
+	// NoEnvCredentials starts this session without EnvCredentials in its
+	// environment (wake --no-api-key), so it uses the claude.ai login. The
+	// daemon's switch, copied in by launch: **never an argv word**, like Color.
+	NoEnvCredentials bool
+
 	// Teams are this session's teams, carried so a woken session comes back
 	// grouped where it was, in every team it was on. Display and routing only and
 	// **never an argv word**, like Color: a team is Wake's own grouping of the

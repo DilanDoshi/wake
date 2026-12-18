@@ -113,6 +113,11 @@ type server struct {
 	// maxAgents is this fleet's cap: liveCap until the operator sets one.
 	maxAgents atomic.Int64
 
+	// noEnvCredentials is FrameNoAPIKey's switch: launch copies it into every
+	// session's Config, so a spawn, fork, import, wake, resume and the manager
+	// all carry it.
+	noEnvCredentials atomic.Bool
+
 	// reportMu holds a status report's build and its enqueue together, so every
 	// client's queue carries reports in the order they were built. Apart, two
 	// pushes could queue a stale snapshot behind a newer one, and a client read a
@@ -672,6 +677,9 @@ func (s *server) dispatch(ctx context.Context, c *client, f rpc.Frame) {
 		s.reopen(ctx, c)
 	case rpc.FrameSetMaxAgents:
 		s.setMaxAgents(c, f)
+	case rpc.FrameNoAPIKey:
+		s.noEnvCredentials.Store(true)
+		s.pushStatus()
 	case rpc.FrameRenameFleet:
 		s.renameFleet(c, f)
 	case rpc.FrameStatus:

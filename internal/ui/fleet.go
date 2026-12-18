@@ -165,6 +165,13 @@ type Agent struct {
 	// appears within seconds of a live agent doing anything.
 	MCPNeedsAuth int
 
+	// Credential is where this session's login came from (core.Credential): an
+	// environment variable's name, "none" for a claude.ai login, another source of
+	// claude's, or "" before it has said. The report carries the resolved word
+	// (rpc.SessionStatus.Credential); an init that names an environment credential
+	// sets it ahead of the report, so the turn that failed on it already knows.
+	Credential string
+
 	// advertised is every slash command this session's claude announced on its
 	// last init, or nil for one that has not taken a turn yet. The completion
 	// menu offers it; nothing routes on it.
@@ -363,6 +370,11 @@ func (f Fleet) WithStatus(st *rpc.Status) Fleet {
 		if s.Model != "" {
 			a.Model = s.Model
 		}
+		// The resolved login, on the same footing: a report that has not heard yet
+		// says nothing, and does not blank what an init named.
+		if s.Credential != "" {
+			a.Credential = s.Credential
+		}
 		// The context figure rides a result frame (withFacts) for a connected
 		// client; the report backfills one that never saw it - the same route and
 		// guard as Model, so a report assembled before the daemon saw a result does
@@ -537,6 +549,9 @@ func (a Agent) withFacts(f *core.SessionFacts) Agent {
 	}
 	if f.Model != "" {
 		a.Model = f.Model
+	}
+	if core.IsEnvCredential(f.KeySource) {
+		a.Credential = f.KeySource
 	}
 	if f.ContextWindow > 0 {
 		a.ContextWindow = f.ContextWindow

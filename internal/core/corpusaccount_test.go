@@ -2,6 +2,7 @@ package core
 
 import (
 	"encoding/json"
+	"regexp"
 	"testing"
 )
 
@@ -10,7 +11,10 @@ import (
 // scrubbed (scripts/scrub-fixtures.py's REPLY_ACCOUNT_KEEP); either way what
 // is committed says only how the session authenticated.
 func TestNoRecordedInitializeReplyNamesAnAccount(t *testing.T) {
-	allowed := map[string]bool{"tokenSource": true, "apiProvider": true}
+	allowed := map[string]bool{"tokenSource": true, "apiKeySource": true, "apiProvider": true}
+	// The two sources say where a credential came from: a variable's name or
+	// "none", never its value. A key has hyphens and digits a name does not.
+	sourceWord := regexp.MustCompile(`^"[A-Za-z_][A-Za-z_]*"$`)
 	replies := 0
 	for _, path := range fixtureFiles(t) {
 		for n, line := range fixtureLines(t, path) {
@@ -26,9 +30,12 @@ func TestNoRecordedInitializeReplyNamesAnAccount(t *testing.T) {
 				continue
 			}
 			replies++
-			for key := range f.Response.Response.Account {
+			for key, value := range f.Response.Response.Account {
 				if !allowed[key] {
 					t.Errorf("%s:%d: the reply's account carries %q: run scripts/scrub-fixtures.py", path, n+1, key)
+				}
+				if (key == "tokenSource" || key == "apiKeySource") && !sourceWord.Match(value) {
+					t.Errorf("%s:%d: the reply's %s is not a variable's name or none: run scripts/scrub-fixtures.py", path, n+1, key)
 				}
 			}
 		}

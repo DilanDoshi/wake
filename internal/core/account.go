@@ -86,6 +86,20 @@ func DecodeAuthStatus(out string) (AuthStatus, bool) {
 	return AuthStatus{LoggedIn: *w.LoggedIn, Method: Contained(w.Method)}, true
 }
 
+// accountSources is where an initialize receipt's account says the login came
+// from: a key source and a token source, each a variable's name, "none" or "".
+// Nothing else in that object is read: it names the person and their plan.
+func accountSources(raw json.RawMessage) (key, token string) {
+	var a struct {
+		APIKeySource string `json:"apiKeySource"`
+		TokenSource  string `json:"tokenSource"`
+	}
+	if json.Unmarshal(raw, &a) != nil {
+		return "", ""
+	}
+	return a.APIKeySource, a.TokenSource
+}
+
 // jsonObjectStart is the byte offset of the first line whose first non-blank
 // character opens a JSON object, or -1. A notice line before the object is
 // skipped whether or not it carries a brace, and the whitespace before the `{` is

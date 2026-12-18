@@ -87,6 +87,14 @@ type SessionFacts struct {
 	// resume in the wrong place rather than a wrong label.
 	Dir string `json:"dir,omitempty"`
 
+	// KeySource and TokenSource are where the login came from, as claude says it:
+	// a variable's name, "none" for a claude.ai login, or a source of claude's own.
+	// KeySource is on every init and on the handshake's reply; TokenSource only
+	// on the reply, and an init never names a token - see Credential. Empty is
+	// "this frame did not say"; "none" is a saying.
+	KeySource   string `json:"key_source,omitempty"`
+	TokenSource string `json:"token_source,omitempty"`
+
 	// ContextTokens is how much of the window the last turn actually used,
 	// cache included. A level, not a running total - see wireUsage.
 	ContextTokens int `json:"context_tokens,omitempty"`

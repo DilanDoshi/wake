@@ -337,6 +337,10 @@ type App struct {
 	notices noticeState // the notice row's linger and pins; see noticelinger.go
 	signIn  signInState // whether claude is signed in, as a pin; see signin.go
 
+	// envNoticed is whether this window has said the fleet runs on an environment
+	// credential; see envcredential.go.
+	envNoticed bool
+
 	// ended records that the daemon has reported this client's own session
 	// gone. It is what stops its composer from accepting messages nothing will
 	// ever read, and it latches: a later report cannot un-end a session, and

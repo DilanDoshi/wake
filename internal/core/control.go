@@ -472,6 +472,24 @@ type wireControlBody struct {
 	// facts and never the receipt: the handshake's reply must always reach the
 	// daemon. See commandNames.
 	Commands json.RawMessage `json:"commands"`
+
+	// An initialize receipt's account, read only for where its login came from
+	// (accountSources). Raw for Commands' reason: the object also names the
+	// person, and a shape this build cannot read must cost the facts and never
+	// the receipt.
+	Account json.RawMessage `json:"account"`
+}
+
+// handshakeFacts is what an initialize receipt says about the session ahead of
+// its first init: its commands and where its login came from. Nil when it names
+// neither, so a receipt that says nothing claims nothing.
+func handshakeFacts(b wireControlBody) *SessionFacts {
+	key, token := accountSources(b.Account)
+	names := commandNames(b.Commands)
+	if len(names) == 0 && key == "" && token == "" {
+		return nil
+	}
+	return &SessionFacts{SlashCommands: names, KeySource: key, TokenSource: token}
 }
 
 // commandNames is a receipt's `commands` reduced to each entry's name, the only
@@ -559,11 +577,7 @@ func controlResponseEvent(f wireFrame, raw json.RawMessage) Event {
 		Error:       f.Response.Error,
 		Recalled:    f.Response.Response.Cancelled.recalled,
 	}
-	// The handshake's reply names the session's commands ahead of its first
-	// init; only that, so no other fact is claimed by it.
-	if names := commandNames(f.Response.Response.Commands); len(names) > 0 {
-		ev.Session = &SessionFacts{SlashCommands: names}
-	}
+	ev.Session = handshakeFacts(f.Response.Response)
 	return ev
 }
 
