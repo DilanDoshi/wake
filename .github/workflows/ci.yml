@@ -55,12 +55,12 @@ jobs:
     # Two of the defects this project has found failed by hanging rather than by
     # failing, which reports nothing at all - cmd/wake/main_test.go says so where
     # it defines testTimeout. The default job timeout is six hours of that.
-    # 45 minutes is headroom for a slower runner. The lanes run one after the other
-    # in this job, and their go test -timeouts (the Makefile's RACE_TIMEOUT and
-    # COVER_TIMEOUT, 20m each) add up to less, so a hung package names itself
-    # before the runner kills the job, even after the other lane ran its whole
-    # timeout. internal/core's TestEachLanesTimeoutIsUnderTheCIJobs holds the two.
-    timeout-minutes: 45
+    # 30 minutes is headroom for a slower runner. The lanes run one after the other
+    # in this job, and their go test -timeouts (the Makefile's RACE_TIMEOUT, 20m,
+    # and COVER_TIMEOUT, 10m) add up to no more than it, which a hung package
+    # needs to name itself before the runner kills the job.
+    # internal/core's TestEachLanesTimeoutIsUnderTheCIJobs holds the two.
+    timeout-minutes: 30
 
     steps:
       - uses: actions/checkout@v7

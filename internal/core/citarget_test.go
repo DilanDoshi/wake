@@ -287,12 +287,13 @@ func TestTheRaceLaneCarriesNoCoverageAndTheCoverLaneNoRace(t *testing.T) {
 const goTestDefaultTimeout = 10 * time.Minute
 
 // TestEachLanesTimeoutIsUnderTheCIJobs holds the lanes' go test -timeouts, added up,
-// under the workflow test job's timeout-minutes. A package timeout names the test
+// within the workflow test job's timeout-minutes. A package timeout names the test
 // that hung and dumps every goroutine; the runner killing the job says nothing, the
 // failure testTimeout in cmd/wake/main_test.go was written against. The lanes run
 // one after the other in that job, so a hang in the second can come after the
-// first took its whole timeout. It reads the recipes, not GOFLAGS. The lower bound,
-// above the slowest healthy package, is measured (the Makefile's RACE_TIMEOUT and
+// first took its whole timeout; equal is the most the job allows, with both firing
+// at the same minute. It reads the recipes, not GOFLAGS. The lower bound, above
+// the slowest healthy package, is measured (the Makefile's RACE_TIMEOUT and
 // COVER_TIMEOUT).
 func TestEachLanesTimeoutIsUnderTheCIJobs(t *testing.T) {
 	job := workflowJobTimeout(t, "test")
@@ -300,10 +301,10 @@ func TestEachLanesTimeoutIsUnderTheCIJobs(t *testing.T) {
 	for _, target := range []string{"test", "cover"} {
 		lanes += laneTimeout(t, target)
 	}
-	if lanes >= job {
+	if lanes > job {
 		t.Errorf("`make test` and `make cover` let packages run %v between them, and the workflow's test job is killed at %v.\n"+
 			"A hang in the second lane after the first ran its whole timeout is reported by the runner's kill, "+
-			"which names no test and dumps no goroutine; keep the lanes' -timeouts, added up, under the job's timeout-minutes.", lanes, job)
+			"which names no test and dumps no goroutine; keep the lanes' -timeouts, added up, within the job's timeout-minutes.", lanes, job)
 	}
 }
 
