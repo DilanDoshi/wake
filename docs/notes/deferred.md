@@ -6876,3 +6876,21 @@ A verb that opens the room reopens the fleet as `⌃Q` left it (`decisions.md`, 
 - **Main chat keeps a rewound turn's lines until it is reopened**, for a rewind to any prompt, the first included: `noteRewind`
   re-reads the one conversation and a room restore (a reopen) is what drops them (checked with a first-prompt rewind and one to a
   later prompt: both leave the line). *Closes with:* the owner asking for the live room to follow a rewind.
+
+## FROM `perf/daemon-report-costs`, 2026-12-17 — what the daemon report costs left out
+
+- **`make cover` has no timeout knob**, so a loaded machine trips `go test`'s 10 m default: `cmd/wake`'s pty tests ran 337 s on a
+  quiet machine and past 600 s at a load average of 20-100 (the gate of this branch, `panic: test timed out`, no test failed).
+  The race lane has `RACE_TIMEOUT`; the cover lane takes `GOFLAGS=-timeout=40m` from the environment and nothing else. *Closes
+  with:* a `COVER_TIMEOUT` the recipe passes, held to the workflow's job limit as `RACE_TIMEOUT` is
+  (`TestEachLanesTimeoutIsUnderTheCIJobs`).
+- **A live row still carries its whole command list in every report** (36 x 6.7 KB; a parked or ended row no longer does). Send on
+  change needs no wire change (`Commands` is `omitempty`, and `withCommands` folds an empty list as no news): the daemon keeps,
+  per client, the hash of the list it last sent each session and clears it whenever it drops a frame for that client
+  (`client.go`'s gap). *Closes with:* a gap-recovery test and the report rate worth it; a report goes out about twice a turn
+  per agent (`TestAuditStatusPushRate`, a floor).
+- **A transient I/O error in a `transcriptPath` lookup on a settled tree** can record a false miss in `transcriptIndex` that stands
+  until any project directory changes (permissions changing are covered: the directory's mode is in the stamp). `transcriptPath`
+  folds every error into "absent". *Closes with:* a lookup that says whether it scanned every directory cleanly.
+- **`transcriptIndex`'s clock-step guard has no test** (`!settled ||` in `observe`): `time.Now` is not injectable, and the `>=`
+  boundary of the settle window is equivalent in practice.
