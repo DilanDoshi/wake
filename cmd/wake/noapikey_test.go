@@ -29,6 +29,7 @@ func TestNoAPIKeyIsOnByTheFlagAloneOrTheVariableAloneAndOffWithNeither(t *testin
 		{"variable alone", []string{"new"}, "1", []string{"new"}, true},
 		{"variable alone, true", nil, "true", []string{}, true},
 		{"both", []string{"--no-api-key"}, "1", []string{}, true},
+		{"flag over a variable that is off", []string{"--no-api-key"}, "0", []string{}, true},
 		{"neither", []string{"new", "sydney"}, "", []string{"new", "sydney"}, false},
 		{"variable off", []string{"new"}, "0", []string{"new"}, false},
 		{"variable false", nil, "false", []string{}, false},
