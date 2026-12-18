@@ -179,25 +179,6 @@ func gone(s *screen, want string, within time.Duration) bool {
 	return false
 }
 
-// openAgentAny is screen.openAgent without its assumption that the agent is
-// idle.
-//
-// openAgent looks for the row "○ name", so it fails on exactly the agent this
-// journey most wants to open - one that is working, or blocked on an ask. The
-// glyph is the state and is not part of the identity, so this matches the
-// roster's own row shape and ignores it.
-func openAgentAny(t *testing.T, s *screen, name string) {
-	t.Helper()
-	for y, line := range s.lines() {
-		if m := rosterRow.FindStringSubmatch(line); m != nil && m[1] == name {
-			s.click(s.cols-3, y)
-			s.settle()
-			return
-		}
-	}
-	t.Errorf("no roster row for %q in any state.\n%s", name, s.dump())
-}
-
 // focusRoom puts the keys back on main chat.
 //
 // `/new` opens no pane and leaves the keys on whichever pane already had them
@@ -381,7 +362,7 @@ func TestLiveJourney(t *testing.T) {
 		// line in its transcript carrying no keys - and it is deliberately what
 		// this waits on, because it is the only surface that says a *fleet* has
 		// somebody waiting. The card is in the agent's own conversation.
-		openAgentAny(t, s, first)
+		openRosterAgent(t, s, first)
 		s.settle()
 		t.Logf("PHASE 6 - the card, in its own agent's pane\n%s", s.dump())
 		t.Logf("PHASE 6 styled\n%s", s.dumpStyled())
@@ -456,7 +437,7 @@ func TestLiveJourney(t *testing.T) {
 	// receipt rather than on the keystroke, which is why this awaits rather than
 	// settles.
 	t.Run("mode", func(t *testing.T) {
-		openAgentAny(t, s, first)
+		openRosterAgent(t, s, first)
 		if !awaitLive(t, s, "mode", "permissions: "+core.PermissionModeAuto) {
 			return
 		}
@@ -470,6 +451,7 @@ func TestLiveJourney(t *testing.T) {
 
 	// --- 9. leaving -----------------------------------------------------------
 	t.Run("park", func(t *testing.T) {
+		r.note() // the park ends the daemon that can say whose sessions these are
 		// ⌃Q arms, a second ⌃Q confirms - a single press no longer parks.
 		s.send("\x11") // ⌃Q (arm)
 		s.await("park all & quit")

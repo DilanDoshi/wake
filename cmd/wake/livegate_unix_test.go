@@ -223,8 +223,8 @@ func awaitRosterState(t *testing.T, s *screen, name, glyphs string) {
 	t.Fatalf("@%s's row never wore one of %q (it wears %q).\n%s", name, glyphs, g, s.dump())
 }
 
-// openRosterAgent clicks agent name's sidebar row, whatever state it is in:
-// openAgentAny's pattern has no ✔, the mark a finished turn leaves on the row.
+// openRosterAgent clicks agent name's sidebar row, whatever state it is in -
+// a finished turn leaves ✔ on the row, a working one a heartbeat frame.
 func openRosterAgent(t *testing.T, s *screen, name string) {
 	t.Helper()
 	y, _, ok := rosterRowOf(s, name)
