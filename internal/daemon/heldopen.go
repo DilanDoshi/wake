@@ -24,21 +24,30 @@ func (a *agent) stopWorld() error {
 // label survives for completePark. It notes the world once more first, for a shell
 // that started after the stop's listing: a turn the stop let run can start one and
 // end inside a slow listing, before stopped is set, and ending the agent unnoted
-// leaves the shell to outlive the fleet (BUG-82).
+// leaves the shell to outlive the fleet (BUG-82). The check is made again after the
+// listing, which can take a while: claude may have opened a turn of its own, or the
+// shell ended, and its next turn end looks again.
 //
 // It is a park's backstop, not a quit's: an agent being quit was interrupted, which
 // frees claude from its shell (checked live on 2.1.329), so it exits by itself and
 // only the grace's kill is for one that does not.
 func (a *agent) endIfHeldOpen() {
-	a.mu.Lock()
-	held := a.stopped && !a.quitting && !a.ended && !a.owed && !a.turnOpen && len(a.unstarted) == 0 && a.runsShellLocked()
-	a.mu.Unlock()
-	if !held {
+	if !a.heldOpen() {
 		return
 	}
 	a.noteWorld()
+	if !a.heldOpen() {
+		return
+	}
 	logf("wake: session %s is held open by a background shell after its stop; ending its process", a.id)
 	a.endProcess()
+}
+
+// heldOpen is whether a stopped agent is between turns with a shell claude would stay for.
+func (a *agent) heldOpen() bool {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	return a.stopped && !a.quitting && !a.ended && !a.owed && !a.turnOpen && len(a.unstarted) == 0 && a.runsShellLocked()
 }
 
 func (a *agent) runsShellLocked() bool {
