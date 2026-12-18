@@ -190,6 +190,53 @@ func liveReply(t *testing.T, s *screen, text, want string) {
 	liveIdle(t, s)
 }
 
+// The glyphs a sidebar row wears: idle, or idle with a finished turn the window
+// watched (✔); working, which is a heartbeat frame that turns over; parked by hand.
+const (
+	idleGlyphs    = "○✔"
+	workingGlyphs = "◐·✢✳✶✻✽"
+	parkedGlyphs  = "▪"
+)
+
+// rosterGlyphRow is a sidebar row: its state glyph, then the agent's name.
+var rosterGlyphRow = regexp.MustCompile(`│ ([●◐○▪◌·!✔✢✳✶✻✽]) ([a-z][a-z0-9-]*)`)
+
+// rosterRowOf is the screen row and the state glyph of agent name's sidebar row.
+func rosterRowOf(s *screen, name string) (y int, glyph string, ok bool) {
+	for y, line := range s.lines() {
+		for _, m := range rosterGlyphRow.FindAllStringSubmatch(line, -1) {
+			if m[2] == name {
+				return y, m[1], true
+			}
+		}
+	}
+	return 0, "", false
+}
+
+// awaitRosterState waits for agent name's sidebar row to wear one of glyphs.
+func awaitRosterState(t *testing.T, s *screen, name, glyphs string) {
+	t.Helper()
+	for deadline := time.Now().Add(liveTimeout); time.Now().Before(deadline); time.Sleep(100 * time.Millisecond) {
+		if _, g, ok := rosterRowOf(s, name); ok && strings.Contains(glyphs, g) {
+			return
+		}
+	}
+	_, g, _ := rosterRowOf(s, name)
+	t.Fatalf("@%s's row never wore one of %q (it wears %q).\n%s", name, glyphs, g, s.dump())
+}
+
+// openRosterAgent clicks agent name's sidebar row, whatever state it is in:
+// openAgentAny's pattern has no ✔, the mark a finished turn leaves on the row.
+func openRosterAgent(t *testing.T, s *screen, name string) {
+	t.Helper()
+	y, _, ok := rosterRowOf(s, name)
+	if !ok {
+		t.Fatalf("no sidebar row for @%s.\n%s", name, s.dump())
+	}
+	s.click(s.cols-3, y)
+	s.settle()
+}
+
 // logFrame writes the screen as -v shows it: the frames are what a person reads,
 // so a green run proves only what they say. Blank rows are left out.
 func logFrame(t *testing.T, s *screen, what string) {

@@ -18,6 +18,7 @@ package main
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -77,17 +78,26 @@ func liveRewind(t *testing.T, s *screen, name string, back int) {
 
 // awaitRewound waits for the rewind to be taken: the prompt it was rewound to
 // back in the box, as a receipt says it was, and the answer to the turn it
-// removed off the screen. A refusal says so in a notice instead.
+// removed off the screen. A refusal is a notice that does not stay long, so the
+// wait stops at the first frame that shows one and fails with its words.
 func awaitRewound(t *testing.T, s *screen, prompt, droppedAnswer string) {
 	t.Helper()
-	s.awaitFrame("the prompt back in the box", func(rows []string) bool { return boxStarts(rows, prompt) })
+	for deadline := time.Now().Add(screenTimeout); ; time.Sleep(20 * time.Millisecond) {
+		rows, whole := s.frame()
+		if whole && boxStarts(rows, prompt) {
+			break
+		}
+		if i := slices.IndexFunc(rows, func(r string) bool { return strings.Contains(r, "refused that rewind") }); whole && i >= 0 {
+			t.Fatalf("the rewind was refused: %s\n%s", strings.TrimSpace(rows[i]), s.dump())
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("the prompt never came back in the box, and nothing said why.\n%s", s.dump())
+		}
+	}
 	if !gone(s, droppedAnswer, liveTimeout) {
 		t.Errorf("the pane still draws %q, the answer of a turn the rewind removed.\n%s", droppedAnswer, s.dump())
 	}
 	s.settle()
-	if text := s.text(); strings.Contains(text, "refused that rewind") {
-		t.Errorf("the rewind was refused.\n%s", s.dump())
-	}
 }
 
 // A rewind redraws the pane without the turn it removed, and a prompt sent after
@@ -113,7 +123,7 @@ func TestLiveRewindRedrawsThePaneAndKeepsTheReplacement(t *testing.T) {
 
 	// The pane read back from the transcript: close it and open it again.
 	closeConversation(t, s, "maya")
-	openAgentAny(t, s, "maya")
+	openRosterAgent(t, s, "maya")
 	awaitLive(t, s, "the reopened conversation", reversed("GRAPE"))
 	s.settle()
 	for want, present := range map[string]bool{reversed("PLUM"): true, reversed("GRAPE"): true, reversed("CHERRY"): false} {

@@ -8,39 +8,12 @@
 package main
 
 import (
-	"regexp"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/DilanDoshi/wake/internal/daemon"
 )
-
-// rosterGlyphRow is a sidebar row: its state glyph, then the agent's name.
-var rosterGlyphRow = regexp.MustCompile(`│ ([●◐○▪◌·!]) ([a-z][a-z0-9-]*)`)
-
-// glyphOf is the state glyph of agent name's sidebar row, "" without one.
-func glyphOf(s *screen, name string) string {
-	for _, line := range s.lines() {
-		for _, m := range rosterGlyphRow.FindAllStringSubmatch(line, -1) {
-			if m[2] == name {
-				return m[1]
-			}
-		}
-	}
-	return ""
-}
-
-// awaitGlyph waits for agent name's sidebar row to carry glyph.
-func awaitGlyph(t *testing.T, s *screen, name, glyph string) {
-	t.Helper()
-	for deadline := time.Now().Add(liveTimeout); time.Now().Before(deadline); time.Sleep(100 * time.Millisecond) {
-		if glyphOf(s, name) == glyph {
-			return
-		}
-	}
-	t.Fatalf("@%s's row never showed %s (it shows %q).\n%s", name, glyph, glyphOf(s, name), s.dump())
-}
 
 // awaitParkedFleet waits for the daemon a ⌃Q ended to be gone with at least n
 // sessions in its park book, long enough for real agents to finish an interrupt.
@@ -69,7 +42,7 @@ func TestLiveQuitReopensTheFleetAsLeft(t *testing.T) {
 	for _, agent := range []struct{ name, word string }{{"otto", "LEMON"}, {"nell", "KIWI"}} {
 		name, word := agent.name, agent.word
 		liveSay(s, "/new "+name+" --max-budget-usd "+liveBudget)
-		awaitGlyph(t, s, name, "○")
+		awaitRosterState(t, s, name, idleGlyphs)
 		s.send("\x1b") // clears the mention /new drafts
 		s.settle()
 		liveSay(s, "@"+name+" "+askReversed(word))
@@ -80,14 +53,14 @@ func TestLiveQuitReopensTheFleetAsLeft(t *testing.T) {
 	}
 
 	// nell, parked by hand from her own conversation.
-	openAgentAny(t, s, "nell")
+	openRosterAgent(t, s, "nell")
 	s.send("\x03") // ⌃C
-	awaitGlyph(t, s, "nell", "▪")
+	awaitRosterState(t, s, "nell", parkedGlyphs)
 	focusRoom(t, s)
 
 	// maya, working on a command that outlasts the quit.
 	liveSay(s, "@maya "+askSlowReversed("PLUM", 60))
-	awaitGlyph(t, s, "maya", "◐")
+	awaitRosterState(t, s, "maya", workingGlyphs)
 	r.note()
 	liveTranscript(t, liveSessionID(t, "maya")) // her turn is on disk: there is something to resume
 	logFrame(t, s, "before the quit: maya working, otto idle, nell parked")
@@ -101,8 +74,8 @@ func TestLiveQuitReopensTheFleetAsLeft(t *testing.T) {
 	if !awaitLive(t, again, "the reopen", "↻ maya resumed after the fleet was reopened") {
 		t.FailNow()
 	}
-	awaitGlyph(t, again, "otto", "○")
-	awaitGlyph(t, again, "nell", "▪")
+	awaitRosterState(t, again, "otto", idleGlyphs)
+	awaitRosterState(t, again, "nell", parkedGlyphs)
 	again.settle()
 	logFrame(t, again, "after the reopen")
 	for _, name := range []string{"otto", "nell"} {
@@ -110,5 +83,9 @@ func TestLiveQuitReopensTheFleetAsLeft(t *testing.T) {
 			t.Errorf("@%s was resumed, though it was not working when the fleet was left.\n%s", name, again.dump())
 		}
 	}
-	awaitGlyph(t, again, "maya", "◐") // told to continue, so working again
+	awaitRosterState(t, again, "maya", workingGlyphs) // told to continue, so working again
+	// `·` is also an ended agent's glyph; the strip says which.
+	if !seen(again, "1 working", liveTimeout) {
+		t.Errorf("the strip never counted @maya as working.\n%s", again.dump())
+	}
 }

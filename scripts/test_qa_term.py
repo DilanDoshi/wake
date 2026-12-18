@@ -109,5 +109,53 @@ class Driver(unittest.TestCase):
         self.assertNotEqual(self.run_verb("status", "s").returncode, 0)
 
 
+class Launcher(unittest.TestCase):
+    """qa-start.sh's refusals: each one before anything starts. They run without pyte."""
+
+    START = os.path.join(HERE, "qa-start.sh")
+
+    def setUp(self) -> None:
+        self.root = tempfile.mkdtemp(dir="/tmp", prefix="qa-launch-test-")
+        self.outside = tempfile.mkdtemp(dir="/tmp", prefix="qa-launch-outside-")
+        self.env = {k: v for k, v in os.environ.items() if k != "WAKE_SOCKET"}
+        self.env.update(QA_ROOT=self.root, QA_VENV="/nonexistent")
+
+    def tearDown(self) -> None:
+        shutil.rmtree(self.root, ignore_errors=True)
+        shutil.rmtree(self.outside, ignore_errors=True)
+
+    def start(self, socket: str | None = None, cwd: str | None = None, **extra: str) -> subprocess.CompletedProcess:
+        env = {**self.env, **extra}
+        if socket is not None:
+            env["WAKE_SOCKET"] = socket
+        cmd = [self.START, "x", "80", "10", cwd or os.path.join(self.root, "proj"), "--", "true"]
+        return subprocess.run(cmd, env=env, capture_output=True, text=True, timeout=30)
+
+    def refused(self, out: subprocess.CompletedProcess, why: str) -> None:
+        self.assertEqual(out.returncode, 2, out.stdout + out.stderr)
+        self.assertIn(why, out.stdout + out.stderr)
+        self.assertFalse(os.path.exists(os.path.join(self.root, "drv", "x.ctl")))
+
+    def test_an_inherited_or_missing_socket_is_refused(self) -> None:
+        self.refused(self.start(socket=os.path.expanduser("~/.wake/fleets/x/daemon.sock")), "not under")
+        self.refused(self.start(), "WAKE_SOCKET is unset")
+
+    def test_a_dot_dot_cannot_climb_out_of_the_root(self) -> None:
+        self.refused(self.start(socket=self.root + "/../" + os.path.basename(self.outside) + "/s"), "has a ..")
+
+    def test_a_symlink_inside_the_root_cannot_lead_out_of_it(self) -> None:
+        os.symlink(self.outside, os.path.join(self.root, "link"))
+        self.refused(self.start(socket=self.root + "/link/s"), "resolves outside")
+        self.assertEqual(os.listdir(self.outside), [])  # nothing was made over there
+
+    def test_the_project_directory_and_config_home_stay_in_the_root(self) -> None:
+        sock = self.root + "/f/s"
+        self.refused(self.start(socket=sock, cwd=self.outside), "CWD is not under")
+        self.refused(self.start(socket=sock, QA_XDG=self.outside), "QA_XDG is not under")
+
+    def test_a_scratch_home_must_be_in_the_root_too(self) -> None:
+        self.refused(self.start(QA_HOME=self.outside, QA_NOSOCK="1"), "QA_HOME is not under")
+
+
 if __name__ == "__main__":
     unittest.main()
