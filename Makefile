@@ -23,9 +23,16 @@ SOAK_DURATION ?= 30s
 # 10m default, which failed a bare `make ci` with no failing test. 20m is a
 # third over the worst and under the workflow job's timeout-minutes
 # (citarget_test.go holds that). A recipe flag beats GOFLAGS, so a gate on a
-# machine too loaded for it says RACE_TIMEOUT=40m. The plain lane's slowest
-# package is ~130s, so it keeps go test's default.
+# machine too loaded for it says RACE_TIMEOUT=40m.
 RACE_TIMEOUT ?= 20m
+
+# The plain lane's package timeout. cmd/wake is its slowest package: 382s at a load
+# average of 34-61 (2026-12-18), and past go test's 10m default in gates at 20-100,
+# which failed a bare `make cover` with no failing test (`panic: test timed out`).
+# 20m is twice that 10m and under the workflow job's timeout-minutes (citarget_test.go
+# holds that, and that each lane names its knob). A recipe flag beats GOFLAGS, so a
+# gate on a machine too loaded for it says COVER_TIMEOUT=40m.
+COVER_TIMEOUT ?= 20m
 
 help: ## Show available targets
 	@grep -hE '^[a-z-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN{FS=":.*?## "}{printf "  \033[33m%-8s\033[0m %s\n", $$1, $$2}'
@@ -58,7 +65,7 @@ test: ## Run the suite under the race detector (`make cover` is the plain lane)
 	go test $(PKG) -race -count=1 -timeout=$(RACE_TIMEOUT)
 
 cover: ## Run the suite without the detector and enforce the coverage gate on every package
-	go test $(PKG) -count=1 -coverprofile=coverage.out
+	go test $(PKG) -count=1 -timeout=$(COVER_TIMEOUT) -coverprofile=coverage.out
 	@go tool cover -func=coverage.out | tail -1
 	@# Nothing is exempt. The gate still takes the two exemption variables
 	@# because that is its interface, and empty is how "no package is exempt" is

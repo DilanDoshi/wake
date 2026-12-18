@@ -304,6 +304,22 @@ func TestEachLanesTimeoutIsUnderTheCIJobs(t *testing.T) {
 	}
 }
 
+// TestEachLaneTakesItsTimeoutFromAKnob holds each lane's recipe to `-timeout=$(KNOB)`:
+// a recipe flag beats GOFLAGS, so a machine too loaded for the default raises it for
+// one gate (`make cover COVER_TIMEOUT=40m`). Without the knob a lane runs go test's
+// 10m, which a loaded cmd/wake overran with no failing test.
+func TestEachLaneTakesItsTimeoutFromAKnob(t *testing.T) {
+	for target, knob := range map[string]string{"test": "RACE_TIMEOUT", "cover": "COVER_TIMEOUT"} {
+		want := "-timeout=$(" + knob + ")"
+		if !slices.ContainsFunc(makeRecipeCommands(t, target), func(cmd string) bool {
+			return strings.HasPrefix(cmd, "go test ") && slices.Contains(strings.Fields(cmd), want)
+		}) {
+			t.Errorf("`make %s` runs go test without %s, so a machine too loaded for the lane's "+
+				"timeout cannot raise it for one gate (`make %s %s=40m`)", target, want, target, knob)
+		}
+	}
+}
+
 // laneTimeout is the package timeout a lane's go test runs under: its -timeout
 // (or -test.timeout), with a Makefile variable resolved, else go test's default.
 func laneTimeout(t *testing.T, target string) time.Duration {
