@@ -2051,8 +2051,9 @@ existed) notes nothing, and the stop's own `endIfHeldOpen` found the agent held 
 logs lack the `started a process group of its own (…); noted for its ending` line every passing run has.
 
 **Fixed:** `endIfHeldOpen` notes the world before it ends an agent, from both callers (the turn's end already did; the stop's did
-not), so the `refresh` parameter is gone. `listingHold` (`worldsweep.go`) is the test seam that holds a listing: called as one
+not), so the `refresh` parameter is gone, and it checks again after the listing (one helper, `heldOpen`: claude may open a turn of its
+own, or the shell end, while it runs, and ending the agent then would kill a turn in flight). `listingHold` (`worldsweep.go`) is the test seam that holds a listing: called as one
 starts, it returns what runs once the snapshot is taken. `TestAParkWhoseListingOutlastsTheTurnStillNotesTheShellItStarted` holds
-the park's listing until the turn has ended and the shell's until the agent is parked, and the fake's turn waits on the test
-(`fakeTurnAfterEnv`), so no ordering depends on a duration. Red on the old order with the natural failure's message and log; green
+the park's listing until the turn has ended and the shell's start has asked for its own, and that one until the agent is parked,
+and the fake's turn waits on the test (`fakeTurnAfterEnv`), so no ordering depends on a duration. Red on the old order with the natural failure's message and log; green
 with the fix. The natural test stays as the end-to-end check.
