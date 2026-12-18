@@ -50,8 +50,8 @@ setting is sent once, when the command connects; a fleet that stops comes back a
 
 **`--no-api-key`** (or `WAKE_NO_API_KEY=1` in your environment) makes the fleet's agents run without
 `ANTHROPIC_API_KEY` and `ANTHROPIC_AUTH_TOKEN`, which Claude Code would otherwise use ahead of your
-claude.ai login. It goes where `--max-agents` goes, is sent once when the command connects, and lasts
-until the fleet stops. It strips nothing that is already running: the next agent a spawn, fork, import,
+claude.ai login. It goes with `wake`, `new`, `attach`, `manager`, `fork` and `import` (`--max-agents`
+goes with the first four), is sent once when the command connects, and lasts until the fleet stops. It strips nothing that is already running: the next agent a spawn, fork, import,
 wake or `/resume` starts is the first to lose them. `CLAUDE_CODE_OAUTH_TOKEN`, a cloud provider's
 settings and `ANTHROPIC_BASE_URL` are left alone. `wake status` says when a fleet runs this way.
 

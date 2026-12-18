@@ -9,20 +9,33 @@
 package main
 
 import (
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 )
 
 const (
 	envKeyNotice = "Agents in this fleet use ANTHROPIC_API_KEY from the shell that started it, not your claude.ai login."
-	envKeyHint   = "ANTHROPIC_API_KEY (environment) is rejected"
+	envKeyHint   = "ANTHROPIC_API_KEY is rejected"
 )
 
-// envKeyRoom starts bare `wake` with agents that run on a rejected key.
+// envKeyRoom starts bare `wake` with agents that run on a rejected key. The
+// socket sits in a directory called harbor, so the manager is manager-harbor on
+// every run: its name is the longest word on the row the 80-column test reads, and
+// tempSocket's random directory name would make that test pass or fail by chance.
 func envKeyRoom(t *testing.T, cols int) *screen {
 	t.Helper()
 	withScriptedAgent(t, scriptEnvKey)
-	t.Setenv("WAKE_SOCKET", tempSocket(t))
+	root, err := os.MkdirTemp("", "w") // short: a socket path is limited to 103 bytes
+	if err != nil {
+		t.Fatalf("MkdirTemp: %v", err)
+	}
+	t.Cleanup(func() { _ = os.RemoveAll(root) })
+	if err := os.Mkdir(filepath.Join(root, "harbor"), 0o700); err != nil {
+		t.Fatalf("Mkdir: %v", err)
+	}
+	t.Setenv("WAKE_SOCKET", filepath.Join(root, "harbor", "s"))
 	return startWake(t, cols, 30)
 }
 
@@ -53,13 +66,15 @@ func TestARejectedEnvKeyIsToldForWhatItIsAndNotSentToReauth(t *testing.T) {
 	}
 }
 
-// At 80 columns the row is cut, and still shows the cause and the first step.
+// At 80 columns the row is cut, and still shows the cause and the first step,
+// behind a manager's name (manager-harbor here).
 func TestTheEnvKeyHintKeepsItsCauseAndFirstStepAt80Columns(t *testing.T) {
 	s := envKeyRoom(t, 80)
 	// No sidebar at this width, so the manager is heard from by its notice.
 	s.await("Agents in this fleet use ANTHROPIC_API_KEY from the shell")
 	s.send("hello\r")
 	s.await(envKeyHint)
+	s.await("manager-harbor")
 	s.await("⌃Q⌃Q")
 	if text := s.text(); strings.Contains(text, "/reauth") {
 		t.Fatalf("the cut row sent the operator to /reauth.\n%s", s.dump())

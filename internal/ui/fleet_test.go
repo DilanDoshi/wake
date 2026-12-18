@@ -304,6 +304,7 @@ var notCarriedOntoAnAgent = map[string]string{
 	"Goal":       "the native /goal a session has active. Carried, but folded into Agent.goal (a value GoalState the ◆ marker reads via Agent.Goal()) via goalFromReport rather than a same-named field - the report is *rpc.GoalStatus and this guard compares by name, so the folded form takes its own, the advertised/prs precedent",
 	"Team":       "the legacy first team, kept on the wire for a client from before several teams. The daemon writes it only through SetTeams and every reader goes through TeamList, so Agent.teams, which holds the whole list, is the only copy a client keeps",
 	"Teams":      "every team a session is on. Carried, but folded into Agent.teams (a space-joined string read via Agent.TeamList and OnTeam, rpc.JoinTeams) rather than a same-named field - Commands' shape and reason: Agent must stay comparable, so a slice is a string here",
+	"Credential": "where the session's login came from. Carried, but folded into Agent.login (a one-byte loginKind the status row, the notice and the failed turn's hint read) via withCredential rather than a same-named field: an Agent is copied into every retained room line, so a word here would cost every event (TestRoomBeforeMetadataAllocationStaysBoundedAtTheCap)",
 	"Loop":       "the native /loop a session has active. Carried, but folded into Agent.loop (a value LoopState the ↻ marker reads via Agent.Loop()) via loopFromReport rather than a same-named field - Goal's own shape and reason, the report being *rpc.LoopStatus and this guard comparing by name",
 }
 

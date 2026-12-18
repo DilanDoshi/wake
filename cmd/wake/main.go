@@ -233,13 +233,13 @@ func run(args []string, out io.Writer) error {
 		return err
 	}
 	switch {
-	case opensAFleet(args):
+	case noAPIKeyApplies(args):
 		if fleetNoAPIKey, err = noAPIKeyOn(noKeyGiven, os.Getenv(noAPIKeyEnv)); err != nil {
 			return err
 		}
 	case noKeyGiven:
-		return fmt.Errorf("%s sets how a fleet starts its agents, so it goes with wake, %s, %s or %s - not %s",
-			noAPIKeyFlagName, cmdNew, cmdAttach, cmdManager, args[0])
+		return fmt.Errorf("%s sets how a fleet starts its agents, so it goes with wake, %s - not %s",
+			noAPIKeyFlagName, list(noAPIKeyVerbs), args[0])
 	default:
 		fleetNoAPIKey = false
 	}

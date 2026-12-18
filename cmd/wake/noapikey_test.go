@@ -57,7 +57,8 @@ func TestNoAPIKeyRefusesWhatItCannotRead(t *testing.T) {
 }
 
 // The flag sets how a fleet starts its agents, so it goes with a command that
-// opens one, exactly as --max-agents does.
+// starts one: the verbs --max-agents goes with, and fork and import, which start
+// a daemon and an agent as `new` does.
 func TestNoAPIKeyGoesOnlyWithAVerbThatOpensAFleet(t *testing.T) {
 	t.Setenv(daemon.SocketEnv, tempSocket(t))
 	t.Setenv(noAPIKeyEnv, "")
@@ -65,7 +66,7 @@ func TestNoAPIKeyGoesOnlyWithAVerbThatOpensAFleet(t *testing.T) {
 		{"status", "--no-api-key"},
 		{"stop", "--no-api-key"},
 		{"fleets", "--no-api-key"},
-		{"fork", "sydney", "--no-api-key"},
+		{"mcp", "--no-api-key"},
 	} {
 		if err := run(args, &bytes.Buffer{}); err == nil || !strings.Contains(err.Error(), noAPIKeyFlagName) {
 			t.Errorf("run(%q) = %v, want the flag refused", args, err)
@@ -170,5 +171,52 @@ func TestAMistypedVariableOnlyStopsTheVerbsItAppliesTo(t *testing.T) {
 	}
 	if err := run([]string{"stop"}, &bytes.Buffer{}); err != nil && strings.Contains(err.Error(), noAPIKeyEnv) {
 		t.Errorf("wake stop was refused over %s: %v", noAPIKeyEnv, err)
+	}
+}
+
+// Where the switch applies is decided past any spawn flags, so a flag before the
+// verb does not hide it: `wake --effort max new` is `new`.
+func TestTheSwitchIsDecidedByTheVerbPastSpawnFlags(t *testing.T) {
+	for _, tc := range []struct {
+		args []string
+		want bool
+	}{
+		{nil, true},
+		{[]string{"new", "sydney"}, true},
+		{[]string{"--effort", "max", "new", "sydney"}, true},
+		{[]string{"new", "--effort", "max", "sydney"}, true},
+		{[]string{"--model", "opus", "manager"}, true},
+		{[]string{"fork", "sydney"}, true},
+		{[]string{"import", "abcd"}, true},
+		{[]string{"attach", "sydney"}, true},
+		{[]string{"status"}, false},
+		{[]string{"stop"}, false},
+		{[]string{"--effort", "max", "status"}, false}, // refused on its own account, not read as a verb it is not
+	} {
+		if got := noAPIKeyApplies(tc.args); got != tc.want {
+			t.Errorf("noAPIKeyApplies(%q) = %v, want %v", tc.args, got, tc.want)
+		}
+	}
+}
+
+// fork and import start a daemon and an agent as new does, and the standing
+// variable is the only way to tell them: an operator who quit the fleet and runs
+// `wake fork x` against it must not find the forked agent on the key.
+func TestTheSwitchReachesForkAndImportFromEitherInput(t *testing.T) {
+	t.Setenv(daemon.SocketEnv, tempSocket(t))
+	t.Cleanup(func() { fleetNoAPIKey = false })
+	for _, verb := range []string{cmdFork, cmdImport} {
+		t.Setenv(noAPIKeyEnv, "1")
+		fleetNoAPIKey = false
+		_ = run([]string{verb, "nobody"}, &bytes.Buffer{})
+		if !fleetNoAPIKey {
+			t.Errorf("wake %s: the variable did not set the switch", verb)
+		}
+		t.Setenv(noAPIKeyEnv, "")
+		fleetNoAPIKey = false
+		_ = run([]string{verb, "nobody", noAPIKeyFlagName}, &bytes.Buffer{})
+		if !fleetNoAPIKey {
+			t.Errorf("wake %s: the flag did not set the switch", verb)
+		}
 	}
 }

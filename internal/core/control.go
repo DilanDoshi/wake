@@ -484,12 +484,19 @@ type wireControlBody struct {
 // its first init: its commands and where its login came from. Nil when it names
 // neither, so a receipt that says nothing claims nothing.
 func handshakeFacts(b wireControlBody) *SessionFacts {
-	key, token := accountSources(b.Account)
+	// Only where the login came from: the account also names the person and their plan.
+	var account struct {
+		APIKeySource string `json:"apiKeySource"`
+		TokenSource  string `json:"tokenSource"`
+	}
+	if json.Unmarshal(b.Account, &account) != nil {
+		account.APIKeySource, account.TokenSource = "", ""
+	}
 	names := commandNames(b.Commands)
-	if len(names) == 0 && key == "" && token == "" {
+	if len(names) == 0 && account.APIKeySource == "" && account.TokenSource == "" {
 		return nil
 	}
-	return &SessionFacts{SlashCommands: names, KeySource: key, TokenSource: token}
+	return &SessionFacts{SlashCommands: names, KeySource: account.APIKeySource, TokenSource: account.TokenSource}
 }
 
 // commandNames is a receipt's `commands` reduced to each entry's name, the only

@@ -13,9 +13,9 @@ package main
 import (
 	"fmt"
 	"net"
+	"slices"
 	"strconv"
 
-	"github.com/DilanDoshi/wake/internal/core"
 	"github.com/DilanDoshi/wake/internal/notice"
 	"github.com/DilanDoshi/wake/internal/rpc"
 )
@@ -30,6 +30,21 @@ const (
 	// noAPIKeySet is what the room says once the switch is sent.
 	noAPIKeySet = "agents this fleet starts from now on ignore ANTHROPIC_API_KEY and ANTHROPIC_AUTH_TOKEN and use your claude.ai login"
 )
+
+// noAPIKeyVerbs are the verbs that start an agent, so the ones the switch can
+// apply to: bare `wake` as well. A daemon a `fork` or `import` starts has no other
+// way to be told, and the variable is a standing preference that must not be
+// ignored there. --max-agents goes with fewer (maxAgentsGoesWith).
+var noAPIKeyVerbs = []string{cmdNew, cmdAttach, cmdManager, cmdFork, cmdImport}
+
+// noAPIKeyApplies is whether the arguments - past any spawn flags, so `wake
+// --effort max new` is `new` - are bare `wake` or one of noAPIKeyVerbs.
+func noAPIKeyApplies(args []string) bool {
+	if rest, _, err := spawnFlags(args); err == nil {
+		args = rest
+	}
+	return len(args) == 0 || slices.Contains(noAPIKeyVerbs, args[0])
+}
 
 // fleetNoAPIKey is this invocation's switch. Set by run before any verb connects
 // and spent by the first connect, as fleetMaxAgents is.
@@ -79,9 +94,4 @@ func sendNoAPIKey(conn net.Conn) error {
 	fleetNoAPIKey = false
 	notice.Report(noAPIKeySet)
 	return nil
-}
-
-// noAPIKeyStatus is `wake status`'s line for a fleet running under the switch.
-func noAPIKeyStatus() string {
-	return fmt.Sprintf("Its agents ignore %s (%s).\n", list(core.EnvCredentials), noAPIKeyFlagName)
 }

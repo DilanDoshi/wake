@@ -94,3 +94,35 @@ func TestOnlyTheTwoEnvironmentCredentialsAreOne(t *testing.T) {
 		}
 	}
 }
+
+// handshakeReply is an initialize receipt with the given payload.
+func handshakeReply(payload string) string {
+	return `{"type":"control_response","response":{"subtype":"success","request_id":"r1","response":` + payload + `}}`
+}
+
+// A reply that names only a token still names it: the auth-token fleet's one word,
+// with no commands beside it to carry the receipt past a check on them.
+func TestAReplyNamingOnlyATokenStillNamesIt(t *testing.T) {
+	evs, err := DecodeLine([]byte(handshakeReply(`{"account":{"tokenSource":"ANTHROPIC_AUTH_TOKEN"}}`)))
+	if err != nil || len(evs) != 1 || evs[0].Session == nil {
+		t.Fatalf("a reply naming only a token decoded to %v (%v)", evs, err)
+	}
+	if got := evs[0].Session.TokenSource; got != "ANTHROPIC_AUTH_TOKEN" {
+		t.Errorf("TokenSource = %q, want ANTHROPIC_AUTH_TOKEN", got)
+	}
+}
+
+// A reply that names nothing the facts carry claims nothing, and one whose account
+// is a shape this build cannot read costs the sources and never the receipt.
+func TestAReplyNamingNothingClaimsNothing(t *testing.T) {
+	for _, payload := range []string{`{}`, `{"account":{"apiProvider":"firstParty"}}`, `{"account":"unreadable"}`, `{"account":[1,2]}`} {
+		evs, err := DecodeLine([]byte(handshakeReply(payload)))
+		if err != nil || len(evs) != 1 || evs[0].Kind != KindControlReceipt {
+			t.Errorf("%s: the receipt did not survive: %v (%v)", payload, evs, err)
+			continue
+		}
+		if evs[0].Session != nil {
+			t.Errorf("%s: a reply naming no source decoded facts %+v", payload, *evs[0].Session)
+		}
+	}
+}

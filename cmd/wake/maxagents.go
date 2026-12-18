@@ -54,24 +54,15 @@ func maxAgentsFlag(args []string) (rest []string, n int, err error) {
 // maxAgentsGoesWith refuses the flag on a verb that opens no fleet: it sets a
 // fleet's cap, so it rides a command that opens the room or a conversation.
 func maxAgentsGoesWith(args []string) error {
-	if opensAFleet(args) {
+	if len(args) == 0 {
+		return nil
+	}
+	switch args[0] {
+	case cmdNew, cmdAttach, cmdManager:
 		return nil
 	}
 	return fmt.Errorf("%s sets how many sessions a fleet runs at once, so it goes with wake, %s, %s or %s - not %s",
 		maxAgentsFlagName, cmdNew, cmdAttach, cmdManager, args[0])
-}
-
-// opensAFleet is whether the arguments are a bare `wake` or a verb that opens
-// the room or a conversation: where a flag about how the fleet runs can go.
-func opensAFleet(args []string) bool {
-	if len(args) == 0 {
-		return true
-	}
-	switch args[0] {
-	case cmdNew, cmdAttach, cmdManager:
-		return true
-	}
-	return false
 }
 
 // sendMaxAgents gives this connection's daemon the operator's cap, when there is

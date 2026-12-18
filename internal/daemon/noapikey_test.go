@@ -102,3 +102,19 @@ func TestWithoutTheSwitchAnAgentKeepsTheEnvironmentItWasGiven(t *testing.T) {
 	c.spawn(idAlpha, "sydney")
 	c.credentialOf(idAlpha, core.EnvAPIKey)
 }
+
+// The switch is the fleet's, not the connection's: another window's frame strips
+// what the spawning window's agents start with.
+func TestAnotherClientsSwitchStripsWhatThisClientSpawns(t *testing.T) {
+	t.Setenv(core.EnvAPIKey, "not-a-key")
+	fakeClaudeOnPath(t, "credentialenv")
+	d := startDaemon(t)
+	first, second := attach(t, d.socket), attach(t, d.socket)
+
+	second.send(rpc.Frame{Kind: rpc.FrameNoAPIKey})
+	second.await("a report saying the switch is on", func(f rpc.Frame) bool {
+		return f.Kind == rpc.FrameStatusPush && f.Status != nil && f.Status.NoAPIKey
+	})
+	first.spawn(idAlpha, "sydney")
+	first.credentialOf(idAlpha, core.CredentialNone)
+}

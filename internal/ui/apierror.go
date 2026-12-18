@@ -58,10 +58,9 @@ func (a App) apiErrored(sessionID string, ev core.Event) App {
 		return a.pinAPIError(sessionID, stuckPin{msg: msg, said: said, format: unreachableFormat})
 	case core.NoticeAPIError:
 		if agent, ok := a.fleet.Agent(sessionID); ok && agent.login.envVar() != "" {
-			pin := a.envCredentialPin(msg, agent.login)
-			pin.said = fmt.Sprintf(pin.format, who, msg)
-			notice.Report("%s", pin.said)
-			return a.pinAPIError(sessionID, pin)
+			said := a.envCredentialText(who, agent.login)
+			notice.Report("%s", said)
+			return a.pinAPIError(sessionID, stuckPin{msg: msg, said: said, login: agent.login, standing: true})
 		}
 		said := fmt.Sprintf(apiErrorFormat, who, msg, reauthVerb)
 		if a.signIn.out {
@@ -155,7 +154,7 @@ func (a App) reconciledPins() App {
 		switch {
 		case inBook[id] || (ok && agent.State == rpc.StateParked):
 			p.parked = true
-		case ok && agent.State != rpc.StateEnded && p.parked && p.format == "":
+		case ok && agent.State != rpc.StateEnded && p.parked && p.format == "" && !p.standing:
 			resumed = append(resumed, id)
 		}
 		next[id] = p
@@ -191,7 +190,7 @@ func (a App) pinnedNotice() string {
 	tail, wakes := a.apiParkTail(first.ID)
 	switch {
 	case pin.standing:
-		text = fmt.Sprintf(pin.format, who, pin.msg)
+		text = a.envCredentialText(who, pin.login)
 	case wakes && first.State == rpc.StateParked:
 		text = fmt.Sprintf(apiAwaitFormat, who, pin.msg, tail)
 	case first.State == rpc.StateParked:
