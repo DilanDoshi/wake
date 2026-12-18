@@ -21,17 +21,17 @@ SOAK_DURATION ?= 30s
 # The race lane's package timeout. internal/ui takes 630-790s under -race (648s
 # measured on a quiet machine, 2026-11-07) and ~900s under load, past go test's
 # 10m default, which failed a bare `make ci` with no failing test. 20m is a
-# third over the worst and under the workflow job's timeout-minutes
-# (citarget_test.go holds that). A recipe flag beats GOFLAGS, so a gate on a
-# machine too loaded for it says RACE_TIMEOUT=40m.
+# third over the worst; with COVER_TIMEOUT it stays under the workflow job's
+# timeout-minutes (citarget_test.go holds that). A recipe flag beats GOFLAGS, so a
+# gate on a machine too loaded for it says RACE_TIMEOUT=40m.
 RACE_TIMEOUT ?= 20m
 
 # The plain lane's package timeout. cmd/wake is its slowest package: 382s at a load
 # average of 34-61 (2026-12-18), and past go test's 10m default in gates at 20-100,
 # which failed a bare `make cover` with no failing test (`panic: test timed out`).
-# 20m is twice that 10m and under the workflow job's timeout-minutes (citarget_test.go
-# holds that, and that each lane names its knob). A recipe flag beats GOFLAGS, so a
-# gate on a machine too loaded for it says COVER_TIMEOUT=40m.
+# 20m is twice that 10m; the two lanes' timeouts together stay under the workflow job's
+# timeout-minutes (citarget_test.go holds that, and that each lane names its knob). A
+# recipe flag beats GOFLAGS, so a gate on a machine too loaded for it says COVER_TIMEOUT=40m.
 COVER_TIMEOUT ?= 20m
 
 help: ## Show available targets
