@@ -102,6 +102,11 @@ class Driver(unittest.TestCase):
         self.assertNotEqual(out.returncode, 0)
         self.assertIn("under /tmp", out.stderr)
 
+    def test_a_verb_refuses_a_name_that_climbs(self) -> None:
+        out = self.run_verb("status", "../x")
+        self.assertNotEqual(out.returncode, 0)
+        self.assertIn("NAME is", out.stderr)
+
     def test_quit_ends_the_client_and_status_says_so(self) -> None:
         self.serve("s", ECHO)
         self.assertIn('"alive": true', self.run_verb("status", "s").stdout)
@@ -135,6 +140,11 @@ class Launcher(unittest.TestCase):
         self.assertEqual(out.returncode, 2, out.stdout + out.stderr)
         self.assertIn(why, out.stdout + out.stderr)
         self.assertFalse(os.path.exists(os.path.join(self.root, "drv", "x.ctl")))
+
+    def test_a_name_is_a_file_name_and_nothing_else(self) -> None:
+        sock = self.root + "/f/s"
+        for bad in ("../x", "a/b", "", "a b"):
+            self.refused(subprocess.run([self.START, bad, "80", "10", self.root + "/proj", "--", "true"], env={**self.env, "WAKE_SOCKET": sock}, capture_output=True, text=True, timeout=30), "NAME is")
 
     def test_an_inherited_or_missing_socket_is_refused(self) -> None:
         self.refused(self.start(socket=os.path.expanduser("~/.wake/fleets/x/daemon.sock")), "not under")

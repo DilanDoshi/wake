@@ -55,6 +55,13 @@ MODS = {"": 0, "shift": 4, "ctrl": 16, "both": 20}
 MOTION, WHEEL_UP, WHEEL_DOWN = 32, 64, 65
 
 
+def check_name(name: str) -> str:
+    """A window's name is a file name under $QA_ROOT/drv, so nothing else."""
+    if not re.fullmatch(r"[A-Za-z0-9_-]+", name):
+        sys.exit(f"NAME is letters, digits, - and _ only, got {name!r}")
+    return name
+
+
 def check_root() -> None:
     if not (ROOT.startswith("/tmp/") and ".." not in ROOT):
         sys.exit(f"QA_ROOT must be a directory under /tmp, got {ROOT!r}")
@@ -196,7 +203,7 @@ def main() -> None:
     if verb == "serve":
         serve(a[1], int(a[2]), int(a[3]), a[a.index("--") + 1 :])
         return
-    name = a[1]
+    name = check_name(a[1])
     if verb == "send":
         send(name, unescape(a[2]))
     elif verb == "type":

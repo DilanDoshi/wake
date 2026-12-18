@@ -14,6 +14,7 @@
 set -e
 name=$1 cols=$2 rows=$3 cwd=$4
 shift 5
+case "$name" in ""|*[!A-Za-z0-9_-]*) echo "NAME is letters, digits, - and _ only: $name"; exit 2 ;; esac
 root=${QA_ROOT:-/tmp/wake-qa}
 case "$root" in *..*) echo "QA_ROOT has a ..: $root"; exit 2 ;; /tmp/*) ;; *) echo "QA_ROOT must be under /tmp: $root"; exit 2 ;; esac
 export QA_ROOT=$root
