@@ -24,3 +24,30 @@ type PlanReading struct {
 	Models        []ModelWeek
 	NoPlan        bool
 }
+
+// The windows one API response reports, off its rate_limit_event (account.go).
+
+// WeekUsage is the seven-day window, in SessionUsage's terms. Its own type:
+// SessionUsage holding its own kind would recurse forever for anything walking
+// an Event.
+type WeekUsage struct {
+	Used    float64   `json:"used"`
+	Resets  time.Time `json:"resets"`
+	Warned  bool      `json:"warned,omitempty"`
+	Limited bool      `json:"limited,omitempty"`
+}
+
+// SessionUsage is the signed-in account's five-hour session window as one API
+// response reported it: the share used, 0 to 1, and when the window resets.
+// Warned and Limited are Claude's own verdict on that window.
+type SessionUsage struct {
+	Used    float64   `json:"used"`
+	Resets  time.Time `json:"resets"`
+	Warned  bool      `json:"warned,omitempty"`
+	Limited bool      `json:"limited,omitempty"`
+
+	// Week is the same response's seven-day window, nil when it names none; a
+	// response naming the week alone leaves Resets zero. Here rather than on
+	// Event, which every retained room line copies.
+	Week *WeekUsage `json:"week,omitempty"`
+}

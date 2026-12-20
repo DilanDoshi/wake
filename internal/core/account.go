@@ -188,17 +188,19 @@ type wireUsageWindow struct {
 // as a key of unifiedWindows.
 const rateLimitSevenDay = "seven_day"
 
-// withWeek adds the seven-day window to a rate limit event.
-func withWeek(ev Event, r *wireRateLimit) Event {
-	ev.WeekUsage = weekUsage(r)
-	return ev
+// planUsage is the five-hour window a rate_limit_info reports, its Week the
+// seven-day one; nil for neither.
+func planUsage(r *wireRateLimit) *SessionUsage {
+	session, week := planWindow(r, rateLimitFiveHour), planWindow(r, rateLimitSevenDay)
+	if week == nil {
+		return session
+	}
+	if session == nil {
+		session = &SessionUsage{}
+	}
+	session.Week = &WeekUsage{Used: week.Used, Resets: week.Resets, Warned: week.Warned, Limited: week.Limited}
+	return session
 }
-
-// sessionUsage is the five-hour window a rate_limit_info reports, and weekUsage
-// the seven-day one.
-func sessionUsage(r *wireRateLimit) *SessionUsage { return planWindow(r, rateLimitFiveHour) }
-
-func weekUsage(r *wireRateLimit) *SessionUsage { return planWindow(r, rateLimitSevenDay) }
 
 // planWindow is one of unifiedWindows, nil when the frame names no figure for
 // it - or one of a shape Wake does not know, which costs that reading and not

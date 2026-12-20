@@ -34,12 +34,15 @@ type planWindow struct {
 func (b *usageBook) note(ev core.Event, now time.Time) bool {
 	b.mu.Lock()
 	defer b.mu.Unlock()
-	if u := ev.WeekUsage; u != nil {
-		b.week, _ = b.week.take(eventReading(*u, now), now)
-	}
 	u := ev.SessionUsage
 	if u == nil {
 		return false
+	}
+	if w := u.Week; w != nil {
+		b.week, _ = b.week.take(eventReading(core.SessionUsage{Used: w.Used, Resets: w.Resets, Warned: w.Warned, Limited: w.Limited}, now), now)
+	}
+	if u.Resets.IsZero() {
+		return false // the week alone
 	}
 	var changed bool
 	b.session, changed = b.session.take(eventReading(*u, now), now)

@@ -9,8 +9,9 @@ import (
 	"github.com/DilanDoshi/wake/internal/core"
 )
 
+// weekReading is a response naming the week's window alone.
 func weekReading(used float64, resets time.Time) core.Event {
-	return core.Event{Kind: core.KindRateLimit, WeekUsage: &core.SessionUsage{Used: used, Resets: resets}}
+	return core.Event{Kind: core.KindRateLimit, SessionUsage: &core.SessionUsage{Week: &core.WeekUsage{Used: used, Resets: resets}}}
 }
 
 // The week is held apart from the session: no report changes, so no push.

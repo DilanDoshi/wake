@@ -573,14 +573,14 @@ func rateLimitEvent(f wireFrame, raw json.RawMessage) Event {
 	if f.RateLimit != nil {
 		status = f.RateLimit.Status
 	}
-	return withWeek(Event{
+	return Event{
 		Kind:         KindRateLimit,
 		SessionID:    f.SessionID,
 		Text:         status,
 		Notice:       rateLimitNotice(status),
-		SessionUsage: sessionUsage(f.RateLimit),
+		SessionUsage: planUsage(f.RateLimit),
 		Raw:          raw,
-	}, f.RateLimit)
+	}
 }
 
 // controlRequestEvent decodes the permission ask. Anything that is not

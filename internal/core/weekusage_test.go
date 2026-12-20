@@ -23,10 +23,11 @@ func firstLimitEvent(t *testing.T, fixture string) Event {
 // warned beside a quiet five-hour window at 38%).
 func TestARateLimitEventCarriesTheWeeklyWindowBesideTheSession(t *testing.T) {
 	ev := firstLimitEvent(t, "rewind-conversation.jsonl")
-	s, w := ev.SessionUsage, ev.WeekUsage
-	if s == nil || w == nil {
-		t.Fatalf("session %+v, week %+v, want both", s, w)
+	s := ev.SessionUsage
+	if s == nil || s.Week == nil {
+		t.Fatalf("session %+v, want it and its week", s)
 	}
+	w := s.Week
 	if s.Used != 0.38 || s.Warned || !s.Resets.Equal(time.Unix(1787731200, 0)) {
 		t.Errorf("session = %+v, want 38%% unwarned", s)
 	}
@@ -37,12 +38,12 @@ func TestARateLimitEventCarriesTheWeeklyWindowBesideTheSession(t *testing.T) {
 
 // Claude sends either window without the other, so each is read on its own.
 func TestEachPlanWindowIsReadWithoutTheOther(t *testing.T) {
-	week := firstLimitEvent(t, "clear-keeps-background.jsonl")
-	if week.SessionUsage != nil || week.WeekUsage == nil || week.WeekUsage.Used != 0.45 {
-		t.Errorf("seven_day alone: session %+v, week %+v", week.SessionUsage, week.WeekUsage)
+	week := firstLimitEvent(t, "clear-keeps-background.jsonl").SessionUsage
+	if week == nil || !week.Resets.IsZero() || week.Week == nil || week.Week.Used != 0.45 {
+		t.Errorf("seven_day alone: %+v", week)
 	}
-	session := firstLimitEvent(t, "shell-run.jsonl")
-	if session.WeekUsage != nil || session.SessionUsage == nil || session.SessionUsage.Used != 0.11 {
-		t.Errorf("five_hour alone: session %+v, week %+v", session.SessionUsage, session.WeekUsage)
+	session := firstLimitEvent(t, "shell-run.jsonl").SessionUsage
+	if session == nil || session.Week != nil || session.Used != 0.11 {
+		t.Errorf("five_hour alone: %+v", session)
 	}
 }
