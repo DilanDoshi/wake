@@ -306,7 +306,7 @@ type Fleet struct {
 
 	// subs is each session's subagent backlog, folded whether or not a DM is
 	// open for it. See fleetsubs.go.
-	subs map[string]map[string]chunked[core.Event]
+	subs map[string]subLog
 
 	// parked is the daemon's park book: sessions nothing is holding, which this
 	// client can name and resume and cannot do anything else with.
@@ -324,7 +324,7 @@ type Fleet struct {
 func NewFleet() Fleet {
 	return Fleet{
 		agents: map[string]Agent{}, tasks: map[string]Tasks{}, checklists: map[string]checklist{},
-		subs: map[string]map[string]chunked[core.Event]{},
+		subs: map[string]subLog{},
 	}
 }
 
@@ -419,6 +419,7 @@ func (f Fleet) WithStatus(st *rpc.Status) Fleet {
 		if s.State == rpc.StateParked || s.State == rpc.StateEnded {
 			a.doneAt, a.turnDur, a.failed, a.watchedStart, a.inDM = time.Time{}, 0, false, false, false
 			delete(f.tasks, s.ID) // its shells died with it; their endings may never have come
+			delete(f.subs, s.ID)  // and no row is left to open what its subagents said
 		}
 		a.State, a.QuietMS = s.State, s.QuietMS
 		// Only when the report has one. The event stream is the fresher

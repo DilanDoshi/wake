@@ -221,8 +221,8 @@ func (a App) forgetConversation(id string) App {
 	return a
 }
 
-// drop returns a new Fleet without the given ids - agents, their dispatches and
-// their checklists. Used only by departedQuit: a session the operator quit and
+// drop returns a new Fleet without the given ids - agents, their dispatches, what
+// those said and their checklists. Used only by departedQuit: a session the operator quit and
 // the report has confirmed ended, taken off every surface Fleet.Agents() feeds.
 //
 // It is here rather than in fleet.go for the plain reason that fleet.go is at the
@@ -232,6 +232,7 @@ func (f Fleet) drop(ids map[string]struct{}) Fleet {
 	for id := range ids {
 		delete(out.agents, id)
 		delete(out.tasks, id)
+		delete(out.subs, id)
 		delete(out.checklists, id)
 	}
 	out.order = slices.DeleteFunc(out.order, func(id string) bool {

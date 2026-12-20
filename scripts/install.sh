@@ -90,7 +90,7 @@ if [ "$on_path" = no ]; then
 		say "$dir is not on your PATH. To run wake by name, run: fish_add_path $dir"
 	elif [ -f "$rc" ] && grep -qxF "$line" "$rc"; then
 		say "$dir is added to your PATH in $rc; open a new terminal to pick it up."
-	elif { : </dev/tty; } 2>/dev/null; then
+	elif { true </dev/tty; } 2>/dev/null; then # not `:`: a failed redirect on a special builtin ends dash
 		printf 'Add %s to your PATH in %s? [Y/n] ' "$dir" "$rc" >/dev/tty
 		read -r answer </dev/tty || answer=n
 		case "$answer" in

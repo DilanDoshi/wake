@@ -23,7 +23,7 @@ const (
 	// KindCrossSession is a message another Claude Code session sent to this one
 	// over the peer channel - a user frame whose content is the
 	// <cross-session-message> envelope. Text is the body the peer wrote (the
-	// envelope, its preamble and the harness guidance stripped); FromName and
+	// envelope, its preamble, the harness guidance and a relays-others trailer stripped); FromName and
 	// FromAddr carry who sent it. It reaches the airlock live only under
 	// --replay-user-messages and always from the on-disk transcript.
 	KindCrossSession EventKind = "cross_session"
@@ -529,14 +529,10 @@ type Event struct {
 	// it gets its own field rather than sharing one and making a consumer
 	// guess which it is holding.
 	//
-	// On an assistant or user event it is that record's own uuid, live (the
-	// frame's top-level uuid) and restored (the transcript line's) alike, so the
-	// two reads of one record match: on a turn Wake sent it is the one Wake
-	// stamped, and a fork copies it unchanged (testdata/transcript/
-	// room-stamped-uuid.jsonl, fork-child.jsonl). A cursor into the transcript
-	// and nothing else: no consumer may read a live one as a send's stamp, which
-	// only a KindMessageState or a restored user line is. An identity, matched
-	// and never drawn.
+	// On an assistant or user event it is that record's uuid, live and restored
+	// alike (a send's is Wake's stamp, a fork copies it: fork-child.jsonl). A
+	// cursor into the transcript, matched and never drawn; no consumer reads a
+	// live one as a send's stamp.
 	MessageID string `json:"message_id,omitempty"`
 
 	// Answered is, on a KindTurnEnd, the stamped uuid of every message the turn
@@ -622,6 +618,9 @@ type Event struct {
 	// LoopWakeup marks a KindMessageState for a turn claude started for a self-paced loop; daemon-only,
 	// and among these bools so it fills their padding: a retained event may not grow (room_retention).
 	LoopWakeup bool `json:"-"`
+
+	// RelaysOthers: a KindCrossSession's sender noted it had handled others' content (a trailer, off Text).
+	RelaysOthers bool `json:"relays_others,omitempty"`
 
 	// FromName attributes a KindCrossSession event: the peer's display name (its
 	// own --name). It is what the room heads the line with, matched to a fleet

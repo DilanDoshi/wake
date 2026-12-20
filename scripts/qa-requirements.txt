@@ -1,0 +1,3 @@
+# The release QA's screen driver (qa-term.py) reads the terminal through pyte.
+# docs/release-qa.md: python3 -m venv $QA_ROOT/venv && $QA_ROOT/venv/bin/pip install -r scripts/qa-requirements.txt
+pyte==0.8.2

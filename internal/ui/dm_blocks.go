@@ -459,7 +459,10 @@ func localReplyBlock(text string, width int) string {
 // and the sender's identity colour is the room's alone, since a DM has no fleet to
 // resolve from-name into an agent.
 func crossSessionBlock(ev core.Event, width int, expanded bool) string {
-	return joinBlock(accentLine(crossSessionLead+ev.FromName, width), peerBody(ev.Text, width, expanded))
+	body := crossSessionBody(ev.Text, width)
+	whole := expanded || !bodyFolds(body)
+	head := withRelaysMark(accentLine(crossSessionLead+ev.FromName, width), ev, whole, width)
+	return joinBlock(head, foldRows(body, width, expanded))
 }
 
 // namedSend stamps the conversation's name on one of its own sends, so the block

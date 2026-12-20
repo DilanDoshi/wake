@@ -52,10 +52,13 @@ type dmWindow struct {
 	seek seekState
 }
 
-// topPrefix is the fixed row above the first line: an older page being read, or
-// events the retention let go (which scrolling to it reads back).
+// topPrefix is the fixed row above the first line: an older page being read,
+// events the retention let go (which scrolling to it reads back), or a dispatch's
+// frames the budget let go of.
 func (d DM) topPrefix() string {
 	switch {
+	case d.viewing != "" && d.subs.frames[d.viewing].first() > 0:
+		return HintStyle.Render(subReclaimedHistory)
 	case d.viewing != "":
 		return ""
 	case d.win.loading != "" && !d.win.seek.on:
@@ -218,6 +221,9 @@ func (d DM) prepended(earlier []core.Event, bm *bookmark) (DM, bool) {
 		marks = bm.withRule(marks, events)
 	}
 	d.marks = marks
+	if cut {
+		d = d.withToolStateOfWhatIsKept() // the calls of what the cut let go of go with it
+	}
 	d = d.redrawn()
 	if bm == nil || bm.anchor == "" {
 		return d, true

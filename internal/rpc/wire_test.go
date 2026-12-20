@@ -441,9 +441,9 @@ func TestReadFramesDeliversFramesBeforeAMalformedOneThenStops(t *testing.T) {
 }
 
 func TestReadFramesSurfacesAReaderError(t *testing.T) {
-	// A connection that breaks mid-stream - the socket half of a client
-	// vanishing - must surface, not look like a clean EOF.
-	boom := errors.New("connection reset")
+	// A read that fails mid-stream must surface, not look like a clean EOF. The
+	// one exception is a reset, which is a peer vanishing: connreset_test.go.
+	boom := errors.New("the medium failed")
 	pr, pw := io.Pipe()
 	go func() {
 		if err := WriteFrame(pw, Frame{Kind: FrameHello}); err != nil {

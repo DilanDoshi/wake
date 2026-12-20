@@ -7805,6 +7805,125 @@ and `⌃]`; the legend and `/wake-help` lines (they already say `↑` takes queu
 `midturn-recall-now-2-1-347.jsonl` (claude 2.1.347's cancel, its receipt and the send-now), and the pty
 `cmd/wake/takebackchatscreen_unix_test.go` (the real binary, a fake agent that honours the cancel).
 
+## 2026-12-16 — Linux and WSL2: the clipboard tool, and what the first Linux run found (wake-orch's Phase A; no owner ruling on native Windows yet)
+
+**Wake is documented for Linux and WSL2, and not for native Windows** (README, manual chapter 1); whether to port it is the owner's, and
+waits on the Windows audit (`docs/notes/windows-audit.md`, which merges first). The suite had only ever run on macOS, and one plain-lane
+run in a Linux container found:
+
+- **`scripts/install.sh` ended at once under dash with no controlling terminal.** `{ : </dev/tty; } 2>/dev/null` is a failed redirection
+  on a *special* builtin, which POSIX makes fatal to a non-interactive shell, and dash is `/bin/sh` on Debian and Ubuntu (WSL's
+  default). The probe is `true </dev/tty` now. Held by running the script under `sh`, `dash` and `bash --posix`.
+- **Three daemon tests assumed the maintainer's Mac**: the socket-path limit (`kernelMaxSocketPath`: 103 on darwin, 107 on Linux;
+  `maxSocketPath` stays the smaller, held to it), the lease check (it called any open fd 3 the lease, and Go on Linux holds its
+  cgroup `cpu.max` there - the lease is now recognised as a pipe, by `fstat`, without owning the descriptor), and a wake that started the machine's real `claude`.
+  The pty harness also gives the spawned wake no `DISPLAY` or `WAYLAND_DISPLAY`, so a drag released in a screen test cannot reach a Linux
+  developer's clipboard.
+
+**The machine's own clipboard on Linux is the tool for the session in use** (`nativeCommands`): `wl-copy --type text/plain` with
+`WAYLAND_DISPLAY` (the type is given, not sniffed: a JSON selection must still paste as text), else `xclip` or `xsel` with `DISPLAY`, when installed;
+none over ssh or on a console, where OSC 52 alone carries the copy, as before. These are the Linux tools Claude Code's own layers
+name (`docs/superpowers/specs/2026-08-14-select-copy-design.md` §2.3). Under WSLg the Wayland and X11 clipboards are said to
+reach Windows' (**unconfirmed here: nothing ran on WSL2**), which would make this WSL2's native copy as well. `xclip`, `xsel` and `wl-copy` stay running to serve
+the selection until another copy replaces it: that is what a clipboard tool is, and the no-stale-processes rule is about the fleet's own
+processes.
+
+**`clip.exe` is left out on purpose** (Claude Code's list ends in `powershell.exe`; Wake does not follow it). `clip.exe` reads its input in the console's
+code page, not UTF-8, so a non-ASCII copy would reach the Windows clipboard mangled. Native copy runs *before* OSC 52 is written
+(`copyWhenBuilt`, then `copied`), so where the terminal honours OSC 52 it overwrites the native copy and the question does not arise; where it does not
+(conhost, a terminal with OSC 52 off) `clip.exe` would be the only write, and the notice would say `copied N chars` over mangled text. A WSL2 user without
+WSLg has OSC 52, which Windows Terminal is reported to honour (unconfirmed on Windows). Revisit with a UTF-16 hand-off checked on Windows.
+
+## 2026-12-16 — a peer's relays-others trailer is taken off the message and noted, and drawn only on a line the reader opened (wake-orch, on the owner's report)
+
+**The report.** In a fleet's main chat, a paragraph under ordinary peer messages (`↪ sender → recipient`) that Wake had never
+named: a tag `<artifact-content-authored-by-others/>` and one sentence about handled Artifact content. It is not Wake's. A sender's
+Claude Code appends it inside the envelope once that session has handled content others wrote, and it spreads to whoever receives
+one (`docs/superpowers/notes/2026-12-16-peer-artifact-trailer-findings.md`: the wire, the numbers, and the hypothesis not proven).
+
+**Ruling 1 — core takes one trailer off and keeps the fact.** `peerEvent` (`localreply.go`, an airlock file; `protocol.go` stays at
+798 lines because `TestCLAUDEmdNamesTheTwoLargestNonTestFiles` reads that number from `CLAUDE.md`) removes the exact paragraph when it
+follows a blank line and is the last thing in a genuine envelope, and sets `Event.RelaysOthers`. A typed turn (array content) and
+a string with no envelope are never touched, so a typed or pasted trailer stays visible; a quote of it mid-body, or the tag alone,
+stays too. Live and from disk it is one decode, so main chat, a team's chat, a conversation and a restore all follow.
+
+**Ruling 2 — the mark is `· may relay others' content`, muted, on the head, and not on every line.** Nearly every peer line
+may carry the flag, and the owner's complaint is noise on ordinary messages. So the mark is drawn only where the reader has opened
+the message: in main chat and a team's chat when a fold is open (`⌃E` or a click; a short line has no fold, so `⌃E` on it adds
+nothing), and in a conversation whenever the block is drawn whole (short, or opened). A folded line is clean. "May", because the
+trailer is the sending session's state, not a claim about this message. **Whole or not at all:** a head with no room for
+the whole mark carries none of it, since `· may relay oth` reads worse than nothing (`withRelaysMark`).
+
+**Ruling 3 — the model's context is not edited.** Wake never changes what claude reads; the paragraph still reaches the agent.
+
+**Accepted limit.** A peer model that types the exact paragraph last in its message is indistinguishable from Claude Code's: the
+same fact is noted and that paragraph is hidden. `peertrailer_test.go` pins what is and is not stripped.
+
+**Not changed:** the daemon, `rpc` (the flag rides `Event`'s JSON), the cross-session envelope's recognition, and every other kind.
+The airlock vocabulary gains the tag and the sentence (`policedWordCount` 267 → 269).
+
+**Held by** `internal/core/peertrailer_test.go` (the recording, both wires, the strip table, a typed trailer, the encoding),
+`internal/ui/peertrailer_test.go` (the mark's place and its boundary on wrapped text, colour, width, a restore through the recorded transcript; thirty-one mutants, three more against the screen test, all killed), and
+the recordings `cross-session-artifact-trailer.jsonl` in `testdata/stream` and `testdata/transcript`.
+
+*Revisit if:* the owner wants the mark on every line, or Claude Code rewords the paragraph (the strip then goes inert and the
+paragraph shows again: re-record both fixtures).
+
+## 2026-12-16 — a window holds its tool state and its subagents' frames to a bound (the owner, via wake-orch, from the 2026-12 performance audit)
+
+The owner's windows grew to 850 MB over weeks (window A: 36 agents, 19 days). The audit (`perf/large-fleet-audit`) measured three
+stores no retention reached; this is what was ruled and why.
+
+**Ruling 1 — a conversation's tool state follows its events.** `DM.calls`, `DM.outcomes` and `DM.opened` are rebuilt at every
+reclaim (`withToolStateOfWhatIsKept`, `dmretention.go`) for the tool ids the kept events and the dispatches' frames carry, and
+again whenever a dispatch's frames are shed (`withSubs`): a call is no longer pinned, with its input (a Write's whole contents),
+after its events are gone. **New maps, never a delete**: the old ones are shared with older copies and written in place
+(`observedTool`). **A dispatch's ids count**: a subagent's calls are filed in the same maps and drawn from them, but their events
+live in `DM.subs`, not `DM.events`.
+
+**Ruling 2 — one rule bounds a dispatch's frames, in the fleet's copy and a conversation's** (`subretention.go`, `subLog`,
+replacing two copies of the same map code). A dispatch keeps its newest `subRetentionEvents`; a session keeps that many in all,
+and past it the oldest dispatches go whole. **The number is `dmRetentionEvents`, derived, not chosen**: a pane drawn on a dispatch
+re-wraps its frames as a conversation's pane re-wraps its events, and that budget was measured and accepted (248 ms at the cap);
+`TestTheSubagentBudgetIsAConversationsReWrapBudget` fails if the two drift. It is a count, not bytes: a dispatch of large results
+weighs more than a prose one at the same count (a byte budget beside it is the follow-up, audit M4). **Never let go of** the
+dispatch that just spoke, one a row still names as running (the fleet's), or the one a pane is drawing (a conversation's). **A log
+pinned over its budget by what it may not drop is walked once a chunk, not on every frame** (`subLog.settled`). **A pane whose
+dispatch lost its start says so**, as a conversation's does: `… older subagent frames reclaimed` (`subReclaimedHistory`).
+
+**Ruling 3 — a finished dispatch the window holds none of is read back from claude's file** (`askSubagent` asks for any subagent
+row, `agentTask`; a running one is asked on every open, as before). That is what lets Ruling 2 let go of a finished one: a pane
+opened on a dispatch the bound dropped asks for its `subagents/agent-<id>.jsonl`. A finished one the window still holds is not
+asked for, since a file read is decoded again and may hold more or other events than the live frames did, and would replace a whole
+pane with the tail of its file. Only a cursor left on a row that has just finished reaches one (`Roster.Move` drops it on the next
+move), so this is a narrow door. *Evidence that claude keeps it* (checked 2026-12-16, no live turn): Claude Code's sub-agents docs say
+subagent transcripts "persist independently of the main conversation" and are deleted after `cleanupPeriodDays` (30 by default);
+on the machine that ran the audit, 2,399 of 2,439 agent files belonged to dispatches whose parent session was written more than ten
+minutes after the file's last write, the oldest 72 days old. The daemon needed no change: `sendAgentTranscript` is keyed by agent id
+and never gated on running. **The caveats**: past `cleanupPeriodDays` the file is gone, `AgentHistory` answers empty, and a pane
+opened on an old dispatch the bound let go of shows only what the window still holds. And a dispatch an operator saw whole can later
+reopen with at most the newest 400 events: a conversation lets go of a dispatch it no longer draws once it is over budget, and the
+fleet's copy of a finished one went first. The daemon's read is itself bounded (400
+events, 4 MB), so "whole" has always meant as whole as a late-attaching client's pane.
+
+**Ruling 4 — the ask's "longer than what the pane holds" is a count of what is kept**, not how many frames ever arrived
+(`chunked.len()` never falls; `count()` does). "Nothing arrived since the ask" still reads the absolute length, which is the
+monotonic one.
+
+**Ruling 5 — a park, an end and a `/quit` free the session's frames** (`WithStatus`, `Fleet.drop`) beside its rows: with the rows
+gone nothing can open them, and a woken session starts none of them again.
+
+**Ruling 6 — `/status` says what the window holds**: the conversations held, their events and tool calls, and the subagent frames
+the fleet's copy and the conversations' copies each hold (`statusmemory.go`), counted once when the view opens, like the branch. Client
+side only, **no `rpc.SessionStatus` field** (three reflective guards). It is how the next report of a window that grew is read off
+the window instead of inferred.
+
+**Not changed:** the daemon, `rpc` and the airlock; the conversation's 3,000-event retention; what a closed pane keeps (audit M3, the
+owner's call: decided the next day, 2026-12-17 below).
+
+**Held by** `dmtoolstate_test.go`, `fleetsubsbound_test.go`, `dmsubsbound_test.go` and `statusmemory_test.go`, each bound asserted on
+a long feed (the audit's probes' shapes), mutation-checked.
+
 ## 2026-12-17 — a closed conversation is let go and read back off disk, and scrollback reaches the transcript's start (the owner, via wake-orch, from the 2026-12 performance audit)
 
 The audit's M3 (`perf/large-fleet-audit`, `docs/notes/perf-audit-2026-12.md` §2a): `⌃W` kept a closed conversation in `App.dms` "so a
@@ -7852,6 +7971,9 @@ whatever the scroll, and a scroll down to its bottom row, or a click on the bann
 draft kept); **a message sent from it starts the window over with its echo first**, and the read that fills it carries the same message
 under the same uuid. A `/clear` blanks it and reattaches. Memory is bounded by the cap and one page per open pane, and by nothing the wheel
 does. The live conversation's own retention is unchanged (it lets the oldest go, and now says more is on disk).
+
+**The tool state follows** (the 2026-12-16 bound): an eviction at the newest end and a rewind or reload reset rebuild `calls`,
+`outcomes`, `opened` and `runOpen` for what is kept, as a reclaim does.
 
 **Ruling 5 — a live assistant or user event carries its record's uuid** (`Event.MessageID`, `core.frameEvent`): the frame's top-level
 `uuid` is the uuid the transcript holds the record under (every recorded stream/transcript pair agrees - three pairs, 8, 21 and 6 frames; `TestALiveEventAndItsRestoredTwinShareAMessageID` - and one live

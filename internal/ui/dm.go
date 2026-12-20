@@ -136,7 +136,7 @@ type DM struct {
 	// land in events, where they were 55-77% of a dispatching turn's transcript.
 	// They are held unrendered because only one can be on screen at a time; see
 	// appendForwarded for why that matters at fleet scale.
-	subs    map[string]chunked[core.Event]
+	subs    subLog
 	viewing string
 
 	// checklist is this conversation's own accumulation of TaskCreate/TaskUpdate
@@ -515,12 +515,7 @@ func forwardedTo(ev core.Event) string {
 // subagents is what that multiplies by. Opening one renders it once, which is
 // the same cost a width change already pays.
 func (d DM) appendForwarded(dispatch string, ev core.Event) DM {
-	subs := make(map[string]chunked[core.Event], len(d.subs)+1)
-	for k, v := range d.subs {
-		subs[k] = v
-	}
-	subs[dispatch] = subs[dispatch].append(ev)
-	d.subs = subs
+	d = d.withSubs(d.subs.with(dispatch, keepViewed(d.viewing), ev))
 	if d.viewing != dispatch {
 		return d
 	}
