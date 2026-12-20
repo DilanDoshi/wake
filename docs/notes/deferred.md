@@ -38,6 +38,15 @@ and the 2026-09-29 audit found over forty entries still reading as open that wer
 
 ---
 
+## KNOWN GAP, 2026-12-18 - the backlog arithmetic in the daemon's comments is macOS's
+
+`attach.go`, `stop.go`, `lock.go` and `reap.go` explain the shutdown wait with "128 dials, then ECONNREFUSED, 12.8 s at
+100 ms". Probed on both systems with a listener that never accepts: macOS refuses the 129th dial with `ECONNREFUSED`;
+Linux accepts 4097 (`somaxconn` 4096) and then fails with `EAGAIN`; closing the pending client connections frees no slot
+on either. No code keys on the errno (`EnsureRunning` forks on any dial error, `listen()` reads any failed probe dial as
+stale), so behaviour is the same and the daemon lock is what protects a live fleet; only the numbers and the errno in
+those comments are macOS's. *Closes with:* the comments saying so, if anyone edits them.
+
 ## KNOWN GAP, 2026-12-16 — the cursor's copy of an agent on several teams is told apart by the Faint attribute alone, and Terminal.app is unchecked
 
 An agent on several teams is a row in each box; with it selected, the copy the cursor is on wears the lit style and every other
