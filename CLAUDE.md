@@ -905,8 +905,8 @@ One line each; the full argument is in the named file or `docs/notes/decisions.m
   (`rpc.ValidDebugFileName`); the daemon places it. Checked at `configRefusal` and `launchRefusal`.
   Neither survives a park (`/add-dir` doesn't exist at runtime).
 - **Discovery verifies a directory, never decodes one**: `slugOf` appears only as an operand of
-  `==`/`!=`. The park book's transcript check keeps a miss only against the projects tree's per-directory times
-  (`transcriptindex.go`, `settleWindow`), never a proved directory or a slug. Transcripts are read whole (cwd can sit megabytes in; the newest title and the
+  `==`/`!=`. The park book's transcript check keeps a miss only against the projects tree's per-directory stamps
+  (name, modification time and mode; `transcriptindex.go`, `settleWindow`), never a proved directory or a slug. Transcripts are read whole (cwd can sit megabytes in; the newest title and the
   exactly-one-directory proof need the whole file), fanned across workers, by a top-level scanner that
   never decodes a line (`discoverscan.go`; the old decoder is the test oracle, `make drift` holds the two
   equal over this machine's own transcripts). **What a read found is remembered per file** keyed on
