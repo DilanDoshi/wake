@@ -51,6 +51,9 @@ and the 2026-09-29 audit found over forty entries still reading as open that wer
 - **A pause in the instant after a send can miss** (`decisions.md`, 2026-12-19): claude has not taken the message up,
   so the interrupt does nothing to it and the line still says paused. *Closes with:* reading the interrupt receipt's
   `still_queued` and interrupting again, or saying so.
+- **`@who /park`, and every other target-command but `/pause`, at a parked, ended or unknown name goes to the manager
+  as text** (older than this branch; found by its review). The manager holds interrupt, send and group tools, so it may
+  act on the words. *Closes with:* `mentionedPause`'s fold, for every word in `roomTargetCommands`.
 - **No key**: `/pause` is typed. A roster header action is deferred with `/park`'s.
 
 ---
