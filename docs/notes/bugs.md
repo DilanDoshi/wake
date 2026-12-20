@@ -2034,3 +2034,26 @@ ending leaves its child orphaned under launchd in a group of its own, with no pa
 survive a `wake stop`: `nohup sleep NNNN &` run in a *foreground* Bash call, and a `SessionStart` hook
 command that backgrounds one. Claude starts the foreground shell in a group of its own too, and it exits
 before anything lists the tree. `deferred.md` carries why they stay.
+
+## BUG-82 — a park whose `ps` was slow ended an agent without noting the shell its turn had started
+
+**Found 2026-12-18** as a load flake of `TestAShellStartedAfterTheParksListingIsSweptWhenItsTurnEndsTheAgent` (`world_unix_test.go`,
+`pid N of what the agent started is still running`, in gates at load 10-25), then reproduced naturally at a load average of
+about 55 (1 failure in 60 runs) and on demand by holding the listing. It is the daemon's, not the test's: **a shell outlived the
+fleet**, which the 2026-11-11 ruling forbids.
+
+`stopWorld` (a park's stop) listed, then stopped the agent, then ended it if a shell held it open, **without listing again**.
+`endIfHeldOpen` is gated on `stopped`, which `stop` sets after the listing. With a slow `ps` the turn the park lets run can start
+its shell and end inside the listing: its `turn_end` then reads `stopped` false and does nothing, the listing (taken before the shell
+existed) notes nothing, and the stop's own `endIfHeldOpen` found the agent held open and ended it at once. The listing the shell's
+`task_started` asked for was still waiting on `ps`, and by the time it returned the agent was ended, so `noteWorldFrom` dropped it
+(a group number of an ended agent may be anyone's). The shell's group was in no ledger, so no sweep signalled it. The failing runs'
+logs lack the `started a process group of its own (…); noted for its ending` line every passing run has.
+
+**Fixed:** `endIfHeldOpen` notes the world before it ends an agent, from both callers (the turn's end already did; the stop's did
+not), so the `refresh` parameter is gone, and it checks again after the listing (one helper, `heldOpen`: claude may open a turn of its
+own, or the shell end, while it runs, and ending the agent then would kill a turn in flight). `listingHold` (`worldsweep.go`) is the test seam that holds a listing: called as one
+starts, it returns what runs once the snapshot is taken. `TestAParkWhoseListingOutlastsTheTurnStillNotesTheShellItStarted` holds
+the park's listing until the turn has ended and the shell's start has asked for its own, and that one until the agent is parked,
+and the fake's turn waits on the test (`fakeTurnAfterEnv`), so no ordering depends on a duration. Red on the old order with the natural failure's message and log; green
+with the fix. The natural test stays as the end-to-end check.

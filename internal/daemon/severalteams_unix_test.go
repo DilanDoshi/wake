@@ -276,6 +276,7 @@ func TestACrashHandOverKeepsEverySessionsTeams(t *testing.T) {
 // row, so nothing here is drawn until a wake. The order is stable: each agent's own
 // order of teams, agents by id.
 func TestAFreshDaemonOverATeamTaggedBookListsThoseTeams(t *testing.T) {
+	fakeClaudeOnPath(t, "") // the wake below starts a claude; never the machine's own
 	sock := tempSocket(t)
 	for _, id := range []string{idAlpha, idBeta, idGamma} {
 		plantTranscript(t, id)
