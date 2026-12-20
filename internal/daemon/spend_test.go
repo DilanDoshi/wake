@@ -202,7 +202,8 @@ func TestAForkedTotalStopsWhereTheCopyEnds(t *testing.T) {
 	cost := func(out string) string {
 		return `{"type":"cost-state","modelUsage":{"claude-sonnet-5-5":{"outputTokens":` + out + `}}}`
 	}
-	source := strings.Join([]string{record("abandoned"), record("a"), cost("8"), record("b"), cost("16"),
+	system := `{"type":"system","subtype":"turn_duration","uuid":"not-copied-note"}`
+	source := strings.Join([]string{record("abandoned"), record("a"), cost("8"), record("b"), system, cost("16"),
 		record("after-the-fork"), cost("99")}, "\n") + "\n"
 	got := lastCostWithin(strings.NewReader(source), map[string]bool{"a": true, "b": true})
 	if len(got) != 1 || got[0].Output != 16 {

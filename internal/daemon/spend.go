@@ -263,7 +263,8 @@ func uuidsAt(path string) (map[string]bool, error) {
 }
 
 // lastCostWithin is the source's total as it stood where the copy ends: the last
-// cost-state before the first record after the copied ones that was not copied.
+// cost-state before the first message after the copied ones that was not copied.
+// A note claude adds beside a turn may not be copied, so it ends nothing.
 func lastCostWithin(r io.Reader, copied map[string]bool) []core.ModelSpend {
 	br := bufio.NewReader(r)
 	var last, atCopy []core.ModelSpend
@@ -276,9 +277,11 @@ func lastCostWithin(r io.Reader, copied map[string]bool) []core.ModelSpend {
 				atCopy = last
 			}
 		} else if n, ok := core.DecodeTranscriptNode(line); ok && n.UUID != "" {
-			inCopy = copied[n.UUID]
-			if inCopy {
-				atCopy = last
+			switch {
+			case copied[n.UUID]:
+				inCopy, atCopy = true, last
+			case n.IsMessage():
+				inCopy = false
 			}
 		}
 		if err != nil {
