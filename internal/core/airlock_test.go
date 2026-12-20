@@ -514,6 +514,11 @@ var claudeWireVocabulary = wordSet([]string{
 	// The close claude writes for a turn left with no reply, at a --resume: a
 	// whole value under "<synthetic>", which vocabulary.go's isResumeClose reads.
 	"No response requested.",
+
+	// The /usage reply's English localreply.go reads: the weekly row's name and
+	// the opening of a login's cost statistics, both inside a longer value, so
+	// both are in embeddedMarkers too.
+	"all models", "Estimated cost:",
 })
 
 // deliberatelyGeneric is the other half of the vocabulary's honesty: wire
@@ -528,6 +533,8 @@ var deliberatelyGeneric = wordSet([]string{
 	// A session registry record's process id: Wake's own roster spells it too.
 	"pid",
 	"input", "text", "description", "state", "request", "response",
+	// The /usage reply's "Current session" row, a word any program uses.
+	"session",
 	"session_id", "request_id", "is_error", "tool_name", "behavior",
 	"cancelled", "label", "model",
 	// A command_lifecycle state (Event.MessageStarted), generic for "cancelled"'s
@@ -868,7 +875,7 @@ var notNamedByTheAirlock = map[string]string{
 // 265 → 267: "loggedIn" and "authMethod", the two keys of `claude auth status
 // --json` that DecodeAuthStatus reads (moved out of internal/ui, where they were
 // named unpoliced). Excused in notInTheCorpus: a command's answer, not a stream.
-const policedWordCount = 273
+const policedWordCount = 275
 
 // notWireVocabulary is every remaining string the airlock names: Wake's own
 // error text and the formatting constants. Import paths are skipped
@@ -953,6 +960,9 @@ var notWireVocabulary = wordSet([]string{
 	// phrase it matches ("Current model:") is Claude's and is policed above;
 	// this pattern is Wake's construction, not a wire word.
 	`\(effort:\s*([a-zA-Z]+)\)`,
+
+	// Wake's own regexp for a /usage reply's limit lines.
+	`^Current (session|week \(([^)]+)\)): ([0-9]+)% used`,
 
 	// Wake's own regexp for the cross-session envelope's from-name. The tags it
 	// parses are policed above; the pattern is Wake's construction.
@@ -1295,6 +1305,8 @@ var embeddedMarkers = map[string]bool{
 	"<local-command-caveat>":   true,
 	"</local-command-caveat>":  true,
 	"Current model:":           true,
+	"Estimated cost:":          true,
+	"all models":               true,
 	"<cross-session-message":   true,
 	"</cross-session-message>": true,
 	"uds:":                     true,

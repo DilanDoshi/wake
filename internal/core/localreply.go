@@ -31,6 +31,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 	"unicode"
 )
 
@@ -397,4 +398,47 @@ func IsLocalCommandRecord(line []byte) bool {
 		return false
 	}
 	return isLocalCommandPlumbing(content) && strings.HasPrefix(strings.TrimSpace(content), "<command-name>")
+}
+
+// A /usage reply's lines, matched against claude 2.1.353 by hand:
+// "Current session: 34% used · 3h 1m of 5h · resets Dec 20 at 12:40am (zone)",
+// "Current week (all models): …" and "Current week (<model>): …". A login with
+// no plan answers with cost statistics instead.
+var planLine = regexp.MustCompile(`^Current (session|week \(([^)]+)\)): ([0-9]+)% used`)
+
+const (
+	planAllModels  = "all models"
+	costStatsStart = "Estimated cost:"
+)
+
+// PlanFromReply reads the limits out of a /usage reply made at now, each line on
+// its own since claude leaves a window out at times. ok is false for a reply
+// with none that this build can read and that is not cost statistics either.
+func PlanFromReply(text string, now time.Time) (PlanReading, bool) {
+	var out PlanReading
+	for _, line := range strings.Split(text, "\n") {
+		m := planLine.FindStringSubmatch(line)
+		if m == nil {
+			continue
+		}
+		percent, err := strconv.Atoi(m[3])
+		resets, ok := UsageLimitReset(line, now)
+		if err != nil || !ok {
+			continue
+		}
+		window := PlanWindow{Percent: percent, Resets: resets}
+		switch {
+		case m[1] == "session":
+			out.Session = &window
+		case m[2] == planAllModels:
+			out.Week = &window
+		default:
+			out.Models = append(out.Models, ModelWeek{Name: Contained(m[2]), PlanWindow: window})
+		}
+	}
+	if out.Session == nil && out.Week == nil && out.Models == nil {
+		out.NoPlan = strings.HasPrefix(text, costStatsStart)
+		return out, out.NoPlan
+	}
+	return out, true
 }

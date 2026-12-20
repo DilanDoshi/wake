@@ -113,7 +113,7 @@ guarantees it. `sessionUsage` (`core/account.go`) must read each window on its o
 
 ```
 claude --print --input-format stream-json --output-format stream-json --verbose
-       --safe-mode --strict-mcp-config --tools "" --no-session-persistence
+       --safe-mode --tools "" --no-session-persistence
        --name wake-usage --settings '{"crossSessionInbound":"refuse"}'
 ```
 
