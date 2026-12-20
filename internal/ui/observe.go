@@ -155,6 +155,7 @@ func (a App) observe(sessionID string, ev core.Event) App {
 		}
 	}
 	a = a.withSend(sessionID, ev, agent)
+	a = a.withManagerStart(sessionID, ev, agent)
 	if dm, ok := a.dms[sessionID]; ok && !a.wants(sessionID, ev) {
 		// A token for a pane nobody is looking at: it never gets it, so it cannot
 		// vouch for the block it is in (partialchunks.go).

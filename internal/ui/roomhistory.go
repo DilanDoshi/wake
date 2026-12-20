@@ -166,7 +166,7 @@ func (a App) roomHistoryArrived(f rpc.Frame) App {
 	if a.room.linesFor(f.SessionID) != ask.lines {
 		return a
 	}
-	lines := roomHistoryLines(f.Events, ask.cutoff, a.agentFor)
+	lines := roomHistoryLines(a.managerStarts(f.SessionID, f.Events), ask.cutoff, a.agentFor)
 	return a.eachRoom(func(r Room) Room { return r.Before(lines) })
 }
 
@@ -290,10 +290,11 @@ func roomHistoryLines(events []core.Event, cutoff time.Time, agentOf func(string
 	scratch := map[string]Agent{}
 	lines := make([]roomLine, 0, len(kept))
 	for _, ev := range kept {
-		if ev.Shell || ev.MessageStarted() {
+		if ev.Shell || ev.MessageStarted() || ev.Notice == core.NoticeManagerStarted {
 			// A bang's record, which fold drops as echoed: kept as the turn claude
 			// answers it with, and drawn when the room aimed it (collapseBroadcasts). A
-			// turn claude started itself is kept the same way and never drawn.
+			// turn claude started itself is kept the same way and never drawn. The
+			// manager's start record fold would drop too, and it is always drawn.
 			lines = append(lines, roomLine{ev: ev, by: agentOf(ev.SessionID)})
 			continue
 		}
@@ -432,6 +433,11 @@ func collapseBroadcasts(lines []roomLine, nextID *uint64) []roomLine {
 			if l.ev.Kind == core.KindUserText {
 				open[l.ev.SessionID] = public[keeper]
 			}
+			continue
+		}
+		if l.ev.Notice == core.NoticeManagerStarted {
+			// Wake's record, not prose a turn gates: drawn live, so back on a restore.
+			out = append(out, l)
 			continue
 		}
 		if l.ev.Kind == core.KindCrossSession {

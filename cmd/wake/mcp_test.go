@@ -320,7 +320,7 @@ func TestADaemonThatHangsUpBeforeAnsweringIsNotReportedAsSent(t *testing.T) {
 func TestASpawnTheDaemonRefusesIsNotReportedAsStarted(t *testing.T) {
 	d := startRealDaemon(t)
 
-	id, err := (socketFleet{socket: d.socket}).Spawn(t.Context(), "not/absolute", mcp.SpawnOpts{})
+	id, _, err := (socketFleet{socket: d.socket}).Spawn(t.Context(), "not/absolute", mcp.SpawnOpts{})
 	if err == nil {
 		t.Fatalf("a spawn the daemon refuses was reported as started (id %q): act read the status "+
 			"reply as 'taken' because the refusal was enqueued behind it, so the manager believes in "+

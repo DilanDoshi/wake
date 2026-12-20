@@ -11,6 +11,7 @@ package mcp
 // far side gets its own declaration.
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -102,14 +103,14 @@ func (f fakeFleet) List(context.Context) (rpc.Status, error) { return f.status, 
 
 // Spawn records the directory and hands back a fixed id, which is enough for
 // every assertion here: what the tool does with the id is return it.
-func (f fakeFleet) Spawn(_ context.Context, dir string, o SpawnOpts) (string, error) {
+func (f fakeFleet) Spawn(_ context.Context, dir string, o SpawnOpts) (string, string, error) {
 	if f.actErr != nil {
-		return "", f.actErr
+		return "", "", f.actErr
 	}
 	if f.acts != nil {
 		f.acts.spawned = append(f.acts.spawned, spawnCall{dir: dir, SpawnOpts: o})
 	}
-	return spawnedID, nil
+	return spawnedID, cmp.Or(o.Name, "kit"), nil
 }
 
 // spawnedID is what the fake mints. A UUID because that is what the daemon

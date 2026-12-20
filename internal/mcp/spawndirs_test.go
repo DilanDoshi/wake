@@ -127,7 +127,7 @@ func TestEveryDirectoryTheRefusalListsIsOneSpawnAccepts(t *testing.T) {
 			t.Fatalf("%s: a directory no session is in was accepted", name)
 		}
 		// The other direction: whatever the refusal lists, spawn accepts.
-		_, rest, _ := strings.Cut(err.Error(), "already is: ")
+		_, rest, _ := strings.Cut(err.Error(), "already is in: ")
 		rest, _, _ = strings.Cut(rest, " - ")
 		listedAll := strings.Split(rest, ", ")
 		for _, listed := range listedAll {
@@ -238,7 +238,7 @@ func TestSpawnAgentSaysWhereItsDirectoryComesFrom(t *testing.T) {
 				t.Errorf("spawn_agent's %s is %q and still says list_agents shows the directories: it prints none, with agents or without", what, text)
 			}
 		}
-		for _, want := range []string{"you were started in", "list_agents", "refused call lists"} {
+		for _, want := range []string{"you were started in", "list_agents", "refused call says why"} {
 			if !strings.Contains(a.Description, want) {
 				t.Errorf("spawn_agent's description is %q and does not say %q: a manager alone in a fresh fleet reads the bound and gives up", a.Description, want)
 			}
@@ -339,7 +339,7 @@ func TestAnAgentThatMovedDoesNotWidenTheDirectoriesSpawnAccepts(t *testing.T) {
 		if err == nil || len(acts.spawned) != 0 {
 			t.Fatalf("spawn_agent accepted %s, where an agent moved to (err %v, spawned %v): a model could widen the bound by moving an agent", moved, err, acts.spawned)
 		}
-		if _, listed, _ := strings.Cut(err.Error(), "already is: "); strings.Contains(listed, moved) {
+		if _, listed, _ := strings.Cut(err.Error(), "already is in: "); strings.Contains(listed, moved) {
 			t.Errorf("the refusal %q lists %s, where an agent moved to, as one it accepts", err, moved)
 		}
 	}

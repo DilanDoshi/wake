@@ -155,6 +155,10 @@ func roomBlock(ev core.Event, a, to Agent, width int, expanded bool) block {
 	if line := resolvedLine(ev, a, w); line != "" {
 		return block{text: line}
 	}
+	if ev.Notice == core.NoticeManagerStarted {
+		// Wrapped, never cut: the path is where the agent went.
+		return block{text: HintStyle.Width(w).Render(ev.Text), copied: typedRows, src: ev.Text}
+	}
 	switch ev.Kind {
 	case core.KindAssistantText:
 		return block{text: agentSaid(ev.Text, ev.OutputTokens, a, w, expanded), copied: markdownRows, src: strings.TrimSpace(ev.Text)}
