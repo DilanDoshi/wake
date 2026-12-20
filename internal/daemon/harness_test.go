@@ -14,6 +14,7 @@ import (
 	"net"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"syscall"
 	"testing"
@@ -1036,32 +1037,47 @@ func TestEverySocketPathThisSuiteBuildsFitsInSunPath(t *testing.T) {
 	}
 }
 
-// TestMaxSocketPathIsWhereTheKernelActuallyStops binds at the constant and one
-// byte past it.
+// kernelMaxSocketPath is the longest path each kernel binds: its sun_path less
+// the terminating byte (104 on darwin, 108 on Linux).
+var kernelMaxSocketPath = map[string]int{"darwin": 103, "linux": 107}
+
+// TestMaxSocketPathIsTheSmallerKernelLimit holds maxSocketPath to the smaller of
+// the kernels' limits, and holds each limit in the table to the kernel this runs
+// on.
 //
 // maxSocketPath is load-bearing twice over - checkSocketPath refuses on it, and
 // the budget test above certifies paths against it - and until this existed,
 // nothing anywhere proved the number. Someone raising it to make a failure go
 // away would un-calibrate both at once and silently: the refusal would start
-// admitting paths the kernel rejects, and the budget test would start passing
+// admitting paths a kernel rejects, and the budget test would start passing
 // paths that cannot be bound. The comment on the constant explains why it is
-// 103 rather than 104 or 107; this is the part a comment cannot do.
-func TestMaxSocketPathIsWhereTheKernelActuallyStops(t *testing.T) {
+// the smaller limit rather than the larger; this is the part a comment cannot do.
+func TestMaxSocketPathIsTheSmallerKernelLimit(t *testing.T) {
+	smaller := min(kernelMaxSocketPath["darwin"], kernelMaxSocketPath["linux"])
+	if maxSocketPath != smaller {
+		t.Errorf("maxSocketPath is %d and the smaller kernel limit is %d.\n"+
+			"Higher admits paths darwin cannot bind; lower rejects paths both can.", maxSocketPath, smaller)
+	}
+
+	kernel, ok := kernelMaxSocketPath[runtime.GOOS]
+	if !ok {
+		t.Skipf("no sun_path limit recorded for %s", runtime.GOOS)
+	}
 	root := tempRoot(t)
 	// One separator and at least one byte of name, at the longer of the two
 	// lengths below.
-	if len(root)+2 > maxSocketPath+1 {
+	if len(root)+2 > kernel+1 {
 		t.Fatalf("$TMPDIR leaves no room to build a %d-byte path under %s (%d bytes).\n"+
 			"TestEverySocketPathThisSuiteBuildsFitsInSunPath has the same cause and the better message.",
-			maxSocketPath+1, root, len(root))
+			kernel+1, root, len(root))
 	}
 
 	for _, tc := range []struct {
 		n        int
 		bindable bool
 	}{
-		{n: maxSocketPath, bindable: true},
-		{n: maxSocketPath + 1, bindable: false},
+		{n: kernel, bindable: true},
+		{n: kernel + 1, bindable: false},
 	} {
 		path := filepath.Join(root, strings.Repeat("s", tc.n-len(root)-1))
 		if len(path) != tc.n {
@@ -1077,15 +1093,12 @@ func TestMaxSocketPathIsWhereTheKernelActuallyStops(t *testing.T) {
 
 		switch {
 		case tc.bindable && err != nil:
-			t.Errorf("binding a %d-byte path failed: %v\n"+
-				"maxSocketPath is %d, so this length is supposed to be usable. If the kernel "+
-				"disagrees, maxSocketPath is too high and checkSocketPath is admitting paths "+
-				"that cannot be bound.", tc.n, err, maxSocketPath)
+			t.Errorf("binding a %d-byte path failed on %s: %v\n"+
+				"kernelMaxSocketPath says %d is usable here; if the kernel disagrees the table is "+
+				"too high, and so may be maxSocketPath.", tc.n, runtime.GOOS, err, kernel)
 		case !tc.bindable && err == nil:
-			t.Errorf("binding a %d-byte path succeeded, one past maxSocketPath (%d).\n"+
-				"The constant is lower than it needs to be. That is safe, but it is no longer "+
-				"the kernel's limit, and the budget test above is rejecting paths that work.",
-				tc.n, maxSocketPath)
+			t.Errorf("binding a %d-byte path succeeded on %s, one past its limit (%d).\n"+
+				"kernelMaxSocketPath is lower than this kernel needs.", tc.n, runtime.GOOS, kernel)
 		case !tc.bindable && !errors.Is(err, syscall.EINVAL):
 			t.Errorf("binding a %d-byte path failed with %v, not EINVAL.\n"+
 				"Over-long sun_path is supposed to fail at bind with EINVAL; a different errno "+

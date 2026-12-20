@@ -122,7 +122,6 @@ func TestTeamSectionsAreBoxesInTheRosterAndClicksFollowTheRows(t *testing.T) {
 func TestTheBoxWearsItsChannelsColour(t *testing.T) {
 	withScriptedAgent(t, "")
 	t.Setenv("WAKE_SOCKET", tempSocket(t))
-	t.Setenv("COLORTERM", "truecolor")
 
 	s := startWakeInAConversation(t, boxCols, 30)
 	teamedFleet(t, s)

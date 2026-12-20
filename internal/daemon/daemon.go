@@ -307,8 +307,9 @@ func listen(socket string) (net.Listener, error) {
 //   - Serve's defers run after shutdown() has returned. shutdown() writes the
 //     park book (or clears it, on `wake stop`) *before* it closes its clients,
 //     and its last act is s.roster.clear(). ln.Close() unlinks the socket and
-//     delivers EOF to everyone in the backlog, and lock.release() is the only
-//     thing after it.
+//     ends every connection in the backlog - as an EOF on macOS and a reset on
+//     Linux, which rpc.ReadFrames reads alike and this comment calls the EOF -
+//     and lock.release() is the only thing after it.
 //
 // So the EOF on that connection is not merely a signal that something ended:
 // it is exactly the edge at which starting a new daemon becomes safe, because
@@ -582,7 +583,7 @@ func FleetOnDisk(socket string) rpc.Status {
 	// treats a pgid as something to go and look at, and a parked session's is
 	// gone. The separation is what lets bare `wake` tell "a fleet to reopen"
 	// from "a book to resume out of".
-	for _, ps := range parkedStatuses(loadParkBook(parkBookPath(socket))) {
+	for _, ps := range parkedStatuses(loadParkBook(parkBookPath(socket)), newTranscriptIndex()) {
 		if seen[ps.ID] {
 			continue
 		}

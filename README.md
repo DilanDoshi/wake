@@ -11,9 +11,8 @@ or broadcast to everyone. Agents stay quiet unless they're blocked or have somet
 A roster ranks every agent by whether it needs you. Any agent opens as a full 1:1 conversation
 at Claude Code fidelity.
 
-**Wake is Claude Code plus a main chat** — not a replacement. Close the sidebars and open a DM and
-you're in Claude Code: the same `/commands`, the same `@file`, the same rendering. Open main chat
-and you're running a fleet.
+**Wake is a Claude Code tool:** You get multi group chats, dm panes, status boards, and much more. The same `/commands`, the same `@file`, the same rendering as Claude Code to stay familiar to power users.
+
 
 Wake never screen-scrapes. Every agent is a headless `claude` process in stream-json mode with a
 Wake-assigned session id, and all state comes from structured JSON on stdout.
@@ -46,6 +45,10 @@ Fleets that are already running keep the old build until you `⌃Q⌃Q` and reop
 With Go 1.26+ you can instead run `go install github.com/DilanDoshi/wake/cmd/wake@latest`, which
 puts `wake` in `$(go env GOPATH)/bin`. The binaries are not signed: one downloaded in a browser is
 blocked by macOS until you run `xattr -d com.apple.quarantine <path-to-wake>`.
+
+**Windows.** Wake does not run natively on Windows. It runs under **WSL2**: install Wake and Claude Code
+inside the distro (Ubuntu, say), keep your projects in the distro's home rather than under `/mnt/c`, and use
+Windows Terminal. [Getting started](docs/user_manual/01-getting-started.md#windows-wsl2) has the details.
 
 **Your terminal.** Run `wake setup-terminal` once. It makes Shift+Enter a newline and Cmd+←/→ jump to
 the start and end of a line (it writes the config for Ghostty, Kitty and Alacritty, and prints the steps
