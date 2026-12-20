@@ -33,7 +33,7 @@ func (a App) askHistory(id string) App {
 	if _, asked := a.askedHistory[id]; id == "" || asked {
 		return a
 	}
-	a = a.withHistoryAsked(id, a.dms[id].events.len())
+	a = a.withHistoryAsked(id)
 	a.pendingHistory = append(append([]string(nil), a.pendingHistory...), id)
 	return a
 }
@@ -52,41 +52,39 @@ func (a App) takeHistoryAsks() (App, tea.Cmd) {
 	a, runs := a.takeWorkflowAsks()
 	a, subs := a.takeSubagentAsks()
 	runs = tea.Batch(runs, subs)
-	if len(a.pendingHistory) == 0 {
+	if len(a.pendingHistory)+len(a.pendingOlder) == 0 {
 		return a, runs
 	}
-	frames := make([]rpc.Frame, 0, len(a.pendingHistory))
+	frames := make([]rpc.Frame, 0, len(a.pendingHistory)+len(a.pendingOlder))
 	for _, id := range a.pendingHistory {
 		frames = append(frames, rpc.Frame{Kind: rpc.FrameHistory, SessionID: id})
 	}
-	a.pendingHistory = nil
+	for _, ask := range a.pendingOlder {
+		// The cursor is also the request's id: the daemon echoes it, and the reply
+		// is the page in flight only if it names the record asked before.
+		frames = append(frames, rpc.Frame{Kind: rpc.FrameHistory, SessionID: ask.id, MessageID: ask.before, RequestID: ask.before})
+	}
+	a.pendingHistory, a.pendingOlder = nil, nil
 	return a, tea.Batch(a.write(historyFailed, frames...), runs)
 }
 
 // historyArrived folds the answer into the conversation it names.
 //
-// **Dropped if anything has arrived since the ask**, and that is the finding an
-// adversarial review made against the first draft: this comment claimed the
-// check and the code did not make it. The race is real rather than theoretical.
-// claude writes a turn to its transcript *and* streams it, so an event that
-// landed while the disk was being read is in both - folding then would draw it
-// twice, in two places, with the older copy below the newer one.
+// **An event that landed while the disk was read is in both**, claude writing a
+// turn to its transcript and streaming it, and it is drawn once: every event
+// carries its record's uuid, live and restored, so the fold drops the read's copy
+// of what the conversation already holds (DM.withoutHeld). This used to drop the
+// whole reply instead, and forget the ask so the next open tried again - a rule
+// that left a busy agent's pane with no history at all when it was the ordinary
+// case, and that closing a conversation for good would have made the common one.
 //
-// Losing the history is the safe side of that trade: an empty pane is what the
-// operator had before this feature, and a conversation that appears to have
-// happened twice is worse than one that appears not to have happened at all.
-// It is also rare - the ask is written the moment a pane opens and answered off
-// local disk.
-//
-// Also dropped if the conversation has gone: ⌃W keeps the transcript, so this
-// is a DM that was never opened, or one whose client reattached mid-flight.
+// Dropped if the conversation has gone: this is a DM that was never opened, or
+// one whose client reattached mid-flight, or one let go since (⌃W frees it).
 //
 // And dropped if the ask was invalidated - a /clear blanks the pane and drops
-// its ask (observe), so a pre-clear reply still in flight lands with the DM
-// back at the empty count the ask recorded at open. The count alone would then
-// read "nothing arrived since" and prepend the pre-clear transcript, resurrecting
-// history the model no longer has. Membership, not the count, is what tells the
-// two apart, so the drop is keyed on whether the ask still stands. See clear.go.
+// its ask (observe), so a pre-clear reply still in flight must not prepend the
+// pre-clear transcript, resurrecting history the model no longer has.
+// Membership of the ask is what tells the two apart. See clear.go.
 func (a App) historyArrived(f rpc.Frame) App {
 	// A reply for a conversation the pane world does not hold is the board's - see
 	// boardHistoryArrived (boardtranscript.go). The two asks are mutually exclusive
@@ -94,56 +92,66 @@ func (a App) historyArrived(f rpc.Frame) App {
 	// so this never steals a pane's reply. One wire and one DM.Before fold serve
 	// both; only the map the reply lands in differs.
 	dm, ok := a.dms[f.SessionID]
+	if !ok && f.RequestID != "" {
+		return a // an older page for a conversation let go: nobody asked for it, and it is no tile's tail
+	}
 	if !ok {
 		return a.boardHistoryArrived(f)
 	}
-	if len(f.Events) == 0 {
+	if f.RequestID != "" {
+		return a.olderArrived(f, dm)
+	}
+	if dm.win.loading != "" {
+		// An older page was asked for and the newest was answered: a daemon from
+		// before pages cannot be asked for one, so this window has no older to read.
+		next := *dm
+		next.win.more = false
+		a = a.withDM(f.SessionID, next).olderAbandoned(f.SessionID)
+		dm = a.dms[f.SessionID]
+	}
+	if _, asked := a.askedHistory[f.SessionID]; !asked {
 		return a
 	}
-	held, asked := a.askedHistory[f.SessionID]
-	if !asked || dm.events.len() != held {
-		// Forgotten as well as dropped, so the next open asks again. Without
-		// this the drop is permanent: opening a conversation with a working
-		// agent is the ordinary case at 15-30 agents, and any single event in
-		// the ask-to-reply window would leave the operator with exactly the
-		// empty pane this exists to remove, with no second chance.
-		return a.forgetHistoryAsk(f.SessionID)
+	if len(f.Events) == 0 {
+		return a.withoutBookmark(f.SessionID)
 	}
 	// The disk read is authoritative, so the seed is dropped as it folds - in the
 	// ordinary case the read carries the same turns and keeping the seed would
 	// draw them twice. A room turn older than the read's bounded tail is not in
 	// the fold and is lost with the seed, but that is the disk read's own tail
-	// bound rather than a regression: a never-opened DM never showed it before
-	// this. On the dropped path above the seed is kept - the only copy a
-	// never-opened DM has. See roomseed.go.
-	return a.withDM(f.SessionID, dm.withoutSeed().Before(f.Events))
+	// bound rather than a regression. See roomseed.go.
+	var mark *bookmark
+	if b, held := a.bookmarks[f.SessionID]; held {
+		mark = &b
+	}
+	next, found := dm.withoutSeed().restoredFrom(f.Events, f.More, mark)
+	a = a.withDM(f.SessionID, next)
+	return a.restored(f.SessionID, found).windowScrolled(f.SessionID)
 }
 
-// withHistoryAsked records that this session's transcript has been asked for,
-// and how many events its conversation held at the time - which is what makes
-// "nothing has arrived since" checkable when the answer comes back.
+// withHistoryAsked records that this session's transcript has been asked for.
 //
 // Copied on write for the reason App.dms is: Bubble Tea hands models around by
 // value, and a shared map makes a discarded App's decisions stick to the live
 // one.
-// forgetHistoryAsk lets a conversation be asked about again.
-func (a App) forgetHistoryAsk(id string) App {
-	next := make(map[string]int, len(a.askedHistory))
-	for k, v := range a.askedHistory {
-		if k != id {
-			next[k] = v
-		}
+func (a App) withHistoryAsked(id string) App {
+	next := make(map[string]struct{}, len(a.askedHistory)+1)
+	for k := range a.askedHistory {
+		next[k] = struct{}{}
 	}
+	next[id] = struct{}{}
 	a.askedHistory = next
 	return a
 }
 
-func (a App) withHistoryAsked(id string, held int) App {
-	next := make(map[string]int, len(a.askedHistory)+1)
-	for k, v := range a.askedHistory {
-		next[k] = v
+// forgetHistoryAsk lets a conversation be asked about again.
+func (a App) forgetHistoryAsk(id string) App {
+	next := make(map[string]struct{}, len(a.askedHistory))
+	for k := range a.askedHistory {
+		if k != id {
+			next[k] = struct{}{}
+		}
 	}
-	next[id] = held
 	a.askedHistory = next
 	return a
 }

@@ -135,8 +135,8 @@ func TestCtrlDOnATeamHeaderOpensItsChatInTheFocusedPane(t *testing.T) {
 	if want := []string{"", teamChatID("backend")}; !slices.Equal(tops(a), want) {
 		t.Errorf("columns %q after ⌃D, want the chat in delta's slot", tops(a))
 	}
-	if _, held := a.dms["s3"]; !held {
-		t.Error("delta's conversation was thrown away rather than left off screen")
+	if _, held := a.dms["s3"]; held {
+		t.Error("delta's conversation is still held after its pane went: a conversation off the grid is let go")
 	}
 }
 

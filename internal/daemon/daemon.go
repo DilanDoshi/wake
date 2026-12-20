@@ -583,7 +583,7 @@ func FleetOnDisk(socket string) rpc.Status {
 	// treats a pgid as something to go and look at, and a parked session's is
 	// gone. The separation is what lets bare `wake` tell "a fleet to reopen"
 	// from "a book to resume out of".
-	for _, ps := range parkedStatuses(loadParkBook(parkBookPath(socket))) {
+	for _, ps := range parkedStatuses(loadParkBook(parkBookPath(socket)), newTranscriptIndex()) {
 		if seen[ps.ID] {
 			continue
 		}

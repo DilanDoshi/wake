@@ -50,6 +50,10 @@ type server struct {
 	// inside it - see parkbook.go's header for why they are two files.
 	parked *parkBook
 
+	// tindex remembers which park-book rows have a transcript, so a report does
+	// not search the projects tree per row (transcriptindex.go).
+	tindex *transcriptIndex
+
 	// worlds is what parked agents started, held until the session ends or this
 	// daemon does (world.go).
 	worlds worldLedger
@@ -117,8 +121,8 @@ type server struct {
 	// client's queue carries reports in the order they were built. Apart, two
 	// pushes could queue a stale snapshot behind a newer one, and a client read a
 	// parked session as live again. Taken before mu, a.mu and the park book's
-	// lock, and never while holding any of them; fleet() stats the park book per
-	// record under it, so a push costs one serialized pass over the book.
+	// lock, and never while holding any of them; fleet() checks the park book's
+	// transcripts through the index under it, so a push is one serialized pass.
 	reportMu sync.Mutex
 
 	// verb is why this daemon is ending, and it is only meaningful once
@@ -149,6 +153,7 @@ func newServer(socket string) *server {
 		socket:     socket,
 		roster:     newRosterFile(rosterPath(socket)),
 		parked:     newParkBook(parkBookPath(socket)),
+		tindex:     newTranscriptIndex(),
 		ready:      newParkReady(parkReadyPath(socket)),
 		names:      newNameRegistry(),
 		agents:     make(map[string]*agent),
@@ -691,7 +696,7 @@ func (s *server) dispatch(ctx context.Context, c *client, f rpc.Frame) {
 		// Through s.start rather than a bare go, so shutdown's Wait accounts
 		// for it. The Add cannot race a Wait at zero: dispatch itself runs on
 		// a tracked goroutine, so the counter is above zero here.
-		s.start(func() { s.sendHistory(c, f.SessionID) })
+		s.start(func() { s.sendHistory(c, f.SessionID, f.MessageID) })
 	case rpc.FrameRoomHistory:
 		// The room's ask, on its own goroutine for the reason above and
 		// answered under its own kind for rpc.FrameRoomHistory's.

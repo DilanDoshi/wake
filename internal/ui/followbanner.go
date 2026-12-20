@@ -71,13 +71,25 @@ func (t transcript) followLine() int {
 }
 
 // withFollowBanner overlays the banner on a rendered transcript when tr is not
-// at the bottom, and returns rendered untouched otherwise.
-func withFollowBanner(rendered string, tr transcript, width int) string {
-	if tr.followLine() < 0 {
+// at the bottom, and returns rendered untouched otherwise. A detached window's
+// bottom is not the conversation's newest line, so it always says so (and says
+// how to get there): see dmwindow.go.
+func withFollowBanner(rendered string, tr transcript, width int, detached bool) string {
+	if tr.followLine() < 0 && !detached {
 		return rendered
+	}
+	text := followBannerText
+	if detached {
+		text = dmNewerNotLoaded[len(dmNewerNotLoaded)-1]
+		for _, form := range dmNewerNotLoaded {
+			if ansi.StringWidth(form) <= width {
+				text = form
+				break
+			}
+		}
 	}
 	lines := strings.Split(rendered, "\n")
 	last := len(lines) - 1
-	lines[last] = HintStyle.Width(width).Render(ansi.Truncate(followBannerText, width, ""))
+	lines[last] = HintStyle.Width(width).Render(ansi.Truncate(text, width, ""))
 	return strings.Join(lines, "\n")
 }
