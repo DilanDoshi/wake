@@ -138,25 +138,48 @@ soak: ## 20 fake sessions replaying fixtures, then the same through a daemon (SO
 	@# once there is a socket and clients on it.
 	go test ./internal/daemon -race -run TestSoakDaemon -timeout 90m -tags=soak -v -soak.duration=$(SOAK_DURATION)
 
-live: ## SPENDS MONEY: one fleet of real `claude` agents through the pty harness
+# The release gate's scenarios (cmd/wake/livegate_*_unix_test.go): one per bug the
+# v0.1.20 live QA found by hand, and the reopen. Named here so the guard below can
+# fail a target whose scenario was renamed away.
+LIVE_GATE_TESTS := TestLiveRewindRedrawsThePaneAndKeepsTheReplacement \
+  TestLiveRewindToTheOnlyPromptIsAcceptedAndEmptiesThePane \
+  TestLiveRewindBehindASteerIsAccepted \
+  TestLiveTakeBackInMainChatNeverRunsTheLine \
+  TestLiveQuitReopensTheFleetAsLeft
+LIVE_GATE_RUN := ^($(shell echo $(LIVE_GATE_TESTS) | tr ' ' '|'))$$
+# What every live `go test` starts without: an API key would bill, a session marker stops
+# transcripts being saved, and an inherited WAKE_SOCKET is the operator's own fleet.
+LIVE_ENV := env $$(env | cut -d= -f1 | grep -E '^(ANTHROPIC|CLAUDE|CMUX)' | sed 's/^/-u /') -u WAKE_SOCKET
+
+live: ## SPENDS MONEY: real `claude` agents through the pty harness: the wire probe, the release-gate scenarios, one fleet journey
 	@# The only target here that costs anything, and the only one needing a
 	@# network, credentials and a `claude` on disk. It is not in `ci` and never
 	@# will be - CLAUDE.md's rule is that a live model may not sit on a gate, and
 	@# the build tag is what keeps that true rather than this comment.
+	@#
+	@# Every go test below starts without ANTHROPIC*/CLAUDE*/CMUX* or WAKE_SOCKET
+	@# (LIVE_ENV), and every cmd/wake test then runs on its own scratch fleet
+	@# (never ~/.wake) on $$WAKE_LIVE_MODEL (a full id; Sonnet) at low effort, and
+	@# removes what it put in ~/.claude (cmd/wake/livegate_unix_test.go).
 	@#
 	@# Read it with -v: every phase logs its rendered frame, and the frames are
 	@# the deliverable. A green run nobody read has answered nothing.
 	@#
 	@# Same anti-vacuous guard as soak, for the same reason: `-run` against a
 	@# pattern matching nothing exits 0 and reports "ok".
-	@go test ./cmd/wake -tags=live -list='^TestLiveJourney$$' | grep -qx TestLiveJourney \
-	  || { echo "no TestLiveJourney under -tags=live: this target would pass without running anything"; exit 1; }
+	@for t in TestLiveJourney $(LIVE_GATE_TESTS); do \
+	  go test ./cmd/wake -tags=live -list="^$$t$$" | grep -qx "$$t" \
+	    || { echo "no $$t under -tags=live: this target would pass without running it"; exit 1; }; \
+	done
 	@go test ./internal/core -tags=live -list='^TestLiveWire$$' | grep -qx TestLiveWire \
 	  || { echo "no TestLiveWire under -tags=live: this target would pass without running anything"; exit 1; }
 	@echo "This spends real money on a real model. Ctrl-C within 3s to stop."
 	@sleep 3
-	go test ./internal/core -tags=live -run '^TestLiveWire$$' -timeout 10m -v -count=1
-	go test ./cmd/wake -tags=live -run TestLiveJourney -timeout 20m -v -count=1
+	$(LIVE_ENV) go test ./internal/core -tags=live -run '^TestLiveWire$$' -timeout 10m -v -count=1
+	@# The scenarios before the journey, so a red one stops the run before the
+	@# expensive part starts.
+	$(LIVE_ENV) go test ./cmd/wake -tags=live -run '$(LIVE_GATE_RUN)' -timeout 30m -v -count=1
+	$(LIVE_ENV) go test ./cmd/wake -tags=live -run '^TestLiveJourney$$' -timeout 20m -v -count=1
 
 drift: ## Audit this machine's own claude transcripts for what the corpus would have caught (free, local, not a gate)
 	@# Reads ~/.claude/projects (or WAKE_PROJECTS), which no other machine has,
