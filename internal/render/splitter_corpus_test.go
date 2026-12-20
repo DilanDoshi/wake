@@ -145,7 +145,10 @@ func TestEveryChunkSplitRendersAsTheWholeDoes(t *testing.T) {
 	})
 }
 
-// corpusTexts is every distinct assistant block in the recordings, by where it came from.
+// corpusTexts is every distinct assistant block in the recordings, by where it came
+// from. A local command's reply is left out unless it opens with a heading: Wake
+// draws the rest as their own lines (ui's drawnAsLines), never as markdown or a
+// streamed preview, and their column padding wraps as neither does.
 func corpusTexts(t *testing.T) map[string]string {
 	t.Helper()
 	out := map[string]string{}
@@ -175,7 +178,8 @@ func corpusTexts(t *testing.T) map[string]string {
 					continue // a recorded stderr line or a frame this build does not decode
 				}
 				for _, ev := range evs {
-					if ev.Kind != core.KindAssistantText || ev.Subagent != nil || strings.TrimSpace(ev.Text) == "" || seen[ev.Text] {
+					asLines := ev.LocalCommand && !strings.HasPrefix(strings.TrimSpace(ev.Text), "#")
+					if ev.Kind != core.KindAssistantText || ev.Subagent != nil || strings.TrimSpace(ev.Text) == "" || seen[ev.Text] || asLines {
 						continue
 					}
 					seen[ev.Text] = true
