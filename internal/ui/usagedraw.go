@@ -301,7 +301,7 @@ func agentTable(rows []usageAgent, width int, by usageSort, aimed string) ([]str
 		}
 		out = append(out, style.Render(cols.line(r.name, r.model, turnsText, tokensText, leftText)))
 	}
-	total := fmt.Sprintf("fleet · %d agents", len(rows))
+	total := "fleet · " + plural(len(rows), "agent")
 	if reported < len(rows) {
 		total += fmt.Sprintf(" (%d reported)", reported)
 	}

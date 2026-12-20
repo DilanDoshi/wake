@@ -353,3 +353,25 @@ func TestAPasteIsNotASort(t *testing.T) {
 		t.Error("a pasted s sorted the view instead of closing it")
 	}
 }
+
+// The total row counts its agents in English: none, one, several.
+func TestTheUsageTotalCountsItsAgents(t *testing.T) {
+	for _, tc := range []struct {
+		agents []rpc.SessionStatus
+		want   string
+	}{
+		{nil, "fleet · 0 agents"},
+		{[]rpc.SessionStatus{{ID: "s1", Name: "alex", State: rpc.StateParked}}, "fleet · 0 agents"},
+		{[]rpc.SessionStatus{{ID: "s1", Name: "alex", State: rpc.StateIdle}}, "fleet · 1 agent "},
+		{[]rpc.SessionStatus{{ID: "s1", Name: "alex", State: rpc.StateIdle}, {ID: "s2", Name: "bea", State: rpc.StateIdle}}, "fleet · 2 agents"},
+	} {
+		fresh(t)
+		st := rpc.Status{Running: true, Sessions: tc.agents}
+		a := NewRoomApp(newRecorder(t), Stream{}, nil).withSize(140, 40).applyFrame(rpc.Frame{Kind: rpc.FrameStatusPush, Status: &st})
+		m, cmd := typeAndSubmit(a, usageVerb)
+		drainBatch(cmd)
+		if out := stripANSI(m.(App).usageView("", 100, 40, "")) + " "; !strings.Contains(out, tc.want) {
+			t.Errorf("%d agents: the total does not read %q:\n%s", len(tc.agents), tc.want, out)
+		}
+	}
+}
