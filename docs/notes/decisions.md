@@ -8,6 +8,35 @@ that" and the answer is not in a commit message.
 
 ---
 
+## 2026-12-19 — `/pause` is `⎋` for one agent or a whole team (the owner's OK, via wake-orch)
+
+The owner approved a pause to go with `/park` and `/quit`: stop what is running without ending, parking or forgetting
+anything. Built in `internal/ui/teampause.go`, over the team verbs' own resolution (`aimAt`).
+
+- **What it writes is what `⎋` writes**: one `FrameInterrupt` per agent, all in one write, no new frame. The agent stays
+  live, and **what is queued behind its turn stays queued**, so it reads that next (`⌃Q` is the one that cancels it).
+- **Only an agent mid-turn gets one**: state working or silent, or a message this window has just written that no report
+  has caught up with (`inflight`, `queue.go`'s "busy, deterministically"). "Stop" straight after "go" is the moment a
+  pause is for. Idle, parked and ended agents are left.
+- **A blocked agent is skipped, and known to be blocked from the agent, never from a pane** (`waiting`): the report's
+  `blocked`, or the fleet's ask set, which hears an ask before the report does. An interrupt would take the ask down as
+  though it had been answered no. The race that remains (an ask raised between the report and the frame) is `⎋`'s own.
+- **No confirm**: it is as cheap to undo as `⎋`. **One line in the main chat**, a record like the take-back's and not a
+  timed notice (`noticePaused`, UI-only, not restored by a reopen): `paused 2 of @backend (kit, rhea) · 1 waiting on you,
+  left alone`, or `no agent of @backend is mid-turn`. It draws in every group chat that holds one of the team's threads
+  (`focusAdmits` reads `to`) and in the one it was typed in; typed in a conversation it is also a notice, since that pane
+  draws no group chat. Refusals (a parked target, a name nobody has, `@none`) stay notices.
+- **The manager is never a member**, and `/pause @manager` and `@manager /pause` both stop its turn. A mention of the
+  manager is otherwise text to it, and claude has no `/pause` to read, so this is the one command a mention of it runs.
+- **`@none` is refused**, as for `/park @none`: no spelling takes every loose agent at once.
+- **The word** is claimed on the corpus rule: no recorded `slash_commands` carries it, and claude 2.1.353's `init` (a
+  scratch `HOME`) advertises no `/pause`, so it needs no owner-claimed exception. `teamTargetCommands` grows to
+  `park`, `pause`, `quit`.
+- **`slash.go`** was 797 lines and the max is 800, so `wakeVerbs`, which names neither the router's map nor its prefix,
+  moved to `completion.go`, its caller.
+
+---
+
 ## 2026-11-25 — `all` is a row that scrolls, and the agents with no team are a box of their own (the owner, via wake-orch)
 
 The owner picked variant A-in-count of wake-orch's mockups: an `all · N` row, then a `no team` box holding the manager and

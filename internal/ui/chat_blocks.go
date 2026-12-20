@@ -493,6 +493,8 @@ func resolvedLine(ev core.Event, a Agent, width int) string {
 		return mutedLine(resolvedLead+speaker(a)+resolvedSep+resolvedCancelled, width)
 	case noticeTakenBack:
 		return mutedLine(takenBackLead+a.Name, width)
+	case noticePaused:
+		return HintStyle.Width(width).Render(ev.Text) // wrapped, never cut: the count is at the end
 	case core.NoticeAutoResumed:
 		return mutedLine(autoResumedText(ev, a), width)
 	default:

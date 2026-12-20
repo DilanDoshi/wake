@@ -273,6 +273,8 @@ func runFakeAgent() int {
 		return fakeAgentSends(sid)
 	case scriptSignedOut:
 		return fakeAgentSignedOut(sid)
+	case scriptPauses:
+		return fakeAgentPauses(sid)
 	}
 	return fakeAgentEcho(sid)
 }

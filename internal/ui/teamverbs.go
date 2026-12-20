@@ -40,7 +40,7 @@ const (
 	// noTeamVerb refuses `@none`, which reaches the agents with no team and is no team a
 	// verb may take: no spelling of park or quit takes every loose agent at once.
 	noTeamVerb = agentPrefix + core.NoTeamName + " reaches the agents with no team, but it is not a team: " +
-		parkVerb + " or " + quitVerb + " them by name"
+		parkVerb + ", " + pauseVerb + " or " + quitVerb + " them by name"
 
 	// teamAtRest is a team verb over a team with nothing running.
 	teamAtRest = "nothing of %s%s is running: %s parked - " + resumeVerb + " %s%s brings it back"

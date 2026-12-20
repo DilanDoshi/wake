@@ -38,6 +38,17 @@ and the 2026-09-29 audit found over forty entries still reading as open that wer
 
 ---
 
+## FROM `feat/team-pause`, 2026-12-19 — what `/pause` left out
+
+- **`@all /pause` reaches every agent as literal text**, the same hole `@all /park` and `@all /quit` have (below). It is
+  worse here: the operator who types it means to stop the fleet, and each agent is handed a message instead. *Closes
+  with:* `@all` refused, or folded, for the commands that take a team.
+- **A pause stops the turn and nothing else**, as `⎋` does: a `/loop` still wakes, a background shell and a running
+  workflow carry on, and an agent with nothing mid-turn is left as it is.
+- **No key**: `/pause` is typed. A roster header action is deferred with `/park`'s.
+
+---
+
 ## FOLLOW-UP, 2026-12-15 — the no-team group reaches only part of what a team's name does
 
 `none` is the agents with no team, addressed by `@none` and opened by `/chat none` (`decisions.md`, 2026-12-15). It was not

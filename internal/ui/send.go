@@ -311,6 +311,9 @@ func (a App) sendRoom(text string, images []core.ImageBlock, now bool) (tea.Mode
 			return next, cmd
 		}
 	}
+	if next, cmd, ok := a.pauseService(r); ok {
+		return next, cmd
+	}
 	a = a.clearDraft().withMessaged(r.messaged(wire))
 	a, frames, mirror := a.roomSends(r, text, images, now)
 	// Echoed as it was typed, mention and all: the room is the record of who you

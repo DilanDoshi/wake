@@ -605,12 +605,12 @@ func TestResumeOffersAParkedNameOverATeamOfIt(t *testing.T) {
 	}
 }
 
-// Only the two commands that take a team themselves fold at one; widening the
-// set is a ruling, not an entry (decisions.md, 2026-11-09).
-func TestOnlyParkAndQuitTakeATeam(t *testing.T) {
+// Only the commands that take a team themselves fold at one; widening the set is
+// a ruling, not an entry (decisions.md, 2026-11-09 and 2026-12-19).
+func TestOnlyParkPauseAndQuitTakeATeam(t *testing.T) {
 	got := slices.Sorted(maps.Keys(teamTargetCommands))
-	if !slices.Equal(got, []string{parkCommand, quitCommand}) {
-		t.Errorf("teamTargetCommands = %v, want exactly park and quit", got)
+	if !slices.Equal(got, []string{parkCommand, pauseCommand, quitCommand}) {
+		t.Errorf("teamTargetCommands = %v, want exactly park, pause and quit", got)
 	}
 }
 

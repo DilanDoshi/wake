@@ -34,6 +34,7 @@ var commandHelp = map[string]commandHelpLine{
 	teamCommand:            {"<name>|" + rpc.TeamLeave + " <name>|" + rpc.TeamNone, "put a session on a team - it can be on several, and " + agentPrefix + "<name> then reaches them all - " + rpc.TeamLeave + " <name> leaves one, " + rpc.TeamNone + " leaves every one"},
 	quitCommand:            {"", "end one session and what it started, and drop its row - its transcript stays for /resume - or every live one of a team after a confirm"},
 	parkCommand:            {"", "park one session, as ⌃C does, or every live one of a team; " + resumeVerb + " brings them back"},
+	pauseCommand:           {"", "stop a turn, as esc does - one session's, or every mid-turn one of a team, leaving any waiting on you; queued messages stay"},
 	adoptCommand:           {"[<id> ...]", "adopt a claude session this machine already has; bare lists them in main chat"},
 	mcpCommand:             {"", "an agent's MCP servers: status, sign in, reconnect, turn on or off, tools"},
 	managerCommand:         {"", "the switch: start the manager, wake a parked one, or park a running one"},
