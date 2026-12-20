@@ -5,11 +5,19 @@ release should go out. There is no CI release trigger; the timing is entirely yo
 
 ## Cut a release
 
-1. Land everything you want in the release on `main`, and confirm the gate:
+1. Land everything you want in the release on `main`, and confirm the gates:
 
    ```sh
-   make ci        # must exit 0 — this is the only gate
+   make ci        # must exit 0 — this is the only gate for a merge
+   make live      # SPENDS MONEY: the live release-gate scenarios on a scratch fleet; read the frames (-v)
    ```
+
+   Then run **`/release-qa <sha>`** on that commit (`docs/release-qa.md`): a live QA session that uses the
+   build as an operator does, judges what it sees and reports findings. It fixes nothing. **The release is
+   blocked on its report**: no blocker and no major unless the owner waives it in writing. Put the report's
+   summary (findings by severity, each waiver and who gave it, the areas not run) in the bump PR's body
+   (step 2). Run both on the commit the tag will carry, less the bump: a fix that lands afterwards means
+   running them again on the new `main`.
 
 2. Bump the checked-in banner default to the release number, so a plain `go
    build`/`go install` reports it. Update `Version` in `internal/version/version.go`
@@ -100,6 +108,8 @@ section that has nothing in it rather than writing "None" under a heading.
 
 ## Before you tag
 
+- `make live` is green and the `/release-qa` report on the candidate has no open blocker or major (or a
+  written waiver for it), with its summary in the bump PR's body (step 1).
 - `make ci` is green. It runs the suite twice (with and without `-race`), lint, the coverage floors,
   and a cross-compile. Run it from a normal checkout under your home directory — not `/tmp` and not a
   very long temp path, because the screen tests render the working directory and assume a sane path.

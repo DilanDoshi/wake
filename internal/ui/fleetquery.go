@@ -27,7 +27,7 @@ func (f Fleet) copy() Fleet {
 		agents:     make(map[string]Agent, len(f.agents)+1),
 		tasks:      make(map[string]Tasks, len(f.tasks)+1),
 		checklists: make(map[string]checklist, len(f.checklists)+1),
-		subs:       make(map[string]map[string]chunked[core.Event], len(f.subs)+1),
+		subs:       make(map[string]subLog, len(f.subs)+1),
 		focused:    f.focused,
 	}
 	maps.Copy(out.agents, f.agents)

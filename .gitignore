@@ -41,8 +41,11 @@ vendor/
 # read an ignored file and a review finding written into one does not travel with a branch.
 /notes/
 
-# Worktrees and local session scratch this harness creates in-tree.
-.claude/
+# Worktrees and local session scratch this harness creates in-tree. `.claude/*`
+# rather than `.claude/`: git cannot re-include a file under an excluded
+# directory, and the project's own skills (`.claude/skills/`) are tracked.
+.claude/*
+!.claude/skills/
 
 # Python bytecode from scripts/
 __pycache__/

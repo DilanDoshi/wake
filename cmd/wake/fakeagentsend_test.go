@@ -9,10 +9,11 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 )
 
-// scriptSends is fakeAgentEcho plus the three words sendsTurn reads.
+// scriptSends is fakeAgentEcho plus the words sendsTurn reads.
 const scriptSends = "sends"
 
 // The words sendsTurn reads: `send <name> <word>` sends <name> a message by its
@@ -89,7 +90,7 @@ func fakeAgentSends(sid string) int {
 	return 0
 }
 
-// sendsTurn carries out one of the three words, or echoes anything else.
+// sendsTurn carries out one of its words, or echoes anything else.
 func sendsTurn(sid, config, text string) {
 	f := strings.Fields(text)
 	for len(f) > 0 && strings.HasPrefix(f[0], "@") {
@@ -110,6 +111,10 @@ func sendsTurn(sid, config, text string) {
 		sayText(sid, sentSaid+f[2])
 	case f[0] == hearWord && ok:
 		sayHeard(sid, "uds:"+peer.Socket, peer.Name, words)
+		sayText(sid, heardSaid+f[2])
+	case f[0] == hearRelaysWord && ok:
+		rows, _ := strconv.Atoi(f[2])
+		sayHeardRelaying(sid, "uds:"+peer.Socket, peer.Name, rows)
 		sayText(sid, heardSaid+f[2])
 	default:
 		sayText(sid, heardPrefix+text)

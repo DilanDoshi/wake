@@ -29,7 +29,6 @@ func (a *agent) snapshot() rpc.SessionStatus {
 		ContextTokens:  a.contextTokens,
 		ContextWindow:  a.contextWindow,
 		Budget:         a.budget,
-		Commands:       a.commands,
 		Credential:     core.Credential(a.keySource, a.tokenSource),
 		Agents:         a.agents,
 		PRs:            slices.Clone(a.prs),
@@ -39,6 +38,11 @@ func (a *agent) snapshot() rpc.SessionStatus {
 		RequestIDs:     a.pendingIDsLocked(),
 		PID:            a.sess.Pgid(),
 		QuietMS:        time.Since(a.lastEvent).Milliseconds(),
+	}
+	// Nothing can be sent to a parked or ended session, so its list serves no menu
+	// a client can use, yet it is most of a report's bytes. The agent keeps it.
+	if st.State != rpc.StateParked && st.State != rpc.StateEnded {
+		st.Commands = a.commands
 	}
 	st.SetTeams(a.teams)
 	if conv := a.conversationLocked(); conv != a.id {

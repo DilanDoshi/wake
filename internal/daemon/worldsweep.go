@@ -8,6 +8,7 @@ import (
 	"errors"
 	"os"
 	"slices"
+	"sync/atomic"
 
 	"github.com/DilanDoshi/wake/internal/core"
 )
@@ -17,8 +18,22 @@ import (
 func listProcesses() ([]procRow, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), defaultProbeTimeout)
 	defer cancel()
-	return processRows(ctx)
+	var held func()
+	if begin := listingHold.Load(); begin != nil {
+		held = (*begin)()
+	}
+	rows, err := processRows(ctx)
+	if held != nil {
+		held()
+	}
+	return rows, err
 }
+
+// listingHold is a test's hold on a listing, to put a turn's end inside it as a
+// loaded machine's slow ps does: called as a listing starts, it returns what runs
+// once the snapshot is taken. Nil outside a test; atomic, since a daemon's
+// goroutines outlive the test that set it.
+var listingHold atomic.Pointer[func() func()]
 
 // noteWorld notes what this running agent has started. It signals nothing, and a
 // listing that fails notes nothing.
@@ -102,7 +117,7 @@ func (a *agent) worldRefreshAgain() bool {
 // looks again at a stopped agent when its turn ends.
 func (s *server) noteWorldEvent(a *agent, ev core.Event) {
 	if ev.Kind == core.KindTurnEnd {
-		a.endIfHeldOpen(true)
+		a.endIfHeldOpen()
 		return
 	}
 	if ev.Task == nil || ev.Task.Phase != core.TaskStarted || ev.Task.Kind != core.TaskShell {

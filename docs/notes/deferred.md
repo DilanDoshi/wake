@@ -38,6 +38,31 @@ and the 2026-09-29 audit found over forty entries still reading as open that wer
 
 ---
 
+## KNOWN GAP, 2026-12-18 - the backlog arithmetic in the daemon's comments is macOS's
+
+`attach.go`, `stop.go`, `lock.go` and `reap.go` explain the shutdown wait with "128 dials, then ECONNREFUSED, 12.8 s at
+100 ms". Probed on both systems with a listener that never accepts: macOS refuses the 129th dial with `ECONNREFUSED`;
+Linux accepts 4097 (`somaxconn` 4096) and then fails with `EAGAIN`; closing the pending client connections frees no slot
+on either. No code keys on the errno (`EnsureRunning` forks on any dial error, `listen()` reads any failed probe dial as
+stale), so behaviour is the same and the daemon lock is what protects a live fleet; only the numbers and the errno in
+those comments are macOS's. *Closes with:* the comments saying so, if anyone edits them.
+
+## KNOWN GAP, 2026-12-16 — the cursor's copy of an agent on several teams is told apart by the Faint attribute alone, and Terminal.app is unchecked
+
+An agent on several teams is a row in each box; with it selected, the copy the cursor is on wears the lit style and every other
+copy the same style plus Faint (`copyStyle`, `internal/ui/roster.go`). Same colour, one attribute: the bytes are `38;5;173` and
+`2;38;5;173` at 256 colours and the true-colour pair in true colour (a probe, `windows-audit.md`), so colour depth does not matter.
+What matters is whether the terminal renders SGR 2. xterm.js does; Terminal.app is **unverified** (a compatibility table and a bug
+report say it does, a Claude Code issue says otherwise and blames Claude Code's renderer). The check is
+`printf '\e[2mfaint\e[0m normal\n'` in it. The screen harness now draws every test in true colour, so no test would notice.
+
+- **If a terminal ignores Faint** the cursor's copy and the others read alike there, though every copy is still lit against
+  agents that are not selected. `AccentCopy` (`theme.go`, `#b8806c`, the board tile's dimmer border) is a colour that needs no
+  SGR 2, and at 256 colours it is index 137 against the accent's 173. It is not a drop-in: `copyStyle` serves an agent with its
+  own `/color` hue, which Faint dims whatever it is and a fixed colour does not, so a colour fallback needs a blend toward the
+  greys per hue. Not built.
+- *Closes with:* the owner running the one-liner in Terminal.app, and a ruling if it fails.
+
 ## FOLLOW-UP, 2026-12-15 — the no-team group reaches only part of what a team's name does
 
 `none` is the agents with no team, addressed by `@none` and opened by `/chat none` (`decisions.md`, 2026-12-15). It was not
@@ -6443,9 +6468,10 @@ nothing reads back, so the `⌃Q` window prints the words of what it had pinned 
 
 Harness waits now wait on what the test needs (BUG-29, BUG-68's related reads, BUG-71). Left out:
 
-- **Seven files `gofmt -l` flags on `main`**, all whitespace: `internal/daemon/parkwritedown_test.go`,
-  `internal/mcp/grouping.go`, `internal/ui/cards_blocks.go`, `chat_blocks_test.go`, `compactbar_test.go`,
-  `legend_test.go`, `internal/upgrade/upgrade.go`. Nothing in `make ci` runs gofmt. Left alone so the open PRs
+- **Five files `gofmt -l` flags on `main`** (2026-12-18; seven when this was written, `legend_test.go` since formatted and
+  `internal/daemon/parkwritedown_test.go` formatted with BUG-82's PR), all whitespace: `internal/mcp/grouping.go`,
+  `internal/ui/cards_blocks.go`, `chat_blocks_test.go`, `compactbar_test.go`, `internal/upgrade/upgrade.go`.
+  Nothing in `make ci` runs gofmt. Left alone so the open PRs
   that touch those files do not conflict (wake-orch). *Closes with:* one `gofmt -w` chore commit at a quiet moment.
 - **A few raw dials right after `startDaemon`** (`build_test.go`'s `Status`, `manager_test.go`'s `Status`,
   `daemon_test.go`'s `Dial`) have `mustDial`'s window and no retry, since they test the product call itself.
@@ -6593,8 +6619,8 @@ Left out:
   shell's `task_started` (`noteWorldEvent`, coalesced per agent: a burst costs one `ps` and at most one more,
   about 33 ms each on this machine at 1,600 processes) and at the fleet's shutdown. A claude that exits or
   crashes on its own with no Wake-initiated stop has the last look it had; a shell started after the last look
-  of a stop that lets the turn run is noted by the turn's own end (`endIfHeldOpen`'s refresh), or by the
-  shell's `task_started`. *Closes with:* the launcher reporting its group's members.
+  of a stop that lets the turn run is noted by `endIfHeldOpen`, which lists again before it ends an agent (at
+  the turn's end, and at the stop itself since BUG-82), or by the shell's `task_started`. *Closes with:* the launcher reporting its group's members.
 - **Ending a parked-held-open claude takes its own group with it.** `endIfHeldOpen` ends claude by cancelling its
   context, which kills the agent's whole group, so a child a foreground command left *in* the group (rare:
   claude gives each shell a group of its own) is gone at a park that claude held open, where a park that
@@ -6876,3 +6902,85 @@ A verb that opens the room reopens the fleet as `⌃Q` left it (`decisions.md`, 
 - **Main chat keeps a rewound turn's lines until it is reopened**, for a rewind to any prompt, the first included: `noteRewind`
   re-reads the one conversation and a room restore (a reopen) is what drops them (checked with a first-prompt rewind and one to a
   later prompt: both leave the line). *Closes with:* the owner asking for the live room to follow a rewind.
+
+## FROM `fix/linux-wsl-phase-a`, 2026-12-16 — what the Linux clipboard tool left out
+
+- **A stale `DISPLAY` or `WAYLAND_DISPLAY` makes every copy's notice read `copied N chars (system clipboard unavailable: exit status 1)`**:
+  a tmux pane that outlived an `ssh -X`, say. OSC 52 and tmux's buffer still worked, so the copy happened, but the notice names no reason
+  (`run` discards the tool's stderr). *Closes with:* the reason read back safely (a file, or `cmd.WaitDelay`: a pipe hangs on the forked
+  `xclip`/`wl-copy` child) and the next installed tool tried when the first fails; only the first installed tool is tried today.
+- **An X server that does not answer holds a copy for up to `copyTimeout` (2 s)**, and its OSC 52 with it, since `nativeOrder` runs
+  the tool before the sequence is written. Same fix.
+- **WSL2 without WSLg copies by OSC 52 alone**; `clip.exe` needs a UTF-16 hand-off checked on Windows (`decisions.md`, 2026-12-16).
+- **The Linux-only tests run only on Linux**: the `linux` row of `kernelMaxSocketPath`, the feed and no-tool clipboard tests' Linux branches,
+  and the lease check against Go's cgroup descriptor. `make ci` on a Mac never runs them; a plain-lane run in a Linux container does
+  (the audit's recipe). Nothing runs the suite on Linux automatically.
+
+## FROM `perf/daemon-report-costs`, 2026-12-17 — what the daemon report costs left out
+
+- **A live row still carries its whole command list in every report** (36 x 6.7 KB; a parked or ended row no longer does). Send on
+  change needs no wire change (`Commands` is `omitempty`, and `withCommands` folds an empty list as no news): the daemon keeps,
+  per client, the hash of the list it last sent each session and clears it whenever it drops a frame for that client
+  (`client.go`'s gap). *Closes with:* a gap-recovery test and the report rate worth it; a report goes out about twice a turn
+  per agent (`TestAuditStatusPushRate`, a floor).
+- **A transient I/O error in a `transcriptPath` lookup on a settled tree** can record a false miss in `transcriptIndex` that stands
+  until any project directory changes (permissions changing are covered: the directory's mode is in the stamp). `transcriptPath`
+  folds every error into "absent". *Closes with:* a lookup that says whether it scanned every directory cleanly.
+- **`transcriptIndex`'s clock-step guard has no test** (`!settled ||` in `observe`): `time.Now` is not injectable, and the `>=`
+  boundary of the settle window is equivalent in practice.
+
+## FROM `fix/window-memory-bounds`, 2026-12-16 — what the window's memory bound left out
+
+- ~~**A closed conversation is still kept, and still fed** (audit M3).~~ **CLOSED 2026-12-17 (`feat/closed-conversation-reloads`):** the
+  owner picked M3b's stronger form, "drop + bookmark + load older" (`decisions.md`, 2026-12-17): `⌃W` and another conversation taking the pane
+  let it go, nothing folds into it while it is shut, and `/status` now counts only the conversations a pane holds. M3a is moot.
+- **No byte budget, only a count** (audit M4). `dmRetentionEvents` and `subRetentionEvents` count events, so a conversation or a
+  dispatch of 16 KB tool results weighs about six times a prose one at the same count. *Closes with:* the counters showing what a
+  real window holds.
+- **The transcript lines of a dispatch a pane is drawing** are laid out from every frame it has taken since it opened and are
+  not trimmed while it is on screen (`retained` trims only the events then, as before); a pane left on a dispatch for days grows by
+  its lines until the next re-wrap. Not measured.
+- **A pane opened on a dispatch past `cleanupPeriodDays`** (30 by default) that the bound let go of has no file to read and shows
+  what the window still holds, not the whole. The same holds for a dispatch no client watched and no daemon tail still covers.
+- **A running dispatch under a session over its budget** keeps its own newest `subRetentionEvents` and nothing is let go of for it:
+  a session with many dispatches running at once holds that many times the budget. Bounded by what is running; not measured.
+- **A dispatch's trim can split a call from its result**: it cuts at a count, with no `cutFrom`'s care for tool runs, so a kept
+  result can draw as a stray result at the top of the pane (its call's id stays held with it; cosmetic).
+- **A dispatch an operator saw whole can later reopen with the newest 400 events** (Ruling 3's caveat), once the conversation is
+  over budget and the dispatch is no longer the one drawn. *Closes with:* the owner wanting a pane's last-viewed dispatch kept.
+- **`Tasks` rows are kept for every finished dispatch** (`Tasks.Rows`), a few strings each: unbounded in a session that
+  dispatches for months, and no longer holding any frames.
+
+## FROM `feat/closed-conversation-reloads`, 2026-12-17 — what a closed conversation's reload left out
+
+A conversation is let go on `⌃W` and when another takes its pane, read back off disk on reopen, and scrollback pages back to the
+transcript's start (`decisions.md`, 2026-12-17). Left out on purpose:
+
+- **There is no forward paging.** A reader who goes down through a deep window gets to its bottom row, which is a labelled jump to the
+  newest page (`… newer messages not loaded`), not the next page after the one they were on. *What would reopen it:* a `FrameHistory` that
+  asks for the page after a record (the daemon's half is a forward scan with the same bounds; the window's half is the mirror of
+  `withOlder`, evicting the oldest end) - and what to do with live events at the join, which the jump avoids by reading the newest
+  page from disk.
+- **A page costs two passes over the file.** `liveHistory` reads the tree (every line's node) and then the live lines; a page before a
+  cursor stops decoding at the cursor, but the first pass is the whole file. A scroll to the top of a 60 MB transcript is two reads of
+  it, user-initiated and one at a time per pane, so it was left unmeasured here. *What would reopen it:* a 2 s reading of a very long
+  transcript on a slow disk; the fix is byte offsets for the walk's lines (the first pass already visits each).
+- **A place further back than the window holds ends the search and lands on the newest line**, with a notice. A seek that read up to
+  `dmRetentionEvents` and did not find it asks for nothing more; the reader scrolls up (each page is then an ordinary one).
+- **A bookmark is not written.** A window that exits loses where each conversation was; a reopened fleet opens as it left (`decisions.md`,
+  2026-12-09) with no conversation held, so there is nothing to put back. `parked.json` holds none and Wake still owns almost no state.
+- **A following reader who is away more than a page of events gets neither the rule nor a notice.** The newest record they read is not in the
+  first page, so there is nothing to draw the rule above; the reader lands on the newest line. *What would reopen it:* a rule drawn above
+  the oldest event of the first page, which says only "more than this arrived".
+- **A tool run that merges across a page's seam moves the reader one block down.** The run's first event is no longer a block start, so the
+  reader's place resolves to the next block (`lineOf`); cosmetic, and only for a run that straddles the page.
+- **A cursor that is on no disk pages to nothing.** A live-only record (an API-error line) as the oldest held with an id ends paging; its node
+  matches by uuid in practice, so the exposure is small (`liveHistory`'s "the file never reaches it").
+- **The drop is the window's.** A second window on the same fleet holds its own conversations; nothing is shared or told.
+- **A live record's uuid is read off the frame and only checked against recorded pairs** (`rewind-conversation.jsonl` to `rewind-tree.jsonl`,
+  every uuid matching). The corpus holds no frame with more than one content block, and no live run checked a parallel tool call's results
+  (several events under one uuid). The pages are written to tolerate it (a record is never split) but nothing here proves claude writes
+  one record per block for those. *What would reopen it:* a live run of a turn with two tool calls in one message, compared with its
+  transcript.
+- **`DM.calls`, `outcomes` and `opened` are not trimmed for the events a window lets go of at its newest end** (a detached window); a
+  detached window is reset by a scroll down, a click or a `/clear`, and PR #296's tool-state rebuild covers the retention's end only.

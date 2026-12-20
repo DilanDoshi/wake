@@ -13,7 +13,7 @@ import (
 // reply for a non-pane conversation to the board, and this proves the pane path
 // it forks from is untouched.
 func TestHistoryArrivedStillFoldsIntoAnOpenPaneDM(t *testing.T) {
-	a := App{dms: map[string]*DM{}, askedHistory: map[string]int{}}
+	a := App{dms: map[string]*DM{}, askedHistory: map[string]struct{}{}}
 	d := NewDM("s1", "luca").SetSize(80, 20)
 	a.dms["s1"] = &d
 	a = a.askHistory("s1")

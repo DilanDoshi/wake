@@ -539,7 +539,8 @@ type SessionStatus struct {
 	// leave the menu empty for every agent. The daemon's own memory of the last
 	// init it decoded, or of the handshake's reply before the first; the word is
 	// Wake's ("commands"), never claude's wire `slash_commands`, which only the
-	// airlock may name.
+	// airlock may name. Left out of a parked or ended session's row (nothing can
+	// be sent to one); a client folds an empty list as no news, never as none.
 	Commands []string `json:"commands,omitempty"`
 
 	// Credential is where this session's login came from, resolved from what its

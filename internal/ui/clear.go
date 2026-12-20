@@ -26,8 +26,8 @@ import "github.com/DilanDoshi/wake/internal/core"
 // pre-clear transcript. A later reopen reads the fresh one off disk, the ordinary
 // path any conversation takes.
 func (d DM) clearedBySessionReset() DM {
-	d.events = chunked[core.Event]{}
-	d.subs, d.viewing = nil, ""
+	d.events, d.win = chunked[core.Event]{}, dmWindow{}
+	d.subs, d.viewing = subLog{}, ""
 	d.checklist = checklist{}
 	d.marks = nil
 	d.calls, d.outcomes, d.opened = nil, nil, nil
@@ -51,7 +51,7 @@ func (d DM) clearedBySessionReset() DM {
 // membership check drop it.
 func (a App) forgetHistoryOnReset(sessionID string, ev core.Event) App {
 	if ev.Kind == core.KindSessionReset {
-		return a.forgetHistoryAsk(sessionID).forgetSubagentAsks(sessionID)
+		return a.forgetHistoryAsk(sessionID).forgetSubagentAsks(sessionID).withoutBookmark(sessionID)
 	}
 	return a
 }

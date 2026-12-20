@@ -75,7 +75,7 @@ func (s *server) fleet() rpc.Status {
 	// that has been open since before anything was parked.
 	// A ⌃C row is already in Sessions, so its own record is not listed again:
 	// /resume all would send two wakes for one conversation.
-	for _, p := range parkedStatuses(s.parked.records()) {
+	for _, p := range parkedStatuses(s.parked.records(), s.tindex) {
 		if !held[p.ID] {
 			st.Parked = append(st.Parked, p)
 		}

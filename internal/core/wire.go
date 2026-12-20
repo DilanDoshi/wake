@@ -1,5 +1,4 @@
-// The shapes Claude's stream-json is decoded into - part of the airlock; see
-// protocol.go.
+// The shapes Claude's stream-json is decoded into - part of the airlock (protocol.go).
 //
 // Every one of these is transcribed from testdata/stream/*.jsonl, recorded
 // from live sessions, not from documentation. Two fields are polymorphic on
@@ -34,6 +33,7 @@ type wireFrame struct {
 	Type      string `json:"type"`
 	Subtype   string `json:"subtype"`
 	SessionID string `json:"session_id"`
+	UUID      string `json:"uuid"` // an assistant or user frame's record id, as the transcript holds it
 
 	// Message is an object on assistant/user frames and a bare string on
 	// system/permission_denied. Typing it as a struct loses that frame

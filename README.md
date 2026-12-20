@@ -46,6 +46,10 @@ With Go 1.26+ you can instead run `go install github.com/DilanDoshi/wake/cmd/wak
 puts `wake` in `$(go env GOPATH)/bin`. The binaries are not signed: one downloaded in a browser is
 blocked by macOS until you run `xattr -d com.apple.quarantine <path-to-wake>`.
 
+**Windows.** Wake does not run natively on Windows. It runs under **WSL2**: install Wake and Claude Code
+inside the distro (Ubuntu, say), keep your projects in the distro's home rather than under `/mnt/c`, and use
+Windows Terminal. [Getting started](docs/user_manual/01-getting-started.md#windows-wsl2) has the details.
+
 **Your terminal.** Run `wake setup-terminal` once. It makes Shift+Enter a newline and Cmd+←/→ jump to
 the start and end of a line (it writes the config for Ghostty, Kitty and Alacritty, and prints the steps
 for iTerm2, VS Code, WezTerm and Terminal.app), and it says which **clicks** your terminal gives Wake: a
@@ -158,7 +162,7 @@ Flags on the verbs that start a session (`new`, `manager`):
   - `/resume backend` wakes the parked ones.
 - `/wake-name <name>` renames the fleet you are in, so `wake --fleet <name>` and `wake fleets` know it by the new name. The agents already running keep reaching it, and every open window says so. A bare `/wake-name` says what the fleet is called. The unnamed fleet keeps its name.
 - Every window titles its terminal tab with the fleet's name, retitles it on a `/wake-name`, and gives the shell its own title back when you leave.
-- `/status [@who]` shows an agent's own facts — state, ids, model, context, effort, permission mode, team, builds — without sending it anything, the manager's included.
+- `/status [@who]` shows an agent's own facts — state, ids, model, context, effort, permission mode, team, builds, and what this window holds in memory — without sending it anything, the manager's included.
 - A bare `/clear` typed in main chat or a team's chat is Wake's own: it empties that chat in this window and reaches no agent (conversations and `↑` history are kept). `@name /clear`, and `/clear` in a conversation, still clear that agent.
 - Main chat also drops its oldest 1,000 messages itself whenever it holds 3,000, in this window only.
 - Everything else you type is passed to the agent byte for byte.

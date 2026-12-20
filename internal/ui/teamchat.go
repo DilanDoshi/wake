@@ -12,7 +12,6 @@ package ui
 
 import (
 	"maps"
-	"slices"
 	"strings"
 
 	"github.com/DilanDoshi/wake/internal/core"
@@ -124,12 +123,7 @@ func (a App) showChat(team string, place func(Grid) Grid) App {
 	}
 	before, drawn := a.grid, a.drawnIDs()
 	a.grid = place(a.grid)
-	a = a.droppedChats()
-	if displaced, ok := displacedBy(before, a.grid, id); ok && slices.Contains(drawn, displaced) {
-		if dm, held := a.dms[displaced]; held {
-			a = a.withDM(displaced, dm.Leave())
-		}
-	}
+	a = a.droppedChats().droppedConversations(before, drawn)
 	// No conversation is being read, as in the room: the fleet's focus is nobody's.
 	a.fleet = a.fleet.Focus("")
 	a.roster = Roster{Header: team}

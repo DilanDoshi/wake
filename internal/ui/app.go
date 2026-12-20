@@ -202,7 +202,7 @@ type App struct {
 	// outstanding (how many events each held at ask time - historyArrived's rule).
 	// Both are built while board.Up && board.Tiled and dropped whole on close -
 	// the board's own lifecycle - and isolated from the pane map (a.dms): App.wants
-	// and hideDM never see these, so a tile costs nothing where a pane
+	// never sees these, so a tile costs nothing where a pane
 	// is counted. See boardtranscript.go.
 	boardDMs          map[string]*DM
 	boardHistoryAsked map[string]int
@@ -221,9 +221,15 @@ type App struct {
 	// transcript, and pendingHistory is the asks Update has not yet written.
 	// Both are copied on write for dms' reason. See history.go. subTranscripts
 	// is the same for a subagent's own file (subtranscript.go).
-	askedHistory   map[string]int
+	askedHistory   map[string]struct{}
 	pendingHistory []string
 	subTranscripts subTranscripts
+
+	// pendingOlder is the older pages Update has not yet written, and bookmarks
+	// are the readers of the conversations this window let go of, by session id.
+	// Both copied on write. See dmload.go and dmbookmark.go.
+	pendingOlder []historyAsk
+	bookmarks    map[string]bookmark
 
 	// grid is which of those conversations are on screen and where. See grid.go.
 	grid Grid
@@ -600,6 +606,7 @@ func (a App) apply(f rpc.Frame) App {
 		if f.Dropped > 0 {
 			return a.notedGap(f.Dropped)
 		}
+		a = a.olderAbandoned(f.SessionID) // a refused read is an older page that will not come
 
 		// A refused spawn arrives this way rather than as a dropped connection, so a client that
 		// ignored these would show an empty conversation for a session that never started.
