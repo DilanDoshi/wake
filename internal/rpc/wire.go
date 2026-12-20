@@ -596,7 +596,8 @@ type Frame struct {
 	// FrameSaveWorkflow/FrameWorkflowSaved - declared in workflow.go for its
 	// own header's reason. FrameSubagent/Reply (subagent.go) ride it too.
 	Workflow *WorkflowFrame `json:"workflow,omitempty"`
-	Peers    *PeersFrame    `json:"peers,omitempty"` // FramePeersReply's listing; see peers.go
+	Peers    *PeersFrame    `json:"peers,omitempty"`        // FramePeersReply's listing; see peers.go
+	Usage    *UsageReport   `json:"usage_report,omitempty"` // FrameUsageReply's; see usage.go
 
 	// SelfRenames marks a FrameRename whose keystroke also sends the agent its own
 	// /rename - the UI's mirror - so the daemon waits for the agent's own reply

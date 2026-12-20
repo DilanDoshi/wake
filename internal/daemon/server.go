@@ -92,7 +92,9 @@ type server struct {
 	teamOrder []string
 	peers     peerBook   // the /list-agents run in flight and its askers; its own lock
 	limits    limitWatch // resuming agents a usage limit stopped; its own lock
-	usage     usageBook  // the account's newest session-usage reading; its own lock
+	usage     usageBook  // the account's newest plan readings; its own lock
+	planRun   planRun    // /usage's one-shot in flight and its askers; its own lock
+	spend     spendBook  // each agent's turns and tokens, in memory; its own lock
 	home      fleetHome  // what the fleet answers to after a /wake-name: fleetrename.go
 
 	// taken is set by takeAgents when shutdown snapshots the fleet. An agent
@@ -678,6 +680,8 @@ func (s *server) dispatch(ctx context.Context, c *client, f rpc.Frame) {
 		s.replyStatus(c)
 	case rpc.FramePeers:
 		s.askPeers(ctx, c) // never blocks: joins or starts a run, or answers at once
+	case rpc.FrameUsage:
+		s.askUsage(ctx, c) // askPeers' shape: answers at once, runs off this goroutine
 	case rpc.FrameHistory:
 		// On its own goroutine: dispatch is serial per connection and this
 		// reads a file off disk - measured at 740ms for a 50MB transcript -

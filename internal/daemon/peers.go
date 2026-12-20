@@ -13,6 +13,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"os/exec"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -112,12 +113,38 @@ func (s *server) advertised(cmd string) bool {
 	return false
 }
 
-// listPeers runs the one-shot beside the socket, a directory Wake owns, and
-// reads its listing. Every failure - no claude, a failed exec, a non-zero exit,
-// the deadline, a model turn, a text this build cannot read - is nil peers and
-// the reason: no outside sessions, never a wrong row.
+// listPeers reads the one-shot's listing. Every failure - no claude, a failed
+// exec, a non-zero exit, the deadline, a model turn, a text this build cannot
+// read - is nil peers and the reason: no outside sessions, never a wrong row.
 func (s *server) listPeers(ctx context.Context) ([]core.Peer, error) {
-	ctx, cancel := context.WithTimeout(ctx, peersDeadline)
+	peers, err := s.readPeers(ctx)
+	if err != nil {
+		logf("wake: could not list the machine's Claude sessions: %v", err)
+	}
+	return withoutUsageRun(ownManagerLeftOut(peers, s.managerClaude()), filepath.Dir(s.socket)), err
+}
+
+// readPeers runs one bare /list-agents and parses the text of its result.
+func (s *server) readPeers(ctx context.Context) ([]core.Peer, error) {
+	ev, err := s.oneShotReply(ctx, peersDeadline, core.ListAgentsCommand, slashPrefix+listAgentsVerb)
+	if err != nil {
+		return nil, err
+	}
+	peers, dropped, ok := core.PeersFromListAgents(ev.Text)
+	if !ok {
+		return nil, errors.New("its listing is a shape this build cannot read")
+	}
+	if dropped > 0 { // counted, never quoted: a row names the operator's sessions
+		logf("wake: left %d of the machine's Claude sessions out: a row this build cannot read", dropped)
+	}
+	return peers, nil
+}
+
+// oneShotReply runs command's one-shot beside the socket, a directory Wake owns,
+// with one line on stdin, and returns the result it printed. It is ended by the
+// deadline or the daemon ending, and a result that ran a model turn is refused.
+func (s *server) oneShotReply(ctx context.Context, deadline time.Duration, command func(context.Context, string) *exec.Cmd, line string) (core.Event, error) {
+	ctx, cancel := context.WithTimeout(ctx, deadline)
 	defer cancel()
 	// The daemon ending ends the run, rather than shutdown waiting it out.
 	s.start(func() {
@@ -127,31 +154,26 @@ func (s *server) listPeers(ctx context.Context) ([]core.Peer, error) {
 		case <-ctx.Done():
 		}
 	})
-	peers, err := runListAgents(ctx, filepath.Dir(s.socket))
+	ask, err := core.EncodeUserMessage(line, nil, "", false)
 	if err != nil {
-		logf("wake: could not list the machine's Claude sessions: %v", err)
-	}
-	return ownManagerLeftOut(peers, s.managerClaude()), err
-}
-
-// runListAgents runs one bare /list-agents in dir and parses the text of the
-// result it prints.
-func runListAgents(ctx context.Context, dir string) ([]core.Peer, error) {
-	ask, err := core.EncodeUserMessage(slashPrefix+listAgentsVerb, nil, "", false)
-	if err != nil {
-		return nil, err
+		return core.Event{}, err
 	}
 	var out capped
-	cmd := core.ListAgentsCommand(ctx, dir)
+	cmd := command(ctx, filepath.Dir(s.socket))
 	cmd.Stdin = bytes.NewReader(ask)
 	cmd.Stdout = &out
 	if err := cmd.Run(); err != nil {
-		return nil, err
+		return core.Event{}, err
 	}
 	if out.over {
-		return nil, errors.New("it printed more than a listing")
+		return core.Event{}, errors.New("it printed more than a reply")
 	}
-	for line := range bytes.Lines(out.buf.Bytes()) {
+	return resultOf(out.buf.Bytes())
+}
+
+// resultOf is the first result in a one-shot's output.
+func resultOf(out []byte) (core.Event, error) {
+	for line := range bytes.Lines(out) {
 		events, err := core.DecodeLine(line)
 		if err != nil {
 			continue // one unreadable line is not an unreadable run
@@ -161,18 +183,12 @@ func runListAgents(ctx context.Context, dir string) ([]core.Peer, error) {
 				continue
 			}
 			if !ev.LocalCommand {
-				return nil, errModelTurn
+				return core.Event{}, errModelTurn
 			}
-			if peers, dropped, ok := core.PeersFromListAgents(ev.Text); ok {
-				if dropped > 0 { // counted, never quoted: a row names the operator's sessions
-					logf("wake: left %d of the machine's Claude sessions out: a row this build cannot read", dropped)
-				}
-				return peers, nil
-			}
-			return nil, errors.New("its listing is a shape this build cannot read")
+			return ev, nil
 		}
 	}
-	return nil, errors.New("it ended without a result")
+	return core.Event{}, errors.New("it ended without a result")
 }
 
 // capped keeps a run's stdout up to peersOutputBytes and notes anything past
@@ -198,4 +214,17 @@ func (c *capped) Write(p []byte) (int, error) {
 // so one from before the manager had this name cannot offer it either.
 func ownManagerLeftOut(peers []core.Peer, own string) []core.Peer {
 	return slices.DeleteFunc(slices.Clone(peers), func(p core.Peer) bool { return strings.EqualFold(p.Name, own) })
+}
+
+// withoutUsageRun is the listing without Wake's own /usage one-shot, which is in
+// Claude's registry while it runs: under its name, or for an instant under one
+// claude derives from dir, the directory it runs in.
+func withoutUsageRun(peers []core.Peer, dir string) []core.Peer {
+	real, err := filepath.EvalSymlinks(dir)
+	if err != nil {
+		real = dir
+	}
+	return slices.DeleteFunc(slices.Clone(peers), func(p core.Peer) bool {
+		return p.Name == core.UsageOneShotName || p.Dir == dir || p.Dir == real
+	})
 }

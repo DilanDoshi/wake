@@ -400,6 +400,10 @@ func IsLocalCommandRecord(line []byte) bool {
 	return isLocalCommandPlumbing(content) && strings.HasPrefix(strings.TrimSpace(content), "<command-name>")
 }
 
+// UsageVerb is claude's /usage command, which its one-shot is sent and an agent
+// must offer before one is run.
+const UsageVerb = "usage"
+
 // A /usage reply's lines, matched against claude 2.1.353 by hand:
 // "Current session: 34% used · 3h 1m of 5h · resets Dec 20 at 12:40am (zone)",
 // "Current week (all models): …" and "Current week (<model>): …". A login with
