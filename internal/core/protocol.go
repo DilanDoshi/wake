@@ -654,7 +654,7 @@ func messageEvents(f wireFrame, raw json.RawMessage) []Event {
 		// <cross-session-message> and bash mode's records all land here as string content.
 		text := unwrapSkillCall(jsonString(m.Content))
 		if body, name, ok := crossSession(f.Type, text); ok {
-			base.Kind, base.Text, base.FromName = KindCrossSession, body, name
+			base = peerEvent(base, body, name)
 			return one(base)
 		}
 		// A `!cmd` record: claude's bash mode, or Wake's own bang. Not a typed turn.
@@ -741,13 +741,13 @@ func blockEvent(f wireFrame, rb, raw json.RawMessage) Event {
 	return ev
 }
 
-// frameEvent seeds an event with what every event from a frame shares.
-// Echoed and the subagent attribution are both frame-level, so a frame
-// producing several blocks marks them all - see Event.Echoed for why Echoed
-// is a field and not a kind, and Subagent for what the attribution is worth.
+// frameEvent seeds an event with what every event from a frame shares: Echoed,
+// the subagent attribution and the record's uuid are frame-level, so a frame
+// producing several blocks marks them all - see Event.Echoed, Subagent, MessageID.
 func frameEvent(f wireFrame, raw json.RawMessage) Event {
 	return Event{
 		SessionID: f.SessionID,
+		MessageID: f.UUID,
 		Echoed:    f.IsReplay || f.IsSynthetic,
 		Subagent:  forwardedSubagent(f),
 		Raw:       raw,

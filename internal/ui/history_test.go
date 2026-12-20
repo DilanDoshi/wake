@@ -146,30 +146,29 @@ func TestOpeningAConversationAsksForItsHistory(t *testing.T) {
 	}
 }
 
-// A reply that raced a live event is dropped rather than folded under it.
+// An event that landed while the disk was read is drawn once.
 //
-// The finding an adversarial review made: the first draft's comment claimed
-// this check and the code did not make it. claude writes a turn to its
-// transcript *and* streams it, so an event that landed while the disk was being
-// read is in both - folding then draws it twice, in two places, older copy
-// below newer. Losing the history is the safe side: an empty pane is what the
-// operator had before the feature, and a conversation that appears to have
-// happened twice is worse than one that appears not to have happened.
-func TestHistoryThatRacedALiveEventIsDropped(t *testing.T) {
+// claude writes a turn to its transcript *and* streams it, so the event is in
+// both. Every event carries its record's uuid - live and restored - so the fold
+// keeps the live copy and drops the read's, where it used to drop the whole reply
+// and leave a busy agent's pane with no history at all.
+func TestAnEventThatRacedTheReadIsDrawnOnce(t *testing.T) {
 	fresh(t)
-	a := dmApp(nil, Stream{}, "s1", "alex")
+	a := dmApp(nil, Stream{}, "s1", "alex").withSize(120, 30)
 	a, _ = a.takeHistoryAsks()
 
-	// A turn arrives between the ask and the answer.
-	a = a.observe("s1", earlierSaid("arrived while the disk was read"))
-	before := a.dms["s1"].events.len()
+	raced := earlierSaid("arrived while the disk was read")
+	raced.MessageID = "rec-raced"
+	a = a.observe("s1", raced)
 
-	a = a.historyArrived(rpc.Frame{
-		Kind: rpc.FrameHistoryReply, SessionID: "s1",
-		Events: []core.Event{earlierAsked("older"), earlierSaid("also older")},
-	})
-	if got := a.dms["s1"].events.len(); got != before {
-		t.Errorf("the conversation went from %d events to %d: a reply that raced a live event has to be dropped, because the same turn is in both", before, got)
+	a = a.historyArrived(historyReply("s1", false,
+		earlierAsked("older"), earlierSaid("also older"), raced))
+
+	if got := a.dms["s1"].events.len(); got != 3 {
+		t.Errorf("the conversation holds %d events, want 3: the two older ones and the raced one, once", got)
+	}
+	if out := strings.Join(dmLines(t, a, "s1"), "\n"); strings.Count(out, "arrived while the disk was read") != 1 {
+		t.Errorf("the raced turn is drawn %d times, want once:\n%s", strings.Count(out, "arrived while the disk was read"), out)
 	}
 }
 
@@ -209,26 +208,26 @@ func TestHistoryForAQuietConversationIsFolded(t *testing.T) {
 	}
 }
 
-// A dropped reply is forgotten, so the next open asks again.
+// A reply the /clear invalidated is dropped, and the conversation can be asked
+// about again.
 //
-// Without that the drop is permanent: opening a conversation with a working
-// agent is the ordinary case at 15-30 agents, and any single event in the
-// ask-to-reply window leaves the operator with exactly the empty pane this
-// exists to remove, with no second chance and nothing said.
-func TestADroppedReplyLetsTheNextOpenAskAgain(t *testing.T) {
+// The ask is forgotten when the pane is blanked, so a pre-clear read still in
+// flight cannot put the transcript the model dropped back; and forgetting it is
+// what lets the next open of the new conversation ask.
+func TestAReplyTheClearInvalidatedIsDroppedAndTheNextOpenAsksAgain(t *testing.T) {
 	fresh(t)
 	conn, _ := pipeClient(t)
 	a := dmApp(conn, Stream{}, "s1", "alex")
 	a, _ = a.takeHistoryAsks()
 
-	a = a.observe("s1", earlierSaid("arrived while the disk was read"))
-	a = a.historyArrived(rpc.Frame{
-		Kind: rpc.FrameHistoryReply, SessionID: "s1",
-		Events: []core.Event{earlierAsked("older")},
-	})
+	a = a.observe("s1", core.Event{Kind: core.KindSessionReset, SessionID: "s1"})
+	a = a.historyArrived(historyReply("s1", false, earlierAsked("pre-clear")))
+	if got := a.dms["s1"].events.len(); got != 0 {
+		t.Errorf("a pre-clear reply put %d events into the cleared conversation", got)
+	}
 
 	a = a.askHistory("s1")
 	if _, cmd := a.takeHistoryAsks(); cmd == nil {
-		t.Error("a conversation whose reply was dropped is never asked about again: the drop is permanent silence")
+		t.Error("a conversation whose ask was invalidated is never asked about again")
 	}
 }

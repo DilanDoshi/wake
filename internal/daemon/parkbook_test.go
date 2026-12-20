@@ -469,7 +469,7 @@ func TestParkedStatusesOffersOnlyRecordsWithATranscript(t *testing.T) {
 		{ID: idBeta, Name: "sydney", Dir: "/tmp/repo"},
 	}
 
-	got := parkedStatuses(recs)
+	got := parkedStatuses(recs, newTranscriptIndex())
 	if len(got) != 1 || got[0].ID != idAlpha {
 		t.Fatalf("parkedStatuses offered %+v, want only %s: a record with no transcript reaches no "+
 			"conversation, and offering it back to /resume opens an empty session under a live id",

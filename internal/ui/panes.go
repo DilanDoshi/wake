@@ -263,9 +263,9 @@ func (a App) clickedRow(y int) (rosterSpot, bool) {
 // openDMWith puts one agent's conversation beside the room and gives it the
 // focus.
 //
-// A DM this App has already opened is re-shown rather than rebuilt: the whole
-// reason dms is a map is that a conversation someone returns to still holds
-// what it held.
+// A DM this App holds is re-shown rather than rebuilt. One it let go (⌃W, or
+// another conversation taking its pane) is built again, with the draft it was
+// closed on, and read back off disk to where the reader was: see dmbookmark.go.
 func (a App) openDMWith(sessionID, name string) App {
 	return a.show(sessionID, name, a.here(sessionID))
 }
@@ -338,21 +338,19 @@ func (a App) show(sessionID, name string, place func(Grid) Grid) App {
 	}
 	before, drawn := a.grid, a.drawnIDs()
 	if _, ok := a.dms[sessionID]; !ok {
-		// A conversation opening for the first time seeds itself from the room's
-		// account of this agent's turns, so a room turn that happened before this
-		// DM existed shows even if the on-disk read is dropped by the race. Only on
-		// a fresh DM: a reopened one already holds its turns. See dm.go's seed.
-		a = a.withDM(sessionID, NewDM(sessionID, name).withRoomSeed(a.room.turnsFor(sessionID)))
+		// A conversation opening seeds itself from the room's account of this
+		// agent's turns, so a room turn that happened before this DM existed shows
+		// even if the on-disk read is dropped by the race, and is given back what
+		// was typed in it when it was last closed. See dm.go's seed, dmbookmark.go.
+		a = a.withDM(sessionID, a.restoredDM(sessionID, name))
 	}
 	a.grid = place(a.grid)
 	a = a.droppedChats()
-	if displaced, ok := displacedBy(before, a.grid, sessionID); ok && slices.Contains(drawn, displaced) && a.dms[displaced] != nil {
-		// The conversation that lost the slot is the one somebody is leaving,
-		// and where they got to in it is what they will want when they come
-		// back. Only a slot taken counts: a new column displaces nobody. One
-		// already off screen was left when it went, and one absence is one rule.
-		a = a.withDM(displaced, a.dms[displaced].Leave())
-	}
+	// The conversation that lost the slot is one somebody is leaving, and where
+	// they got to in it is what they will want when they come back: it is let go,
+	// as ⌃W lets one go, and the bookmark keeps the place. A new column displaces
+	// nobody.
+	a = a.droppedConversations(before, drawn)
 	// And the one taking it drops a boundary nothing arrived under, once it is
 	// drawn (below). See lastread.go.
 	//
@@ -395,22 +393,10 @@ func (a App) show(sessionID, name string, place func(Grid) Grid) App {
 	return a
 }
 
-// displacedBy is the conversation that was on screen before and is not now,
-// because `id` took its slot. Nothing is displaced when a column is added.
-func displacedBy(before, after Grid, id string) (string, bool) {
-	for _, was := range before.Panes() {
-		if was != "" && was != id && !after.Has(was) {
-			return was, true
-		}
-	}
-	return "", false
-}
-
 // closeDM puts the room back across the whole pane.
 //
-// The conversation is kept rather than dropped. Closing a DM is a statement
-// about the screen, not about the agent, and reopening one that had been
-// emptied would be a scrollback silently thrown away.
+// Closing a DM is a statement about the screen, not about the agent: the agent
+// goes on, and what is kept of the conversation is where the reader was in it.
 // The room is not one of them: it is Cols[0] and the pane always drawn, so ⌃W
 // on it names what the key is for rather than doing nothing.
 func (a App) closeDM() App {
@@ -424,17 +410,15 @@ func (a App) closeDM() App {
 	return a.hideDM()
 }
 
-// hideDM takes the second pane away, keeping the conversation in dms for when it
-// comes back.
+// hideDM takes the second pane away and lets the conversation go (dropDM).
 func (a App) hideDM() App {
 	if a.focus == "" {
 		return a
 	}
 	id := a.focus
-	// Closing is leaving: the transcript is kept, so where the reader got to in
-	// it has to be kept as well or reopening lands them at the bottom of
-	// whatever arrived meanwhile.
-	a = a.withDM(id, a.dm().Leave())
+	// Closing lets the conversation go: where the reader got to in it is kept as a
+	// bookmark, and reopening reads it off disk and puts them back there.
+	a = a.dropDM(id, false)
 	// The keys go to whatever takes the space, which is always a pane still
 	// drawn. Read before the close, because afterwards the column is gone.
 	next := a.grid.Neighbour(id)
@@ -492,7 +476,7 @@ func (a App) refocus(next string) App {
 // a move is left within the call that made it.
 func (a App) left(was, now []string) App {
 	for _, id := range was {
-		// One taken out of the grid was left by what took it (hideDM, show).
+		// One taken out of the grid is let go (dropDM), not left.
 		if dm, ok := a.dms[id]; ok && !slices.Contains(now, id) && a.grid.Has(id) {
 			a = a.withDM(id, dm.Leave())
 		}
@@ -652,7 +636,7 @@ func (a App) scrollFocused(lines int) App {
 	if next, moved := a.scrollPage(a.focus, lines); moved {
 		return next
 	}
-	return a.withDM(a.focus, a.dm().ScrollUp(lines))
+	return a.withDM(a.focus, a.dm().ScrollUp(lines)).windowScrolled(a.focus)
 }
 
 // endedAgent reports whether there is anything at the other end for this

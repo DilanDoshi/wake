@@ -67,7 +67,7 @@ func TestAPaneIsRawAfterAnyWayOfBeingTakenOffScreenMidBlock(t *testing.T) {
 		name string
 		away func(App) App
 	}{
-		{"closed with ⌃W", func(a App) App { return a.closeDM() }},
+		{"closed with ⌃W and opened again, a new conversation", func(a App) App { return a.closeDM() }},
 		{"a column opened beside it with ⌃Y", func(a App) App { return a.openRight("s2", "sydney") }},
 		{"pushed off by the room", func(a App) App { return a.showRoom() }},
 	} {

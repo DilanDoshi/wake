@@ -172,20 +172,32 @@ func TestShiftArrowsReachEveryColumnAtEveryWidth(t *testing.T) {
 }
 
 // With ⇥ gone a conversation that lost its pane (⌃D put another in its place) is
-// reached by the finder, a click or the roster cursor, and it comes back as it was.
+// reached by the finder, a click or the roster cursor, and it comes back as the
+// disk holds it.
 func TestAConversationThatLostItsPaneComesBackByTheFinderOrAClick(t *testing.T) {
+	var onDisk []core.Event
 	displaced := func() App {
 		a := fleetApp(t, 200, 40, 4)
 		a = a.openDMWith("s1", "agent01")
 		a = said(a, "s1", "the first thing agent one said")
-		a = a.openDMWith("s2", "agent02") // s2 takes s1's pane: s1 keeps its transcript, no pane
+		onDisk = heldEvents(a, "s1")
+		// A block only the disk holds: the room's seed of agent one's turns has no
+		// thoughts, so what a reopened pane draws of this is the read's alone.
+		onDisk = append(onDisk, core.Event{Kind: core.KindThinking, SessionID: "s1", MessageID: "rec-thought", Text: "a thought only the disk holds"})
+		a = a.openDMWith("s2", "agent02") // s2 takes s1's pane: s1 is let go with it
 		if a.grid.Has("s1") {
 			t.Fatal("s1 still has a pane after s2 took its slot, so this test starts from the wrong place")
 		}
-		if _, held := a.dms["s1"]; !held {
-			t.Fatal("s1's conversation was dropped when it lost its pane")
+		if _, held := a.dms["s1"]; held {
+			t.Fatal("s1's conversation is still held after it lost its pane")
 		}
 		return a
+	}
+	read := func(a App) App {
+		if dmHolds(t, a, "s1", "a thought only the disk holds") {
+			t.Fatal("the pane drew what only the disk holds before the read answered")
+		}
+		return a.apply(historyReply("s1", false, onDisk...))
 	}
 
 	t.Run("the finder", func(t *testing.T) {
@@ -194,8 +206,8 @@ func TestAConversationThatLostItsPaneComesBackByTheFinderOrAClick(t *testing.T) 
 		if a.focus != "s1" || !a.grid.Has("s1") {
 			t.Fatalf("⌃F then ↵ left the keys on %q and s1 in the grid: %v", a.focus, a.grid.Panes())
 		}
-		if !dmHolds(t, a, "s1", "the first thing agent one said") {
-			t.Error("the conversation came back without what it held")
+		if !dmHolds(t, read(a), "s1", "a thought only the disk holds") {
+			t.Error("the conversation came back without what the disk held")
 		}
 	})
 	t.Run("a click on its row", func(t *testing.T) {
@@ -203,8 +215,8 @@ func TestAConversationThatLostItsPaneComesBackByTheFinderOrAClick(t *testing.T) 
 		if a.focus != "s1" || !a.grid.Has("s1") {
 			t.Fatalf("a click left the keys on %q and s1 in the grid: %v", a.focus, a.grid.Panes())
 		}
-		if !dmHolds(t, a, "s1", "the first thing agent one said") {
-			t.Error("the conversation came back without what it held")
+		if !dmHolds(t, read(a), "s1", "a thought only the disk holds") {
+			t.Error("the conversation came back without what the disk held")
 		}
 	})
 	t.Run("the roster cursor and ⌃D", func(t *testing.T) {

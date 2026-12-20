@@ -97,13 +97,13 @@ func TestOpeningADMReadsWhatHadAccumulatedForThatAgent(t *testing.T) {
 	}
 }
 
-// Wake keeps no replay buffer by design and claude's own transcript is not
-// reachable from here, so a dropped DM is a conversation gone.
+// Closing a DM lets it go, and reopening reads claude's own transcript back off
+// disk through the daemon, so the conversation is what the disk holds.
 //
 // The event is a thinking block on purpose: the room filters those out, so what
 // comes back has to be the DM's own unfiltered transcript rather than anything
 // reconstructed from what the room kept.
-func TestClosingADMKeepsItsTranscriptForWhenItComesBack(t *testing.T) {
+func TestClosingADMLetsItGoAndReopeningReadsItBackOffDisk(t *testing.T) {
 	a := newRoomApp(t).withSize(200, 40).withAgents("sydney")
 	a.roster.Selected = "s1"
 	a = a.openDM()
@@ -111,14 +111,22 @@ func TestClosingADMKeepsItsTranscriptForWhenItComesBack(t *testing.T) {
 	if strings.Count(shown(a), "token refresh") != 1 {
 		t.Fatalf("the DM did not draw a thinking block, so closing it can lose nothing:\n%s", shown(a))
 	}
+	onDisk := heldEvents(a, "s1")
 
 	a = a.closeDM()
 	if strings.Contains(shown(a), "token refresh") {
-		t.Fatalf("the room drew the thinking block too, so this test cannot tell a kept transcript from a rebuilt one:\n%s", shown(a))
+		t.Fatalf("the room drew the thinking block too, so this test cannot tell a transcript read back from a rebuilt one:\n%s", shown(a))
+	}
+	if a.dms["s1"] != nil {
+		t.Fatal("the closed DM is still held, so reopening it reads nothing")
 	}
 	a = a.openDM()
+	if strings.Contains(shown(a), "token refresh") {
+		t.Fatalf("the reopened DM drew the thinking block before the read answered:\n%s", shown(a))
+	}
+	a = a.apply(historyReply("s1", false, onDisk...))
 	if !strings.Contains(shown(a), "token refresh") {
-		t.Error("closing and reopening a DM lost its transcript. Wake keeps no replay buffer by design and claude's own transcript is not reachable from here, so a dropped DM is a conversation gone")
+		t.Error("closing and reopening a DM lost its transcript: the read the reopen makes did not bring it back")
 	}
 }
 

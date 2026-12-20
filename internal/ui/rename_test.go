@@ -245,16 +245,15 @@ func TestAnOpenConversationsHeaderNeverNamesAnAgentThatIsNotIt(t *testing.T) {
 // The bijection, over every conversation this client holds rather than over the
 // one in front of it.
 //
-// `hideDM` keeps a DM's transcript so ⌃W is reversible, and `openDMWith` builds
-// one only when the map has none - so a conversation closed before a rename and
-// reopened after it would still carry the old handle if the refresh were keyed
-// on opening. Stated as a property over the whole map because that is the shape
+// A conversation held off screen keeps its DM, and `openDMWith` builds one only
+// when the map has none - so a conversation held before a rename and brought
+// back after it would still carry the old handle if the refresh were keyed on
+// opening. Stated as a property over the whole map because that is the shape
 // the defect had: not "the visible header is wrong" but "some header is".
 func TestEveryOpenConversationCarriesTheNameAndParentTheReportDoes(t *testing.T) {
 	fresh(t)
-	a := newRoomApp(t).withSize(200, 40).withAgents("alex", "sydney")
-	a = a.openDMWith("s1", "alex").openDMWith("s2", "sydney")
-	a = a.hideDM() // closed, transcript kept - the case a re-open would miss
+	a := newRoomApp(t).withSize(110, 40).withAgents("alex", "sydney")
+	a = a.openDMWith("s1", "alex").openRight("s2", "sydney") // s1 is held, and not drawn
 
 	st := rpc.Status{Running: true, Sessions: []rpc.SessionStatus{
 		{ID: "s1", Name: "bob", State: rpc.StateIdle},

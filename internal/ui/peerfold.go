@@ -11,6 +11,8 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/charmbracelet/lipgloss"
+
 	"github.com/DilanDoshi/wake/internal/core"
 )
 
@@ -35,12 +37,34 @@ const (
 
 	// sentArrow is what a delivery receipt puts before the recipient.
 	sentArrow = "→ "
+
+	// peerRelaysMark follows a peer's head, in Muted, when its sender's Claude Code said it had
+	// handled content others wrote (Event.RelaysOthers). "May": that is the sender session's
+	// state, not a claim about this message.
+	peerRelaysMark = " · may relay others' content"
 )
 
-// peerFolds reports whether a peer's message draws as a pointer at this width.
-func peerFolds(text string, width int) bool {
-	return renderedRows(crossSessionBody(text, width)) > peerFoldRows
+// withRelaysMark is a peer's head with the mark after it when the message relays others' content
+// and is drawn open - and only if the whole mark fits, since a head cut mid-phrase reads worse
+// than none. Nearly every peer line may carry the flag, so the mark appears only where the reader
+// has opened one (wake-orch's ruling on the owner's report, 2026-12-16).
+func withRelaysMark(head string, ev core.Event, open bool, width int) string {
+	if !ev.RelaysOthers || !open {
+		return head
+	}
+	mark := HintStyle.Render(peerRelaysMark)
+	if lipgloss.Width(head)+lipgloss.Width(mark) > width {
+		return head
+	}
+	return head + mark
 }
+
+// bodyFolds reports whether a drawn peer body has rows to hide: the one measure of a fold, which
+// peerFolds, foldRows and the marks of a room line and a conversation block all read.
+func bodyFolds(body string) bool { return renderedRows(body) > peerFoldRows }
+
+// peerFolds reports whether a peer's message draws as a pointer at this width.
+func peerFolds(text string, width int) bool { return bodyFolds(crossSessionBody(text, width)) }
 
 // peerBody is a peer's message as drawn: foldRows of its body.
 func peerBody(text string, width int, expanded bool) string {
@@ -51,11 +75,10 @@ func peerBody(text string, width int, expanded bool) string {
 // first peerFoldRows rows under the pointer - a peer's message, and what a room
 // bang printed (roombang.go).
 func foldRows(body string, width int, expanded bool) string {
-	rows := renderedRows(body)
-	if expanded || rows <= peerFoldRows {
+	if expanded || !bodyFolds(body) {
 		return body
 	}
-	return foldWithPointer(body, fmt.Sprintf(peerFoldFormat, plural(rows-peerFoldRows, "line")), width, peerFoldRows)
+	return foldWithPointer(body, fmt.Sprintf(peerFoldFormat, plural(renderedRows(body)-peerFoldRows, "line")), width, peerFoldRows)
 }
 
 // peerKey is what a click on a conversation's folded peer message resolves to. A

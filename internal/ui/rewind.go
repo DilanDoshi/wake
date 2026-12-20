@@ -311,8 +311,8 @@ func (a App) resetDM(id string) App {
 		return a
 	}
 	next := *dm
-	next.events, next.marks, next.checklist = chunked[core.Event]{}, nil, checklist{}
-	return a.withDM(id, next.withoutSeed().redrawn())
+	next.events, next.marks, next.checklist, next.win = chunked[core.Event]{}, nil, checklist{}, dmWindow{more: dm.win.more}
+	return a.withDM(id, next.withoutSeed().withToolStateOfWhatIsKept().redrawn())
 }
 
 // View draws it, through the same rows a card and a Picker draw. agent is the
