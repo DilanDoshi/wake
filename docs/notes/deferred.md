@@ -6906,3 +6906,16 @@ A verb that opens the room reopens the fleet as `⌃Q` left it (`decisions.md`, 
 - **The Linux-only tests run only on Linux**: the `linux` row of `kernelMaxSocketPath`, the feed and no-tool clipboard tests' Linux branches,
   and the lease check against Go's cgroup descriptor. `make ci` on a Mac never runs them; a plain-lane run in a Linux container does
   (the audit's recipe). Nothing runs the suite on Linux automatically.
+
+## FROM `perf/daemon-report-costs`, 2026-12-17 — what the daemon report costs left out
+
+- **A live row still carries its whole command list in every report** (36 x 6.7 KB; a parked or ended row no longer does). Send on
+  change needs no wire change (`Commands` is `omitempty`, and `withCommands` folds an empty list as no news): the daemon keeps,
+  per client, the hash of the list it last sent each session and clears it whenever it drops a frame for that client
+  (`client.go`'s gap). *Closes with:* a gap-recovery test and the report rate worth it; a report goes out about twice a turn
+  per agent (`TestAuditStatusPushRate`, a floor).
+- **A transient I/O error in a `transcriptPath` lookup on a settled tree** can record a false miss in `transcriptIndex` that stands
+  until any project directory changes (permissions changing are covered: the directory's mode is in the stamp). `transcriptPath`
+  folds every error into "absent". *Closes with:* a lookup that says whether it scanned every directory cleanly.
+- **`transcriptIndex`'s clock-step guard has no test** (`!settled ||` in `observe`): `time.Now` is not injectable, and the `>=`
+  boundary of the settle window is equivalent in practice.

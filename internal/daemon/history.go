@@ -22,6 +22,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/DilanDoshi/wake/internal/core"
@@ -286,6 +287,16 @@ func regularTranscript(path string) (os.FileInfo, bool) {
 	return info, true
 }
 
+// projectDirs is every project directory under projects: the places a
+// transcript can be, for transcriptPath and for transcriptIndex's stamps alike.
+func projectDirs(projects string) ([]os.DirEntry, error) {
+	entries, err := os.ReadDir(projects)
+	if err != nil {
+		return nil, err
+	}
+	return slices.DeleteFunc(entries, func(e os.DirEntry) bool { return !e.IsDir() }), nil
+}
+
 // transcriptPath is where claude keeps this session's transcript, if it keeps
 // one. Found by filename across every project directory, never built from a
 // slug - see the header.
@@ -294,14 +305,11 @@ func transcriptPath(id string) (string, bool) {
 		return "", false
 	}
 	projects := ProjectsDir()
-	entries, err := os.ReadDir(projects)
+	dirs, err := projectDirs(projects)
 	if err != nil {
 		return "", false
 	}
-	for _, e := range entries {
-		if !e.IsDir() {
-			continue
-		}
+	for _, e := range dirs {
 		path := filepath.Join(projects, e.Name(), id+".jsonl")
 		if _, ok := regularTranscript(path); ok {
 			return path, true
