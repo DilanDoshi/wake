@@ -654,7 +654,7 @@ func messageEvents(f wireFrame, raw json.RawMessage) []Event {
 		// <cross-session-message> and bash mode's records all land here as string content.
 		text := unwrapSkillCall(jsonString(m.Content))
 		if body, name, ok := crossSession(f.Type, text); ok {
-			base.Kind, base.Text, base.FromName = KindCrossSession, body, name
+			base = peerEvent(base, body, name)
 			return one(base)
 		}
 		// A `!cmd` record: claude's bash mode, or Wake's own bang. Not a typed turn.
