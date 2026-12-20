@@ -14,10 +14,13 @@
 package core
 
 import (
+	"bytes"
+	"cmp"
 	"encoding/json"
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -202,4 +205,52 @@ func sessionUsage(r *wireRateLimit) *SessionUsage {
 		u.Limited = r.Status != "" && r.Status != rateLimitAllowed && !u.Warned
 	}
 	return u
+}
+
+// wireModel is one entry of modelUsage, on a result frame and on a
+// transcript's cost-state record. The cost beside these is left unread.
+type wireModel struct {
+	ContextWindow int `json:"contextWindow"`
+	Input         int `json:"inputTokens"`
+	Output        int `json:"outputTokens"`
+	CacheRead     int `json:"cacheReadInputTokens"`
+	CacheWrite    int `json:"cacheCreationInputTokens"`
+}
+
+// withSpend is a result's facts with what each model has used.
+func withSpend(facts SessionFacts, usage map[string]wireModel) *SessionFacts {
+	facts.Spend = modelSpend(usage)
+	return &facts
+}
+
+// modelSpend is modelUsage as Wake's own rows, by model id; nil for none.
+func modelSpend(usage map[string]wireModel) []ModelSpend {
+	var out []ModelSpend
+	for model, m := range usage {
+		out = append(out, ModelSpend{Model: Contained(model), Input: m.Input, Output: m.Output, CacheWrite: m.CacheWrite, CacheRead: m.CacheRead})
+	}
+	slices.SortFunc(out, func(a, b ModelSpend) int { return cmp.Compare(a.Model, b.Model) })
+	return out
+}
+
+// costStateType marks the record claude appends to a transcript when a
+// conversation's process ends or /clears: its totals, which a resume or a fork
+// restores.
+const costStateType = "cost-state"
+
+// DecodeCostState reads one transcript line as a cost-state record naming at
+// least one model's tokens.
+func DecodeCostState(line []byte) ([]ModelSpend, bool) {
+	if !bytes.Contains(line, []byte(costStateType)) {
+		return nil, false
+	}
+	var r struct {
+		Type       string               `json:"type"`
+		ModelUsage map[string]wireModel `json:"modelUsage"`
+	}
+	if json.Unmarshal(line, &r) != nil || r.Type != costStateType {
+		return nil, false
+	}
+	spend := modelSpend(r.ModelUsage)
+	return spend, spend != nil
 }

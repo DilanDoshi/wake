@@ -107,6 +107,11 @@ type SessionFacts struct {
 	// that only the airlock may name.
 	OutputTokens int `json:"turn_output_tokens,omitempty"`
 
+	// Spend is each model's tokens for the whole conversation, off a result -
+	// claude's running total, subagents included, restored by a resume and
+	// inherited by a fork. Unlike OutputTokens it is a level, not an increment.
+	Spend []ModelSpend `json:"spend,omitempty"`
+
 	// TurnOutputTokens is what one message of the turn in flight produced, on a
 	// KindTurnTokens and on nothing else. Like OutputTokens it is an increment
 	// rather than a level - a turn is several messages and each states its own -
@@ -117,6 +122,15 @@ type SessionFacts struct {
 	// Its own spelling for that reason, and because the field it decodes from is
 	// on a shape no recording covers. See KindTurnTokens.
 	TurnOutputTokens int `json:"progress_output_tokens,omitempty"`
+}
+
+// ModelSpend is one model's tokens for a conversation.
+type ModelSpend struct {
+	Model      string `json:"model"`
+	Input      int    `json:"in,omitempty"`
+	Output     int    `json:"out,omitempty"`
+	CacheWrite int    `json:"cache_write,omitempty"`
+	CacheRead  int    `json:"cache_read,omitempty"`
 }
 
 // nonEmpty is nil for a list the frame did not carry, for mcpServers' reason:

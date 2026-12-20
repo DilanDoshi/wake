@@ -544,7 +544,7 @@ func resultFacts(f wireFrame) *SessionFacts {
 			facts.ContextWindow = max(facts.ContextWindow, m.ContextWindow)
 		}
 	}
-	return &facts
+	return withSpend(facts, f.ModelUsage)
 }
 
 // messageStateEvent reports what became of a message Wake sent.

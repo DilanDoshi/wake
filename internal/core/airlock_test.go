@@ -135,6 +135,9 @@ var claudeWireVocabulary = wordSet([]string{
 	// The signed-in account in Claude's config file, which account.go reads to
 	// tell a login to another account from a rewrite of the same one.
 	"oauthAccount", "accountUuid", "organizationUuid",
+	// A result's per-model tokens (modelUsage's keys), and the transcript
+	// record that keeps them.
+	"cost-state", "inputTokens", "outputTokens", "cacheReadInputTokens", "cacheCreationInputTokens",
 
 	// `claude auth status --json`'s answer, which account.go reads to tell a
 	// machine that is not signed in from one that is - by any method, which the
@@ -865,7 +868,7 @@ var notNamedByTheAirlock = map[string]string{
 // 265 → 267: "loggedIn" and "authMethod", the two keys of `claude auth status
 // --json` that DecodeAuthStatus reads (moved out of internal/ui, where they were
 // named unpoliced). Excused in notInTheCorpus: a command's answer, not a stream.
-const policedWordCount = 267
+const policedWordCount = 272
 
 // notWireVocabulary is every remaining string the airlock names: Wake's own
 // error text and the formatting constants. Import paths are skipped

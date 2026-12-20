@@ -437,13 +437,6 @@ type wireWorkflowRun struct {
 	WorkflowProgress []wireWorkflowItem `json:"workflowProgress"`
 }
 
-// wireModel is one entry of a result frame's modelUsage map. ContextWindow is
-// the field this type exists for; the rest of the entry is spend accounting,
-// which nothing here reads for the reasons CLAUDE.md gives.
-type wireModel struct {
-	ContextWindow int `json:"contextWindow"`
-}
-
 // wireMessage is the message object on assistant and user frames.
 type wireMessage struct {
 	Role string `json:"role"`
