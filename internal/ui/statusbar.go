@@ -328,6 +328,10 @@ func shortPath(dir string) string {
 // prettier name.
 var modelDisplay = map[string]string{
 	"claude-opus-5":     "Opus 5",
+	"claude-opus-5-5":   "Opus 5.5",
+	"claude-sonnet-5-5": "Sonnet 5.5",
+	"claude-haiku-5-5":  "Haiku 5.5",
+	"claude-fable-5-2":  "Fable 5.2",
 	"claude-sonnet-5":   "Sonnet 5",
 	"claude-fable-5":    "Fable 5",
 	"claude-haiku-4-5":  "Haiku 4.5",
@@ -340,6 +344,9 @@ var modelDisplay = map[string]string{
 // model's own label, the way the screenshot's "Opus 5 (1M context)" does.
 const largeContext = 1_000_000
 
+// longContextNote is that note, which /usage's table leaves off a name.
+const longContextNote = " (1M context)"
+
 // modelName is what the bar calls the model, with the long-context note Claude
 // adds when the window is one.
 func modelName(id string, window int) string {
@@ -351,7 +358,7 @@ func modelName(id string, window int) string {
 		name = id
 	}
 	if window >= largeContext {
-		return fmt.Sprintf("%s (1M context)", name)
+		return name + longContextNote
 	}
 	return name
 }
@@ -367,11 +374,19 @@ func modelName(id string, window int) string {
 // both ends. Clamped low because a window can be exceeded before a compaction
 // lands.
 func contextLeft(used, window int) string {
-	if window <= 0 || used <= 0 {
+	left, ok := contextPercent(used, window)
+	if !ok {
 		return ""
 	}
-	left := max((window-used)*100/window, 0)
 	return ctxLabel + fmt.Sprintf("%d%%", left)
+}
+
+// contextPercent is contextLeft's figure, false when either half is unknown.
+func contextPercent(used, window int) (int, bool) {
+	if window <= 0 || used <= 0 {
+		return 0, false
+	}
+	return max((window-used)*100/window, 0), true
 }
 
 // effortSegment is the reasoning level this session runs at: the one a bare

@@ -578,6 +578,9 @@ func (a App) closeModalsExcept(f string) App {
 	if a.statusUI.Open() && a.statusUI.Pane != f {
 		a.statusUI = StatusView{} // and so does /status's
 	}
+	if a.usageUI.Up && a.usageUI.Pane != f {
+		a = a.closeUsage() // and /usage's
+	}
 	return a
 }
 

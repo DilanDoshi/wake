@@ -158,6 +158,7 @@ type App struct {
 	fleet    Fleet
 	daemon   daemonFacts // the last report's daemon and account facts; see report.go
 	statusUI StatusView  // /status's view; see statuscmd.go
+	usageUI  UsageView   // /usage's view; see usagemenu.go
 	corner   corner      // the friend on the usage bar; see friends.go
 
 	room       Room
@@ -581,6 +582,8 @@ func (a App) apply(f rpc.Frame) App {
 		return a.rewindTargetsArrived(f)
 	case rpc.FramePeersReply:
 		return a.peersArrived(f)
+	case rpc.FrameUsageReply:
+		return a.usageArrived(f)
 	case rpc.FrameSubagentReply:
 		return a.subagentArrived(f)
 	case rpc.FrameWorkflowsReply, rpc.FrameWorkflowAgentReply, rpc.FrameWorkflowSaved:

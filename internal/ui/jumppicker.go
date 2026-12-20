@@ -104,7 +104,7 @@ func (a App) openJump(query string) App {
 		return a
 	}
 	a = a.closePicker().closeRewind().pageHome(a.focus) // a card's page the wheel moved has the box off screen
-	a.statusUI = StatusView{}
+	a.statusUI, a.usageUI = StatusView{}, UsageView{}
 	a.jumpPicker = JumpPicker{up: true, Pane: a.focus, Query: query}
 	return a.jumpHomed()
 }

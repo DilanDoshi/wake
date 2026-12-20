@@ -1078,7 +1078,10 @@ var allowed = map[string]map[string]bool{
 	// turn (testdata/stream/bare-status.jsonl), so Wake answers it from what it
 	// holds and writes nothing: the word is typed by the operator and never
 	// decoded from, or sent to, claude. rpc/wire.go's FrameStatus is the same case.
-	"internal/ui/slash.go": {"status": true},
+	// /usage is Wake's by the owner's 2026-12-19 ruling: typed by the operator
+	// and answered from what the daemon holds; the one word that reaches claude
+	// is core.UsageVerb.
+	"internal/ui/slash.go": {"status": true, "usage": true},
 	// The one argument every acting MCP tool takes, and the name a *model*
 	// reads in the schema. Claude's wire carries agent_id too - on a
 	// permission request, naming the subagent that asked - and the two never
@@ -1156,7 +1159,8 @@ var allowed = map[string]map[string]bool{
 // (task 2), reusing three more words the wire also carries.
 // 26 → 27: slash.go's /status command word, Wake's own command that claude
 // refuses headless.
-const allowlistPairCount = 27
+// 27 → 28: slash.go's /usage, Wake's by the owner's 2026-12-19 ruling.
+const allowlistPairCount = 28
 
 func TestTheAllowlistDoesNotGrowQuietly(t *testing.T) {
 	pairs := 0
