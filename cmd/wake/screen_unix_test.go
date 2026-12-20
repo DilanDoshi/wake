@@ -190,6 +190,7 @@ func startWakeIn(t *testing.T, dir string, cols, rows int, args ...string) *scre
 		}
 	}
 	cmd.Env = append(withoutTerminalDetectionEnv(os.Environ()), "TERM=xterm-256color", "XDG_CONFIG_HOME="+configHome)
+	cmd.Env = append(cmd.Env, screenColourEnv...)
 	cmd.Env = append(cmd.Env, home...)
 	if testParentLeaseRead != nil {
 		childFD := 3 + len(cmd.ExtraFiles)
