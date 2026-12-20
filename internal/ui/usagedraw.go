@@ -7,6 +7,7 @@ package ui
 import (
 	"cmp"
 	"fmt"
+	"regexp"
 	"slices"
 	"strings"
 	"time"
@@ -39,6 +40,7 @@ const (
 	nameMin      = 4
 	turnsAt      = 60
 	modelAt      = 46
+	leftAt       = 24
 
 	// The by-model table: a label and 8-cell figures.
 	figureColumn = 8
@@ -90,10 +92,10 @@ func (a App) usageLaid() (lines []string, aimed, room int) {
 	return lines, aimed, max(a.menuRoom(id, width, height)-2, 1)
 }
 
-// top is the first row drawn: around the aimed agent until ↑↓ have moved.
+// top is the first row drawn: around a named agent until ↑↓ have moved.
 func (v UsageView) top(lines []string, aimed, room int) int {
 	at := v.Scroll
-	if !v.moved && aimed >= 0 {
+	if !v.moved && v.named && aimed >= 0 {
 		at = aimed - room/2
 	}
 	return min(max(at, 0), max(len(lines)-room, 0))
@@ -113,7 +115,11 @@ func (a App) usageLines(width int) ([]string, int) {
 	if models := modelTable(rows, width); len(models) > 0 {
 		lines = append(append(lines, ""), models...)
 	}
-	return append(lines, "", HintStyle.Render(ansi.Truncate(usageFootnote, width, ellipsis))), aimed
+	lines = append(lines, "", HintStyle.Render(usageFootnote))
+	for i, line := range lines {
+		lines[i] = ansi.Truncate(line, width, ellipsis) // one row each, so the scroll counts what is drawn
+	}
+	return lines, aimed
 }
 
 // planLines are the session, the week, each model's own week, and where the
@@ -133,23 +139,24 @@ func (a App) planLines(width int) []string {
 	pad = min(pad, planLabelMax)
 	out := make([]string, 0, len(labels)+1)
 	for i, label := range labels {
-		out = append(out, a.planRow(padded(label, pad), windows[i], i > 0, width))
+		out = append(out, a.planRow(padded(label, pad), windows[i], i > 0, width)...)
 	}
 	if source := a.usageSource(); source != "" {
-		out = append(out, HintStyle.Render(ansi.Truncate(source, width, ellipsis)))
+		out = append(out, HintStyle.Render(source))
 	}
 	return out
 }
 
-// planRow is one window: its bar, figure and reset. weekly names the day.
-func (a App) planRow(label string, u *rpc.SessionUsage, weekly bool, width int) string {
+// planRow is one window: its bar, figure and reset, the reset on a row of its
+// own where the pane cannot hold it beside them. weekly names the day.
+func (a App) planRow(label string, u *rpc.SessionUsage, weekly bool, width int) []string {
 	head := HintStyle.Render(label) + " "
 	if u == nil {
 		missing := usageNone
 		if !a.usageUI.heard || a.usageUI.report.Plan.Checking {
 			missing = usageChecking
 		}
-		return ansi.Truncate(head+HintStyle.Render(missing), width, ellipsis)
+		return []string{head + HintStyle.Render(missing)}
 	}
 	cells := min(width-lipgloss.Width(label)-1-1-usageFigureCells-2-planResetCells, planBarMax)
 	if cells < planBarMin {
@@ -159,7 +166,11 @@ func (a App) planRow(label string, u *rpc.SessionUsage, weekly bool, width int) 
 	if cells > 0 {
 		bar += " "
 	}
-	return ansi.Truncate(head+bar+figure+"  "+HintStyle.Render(resetText(*u, weekly)), width, ellipsis)
+	row, reset := head+bar+figure, HintStyle.Render(resetText(*u, weekly))
+	if lipgloss.Width(row)+2+lipgloss.Width(reset) > width {
+		return []string{row, "  " + reset}
+	}
+	return []string{row + "  " + reset}
 }
 
 // resetText is when a window resets, or that it has.
@@ -211,7 +222,11 @@ func (a App) usageAgents() []usageAgent {
 		}
 		u, ok := reported[agent.ID]
 		left, knows := contextPercent(agent.ContextTokens, agent.ContextWindow)
-		row := usageAgent{id: agent.ID, name: agent.Name, model: strings.TrimSuffix(barModel(agent), longContextNote),
+		model := strings.TrimSuffix(agent.ConfirmedModel, longContextNote)
+		if model == "" {
+			model = modelName(modelKey(agent.Model), 0)
+		}
+		row := usageAgent{id: agent.ID, name: agent.Name, model: model,
 			turns: u.Turns, reported: ok, contextLeft: left, knowsContext: knows, spend: u.Spend}
 		for _, m := range u.Spend {
 			row.tokens += spendTotal(m)
@@ -222,6 +237,12 @@ func (a App) usageAgents() []usageAgent {
 }
 
 func spendTotal(m core.ModelSpend) int { return m.Input + m.Output + m.CacheWrite + m.CacheRead }
+
+// modelSuffix is what claude's usage keys add to a model's id: a context window
+// ("[1m]") or a release date ("-20251001").
+var modelSuffix = regexp.MustCompile(`(\[[^\]]*\]|-[0-9]{8})+$`)
+
+func modelKey(id string) string { return modelSuffix.ReplaceAllString(id, "") }
 
 // sortedUsage is rows in the chosen order; an agent with no figure sorts last.
 func sortedUsage(rows []usageAgent, by usageSort) []usageAgent {
@@ -294,7 +315,10 @@ func agentTable(rows []usageAgent, width int, by usageSort, aimed string) ([]str
 type usageColumns struct{ name, model, turns, tokens, left int }
 
 func tableColumns(width int) usageColumns {
-	c := usageColumns{tokens: tokensColumn, left: leftColumn}
+	c := usageColumns{tokens: tokensColumn}
+	if width >= leftAt {
+		c.left = leftColumn
+	}
 	if width >= turnsAt {
 		c.turns = turnsColumn
 	}
@@ -345,8 +369,9 @@ func modelTable(rows []usageAgent, width int) []string {
 	byModel := map[string]core.ModelSpend{}
 	for _, r := range rows {
 		for _, m := range r.spend {
-			t := byModel[m.Model]
-			byModel[m.Model] = core.ModelSpend{Model: m.Model, Input: t.Input + m.Input, Output: t.Output + m.Output,
+			key := modelKey(m.Model)
+			t := byModel[key]
+			byModel[key] = core.ModelSpend{Model: key, Input: t.Input + m.Input, Output: t.Output + m.Output,
 				CacheWrite: t.CacheWrite + m.CacheWrite, CacheRead: t.CacheRead + m.CacheRead}
 		}
 	}

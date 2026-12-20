@@ -2,7 +2,9 @@
 
 2026-12-19. Status: **approved by the owner and built** (`feat/wake-usage-menu`). Where the build differs from the
 mockups: the reading's age is the clock time it was read (`read 4:09pm`), since an idle screen is not redrawn and an
-"ago" would go stale; the key line adds `⇞⇟`; safe mode alone loads no MCP server, so `--strict-mcp-config` is not passed.
+"ago" would go stale; the key line adds `⇞⇟`; safe mode alone loads no MCP server, so `--strict-mcp-config` is not passed;
+the reply's structured `usage_report` is read rather than its English; a resumed fork's inheritance is read from claude's
+`derived-from` record; narrow panes drop columns and put a reset on its own line.
 
 ## Intent
 

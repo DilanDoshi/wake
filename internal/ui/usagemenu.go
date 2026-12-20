@@ -33,13 +33,14 @@ const (
 )
 
 // UsageView is the open view. Pane is where it was opened and is drawn, Aimed
-// the agent it was asked about, highlighted and kept in view until ↑↓ move.
+// the highlighted agent; one named by @who is also kept in view until ↑↓ move.
 type UsageView struct {
 	Up     bool
 	Pane   string
 	Aimed  string
 	Sort   usageSort
 	Scroll int
+	named  bool
 	moved  bool
 	heard  bool // a reply has landed
 	report rpc.UsageReport
@@ -48,18 +49,18 @@ type UsageView struct {
 // usage is /usage [@who]: bare aims at the conversation it was typed in.
 func (a App) usage(arg string) (App, tea.Cmd) {
 	a = a.clearDraft()
-	aimed := ""
+	aimed, named := "", false
 	if fields := strings.Fields(arg); len(fields) > 0 {
 		agent, ok := a.namedTarget(fields, usageUsage)
 		if !ok {
 			return a, nil
 		}
-		aimed = agent.ID
+		aimed, named = agent.ID, true
 	} else if agent, ok := a.conversationAgent(); ok {
 		aimed = agent.ID
 	}
 	a.statusUI = StatusView{} // one menu at a time
-	a.usageUI = UsageView{Up: true, Pane: a.focus, Aimed: aimed}
+	a.usageUI = UsageView{Up: true, Pane: a.focus, Aimed: aimed, named: named}
 	return a, a.write(usageFailed, rpc.Frame{Kind: rpc.FrameUsage})
 }
 

@@ -241,9 +241,10 @@ func TestAFocusChangeClosesTheView(t *testing.T) {
 	}
 }
 
-// At 80 columns and in a narrow split no drawn row is wider than the screen.
+// At 80 columns and in the narrowest split no drawn row is wider than the pane
+// and no line wraps inside the box, so the rows counted are the rows drawn.
 func TestTheUsageViewFitsItsPane(t *testing.T) {
-	for _, width := range []int{78, 98, 50, 30} {
+	for _, width := range []int{78, 98, 50, 30, 25, minPaneWidth} {
 		a, _ := usageDM(t, width, 40)
 		a = a.applyFrame(usageReply())
 		for i, row := range strings.Split(a.View(), "\n") {
@@ -252,7 +253,24 @@ func TestTheUsageViewFitsItsPane(t *testing.T) {
 			}
 		}
 		pane, _, _ := a.paneSize("s1")
-		box := a.usageView("s1", pane, 40, "")
+		lines, _ := a.usageLines(max(max(pane, minBlockWidth)-cardFrameWidth, 1))
+		for i, line := range lines {
+			if w := lipgloss.Width(line); w > max(pane, minBlockWidth)-cardFrameWidth {
+				t.Errorf("width %d: line %d is %d cells: %q", width, i, w, stripANSI(line))
+			}
+		}
+		for _, line := range lines {
+			if strings.Contains(line, "12.4M") && strings.Contains(line, ellipsis) {
+				t.Errorf("width %d: a column the pane has no room for cuts a row: %q", width, stripANSI(line))
+			}
+		}
+		box := a.usageView("s1", pane, 60, "")
+		if got := lipgloss.Height(box); got != len(lines)+2 {
+			t.Errorf("width %d: the box is %d rows for %d lines, so one wrapped:\n%s", width, got, len(lines), stripANSI(box))
+		}
+		if !strings.Contains(stripANSI(box), "Mon 3pm") {
+			t.Errorf("width %d: a reset was cut:\n%s", width, stripANSI(box))
+		}
 		if box == "" || !strings.Contains(stripANSI(box), "alex") {
 			t.Errorf("width %d: the view lost its table:\n%s", width, stripANSI(box))
 		}
@@ -296,5 +314,42 @@ func TestALateListingDoesNotStackOverTheUsageView(t *testing.T) {
 		RewindTargets: []rpc.RewindTarget{{UUID: "u1", Text: "earlier"}}})
 	if a.rewind.Session != "" || !a.usageUI.Up {
 		t.Errorf("rewind opened over the view: %+v, view up %v", a.rewind.Session, a.usageUI.Up)
+	}
+}
+
+// claude's modelUsage keys carry a context-window or date suffix, and one model
+// is one row however it is spelled.
+func TestAModelIsOneRowHoweverItsIDIsSpelled(t *testing.T) {
+	a, _ := usageDM(t, 140, 60)
+	reply := usageReply()
+	reply.Usage.Agents = []rpc.AgentUsage{
+		{SessionID: "s1", Turns: 1, Spend: []core.ModelSpend{{Model: "claude-opus-5-5[1m]", Output: 1_000_000}}},
+		{SessionID: "s2", Turns: 1, Spend: []core.ModelSpend{{Model: "claude-opus-5-5", Output: 2_000_000},
+			{Model: "claude-haiku-4-5-20251001", Output: 5}}},
+	}
+	out := stripANSI(a.applyFrame(reply).usageView("s1", 100, 60, ""))
+	_, models, _ := strings.Cut(out, "by model")
+	if strings.Contains(models, "[1m]") || strings.Contains(models, "claude-") || !strings.Contains(models, "Haiku 4.5") ||
+		strings.Count(models, "Opus 5.5") != 1 || !strings.Contains(models, "3.0M") {
+		t.Errorf("by model = %q, want one Opus 5.5 row of 3.0M and Haiku 4.5", models)
+	}
+}
+
+// A bare /usage in a conversation highlights its agent and opens at the top, so
+// the plan's limits are in view; @who scrolls to the row it names.
+func TestOnlyANamedAgentScrollsTheView(t *testing.T) {
+	a, _ := usageDM(t, 140, 16)
+	a = a.applyFrame(usageReply())
+	if out := shown(a); !strings.Contains(out, "Session") {
+		t.Errorf("a bare /usage scrolled the limits away:\n%s", out)
+	}
+}
+
+// A pasted "s" is not the sort key.
+func TestAPasteIsNotASort(t *testing.T) {
+	a, _ := usageDM(t, 140, 40)
+	a = pressMenu(a, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune(sortKey), Paste: true})
+	if a.usageUI.Up {
+		t.Error("a pasted s sorted the view instead of closing it")
 	}
 }
