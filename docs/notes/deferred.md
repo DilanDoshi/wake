@@ -6984,3 +6984,16 @@ transcript's start (`decisions.md`, 2026-12-17). Left out on purpose:
   transcript.
 - **`DM.calls`, `outcomes` and `opened` are not trimmed for the events a window lets go of at its newest end** (a detached window); a
   detached window is reset by a scroll down, a click or a `/clear`, and PR #296's tool-state rebuild covers the retention's end only.
+
+## FROM `fix/env-api-key-is-visible`, 2026-12-18 — what the environment-key fix left out
+
+- **With `--no-api-key` and no claude.ai login, `/status` says `claude.ai login` when there is no credential at all.** The room asks
+  `claude auth status` in the window's environment (`internal/ui/signin.go`), which still holds the key the switch keeps from the
+  agents, so claude answers "signed in": nothing is pinned, the `Login` row names a login that is not there, and the failed turn
+  offers `/reauth` where `/login` is the step (the agent's own `Not logged in` still shows). A user who is signed in sees none of
+  it, and the flag is meant for them. *Proposed fix, a follow-up:* have the sign-in check read the agents' environment rather than
+  the window's, that is without `core.EnvCredentials` when the report says `NoAPIKey`, which needs that report before the check.
+- **`wake status` and the usage text join the two variables with "or"** (`ignore ANTHROPIC_API_KEY or ANTHROPIC_AUTH_TOKEN`), since
+  they use the flag list's helper. *Closes with:* an "and" join.
+- **A login the environment does not name is not covered.** A stale `CLAUDE_CODE_OAUTH_TOKEN` takes the 401 path as before, and an
+  `apiKeyHelper` is reported as another source, neither told as an environment credential.
