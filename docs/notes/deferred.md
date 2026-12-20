@@ -6892,3 +6892,16 @@ A verb that opens the room reopens the fleet as `⌃Q` left it (`decisions.md`, 
 - **Main chat keeps a rewound turn's lines until it is reopened**, for a rewind to any prompt, the first included: `noteRewind`
   re-reads the one conversation and a room restore (a reopen) is what drops them (checked with a first-prompt rewind and one to a
   later prompt: both leave the line). *Closes with:* the owner asking for the live room to follow a rewind.
+
+## FROM `fix/linux-wsl-phase-a`, 2026-12-16 — what the Linux clipboard tool left out
+
+- **A stale `DISPLAY` or `WAYLAND_DISPLAY` makes every copy's notice read `copied N chars (system clipboard unavailable: exit status 1)`**:
+  a tmux pane that outlived an `ssh -X`, say. OSC 52 and tmux's buffer still worked, so the copy happened, but the notice names no reason
+  (`run` discards the tool's stderr). *Closes with:* the reason read back safely (a file, or `cmd.WaitDelay`: a pipe hangs on the forked
+  `xclip`/`wl-copy` child) and the next installed tool tried when the first fails; only the first installed tool is tried today.
+- **An X server that does not answer holds a copy for up to `copyTimeout` (2 s)**, and its OSC 52 with it, since `nativeOrder` runs
+  the tool before the sequence is written. Same fix.
+- **WSL2 without WSLg copies by OSC 52 alone**; `clip.exe` needs a UTF-16 hand-off checked on Windows (`decisions.md`, 2026-12-16).
+- **The Linux-only tests run only on Linux**: the `linux` row of `kernelMaxSocketPath`, the feed and no-tool clipboard tests' Linux branches,
+  and the lease check against Go's cgroup descriptor. `make ci` on a Mac never runs them; a plain-lane run in a Linux container does
+  (the audit's recipe). Nothing runs the suite on Linux automatically.

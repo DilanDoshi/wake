@@ -21,6 +21,24 @@ still opens main chat, with `Claude Code is not signed in. Run claude auth login
 another terminal, `/login` reporting you signed in, or any agent's turn going through), and a
 notice that appears meanwhile shows over it for its moment.
 
+## Windows (WSL2)
+
+Wake does not run natively on Windows; it runs inside **WSL2**, as the Linux program it is there.
+WSL1 is not supported.
+
+- Install Wake **and Claude Code inside the distro** (Ubuntu, for instance), with the install line
+  above and Claude Code's Linux install, so Wake starts the `claude` that lives there and shares its
+  `~/.claude`.
+- Keep Wake's own `~/.wake` (the default) and your projects on the **Linux filesystem** (`~/code`),
+  not under `/mnt/c`: a Windows drive is slow, and does not reliably offer file locks, sockets or
+  change notifications, which the daemon uses.
+- **Windows Terminal** is the terminal to use. It keeps **Alt+Enter** for full screen, so type a
+  newline with `⌃J`. It may keep Shift-click and Ctrl-click for itself;
+  `wake setup-terminal --check-clicks` shows what arrives.
+- A copy goes to the terminal as OSC 52. If nothing reaches the Windows clipboard, install
+  `wl-clipboard` (`sudo apt install wl-clipboard`); Wake then copies through it as well. That needs
+  a Wayland session, which WSLg provides.
+
 ## Set up your terminal
 
 ```sh
