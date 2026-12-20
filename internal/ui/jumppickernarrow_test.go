@@ -37,7 +37,7 @@ func TestEnterInASingleColumnLayoutTakesTheColumnBesideTheRoom(t *testing.T) {
 	}
 }
 
-// From a conversation it replaces that one, which keeps its transcript, and twenty
+// From a conversation it replaces that one, which is let go with its pane, and twenty
 // jumps leave one conversation column beside the room, not twenty.
 func TestEnterInASingleColumnLayoutReplacesTheConversationOnScreen(t *testing.T) {
 	a := jumpTo(t, blueFleet(t, 110, 30), "pay-l")
@@ -45,8 +45,8 @@ func TestEnterInASingleColumnLayoutReplacesTheConversationOnScreen(t *testing.T)
 	if want := []string{"", "s7"}; !slices.Equal(tops(a), want) || a.focus != "s7" {
 		t.Fatalf("columns %q focus %q after a second jump, want scratch in the first one's place", tops(a), a.focus)
 	}
-	if _, kept := a.dms["s1"]; !kept {
-		t.Error("the replaced conversation lost its transcript")
+	if _, kept := a.dms["s1"]; kept {
+		t.Error("the replaced conversation is still held: a conversation off the grid is let go")
 	}
 	for range 10 {
 		a = jumpTo(t, a, "notes")

@@ -156,19 +156,27 @@ func TestASecondForkAskedForBeforeTheFirstArrivesIsNotLost(t *testing.T) {
 		},
 	}})
 
-	// Both are conversations the operator asked for, so both are held. Which one
-	// keeps the pane is a decision and the last to arrive is the honest answer;
-	// being held is what makes the other one reachable (⌃F, a click).
-	for who, id := range map[string]string{"the first fork": first, "the second fork": second} {
-		if _, held := a.dms[id]; !held {
-			t.Errorf("%s (%s) has no conversation: it is running, it has a roster row, and nothing reaches it", who, id)
-		}
+	// Both are conversations the operator asked for. Which one keeps the pane is a
+	// decision and the last to arrive is the honest answer; the other is let go
+	// with the pane it lost, and what makes it reachable is a roster row that opens
+	// it again (⌃F, a click).
+	if _, held := a.dms[second]; !held {
+		t.Errorf("the second fork (%s) has no conversation: it has the pane", second)
+	}
+	if _, held := a.dms[first]; held {
+		t.Errorf("the first fork (%s) is still held: it lost its pane to the second, and a conversation off the grid is let go", first)
+	}
+	if _, row := a.fleet.Agent(first); !row {
+		t.Errorf("the first fork (%s) has no roster row: it is running, and nothing reaches it", first)
 	}
 	if a.focus != second {
 		t.Errorf("the pane holds %q, want the fork that arrived last (%q)", a.focus, second)
 	}
 	if len(a.pendingStarts) != 0 {
 		t.Errorf("%d forks are still pending after both arrived", len(a.pendingStarts))
+	}
+	if a = a.openDMWith(first, "sydney"); a.dms[first] == nil {
+		t.Errorf("the first fork (%s) cannot be opened again from its row", first)
 	}
 }
 

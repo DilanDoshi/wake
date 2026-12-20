@@ -97,9 +97,9 @@ import (
 // every conversation somebody closed mid-turn.
 //
 // It is a decision for App rather than for DM because the cost is App's:
-// App.dms holds every conversation ever *opened* - hideDM keeps the transcript
-// so that closing a pane is reversible - and withDM copied the whole map of DM
-// values on every write. So an operator who had looked at all thirty agents paid
+// App.dms held every conversation ever *opened* - closing a pane kept the
+// transcript, until a closed conversation was let go - and withDM copied the whole
+// map of DM values on every write. So an operator who had looked at all thirty agents paid
 // thirty large struct copies per token, which is a per-agent cost multiplied by
 // thirty and exactly what the first non-negotiable is about. Measured in one
 // run before this gate existed: 106-123ms per fleet-second with thirty

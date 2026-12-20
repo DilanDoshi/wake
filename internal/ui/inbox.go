@@ -397,5 +397,8 @@ func (a App) notedGap(n int) App {
 	notice.Report("dropped %d frames: this window fell behind, so the conversation above has a gap", n)
 	a = a.forgotModes().unsyncedAll().forgetRetries()
 	a.fleet = a.fleet.ForgetTurns()
+	for id := range a.dms { // a reply the gap dropped will not come
+		a = a.olderAbandoned(id)
+	}
 	return a
 }

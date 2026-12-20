@@ -248,7 +248,7 @@ func sidechainTail(r io.Reader, id, agentID string) ([]core.Event, error) {
 				ev.SessionID = id
 				total += len(ev.Text)
 				ring = append(ring, ev)
-				ring, total = trimRing(ring, total)
+				ring, total, _ = trimRing(ring, total)
 			}
 		}
 		if lineErr != nil {

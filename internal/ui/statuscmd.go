@@ -34,14 +34,18 @@ const (
 // none, and Pane is where it was opened and is drawn. Cwd and its Branch are
 // one reading taken at open: the view redraws at the shimmer's rate, gitref
 // reads the disk, and a directory read later would sit beside another's branch.
-type StatusView struct{ Session, Pane, Cwd, Branch string }
+// Window is the memory this window holds, counted the same once.
+type StatusView struct {
+	Session, Pane, Cwd, Branch string
+	Window                     windowCounts
+}
 
 func (v StatusView) Open() bool { return v.Session != "" }
 
 func (a App) status(arg string) (App, tea.Cmd) {
 	a = a.clearDraft()
 	if agent, ok := a.commandTarget(arg, statusUsage, statusNoTarget); ok {
-		a.statusUI = StatusView{Session: agent.ID, Pane: a.focus, Cwd: agent.Cwd, Branch: gitref.Of(agent.Cwd).Name()}
+		a.statusUI = StatusView{Session: agent.ID, Pane: a.focus, Cwd: agent.Cwd, Branch: gitref.Of(agent.Cwd).Name(), Window: a.windowMemory()}
 	}
 	return a, nil
 }
@@ -108,7 +112,7 @@ func (a App) statusRows(agent Agent, v StatusView) [][2]string {
 		[2]string{"Label", agent.Label},
 		[2]string{"Wake", a.wakeBuilds()},
 	)
-	return rows
+	return append(rows, v.Window.rows()...)
 }
 
 // statusMCP is the banner's count, or where to look: /mcp asks a live session,

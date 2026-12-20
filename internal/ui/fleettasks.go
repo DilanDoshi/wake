@@ -101,13 +101,8 @@ func (f Fleet) keepRunning(sessionID string) {
 		return
 	}
 	f.tasks[sessionID] = kept
-	subs := make(map[string]chunked[core.Event], len(kept.rows))
-	for _, row := range kept.rows {
-		if said, ok := f.subs[sessionID][row.Dispatch]; ok {
-			subs[row.Dispatch] = said
-		}
-	}
-	if len(subs) == 0 {
+	subs := f.subs[sessionID].only(f.running(sessionID))
+	if len(subs.frames) == 0 {
 		delete(f.subs, sessionID)
 		return
 	}

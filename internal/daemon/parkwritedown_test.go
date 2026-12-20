@@ -99,7 +99,7 @@ func TestAFailedBookingAtShutdownTellsTheAttachedClients(t *testing.T) {
 				"could not be written down", f, idAlpha)
 		}
 	default:
-		t.Fatalf("a booking that failed at shutdown queued the attached client nothing: ⌃Q promised a "+
+		t.Fatalf("a booking that failed at shutdown queued the attached client nothing: ⌃Q promised a " +
 			"recovery the next daemon cannot make, with only a logf to show for it")
 	}
 }

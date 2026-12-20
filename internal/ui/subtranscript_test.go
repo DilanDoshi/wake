@@ -123,7 +123,7 @@ func TestTheDiskTranscriptIsFiledAndAttributedAsTheSubagentsOwn(t *testing.T) {
 	a, _ := opened(t, lateAttached(t))
 	a = subagentReply(a, "a1", diskEvents(diskSaid, "and then this"))
 
-	held := paneOf(t, a).subs["toolu_1"]
+	held := paneOf(t, a).subs.frames["toolu_1"]
 	if held.len() != 2 {
 		t.Fatalf("the subagent holds %d events, want the 2 off disk", held.len())
 	}
@@ -182,13 +182,13 @@ func TestAnAnswerNobodyAskedForChangesNothing(t *testing.T) {
 func TestReopeningNeverShrinksAPaneThatHoldsTheDiskTranscript(t *testing.T) {
 	a, _ := opened(t, watchedLive(t, "LIVE ONE"))
 	a = subagentReply(a, "a1", diskEvents(diskSaid, "and then this", "and this"))
-	if n := paneOf(t, a).subs["toolu_1"].len(); n != 3 {
+	if n := paneOf(t, a).subs.frames["toolu_1"].len(); n != 3 {
 		t.Fatalf("the answer left the pane holding %d events, want its 3", n)
 	}
 
 	a, _ = opened(t, a)
 	d := paneOf(t, a)
-	if n := d.subs["toolu_1"].len(); n != 3 {
+	if n := d.subs.frames["toolu_1"].len(); n != 3 {
 		t.Errorf("a second open left the pane holding %d events, want the 3 it had", n)
 	}
 	assertShows(t, d, d.width, d.height, diskSaid)
@@ -288,7 +288,7 @@ func TestAClearDropsASubagentAskStillInFlight(t *testing.T) {
 
 	a = subagentReply(a, "a1", diskEvents(diskSaid))
 	d := paneOf(t, a)
-	if held := d.subs["toolu_1"].len(); held != 0 {
+	if held := d.subs.frames["toolu_1"].len(); held != 0 {
 		t.Errorf("a pre-clear transcript of %d events landed on the cleared pane", held)
 	}
 }

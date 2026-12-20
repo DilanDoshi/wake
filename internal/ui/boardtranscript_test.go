@@ -12,7 +12,7 @@ import (
 // roster, sized to a real frame so the grid is non-degenerate.
 func tiledBoardApp() App {
 	a := App{board: Board{Up: true, Tiled: true}, fleet: NewFleet(),
-		dms: map[string]*DM{}, askedHistory: map[string]int{}}
+		dms: map[string]*DM{}, askedHistory: map[string]struct{}{}}
 	a.layout = Layout{Width: 100, Height: 40}
 	a.fleet = a.fleet.WithStatus(&rpc.Status{Sessions: []rpc.SessionStatus{
 		{ID: "s1", Name: "luca", State: rpc.StateWorking, Cwd: "/tmp/x"},
