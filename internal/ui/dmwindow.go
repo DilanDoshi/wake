@@ -15,15 +15,19 @@ import (
 	"github.com/DilanDoshi/wake/internal/core"
 )
 
-const (
-	// dmLoadingOlder is the row above the first event while an older page is read.
-	dmLoadingOlder = "… loading older messages"
+// dmLoadingOlder is the row above the first event while an older page is read.
+const dmLoadingOlder = "… loading older messages"
 
-	// dmNewerNotLoaded is the follow banner's words for a window that has let its
-	// newest end go: the live conversation is not held, and a scroll down or a click
-	// is the way back to it.
-	dmNewerNotLoaded = "… newer messages not loaded - scroll down or click here to jump to the newest"
-)
+// dmNewerNotLoaded is the follow banner's words for a window that has let its
+// newest end go: the live conversation is not held, and a scroll down or a click
+// is the way back to it. The longest form the pane holds is drawn, so the
+// instruction is never cut; the shortest fits the narrowest pane (minPaneWidth).
+var dmNewerNotLoaded = [...]string{
+	"… newer messages not loaded - scroll down or click here to jump to the newest",
+	"… newer messages not loaded - click here for the newest",
+	"… newer not loaded - click for newest",
+	"↓ click for newest",
+}
 
 // dmWindow is what a DM knows of the transcript beyond what it holds.
 type dmWindow struct {

@@ -7966,8 +7966,8 @@ only to its fork point; a cursor the file lacks pages to nothing. The room's his
 **Ruling 4 — a window holds at most `dmRetentionEvents`; past it the newest end goes** (wake-orch's call, on the owner's goal that
 scrollback reach the transcript's start: newest-end eviction, detach, reload). A page that would take the window past the bound lets the newest events go (cut before a non-tool event, as the retention
 cuts) and **detaches** it: nothing is folded into a detached window - `DM.Append` is the one gate, so a bang's output or an answer
-cannot land under unrelated history either - while `Fleet`, main chat, the cards and the roster still hear the agent, its follow banner says `… newer messages not loaded - scroll down or click here to jump to the newest`
-whatever the scroll, and a scroll down to its bottom row, or a click on the banner, resets it and reads the newest page again (the
+cannot land under unrelated history either - while `Fleet`, main chat, the cards and the roster still hear the agent, its follow banner says `… newer messages not loaded …` in the longest of four forms the pane holds (so
+the instruction is never cut), whatever the scroll, and a scroll down to its bottom row, or a click on the banner, resets it and reads the newest page again (the
 draft kept); **a message sent from it starts the window over with its echo first**, and the read that fills it carries the same message
 under the same uuid. A `/clear` blanks it and reattaches. Memory is bounded by the cap and one page per open pane, and by nothing the wheel
 does. The live conversation's own retention is unchanged (it lets the oldest go, and now says more is on disk).

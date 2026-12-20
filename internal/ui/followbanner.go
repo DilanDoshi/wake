@@ -80,7 +80,13 @@ func withFollowBanner(rendered string, tr transcript, width int, detached bool) 
 	}
 	text := followBannerText
 	if detached {
-		text = dmNewerNotLoaded
+		text = dmNewerNotLoaded[len(dmNewerNotLoaded)-1]
+		for _, form := range dmNewerNotLoaded {
+			if ansi.StringWidth(form) <= width {
+				text = form
+				break
+			}
+		}
 	}
 	lines := strings.Split(rendered, "\n")
 	last := len(lines) - 1
