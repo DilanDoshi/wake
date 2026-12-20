@@ -38,6 +38,22 @@ and the 2026-09-29 audit found over forty entries still reading as open that wer
 
 ---
 
+## KNOWN GAP, 2026-12-16 — the cursor's copy of an agent on several teams is told apart by the Faint attribute alone, and Terminal.app is unchecked
+
+An agent on several teams is a row in each box; with it selected, the copy the cursor is on wears the lit style and every other
+copy the same style plus Faint (`copyStyle`, `internal/ui/roster.go`). Same colour, one attribute: the bytes are `38;5;173` and
+`2;38;5;173` at 256 colours and the true-colour pair in true colour (a probe, `windows-audit.md`), so colour depth does not matter.
+What matters is whether the terminal renders SGR 2. xterm.js does; Terminal.app is **unverified** (a compatibility table and a bug
+report say it does, a Claude Code issue says otherwise and blames Claude Code's renderer). The check is
+`printf '\e[2mfaint\e[0m normal\n'` in it. The screen harness now draws every test in true colour, so no test would notice.
+
+- **If a terminal ignores Faint** the cursor's copy and the others read alike there, though every copy is still lit against
+  agents that are not selected. `AccentCopy` (`theme.go`, `#b8806c`, the board tile's dimmer border) is a colour that needs no
+  SGR 2, and at 256 colours it is index 137 against the accent's 173. It is not a drop-in: `copyStyle` serves an agent with its
+  own `/color` hue, which Faint dims whatever it is and a fixed colour does not, so a colour fallback needs a blend toward the
+  greys per hue. Not built.
+- *Closes with:* the owner running the one-liner in Terminal.app, and a ruling if it fails.
+
 ## FOLLOW-UP, 2026-12-15 — the no-team group reaches only part of what a team's name does
 
 `none` is the agents with no team, addressed by `@none` and opened by `/chat none` (`decisions.md`, 2026-12-15). It was not
@@ -6440,9 +6456,10 @@ nothing reads back, so the `⌃Q` window prints the words of what it had pinned 
 
 Harness waits now wait on what the test needs (BUG-29, BUG-68's related reads, BUG-71). Left out:
 
-- **Seven files `gofmt -l` flags on `main`**, all whitespace: `internal/daemon/parkwritedown_test.go`,
-  `internal/mcp/grouping.go`, `internal/ui/cards_blocks.go`, `chat_blocks_test.go`, `compactbar_test.go`,
-  `legend_test.go`, `internal/upgrade/upgrade.go`. Nothing in `make ci` runs gofmt. Left alone so the open PRs
+- **Five files `gofmt -l` flags on `main`** (2026-12-18; seven when this was written, `legend_test.go` since formatted and
+  `internal/daemon/parkwritedown_test.go` formatted with BUG-82's PR), all whitespace: `internal/mcp/grouping.go`,
+  `internal/ui/cards_blocks.go`, `chat_blocks_test.go`, `compactbar_test.go`, `internal/upgrade/upgrade.go`.
+  Nothing in `make ci` runs gofmt. Left alone so the open PRs
   that touch those files do not conflict (wake-orch). *Closes with:* one `gofmt -w` chore commit at a quiet moment.
 - **A few raw dials right after `startDaemon`** (`build_test.go`'s `Status`, `manager_test.go`'s `Status`,
   `daemon_test.go`'s `Dial`) have `mustDial`'s window and no retry, since they test the product call itself.
@@ -6590,8 +6607,8 @@ Left out:
   shell's `task_started` (`noteWorldEvent`, coalesced per agent: a burst costs one `ps` and at most one more,
   about 33 ms each on this machine at 1,600 processes) and at the fleet's shutdown. A claude that exits or
   crashes on its own with no Wake-initiated stop has the last look it had; a shell started after the last look
-  of a stop that lets the turn run is noted by the turn's own end (`endIfHeldOpen`'s refresh), or by the
-  shell's `task_started`. *Closes with:* the launcher reporting its group's members.
+  of a stop that lets the turn run is noted by `endIfHeldOpen`, which lists again before it ends an agent (at
+  the turn's end, and at the stop itself since BUG-82), or by the shell's `task_started`. *Closes with:* the launcher reporting its group's members.
 - **Ending a parked-held-open claude takes its own group with it.** `endIfHeldOpen` ends claude by cancelling its
   context, which kills the agent's whole group, so a child a foreground command left *in* the group (rare:
   claude gives each shell a group of its own) is gone at a park that claude held open, where a park that

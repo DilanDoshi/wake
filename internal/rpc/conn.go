@@ -7,10 +7,12 @@ import (
 	"bufio"
 	"bytes"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net"
 	"sync"
+	"syscall"
 	"time"
 )
 
@@ -166,7 +168,10 @@ func WriteFrameTo(c net.Conn, f Frame) error {
 // connection and let the client reconnect".
 //
 // A vanishing client is the ordinary case, not an error: a closed
-// connection reads as EOF and closes both channels with nothing on errs.
+// connection reads as EOF and closes both channels with nothing on errs. So
+// does a reset, which is the same peer going away by a different road: Linux
+// resets a connection whose peer closed over bytes it never read, and a queued
+// one whose listener closed, where macOS reads EOF.
 //
 // The caller must drain frames until it is closed. Abandoning it while the
 // reader still has data parks the goroutine on a send forever; closing the
@@ -196,7 +201,7 @@ func ReadFrames(r io.Reader) (<-chan Frame, <-chan error) {
 			}
 			frames <- f
 		}
-		if err := sc.Err(); err != nil {
+		if err := sc.Err(); err != nil && !errors.Is(err, syscall.ECONNRESET) {
 			errs <- fmt.Errorf("read frames: %w", err)
 		}
 	}()

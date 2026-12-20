@@ -643,9 +643,11 @@ const agentPrefix = "@"
 //
 // serveClient enqueues rpc.FrameHello as its first act on every accepted
 // connection, so the handshake is the discriminator: no hello means "never
-// accepted", not "slow". The other outcome is EOF, which arrives when the
-// outgoing daemon closes its listener - after its roster is provably empty,
-// which is exactly the edge at which starting a fresh daemon is safe.
+// accepted", not "slow". The other outcome is the connection ending, which
+// arrives when the outgoing daemon closes its listener - after its roster is
+// provably empty, which is exactly the edge at which starting a fresh daemon is
+// safe. It ends as an EOF on macOS and as a reset on Linux; rpc.ReadFrames reads
+// both as a clean end, and this relies on that.
 //
 // # Why this waits on the connection it holds instead of re-dialling
 //
@@ -687,7 +689,7 @@ func connect(socket string, out io.Writer) (net.Conn, ui.Stream, error) {
 			return conn, ui.Stream{Frames: frames, Errs: errs}, nil
 		}
 
-		// EOF with no hello: that daemon has finished shutting down and
+		// Ended with no hello: that daemon has finished shutting down and
 		// unlinked its socket, so the next EnsureRunning forks a fresh one.
 		_ = conn.Close()
 		last = fmt.Errorf("a daemon on %s shut down while attaching to it", socket)
@@ -700,9 +702,9 @@ func connect(socket string, out io.Writer) (net.Conn, ui.Stream, error) {
 // It has no deadline, and that is the design rather than an omission: the two
 // outcomes are both events, not silences. A daemon that accepted this
 // connection has already queued the hello, and a daemon that did not will
-// deliver EOF when it closes its listener. A timer here would have to guess a
-// bound on somebody else's shutdown, and guessing short is the failure that
-// reaps a live fleet.
+// end the connection when it closes its listener. A timer here would have to
+// guess a bound on somebody else's shutdown, and guessing short is the failure
+// that reaps a live fleet.
 func waitForHello(frames <-chan rpc.Frame, errs <-chan error, out io.Writer) (bool, error) {
 	patience := time.NewTimer(helloPatience)
 	defer patience.Stop()

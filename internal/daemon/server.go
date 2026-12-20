@@ -513,7 +513,8 @@ func (s *server) serveClient(ctx context.Context, c *client) {
 	for f := range frames {
 		s.dispatch(ctx, c, f)
 	}
-	// A client that vanished is the ordinary case and reads as a clean EOF.
+	// A client that vanished is the ordinary case and reads as a clean end: an
+	// EOF, or on Linux a reset, which rpc.ReadFrames reads alike.
 	// A connection this daemon closed under its own reader is an error by
 	// the time rpc sees it, and saying so on every shutdown would bury the
 	// one case worth reading: a client that stopped speaking the protocol.
