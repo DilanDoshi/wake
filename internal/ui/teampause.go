@@ -12,6 +12,7 @@ package ui
 import (
 	"fmt"
 	"strings"
+	"unicode"
 
 	tea "github.com/charmbracelet/bubbletea"
 
@@ -34,6 +35,7 @@ const (
 	waitingAlone = "%s%s is waiting on you, left alone"
 	noTurnToStop = "%s%s has no turn running"
 	parkedNoTurn = "%s%s is parked - there is no turn to pause"
+	endedNoTurn  = "%s%s has ended - there is no turn to pause"
 )
 
 // noticePaused is main chat's record of a /pause. UI-only, like noticeTakenBack.
@@ -64,13 +66,23 @@ func (a App) pauseAgent(arg string) (App, tea.Cmd) {
 	return a.pauseTeam(target.team, target.members)
 }
 
-// pauseService is `@manager /pause`. A mention of the manager is otherwise a
-// message to it, and claude has no /pause to read.
-func (a App) pauseService(r roomRoute) (App, tea.Cmd, bool) {
-	if word, ok := leadingRoomTargetCommand(r.Text); !ok || word != pauseCommand || r.Resolved != a.service().Name {
+// mentionedPause is `@who /pause`, folded into `/pause @who` for any who - the
+// manager, a parked or ended agent, `@all`, a word nobody answers to - so it is
+// done or refused as that is, and never sent as text: claude has no /pause to
+// read, and the manager holds an interrupt tool.
+func (a App) mentionedPause(wire string) (App, tea.Cmd, bool) {
+	// Any space ends the mention, a newline too, as core.Resolve splits it.
+	body := strings.TrimSpace(wire)
+	at := strings.IndexFunc(body, unicode.IsSpace)
+	if at < 0 {
 		return a, nil, false
 	}
-	return a.mentionCommand(r.Resolved, r.Text)
+	who, mention := strings.CutPrefix(body[:at], agentPrefix)
+	rest := strings.Join(strings.Fields(body[at:]), " ")
+	if word, ok := leadingRoomTargetCommand(rest); !mention || !ok || word != pauseCommand {
+		return a, nil, false
+	}
+	return a.mentionCommand(who, rest)
 }
 
 // waiting is whether an agent is stopped on an ask. Its own state says so, and so
@@ -83,10 +95,11 @@ func (a App) waiting(id string) bool {
 
 // midTurn is whether there is a turn here for an interrupt to stop: one the
 // daemon reports, or a message this window has just written, which the report
-// lags (queue.go's "busy, deterministically").
+// lags (queue.go's "busy, deterministically"). Blocked is a turn too, so ask
+// waiting first.
 func (a App) midTurn(id string) bool {
 	agent, ok := a.fleet.Agent(id)
-	return ok && (turnInFlight(agent.State) || len(a.inflight[id]) > 0) && !a.waiting(id)
+	return ok && (turnInFlight(agent.State) || len(a.inflight[id]) > 0)
 }
 
 // pauseOne pauses the one agent named.
@@ -95,6 +108,9 @@ func (a App) pauseOne(agent Agent) (App, tea.Cmd) {
 	switch {
 	case a.parkedAgent(id):
 		notice.Report(parkedNoTurn, agentPrefix, agent.Name)
+		return a, nil
+	case a.endedAgent(id):
+		notice.Report(endedNoTurn, agentPrefix, agent.Name)
 		return a, nil
 	case a.waiting(id):
 		return a.pause(fmt.Sprintf(waitingAlone, agentPrefix, agent.Name), []string{id}, nil)
@@ -139,10 +155,10 @@ func (a App) pause(line string, about, stop []string) (App, tea.Cmd) {
 }
 
 // sayPaused puts the line in every group chat that holds one of about's threads,
-// and in the chat it was typed in. Typed in a conversation, it is said there too:
-// that pane draws no group chat.
+// and in the chat it was typed in. Where the line would not be seen - typed in a
+// conversation, or with the chat scrolled back - it is a notice as well.
 func (a App) sayPaused(line string, about []string) App {
-	if !a.inRoom() {
+	if !a.inRoom() || !a.roomAt(a.focus).tr.atBottom() {
 		notice.Report("%s", line)
 	}
 	ev := core.Event{Kind: core.KindSystem, Notice: noticePaused, Text: line}

@@ -53,7 +53,11 @@ next. An agent waiting on you, with a permission request or a question, is left 
 take the request down as though you had said no. Main chat draws one line, such as
 `paused 2 of @backend (kit, rhea) · 1 waiting on you, left alone`, and nothing asks you to confirm.
 
-`/pause @maya` does one agent and `@maya /pause` means the same; a bare `/pause` stops what `⎋` would.
+An agent waiting out a usage limit or a lost connection is idle, so it is left too, and it still resumes on
+its own.
+
+`/pause @maya` does one agent and `@maya /pause` means the same; a bare `/pause` pauses the agent `⎋` would
+stop.
 `/pause @manager` and `@manager /pause` stop the manager's turn, which a team's verbs never reach.
 
 ## Parking or quitting a team

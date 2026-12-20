@@ -38,7 +38,7 @@ const (
 		"which the agent is told is a denial. Answer them, or esc withdraws each, then " + parkVerb + " %s%s"
 
 	// noTeamVerb refuses `@none`, which reaches the agents with no team and is no team a
-	// verb may take: no spelling of park or quit takes every loose agent at once.
+	// verb may take: no spelling of park, pause or quit takes every loose agent at once.
 	noTeamVerb = agentPrefix + core.NoTeamName + " reaches the agents with no team, but it is not a team: " +
 		parkVerb + ", " + pauseVerb + " or " + quitVerb + " them by name"
 
@@ -67,7 +67,7 @@ type aim struct {
 	members []core.Addressee
 }
 
-// aimAt resolves `@who` for /park and /quit in core.Resolve's order - a live
+// aimAt resolves `@who` for /park, /pause and /quit in core.Resolve's order - a live
 // agent, a team with a live member, a parked agent - then a team at rest, and
 // reports why when there is nothing to aim at.
 func (a App) aimAt(fields []string, usage string) (aim, bool) {
@@ -239,7 +239,7 @@ func (a App) teamParkArrived(id string) (App, bool) {
 	return a, true
 }
 
-// restingTeam is a room draft `@team /park` or `@team /quit` at a team with
+// restingTeam is a room draft `@team /park`, `/pause` or `/quit` at a team with
 // nothing running, which core.Resolve routes past the team (it fans out to live
 // members only) to the manager as text; the fold gives it the typed form's answer.
 func (a App) restingTeam(wire string) (team, text string, ok bool) {

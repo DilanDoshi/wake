@@ -40,11 +40,17 @@ and the 2026-09-29 audit found over forty entries still reading as open that wer
 
 ## FROM `feat/team-pause`, 2026-12-19 — what `/pause` left out
 
-- **`@all /pause` reaches every agent as literal text**, the same hole `@all /park` and `@all /quit` have (below). It is
-  worse here: the operator who types it means to stop the fleet, and each agent is handed a message instead. *Closes
-  with:* `@all` refused, or folded, for the commands that take a team.
+- **`@all /pause` does not pause the fleet**: it is refused like any name nobody answers to (`/pause @all` too). `@all
+  /park` and `@all /quit` still reach every agent as literal text (below). *Closes with:* the owner asking for a
+  fleet-wide pause.
+- **A member stopped by a usage limit or an unreachable API is idle, so a pause leaves it**, and the daemon's pending
+  `continue` still resumes it later; `⎋` in its own pane cancels that (`dropLimit`). *Closes with:* the owner's call on
+  whether a pause should cancel a pending resume.
 - **A pause stops the turn and nothing else**, as `⎋` does: a `/loop` still wakes, a background shell and a running
   workflow carry on, and an agent with nothing mid-turn is left as it is.
+- **A pause in the instant after a send can miss** (`decisions.md`, 2026-12-19): claude has not taken the message up,
+  so the interrupt does nothing to it and the line still says paused. *Closes with:* reading the interrupt receipt's
+  `still_queued` and interrupting again, or saying so.
 - **No key**: `/pause` is typed. A roster header action is deferred with `/park`'s.
 
 ---

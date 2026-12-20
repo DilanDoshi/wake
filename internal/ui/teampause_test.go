@@ -6,6 +6,7 @@ package ui
 // 2026-12-19).
 
 import (
+	"fmt"
 	"slices"
 	"strings"
 	"testing"
@@ -239,6 +240,52 @@ func TestPauseRefusesWhatHasNoTurnToStop(t *testing.T) {
 	}
 }
 
+// `@who /pause` is `/pause @who` for any who. A mention nobody live answers to is
+// otherwise text to the manager, which holds an interrupt tool and might act on it,
+// and `@all` would hand every agent the words.
+func TestAMentionedPauseIsNeverSentAsText(t *testing.T) {
+	ended := rpc.SessionStatus{ID: "s3", Name: "delta", Team: "frontend", State: rpc.StateEnded}
+	parked := rpc.SessionStatus{ID: "s1", Name: "sydney", Team: "backend", State: rpc.StateParked}
+	for _, c := range []struct{ draft, want string }{
+		{"@sydney " + pauseVerb, "parked"},
+		{"@delta " + pauseVerb, noSuchAgent},
+		{"@nobody " + pauseVerb, noSuchAgent},
+		{"@all " + pauseVerb, noSuchAgent},
+	} {
+		for _, manager := range []bool{true, false} {
+			notice.Reset()
+			a := pauseRoom(t).withRoster(parked, ended)
+			if !manager {
+				a = a.withRoster(rpc.SessionStatus{ID: "s5", Name: core.ManagerName, State: rpc.StateEnded})
+			}
+			_, got := paused(t, a, c.draft) // fails on any frame that is not an interrupt
+			if len(got) != 0 {
+				t.Errorf("%q (manager %v) interrupted %v", c.draft, manager, got)
+			}
+			if note := latestNotice(t); !strings.Contains(note, c.want) {
+				t.Errorf("%q (manager %v) said %q, want it to carry %q", c.draft, manager, note, c.want)
+			}
+		}
+	}
+}
+
+// Bare, in the conversation of an agent that has ended, it says so: "no turn
+// running" reads as though it could run one.
+func TestBarePauseInAnEndedConversationSaysItEnded(t *testing.T) {
+	notice.Reset()
+	a := dmApp(newRecorder(t), Stream{}, "s1", "alex").withAgents("alex").withSize(200, 40)
+	a = a.withRoster(rpc.SessionStatus{ID: "s1", Name: "alex", State: rpc.StateEnded})
+
+	m, cmd := a.withDraft(pauseVerb).submit(false)
+
+	if cmd != nil {
+		t.Fatalf("bare /pause on an ended agent wrote %+v", sentFrames(t, m.(App), cmd))
+	}
+	if note := latestNotice(t); !strings.Contains(note, "@alex has ended") {
+		t.Errorf("bare /pause on an ended agent said %q", note)
+	}
+}
+
 func TestPauseATeamWithNothingRunningSaysSoByEveryForm(t *testing.T) {
 	for _, draft := range []string{pauseVerb + " @backend", "@backend " + pauseVerb} {
 		notice.Reset()
@@ -323,5 +370,96 @@ func TestAPauseLineDrawsInTheChatsThatHoldItsMembers(t *testing.T) {
 	}
 	if room := chatText(t, next, teamChatID("frontend")); strings.Contains(room, "paused 2 of @backend") {
 		t.Errorf("frontend's chat shows backend's pause:\n%s", room)
+	}
+}
+
+// The mention can end at any space, a newline included (⌥↵, ⌃J), as core.Resolve
+// splits it.
+func TestAPauseAfterANewlineIsStillAPause(t *testing.T) {
+	for _, draft := range []string{"@manager\n" + pauseVerb, "@all\n" + pauseVerb, "@nobody\n" + pauseVerb} {
+		a := pauseRoom(t)
+		a = a.withComposerFor("", a.composer().WithDraft(draft))
+		m, cmd := a.submit(false)
+		if cmd == nil {
+			continue
+		}
+		for _, f := range sentFrames(t, m.(App), cmd) {
+			if f.Kind != rpc.FrameInterrupt {
+				t.Errorf("%q wrote %q %q: a pause is never sent as text", draft, f.Kind, f.Text)
+			}
+		}
+	}
+}
+
+// The line is at the bottom of the chat, so a reader scrolled back would see
+// nothing happen: it is said on the notice row as well. A reader at the bottom
+// sees the line, and gets no second one.
+func TestAPauseIsSaidWhereAScrolledBackReaderSeesIt(t *testing.T) {
+	a := settle(pauseRoom(t).withSize(120, 24))
+	for i := range 80 {
+		a = a.applyFrame(eventFrame("s3", fmt.Sprintf("delta line %d", i)))
+	}
+	a = settle(a)
+
+	notice.Reset()
+	a, _ = paused(t, a, pauseVerb+" @juno") // the box is empty after, ready for the next
+	if n, ok := notice.Latest(); ok {
+		t.Errorf("at the newest line a pause also said %q: the line itself is in view", n.String())
+	}
+
+	a.room.tr = a.room.tr.scrolledUp(20)
+	notice.Reset()
+	paused(t, a, pauseVerb+" @juno")
+	if note := latestNotice(t); !strings.Contains(note, "@juno is waiting on you") {
+		t.Errorf("scrolled back, a pause said %q", note)
+	}
+}
+
+// Bare, it is the conversation holding the keys, whatever the sidebar has picked.
+func TestBarePauseInAConversationIgnoresTheSidebarsPick(t *testing.T) {
+	a := dmApp(newRecorder(t), Stream{}, "s1", "alex").withAgents("alex", "sydney").withSize(200, 40)
+	a = a.withRoster(
+		rpc.SessionStatus{ID: "s1", Name: "alex", State: rpc.StateWorking},
+		rpc.SessionStatus{ID: "s2", Name: "sydney", State: rpc.StateWorking},
+	)
+	a.roster = Roster{Selected: "s2"}
+
+	m, cmd := a.withDraft(pauseVerb).submit(false)
+
+	if f := sentFrame(t, m.(App), cmd); f.SessionID != "s1" {
+		t.Errorf("bare /pause in alex's conversation interrupted %q, want alex", f.SessionID)
+	}
+}
+
+// The main chat shows the line it was typed into even when the channel is
+// another team's.
+func TestAPauseLineDrawsInTheChannelItWasTypedIn(t *testing.T) {
+	a := backendRoom(t,
+		rpc.SessionStatus{ID: "s6", Name: "rhea", Team: "backend", State: rpc.StateWorking},
+	).selectChannel("frontend")
+
+	next, _ := paused(t, a, pauseVerb+" @backend")
+
+	if room := chatText(t, next, ""); !strings.Contains(room, "paused 2 of @backend") {
+		t.Errorf("typed in frontend's channel, the line is missing:\n%s", room)
+	}
+}
+
+// Every member's chat holds the line, not only the ones that were stopped.
+func TestAPauseWithNothingToStopStillDrawsInTheTeamsChat(t *testing.T) {
+	a := backendRoom(t).withSize(300, 40)
+	a = settle(a).openInNewPane(teamChatID("backend"), "backend")
+	a = a.withFocus("").resizePanes().retarget()
+	a = a.withRoster(
+		rpc.SessionStatus{ID: "s2", Name: "thea", Team: "backend", State: rpc.StateIdle},
+	)
+
+	next, got := paused(t, a, pauseVerb+" @backend")
+
+	if len(got) != 0 {
+		t.Fatalf("nothing was mid-turn and %v was interrupted", got)
+	}
+	if chat := chatText(t, next, teamChatID("backend")); !strings.Contains(chat, "no agent of @backend is mid-turn") {
+		t.Errorf("backend's chat does not say so:\n%s", chat)
 	}
 }

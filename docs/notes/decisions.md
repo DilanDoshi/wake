@@ -13,21 +13,30 @@ that" and the answer is not in a commit message.
 The owner approved a pause to go with `/park` and `/quit`: stop what is running without ending, parking or forgetting
 anything. Built in `internal/ui/teampause.go`, over the team verbs' own resolution (`aimAt`).
 
-- **What it writes is what `⎋` writes**: one `FrameInterrupt` per agent, all in one write, no new frame. The agent stays
+- **What it writes is what `⎋` writes to an agent mid-turn**: one `FrameInterrupt` per agent, all in one write, no new frame. The agent stays
   live, and **what is queued behind its turn stays queued**, so it reads that next (`⌃Q` is the one that cancels it).
 - **Only an agent mid-turn gets one**: state working or silent, or a message this window has just written that no report
   has caught up with (`inflight`, `queue.go`'s "busy, deterministically"). "Stop" straight after "go" is the moment a
-  pause is for. Idle, parked and ended agents are left.
+  pause is for. Idle, parked and ended agents are left. **An interrupt that reaches claude before it has taken the
+  message up does not stop it** (claude 2.1.353, probed live 2026-12-20 on Sonnet: the receipt names it still queued
+  and the turn runs; half a second later the same line stops it), so a pause inside that instant reads as done and
+  is not. `⎋` has the same window.
 - **A blocked agent is skipped, and known to be blocked from the agent, never from a pane** (`waiting`): the report's
   `blocked`, or the fleet's ask set, which hears an ask before the report does. An interrupt would take the ask down as
-  though it had been answered no. The race that remains (an ask raised between the report and the frame) is `⎋`'s own.
+  though it had been answered no. The races that remain are `⎋`'s own: an ask raised between the report and the frame,
+  or a report assembled before the ask dropping its card; the daemon applies an interrupt without looking.
 - **No confirm**: it is as cheap to undo as `⎋`. **One line in the main chat**, a record like the take-back's and not a
   timed notice (`noticePaused`, UI-only, not restored by a reopen): `paused 2 of @backend (kit, rhea) · 1 waiting on you,
   left alone`, or `no agent of @backend is mid-turn`. It draws in every group chat that holds one of the team's threads
   (`focusAdmits` reads `to`) and in the one it was typed in; typed in a conversation it is also a notice, since that pane
-  draws no group chat. Refusals (a parked target, a name nobody has, `@none`) stay notices.
-- **The manager is never a member**, and `/pause @manager` and `@manager /pause` both stop its turn. A mention of the
-  manager is otherwise text to it, and claude has no `/pause` to read, so this is the one command a mention of it runs.
+  draws no group chat, and so it is with the chat scrolled back, where the line is out of view. It is drawn on the
+  keypress, as `⎋`'s is: a write that fails is reported and the line stands. Refusals (a parked or ended target, a
+  name nobody has, `@none`) stay notices.
+- **The manager is never a member**, and `/pause @manager` and `@manager /pause` both stop its turn.
+- **`@who /pause` is `/pause @who` for any who** (`mentionedPause`), the manager, a parked or ended agent, `@all` and a
+  name nobody has included, so it is done or refused and never sent as text. A mention nobody live answers to is
+  otherwise text to the manager, which holds an interrupt tool and claude has no `/pause` to read. `@who /park` still
+  sends it, unchanged.
 - **`@none` is refused**, as for `/park @none`: no spelling takes every loose agent at once.
 - **The word** is claimed on the corpus rule: no recorded `slash_commands` carries it, and claude 2.1.353's `init` (a
   scratch `HOME`) advertises no `/pause`, so it needs no owner-claimed exception. `teamTargetCommands` grows to
