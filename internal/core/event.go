@@ -731,6 +731,8 @@ type Event struct {
 	// SessionUsage is a KindRateLimit's five-hour window, nil when the frame
 	// names no figure for it (claude before 2.1.246). See account.go.
 	SessionUsage *SessionUsage `json:"session_usage,omitempty"`
+	// WeekUsage is the same frame's seven-day window, nil when it names none.
+	WeekUsage *SessionUsage `json:"week_usage,omitempty"`
 }
 
 // SessionUsage is the signed-in account's five-hour session window as one API

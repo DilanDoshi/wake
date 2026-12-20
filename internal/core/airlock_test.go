@@ -367,7 +367,7 @@ var claudeWireVocabulary = wordSet([]string{
 
 	// The plan's usage windows on rate_limit_info, which the session bar reads
 	// (account.go's sessionUsage).
-	"rateLimitType", "unifiedWindows", "five_hour", "utilization", "resetsAt",
+	"rateLimitType", "unifiedWindows", "five_hour", "seven_day", "utilization", "resetsAt",
 	"allowed_warning",
 
 	// How full the window is. Every one of these is unmistakably Claude's
@@ -868,7 +868,7 @@ var notNamedByTheAirlock = map[string]string{
 // 265 → 267: "loggedIn" and "authMethod", the two keys of `claude auth status
 // --json` that DecodeAuthStatus reads (moved out of internal/ui, where they were
 // named unpoliced). Excused in notInTheCorpus: a command's answer, not a stream.
-const policedWordCount = 272
+const policedWordCount = 273
 
 // notWireVocabulary is every remaining string the airlock names: Wake's own
 // error text and the formatting constants. Import paths are skipped

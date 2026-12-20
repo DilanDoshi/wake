@@ -184,23 +184,37 @@ type wireUsageWindow struct {
 	Resets int64    `json:"resetsAt"`
 }
 
-// sessionUsage is the five-hour window a rate_limit_info reports, nil when it
-// names no figure for it - or one of a shape Wake does not know, which costs
-// the reading and not the frame. Claude's verdict is the top-level status, and
-// only while Type names this window: a weekly warning says nothing about it.
-func sessionUsage(r *wireRateLimit) *SessionUsage {
-	var windows struct {
-		FiveHour *wireUsageWindow `json:"five_hour"`
-	}
+// rateLimitSevenDay names the plan's weekly window, both as a rateLimitType and
+// as a key of unifiedWindows.
+const rateLimitSevenDay = "seven_day"
+
+// withWeek adds the seven-day window to a rate limit event.
+func withWeek(ev Event, r *wireRateLimit) Event {
+	ev.WeekUsage = weekUsage(r)
+	return ev
+}
+
+// sessionUsage is the five-hour window a rate_limit_info reports, and weekUsage
+// the seven-day one.
+func sessionUsage(r *wireRateLimit) *SessionUsage { return planWindow(r, rateLimitFiveHour) }
+
+func weekUsage(r *wireRateLimit) *SessionUsage { return planWindow(r, rateLimitSevenDay) }
+
+// planWindow is one of unifiedWindows, nil when the frame names no figure for
+// it - or one of a shape Wake does not know, which costs that reading and not
+// the frame. Claude's verdict is the top-level status, and only while Type
+// names this window: a weekly warning says nothing about the session.
+func planWindow(r *wireRateLimit, name string) *SessionUsage {
+	var windows map[string]json.RawMessage
 	if r == nil || json.Unmarshal(r.Windows, &windows) != nil {
 		return nil
 	}
-	w := windows.FiveHour
-	if w == nil || w.Used == nil || w.Resets == 0 {
+	var w wireUsageWindow
+	if json.Unmarshal(windows[name], &w) != nil || w.Used == nil || w.Resets == 0 {
 		return nil
 	}
 	u := &SessionUsage{Used: *w.Used, Resets: time.Unix(w.Resets, 0)}
-	if r.Type == rateLimitFiveHour {
+	if r.Type == name {
 		u.Warned = r.Status == rateLimitWarning
 		u.Limited = r.Status != "" && r.Status != rateLimitAllowed && !u.Warned
 	}
