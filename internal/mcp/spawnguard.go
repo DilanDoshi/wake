@@ -24,7 +24,7 @@ import (
 var systemDirs = []string{
 	"/System", "/Library", "/Applications", "/private", "/usr", "/bin", "/sbin",
 	"/etc", "/var", "/dev", "/opt", "/boot", "/lib", "/lib32", "/lib64", "/libx32",
-	"/proc", "/sys", "/run", "/root", "/snap",
+	"/proc", "/sys", "/run", "/snap",
 }
 
 // scratchDir is the one exception under the system directories.

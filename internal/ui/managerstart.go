@@ -7,6 +7,9 @@ package ui
 // prose says, and no state of Wake's holds it.
 
 import (
+	"strings"
+	"unicode"
+
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/DilanDoshi/wake/internal/core"
@@ -30,13 +33,36 @@ func managerStartOf(ev core.Event, fromManager bool) (core.Event, bool) {
 }
 
 // managerStartedText is the line. The name and the directory are whoever-made-it
-// text, so nothing in either reaches the terminal as a sequence or a new row.
+// text, so nothing in either reaches the terminal as a sequence or a new row, or
+// reorders or hides what is around it.
 func managerStartedText(m core.ManagerStart) string {
 	who := "an agent"
 	if m.Agent != "" {
-		who = "@" + oneRow(ansi.Strip(m.Agent))
+		who = "@" + plainWords(m.Agent)
 	}
-	return core.ManagerName + " started " + who + " in " + oneRow(ansi.Strip(shortPath(m.Dir))) + " (a new directory for this fleet)"
+	return core.ManagerName + " started " + who + " in " + plainWords(shortPath(m.Dir)) + " (a new directory for this fleet)"
+}
+
+// plainWords is s with escapes stripped, format, bidi and line-break runes made
+// spaces, and every run of spaces one.
+func plainWords(s string) string {
+	s = strings.Map(func(r rune) rune {
+		if unicode.In(r, unicode.Cc, unicode.Cf, unicode.Zl, unicode.Zp) {
+			return ' '
+		}
+		return r
+	}, ansi.Strip(s))
+	return strings.Join(strings.Fields(s), " ")
+}
+
+// startIndent is how far the line's later rows sit in from its first.
+const startIndent = 2
+
+// startBlock wraps the line with every later row indented, so nothing a path
+// holds can begin a row where the line itself begins.
+func startBlock(text string, width int) block {
+	rows := strings.Split(ansi.Wrap(text, max(width-startIndent, 1), ""), "\n")
+	return block{text: HintStyle.Render(strings.Join(rows, "\n"+strings.Repeat(" ", startIndent)))}
 }
 
 // withManagerStart draws it in every chat that draws the manager's lines,

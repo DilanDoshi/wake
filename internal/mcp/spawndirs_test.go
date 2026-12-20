@@ -10,6 +10,7 @@ package mcp
 
 import (
 	"fmt"
+	"path/filepath"
 	"regexp"
 	"strconv"
 	"strings"
@@ -163,9 +164,9 @@ func TestAFleetThatReportsNoDirectoryNamesNoneAndStartsNothing(t *testing.T) {
 	if got := call(t, f, "list_agents", nil); got != noAgents {
 		t.Errorf("list_agents answered %q, want exactly %q: there is no directory to add", got, noAgents)
 	}
-	_, err := callErr(t, f, "spawn_agent", map[string]any{dirArg: "/tmp/harbor"})
-	if err == nil || !strings.Contains(err.Error(), "no directory") || len(acts.spawned) != 0 {
-		t.Errorf("spawn_agent answered %v and spawned %v, want a refusal that says the fleet reports no directory", err, acts.spawned)
+	_, err := callErr(t, f, "spawn_agent", map[string]any{dirArg: filepath.Join(t.TempDir(), "harbor")})
+	if err == nil || strings.Contains(err.Error(), "already is in") || len(acts.spawned) != 0 {
+		t.Errorf("spawn_agent answered %v and spawned %v, want a refusal that offers no list", err, acts.spawned)
 	}
 }
 

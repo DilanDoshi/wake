@@ -138,6 +138,11 @@ var actTimeout = defaultActTimeout
 
 const defaultActTimeout = 3 * time.Second
 
+// spawnTimeout is a spawn's bound instead: it starts a process, which a loaded
+// machine can take past actTimeout, and a start reported as failed is one the
+// manager makes again, with no line in main chat. A var for tests, like actTimeout.
+var spawnTimeout = 30 * time.Second
+
 // act writes one verb and does not return until the daemon has taken it.
 //
 // # Why it waits for anything
@@ -190,7 +195,11 @@ func (f socketFleet) actReport(verb rpc.Frame) (rpc.Status, error) {
 	// connection rather than on one call removes the class rather than the
 	// instance, and the two frames below go into a socket buffer this process
 	// does not own.
-	if err := conn.SetDeadline(time.Now().Add(actTimeout)); err != nil {
+	bound := actTimeout
+	if verb.Kind == rpc.FrameSpawn {
+		bound = max(bound, spawnTimeout)
+	}
+	if err := conn.SetDeadline(time.Now().Add(bound)); err != nil {
 		return rpc.Status{}, fmt.Errorf("bounding the exchange with the daemon: %w", err)
 	}
 	if err := rpc.WriteFrameTo(conn, verb); err != nil {

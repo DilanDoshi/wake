@@ -5,6 +5,7 @@ package main
 
 import (
 	"encoding/json"
+	"net"
 	"strings"
 	"testing"
 	"time"
@@ -433,5 +434,40 @@ func TestSetTeamPutsAnAddAndALeaveOnTheSocketAsTheirOwnFrames(t *testing.T) {
 				t.Errorf("set_team(%v) also wrote a %s: %+v", tc.args, other, extra)
 			}
 		})
+	}
+}
+
+// A spawn waits longer than a send: a slow start reported as a failure is one the
+// manager makes again, and main chat never hears of the one that did start.
+func TestASlowSpawnIsNotReportedAsFailed(t *testing.T) {
+	socket := tempSocket(t)
+	ln, err := net.Listen("unix", socket)
+	if err != nil {
+		t.Fatalf("listen: %v", err)
+	}
+	t.Cleanup(func() { _ = ln.Close() })
+	shortActDeadline(t, 100*time.Millisecond)
+	go func() {
+		for {
+			conn, err := ln.Accept()
+			if err != nil {
+				return
+			}
+			go func() {
+				defer func() { _ = conn.Close() }()
+				frames, _ := rpc.ReadFrames(conn)
+				<-frames // the verb
+				<-frames // the question behind it
+				time.Sleep(400 * time.Millisecond)
+				_ = rpc.WriteFrameTo(conn, rpc.Frame{Kind: rpc.FrameStatusReply, Status: &rpc.Status{Running: true}})
+			}()
+		}
+	}()
+
+	if _, _, err := (socketFleet{socket: socket}).Spawn(t.Context(), "/tmp", mcp.SpawnOpts{}); err != nil {
+		t.Errorf("a spawn answered after actTimeout was reported as failed: %v", err)
+	}
+	if err := (socketFleet{socket: socket}).Send(t.Context(), mcpPeter, "hi"); err == nil {
+		t.Error("a send keeps its own bound and should have given up")
 	}
 }

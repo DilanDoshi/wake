@@ -5,14 +5,15 @@ package mcp
 // docs/superpowers/notes/2026-12-19-folder-trust-findings.md). Wake runs agents
 // headless and headless claude never asks, so a folder nobody accepted would run
 // its own hooks and MCP servers unasked. In a repository only its root counts - a
-// linked worktree's is the main repository's - so a clone inside a trusted folder
-// asks again; outside one the folder or any parent below the home directory does.
+// linked worktree's is its repository - so a clone inside a trusted folder asks
+// again; outside one the folder or any parent below the home directory does.
 
 import (
 	"io"
 	"os"
 	"path/filepath"
 	"strings"
+	"syscall"
 
 	"github.com/DilanDoshi/wake/internal/core"
 )
@@ -22,7 +23,11 @@ import (
 func claudeTrusts(dir, home string) bool {
 	accepted := acceptedDirs()
 	if root, ok := repoRoot(dir); ok {
-		return accepted.has(root) || accepted.has(mainRepo(root))
+		// A linked worktree is asked about as its repository, never as itself.
+		if main := mainRepo(root); main != "" {
+			return accepted.has(main)
+		}
+		return accepted.has(root)
 	}
 	// Up to the home directory and no further: claude never persists its trust.
 	for cur := dir; !within(home, cur); cur = filepath.Dir(cur) {
@@ -87,10 +92,12 @@ func repoRoot(dir string) (string, bool) {
 	}
 }
 
-// mainRepo is the repository a linked worktree at root belongs to, or "" when git
-// itself would not call root one: .git names a record under that repository's
-// .git/worktrees whose own link names this .git back. A written .git file claims
-// nothing. Read as files, so no git runs in a folder nobody has trusted.
+// mainRepo is what claude records for a linked worktree at root: its main
+// repository's folder, or a bare repository's own. "" when git itself would not
+// call root a worktree of it: .git names a record under the repository's
+// worktrees/ whose own link names the .git in this very folder, so a written,
+// linked or hard-linked .git claims nothing. Read as files, so no git runs in a
+// folder nobody has trusted.
 func mainRepo(root string) string {
 	gitFile := filepath.Join(root, ".git")
 	named, ok := linkIn(gitFile, root)
@@ -101,13 +108,24 @@ func mainRepo(root string) string {
 	record := absFrom(root, gitdir)
 	common, okCommon := linkIn(filepath.Join(record, "commondir"), record)
 	back, okBack := linkIn(filepath.Join(record, "gitdir"), record)
-	if !okCommon || !okBack || !sameFile(back.path, gitFile) || !sameDir(filepath.Dir(record), filepath.Join(common.path, "worktrees")) {
+	if !okCommon || !okBack || !sameDir(filepath.Dir(back.path), root) || !sameDir(filepath.Dir(record), filepath.Join(common.path, "worktrees")) {
 		return ""
 	}
-	if filepath.Base(common.path) != ".git" {
-		return ""
+	switch {
+	case filepath.Base(common.path) == ".git":
+		return filepath.Dir(common.path)
+	case isGitDir(common.path):
+		return common.path
 	}
-	return filepath.Dir(common.path)
+	return ""
+}
+
+// isGitDir is whether dir holds what a git directory does, as a bare repository's
+// does: a folder that only has a worktrees/ of its own is not one.
+func isGitDir(dir string) bool {
+	head, errHead := os.Stat(filepath.Join(dir, "HEAD"))
+	objects, errObjects := os.Stat(filepath.Join(dir, "objects"))
+	return errHead == nil && head.Mode().IsRegular() && errObjects == nil && objects.IsDir()
 }
 
 // link is what one of git's one-line link files holds, raw and as a path read from
@@ -130,30 +148,24 @@ func absFrom(dir, path string) string {
 	return filepath.Join(dir, path)
 }
 
-func sameFile(a, b string) bool {
-	x, errA := os.Stat(a)
-	y, errB := os.Stat(b)
-	return errA == nil && errB == nil && os.SameFile(x, y)
-}
-
 // The most read of a git link file, and of claude's config.
 const (
 	linkBytes   = 4 << 10
 	configBytes = 64 << 20
 )
 
-// readRegular reads at most limit bytes of a regular file. Anything else - a
-// pipe would block for ever - is nothing.
+// readRegular reads at most limit bytes of a regular file, and nothing from
+// anything else. Opened without blocking and checked once open: a pipe swapped in
+// would otherwise hold the manager's tools for ever.
 func readRegular(path string, limit int64) ([]byte, bool) {
-	info, err := os.Stat(path)
-	if err != nil || !info.Mode().IsRegular() {
-		return nil, false
-	}
-	f, err := os.Open(path)
+	f, err := os.OpenFile(path, os.O_RDONLY|syscall.O_NONBLOCK, 0)
 	if err != nil {
 		return nil, false
 	}
 	defer func() { _ = f.Close() }()
+	if info, err := f.Stat(); err != nil || !info.Mode().IsRegular() {
+		return nil, false
+	}
 	raw, err := io.ReadAll(io.LimitReader(f, limit))
 	return raw, err == nil
 }

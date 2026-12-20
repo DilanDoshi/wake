@@ -7804,3 +7804,48 @@ and `⌃]`; the legend and `/wake-help` lines (they already say `↑` takes queu
 **Held by** `recallchat_test.go` (each ruling; twenty-eight mutants of the behaviour all killed), `recall347_test.go` and the recorded
 `midturn-recall-now-2-1-347.jsonl` (claude 2.1.347's cancel, its receipt and the send-now), and the pty
 `cmd/wake/takebackchatscreen_unix_test.go` (the real binary, a fake agent that honours the cancel).
+
+## 2026-12-19 — the manager may start an agent in any existing directory, guarded and trusted (the owner, via wake-orch)
+
+**This reverses the old bound**, "only a directory the fleet already occupies" (2026-12-15's and before). `spawn_agent` now
+takes any existing directory named by an absolute path. Rulings, all the owner's, the same day:
+
+1. **A directory the fleet already has is taken as before**, its own spelling and unguarded: the operator chose it. A fleet
+   opened with `wake` in `~` still starts an agent in `~`.
+2. **A directory new to the fleet** is one function (`internal/mcp/spawnguard.go`'s `newDir`): never `/`, the home directory
+   or a folder holding it, anything inside a `$HOME/.*` folder (`~/.ssh`, `~/.claude`, `~/.wake`, `~/.config`, `~/.aws` and
+   what they link to), or a system directory except `/tmp`. Every comparison is `os.SameFile` on the resolved path and its
+   parents, so a symlink, a folded case and a macOS firmlink name what they name. Started by the **resolved** path, so a link
+   the check looked at cannot be retargeted. Wake makes no directory; `~` is never expanded (the refusal names the home).
+3. **It must be a folder claude already trusts** (`spawntrust.go`; the observed rules and their version are
+   `docs/superpowers/notes/2026-12-19-folder-trust-findings.md`). Headless claude never asks, so an injected manager could
+   otherwise run a fresh clone's hooks and MCP servers. Refused in one line: "open claude in <dir> once to trust it, or start
+   the agent yourself". The fleet's directories skip the check.
+4. **Main chat says so**: `manager started @kit in ~/proj/api (a new directory for this fleet)`, a record and not a timed
+   notice.
+
+**Where the line comes from.** The daemon cannot tell the manager's spawn from a person's (the socket has no caller auth) and
+Wake owns no state, so the record is the **first line of `spawn_agent`'s own answer** (`core.ManagerStart`), which the model
+cannot write and no other tool's answer opens with. Main chat reads it off the manager's stream, and on a reopen off the
+manager's transcript with the rest of its history (checked live: the line came back after `⌃Q` and `wake`). So it lasts as
+long as that transcript's tail is read, and is gone after `/manager-stop` or a `/clear` of the manager, like the rest of its
+lines. Like every restored line it is also cut by the two caps: the daemon reads the manager's newest 400 events, and main
+chat keeps 1,600 restored events across the whole fleet. "New" is the old bound's set, `fleetDirs` (every session in the
+report, not the park book's). A spawn now waits 30 s rather than 3 before it is reported failed, so a slow start is not
+made twice with no line.
+
+**Not closed, and what is given up.** An injected manager now chooses among every folder the operator has trusted, and a
+folder under home that is not dot-named (`~/Library` among them) is open. A directory replaced between the check and claude's
+start takes a process that can already write there. A **fleet** directory later replaced by a symlink is started by its
+spelling, unguarded, as before this change. This bounds the manager's tool, not an agent: one with Bash can dial the socket
+and send `FrameSpawn` with any directory.
+
+**Reviewed** by a read-only code review and an adversarial one (Sonnet 5.5, xhigh). Fixed from them: a `.git` symlinked or
+hard-linked from a real worktree borrowed its repository's trust; an acceptance recorded for a path now a worktree of an
+untrusted repository counted; a bare repository's worktrees could never be trusted; a folder name could wrap into a second
+start line or carry bidi runes to the screen; a pipe swapped in for a git file hung every manager tool; and the tests could
+read the operator's real config.
+
+**Checked live** (2026-12-20, Sonnet 5.5 at low effort on a real login, both transcripts checked for the model): a new `/tmp`
+folder was refused and the manager relayed the trust line; a new empty folder inside this trusted repository was started,
+with the line in main chat, and the line was still there after `⌃Q` and `wake`.

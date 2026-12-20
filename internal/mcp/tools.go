@@ -447,7 +447,7 @@ func spawnAgent() Tool {
 			if inFleet {
 				return started, nil
 			}
-			return core.ManagerStart{Agent: name, Dir: at}.Record() + "\n" + started, nil
+			return core.ManagerStart{Agent: contained(name), Dir: contained(at)}.Record() + "\n" + started, nil
 		},
 	}
 }

@@ -335,3 +335,18 @@ func TestOnlyAStartSomewhereNewIsRecordedInTheAnswer(t *testing.T) {
 		t.Errorf("spawn_agent answered %q for the fleet's own directory with a record: nothing is new there", known)
 	}
 }
+
+// The record is a tool answer like any other: nothing in a folder's name reaches
+// it as structure.
+func TestTheRecordOfANewDirectoryIsContained(t *testing.T) {
+	home := operatorHome(t)
+	proj := filepath.Join(home, "proj", "a\u0085b\u007fc")
+	mkdirs(t, proj)
+	trustFolders(t, home, proj)
+
+	got := call(t, fakeFleet{status: inDir(t.TempDir()), acts: &actions{}}, "spawn_agent", map[string]any{dirArg: proj})
+
+	if strings.ContainsAny(got, "\u0085\u007f") {
+		t.Errorf("spawn_agent's answer carries a control from the folder's name: %q", got)
+	}
+}

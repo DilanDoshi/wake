@@ -365,7 +365,7 @@ func TestNoSurfaceEmitsACharacterThatCanActAsStructure(t *testing.T) {
 				"agent_status": statusReport(s),
 				// A directory is whoever-made-it text too: the ended row leaves the
 				// fleet empty, so the empty-fleet answer is the one that names it.
-				"an empty fleet":  emptyFleet(rpc.Status{Sessions: []rpc.SessionStatus{{ID: idPeter, Name: "peter", Dir: s.Dir, State: rpc.StateEnded}}}),
+				"an empty fleet": emptyFleet(rpc.Status{Sessions: []rpc.SessionStatus{{ID: idPeter, Name: "peter", Dir: s.Dir, State: rpc.StateEnded}}}),
 				// A refusal names the path asked for and the fleet's own.
 				"a spawn refusal": spawnRefusal(rpc.Status{Sessions: []rpc.SessionStatus{s}}, refusalFor(s.Dir)).Error(),
 			} {

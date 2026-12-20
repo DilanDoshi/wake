@@ -232,6 +232,78 @@ func TestAPipeForAGitFileIsNotRead(t *testing.T) {
 	}
 }
 
+// A .git that is a real worktree's own file under another name, a symlink or a
+// hard link, belongs to that worktree and not to the folder holding it.
+func TestALinkedGitFileBorrowsNoTrust(t *testing.T) {
+	home := operatorHome(t)
+	repo := filepath.Join(home, "repo")
+	mkdirs(t, repo)
+	gitAt(t, repo, "init", "-q")
+	gitAt(t, repo, "commit", "-q", "--allow-empty", "-m", "first")
+	real := filepath.Join(home, "proj", "wt")
+	gitAt(t, repo, "worktree", "add", "-q", real)
+	trustFolders(t, home, repo)
+
+	for name, link := range map[string]func(old, new string) error{"symlink": os.Symlink, "hardlink": os.Link} {
+		evil := filepath.Join(home, "proj", "evil-"+name)
+		mkdirs(t, evil)
+		if err := link(filepath.Join(real, ".git"), filepath.Join(evil, ".git")); err != nil {
+			t.Fatal(err)
+		}
+		t.Run(name, func(t *testing.T) { wantUntrusted(t, resolved(t, evil)) })
+	}
+}
+
+// claude asks about a linked worktree as its repository, so an acceptance
+// recorded for the worktree's own path, from before it became one, is not one.
+func TestAnAcceptedPathThatIsNowAnotherRepositorysWorktreeAsks(t *testing.T) {
+	home := operatorHome(t)
+	repo, spot := filepath.Join(home, "repo"), filepath.Join(home, "proj", "spot")
+	mkdirs(t, repo, spot)
+	gitAt(t, repo, "init", "-q")
+	gitAt(t, repo, "commit", "-q", "--allow-empty", "-m", "first")
+	trustFolders(t, home, spot)
+	if err := os.Remove(spot); err != nil {
+		t.Fatal(err)
+	}
+	gitAt(t, repo, "worktree", "add", "-q", spot)
+
+	wantUntrusted(t, spot)
+}
+
+// claude records a bare repository as itself, and its worktrees are trusted
+// with it. A trusted folder that only holds a worktrees/ record is not one.
+func TestAWorktreeOfABareRepositoryIsTrustedByIt(t *testing.T) {
+	home := operatorHome(t)
+	src, bare := filepath.Join(home, "src"), filepath.Join(home, "project.git")
+	mkdirs(t, src)
+	gitAt(t, src, "init", "-q")
+	gitAt(t, src, "commit", "-q", "--allow-empty", "-m", "first")
+	gitAt(t, home, "clone", "-q", "--bare", src, bare)
+	wt := filepath.Join(home, "proj", "wt")
+	gitAt(t, bare, "worktree", "add", "-q", wt)
+
+	wantUntrusted(t, wt)
+	trustFolders(t, home, bare)
+	wantAllowed(t, wt)
+
+	plain := filepath.Join(home, "notes")
+	evil := filepath.Join(home, "proj", "evil")
+	record := filepath.Join(plain, "worktrees", "x")
+	mkdirs(t, evil, record)
+	for file, content := range map[string]string{
+		filepath.Join(record, "commondir"): "../..",
+		filepath.Join(record, "gitdir"):    filepath.Join(evil, ".git"),
+		filepath.Join(evil, ".git"):        "gitdir: " + record,
+	} {
+		if err := os.WriteFile(file, []byte(content+"\n"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	trustFolders(t, home, plain)
+	wantUntrusted(t, evil)
+}
+
 // A submodule asks for itself; its superproject's trust does not cover it.
 func TestASubmoduleIsTrustedOnlyByItself(t *testing.T) {
 	home := operatorHome(t)
