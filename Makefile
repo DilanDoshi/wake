@@ -21,11 +21,19 @@ SOAK_DURATION ?= 30s
 # The race lane's package timeout. internal/ui takes 630-790s under -race (648s
 # measured on a quiet machine, 2026-11-07) and ~900s under load, past go test's
 # 10m default, which failed a bare `make ci` with no failing test. 20m is a
-# third over the worst and under the workflow job's timeout-minutes
-# (citarget_test.go holds that). A recipe flag beats GOFLAGS, so a gate on a
-# machine too loaded for it says RACE_TIMEOUT=40m. The plain lane's slowest
-# package is ~130s, so it keeps go test's default.
+# third over the worst; with COVER_TIMEOUT it adds up to no more than the workflow
+# job's timeout-minutes (citarget_test.go holds that). A recipe flag beats GOFLAGS,
+# so a gate on a machine too loaded for it says RACE_TIMEOUT=40m.
 RACE_TIMEOUT ?= 20m
+
+# The plain lane's package timeout: go test's own 10m default, which is what the lane
+# has always run under, so CI's budget is unchanged. cmd/wake, its slowest package,
+# ran 382s at a load average of 34-61 (2026-12-18) and past 10m in gates at 20-100
+# (`panic: test timed out`, no failing test), so a gate on a machine that loaded says
+# COVER_TIMEOUT=40m: a recipe flag beats GOFLAGS. Raising the default needs the
+# workflow job's timeout-minutes raised first (the owner's call; citarget_test.go
+# holds the two lanes, added up, within it, and that each lane names its knob).
+COVER_TIMEOUT ?= 10m
 
 help: ## Show available targets
 	@grep -hE '^[a-z-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN{FS=":.*?## "}{printf "  \033[33m%-8s\033[0m %s\n", $$1, $$2}'
@@ -58,7 +66,7 @@ test: ## Run the suite under the race detector (`make cover` is the plain lane)
 	go test $(PKG) -race -count=1 -timeout=$(RACE_TIMEOUT)
 
 cover: ## Run the suite without the detector and enforce the coverage gate on every package
-	go test $(PKG) -count=1 -coverprofile=coverage.out
+	go test $(PKG) -count=1 -timeout=$(COVER_TIMEOUT) -coverprofile=coverage.out
 	@go tool cover -func=coverage.out | tail -1
 	@# Nothing is exempt. The gate still takes the two exemption variables
 	@# because that is its interface, and empty is how "no package is exempt" is

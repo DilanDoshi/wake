@@ -97,13 +97,17 @@ case "$1" in
   stop) [ -z "$STUB_STOP_SLEEP" ] || sleep "$STUB_STOP_SLEEP"; echo "$WAKE_SOCKET stop-done" >> "$RECORD_LOG"; exit "$STUB_STOP_EXIT" ;;
 esac
 `)
+	// minthang writes its marker with the shell's own redirection, never a child: bash
+	// holds a SIGINT that lands while it waits on a child that then exits normally and
+	// carries on, so a signal sent the moment a `touch` had written the marker was lost
+	// and the recording did not end.
 	write(filepath.Join(stubs, "vhs"), `#!/bin/bash
 case "$STUB_VHS" in
   ok) ;;
   fail) exit 1 ;;
   mint:*) echo "${STUB_VHS#mint:}" > "$RECORD_WORK/take-socket" ;;
   mintfail:*) echo "${STUB_VHS#mintfail:}" > "$RECORD_WORK/take-socket"; exit 1 ;;
-  minthang:*) echo "${STUB_VHS#minthang:}" > "$RECORD_WORK/take-socket"; touch "$RECORD_WORK/vhs-started"; exec sleep 30 ;;
+  minthang:*) echo "${STUB_VHS#minthang:}" > "$RECORD_WORK/take-socket"; : > "$RECORD_WORK/vhs-started"; exec sleep 30 ;;
 esac
 `)
 
