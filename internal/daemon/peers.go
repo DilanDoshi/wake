@@ -13,6 +13,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"os"
 	"os/exec"
 	"path/filepath"
 	"slices"
@@ -126,7 +127,7 @@ func (s *server) listPeers(ctx context.Context) ([]core.Peer, error) {
 
 // readPeers runs one bare /list-agents and parses the text of its result.
 func (s *server) readPeers(ctx context.Context) ([]core.Peer, error) {
-	ev, err := s.oneShotReply(ctx, peersDeadline, core.ListAgentsCommand, slashPrefix+listAgentsVerb)
+	ev, _, err := s.oneShotReply(ctx, peersDeadline, core.ListAgentsCommand, slashPrefix+listAgentsVerb)
 	if err != nil {
 		return nil, err
 	}
@@ -141,9 +142,10 @@ func (s *server) readPeers(ctx context.Context) ([]core.Peer, error) {
 }
 
 // oneShotReply runs command's one-shot beside the socket, a directory Wake owns,
-// with one line on stdin, and returns the result it printed. It is ended by the
-// deadline or the daemon ending, and a result that ran a model turn is refused.
-func (s *server) oneShotReply(ctx context.Context, deadline time.Duration, command func(context.Context, string) *exec.Cmd, line string) (core.Event, error) {
+// with one line on stdin, and returns the result it printed and all it printed.
+// It is ended by the deadline or the daemon ending, with anything it started. A
+// run that reached a model is refused, however it ended.
+func (s *server) oneShotReply(ctx context.Context, deadline time.Duration, command func(context.Context, string) *exec.Cmd, line string) (core.Event, []byte, error) {
 	ctx, cancel := context.WithTimeout(ctx, deadline)
 	defer cancel()
 	// The daemon ending ends the run, rather than shutdown waiting it out.
@@ -156,19 +158,35 @@ func (s *server) oneShotReply(ctx context.Context, deadline time.Duration, comma
 	})
 	ask, err := core.EncodeUserMessage(line, nil, "", false)
 	if err != nil {
-		return core.Event{}, err
+		return core.Event{}, nil, err
 	}
 	var out capped
 	cmd := command(ctx, filepath.Dir(s.socket))
 	cmd.Stdin = bytes.NewReader(ask)
 	cmd.Stdout = &out
-	if err := cmd.Run(); err != nil {
-		return core.Event{}, err
+	runErr := cmd.Run()
+	endGroup(cmd)
+	switch {
+	case core.ModelRan(out.buf.Bytes()):
+		return core.Event{}, nil, errModelTurn
+	case runErr != nil:
+		return core.Event{}, nil, runErr
+	case out.over:
+		return core.Event{}, nil, errors.New("it printed more than a reply")
 	}
-	if out.over {
-		return core.Event{}, errors.New("it printed more than a reply")
+	ev, err := resultOf(out.buf.Bytes())
+	return ev, out.buf.Bytes(), err
+}
+
+// endGroup kills what is left of a finished one-shot's process group: a child
+// it started would otherwise outlive it, and the daemon.
+func endGroup(cmd *exec.Cmd) {
+	if cmd.Process == nil {
+		return
 	}
-	return resultOf(out.buf.Bytes())
+	if err := core.KillGroup(cmd.Process.Pid); err != nil && !errors.Is(err, os.ErrProcessDone) {
+		logf("wake: a one-shot left a process group that could not be swept: %v", err)
+	}
 }
 
 // resultOf is the first result in a one-shot's output.

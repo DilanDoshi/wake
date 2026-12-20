@@ -268,3 +268,35 @@ func DecodeCostState(line []byte) ([]ModelSpend, bool) {
 	spend := modelSpend(r.ModelUsage)
 	return spend, spend != nil
 }
+
+// derivedFromType marks the record claude writes into a transcript naming the
+// conversation it was copied from - by a fork, or a /clear.
+const derivedFromType = "derived-from"
+
+// forkDerivation is its "via" for a fork, which copies the source's totals; a
+// /clear's successor starts from nothing.
+const forkDerivation = "fork"
+
+// DecodeForkSource reads one transcript line as a fork's record of the
+// conversation it was copied from.
+func DecodeForkSource(line []byte) (string, bool) {
+	if !bytes.Contains(line, []byte(derivedFromType)) {
+		return "", false
+	}
+	var r struct {
+		Type     string `json:"type"`
+		Sessions []struct {
+			ID  string `json:"id"`
+			Via string `json:"via"`
+		} `json:"sessions"`
+	}
+	if json.Unmarshal(line, &r) != nil || r.Type != derivedFromType {
+		return "", false
+	}
+	for _, s := range r.Sessions {
+		if s.Via == forkDerivation && s.ID != "" {
+			return s.ID, true
+		}
+	}
+	return "", false
+}

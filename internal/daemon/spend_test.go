@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"strings"
 	"testing"
 
 	"github.com/DilanDoshi/wake/internal/core"
@@ -105,6 +106,29 @@ func TestAWakeMovesTheBookToTheNewID(t *testing.T) {
 	}
 }
 
+// One conversation is one agent's: a /resume of a conversation another agent
+// still holds figures for moves them to the resumer, counted once.
+func TestAConversationIsCountedByOneAgent(t *testing.T) {
+	var b spendBook
+	b.note(idGamma, spendResult(idAlpha, 9))
+	b.note(idGamma, spendResult(idGamma, 2))
+	b.note(idAlpha, spendResult(idAlpha, 12))
+	_, first := output(t, &b, idGamma)
+	_, second := output(t, &b, idAlpha)
+	if first != 2 || second != 12 {
+		t.Fatalf("the two agents hold %d and %d, want 2 and 12", first, second)
+	}
+}
+
+func TestAForgottenAgentHoldsNothing(t *testing.T) {
+	var b spendBook
+	b.note(idAlpha, spendResult(idAlpha, 9))
+	b.forget(idAlpha)
+	if got, ok := b.report(idAlpha); ok {
+		t.Fatalf("report = %+v after forgetting", got)
+	}
+}
+
 func TestAnAgentWithNothingIsNotReported(t *testing.T) {
 	var b spendBook
 	b.note(idAlpha, core.Event{Kind: core.KindAssistantText, SessionID: idAlpha})
@@ -169,4 +193,19 @@ func TestInheritedSpendIsTheSourcesRecordAsItStoodAtTheFork(t *testing.T) {
 func indexAfter(raw []byte, marker string) int {
 	at := bytes.Index(raw, []byte(marker))
 	return at + bytes.IndexByte(raw[at:], '\n') + 1
+}
+
+// A source that went on after the fork has later totals; the fork carries only
+// the one that stood where its copy ends, a record it did not copy aside.
+func TestAForkedTotalStopsWhereTheCopyEnds(t *testing.T) {
+	record := func(uuid string) string { return `{"type":"user","uuid":"` + uuid + `"}` }
+	cost := func(out string) string {
+		return `{"type":"cost-state","modelUsage":{"claude-sonnet-5-5":{"outputTokens":` + out + `}}}`
+	}
+	source := strings.Join([]string{record("abandoned"), record("a"), cost("8"), record("b"), cost("16"),
+		record("after-the-fork"), cost("99")}, "\n") + "\n"
+	got := lastCostWithin(strings.NewReader(source), map[string]bool{"a": true, "b": true})
+	if len(got) != 1 || got[0].Output != 16 {
+		t.Fatalf("inherited = %+v, want 16", got)
+	}
 }

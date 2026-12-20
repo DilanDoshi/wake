@@ -737,6 +737,7 @@ func (s *server) retire(a *agent) {
 	s.names.release(a.name)
 	s.mu.Lock()
 	delete(s.agents, a.id)
+	s.spend.forget(a.id)
 	// Remembered before it is announced. The announcement goes through the
 	// same fan-out as every other frame and is just as droppable, so the
 	// record is what makes the ending recoverable by a client that missed it.

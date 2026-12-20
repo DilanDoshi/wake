@@ -46,6 +46,12 @@ func (b *spendBook) note(agentID string, ev core.Event) {
 	if b.convs == nil {
 		b.convs = map[string]map[string][]core.ModelSpend{}
 	}
+	// One conversation is one agent's: a /resume takes it from whoever held it.
+	for other, held := range b.convs {
+		if other != agentID {
+			delete(held, ev.SessionID)
+		}
+	}
 	if b.convs[agentID] == nil {
 		b.convs[agentID] = map[string][]core.ModelSpend{}
 	}
@@ -72,6 +78,15 @@ func (b *spendBook) move(from, to string) {
 		}
 		delete(b.convs, from)
 	}
+}
+
+// forget drops an ended agent's turns and conversations: nothing lists it, and
+// a resume of one of them starts from claude's total for that one alone.
+func (b *spendBook) forget(agentID string) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	delete(b.turns, agentID)
+	delete(b.convs, agentID)
 }
 
 // inherit records what a fork's conversation opened with, which is its source's.
@@ -171,13 +186,103 @@ func inheritedSpend(conversation string, size int64) []core.ModelSpend {
 }
 
 // carrySpend keeps a launch's figures right: a wake files them under the id it
-// came back as, and a fork takes its source's total off, read off that
-// transcript behind the launch.
+// came back as, and a fork - new, or resumed by a daemon that did not take it -
+// takes its source's total off, read off their transcripts behind the launch.
 func (s *server) carrySpend(a, replaces *agent, cfg core.Config) {
 	switch {
 	case replaces != nil:
 		s.spend.move(replaces.id, cfg.SessionID)
 	case cfg.ForkFrom != "":
 		s.start(func() { s.spend.inherit(cfg.SessionID, inheritedSpend(cfg.ForkFrom, a.forkBytes)) })
+	case cfg.ResumeFrom != "":
+		s.start(func() { s.spend.inherit(cfg.ResumeFrom, forkedInheritance(cfg.ResumeFrom)) })
+	}
+}
+
+// forkSourceScanLines bounds the search for a fork's derivation record, which
+// claude writes among a transcript's first lines.
+const forkSourceScanLines = 64
+
+// forkedInheritance is what claude restores into a resumed conversation that was
+// a fork: its source's last total within the records the fork copied, which it
+// keeps under the same uuids. nil for no fork, or a source that is gone.
+func forkedInheritance(conversation string) []core.ModelSpend {
+	path, ok := transcriptPath(conversation)
+	if !ok {
+		return nil
+	}
+	source, ok := forkSourceOf(path)
+	if !ok {
+		return nil
+	}
+	sourcePath, ok := transcriptPath(source)
+	if !ok {
+		return nil
+	}
+	copied, err := uuidsAt(path)
+	if err != nil {
+		logf("wake: could not read what fork %s inherited: %v", conversation, err)
+		return nil
+	}
+	f, err := os.Open(sourcePath)
+	if err != nil {
+		logf("wake: could not read what fork %s inherited: %v", conversation, err)
+		return nil
+	}
+	defer func() { _ = f.Close() }()
+	return lastCostWithin(f, copied)
+}
+
+// forkSourceOf is the conversation path's transcript says it was forked from.
+func forkSourceOf(path string) (string, bool) {
+	f, err := os.Open(path)
+	if err != nil {
+		return "", false
+	}
+	defer func() { _ = f.Close() }()
+	br := bufio.NewReader(f)
+	for range forkSourceScanLines {
+		line, err := readTranscriptLine(br)
+		if source, ok := core.DecodeForkSource(line); ok {
+			return source, true
+		}
+		if err != nil {
+			break
+		}
+	}
+	return "", false
+}
+
+func uuidsAt(path string) (map[string]bool, error) {
+	f, err := os.Open(path)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = f.Close() }()
+	return recordUUIDs(f)
+}
+
+// lastCostWithin is the source's total as it stood where the copy ends: the last
+// cost-state before the first record after the copied ones that was not copied.
+func lastCostWithin(r io.Reader, copied map[string]bool) []core.ModelSpend {
+	br := bufio.NewReader(r)
+	var last, atCopy []core.ModelSpend
+	inCopy := false
+	for {
+		line, err := readTranscriptLine(br)
+		if spend, ok := core.DecodeCostState(line); ok {
+			last = spend
+			if inCopy {
+				atCopy = last
+			}
+		} else if n, ok := core.DecodeTranscriptNode(line); ok && n.UUID != "" {
+			inCopy = copied[n.UUID]
+			if inCopy {
+				atCopy = last
+			}
+		}
+		if err != nil {
+			return atCopy
+		}
 	}
 }

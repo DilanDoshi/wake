@@ -5,6 +5,7 @@ package daemon
 // it ran. Asked only when the menu opens, so nothing runs on a timer.
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"slices"
@@ -49,7 +50,6 @@ type planRun struct {
 // starting one off the dispatch goroutine; the reply when it ends follows. Each
 // frame is enqueued under b.mu so the first cannot arrive after the second.
 func (s *server) askUsage(ctx context.Context, c *client) {
-	agents := s.agentUsage()
 	b := &s.planRun
 	b.mu.Lock()
 	defer b.mu.Unlock()
@@ -66,7 +66,7 @@ func (s *server) askUsage(ctx context.Context, c *client) {
 	if b.running && !slices.Contains(b.waiting, c) {
 		b.waiting = append(b.waiting, c)
 	}
-	c.enqueue(s.usageFrame(agents))
+	c.enqueue(s.usageFrame())
 	if start {
 		s.start(func() { s.finishUsage(s.readUsage(ctx)) })
 	}
@@ -75,12 +75,12 @@ func (s *server) askUsage(ctx context.Context, c *client) {
 // readUsage runs the one-shot and reads its reply, which is never logged: it
 // names the operator's own sessions.
 func (s *server) readUsage(ctx context.Context) (core.PlanReading, error) {
-	ev, err := s.oneShotReply(ctx, usageDeadline, core.UsageCommand, slashPrefix+core.UsageVerb)
+	_, out, err := s.oneShotReply(ctx, usageDeadline, core.UsageCommand, slashPrefix+core.UsageVerb)
 	if err != nil {
 		logf("wake: could not read claude's /usage: %v", err)
 		return core.PlanReading{}, err
 	}
-	r, ok := core.PlanFromReply(ev.Text, time.Now())
+	r, ok := core.PlanFromOutput(out)
 	if !ok {
 		logf("wake: could not read claude's /usage: %v", errUsageShape)
 		return core.PlanReading{}, errUsageShape
@@ -93,19 +93,18 @@ func (s *server) readUsage(ctx context.Context) (core.PlanReading, error) {
 func (s *server) finishUsage(r core.PlanReading, err error) {
 	now := time.Now()
 	changed := err == nil && s.usage.read(r, now)
-	agents := s.agentUsage()
 	b := &s.planRun
 	b.mu.Lock()
 	b.running = false
 	b.off = b.off || errors.Is(err, errModelTurn)
 	b.problem = usageProblem(r, err)
-	if err == nil {
-		b.models = modelLimits(r.Models, now)
-		if !r.NoPlan {
-			b.readAt = now
-		}
+	switch {
+	case err == nil && r.NoPlan:
+		b.models = nil
+	case err == nil:
+		b.models, b.readAt = mergeWeeks(b.models, r.Models, now), now
 	}
-	f := s.usageFrame(agents)
+	f := s.usageFrame()
 	for _, c := range b.waiting {
 		c.enqueue(f)
 	}
@@ -116,11 +115,13 @@ func (s *server) finishUsage(r core.PlanReading, err error) {
 	}
 }
 
-// usageFrame is the reply as things stand. The caller holds s.planRun.mu.
-func (s *server) usageFrame(agents []rpc.AgentUsage) rpc.Frame {
+// usageFrame is the reply as things stand, the agents' figures read now so a
+// later frame is never older. The caller holds s.planRun.mu.
+func (s *server) usageFrame() rpc.Frame {
 	b := &s.planRun
-	return rpc.Frame{Kind: rpc.FrameUsageReply, Usage: &rpc.UsageReport{Agents: agents, Plan: rpc.PlanReport{
-		Session: s.usage.report(), Week: s.usage.weekly(limitClock()), Models: b.models,
+	now := limitClock()
+	return rpc.Frame{Kind: rpc.FrameUsageReply, Usage: &rpc.UsageReport{Agents: s.agentUsage(), Plan: rpc.PlanReport{
+		Session: s.usage.report(), Week: s.usage.weekly(now), Models: weeksAt(b.models, now),
 		ReadAt: b.readAt, Checking: b.running, Problem: b.problem,
 	}}}
 }
@@ -140,11 +141,27 @@ func usageProblem(r core.PlanReading, err error) string {
 	return usageFailProblem
 }
 
-// modelLimits is each model's own weekly limit as the menu draws it.
-func modelLimits(weeks []core.ModelWeek, now time.Time) []rpc.ModelUsage {
+// mergeWeeks is each model's week after a reading: claude leaves a line out at
+// times, so one it did not name is kept while its window still runs. By name.
+func mergeWeeks(held []rpc.ModelUsage, read []core.ModelWeek, now time.Time) []rpc.ModelUsage {
 	var out []rpc.ModelUsage
-	for _, m := range weeks {
+	for _, m := range read {
 		out = append(out, rpc.ModelUsage{Name: m.Name, SessionUsage: planReadingOf(m.PlanWindow, now)})
+	}
+	for _, m := range held {
+		if now.Before(m.Resets) && !slices.ContainsFunc(out, func(n rpc.ModelUsage) bool { return n.Name == m.Name }) {
+			out = append(out, m)
+		}
+	}
+	slices.SortFunc(out, func(a, b rpc.ModelUsage) int { return cmp.Compare(a.Name, b.Name) })
+	return out
+}
+
+// weeksAt is a copy of weeks with each window whose reset has passed lapsed.
+func weeksAt(weeks []rpc.ModelUsage, now time.Time) []rpc.ModelUsage {
+	out := slices.Clone(weeks)
+	for i := range out {
+		out[i].Lapsed = !now.Before(out[i].Resets)
 	}
 	return out
 }

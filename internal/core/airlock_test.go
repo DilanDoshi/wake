@@ -515,10 +515,13 @@ var claudeWireVocabulary = wordSet([]string{
 	// whole value under "<synthetic>", which vocabulary.go's isResumeClose reads.
 	"No response requested.",
 
-	// The /usage reply's English localreply.go reads: the weekly row's name and
-	// the opening of a login's cost statistics, both inside a longer value, so
-	// both are in embeddedMarkers too.
-	"all models", "Estimated cost:",
+	// A /usage reply: the opening of a login's cost statistics (a longer value's
+	// leading phrase, so it is in embeddedMarkers too) and the structured report
+	// beside it, whose limits localreply.go reads.
+	"Estimated cost:", "usage_report", "rate_limits", "resets_at", "weekly_all", "weekly_scoped",
+
+	// The transcript record naming what a conversation was copied from.
+	"derived-from",
 })
 
 // deliberatelyGeneric is the other half of the vocabulary's honesty: wire
@@ -533,8 +536,9 @@ var deliberatelyGeneric = wordSet([]string{
 	// A session registry record's process id: Wake's own roster spells it too.
 	"pid",
 	"input", "text", "description", "state", "request", "response",
-	// The /usage reply's "Current session" row, a word any program uses.
-	"session",
+	// The /usage report's limit kinds and fields, and a transcript derivation's:
+	// words any program uses.
+	"session", "limits", "kind", "percent", "scope", "via", "fork",
 	"session_id", "request_id", "is_error", "tool_name", "behavior",
 	"cancelled", "label", "model",
 	// A command_lifecycle state (Event.MessageStarted), generic for "cancelled"'s
@@ -731,7 +735,6 @@ var notNamedByTheAirlock = map[string]string{
 	"totalTokens": "a run record's key, deliberately not decoded",
 
 	// control_request fields the decoder deliberately does not read.
-	"display_name":           "control_request field, deliberately not decoded",
 	"permission_suggestions": "control_request field, deliberately not decoded",
 
 	// Named in wire.go's prose as a trap and deliberately given no field: it
@@ -875,7 +878,7 @@ var notNamedByTheAirlock = map[string]string{
 // 265 → 267: "loggedIn" and "authMethod", the two keys of `claude auth status
 // --json` that DecodeAuthStatus reads (moved out of internal/ui, where they were
 // named unpoliced). Excused in notInTheCorpus: a command's answer, not a stream.
-const policedWordCount = 275
+const policedWordCount = 280
 
 // notWireVocabulary is every remaining string the airlock names: Wake's own
 // error text and the formatting constants. Import paths are skipped
@@ -960,9 +963,6 @@ var notWireVocabulary = wordSet([]string{
 	// phrase it matches ("Current model:") is Claude's and is policed above;
 	// this pattern is Wake's construction, not a wire word.
 	`\(effort:\s*([a-zA-Z]+)\)`,
-
-	// Wake's own regexp for a /usage reply's limit lines.
-	`^Current (session|week \(([^)]+)\)): ([0-9]+)% used`,
 
 	// Wake's own regexp for the cross-session envelope's from-name. The tags it
 	// parses are policed above; the pattern is Wake's construction.
@@ -1310,7 +1310,6 @@ var embeddedMarkers = map[string]bool{
 	"</local-command-caveat>":  true,
 	"Current model:":           true,
 	"Estimated cost:":          true,
-	"all models":               true,
 	"<cross-session-message":   true,
 	"</cross-session-message>": true,
 	"uds:":                     true,
