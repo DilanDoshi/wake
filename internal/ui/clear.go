@@ -27,7 +27,7 @@ import "github.com/DilanDoshi/wake/internal/core"
 // path any conversation takes.
 func (d DM) clearedBySessionReset() DM {
 	d.events = chunked[core.Event]{}
-	d.subs, d.viewing = nil, ""
+	d.subs, d.viewing = subLog{}, ""
 	d.checklist = checklist{}
 	d.marks = nil
 	d.calls, d.outcomes, d.opened = nil, nil, nil

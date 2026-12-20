@@ -50,21 +50,26 @@ type subTranscripts struct {
 }
 
 // askSubagent queues a FrameSubagent for the dispatch a pane has just been
-// opened on. Only a running subagent has a file of its own to read: the
-// conversation itself is History's, and a shell or a workflow has none.
+// opened on. A subagent has a file of its own to read, running or finished -
+// claude keeps it for cleanupPeriodDays after it ends. A finished one is read
+// only when the window holds none of it, which is what subretention.go's bound
+// leaves. The conversation itself is History's, and a shell or a workflow has none.
 func (a App) askSubagent(session, dispatch string) App {
 	d, ok := a.dms[session]
 	if !ok || dispatch == "" {
 		return a
 	}
-	row, ok := a.runningAgent(session, dispatch)
+	row, ok := a.agentTask(session, dispatch)
 	if !ok || rpc.ValidAgentID(row.ID) != nil {
+		return a
+	}
+	if row.Status != core.TaskRunning && d.subs.frames[dispatch].count() > 0 {
 		return a
 	}
 	number := a.subTranscripts.last + 1
 	asked := make(map[subKey]subAsk, len(a.subTranscripts.asked)+1)
 	maps.Copy(asked, a.subTranscripts.asked)
-	asked[subKey{session, row.ID}] = subAsk{dispatch: dispatch, held: d.subs[dispatch].len(), number: number}
+	asked[subKey{session, row.ID}] = subAsk{dispatch: dispatch, held: d.subs.frames[dispatch].len(), number: number}
 	a.subTranscripts = subTranscripts{
 		asked: asked,
 		pending: append(slices.Clone(a.subTranscripts.pending), rpc.Frame{
@@ -75,9 +80,9 @@ func (a App) askSubagent(session, dispatch string) App {
 	return a
 }
 
-// runningAgent is the subagent row a session's dispatch names.
-func (a App) runningAgent(session, dispatch string) (Task, bool) {
-	for _, row := range a.fleet.RunningTasks(session) {
+// agentTask is the subagent row a session's dispatch names, finished or not.
+func (a App) agentTask(session, dispatch string) (Task, bool) {
+	for _, row := range a.fleet.tasks[session].Rows() {
 		if row.Kind == core.TaskAgent && row.Dispatch == dispatch {
 			return row, true
 		}
@@ -110,7 +115,7 @@ func (a App) subagentArrived(f rpc.Frame) App {
 	delete(remaining, key)
 	a.subTranscripts.asked = remaining
 	d, ok := a.dms[f.SessionID]
-	if !ok || d.subs[ask.dispatch].len() != ask.held || len(f.Events) <= ask.held {
+	if !ok || d.subs.frames[ask.dispatch].len() != ask.held || len(f.Events) <= d.subs.frames[ask.dispatch].count() {
 		return a
 	}
 	row, _ := a.fleet.tasks[f.SessionID].forID(key.agent)

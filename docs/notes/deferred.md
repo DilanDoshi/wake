@@ -6919,3 +6919,28 @@ A verb that opens the room reopens the fleet as `⌃Q` left it (`decisions.md`, 
   folds every error into "absent". *Closes with:* a lookup that says whether it scanned every directory cleanly.
 - **`transcriptIndex`'s clock-step guard has no test** (`!settled ||` in `observe`): `time.Now` is not injectable, and the `>=`
   boundary of the settle window is equivalent in practice.
+
+## FROM `fix/window-memory-bounds`, 2026-12-16 — what the window's memory bound left out
+
+- **A closed conversation is still kept, and still fed** (audit M3). `hideDM` keeps the conversation in `App.dms` "for when it
+  comes back", every event of it is folded and rendered while no pane draws it, and only a `/quit` confirmed in this very window
+  forgets one. Each is now bounded (3,000 events, its tool state, its dispatches' frames), but 36 held conversations are 36 times
+  that. M3a (fold into a conversation nobody draws without rendering it) and M3b (keep only the newest few undrawn ones) are the
+  owner's call: M3b reverses "a conversation someone returns to still holds what it held". `/status` now says how many are held.
+  *Closes with:* the owner's pick.
+- **No byte budget, only a count** (audit M4). `dmRetentionEvents` and `subRetentionEvents` count events, so a conversation or a
+  dispatch of 16 KB tool results weighs about six times a prose one at the same count. *Closes with:* the counters showing what a
+  real window holds.
+- **The transcript lines of a dispatch a pane is drawing** are laid out from every frame it has taken since it opened and are
+  not trimmed while it is on screen (`retained` trims only the events then, as before); a pane left on a dispatch for days grows by
+  its lines until the next re-wrap. Not measured.
+- **A pane opened on a dispatch past `cleanupPeriodDays`** (30 by default) that the bound let go of has no file to read and shows
+  what the window still holds, not the whole. The same holds for a dispatch no client watched and no daemon tail still covers.
+- **A running dispatch under a session over its budget** keeps its own newest `subRetentionEvents` and nothing is let go of for it:
+  a session with many dispatches running at once holds that many times the budget. Bounded by what is running; not measured.
+- **A dispatch's trim can split a call from its result**: it cuts at a count, with no `cutFrom`'s care for tool runs, so a kept
+  result can draw as a stray result at the top of the pane (its call's id stays held with it; cosmetic).
+- **A dispatch an operator saw whole can later reopen with the newest 400 events** (Ruling 3's caveat), once the conversation is
+  over budget and the dispatch is no longer the one drawn. *Closes with:* the owner wanting a pane's last-viewed dispatch kept.
+- **`Tasks` rows are kept for every finished dispatch** (`Tasks.Rows`), a few strings each: unbounded in a session that
+  dispatches for months, and no longer holding any frames.

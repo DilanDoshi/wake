@@ -40,6 +40,7 @@ func (d DM) retained() DM {
 	}
 	d.seed = nil
 	d.events = d.events.trimBefore(cut)
+	d = d.withToolStateOfWhatIsKept()
 	d.marks = slices.DeleteFunc(slices.Clone(d.marks), func(m int) bool { return m < cut })
 	switch {
 	case d.viewing != "":
@@ -63,6 +64,44 @@ func (d DM) retained() DM {
 		d = d.withTrailingRun()
 	}
 	return d
+}
+
+// withToolStateOfWhatIsKept lets go of the calls, outcomes and opened marks of
+// tool ids no kept event or dispatch frame carries, so a reclaimed call stops
+// pinning its input. The maps are shared with older copies of the DM and written
+// in place (observedTool), so this builds new ones and never deletes from them.
+func (d DM) withToolStateOfWhatIsKept() DM {
+	kept := make(map[string]struct{}, len(d.calls))
+	note := func(c chunked[core.Event]) {
+		for i := c.first(); i < c.len(); i++ {
+			if t := c.at(i).Tool; t != nil {
+				kept[t.ID] = struct{}{}
+			}
+		}
+	}
+	note(d.events)
+	for _, frames := range d.subs.frames {
+		note(frames)
+	}
+	d.calls = keepingIDs(d.calls, kept)
+	d.outcomes = keepingIDs(d.outcomes, kept)
+	d.opened = keepingIDs(d.opened, kept)
+	d.runOpen = keepingIDs(d.runOpen, kept)
+	return d
+}
+
+// keepingIDs is m's entries for the ids in kept, as a new map.
+func keepingIDs[V any](m map[string]V, kept map[string]struct{}) map[string]V {
+	if m == nil {
+		return nil
+	}
+	out := make(map[string]V, min(len(m), len(kept)))
+	for id := range kept {
+		if v, ok := m[id]; ok {
+			out[id] = v
+		}
+	}
+	return out
 }
 
 // cutFrom is where a reclaim cuts, looking a chunk past mark at most: before an
@@ -139,12 +178,15 @@ func (d DM) rowsBefore(cut int) (int, bool) {
 func (d DM) reclaimed() bool { return d.events.first() > 0 }
 
 // rewrapped is the scrollback laid out again from the events, under the
-// reclaimed line when the conversation is what the pane draws. The numbering is
+// reclaimed line when the pane's own start is gone. The numbering is
 // kept: a reader's place is held in it, and a click that re-wraps keeps that.
 func (d DM) rewrapped() transcript {
 	prefix := ""
-	if d.viewing == "" && d.reclaimed() {
+	switch {
+	case d.viewing == "" && d.reclaimed():
 		prefix = HintStyle.Render(dmReclaimedHistory)
+	case d.viewing != "" && d.subs.frames[d.viewing].first() > 0:
+		prefix = HintStyle.Render(subReclaimedHistory)
 	}
 	return d.tr.replaceFrom(renderTranscript(d), d.tr.lines.first(), prefix)
 }

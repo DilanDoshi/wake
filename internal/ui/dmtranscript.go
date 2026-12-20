@@ -144,8 +144,8 @@ func (d DM) renderAll() []block {
 // and neither is a fact about a subagent that ran for four seconds inside one
 // turn of it.
 func (d DM) renderForwarded() []block {
-	events := d.subs[d.viewing]
-	blocks := make([]block, 0, events.len())
+	events := d.subs.frames[d.viewing]
+	blocks := make([]block, 0, events.count())
 	for _, ev := range events.slice(0, events.len()) {
 		if b := d.renderEvent(ev); b.text != "" {
 			blocks = append(blocks, b)
