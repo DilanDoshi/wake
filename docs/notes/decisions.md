@@ -8,6 +8,40 @@ that" and the answer is not in a commit message.
 
 ---
 
+## 2026-12-19 — `/usage` is Wake's, and draws the plan and the fleet (the owner, via wake-orch)
+
+`/usage` passed through to the agent and drew claude's English as plain lines. The owner: take it over. It is an
+owner-claimed word (`ownerClaimedCommands`): claude advertises it and there is no recording of it doing nothing, so the
+claim rests on the ruling. `/cost`, its alias, still reaches the agent. Design and mockups:
+`docs/superpowers/specs/2026-12-19-wake-usage-menu-design.md`.
+
+- **Read-only, over the composer, like `/status`.** `↑↓` `⇞⇟` scroll, `s` sorts (tokens, context left, turns, name), any
+  other key closes and is swallowed, `⌃C` closes and parks; a card in the pane comes first. `/usage @who` highlights a row.
+- **A request/reply frame, not a report field** (`plan_usage`/`plan_usage_reply`): the asking window alone is answered,
+  at once with what the daemon holds and again when a run ends, so reports do not grow and `rpc.SessionStatus` is as it was.
+- **Tokens are claude's totals, per conversation** (the owner's pick over "since Wake started"): a result's `modelUsage`,
+  cumulative, emptied by `/clear`, **restored by `--resume`** and inherited by a fork, subagents included (verified on
+  2.1.353). The daemon keeps the latest per conversation in memory (`daemon/spend.go`), never lets it go backwards, moves
+  an agent's figures when a wake re-files it, and takes a fork's inheritance off - the source transcript's last
+  `cost-state` record within the bytes it had at the fork. Turns are results claude ran a model for, since the daemon
+  started. Nothing is stored: a restarted daemon loses turns and what `/clear`ed conversations spent.
+- **The week is read off `rate_limit_event` where it carries `seven_day`, and off claude's own `/usage` otherwise.** The
+  corpus has events with either window alone, so `seven_day` cannot be the only source. The one-shot
+  (`core.UsageCommand`) is `--print --safe-mode --tools "" --no-session-persistence --name wake-usage` with
+  `crossSessionInbound: refuse`: safe mode ran no hooks (a plain run ran four) and loads no MCP server, and it is not
+  `--bare`, which never reads the login. `$0`, `num_turns: 0`, 5 to 10 s. It runs only when the menu opens, once for
+  every asker, within 30 s, and never again after it takes a model turn. While it runs it is in claude's session
+  registry, so Wake's peer listing drops it by name and directory.
+- **Its session figure feeds the roster's bar too** (the owner), so a fresh fleet's bar fills on the first `/usage`. A
+  warning from an API response of the same window stands, since `/usage` gives no verdict. `/usage` writes a reset to
+  the minute, so two resets within a minute are one window.
+- **Claude leaves a line out at times** (the session line was absent for a run at 23:42 that an hour earlier had it), so
+  each limit line is read on its own and a missing one keeps the held reading.
+- **A login with no plan** (signed out, or an API key) answers with cost statistics, which the menu says as "no plan
+  limits"; wording this build cannot read says so, and keeps the last reading with its time.
+- **The reply's "What's contributing" section is never kept**, and the scrubber cuts it from recordings: it names the
+  operator's skills, plugins and MCP servers.
+
 ## 2026-11-25 — `all` is a row that scrolls, and the agents with no team are a box of their own (the owner, via wake-orch)
 
 The owner picked variant A-in-count of wake-orch's mockups: an `all · N` row, then a `no team` box holding the manager and

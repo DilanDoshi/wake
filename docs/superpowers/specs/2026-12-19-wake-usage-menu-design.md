@@ -1,6 +1,8 @@
 # Wake's own `/usage`: design
 
-2026-12-19. Status: **awaiting the owner's word on the mockup**. Nothing is built.
+2026-12-19. Status: **approved by the owner and built** (`feat/wake-usage-menu`). Where the build differs from the
+mockups: the reading's age is the clock time it was read (`read 4:09pm`), since an idle screen is not redrawn and an
+"ago" would go stale; the key line adds `⇞⇟`; safe mode alone loads no MCP server, so `--strict-mcp-config` is not passed.
 
 ## Intent
 
