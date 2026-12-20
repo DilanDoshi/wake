@@ -109,7 +109,8 @@ func realClaude(t *testing.T) string {
 			return p
 		}
 	}
-	t.Skip("no real claude binary found - this test spends money and needs one")
+	// Fatal, not a skip: `make live` is a release gate, and a skipped test reads as green.
+	t.Fatal("no real claude binary found - this test spends money and needs one")
 	return ""
 }
 
@@ -178,25 +179,6 @@ func gone(s *screen, want string, within time.Duration) bool {
 	return false
 }
 
-// openAgentAny is screen.openAgent without its assumption that the agent is
-// idle.
-//
-// openAgent looks for the row "○ name", so it fails on exactly the agent this
-// journey most wants to open - one that is working, or blocked on an ask. The
-// glyph is the state and is not part of the identity, so this matches the
-// roster's own row shape and ignores it.
-func openAgentAny(t *testing.T, s *screen, name string) {
-	t.Helper()
-	for y, line := range s.lines() {
-		if m := rosterRow.FindStringSubmatch(line); m != nil && m[1] == name {
-			s.click(s.cols-3, y)
-			s.settle()
-			return
-		}
-	}
-	t.Errorf("no roster row for %q in any state.\n%s", name, s.dump())
-}
-
 // focusRoom puts the keys back on main chat.
 //
 // `/new` opens no pane and leaves the keys on whichever pane already had them
@@ -226,14 +208,17 @@ func liveSay(s *screen, text string) {
 // session and the phases share it. Ordering is a dependency, not a preference:
 // nothing can be asked of an agent that has not been named yet.
 func TestLiveJourney(t *testing.T) {
-	withRealAgent(t)
+	// A scratch fleet, the recipe's environment and its cleanup (livegate_unix_test.go):
+	// the journey could not start without a scratch WAKE_SOCKET, and a session that
+	// exports its own fleet's would have been the one it refused.
+	r := newLiveRun(t)
 	// This package's own directory under the real HOME, not screenWorkspace's
 	// scratch one: a sterile HOME cannot authenticate (withRealAgent).
 	wd, err := os.Getwd()
 	if err != nil {
 		t.Fatalf("this package's directory: %v", err)
 	}
-	s := startWakeIn(t, wd, liveCols, liveRows)
+	s := r.start(t, wd)
 
 	// Setup is the one hard stop. A room that never drew, or a fleet with no
 	// agent in it, makes every phase below report noise about a screen that was
@@ -377,7 +362,7 @@ func TestLiveJourney(t *testing.T) {
 		// line in its transcript carrying no keys - and it is deliberately what
 		// this waits on, because it is the only surface that says a *fleet* has
 		// somebody waiting. The card is in the agent's own conversation.
-		openAgentAny(t, s, first)
+		openRosterAgent(t, s, first)
 		s.settle()
 		t.Logf("PHASE 6 - the card, in its own agent's pane\n%s", s.dump())
 		t.Logf("PHASE 6 styled\n%s", s.dumpStyled())
@@ -452,7 +437,7 @@ func TestLiveJourney(t *testing.T) {
 	// receipt rather than on the keystroke, which is why this awaits rather than
 	// settles.
 	t.Run("mode", func(t *testing.T) {
-		openAgentAny(t, s, first)
+		openRosterAgent(t, s, first)
 		if !awaitLive(t, s, "mode", "permissions: "+core.PermissionModeAuto) {
 			return
 		}
@@ -466,6 +451,7 @@ func TestLiveJourney(t *testing.T) {
 
 	// --- 9. leaving -----------------------------------------------------------
 	t.Run("park", func(t *testing.T) {
+		r.note() // the park ends the daemon that can say whose sessions these are
 		// ⌃Q arms, a second ⌃Q confirms - a single press no longer parks.
 		s.send("\x11") // ⌃Q (arm)
 		s.await("park all & quit")

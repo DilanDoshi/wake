@@ -598,7 +598,9 @@ One line each; the full argument is in the named file or `docs/notes/decisions.m
 - **Double-click selects a word, triple-click its row**, on any selectable surface; the first click
   still does its own job. A timer (`multiClickWindow`) counts clicks but never tells a click from a
   drag. `internal/ui/multiclick.go`.
-- Clipboard: `pbcopy` → `tmux load-buffer` → OSC 52, through the writer Bubble Tea draws through,
+- Clipboard: tmux's buffer under tmux, then the platform's tool (`pbcopy` on macOS; on Linux `wl-copy --type
+  text/plain` with `WAYLAND_DISPLAY`, else `xclip` or `xsel` with `DISPLAY`; none on Windows), then OSC 52
+  (`nativeCommands`, `decisions.md` 2026-12-16), through the writer Bubble Tea draws through,
   which **must embed `*os.File`** or colour silently disappears, and must override `WriteString` too, or
   `io.WriteString` skips its lock; it is sealed when the program ends (`cmd/wake/output.go`).
 - `App.transcriptRows` measures the pane as drawn (cards and menus move chrome without a resize);
@@ -956,6 +958,7 @@ yet says so in bold.**
 
 ## Toolchain
 
+Platforms: macOS and Linux, WSL2 included; native Windows is not supported (`docs/notes/windows-audit.md`).
 Go 1.26+. Dependencies: `bubbletea`, `lipgloss`, `bubbles`, `glamour` (all MIT, Charm), and `goldmark`
 (MIT, glamour's own parser; `internal/render/tables.go` reads a reply's tables with it).
 
@@ -1001,7 +1004,10 @@ HOME=$(mktemp -d) claude --print --input-format stream-json --output-format stre
 | drift | Build tag `drift`: the operator's `~/.claude/projects` held to `injected_test.go`'s rulings — run after a claude upgrade |
 | live | Build tag `live`: a real `claude` (`TestLiveWire` decodes its stdout and transcript; `TestLiveJourney` drives the screen) |
 
-The suite runs in two lanes, `make test` under `-race` and `make cover` without it — the detector
+The Linux-only assertions (`kernelMaxSocketPath`'s Linux row, the clipboard feed test's Linux branch, the lease check
+against Go's cgroup descriptor) run only on Linux, so `make ci` on a Mac never runs them: run the plain lane in a
+`golang:1.26` linux/arm64 container with the repo mounted read-only (recipe in `docs/notes/windows-audit.md`) before a
+release. The suite runs in two lanes, `make test` under `-race` and `make cover` without it — the detector
 masks ordering bugs. **Never collect coverage under `-race`:** it forces atomic cover counters, which
 can hide real data races from the detector (`citarget_test.go` reads the recipes, `racelane_race_test.go`
 fails such a run however the flag arrived).

@@ -190,6 +190,7 @@ func startWakeIn(t *testing.T, dir string, cols, rows int, args ...string) *scre
 		}
 	}
 	cmd.Env = append(withoutTerminalDetectionEnv(os.Environ()), "TERM=xterm-256color", "XDG_CONFIG_HOME="+configHome)
+	cmd.Env = append(cmd.Env, screenColourEnv...)
 	cmd.Env = append(cmd.Env, home...)
 	if testParentLeaseRead != nil {
 		childFD := 3 + len(cmd.ExtraFiles)
@@ -324,17 +325,22 @@ var terminalDetectionVars = []string{
 	"TMUX", "STY",
 }
 
+// hostClipboardVars name the host's display, which picks the Linux clipboard tool
+// (ui.nativeCommands): a drag released in a screen test must not reach the
+// developer's own clipboard.
+var hostClipboardVars = []string{"DISPLAY", "WAYLAND_DISPLAY"}
+
 // withoutTerminalDetectionEnv drops every entry whose key is in
-// terminalDetectionVars, so a spawned wake reports internal/termsetup.Unknown
-// with no multiplexer regardless of what the host running this suite happens
-// to be. Filtering rather than overriding with an empty value matters for the
+// terminalDetectionVars or hostClipboardVars, so a spawned wake reports
+// internal/termsetup.Unknown with no multiplexer regardless of what the host
+// running this suite happens to be. Filtering rather than overriding with an empty value matters for the
 // presence-based checks (KITTY_WINDOW_ID and friends) - an empty override is
 // still a present key, per startWakeIn's own comment.
 func withoutTerminalDetectionEnv(env []string) []string {
 	out := make([]string, 0, len(env))
 	for _, entry := range env {
 		key, _, _ := strings.Cut(entry, "=")
-		if !slices.Contains(terminalDetectionVars, key) {
+		if !slices.Contains(terminalDetectionVars, key) && !slices.Contains(hostClipboardVars, key) {
 			out = append(out, entry)
 		}
 	}

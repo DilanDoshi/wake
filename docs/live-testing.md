@@ -255,6 +255,9 @@ cell crossed, at whatever rate your hardware produces, which is the thing that c
       keeps it.
 - [ ] Over **ssh**, and inside **tmux**: the paste still works. That is the OSC 52 layer, and it is
       the one no unit test can prove reached a real terminal.
+- [ ] On **Linux** with `wl-copy` (Wayland) or `xclip` (X11) installed, and in **WSL2** with WSLg and `wl-clipboard`: let go of a
+      selection with non-ASCII text, and of a JSON snippet, and paste each into a Linux app and, from WSL2, a Windows one. Both
+      arrive whole and as text. Over ssh with no display only OSC 52 is left, and it still pastes where the terminal allows it.
 - [ ] Native terminal selection (`⌥` or `⇧` drag, depending on your terminal) still works as the
       escape hatch — Wake does not disable it. **Exception (the sidebar drag, 2026-11-19):** where
       Wake asks the terminal to deliver Shift-clicks (below), `⇧` drag no longer starts the
