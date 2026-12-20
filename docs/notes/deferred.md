@@ -6922,12 +6922,9 @@ A verb that opens the room reopens the fleet as `⌃Q` left it (`decisions.md`, 
 
 ## FROM `fix/window-memory-bounds`, 2026-12-16 — what the window's memory bound left out
 
-- **A closed conversation is still kept, and still fed** (audit M3). `hideDM` keeps the conversation in `App.dms` "for when it
-  comes back", every event of it is folded and rendered while no pane draws it, and only a `/quit` confirmed in this very window
-  forgets one. Each is now bounded (3,000 events, its tool state, its dispatches' frames), but 36 held conversations are 36 times
-  that. M3a (fold into a conversation nobody draws without rendering it) and M3b (keep only the newest few undrawn ones) are the
-  owner's call: M3b reverses "a conversation someone returns to still holds what it held". `/status` now says how many are held.
-  *Closes with:* the owner's pick.
+- ~~**A closed conversation is still kept, and still fed** (audit M3).~~ **CLOSED 2026-12-17 (`feat/closed-conversation-reloads`):** the
+  owner picked M3b's stronger form, "drop + bookmark + load older" (`decisions.md`, 2026-12-17): `⌃W` and another conversation taking the pane
+  let it go, nothing folds into it while it is shut, and `/status` now counts only the conversations a pane holds. M3a is moot.
 - **No byte budget, only a count** (audit M4). `dmRetentionEvents` and `subRetentionEvents` count events, so a conversation or a
   dispatch of 16 KB tool results weighs about six times a prose one at the same count. *Closes with:* the counters showing what a
   real window holds.
@@ -6944,3 +6941,37 @@ A verb that opens the room reopens the fleet as `⌃Q` left it (`decisions.md`, 
   over budget and the dispatch is no longer the one drawn. *Closes with:* the owner wanting a pane's last-viewed dispatch kept.
 - **`Tasks` rows are kept for every finished dispatch** (`Tasks.Rows`), a few strings each: unbounded in a session that
   dispatches for months, and no longer holding any frames.
+
+## FROM `feat/closed-conversation-reloads`, 2026-12-17 — what a closed conversation's reload left out
+
+A conversation is let go on `⌃W` and when another takes its pane, read back off disk on reopen, and scrollback pages back to the
+transcript's start (`decisions.md`, 2026-12-17). Left out on purpose:
+
+- **There is no forward paging.** A reader who goes down through a deep window gets to its bottom row, which is a labelled jump to the
+  newest page (`… newer messages not loaded`), not the next page after the one they were on. *What would reopen it:* a `FrameHistory` that
+  asks for the page after a record (the daemon's half is a forward scan with the same bounds; the window's half is the mirror of
+  `withOlder`, evicting the oldest end) - and what to do with live events at the join, which the jump avoids by reading the newest
+  page from disk.
+- **A page costs two passes over the file.** `liveHistory` reads the tree (every line's node) and then the live lines; a page before a
+  cursor stops decoding at the cursor, but the first pass is the whole file. A scroll to the top of a 60 MB transcript is two reads of
+  it, user-initiated and one at a time per pane, so it was left unmeasured here. *What would reopen it:* a 2 s reading of a very long
+  transcript on a slow disk; the fix is byte offsets for the walk's lines (the first pass already visits each).
+- **A place further back than the window holds ends the search and lands on the newest line**, with a notice. A seek that read up to
+  `dmRetentionEvents` and did not find it asks for nothing more; the reader scrolls up (each page is then an ordinary one).
+- **A bookmark is not written.** A window that exits loses where each conversation was; a reopened fleet opens as it left (`decisions.md`,
+  2026-12-09) with no conversation held, so there is nothing to put back. `parked.json` holds none and Wake still owns almost no state.
+- **A following reader who is away more than a page of events gets neither the rule nor a notice.** The newest record they read is not in the
+  first page, so there is nothing to draw the rule above; the reader lands on the newest line. *What would reopen it:* a rule drawn above
+  the oldest event of the first page, which says only "more than this arrived".
+- **A tool run that merges across a page's seam moves the reader one block down.** The run's first event is no longer a block start, so the
+  reader's place resolves to the next block (`lineOf`); cosmetic, and only for a run that straddles the page.
+- **A cursor that is on no disk pages to nothing.** A live-only record (an API-error line) as the oldest held with an id ends paging; its node
+  matches by uuid in practice, so the exposure is small (`liveHistory`'s "the file never reaches it").
+- **The drop is the window's.** A second window on the same fleet holds its own conversations; nothing is shared or told.
+- **A live record's uuid is read off the frame and only checked against recorded pairs** (`rewind-conversation.jsonl` to `rewind-tree.jsonl`,
+  every uuid matching). The corpus holds no frame with more than one content block, and no live run checked a parallel tool call's results
+  (several events under one uuid). The pages are written to tolerate it (a record is never split) but nothing here proves claude writes
+  one record per block for those. *What would reopen it:* a live run of a turn with two tool calls in one message, compared with its
+  transcript.
+- **`DM.calls`, `outcomes` and `opened` are not trimmed for the events a window lets go of at its newest end** (a detached window); a
+  detached window is reset by a scroll down, a click or a `/clear`, and PR #296's tool-state rebuild covers the retention's end only.

@@ -117,12 +117,12 @@ func TestAForkInTheGapAfterAClearHasNoHistory(t *testing.T) {
 	s := newServer(filepath.Join(t.TempDir(), "s"))
 	a := &agent{id: idGamma, name: "juno", forkFrom: source, forkBytes: transcriptSize(source)}
 	s.agents[idGamma] = a
-	if got, err := s.history(idGamma, true); err != nil || len(got) != 1 {
+	if got, err := s.history(idGamma, true, ""); err != nil || len(got.events) != 1 {
 		t.Fatalf("before the /clear the fork's history is %v (%v), want the one inherited record", got, err)
 	}
 
 	a.observe(core.Event{Kind: core.KindSessionReset, SessionID: idGamma})
-	if got, err := s.history(idGamma, true); err != nil || len(got) != 0 {
+	if got, err := s.history(idGamma, true, ""); err != nil || len(got.events) != 0 {
 		t.Errorf("in the gap after a /clear the fork's history is %v (%v), want none", got, err)
 	}
 }

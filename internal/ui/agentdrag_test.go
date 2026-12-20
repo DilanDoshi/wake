@@ -148,7 +148,8 @@ func TestDroppingOnAPanesBottomHalfOpensBelowIt(t *testing.T) {
 }
 
 // One split per column: dropping below the upper pane of a split column takes its
-// lower slot, and what was there is off screen, not lost.
+// lower slot, and what was there is let go, as a closed pane is: its reader is a
+// bookmark, not a conversation held in memory.
 func TestDroppingBelowASplitColumnTakesItsLowerSlot(t *testing.T) {
 	a := dragFleet(t).openBelow("s2", "agent02")
 	r := a.regions()
@@ -158,8 +159,8 @@ func TestDroppingBelowASplitColumnTakesItsLowerSlot(t *testing.T) {
 	if c := a.grid.Cols[1]; c.Top != "s1" || c.Bottom != "s3" {
 		t.Fatalf("column %+v, want s1 over s3", c)
 	}
-	if _, kept := a.dms["s2"]; !kept {
-		t.Error("the displaced conversation lost its transcript")
+	if _, kept := a.dms["s2"]; kept {
+		t.Error("the displaced conversation is still held: a conversation off the grid is a conversation let go")
 	}
 }
 

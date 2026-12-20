@@ -232,17 +232,21 @@ func TestAWidthChangeReWrapsThePreview(t *testing.T) {
 // is the "work per frame that could be work per change" the first
 // non-negotiable forbids, one surface over.
 //
-// It matters more than it looks because App.dms holds **every conversation ever
-// opened** rather than the ones on screen - hideDM keeps the transcript so ⌃W is
-// reversible - and every write to it copied the whole map of DM values. So an
-// operator who has looked at all thirty agents was paying thirty large struct
-// copies per token, measured at 106-123ms per fleet-second against 12.9ms with
-// one conversation open. See BenchmarkStreamingFleetSecond's open= arms.
+// It matters more than it looks because App.dms held **every conversation ever
+// opened** rather than the ones on screen, and every write to it copied the whole
+// map of DM values: an operator who had looked at all thirty agents paid thirty
+// large struct copies per token, measured at 106-123ms per fleet-second against
+// 12.9ms with one conversation open. A closed conversation is let go now, but
+// one with a column that the window does not draw (a narrow window draws one
+// column) is still held, and still must not accumulate. See
+// BenchmarkStreamingFleetSecond's open= arms.
 func TestOnlyAConversationOnScreenPaysForATokenStream(t *testing.T) {
 	fresh(t)
-	a := newRoomApp(t).withSize(200, 40).withAgents("alex", "sydney")
-	a = a.openDMWith("s1", "alex").openRight("s2", "sydney")
-	a = a.hideDM() // s2's transcript is kept, and it is no longer drawn.
+	a := newRoomApp(t).withSize(110, 40).withAgents("alex", "sydney")
+	a = a.openDMWith("s2", "sydney").openRight("s1", "alex") // s2 is held, and no longer drawn.
+	if a.drawnConversations()("s2") {
+		t.Fatal("s2 is drawn, so this tests nothing")
+	}
 
 	for _, id := range []string{"s1", "s2"} {
 		a = a.applyFrame(rpc.Frame{Kind: rpc.FrameEvent, SessionID: id, Event: &core.Event{
@@ -274,13 +278,17 @@ func TestClosingAPaneMidBlockLeavesNothingToComeBackTo(t *testing.T) {
 		t.Fatal("the fixture never accumulated a preview, so it cannot show one being cleared")
 	}
 
-	a = a.openDMWith("s2", "sydney") // s2 takes the pane s1 was in.
+	a = a.openDMWith("s2", "sydney") // s2 takes the pane s1 was in, and s1 is let go.
 	a = a.applyFrame(rpc.Frame{Kind: rpc.FrameEvent, SessionID: "s1", Event: &core.Event{
 		Kind: core.KindAssistantText, SessionID: "s1", Text: "half a sentence, finished",
 	}})
+	if a.dms["s1"] != nil {
+		t.Fatal("the closed conversation is still held, so an event can still fold into it")
+	}
 
+	a = a.openDMWith("s1", "alex")
 	if got := a.dms["s1"].partial.text; got != "" {
-		t.Errorf("a closed conversation still holds %q after its block landed: the clear must not be gated on being drawn, or reopening shows a sentence that finished long ago", got)
+		t.Errorf("a reopened conversation holds %q: its block finished while it was shut, and reopening must not show a sentence that finished long ago", got)
 	}
 }
 

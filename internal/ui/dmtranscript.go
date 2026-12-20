@@ -44,6 +44,11 @@ type block struct {
 	// copytext.go.
 	copied rejoin
 	src    string
+
+	// from is one more than the index of the first event this block draws, and 0
+	// for chrome (the banner, a seed, a last-read rule). It is what lets a reader's
+	// line be named by the event they were reading; see dmposition.go.
+	from int
 }
 
 // renderMarkdown is the seam every markdown block a pane or a card draws goes
@@ -80,7 +85,7 @@ func (d DM) renderAll() []block {
 	blocks := make([]block, 0, len(events)+len(d.seed)+2)
 	// First, so it scrolls away as the conversation fills - see banner.go - and
 	// gone with the oldest events once they are reclaimed (dmretention.go).
-	if base == 0 {
+	if base == 0 && !d.win.more {
 		blocks = append(blocks, dmBanner(d.Agent, d.blockWidth()))
 	}
 
@@ -99,10 +104,14 @@ func (d DM) renderAll() []block {
 		if runStart < 0 {
 			return
 		}
+		drawn := len(blocks)
 		if key := events[runStart].Tool.ID; d.expandedRun(key) {
 			blocks = d.appendPerCall(blocks, events[runStart:end])
 		} else {
 			blocks = append(blocks, d.rollupBlock(key, events[runStart:end]))
+		}
+		for k := drawn; k < len(blocks); k++ {
+			blocks[k].from = base + runStart + 1
 		}
 		runStart = -1
 	}
@@ -129,6 +138,7 @@ func (d DM) renderAll() []block {
 		// a block - so it lands here and is skipped, folded already into the board.
 		flush(i)
 		if b := d.renderEvent(ev); b.text != "" {
+			b.from = base + i + 1
 			blocks = append(blocks, b)
 		}
 	}
@@ -179,20 +189,23 @@ func (d DM) advanceRun(ev core.Event) DM {
 // rather than a re-render. An expanded run draws the call whole. A result the
 // last-read boundary orphaned from its run draws as itself.
 func (d DM) drawFold(ev core.Event) DM {
-	key := d.runKey
+	key, from := d.runKey, d.events.len() // ev is the event just stored
 	if key == "" {
-		d.tr = d.tr.add(d.renderEvent(ev))
+		b := d.renderEvent(ev)
+		b.from = from
+		d.tr = d.tr.add(b)
 		return d
 	}
 	switch {
 	case d.expandedRun(key):
 		if b := d.renderEvent(ev); b.text != "" {
+			b.from = from
 			d.tr = d.tr.add(b)
 		}
 	case d.tr.runHead(key) >= 0:
 		d.tr = d.tr.restyle(d.tr.runHead(key), d.blockWidth(), d.rollupLine(d.runTally))
 	default:
-		d.tr = d.tr.add(block{text: d.rollupLine(d.runTally), run: key})
+		d.tr = d.tr.add(block{text: d.rollupLine(d.runTally), run: key, from: from})
 	}
 	return d
 }

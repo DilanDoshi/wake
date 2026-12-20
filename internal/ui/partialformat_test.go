@@ -236,9 +236,9 @@ func TestALandedBlockMatchesThePreviewsFinishedRows(t *testing.T) {
 }
 
 // A pane that opens halfway through a block missed the lines that say what the
-// rest of it is, so it shows that block raw to the end. Held for the case that
-// leaves the DM looking synced when it is not: a pane closed with ⌃W still hears
-// a message start and a landing, and tokens only while it is drawn.
+// rest of it is, so it shows that block raw to the end. A conversation closed with
+// ⌃W is let go and opens as a new one, which must not start out looking synced:
+// the held pane that merely went off screen is TestAPaneIsRawAfterAnyWay....
 func TestAPaneOpenedMidBlockPreviewsThatBlockRaw(t *testing.T) {
 	renders := chunkCounter(t)
 	a := fmtApp(t).applyFrame(startFrame("s1")).streams("s1", "first paragraph.\n\nsecond **para")
@@ -383,7 +383,12 @@ func TestABoardTilePreviewStaysRaw(t *testing.T) {
 
 // A conversation nobody can see pays for nothing, finished blocks included.
 func TestAnOffScreenPaneRendersNoChunk(t *testing.T) {
-	a := fmtApp(t).openRight("s2", "sydney").hideDM() // sydney's transcript is kept and not drawn
+	a := fmtApp(t).openRight("s2", "sydney")
+	a, _ = a.resized(110, 40) // one column: sydney's conversation is held, and not drawn
+	a = settle(a).refocus("s1")
+	if a.dms["s2"] == nil || a.drawnConversations()("s2") {
+		t.Fatal("s2 is not held off screen, so this tests nothing")
+	}
 	renders := chunkCounter(t)
 
 	a = a.applyFrame(startFrame("s2")).streams("s2", "one.\n\ntwo.\n\nthree")

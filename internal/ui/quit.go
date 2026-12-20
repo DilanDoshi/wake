@@ -194,18 +194,10 @@ func (a App) departedQuit() App {
 // forgetConversation takes one conversation off every surface that draws it: the
 // stored DM, the grid, and the roster cursor if it rests there.
 //
-// Unlike hideDM (⌃W), which keeps the transcript for a reopen, this forgets it:
-// a quit agent has left the fleet, so nothing can reopen its conversation and a
-// kept transcript is only a leak.
+// Unlike hideDM (⌃W), which keeps a bookmark for a reopen, this forgets that
+// too: a quit agent has left the fleet, so nothing can reopen its conversation.
 func (a App) forgetConversation(id string) App {
-	if a.sel.pane == id {
-		a = a.cleared() // a drag held in it would reach for a DM that is gone
-	}
-	if _, held := a.dms[id]; held {
-		next := maps.Clone(a.dms)
-		delete(next, id)
-		a.dms = next
-	}
+	a = a.dropDM(id, false).withoutBookmark(id)
 	if a.grid.Has(id) {
 		next := a.grid.Neighbour(id)
 		a.grid = a.grid.Close(id)

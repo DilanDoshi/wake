@@ -152,6 +152,11 @@ type DM struct {
 	// conversation nobody has left. See lastread.go.
 	marks []int
 
+	// win is what this conversation knows of the transcript it is a window over:
+	// whether an older page exists, one being read, and a newest end let go. See
+	// dmwindow.go.
+	win dmWindow
+
 	// expanded is whether this conversation's tool results are drawn whole
 	// rather than collapsed to their first lines. Per conversation and not per
 	// App: thirty open DMs re-rendered on one keypress is thirty transcripts
@@ -329,6 +334,12 @@ func (d DM) Append(ev core.Event) DM {
 	if ev.Kind == core.KindSessionReset {
 		return d.clearedBySessionReset()
 	}
+	// A window that let its newest end go holds nothing live (dmwindow.go): what
+	// lands at its old end would sit under unrelated history, and the read that
+	// brings the newest page back carries it.
+	if d.win.detached {
+		return d
+	}
 	ev = d.namedSend(ev)
 
 	// Before the guards below, because a tool result with an empty body draws
@@ -441,6 +452,7 @@ func (d DM) Append(ev core.Event) DM {
 	} else if b.text != "" {
 		// A checklist op stored above draws no line: it is the board pinned over
 		// the composer, not a block. Everything else that reaches here draws.
+		b.from = d.events.len()
 		d.tr = d.tr.add(b)
 	}
 	return d.drawnLayout().withTail(following).heldBack(following, end).retained()
@@ -585,7 +597,7 @@ func (d DM) View(width, height int) string {
 	w := max(width, minComposerWidth)
 	// The transcript, the answer being written at its foot (transcript.tail), then
 	// what is happening, then where you type - where Claude Code puts them.
-	rows := []string{withFollowBanner(d.tr.view(d.sel), d.tr, w)}
+	rows := []string{withFollowBanner(d.tr.view(d.sel), d.tr, w, d.win.detached)}
 	// The working/done line, preceded by its beatGap blank (dmbeat.go).
 	if beat := d.heartbeat(); beat != "" {
 		rows = append(rows, "", beat)
@@ -658,6 +670,15 @@ func (d DM) standing() string {
 // The reader lands on the newest line, which is the same thing a width change
 // does and for the same reason: every line the conversation had has just moved.
 func (d DM) Before(earlier []core.Event) DM {
+	d, _ = d.restoredFrom(earlier, d.win.more, nil)
+	return d
+}
+
+// restoredFrom is Before for a read the daemon bounded: more says whether older
+// events remain behind it, and a bookmark puts back a reopened conversation's
+// place, reporting whether it was found among what is held.
+func (d DM) restoredFrom(earlier []core.Event, more bool, bm *bookmark) (DM, bool) {
+	earlier = d.withoutHeld(earlier)
 	// The restored half carries tool calls, and without them a call read back off
 	// disk draws no receipt and a bullet that never settles. Filed first, over the
 	// unfiltered history, so the filter below can classify a result by its use -
@@ -673,33 +694,11 @@ func (d DM) Before(earlier []core.Event) DM {
 	// disk would otherwise split a run here that the live path kept whole - the
 	// resize-versus-restore disagreement this fold has to avoid. See renderAll.
 	earlier = d.storable(d.namedSends(earlier))
-	if len(earlier) == 0 || d.reclaimed() {
-		return d
+	d.win.more = more
+	if (len(earlier) == 0 && bm == nil) || d.reclaimed() {
+		return d, true
 	}
-	events := append(append([]core.Event(nil), earlier...), d.events.slice(0, d.events.len())...)
-	// Re-derive the checklist over the whole restored-plus-live sequence, in
-	// order, so a list built before this client attached comes back and the live
-	// half continues from it. Reset first because the live fold counted only what
-	// arrived live; re-folding is idempotent for that half - the same ops give
-	// the same snapshot - and gives the restored half its only one.
-	d.checklist = checklist{}
-	d.events = chunked[core.Event]{}
-	for i := range events {
-		d, events[i] = d.foldChecklist(events[i])
-		d.events = d.events.append(events[i])
-	}
-	// The marks index events and every index has moved by exactly len(earlier),
-	// so they are shifted rather than dropped. A mark means "the reader had read
-	// N events when they left", and that is still true at N+k - dropping them
-	// loses the *pending* one, which is the rule for the absence in progress, on
-	// the one pane where a landmark matters most: it has just grown by hundreds
-	// of events.
-	shifted := make([]int, len(d.marks))
-	for i, m := range d.marks {
-		shifted[i] = m + len(earlier)
-	}
-	d.marks = shifted
-	return d.redrawn()
+	return d.prepended(earlier, bm)
 }
 
 // Composer is the input box. Hold the one the DM hands back rather than
@@ -723,10 +722,10 @@ func (d DM) WithParentName(name string) DM { d.ParentName = name; return d }
 // is read **in order to be typed**, rather than resolved. Everywhere else a name
 // that has moved on produces a refusal; here it produces a message to whoever
 // drew that name out of the pool next. A DM held the name it was opened under
-// for the life of the client - `openDMWith` builds one only when the map has
-// none, and `hideDM` keeps the map entry so ⌃W is reversible - so nothing about
-// reopening would have cleared it either. App.renamed is the single caller and
-// a guard holds every open conversation to the report.
+// for as long as it is held - `openDMWith` builds one only when the map has
+// none, so a conversation held off screen would carry the old handle back onto
+// it. App.renamed is the single caller and a guard holds every held
+// conversation to the report.
 func (d DM) WithName(name string) DM { d.Name = name; return d }
 
 // ancestry is the header's second half. It is words rather than a glyph

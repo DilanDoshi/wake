@@ -163,3 +163,45 @@ func TestAReclaimDoesNotTakeToolStateFromAnOlderCopy(t *testing.T) {
 		t.Fatalf("call %q is still held after the reclaim that cut its events: the test asserts nothing", oldest)
 	}
 }
+
+// The two paths that drop events that are not a reclaim: an older page that pushes
+// the window past its bound lets the newest end go, and a rewind or a reload
+// empties the conversation. Both leave no call behind whose events went.
+func TestToolStateFollowsAnEvictionAndAReset(t *testing.T) {
+	a := readingApp(t, 0, 0, true)
+	d := *a.dms["s1"]
+	d = feedToolTurns(d, 0, 900, 1<<10) // 2,700 events
+	a = a.withDM("s1", d)
+
+	older := make([]core.Event, 0, 900)
+	for i := 2_000; i < 2_300; i++ {
+		older = append(older, toolTurn(fmt.Sprintf("older%d", i), 1<<10)...)
+	}
+	for i := range older {
+		older[i].MessageID = fmt.Sprintf("older-rec-%d", i)
+	}
+	got, _ := a.dms["s1"].prepended(older, nil)
+	if !got.win.detached {
+		t.Fatalf("the window holds %d events: nothing was evicted, so this tests nothing", got.events.count())
+	}
+	assertToolStateIsKept(t, "after an eviction at the newest end", got)
+
+	a = a.withDM("s1", got).resetDM("s1")
+	if n := len(a.dms["s1"].calls); n != 0 {
+		t.Errorf("a reset left %d calls of the events it emptied", n)
+	}
+}
+
+func assertToolStateIsKept(t *testing.T, what string, d DM) {
+	t.Helper()
+	held := keptToolIDs(d)
+	for id := range d.calls {
+		if !held[id] {
+			t.Errorf("%s: call %q is held but none of its events is", what, id)
+			return
+		}
+	}
+	if len(d.outcomes) > len(held) {
+		t.Errorf("%s: %d outcomes for %d kept tool ids", what, len(d.outcomes), len(held))
+	}
+}

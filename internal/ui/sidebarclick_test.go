@@ -111,15 +111,15 @@ func TestAClickFromTheRoomInASingleColumnLayoutTakesColumnOne(t *testing.T) {
 }
 
 // A click from a conversation replaces it - one agent on screen, the next in its
-// place - and what was replaced keeps its transcript.
+// place - and what was replaced is let go with its pane.
 func TestAClickFromAConversationInASingleColumnLayoutReplacesIt(t *testing.T) {
 	a := clickAgent(t, fleetApp(t, 110, 30, 3), "s1")
 	a = clickAgent(t, a, "s2")
 	if want := []string{"", "s2"}; !slices.Equal(tops(a), want) || a.focus != "s2" {
 		t.Fatalf("columns %q focus %q after a second click, want s2 in s1's place", tops(a), a.focus)
 	}
-	if _, kept := a.dms["s1"]; !kept {
-		t.Error("the replaced conversation lost its transcript")
+	if _, kept := a.dms["s1"]; kept {
+		t.Error("the replaced conversation is still held: a conversation off the grid is let go")
 	}
 }
 

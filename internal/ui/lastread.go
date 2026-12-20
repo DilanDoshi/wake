@@ -59,10 +59,12 @@ package ui
 // # What sets it
 //
 // Leaving a conversation, and nothing else: its pane stops being drawn. App.left
-// marks it, run by Update's seam for every message and at once by refocus, and
-// hideDM and show mark a pane they take out of the grid, so a resize, a slid
-// window and a sidebar taking a column leave as closing a pane does; one back
-// with nothing landed resumes (BUG-69).
+// marks it, run by Update's seam for every message and at once by refocus, so a
+// resize, a slid window and a sidebar taking a column leave a conversation that
+// stays in the grid; one back with nothing landed resumes (BUG-69). A pane taken
+// out of the grid (⌃W, or another conversation taking it) is not left but let go:
+// dropDM keeps the same place as a bookmark, and reopening draws the rule from it
+// (dmbookmark.go).
 //
 // A focus change is deliberately *not* leaving: with both panes drawn, a DM that
 // has lost the keyboard is still on screen and still being read. What takes a
@@ -144,9 +146,9 @@ var lastReadStyle = lipgloss.NewStyle().Foreground(LastRead)
 // reader has read, so a seed-only DM does mark a boundary at index 0.
 //
 // **It also drops the preview, and that is not a second job.** Leaving is the
-// one thing that happens on every path a pane stops being drawn on - closed,
-// displaced by another conversation, or pushed off screen by a width that
-// cannot afford it - which is exactly the set App.wants stops accumulating for.
+// one thing that happens on every path a held pane stops being drawn on - pushed
+// off screen by a width that cannot afford it, or by a column that took its
+// place - which is exactly the set App.wants stops accumulating for.
 // Freezing the tail without dropping it left a pane reopened mid-block
 // appending to text from before it went away, with everything generated in
 // between missing: a sentence the agent never wrote, in the one part of the

@@ -95,28 +95,36 @@ func TestRefocusLeavesWhatItHidesBeforeTheSeam(t *testing.T) {
 
 // One absence, one rule (BUG-69's review): a conversation a resize hid and another
 // then took the slot of was left once, when it went off screen, so the rule sits
-// where the reader stopped and nowhere else.
+// where the reader stopped and nowhere else. The slot's taker lets the hidden
+// conversation go, read through only to where it was left; what landed while it
+// was hidden and after it went is what the reopen's read brings back under the rule.
 func TestAHiddenConversationDisplacedLaterDrawsOneRule(t *testing.T) {
 	fresh(t)
 	a := NewRoomApp(nil, Stream{}, uxFleet(nil)).WithOpenDM("s1", "alex")
 	a = updated(a, tea.WindowSizeMsg{Width: 200, Height: 45})
-	say := func(text string) {
-		a = updated(a, streamMsg{batch: batch{frames: []rpc.Frame{eventFrame("s1", text)}}, gen: a.gen})
+	say := func(id, text string) {
+		a = updated(a, streamMsg{batch: batch{frames: []rpc.Frame{identified(eventFrame("s1", text), id)}}, gen: a.gen})
 	}
-	say("read before the resize.")
+	say("r1", "read before the resize.")
 	a = updated(a.refocus(""), nudge{})
 	a = updated(a, tea.WindowSizeMsg{Width: dmTakeoverColumns - 10, Height: 45})
 	a = updated(a, geometrySettledMsg{gen: a.geoGen})
-	say("landed while hidden.")
+	say("r2", "landed while hidden.")
 	a = updated(a.openDMWith("s2", "bea"), nudge{})
-	if a.grid.Has("s1") {
+	if a.grid.Has("s1") || a.dms["s1"] != nil {
 		t.Fatal("bea did not take alex's slot: the case displaces nothing")
 	}
-	say("landed after bea took the slot.")
+	say("r3", "landed after bea took the slot.")
 	a = updated(a.openDMWith("s1", "alex"), nudge{})
+	a = a.apply(historyReply("s1", false,
+		diskRecord("r1", "read before the resize."), diskRecord("r2", "landed while hidden."), diskRecord("r3", "landed after bea took the slot.")))
+	a = updated(a, nudge{})
 	if n := strings.Count(stripANSI(a.View()), lastReadLabel); n != 1 {
 		t.Fatalf("one absence drew %d rules, want 1:\n%s", n, stripANSI(a.View()))
 	}
+	// Where the reader stopped, not where the conversation had got to when its pane
+	// went: what landed while it was hidden is unread.
+	between(t, "after the reopen", dmLines(t, a, "s1"), "read before the resize.", "landed while hidden.")
 }
 
 // And a fork arriving in the same batch as the parent's next words: the fork
@@ -128,7 +136,7 @@ func TestAForkArrivingBesideItsParentsWordsDrawsOneRule(t *testing.T) {
 	say := func(frames ...rpc.Frame) {
 		a = updated(a, streamMsg{batch: batch{frames: frames}, gen: a.gen})
 	}
-	say(eventFrame("s1", "read before the fork."))
+	say(identified(eventFrame("s1", "read before the fork."), "r1"))
 	m, cmd := forkAsk(a)
 	a = m.(App)
 	go func() { _ = runCmdQuietly(cmd) }()
@@ -137,12 +145,15 @@ func TestAForkArrivingBesideItsParentsWordsDrawsOneRule(t *testing.T) {
 		{ID: "s1", Name: "alex", State: rpc.StateWorking},
 		{ID: forkID, Name: "sydney", State: rpc.StateIdle, ParentID: "s1"},
 	}}
-	say(rpc.Frame{Kind: rpc.FrameStatusReply, Status: &st}, eventFrame("s1", "the parent's next words."))
+	say(rpc.Frame{Kind: rpc.FrameStatusReply, Status: &st}, identified(eventFrame("s1", "the parent's next words."), "r2"))
 	if a.focus != forkID || a.grid.Has("s1") {
 		t.Fatalf("the fork did not take alex's pane (focus %q): the case displaces nothing", a.focus)
 	}
-	say(eventFrame("s1", "and more after."))
+	say(identified(eventFrame("s1", "and more after."), "r3"))
 	a = updated(a.openDMWith("s1", "alex"), nudge{})
+	a = a.apply(historyReply("s1", false,
+		diskRecord("r1", "read before the fork."), diskRecord("r2", "the parent's next words."), diskRecord("r3", "and more after.")))
+	a = updated(a, nudge{})
 	if n := strings.Count(stripANSI(a.View()), lastReadLabel); n != 1 {
 		t.Fatalf("one absence drew %d rules, want 1:\n%s", n, stripANSI(a.View()))
 	}

@@ -741,13 +741,13 @@ func blockEvent(f wireFrame, rb, raw json.RawMessage) Event {
 	return ev
 }
 
-// frameEvent seeds an event with what every event from a frame shares.
-// Echoed and the subagent attribution are both frame-level, so a frame
-// producing several blocks marks them all - see Event.Echoed for why Echoed
-// is a field and not a kind, and Subagent for what the attribution is worth.
+// frameEvent seeds an event with what every event from a frame shares: Echoed,
+// the subagent attribution and the record's uuid are frame-level, so a frame
+// producing several blocks marks them all - see Event.Echoed, Subagent, MessageID.
 func frameEvent(f wireFrame, raw json.RawMessage) Event {
 	return Event{
 		SessionID: f.SessionID,
+		MessageID: f.UUID,
 		Echoed:    f.IsReplay || f.IsSynthetic,
 		Subagent:  forwardedSubagent(f),
 		Raw:       raw,
