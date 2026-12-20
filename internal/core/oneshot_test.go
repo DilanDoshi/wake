@@ -63,3 +63,37 @@ func TestTheListAgentsOneShotCarriesNoCredential(t *testing.T) {
 		t.Error("the one-shot lost an ordinary variable an agent keeps")
 	}
 }
+
+// /usage is answered by a signed-in claude with no model turn: safe mode keeps
+// the operator's hooks, plugins and MCP servers out, nothing is persisted, and
+// no peer message reaches it (docs/superpowers/specs/2026-12-19-wake-usage-menu-design.md).
+func TestTheUsageOneShotIsTheRecordedArgv(t *testing.T) {
+	want := []string{"--print", "--safe-mode", "--tools", "", "--no-session-persistence",
+		"--name", UsageOneShotName, "--settings", `{"crossSessionInbound":"refuse"}`,
+		"--input-format", "stream-json", "--output-format", "stream-json", "--verbose"}
+	cmd := UsageCommand(context.Background(), t.TempDir())
+	if cmd.Args[0] != claudeBinary || !reflect.DeepEqual(cmd.Args[1:], want) {
+		t.Errorf("the one-shot runs %q, want %s %q", cmd.Args, claudeBinary, want)
+	}
+}
+
+// Unlike /list-agents it needs the login, which --bare never reads, so it keeps
+// an agent's credentials - and, like an agent, none of the nested-session ones.
+func TestTheUsageOneShotKeepsTheLoginAndRunsAsAnAgentDoes(t *testing.T) {
+	t.Setenv("ANTHROPIC_API_KEY", "1")
+	t.Setenv("CLAUDECODE", "1")
+	dir := t.TempDir()
+	cmd := UsageCommand(context.Background(), dir)
+	if cmd.Dir != dir {
+		t.Errorf("Dir = %q, want %q", cmd.Dir, dir)
+	}
+	if !slices.Contains(cmd.Env, "ANTHROPIC_API_KEY=1") {
+		t.Error("the one-shot dropped the credential an agent carries: it would read another account, or none")
+	}
+	if strings.Contains(strings.Join(cmd.Env, "\x00"), "CLAUDECODE=") {
+		t.Error("the one-shot inherits the nested-session variables")
+	}
+	if cmd.Cancel == nil || cmd.WaitDelay != waitDelay {
+		t.Errorf("Cancel set %v, WaitDelay %v: a hung one-shot must be killed whole", cmd.Cancel != nil, cmd.WaitDelay)
+	}
+}

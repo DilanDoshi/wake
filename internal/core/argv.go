@@ -269,6 +269,22 @@ func listAgentsArgv() []string {
 	}
 }
 
+// UsageOneShotName is what the /usage one-shot is registered as while it runs,
+// so a listing of the machine's sessions can leave it out.
+const UsageOneShotName = "wake-usage"
+
+// usageArgv is the one-shot that answers /usage with no model turn. Safe mode
+// keeps the operator's hooks, plugins and MCP servers out (no MCP flag needed), nothing is persisted,
+// and a peer's message is refused, so it can never take a turn. Not --bare,
+// which never reads the login (usage-menu design, 2026-12-19).
+func usageArgv() []string {
+	return []string{
+		"--print", "--safe-mode", "--tools", "", "--no-session-persistence",
+		"--name", UsageOneShotName, "--settings", `{"crossSessionInbound":"refuse"}`,
+		"--input-format", "stream-json", "--output-format", "stream-json", "--verbose",
+	}
+}
+
 // SessionArgvMarkers are the argv fragments that say a live process is running
 // one session, for whoever has to answer "is anything holding this id".
 //

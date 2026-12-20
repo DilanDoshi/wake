@@ -135,6 +135,9 @@ var claudeWireVocabulary = wordSet([]string{
 	// The signed-in account in Claude's config file, which account.go reads to
 	// tell a login to another account from a rewrite of the same one.
 	"oauthAccount", "accountUuid", "organizationUuid",
+	// A result's per-model tokens (modelUsage's keys), and the transcript
+	// record that keeps them.
+	"cost-state", "inputTokens", "outputTokens", "cacheReadInputTokens", "cacheCreationInputTokens",
 
 	// `claude auth status --json`'s answer, which account.go reads to tell a
 	// machine that is not signed in from one that is - by any method, which the
@@ -364,7 +367,7 @@ var claudeWireVocabulary = wordSet([]string{
 
 	// The plan's usage windows on rate_limit_info, which the session bar reads
 	// (account.go's sessionUsage).
-	"rateLimitType", "unifiedWindows", "five_hour", "utilization", "resetsAt",
+	"rateLimitType", "unifiedWindows", "five_hour", "seven_day", "utilization", "resetsAt",
 	"allowed_warning",
 
 	// How full the window is. Every one of these is unmistakably Claude's
@@ -512,6 +515,14 @@ var claudeWireVocabulary = wordSet([]string{
 	// whole value under "<synthetic>", which vocabulary.go's isResumeClose reads.
 	"No response requested.",
 
+	// A /usage reply: the opening of a login's cost statistics (a longer value's
+	// leading phrase, so it is in embeddedMarkers too) and the structured report
+	// beside it, whose limits localreply.go reads.
+	"Estimated cost:", "usage_report", "rate_limits", "resets_at", "weekly_all", "weekly_scoped",
+
+	// The transcript record naming what a conversation was copied from.
+	"derived-from",
+
 	// The paragraph a sender's Claude Code appends to a peer's message once it has
 	// handled content others wrote: the tag and its sentence, both inside a longer
 	// value, so both are in embeddedMarkers below. peerEvent takes it off and notes it.
@@ -531,6 +542,9 @@ var deliberatelyGeneric = wordSet([]string{
 	// A session registry record's process id: Wake's own roster spells it too.
 	"pid",
 	"input", "text", "description", "state", "request", "response",
+	// The /usage report's limit kinds and fields, and a transcript derivation's:
+	// words any program uses.
+	"session", "limits", "kind", "percent", "scope", "via", "fork",
 	"session_id", "request_id", "is_error", "tool_name", "behavior",
 	"cancelled", "label", "model",
 	// A command_lifecycle state (Event.MessageStarted), generic for "cancelled"'s
@@ -727,7 +741,6 @@ var notNamedByTheAirlock = map[string]string{
 	"totalTokens": "a run record's key, deliberately not decoded",
 
 	// control_request fields the decoder deliberately does not read.
-	"display_name":           "control_request field, deliberately not decoded",
 	"permission_suggestions": "control_request field, deliberately not decoded",
 
 	// Named in wire.go's prose as a trap and deliberately given no field: it
@@ -874,7 +887,9 @@ var notNamedByTheAirlock = map[string]string{
 // 267 → 269: the paragraph a sender's Claude Code appends to a peer's message once it
 // has handled content others wrote - its tag and its sentence - which peerEvent takes off
 // the body and notes on the event. cross-session-artifact-trailer.jsonl, both formats.
-const policedWordCount = 269
+// 269 → 282: the /usage report, the transcript's cost-state and derived-from
+// records and the cost statistics line (2026-12-19).
+const policedWordCount = 282
 
 // notWireVocabulary is every remaining string the airlock names: Wake's own
 // error text and the formatting constants. Import paths are skipped
@@ -1074,7 +1089,10 @@ var allowed = map[string]map[string]bool{
 	// turn (testdata/stream/bare-status.jsonl), so Wake answers it from what it
 	// holds and writes nothing: the word is typed by the operator and never
 	// decoded from, or sent to, claude. rpc/wire.go's FrameStatus is the same case.
-	"internal/ui/slash.go": {"status": true},
+	// /usage is Wake's by the owner's 2026-12-19 ruling: typed by the operator
+	// and answered from what the daemon holds; the one word that reaches claude
+	// is core.UsageVerb.
+	"internal/ui/slash.go": {"status": true, "usage": true},
 	// The one argument every acting MCP tool takes, and the name a *model*
 	// reads in the schema. Claude's wire carries agent_id too - on a
 	// permission request, naming the subagent that asked - and the two never
@@ -1152,7 +1170,8 @@ var allowed = map[string]map[string]bool{
 // (task 2), reusing three more words the wire also carries.
 // 26 → 27: slash.go's /status command word, Wake's own command that claude
 // refuses headless.
-const allowlistPairCount = 27
+// 27 → 28: slash.go's /usage, Wake's by the owner's 2026-12-19 ruling.
+const allowlistPairCount = 28
 
 func TestTheAllowlistDoesNotGrowQuietly(t *testing.T) {
 	pairs := 0
@@ -1301,6 +1320,7 @@ var embeddedMarkers = map[string]bool{
 	"<local-command-caveat>":   true,
 	"</local-command-caveat>":  true,
 	"Current model:":           true,
+	"Estimated cost:":          true,
 	"<cross-session-message":   true,
 	"</cross-session-message>": true,
 	"uds:":                     true,

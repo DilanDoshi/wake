@@ -356,7 +356,7 @@ func gutterLines(s string) string {
 func (d DM) kindBlock(ev core.Event, w int) string {
 	switch ev.Kind {
 	case core.KindAssistantText:
-		if drawnAsLines(ev) {
+		if render.DrawnAsLines(ev) {
 			return localReplyBlock(ev.Text, w)
 		}
 		return renderMarkdown(ev.Text, w)
@@ -432,19 +432,6 @@ func (d DM) kindBlock(ev core.Event, w int) string {
 		// front of a reader.
 		return ""
 	}
-}
-
-// markdownHeading opens the one local reply written as a markdown document:
-// /context's `## Context Usage` (slash-commands.jsonl).
-const markdownHeading = "#"
-
-// drawnAsLines reports whether ev is a local command's reply printed as lines -
-// /list-agents, /config, /cost - which Claude Code draws as printed and markdown
-// would fold into one paragraph. /context's opens with a heading and stays
-// markdown. copiedAs asks it too, so a copy rejoins such a reply's wraps.
-func drawnAsLines(ev core.Event) bool {
-	return ev.Kind == core.KindAssistantText && ev.LocalCommand &&
-		!strings.HasPrefix(strings.TrimSpace(ev.Text), markdownHeading)
 }
 
 // localReplyBlock draws a local command's reply as its lines, indentation and

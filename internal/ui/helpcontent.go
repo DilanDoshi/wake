@@ -140,6 +140,8 @@ func helpSurfaces() []helpSurface {
 		{"mcpMenuKey", mcpVerb + " one server", MCPMenu{Level: mcpDetail}.keyHint()},
 		{"mcpMenuKey", mcpVerb + " tools", MCPMenu{Level: mcpTools}.keyHint()},
 		{"mcpMenuKey", mcpVerb + " also", mcpAliasKeys},
+		{"usageKey", usageVerb, usageKeys},
+		{"usageKey", usageVerb + " also", helpParkKey},
 		{"statusKey", statusVerb, statusHint},
 		{"statusKey", statusVerb + " also", helpParkKey},
 		{"cardKey", "permission ask", asks(cardAllowKeys)},
