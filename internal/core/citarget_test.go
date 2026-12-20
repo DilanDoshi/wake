@@ -286,20 +286,40 @@ func TestTheRaceLaneCarriesNoCoverageAndTheCoverLaneNoRace(t *testing.T) {
 // help testflag`).
 const goTestDefaultTimeout = 10 * time.Minute
 
-// TestEachLanesTimeoutIsUnderTheCIJobs holds each lane's go test -timeout under
-// the workflow test job's timeout-minutes. A package timeout names the test that
-// hung and dumps every goroutine; the runner killing the job says nothing, the
-// failure testTimeout in cmd/wake/main_test.go was written against. This is
-// necessary for a hang to name itself, not sufficient: the lanes run one after
-// the other in that job. It reads the recipes, not GOFLAGS. The lower bound,
-// above the slowest healthy package, is measured (the Makefile's RACE_TIMEOUT).
+// TestEachLanesTimeoutIsUnderTheCIJobs holds the lanes' go test -timeouts, added up,
+// within the workflow test job's timeout-minutes. A package timeout names the test
+// that hung and dumps every goroutine; the runner killing the job says nothing, the
+// failure testTimeout in cmd/wake/main_test.go was written against. The lanes run
+// one after the other in that job, so a hang in the second can come after the
+// first took its whole timeout; equal is the most the job allows, with both firing
+// at the same minute. It reads the recipes, not GOFLAGS. The lower bound, above
+// the slowest healthy package, is measured (the Makefile's RACE_TIMEOUT and
+// COVER_TIMEOUT).
 func TestEachLanesTimeoutIsUnderTheCIJobs(t *testing.T) {
 	job := workflowJobTimeout(t, "test")
+	var lanes time.Duration
 	for _, target := range []string{"test", "cover"} {
-		if lane := laneTimeout(t, target); lane >= job {
-			t.Errorf("`make %s` lets a package run %v, and the workflow's test job is killed at %v.\n"+
-				"A hang there is reported by the runner's kill, which names no test and dumps no goroutine; "+
-				"keep the lane's -timeout under the job's timeout-minutes.", target, lane, job)
+		lanes += laneTimeout(t, target)
+	}
+	if lanes > job {
+		t.Errorf("`make test` and `make cover` let packages run %v between them, and the workflow's test job is killed at %v.\n"+
+			"A hang in the second lane after the first ran its whole timeout is reported by the runner's kill, "+
+			"which names no test and dumps no goroutine; keep the lanes' -timeouts, added up, within the job's timeout-minutes.", lanes, job)
+	}
+}
+
+// TestEachLaneTakesItsTimeoutFromAKnob holds each lane's recipe to `-timeout=$(KNOB)`:
+// a recipe flag beats GOFLAGS, so a machine too loaded for the default raises it for
+// one gate (`make cover COVER_TIMEOUT=40m`). Without the knob a lane runs go test's
+// 10m, which a loaded cmd/wake overran with no failing test.
+func TestEachLaneTakesItsTimeoutFromAKnob(t *testing.T) {
+	for target, knob := range map[string]string{"test": "RACE_TIMEOUT", "cover": "COVER_TIMEOUT"} {
+		want := "-timeout=$(" + knob + ")"
+		if !slices.ContainsFunc(makeRecipeCommands(t, target), func(cmd string) bool {
+			return strings.HasPrefix(cmd, "go test ") && slices.Contains(strings.Fields(cmd), want)
+		}) {
+			t.Errorf("`make %s` runs go test without %s, so a machine too loaded for the lane's "+
+				"timeout cannot raise it for one gate (`make %s %s=40m`)", target, want, target, knob)
 		}
 	}
 }

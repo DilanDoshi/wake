@@ -46,6 +46,10 @@ With Go 1.26+ you can instead run `go install github.com/DilanDoshi/wake/cmd/wak
 puts `wake` in `$(go env GOPATH)/bin`. The binaries are not signed: one downloaded in a browser is
 blocked by macOS until you run `xattr -d com.apple.quarantine <path-to-wake>`.
 
+**Windows.** Wake does not run natively on Windows. It runs under **WSL2**: install Wake and Claude Code
+inside the distro (Ubuntu, say), keep your projects in the distro's home rather than under `/mnt/c`, and use
+Windows Terminal. [Getting started](docs/user_manual/01-getting-started.md#windows-wsl2) has the details.
+
 **Your terminal.** Run `wake setup-terminal` once. It makes Shift+Enter a newline and Cmd+←/→ jump to
 the start and end of a line (it writes the config for Ghostty, Kitty and Alacritty, and prints the steps
 for iTerm2, VS Code, WezTerm and Terminal.app), and it says which **clicks** your terminal gives Wake: a

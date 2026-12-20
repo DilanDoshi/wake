@@ -285,5 +285,20 @@ It took 375 s: **1,124 tests and subtests ran, 1,117 passed, 7 failed, none skip
    `COLORTERM` in the harness so the test says what it needs, and ask whether the cursor's own copy is still
    distinguishable on a 256-colour terminal (macOS Terminal.app is one), which is a product question, not a Linux one.
 
+**Both fixed, 2026-12-16 (`fix/linux-reset-on-reopen`).**
+
+1. `rpc.ReadFrames` ends cleanly on `ECONNRESET`. Every socket read goes through it, so `waitForHello`, `stopFleet` and
+   the rest read a reset as the vanished peer an EOF is, with no change at a call site. A bare-socket probe on both systems
+   found the kernel difference wider than the two reads above: Linux also resets an *accepted* connection its peer closed
+   over bytes it never read, and the daemon's own read of a client that closes holding frames it never read (a detaching
+   window). Pinned by `internal/rpc/connreset_test.go`. On Linux the six tests pass 30 of 30 with it and fail without it.
+   Two of them passed on one first run and failed 12 of 12 when repeated alone, so that run's pass was timing, not health.
+2. The harness gives wake `COLORTERM=truecolor` and blanks `CI`, `NO_COLOR` and `CLICOLOR` (`screenColourEnv`), which
+   termenv also reads to switch colour off. **A correction to the colour finding above:** the two levels are not two
+   shades. They are one accent colour with and without the Faint attribute (`copyStyle`), written as the same bytes at 256
+   colours and in true colour, and the test failed on Linux because its regex reads only true-colour foregrounds. Whether
+   a terminal that ignores Faint (Terminal.app is unchecked) shows the cursor's copy apart from the others stays open, in
+   `deferred.md`.
+
 Nothing else in the package failed on Linux: the key, mouse, completion, card, sidebar, board, workflow and manager screens
 all pass, and so do the tests that fork real daemons and agents.
