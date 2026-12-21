@@ -339,6 +339,11 @@ const chatUsage = chatVerb + " <team|none> opens that team's group chat in a new
 const parkCommand = "park"
 const parkVerb = SlashPrefix + parkCommand // for resumeVerb's reason
 
+// pauseCommand is esc as a typed verb, which can also name a team (teampause.go). No
+// recorded slash_commands carries `pause`, so it is claimed on the corpus rule.
+const pauseCommand = "pause"
+const pauseVerb = SlashPrefix + pauseCommand // for resumeVerb's reason
+
 const (
 	nameVerb = SlashPrefix + nameCommand
 	taskVerb = SlashPrefix + taskCommand
@@ -360,6 +365,7 @@ var commands = map[string]func(App, string) (App, tea.Cmd){
 	managerStopCommand:     App.managerStop,
 	quitCommand:            App.quitAgent,
 	parkCommand:            App.parkAgent,
+	pauseCommand:           App.pauseAgent,
 	boardCommand:           App.openBoard,
 	loginCommand:           App.login,
 	groupchatFilterCommand: App.groupchatFilter,
@@ -402,7 +408,7 @@ func (a App) roomCommand(text string) (App, tea.Cmd, bool) {
 // roomTargetCommands are the Wake commands that take an `@who` and so can be
 // aimed by a room mention: `@thea /color green` means `/color @thea green`.
 // name, task and colour read displayTarget for the value beside the target; quit,
-// park, mcp and workflows take the target alone - `@thea /quit` ends thea. `/effort`
+// park, pause, mcp and workflows take the target alone - `@thea /quit` ends thea. `/effort`
 // and `/model` are the room's other addressed path (configure, a picker over the
 // bare form); every other Wake verb takes no `@who`, and claude's own commands
 // must pass through to the agent untouched. So the set is closed and a subset of
@@ -415,6 +421,7 @@ var roomTargetCommands = map[string]struct{}{
 	teamCommand:      {},
 	quitCommand:      {},
 	parkCommand:      {},
+	pauseCommand:     {},
 	mcpCommand:       {},
 	workflowsCommand: {},
 	statusCommand:    {},
@@ -424,8 +431,8 @@ var roomTargetCommands = map[string]struct{}{
 
 // teamTargetCommands are the roomTargetCommands whose `@who` may be a team, so
 // `@backend /park` folds into `/park @backend` as `@thea /quit` folds into
-// `/quit @thea`; every other one refuses a team (decisions.md, 2026-11-09).
-var teamTargetCommands = map[string]struct{}{parkCommand: {}, quitCommand: {}}
+// `/quit @thea`; every other one refuses a team (decisions.md, 2026-11-09, 2026-12-19).
+var teamTargetCommands = map[string]struct{}{parkCommand: {}, pauseCommand: {}, quitCommand: {}}
 
 // leadingRoomTargetCommand is the roomTargetCommand a draft leads with, if any:
 // the word after a leading slash when it is one of the @who commands. It is how a
@@ -508,17 +515,6 @@ func wakeWords() []string {
 	}
 	slices.Sort(out)
 	return out
-}
-
-// wakeVerbs is wakeWords rendered as somebody types them, so the menu cannot
-// advertise a word this file does not answer. Sorted, because a Go map has no
-// order and a menu that reshuffled between frames is unreadable.
-func wakeVerbs() []string {
-	words := wakeWords()
-	for i, word := range words {
-		words[i] = configureVerb(word)
-	}
-	return words
 }
 
 // commandStem is the command a draft is part-way through typing: the text

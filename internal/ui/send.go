@@ -259,6 +259,9 @@ func (a App) sendRoom(text string, images []core.ImageBlock, now bool) (tea.Mode
 		next, cmd, _ := a.mentionCommand(team, aimed)
 		return next, cmd
 	}
+	if next, cmd, ok := a.mentionedPause(wire); ok {
+		return next, cmd
+	}
 	if len(r.Targets) == 0 {
 		switch {
 		case r.Broadcast:
@@ -286,9 +289,9 @@ func (a App) sendRoom(text string, images []core.ImageBlock, now bool) (tea.Mode
 	// not: `@backend /color` would reach N claude processes as the literal text,
 	// because the single-agent bridge below is gated on r.mentioned, which a team
 	// route is not. Refuse it and name the per-agent form. (`@all` has the same
-	// hole; a team does not inherit it.) /park and /quit take a team themselves,
-	// so theirs folds into `/park @backend` - the one exception, decisions.md
-	// (2026-11-09); /quit's still asks before it stops anybody.
+	// hole; a team does not inherit it.) /park, /pause and /quit take a team
+	// themselves, so theirs folds into `/park @backend` - the exception, decisions.md
+	// (2026-11-09, 2026-12-19); /quit's still asks before it stops anybody.
 	if r.Team != "" {
 		if word, ok := leadingRoomTargetCommand(r.Text); ok {
 			if _, team := teamTargetCommands[word]; team {

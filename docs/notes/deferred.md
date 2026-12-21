@@ -38,6 +38,25 @@ and the 2026-09-29 audit found over forty entries still reading as open that wer
 
 ---
 
+## FROM `feat/team-pause`, 2026-12-19 — what `/pause` left out
+
+- **`@all /pause` does not pause the fleet**: it is refused like any name nobody answers to (`/pause @all` too). `@all
+  /park` and `@all /quit` still reach every agent as literal text (below). *Closes with:* the owner asking for a
+  fleet-wide pause.
+- **A member stopped by a usage limit or an unreachable API is idle, so a pause leaves it**, and the daemon's pending
+  `continue` still resumes it later; `⎋` in its own pane cancels that (`dropLimit`). *Closes with:* the owner's call on
+  whether a pause should cancel a pending resume.
+- **A pause stops the turn and nothing else**, as `⎋` does: a `/loop` still wakes, a background shell and a running
+  workflow carry on, and an agent with nothing mid-turn is left as it is.
+- **A pause in the instant after a send can miss** (`decisions.md`, 2026-12-19): claude has not taken the message up,
+  so the interrupt does nothing to it and the line still says paused. *Closes with:* reading the interrupt receipt's
+  `still_queued` and interrupting again, or saying so.
+- **`@who /park`, and every other target-command but `/pause`, at a parked, ended or unknown name goes to the manager
+  as text** (older than this branch; found by its review). The manager holds interrupt, send and group tools, so it may
+  act on the words. *Closes with:* `mentionedPause`'s fold, for every word in `roomTargetCommands`.
+- **No key**: `/pause` is typed. A roster header action is deferred with `/park`'s.
+
+---
 ## KNOWN GAP, 2026-12-18 - the backlog arithmetic in the daemon's comments is macOS's
 
 `attach.go`, `stop.go`, `lock.go` and `reap.go` explain the shutdown wait with "128 dials, then ECONNREFUSED, 12.8 s at
@@ -62,6 +81,8 @@ report say it does, a Claude Code issue says otherwise and blames Claude Code's 
   own `/color` hue, which Faint dims whatever it is and a fixed colour does not, so a colour fallback needs a blend toward the
   greys per hue. Not built.
 - *Closes with:* the owner running the one-liner in Terminal.app, and a ruling if it fails.
+
+---
 
 ## FOLLOW-UP, 2026-12-15 — the no-team group reaches only part of what a team's name does
 

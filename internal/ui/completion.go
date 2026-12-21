@@ -115,6 +115,17 @@ const (
 // nothing but a cut is not, which is why 133 matching commands is bounded at all.
 var completionRows = max(minCompletionRows, len(wakeVerbs()))
 
+// wakeVerbs is wakeWords rendered as somebody types them, so the menu cannot
+// advertise a word slash.go does not answer. Sorted, because a Go map has no
+// order and a menu that reshuffled between frames is unreadable.
+func wakeVerbs() []string {
+	words := wakeWords()
+	for i, word := range words {
+		words[i] = configureVerb(word)
+	}
+	return words
+}
+
 // commandSet is one session's advertised commands, held behind a pointer so
 // Agent stays comparable. Immutable: withFacts replaces it rather than
 // appending, and nothing else writes one.
