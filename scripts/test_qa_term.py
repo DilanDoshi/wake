@@ -178,7 +178,23 @@ class Driver(unittest.TestCase):
         self.serve("s", ECHO)
         self.assertIn('"alive": true', self.run_verb("status", "s").stdout)
         self.run_verb("quit", "s")
-        self.assertNotEqual(self.run_verb("status", "s").returncode, 0)
+        gone = self.run_verb("status", "s")
+        self.assertNotEqual(gone.returncode, 0)
+        self.assertNotIn("Traceback", gone.stderr)
+        self.assertIn("no window 's'", gone.stderr)
+
+    def test_a_verb_on_a_window_never_started_says_so_without_a_traceback(self) -> None:
+        for verb in (["status"], ["screen"], ["type", "x"], ["key", "enter"], ["click", "1", "1"]):
+            with self.subTest(verb=verb[0]):
+                out = self.run_verb(verb[0], "nowhere", *verb[1:])
+                self.assertNotEqual(out.returncode, 0)
+                self.assertNotIn("Traceback", out.stderr)
+                self.assertIn("no window 'nowhere'", out.stderr)
+                self.assertIn("qa-start.sh", out.stderr)
+
+    def test_quit_on_a_window_that_is_already_gone_stays_quiet(self) -> None:
+        out = self.run_verb("quit", "nowhere")  # cleanup runs it on windows it cannot tell are alive
+        self.assertEqual((out.returncode, out.stderr), (0, ""))
 
 
 class Launcher(unittest.TestCase):

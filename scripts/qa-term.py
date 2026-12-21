@@ -169,9 +169,17 @@ def serve(name: str, cols: int, rows: int, cmd: list[str]) -> None:
             pass
 
 
+class NoWindow(OSError):
+    """NAME has no driver: never started, or already gone."""
+
+
 def call(name: str, **req: object) -> dict:
     s = socket.socket(socket.AF_UNIX)
-    s.connect(f"{D}/{name}.ctl")
+    try:
+        s.connect(f"{D}/{name}.ctl")
+    except OSError as e:  # no socket file, or one its driver left behind
+        s.close()
+        raise NoWindow(f"no window {name!r} ({e.strerror}): start one with scripts/qa-start.sh") from e
     s.sendall((json.dumps(req) + "\n").encode())
     reply = json.loads(s.makefile().readline())
     s.close()
@@ -283,4 +291,7 @@ def main() -> None:
 
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    except NoWindow as e:  # quit catches it as the OSError it is
+        sys.exit(str(e))
