@@ -423,6 +423,33 @@ func TestASendAfterALongIdleGapIsWorkingNotSilent(t *testing.T) {
 	}
 }
 
+// The other half of the same rule: a turn that has been owed longer than the limit but
+// is still producing events is working. Counting silence from the send alone would flag
+// every long turn silent after five minutes.
+func TestATurnOwedForLongerThanTheLimitThatKeepsTalkingIsNotSilent(t *testing.T) {
+	a := newAgent("s1", "alex", "main", "/repo/api", "", nil, func() {})
+	a.noteSent()
+	a.owedAt = time.Now().Add(-silenceLimit - time.Minute) // sent long ago
+	a.lastEvent = time.Now()                               // and still talking
+
+	if got := a.stateLocked(time.Now()); got != rpc.StateWorking {
+		t.Errorf("stateLocked = %q for a long turn that spoke just now, want %q", got, rpc.StateWorking)
+	}
+}
+
+// The report's quiet figure is the evidence behind its state, so it counts from the same
+// moment: a ping to an agent idle for an hour is not an hour quiet, or the roster ranks it
+// the stalest worker (attention.go) and the manager is told it is stalled until its first event.
+func TestAFreshSendToALongIdleAgentIsNotReportedLongQuiet(t *testing.T) {
+	a := newAgent("s1", "alex", "main", "/repo/api", "", nil, func() {})
+	a.lastEvent = time.Now().Add(-time.Hour)
+	a.noteSent()
+
+	if quiet := time.Duration(a.snapshotFields().QuietMS) * time.Millisecond; quiet > time.Minute {
+		t.Errorf("a send just made reports %v quiet, want under a minute", quiet)
+	}
+}
+
 // snapshotFields is snapshot() for an agent no test ever started.
 //
 // It **calls** snapshot rather than restating it, and that is the whole design

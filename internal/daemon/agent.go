@@ -750,19 +750,11 @@ func (a *agent) stateLocked(now time.Time) string {
 		return rpc.StateWorking
 	case !a.owed:
 		return rpc.StateIdle
-	case now.Sub(laterOf(a.lastEvent, a.owedAt)) >= silenceLimit:
+	case now.Sub(a.lastEvent) >= silenceLimit && now.Sub(a.owedAt) >= silenceLimit:
 		return rpc.StateSilent
 	default:
 		return rpc.StateWorking
 	}
-}
-
-// laterOf is the later of two times.
-func laterOf(a, b time.Time) time.Time {
-	if b.After(a) {
-		return b
-	}
-	return a
 }
 
 // changed reports whether this agent's state, or whether it has a loop, has moved
