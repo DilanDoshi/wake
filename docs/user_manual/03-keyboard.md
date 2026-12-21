@@ -22,7 +22,7 @@ absent — and is not drawn from the bindings.
 |---|---|
 | `↵` | Send |
 | `⎋` | Interrupt the current turn — safe on a blocked agent, no respawn |
-| `↑↓` | Recall your previous prompts into **this** pane (Claude Code's own history keys), on an empty or single-line draft; on a multi-line one they move the query cursor between its lines. `⌥` held does the same — it is not a separate binding. With messages queued to a working agent, `↑` takes them back into the draft instead; in main chat or a team's chat it takes back the lines you typed there that no agent has read yet |
+| `↑↓` | Recall your previous prompts into **this** pane (Claude Code's own history keys; a conversation opened again after `⌃W` has the ones it holds again), on an empty or single-line draft; on a multi-line one they move the query cursor between its lines. `⌥` held does the same — it is not a separate binding. With messages queued to a working agent, `↑` takes them back into the draft instead; in main chat or a team's chat it takes back the lines you typed there that no agent has read yet |
 | `⌥↵` `⌃J` | A newline in the draft, rather than sending it |
 | `⌃]` | **Send now** to a working agent: takes your queued messages back and sends them with the draft as one message, which moves a running Bash command to the background and is read in the same turn. In main chat or a team's chat, with an empty box, it hurries the agents holding a line you typed there |
 | `⎋⎋` | Clear a conversation's draft — the first `⎋` interrupts *and* arms, the second clears. On an **idle conversation with no draft**, that second `⎋` opens a rewind picker to an earlier prompt instead — restore the conversation, the code, or both; restoring code previews the files first and takes `↵` twice |
@@ -43,7 +43,10 @@ just one, **click** its folded pointer.
 A message one Claude session sends another (`↪ sender → recipient`) folds too, in main chat and in a
 conversation, at its first three rows under a `⤷ +N lines · ⌃E or click to expand` pointer; a message of
 three rows or fewer is drawn whole. `⌃E` opens every fold in the pane and a click opens one, as for a
-tool result.
+tool result. A sender's Claude Code appends a paragraph to its messages once it has handled content
+others wrote; Wake takes that paragraph off, and a message you have opened carries a muted
+`· may relay others' content` after its head where the message is drawn whole: in main chat a fold you
+have opened, in a conversation any message short enough not to fold (a folded line is clean).
 
 Expanding returns you to the newest line. That is the same thing a width change does, for the same
 reason: the lines a scroll position points at have renumbered underneath it.
@@ -70,7 +73,7 @@ typed into it, mention and all.
 | `⌃D` | Open the selected agent **into the focused pane** (with the cursor on a team's header, that team's own chat) |
 | `⌃Y` | Open the selected agent, or a team header's chat, in a **new column** |
 | `⌃B` | Open the selected agent, or a team header's chat, **below** the focused pane |
-| `⌃W` | Close the open conversation, or a team's chat (main chat stays) |
+| `⌃W` | Close the open conversation, or a team's chat (main chat stays); a conversation is read back from its transcript when you open it again |
 | `⌃R` | Toggle the activity sidebar |
 | `⌃A` | **Show all** — widen a chat a lone `@name` or `@team` has narrowed back to every agent's lines (inside a channel, back to the channel's), while still addressing them; a second `⌃A` re-narrows |
 | `⇧←` `⇧→` | The keys that step between neighbouring panes. They walk the panes already open — a column the window has slid off screen included — and open nothing, so a direction with no pane in it says so instead of wrapping. There is no vertical version: the lower pane of a split column takes a click, or `⌃F` by name. A conversation that lost its pane to another opened over it comes back with `⌃F`, a click on its row, or `⌃D` on the roster cursor |
