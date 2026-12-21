@@ -1,4 +1,4 @@
-"""The words of the features page: thirty-two cards in six groups, each a title and a few
+"""The words of the features page: thirty-five cards in six groups, each a title and a few
 plain sentences, seven with a small clip under them. page.py lays them out.
 
 The prose is HTML only as far as the inline <code> and <a>. It describes what a reader sees
@@ -174,6 +174,15 @@ CARD_GROUPS = [
                 "the Wake build. Nothing is sent to the agent.",
             ),
             card(
+                "/usage",
+                "<code>/usage</code> opens Wake's own usage panel over the message box: the "
+                "account's five-hour and weekly limits and when each resets, every live "
+                "agent's model, turns, tokens and context left with a fleet total (press "
+                "<code>s</code> to sort), and tokens by model. <code>/usage @omar</code> "
+                "opens it with omar's row highlighted. It is read-only, and nothing is sent "
+                "to any agent.",
+            ),
+            card(
                 "/compact, drawn",
                 "While an agent compacts its conversation, Wake shows a moving bar, then the "
                 "token counts from before and after.",
@@ -216,6 +225,26 @@ CARD_GROUPS = [
                 "conversation stays on disk and <code>/resume</code> can reopen it. "
                 "<code>/login</code> shows whether you are signed in and, if you are not, "
                 "the command to run in a terminal.",
+            ),
+            card(
+                "/pause",
+                "<code>/pause</code> is <code>esc</code> for one agent or a whole team: "
+                "<code>/pause @backend</code> stops every agent on the team that is mid-turn, "
+                "and nothing is parked, ended or forgotten. Messages queued behind a turn "
+                "stay queued, so each agent reads them next. An agent that is idle, parked "
+                "or waiting on you for a question or a permission is left alone, and main "
+                "chat says how many it paused and how many were waiting on you.",
+            ),
+            card(
+                "Close a conversation, come back to your place",
+                "<code>⌃W</code> closes a conversation and lets it go, so a window left open "
+                "for days does not keep every conversation it ever showed. Open it again and "
+                "Wake reads the transcript back: you land on the message you were on, with "
+                "the rule marking what arrived while you were away, and the draft you had "
+                "not sent, images included. Scroll to the top and it reads an older page, so "
+                "scrollback reaches the start of the transcript. What only a live "
+                "conversation shows, such as the done line and expanded tool results, is "
+                "not redrawn.",
             ),
             card(
                 "Find any session with /resume",
