@@ -238,13 +238,16 @@ func TestDisableAndEnableSwitchTheServer(t *testing.T) {
 	}
 }
 
-// A digit picks an action the way it picks a card's option.
-func TestADigitPicksAnAction(t *testing.T) {
+// The rows are not numbered, and a digit does nothing: a position under a
+// keystroke you cannot see is how Disable gets pressed for Reconnect.
+func TestADigitRunsNothing(t *testing.T) {
 	a, rec := loadedMenu(t)
 	a = openDetail(t, a, 2)
-	pressMenu(a, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'2'}})
-	if got := rec.taken(t); len(got) != 1 || got[0].Kind != rpc.FrameMCPReconnect {
-		t.Fatalf("2 wrote %v, want the second action, Reconnect", sentKinds(got))
+	for _, d := range "123456789" {
+		a = pressMenu(a, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{d}})
+	}
+	if got := rec.taken(t); len(got) != 0 {
+		t.Fatalf("a digit wrote %v", sentKinds(got))
 	}
 }
 

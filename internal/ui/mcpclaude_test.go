@@ -6,6 +6,7 @@ package ui
 // they are the same words in the same places.
 
 import (
+	"errors"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -119,7 +120,7 @@ func TestEveryKindOfServerGetsItsOwnActionsAndRows(t *testing.T) {
 		notShowns []string
 	}{
 		{"pending", user("slow", core.MCPPending, false, 0), []string{"Status:           ◯ connecting…"},
-			[]string{"Reconnect", "Disable in this project", "Back"}, []string{"Capabilities:", "Issue:"}},
+			[]string{"Reconnect", "Disable in this project", "Back"}, []string{"Capabilities:"}},
 		{"needs sign-in", user("oauth", core.MCPNeedsAuth, true, 0), []string{"Status:           ⚠ needs sign-in", "URL:              x"},
 			[]string{"Authenticate", "Disable in this project", "Back"}, []string{"Reconnect", "Capabilities:"}},
 		{"connected with no tools", user("bare", core.MCPConnected, false, 0), []string{"Command:          x", "Capabilities:     0 tools"},
@@ -128,6 +129,10 @@ func TestEveryKindOfServerGetsItsOwnActionsAndRows(t *testing.T) {
 			[]string{"Re-authenticate", "Clear authentication", "Reconnect", "Disable in this project", "Back"}, []string{"View tools", "Capabilities:"}},
 		{"disabled", user("off", core.MCPDisabled, false, 0), []string{"Status:           ◯ disabled"},
 			[]string{"Enable", "Back"}, []string{"Reconnect", "Capabilities:"}},
+		{"claude.ai connector", core.MCPServerStatus{Name: "claude.ai Docs", State: core.MCPConnected, Scope: core.MCPScopeClaudeAI, Remote: true, Target: "x", Tools: manyTools(1)},
+			[]string{"Capabilities:     1 tool"}, []string{"View tools", "Reconnect", "Disable in this project", "Back"}, []string{"Re-authenticate", "Clear authentication"}},
+		{"remote and given on the command line", core.MCPServerStatus{Name: "dynrem", State: core.MCPConnected, Scope: core.MCPScopeDynamic, Remote: true, Target: "x", Tools: manyTools(1)},
+			[]string{"URL:              x"}, []string{"View tools", "Reconnect", "Disable in this project", "Back"}, []string{"Re-authenticate", "Clear authentication"}},
 		{"given on the command line", core.MCPServerStatus{Name: "dyn", State: core.MCPConnected, Scope: core.MCPScopeDynamic,
 			Target: "python3 x", Location: "Dynamically configured", Tools: manyTools(2)},
 			[]string{"Config location:  Dynamically configured", "Capabilities:     2 tools"},
@@ -348,8 +353,8 @@ func TestClearAuthenticationSignsOutAndReconnects(t *testing.T) {
 		t.Errorf("nothing says the sign-out is running:\n%s", shown(a))
 	}
 	msg := runCmd(t, cmd)
-	if got, _ := os.ReadFile(record); strings.TrimSpace(string(got)) != "mcp logout linear" {
-		t.Fatalf("claude was run as %q, want `mcp logout linear`", got)
+	if got, _ := os.ReadFile(record); strings.TrimSpace(string(got)) != "mcp logout -- linear" {
+		t.Fatalf("claude was run as %q, want `mcp logout -- linear`", got)
 	}
 	m, cmd := a.Update(msg)
 	drainBatch(cmd)
@@ -380,7 +385,8 @@ func TestAClearThatFailedStaysOnThePageAndSaysWhy(t *testing.T) {
 	}
 }
 
-func TestAClearRefusesANameThatReadsAsAFlag(t *testing.T) {
+// A name that reads as a flag is a name after the dashes, never an option.
+func TestAServerNamedLikeAFlagIsSignedOutAfterTheDashes(t *testing.T) {
 	record := claudeOnPath(t, 0, "")
 	a, _ := mcpDM(t)
 	odd := mcpRemote
@@ -389,11 +395,9 @@ func TestAClearRefusesANameThatReadsAsAFlag(t *testing.T) {
 	a = pressMenu(a, keyEnter)
 	a = pressMenu(pressMenu(a, keyDown), keyDown)
 	_, cmd := pressKey(a, keyEnter)
-	if cmd != nil {
-		drainBatch(cmd)
-	}
-	if _, err := os.Stat(record); err == nil {
-		t.Error("claude was run for a server named like a flag")
+	runCmd(t, cmd)
+	if got, _ := os.ReadFile(record); strings.TrimSpace(string(got)) != "mcp logout -- --help" {
+		t.Errorf("claude was run as %q, want the name after the dashes", got)
 	}
 }
 
@@ -443,5 +447,224 @@ func TestATooAnswersAToolsPage(t *testing.T) {
 	}
 	if view := menuText(pressMenu(a, keyEsc)); !strings.Contains(view, "Tools for firecrawl") {
 		t.Errorf("esc did not return to the tool list:\n%s", view)
+	}
+}
+
+// ---- what a refresh, a gap or a late result may not disturb
+
+func refreshed(a App, servers ...core.MCPServerStatus) App {
+	return deliver(a, serversReply("s1", servers...))
+}
+
+// A refused Reconnect asks for a fresh list, and a failed server has fewer
+// actions than the connected one had; the cursor stays on Reconnect, so the
+// retry is a retry and not a Disable.
+func TestARetryAfterAFailedReconnectIsStillAReconnect(t *testing.T) {
+	a, rec := remoteMenu(t, 3) // View tools, Re-authenticate, Clear authentication, Reconnect
+	a = pressMenu(a, keyEnter)
+	a = deliver(a, mcpReplyFrame("s1", core.MCPResult{Ask: core.MCPAskReconnect, Server: "linear", Error: "down"}))
+	failed := mcpRemote
+	failed.State, failed.Tools, failed.Error = core.MCPFailed, nil, "connection refused"
+	a = refreshed(a, failed) // no View tools now: every action moved up one row
+	rec.taken(t)
+	pressMenu(a, keyEnter)
+	if got := rec.taken(t); len(got) != 1 || got[0].Kind != rpc.FrameMCPReconnect {
+		t.Fatalf("the retry wrote %v, want another reconnect", sentKinds(got))
+	}
+}
+
+// signedInWaiting is alex's menu on higgsfield just after a finished sign-in: the
+// menu waits on that sign-in's reconnect.
+func signedInWaiting(t *testing.T) (App, *recorder) {
+	t.Helper()
+	a, rec := loadedMenu(t)
+	var ran []*exec.Cmd
+	a = a.WithHandOver(fakeHandOver{&ran}.handOver)
+	a, _ = pressKey(openDetail(t, a, 3), keyEnter) // higgsfield: Authenticate
+	m, cmd := a.Update(mcpSignedInMsg{Session: "s1", Server: "higgsfield"})
+	drainBatch(cmd)
+	rec.taken(t)
+	notice.Reset()
+	return m.(App), rec
+}
+
+// reconnectsAndSays presses Reconnect on the page showing server, at the position
+// pos, and delivers the answer: the notice it left.
+func reconnectsAndSays(t *testing.T, a App, server string, pos int) string {
+	t.Helper()
+	for range pos {
+		a = pressMenu(a, keyDown)
+	}
+	a = pressMenu(a, keyEnter)
+	notice.Reset()
+	deliver(a, mcpReplyFrame("s1", core.MCPResult{Ask: core.MCPAskReconnect, Server: server}))
+	return latestNotice(t)
+}
+
+// A finished sign-in's flag goes with the wait it belongs to, wherever that wait
+// ends: a gap, a refusal, or another server opened. A later reconnect is the
+// operator's own, and says so.
+func TestASignInsFlagDoesNotOutliveItsWait(t *testing.T) {
+	connected := mcpHiggsfield
+	connected.State, connected.Tools = core.MCPConnected, manyTools(1)
+	t.Run("a gap", func(t *testing.T) {
+		a, _ := signedInWaiting(t)
+		a = a.notedGap(3)
+		a, _ = a.settle()
+		a = refreshed(a, mcpFirecrawl, connected) // View tools, Re-authenticate, Clear authentication, Reconnect
+		if n := reconnectsAndSays(t, a, "higgsfield", 3); n != "Reconnected to higgsfield." {
+			t.Errorf("after a gap a manual reconnect said %q", n)
+		}
+	})
+	t.Run("a refusal", func(t *testing.T) {
+		a, _ := signedInWaiting(t)
+		a = a.mcpRefused("s1", "queue full")
+		a = refreshed(a, mcpFirecrawl, connected)
+		if n := reconnectsAndSays(t, a, "higgsfield", 3); n != "Reconnected to higgsfield." {
+			t.Errorf("after a refusal a manual reconnect said %q", n)
+		}
+	})
+	t.Run("another server opened", func(t *testing.T) {
+		a, _ := signedInWaiting(t)
+		a = pressMenu(a, keyEsc)
+		a = pressMenu(pressMenu(a, keyUp), keyEnter) // firecrawl: View tools, Reconnect
+		if n := reconnectsAndSays(t, a, "firecrawl", 1); n != "Reconnected to firecrawl." {
+			t.Errorf("on another server a manual reconnect said %q", n)
+		}
+	})
+}
+
+// A tool stays on the page across a refresh (a gap or a reattach asks for one),
+// and goes back to the list only when it is gone.
+func TestARefreshKeepsTheToolOnThePage(t *testing.T) {
+	big := core.MCPServerStatus{Name: "ledger", State: core.MCPConnected, Scope: core.MCPScopeUser, Location: "~/.claude.json", Tools: manyTools(12)}
+	a, _ := mcpDM(t)
+	a = deliver(a, serversReply("s1", big))
+	a = pressMenu(a, keyEnter) // the page
+	a = pressMenu(a, keyEnter) // View tools
+	for range 9 {
+		a = pressMenu(a, keyDown)
+	}
+	a = pressMenu(a, keyEnter) // tool_j, the tenth
+	if !strings.Contains(menuText(a), "Tool name:  tool_j") {
+		t.Fatalf("not on the tenth tool:\n%s", menuText(a))
+	}
+	a = refreshed(a, big)
+	if !strings.Contains(menuText(a), "Tool name:  tool_j") {
+		t.Errorf("a refresh moved the page to another tool:\n%s", menuText(a))
+	}
+	few := big
+	few.Tools = manyTools(3)
+	a = refreshed(a, few)
+	if text := menuText(a); strings.Contains(text, "Tool name:") || !strings.Contains(text, "Tools for ledger") {
+		t.Errorf("a tool that is gone left a blank page, not the tool list:\n%s", text)
+	}
+}
+
+// Only the page scrolls: the key line stays under it and the title names the
+// server, so a short pane never loses either.
+func TestAShortPaneKeepsTheKeyLineAndTheServersName(t *testing.T) {
+	m := menuOf(mcpDemob)
+	m.Server, m.Level = mcpDemob.Name, mcpDetail
+	for _, rows := range []int{6, 8, 10, 14} {
+		view := stripANSI(m.View(100, rows))
+		if h := strings.Count(view, "\n") + 1; h > rows {
+			t.Errorf("at %d rows the menu is %d tall", rows, h)
+		}
+		if !strings.Contains(view, "esc to go back") || !strings.Contains(view, "MCP · demob-testing · @alex") {
+			t.Errorf("at %d rows the key line or the server's name is gone:\n%s", rows, view)
+		}
+	}
+}
+
+// A name wider than the pane is cut on its page's heading, not wrapped into
+// rows the page was not laid out for.
+func TestALongNameDoesNotMakeThePageTaller(t *testing.T) {
+	long := mcpDemob
+	long.Name = strings.Repeat("a-very-long-server-name-", 4)
+	for _, level := range []mcpLevel{mcpDetail, mcpTools, mcpTool} {
+		m := menuOf(long)
+		m.Server, m.Level = long.Name, level
+		if h := strings.Count(stripANSI(m.View(48, 16)), "\n") + 1; h > 16 {
+			t.Errorf("level %d: a %d-character name made the menu %d rows in 16", level, len(long.Name), h)
+		}
+	}
+}
+
+// ---- a sign-out that finishes late
+
+func twoServerMenu(t *testing.T) (App, *recorder) {
+	t.Helper()
+	other := mcpRemote
+	other.Name, other.Tools = "atlas", nil
+	a, rec := mcpDM(t)
+	a = deliver(a, serversReply("s1", other, mcpRemote)) // atlas, linear
+	rec.taken(t)
+	return a, rec
+}
+
+// A result for a sign-out the menu no longer waits on settles no other action,
+// and a cleared server still shows up in a list that said otherwise.
+func TestASignOutThatFinishesAfterTheMenuMovedOnLeavesItAlone(t *testing.T) {
+	claudeOnPath(t, 0, "")
+	a, rec := twoServerMenu(t)
+	a = pressMenu(pressMenu(a, keyDown), keyEnter) // linear
+	a, _ = pressKey(pressMenu(pressMenu(a, keyDown), keyDown), keyEnter)
+	if !strings.Contains(shown(a), "clearing authentication") {
+		t.Fatalf("the sign-out is not under way:\n%s", shown(a))
+	}
+	a = pressMenu(a, keyEsc)
+	a = pressMenu(pressMenu(a, keyUp), keyEnter) // atlas: Re-authenticate is not under way
+	a = pressMenu(a, keyEnter)                   // its Reconnect... atlas has no tools: Re-authenticate, Clear, Reconnect
+	rec.taken(t)
+
+	m, cmd := a.Update(mcpSignedOutMsg{Session: "s1", Server: "linear"})
+	drainBatch(cmd)
+	a = m.(App)
+	if !strings.Contains(shown(a), mcpTitle) {
+		t.Errorf("a sign-out the menu had left closed it:\n%s", shown(a))
+	}
+	got := sentKinds(rec.taken(t))
+	for _, want := range []string{rpc.FrameMCPList + " s1 ", rpc.FrameMCPReconnect + " s1 linear"} {
+		if !contains(got, want) {
+			t.Errorf("a late sign-out wrote %v, missing %q", got, want)
+		}
+	}
+	if n := latestNotice(t); !strings.HasPrefix(n, "Authentication cleared for linear.") {
+		t.Errorf("notice = %q", n)
+	}
+}
+
+func TestASignOutForAnEndedSessionWritesNoReconnect(t *testing.T) {
+	a, rec := remoteMenu(t, 2)
+	a = a.withRoster(rpc.SessionStatus{ID: "s1", Name: "alex", State: rpc.StateEnded})
+	rec.taken(t)
+	m, cmd := a.Update(mcpSignedOutMsg{Session: "s1", Server: "linear"})
+	drainBatch(cmd)
+	_ = m
+	if got := rec.taken(t); len(got) != 0 {
+		t.Errorf("an ended session was written %v", sentKinds(got))
+	}
+}
+
+// The page reopened since (the same server, a fresh page) is not the one that
+// started the sign-out, so a late failure is a notice and never lands on it.
+func TestASignOutThatFailsAfterThePageWasReopenedIsANotice(t *testing.T) {
+	claudeOnPath(t, 0, "")
+	a, _ := twoServerMenu(t)
+	a = pressMenu(pressMenu(a, keyDown), keyEnter)                       // linear
+	a, _ = pressKey(pressMenu(pressMenu(a, keyDown), keyDown), keyEnter) // Clear authentication: waiting
+	a = pressMenu(a, keyEsc)
+	a = pressMenu(pressMenu(a, keyUp), keyEnter) // atlas
+	a = pressMenu(a, keyEsc)
+	a = pressMenu(pressMenu(a, keyDown), keyEnter) // linear again, a new page
+	notice.Reset()
+	m, _ := a.Update(mcpSignedOutMsg{Session: "s1", Server: "linear", Text: "late failure", Err: errors.New("exit status 1")})
+	a = m.(App)
+	if text := menuText(a); strings.Contains(text, "late failure") || !strings.Contains(text, "Status:") {
+		t.Errorf("a late failure landed on the reopened page:\n%s", text)
+	}
+	if n := latestNotice(t); n != "linear: late failure" {
+		t.Errorf("notice = %q", n)
 	}
 }

@@ -33,6 +33,12 @@ const (
 	mcpToolUnavailable = "Its description and parameters are not available from a headless session."
 )
 
+// mcpHeadline is a page's bold first row, cut to the box: a name wider than the
+// pane would wrap in the frame and make the page taller than it was laid out for.
+func mcpHeadline(text string, width int) string {
+	return ansi.Truncate(mcpBold.Render(text), width, ellipsis)
+}
+
 // mcpField is one "Label:  value" row, the value wrapped under itself.
 func mcpField(label, value string, labelWidth, width int) []string {
 	lead := mcpBold.Render(fmt.Sprintf("%-*s", labelWidth, label+":"))
@@ -59,7 +65,7 @@ func mcpStatusValue(state string) string {
 
 func (m MCPMenu) detailLines(width int) ([]string, int) {
 	s, _ := m.server()
-	lines := []string{mcpBold.Render(s.Name), mutedLine(mcpPageSubtitle, width), ""}
+	lines := []string{mcpHeadline(s.Name, width), mutedLine(mcpPageSubtitle, width), ""}
 	lines = append(lines, mcpField("Status", mcpStatusValue(s.State), mcpLabelWidth, width)...)
 	if s.Error != "" {
 		lines = append(lines, mcpField("Issue", collapseWhitespaceOneLine(s.Error), mcpLabelWidth, width)...)
@@ -125,17 +131,16 @@ var mcpBusy = map[string]string{
 	mcpAskClear:          "clearing authentication…",
 }
 
-// outcome is the action in flight, or how the last one ended.
+// outcome is the action in flight, or why the last one did not work: the ones
+// that worked leave the page (a line, or the list), as in Claude Code.
 func (m MCPMenu) outcome(width int) string {
 	switch {
 	case m.Busy != "":
 		return mutedLine(mcpBusy[m.Busy], width)
 	case m.Result == "":
 		return ""
-	case m.Failed:
-		return ansi.Truncate(ErrorStyle.Render("✘ "+collapseWhitespaceOneLine(m.Result)), width, ellipsis)
 	}
-	return ansi.Truncate(ToolOkStyle.Render("✔ "+m.Result), width, ellipsis)
+	return ansi.Truncate(ErrorStyle.Render("✘ "+collapseWhitespaceOneLine(m.Result)), width, ellipsis)
 }
 
 // toolLines is the server's tools. The session reports names and whether a tool
@@ -143,7 +148,7 @@ func (m MCPMenu) outcome(width int) string {
 // shows.
 func (m MCPMenu) toolLines(width int) ([]string, int) {
 	s, _ := m.server()
-	lines := []string{mcpBold.Render("Tools for " + s.Name), mutedLine(plural(len(s.Tools), "tool"), width), ""}
+	lines := []string{mcpHeadline("Tools for "+s.Name, width), mutedLine(plural(len(s.Tools), "tool"), width), ""}
 	if len(s.Tools) == 0 {
 		return append(lines, mutedLine("this server offers no tools", width)), 0
 	}
@@ -181,7 +186,7 @@ func (m MCPMenu) toolPage(width int) []string {
 		return nil
 	}
 	t := s.Tools[m.Action]
-	lines := []string{mcpBold.Render(t.Name), mutedLine(s.Name, width), ""}
+	lines := []string{mcpHeadline(t.Name, width), mutedLine(s.Name, width), ""}
 	lines = append(lines, mcpField("Tool name", t.Name, mcpToolLabelWidth, width)...)
 	lines = append(lines, mcpField("Full name", mcpFullName(s.Name, t.Name), mcpToolLabelWidth, width)...)
 	if t.ReadOnly {

@@ -6,7 +6,6 @@ package daemon
 // receives.
 
 import (
-	"os"
 	"path/filepath"
 
 	"github.com/DilanDoshi/wake/internal/core"
@@ -20,8 +19,9 @@ const (
 )
 
 // mcpLocation is the place scope's servers are configured for a session started
-// in dir, or "" for one it cannot place (a connector lives on claude.ai, a
-// plugin's server in the plugin, and no .mcp.json up the tree names no file).
+// in dir, or "" for one it cannot place (a connector lives on claude.ai and a
+// plugin's server in the plugin). A project's is dir's own .mcp.json, which is
+// what Claude's page names even for a server it read from a parent's file.
 func mcpLocation(scope, dir string) string {
 	switch scope {
 	case core.MCPScopeUser, core.MCPScopeLocal:
@@ -34,40 +34,43 @@ func mcpLocation(scope, dir string) string {
 		}
 		return file
 	case core.MCPScopeProject:
-		return nearestProjectFile(dir)
+		if dir != "" {
+			return filepath.Join(dir, mcpProjectFile)
+		}
 	case core.MCPScopeDynamic:
 		return mcpDynamicWhere
 	}
 	return ""
 }
 
-// nearestProjectFile is the .mcp.json in dir or the closest directory above it,
-// the way Claude finds a project's, and "" when there is none.
-func nearestProjectFile(dir string) string {
-	for dir != "" {
-		path := filepath.Join(dir, mcpProjectFile)
-		if info, err := os.Stat(path); err == nil && info.Mode().IsRegular() {
-			return path
-		}
-		up := filepath.Dir(dir)
-		if up == dir {
-			break
-		}
-		dir = up
+// physicalDir is dir with its symlinks resolved, as Claude names a project: a
+// session started in a linked directory is its real one's.
+func physicalDir(dir string) string {
+	if real, err := filepath.EvalSymlinks(dir); err == nil {
+		return real
 	}
-	return ""
+	return dir
 }
 
-// located is ev with each server of a status reply carrying its location. The
-// event is the one every client's frame shares, so a reply is copied before it
-// is edited, and every other event comes back as it was.
+// located is ev with each server of a status reply carrying its location, worked
+// out once per scope. The event is the one every client's frame shares, so a reply
+// is copied before it is edited, and every other event comes back as it was. A
+// location is made of the agent's directory, so it is contained like any other
+// string from outside.
 func (a *agent) located(ev core.Event) core.Event {
 	if ev.Kind != core.KindMCPReply || ev.MCP == nil || len(ev.MCP.Servers) == 0 {
 		return ev
 	}
+	dir := physicalDir(a.dir)
+	where := map[string]string{}
 	servers := make([]core.MCPServerStatus, len(ev.MCP.Servers))
 	for i, s := range ev.MCP.Servers {
-		s.Location = mcpLocation(s.Scope, a.dir)
+		loc, known := where[s.Scope]
+		if !known {
+			loc = core.Contained(mcpLocation(s.Scope, dir))
+			where[s.Scope] = loc
+		}
+		s.Location = loc
 		servers[i] = s
 	}
 	reply := *ev.MCP

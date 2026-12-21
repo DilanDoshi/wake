@@ -342,8 +342,7 @@ func containedMCP(r *MCPResult) *MCPResult {
 		servers := make([]MCPServerStatus, len(c.Servers))
 		for i, s := range c.Servers {
 			s.Name, s.State, s.Error = Contained(s.Name), Contained(s.State), Contained(s.Error)
-			s.Scope = Contained(s.Scope)
-			s.Target, s.Location = Contained(s.Target), Contained(s.Location)
+			s.Scope, s.Target = Contained(s.Scope), Contained(s.Target)
 			if s.Tools != nil {
 				tools := make([]MCPTool, len(s.Tools))
 				for j, t := range s.Tools {
@@ -408,6 +407,10 @@ var notAuthoredByTheChild = map[string]string{
 	// child's, and containing it would hide that.
 	"Event.Kind":   "Wake's own vocabulary, not the wire's",
 	"Event.Notice": "Wake's own vocabulary, resolved in the airlock",
+
+	// Left empty by the decoder: the daemon works it out from an agent's start
+	// directory after decode and contains it there (daemon/mcplocation.go).
+	"Event.MCP.Servers[].Location": "set by the daemon from its own directory, contained there; empty off the wire",
 
 	// Correlators. These are matched, never drawn: SessionID addresses a
 	// frame, RequestID answers an ask, and a substitution in either would

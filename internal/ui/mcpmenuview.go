@@ -177,18 +177,19 @@ func (m MCPMenu) View(width, maxRows int) string {
 	default:
 		lines, focus = m.listLines(inner)
 	}
-	lines = append(lines, "")
+	// The key line is under the page whatever its height: only the page scrolls.
+	hint := []string{""}
 	for _, row := range strings.Split(ansi.Wrap(m.keyHint(), inner, ""), "\n") {
-		lines = append(lines, mutedLine(row, inner))
+		hint = append(hint, mutedLine(row, inner))
 	}
-	lines = windowed(lines, focus, maxRows-2)
+	lines = append(windowed(lines, focus, maxRows-2-len(hint)), hint...)
 	body := lipgloss.NewStyle().PaddingLeft(1).Render(strings.Join(lines, "\n"))
 	return titledBox(body, w, BoxStyle.Padding(0), m.title(), "", AccentStyle, HintStyle)
 }
 
-// mcpAliasKeys are the keys the menu binds and its key line leaves off: a server's
-// actions by their position, and ⌃C, which closes it and parks.
-const mcpAliasKeys = "↵ is the enter the lines above name · 1-9 run the action in that position · ⌃C closes the menu and parks the agent in front of you"
+// mcpAliasKeys are the keys the menu binds and its key line leaves off: ↵, which
+// the lines write as enter, and ⌃C, which closes it and parks.
+const mcpAliasKeys = "↵ is the enter the lines above name · ⌃C closes the menu and parks the agent in front of you"
 
 // The key lines, in Claude Code's words, under the page as Claude's are.
 func (m MCPMenu) keyHint() string {

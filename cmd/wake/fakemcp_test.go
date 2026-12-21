@@ -53,8 +53,8 @@ func fakeAgentMCP(sid string) int {
 // terminal, as the real one does, then reads one line and prints it back - so a
 // screen test can see the typed keys reached the child rather than Wake.
 func fakeClaudeMCP(args []string) int {
-	if len(args) == 2 && args[0] == "logout" { // clears stored credentials: no terminal wanted
-		fmt.Printf("Cleared stored credentials for %q\n", args[1])
+	if len(args) == 3 && args[0] == "logout" && args[1] == "--" { // clears stored credentials: no terminal wanted
+		fmt.Printf("Cleared stored credentials for %q\n", args[2])
 		return 0
 	}
 	if len(args) < 2 || args[0] != "login" {

@@ -69,7 +69,9 @@ const (
 func mcpLoginArgs(server string) []string { return []string{"claude", "mcp", "login", server} }
 
 // mcpLogoutArgs is claude's own sign-out for one server.
-func mcpLogoutArgs(server string) []string { return []string{"claude", "mcp", "logout", server} }
+// The name follows "--", so one that reads as a flag is a name claude looks up
+// and finds missing, not an option.
+func mcpLogoutArgs(server string) []string { return []string{"claude", "mcp", "logout", "--", server} }
 
 // mcpSignedOutMsg is `claude mcp logout` finishing: Text is what it printed, and
 // Err says it did not succeed.
@@ -81,11 +83,6 @@ type mcpSignedOutMsg struct {
 // clearAuthentication runs claude's sign-out for the server off the draw
 // goroutine; the menu waits on it as it waits on a sign-in.
 func (a App) clearAuthentication(menu MCPMenu, s core.MCPServerStatus) (App, tea.Cmd) {
-	if strings.HasPrefix(s.Name, "-") {
-		menu.Result, menu.Failed = mcpFlagName, true
-		a.mcpUI.menu = menu
-		return a, nil
-	}
 	agent, _ := a.fleet.Agent(menu.Session)
 	menu.Busy = mcpAskClear
 	a.mcpUI.menu = menu
@@ -107,30 +104,43 @@ func (a App) clearAuthentication(menu MCPMenu, s core.MCPServerStatus) (App, tea
 // could not be cleared says why where the action was.
 func (a App) mcpSignedOut(m mcpSignedOutMsg) (App, tea.Cmd) {
 	menu := a.mcpUI.menu
-	mine := menu.Open() && menu.Session == m.Session && menu.Server == m.Server
+	// Mine only while the menu is still waiting on this very sign-out: one reopened
+	// since, or busy with another action, is not this result's to settle.
+	mine := menu.Open() && menu.Session == m.Session && menu.Server == m.Server && menu.Busy == mcpAskClear
 	if m.Err != nil {
 		why := m.Text
 		if why == "" {
 			why = m.Err.Error()
 		}
 		if mine {
-			menu.Busy, menu.Result, menu.Failed = "", why, true
+			menu = menu.idle()
+			menu.Result = why
 			a.mcpUI.menu = menu
 		} else {
 			notice.Report("%s: %s", m.Server, why)
 		}
 		return a, nil
 	}
-	if mine {
+	var frames []rpc.Frame
+	switch {
+	case mine:
 		a = a.closeMCP()
+	case menu.Open() && menu.Session == m.Session: // its list shows the server as it was
+		frames = append(frames, rpc.Frame{Kind: rpc.FrameMCPList, SessionID: m.Session})
 	}
 	notice.Report(mcpCleared, m.Server, m.Server)
-	return a, a.write(mcpFailed, rpc.Frame{Kind: rpc.FrameMCPReconnect, SessionID: m.Session, Text: m.Server})
+	if a.mcpLive(m.Session) {
+		frames = append(frames, rpc.Frame{Kind: rpc.FrameMCPReconnect, SessionID: m.Session, Text: m.Server})
+	}
+	if len(frames) == 0 {
+		return a, nil
+	}
+	return a, a.write(mcpFailed, frames...)
 }
 
 func (a App) authenticate(menu MCPMenu, s core.MCPServerStatus) (App, tea.Cmd) {
 	if strings.HasPrefix(s.Name, "-") {
-		menu.Result, menu.Failed = mcpFlagName, true
+		menu.Result = mcpFlagName
 		a.mcpUI.menu = menu
 		return a, nil
 	}
@@ -164,7 +174,8 @@ func (a App) mcpSignedIn(m mcpSignedInMsg) (App, tea.Cmd) {
 	mine := menu.Open() && menu.Session == m.Session && menu.Server == m.Server
 	if m.Err != nil {
 		if mine {
-			menu.Busy, menu.Result, menu.Failed = "", fmt.Sprintf(mcpSignInUnfinish, m.Err), true
+			menu = menu.idle()
+			menu.Result = fmt.Sprintf(mcpSignInUnfinish, m.Err)
 			a.mcpUI.menu = menu
 		} else {
 			notice.Report("%s: "+mcpSignInUnfinish, m.Server, m.Err)
