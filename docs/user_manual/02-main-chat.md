@@ -37,6 +37,13 @@ this (`@manager` reaches it by name too). Only when there is no manager at all d
 message resolve to nobody — in a group chat with thirty members, "send to whoever" is not otherwise
 a thing you can mean.
 
+The manager starts agents when you ask. It may use a directory the fleet already has, or any other
+existing directory you name in full that Claude Code already trusts (it refuses `/`, your home folder
+and any folder holding it, anything inside a hidden folder in your home, and a system directory other
+than `/tmp`; a directory Claude Code does not trust yet is refused with `open claude in <dir> once to trust
+it, or start the agent yourself`, and the other refusals say why). When it starts one somewhere new to the fleet, main chat says so in one line that stays:
+`manager started @kit in ~/proj/api (a new directory for this fleet)`.
+
 **`@` is overloaded, exactly as in Claude Code.** `@sydney` is a session if a live session is
 called that; otherwise `@src/main.go` is a file path and passes straight through to the agent.
 Live names win, and Wake shows you what it resolved to.
@@ -139,11 +146,10 @@ An `@all` lands in every conversation it reached, for the same reason: a pane th
 shows an agent answering something that pane never mentions. Main chat still draws it once — one
 broadcast is one thing you said.
 
-**One limit worth knowing.** This applies to conversations Wake is holding — ones you have open,
-or had open and closed with `⌃W`. A conversation you have *never* opened is filled from Claude's
-own transcript the first time you open it, and that file records what the agent received, so that
-one line comes back without the `@name` and without the label. Everything after you open the pane
-is labelled.
+**One limit worth knowing.** This applies to conversations Wake is holding — ones you have open.
+A conversation you have *never* opened, or closed with `⌃W`, is filled from Claude's own transcript
+when you open it, and that file records what the agent received, so that one line comes back without
+the `@name` and without the label. Everything after you open the pane is labelled.
 
 ## The panes
 
@@ -264,7 +270,8 @@ Two things about it are deliberate and unlike every chat app:
 - **The rules do not move.** A marker that relocates every time you leave erases the landmark
   exactly when you are using it.
 - **You see the newest three.** Older boundaries are dropped, because each one is two lines in the
-  loudest colour on screen and they all land in the band you scroll back through.
+  loudest colour on screen and they all land in the band you scroll back through. A conversation
+  you closed with `⌃W` and opened again keeps only the newest.
 
 A window resize can remove surplus rules from the screen. That is expected: it only ever removes
 ones the cap had already excluded, and it never moves one that survives.

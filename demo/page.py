@@ -336,6 +336,7 @@ def hero() -> str:
     <div class="meta">
       <a class="pill" href="{LATEST}"><b>Download</b> — latest release&nbsp;→</a>
       <span class="pill req"><b>requires Claude&nbsp;Code</b> — installed and signed in</span>
+      <span class="pill"><b>macOS and Linux</b> supported — Windows and others coming soon</span>
       <span class="pill"><b>Go</b> · Bubble&nbsp;Tea</span>
       <span class="pill">no screen-scraping — <b>structured JSON only</b></span>
       <span class="pill">stream-json over a <b>daemon socket</b></span>
@@ -390,6 +391,14 @@ def requirements_section() -> str:
             "Installed, on your <code>PATH</code>, and authenticated — a Claude subscription or an "
             "API key that Claude&nbsp;Code accepts. Wake adds no model access of its own. "
             "<code>/login</code> inside main chat shows the auth status it found.",
+        )
+    }{
+        note(
+            "Platforms",
+            "macOS and Linux are supported, on amd64 and arm64. Windows and other platforms are "
+            "coming soon. Until then, Wake runs on a Windows machine inside WSL2, as the Linux "
+            f'program it is there; <a href="{GITHUB}/blob/main/docs/user_manual/01-getting-started.md#windows-wsl2">'
+            "the getting-started guide</a> says how.",
         )
     }{
         note(

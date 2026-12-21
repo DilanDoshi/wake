@@ -167,7 +167,7 @@ command that ships without a line here fails the build; `/wake-help` draws the s
 /manager                            the switch: start one, wake a parked one, or park a running one
 /manager-stop                       end the manager for good (a fresh /manager starts a new one)
 /board                              the fleet as one row per agent; ⇥ tiles it into a live wall; a fleet bigger than the screen scrolls
-/status [@who]                      an agent's own facts — state, ids, model, context, effort, permission mode, team, builds; read-only
+/status [@who]                      an agent's own facts — state, ids, model, context, effort, permission mode, team, builds, what this window holds in memory; read-only
 /usage [@who]                       the plan's session and weekly limits, each agent's turns, tokens and context, and tokens by model; @who highlights that agent; read-only (see below)
 /workflows [@who]                   a Workflow run's phases and agents: filter them, stop the run, or save its script as a command
 /wake-name [<name>]                 rename this fleet; bare says its name
