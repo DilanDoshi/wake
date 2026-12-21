@@ -12,7 +12,6 @@ package ui
 import (
 	"fmt"
 	"strings"
-	"unicode"
 
 	tea "github.com/charmbracelet/bubbletea"
 
@@ -64,25 +63,6 @@ func (a App) pauseAgent(arg string) (App, tea.Cmd) {
 		return a, nil
 	}
 	return a.pauseTeam(target.team, target.members)
-}
-
-// mentionedPause is `@who /pause`, folded into `/pause @who` for any who - the
-// manager, a parked or ended agent, `@all`, a word nobody answers to - so it is
-// done or refused as that is, and never sent as text: claude has no /pause to
-// read, and the manager holds an interrupt tool.
-func (a App) mentionedPause(wire string) (App, tea.Cmd, bool) {
-	// Any space ends the mention, a newline too, as core.Resolve splits it.
-	body := strings.TrimSpace(wire)
-	at := strings.IndexFunc(body, unicode.IsSpace)
-	if at < 0 {
-		return a, nil, false
-	}
-	who, mention := strings.CutPrefix(body[:at], agentPrefix)
-	rest := strings.Join(strings.Fields(body[at:]), " ")
-	if word, ok := leadingRoomTargetCommand(rest); !mention || !ok || word != pauseCommand {
-		return a, nil, false
-	}
-	return a.mentionCommand(who, rest)
 }
 
 // waiting is whether an agent is stopped on an ask. Its own state says so, and so
