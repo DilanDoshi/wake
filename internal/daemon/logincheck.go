@@ -152,13 +152,16 @@ func (s *server) resumeLooks(now time.Time) {
 }
 
 // waitForLogin records that the stop that hit at looked and found the login not
-// signed in, and when it looks again.
+// signed in, and when it looks again. A newer login supersedes a BUG-64 retry the
+// last one armed: its count starts over, as a login's resume starts it, and the
+// retry would otherwise write a "continue" the look is holding back.
 func (a *agent) waitForLogin(at, look time.Time) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	if a.limit.at.Equal(at) {
 		a.limit.looks++
 		a.limit.look = look
+		a.limit.retry, a.limit.tries = time.Time{}, 0
 	}
 }
 

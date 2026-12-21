@@ -120,14 +120,20 @@ func (r Room) noteResume(id string, ev core.Event) Room {
 	if ev.Subagent != nil {
 		return r
 	}
-	heads := r.toldHeads(id)
-	switch {
+	switch heads := r.toldHeads(id); {
 	case len(heads) > 0 && ev.Notice == core.NoticeLoginNotReady && ev.Retry != nil:
 		return r.toldLine(heads[len(heads)-1], resumeWaiting, ev.Retry.Delay)
 	case ev.ModelOutput():
-		for _, head := range heads {
-			r = r.toldLine(head, resumeSettled, 0)
-		}
+		return r.settleResume(id)
+	}
+	return r
+}
+
+// settleResume settles every line of the agent's still being told: the agent has
+// run, whatever came of the turn.
+func (r Room) settleResume(id string) Room {
+	for _, head := range r.toldHeads(id) {
+		r = r.toldLine(head, resumeSettled, 0)
 	}
 	return r
 }
@@ -198,12 +204,20 @@ func (a App) hasToldLine(id string) bool {
 	return false
 }
 
-// observeResume tells every chat's open resume line what the agent's event means
-// for it (noteResume). The line is the room's alone: a conversation draws each
-// resume as the record it is.
+// observeResume tells every chat's lines of the agent's what its event means for
+// them (noteResume), and a turn of its own that ended without the API failing it
+// settles them too: it ran, said or not. The lines are the room's alone: a
+// conversation draws each resume as the record it is.
 func (a App) observeResume(id string, ev core.Event) App {
-	if ev.Notice != core.NoticeLoginNotReady && !ev.ModelOutput() || !a.hasToldLine(id) {
+	agent, _ := a.fleet.Agent(id)
+	ranWell := ev.Kind == core.KindTurnEnd && ev.Subagent == nil && !agent.failed
+	if ev.Notice != core.NoticeLoginNotReady && !ev.ModelOutput() && !ranWell || !a.hasToldLine(id) {
 		return a
 	}
-	return a.eachRoomKept(func(r Room) Room { return r.noteResume(id, ev) })
+	return a.eachRoomKept(func(r Room) Room {
+		if ranWell {
+			return r.settleResume(id)
+		}
+		return r.noteResume(id, ev)
+	})
 }

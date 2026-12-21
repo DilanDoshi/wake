@@ -28,6 +28,9 @@ names a new account before a running claude can take its login, and the line was
     tick while an agent's input is full, which asks again), and nothing is armed when none waits ("cheap
     to leave open"). BUG-64's retries (15 s, 1 min, 5 min) are the backstop and unchanged. 30 s is under the 43 s the owner's own
     switch took, which is not a number to chase: a wait is only worth what the next resume would have cost, and that is 15 s.
+  - **A look supersedes the BUG-64 retry a failed resume armed** (`waitForLogin` clears `retry` and `tries`, the count a login's
+    resume starts over as well): a retry the new login's look is holding back would write the `continue` it waits to write, and
+    being in the past it would keep the resume goroutine's timer firing (the adversarial review).
   - **A config signal does not look again**: `.claude.json` is written by every running claude all day, so a look per write would
     be a poll by another name. Only the timer looks, and a wait whose account is no longer the one signed in - the operator went
     back, or logged out - ends, the stop left to its next login or its reset.
@@ -40,8 +43,8 @@ names a new account before a running claude can take its login, and the line was
   record it is. The daemon marks a resume it has just written `core.Event.Resuming`, and the head line of the run (the fold's own,
   `roomresumefold.go`) reads:
   - `↻ resuming kit after the usage limit…` (or `the connection came back`, `the fleet was reopened`) until something is known;
-  - `↻ kit resumed after the usage limit` once **the agent's own model output** arrives (a subagent's and a local command's reply
-    prove nothing), redrawn in place;
+  - `↻ kit resumed after the usage limit` once **the agent's own model output** arrives, or its own turn ends without the API failing it (an
+    interrupt, a silent turn; a subagent's output and a local command's reply prove nothing), redrawn in place;
   - `↻ kit: the new login isn't ready yet - trying again in 1m` on the daemon's `core.NoticeLoginNotReady`, with the wait the daemon
     holds (`Event.Retry.Delay`, off `usageStop.retry`: the real next try, not a copy of `loginRetries`), or `the new login isn't
     ready - stopped trying until the next login or the reset` when none is left;

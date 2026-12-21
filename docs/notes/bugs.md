@@ -2099,6 +2099,6 @@ timer (`usageStop.look`), four looks in all, and when the last wait is out resum
 output, the daemon's `core.NoticeLoginNotReady` with the real wait (`the new login isn't ready yet - trying again in 1m`, or that it
 stopped trying), `- and stopped again` when the turn failed some other way. Decided in `decisions.md` (2026-12-21).
 
-Held by `loginwait_e2e_test.go` (the wait, the cap, the environment, a wait ended by the account coming back), `usagelimit_e2e_test.go`'s
+Held by `loginwait_e2e_test.go` and `logincheck_test.go` (the wait, the cap, one look for the fleet and none for a config write, the schedule, each condition that ends or holds a look, the environment), `usagelimit_e2e_test.go`'s
 `TestAFailedLoginResumeSaysWhenItWillTryAgain`, `roomresumestate_test.go` and the screen test `loginresumescreen_unix_test.go`. Red
 before: the daemon resumed at once and never asked.

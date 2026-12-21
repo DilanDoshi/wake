@@ -12,6 +12,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -103,6 +104,7 @@ func awaitLooks(t *testing.T, loginFile string, n int) {
 // "continue": the daemon looks again, and writes it once, when they can.
 func TestALoginsResumeWaitsUntilTheNewLoginReads(t *testing.T) {
 	compressLoginWaits(t)
+	loginWaits = []time.Duration{300 * time.Millisecond, 300 * time.Millisecond, 300 * time.Millisecond, 300 * time.Millisecond}
 	loginFile := filepath.Join(t.TempDir(), "login")
 	t.Setenv(fakeLoginFileEnv, loginFile)
 	c, dir := limitedFleet(t, noResetNamed)
@@ -119,18 +121,46 @@ func TestALoginsResumeWaitsUntilTheNewLoginReads(t *testing.T) {
 		t.Fatal(err)
 	}
 	c.awaitResumed(id)
+	if got := looks(loginFile); got != 3 { // the two before the login read, and the one that saw it
+		t.Errorf("the daemon resumed after %d looks, want the first one that read the login (3)", got)
+	}
 	c.awaitEvent(id, "working as acct-b")
-	pastTheLooks()
+	time.Sleep(2 * loginWaits[0]) // a second continue, if one were coming, comes by now
 	continuesSent(c, id, "continues=1 marked=1")
 }
 
-// pastTheLooks waits out every look a login could still make.
-func pastTheLooks() {
-	var all time.Duration
-	for _, d := range loginWaits {
-		all += d
+// A config write is not a reason to look: every running claude writes that file
+// all day. Only the timer looks, and one look serves every agent a wait holds.
+func TestAConfigWriteDuringAWaitDoesNotLookAndOneLookServesEveryAgent(t *testing.T) {
+	compressLoginWaits(t)
+	loginWaits = []time.Duration{400 * time.Millisecond, 400 * time.Millisecond, 400 * time.Millisecond, 400 * time.Millisecond}
+	loginFile := filepath.Join(t.TempDir(), "login")
+	t.Setenv(fakeLoginFileEnv, loginFile)
+	c, dir := limitedFleet(t, noResetNamed)
+	ids := []string{testSessionID("f6f6"), testSessionID("f7f7"), testSessionID("f8f8")}
+	for i, name := range []string{"sydney", "maya", "kit"} {
+		stopOnLimit(t, c, ids[i], name)
 	}
-	time.Sleep(4 * all)
+
+	signIn(t, dir, "acct-b", "2")
+	awaitLooks(t, loginFile, 1)
+	for i := range 6 {
+		signIn(t, dir, "acct-b", strconv.Itoa(10+i)) // the file moves, the account does not
+	}
+	time.Sleep(150 * time.Millisecond)
+	if got := looks(loginFile); got != 1 {
+		t.Fatalf("%d looks for three agents and six config writes, want the one", got)
+	}
+
+	if err := os.WriteFile(loginFile, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	for _, id := range ids {
+		c.awaitResumed(id)
+	}
+	if got := looks(loginFile); got != 2 {
+		t.Errorf("%d looks in all, want 2: the first, and the one that read the login for all three", got)
+	}
 }
 
 // A login that never reads is looked at len(loginWaits) times, and resumed once the

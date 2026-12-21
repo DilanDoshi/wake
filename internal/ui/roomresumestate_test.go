@@ -7,6 +7,7 @@ package ui
 // fact, as before (roomresumefold_test.go).
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 	"time"
@@ -271,5 +272,102 @@ func TestTheDaemonsWordRetellsTheNewestLineOnly(t *testing.T) {
 	got := rowsWith(r, "↻")
 	if len(got) != 2 || got[0] != resumingLine || !strings.Contains(got[1], "trying again in 1m") {
 		t.Errorf("the word retold %q, want the older line as it was and the newer retold", got)
+	}
+}
+
+// A resumed turn that ends without the API failing it - interrupted, or one that
+// said nothing - has run, so the line reads resumed; a turn the API failed does not,
+// and the daemon's word stands.
+func TestATurnThatEndedWellSettlesTheLineAndAFailedOneDoesNot(t *testing.T) {
+	fresh(t)
+	sydney := Agent{ID: "s1", Name: "sydney"}
+	newApp := func() App {
+		a := dmApp(nil, Stream{}, "s1", "sydney")
+		a = a.applyStatus(&rpc.Status{Sessions: []rpc.SessionStatus{{ID: "s1", Name: "sydney", State: rpc.StateIdle}}})
+		a.room = a.room.SetSize(120, 40)
+		return a.observe("s1", liveResume(sydney, false))
+	}
+	a := newApp().observe("s1", core.Event{Kind: core.KindTurnEnd, SessionID: "s1"})
+	if got := onlyRow(t, a.room); got != resumedLine {
+		t.Errorf("a turn that ended well left the line %q, want %q", got, resumedLine)
+	}
+
+	a = newApp().observe("s1", core.Event{Kind: core.KindAPIError, Notice: core.NoticeAPIError, SessionID: "s1", Text: notLoggedInText})
+	a = a.observe("s1", notReady(sydney, 15*time.Second)).observe("s1", core.Event{Kind: core.KindTurnEnd, SessionID: "s1"})
+	if got := onlyRow(t, a.room); !strings.Contains(got, "trying again in 15s") {
+		t.Errorf("a failed turn's end changed the daemon's word to %q", got)
+	}
+}
+
+const notLoggedInText = "Not logged in · Please run /login"
+
+// A failed turn's marker the run already drew is swallowed, and still tells the
+// head: the second resume that fails reads stopped again, not resuming.
+func TestASwallowedFailedMarkerStillTellsTheHead(t *testing.T) {
+	r := foldRoom().Append(liveResume(foldSydney, false), foldSydney)
+	failed, by := foldMarker(foldSydney, true)
+	r = r.Append(failed, by)
+	r = r.Append(liveResume(foldSydney, false), foldSydney)
+	if got, want := onlyRow(t, r), "↻ resuming sydney after the usage limit… ×2"; got != want {
+		t.Fatalf("the second try drew %q, want %q", got, want)
+	}
+	r = r.Append(failed, by) // the run's marker is drawn: this one folds away
+	if got, want := onlyRow(t, r), "↻ sydney resumed after the usage limit - and stopped again ×2"; got != want {
+		t.Errorf("the second failure drew %q, want %q", got, want)
+	}
+}
+
+// Any first output of the agent's own says it took: prose, a tool call, thinking.
+func TestEveryKindOfFirstOutputSettlesTheLine(t *testing.T) {
+	for _, kind := range []core.EventKind{core.KindAssistantText, core.KindToolUse, core.KindThinking} {
+		r := foldRoom().Append(liveResume(foldSydney, false), foldSydney)
+		r = r.noteResume("s1", core.Event{Kind: kind, SessionID: "s1", Text: "x"})
+		if got := onlyRow(t, r); got != resumedLine {
+			t.Errorf("%v as the first output left the line %q", kind, got)
+		}
+	}
+}
+
+// A line the focus hides is retold without a row drawn - the row at its place is a
+// neighbour's - and shows as it was told when the focus lets it go.
+func TestAHiddenLineIsRetoldWithoutTouchingTheRowsShown(t *testing.T) {
+	r := foldRoom().Append(liveResume(foldSydney, false), foldSydney)
+	r = r.Append(foldProse(foldJohn, "john before"), foldJohn).WithFocus("s2", "john")
+	before := strings.Join(foldedRows(r), "\n")
+	r = r.noteResume("s1", notReady(foldSydney, time.Minute))
+	if after := strings.Join(foldedRows(r), "\n"); after != before {
+		t.Fatalf("retelling a hidden line moved what is shown:\n%s\n---\n%s", before, after)
+	}
+	r = r.WithFocus("", "")
+	if got := rowsWith(r, "↻"); len(got) != 1 || !strings.Contains(got[0], "trying again in 1m") {
+		t.Errorf("unfocused, the line reads %q, want it retold", got)
+	}
+}
+
+// The notes follow their lines through a restore merge and a reclaim.
+func TestTheNotesOfLiveLinesSurviveAMergeAndGoWithAReclaim(t *testing.T) {
+	r := foldRoom().Append(liveResume(foldSydney, false), foldSydney)
+	r = r.Before(restoredBroadcast("earlier", time.Now().Add(-time.Hour)))
+	if got := onlyRow(t, r); got != resumingLine || len(r.notes) != 1 {
+		t.Errorf("after a restore merge the line reads %q with %d notes, want it told and kept", got, len(r.notes))
+	}
+	for i := 0; r.said.first() == 0; i++ {
+		r = r.Append(foldProse(foldJohn, fmt.Sprintf("john %d", i)), foldJohn)
+	}
+	if len(r.notes) != 0 {
+		t.Errorf("the head left with its chunk but its note stayed: %v", r.notes)
+	}
+}
+
+// What a chat holds is asked of every chat, not the main chat alone.
+func TestAToldLineInATeamChatIsFound(t *testing.T) {
+	chat := foldRoom().Append(liveResume(foldSydney, false), foldSydney)
+	a := dmApp(nil, Stream{}, "s1", "sydney")
+	a.teamChats = map[string]Room{teamChatID("backend"): chat}
+	if !a.hasToldLine("s1") {
+		t.Error("a line told only in a team chat was not found")
+	}
+	if a.hasToldLine("s2") {
+		t.Error("another agent's line was found")
 	}
 }
