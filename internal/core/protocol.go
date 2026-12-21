@@ -482,8 +482,8 @@ func initFacts(f wireFrame) *SessionFacts {
 		return nil
 	}
 	return &SessionFacts{
-		Model:         f.Model,
-		Dir:           f.Cwd,
+		Model: f.Model, Dir: f.Cwd,
+		KeySource:     f.APIKeySource,
 		MCPServers:    mcpServers(f.MCPServers),
 		SlashCommands: nonEmpty(f.SlashCommands),
 		Agents:        nonEmpty(f.Agents),

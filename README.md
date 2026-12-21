@@ -118,6 +118,7 @@ command it has, read from the build itself and narrowed as you type.
 wake                    start a new fleet, name it, and open it
 wake --fleet <name>     open one that already exists, as `⌃Q` left it (a bare `wake` always makes a new one)
 wake --max-agents <n>   run at most n sessions at once, 1 to 50 (50 unless set); also with new, attach, manager
+wake --no-api-key       agents use your claude.ai login, never ANTHROPIC_API_KEY or ANTHROPIC_AUTH_TOKEN; also WAKE_NO_API_KEY=1; with new, attach, manager, fork, import
 wake fleets             every fleet on this machine, and what each is: running, parked, crashed or stopped
 wake new [name]         open a conversation with a new agent, with a name you choose
 wake attach <who>       open a conversation with one already running, by name or id

@@ -88,6 +88,7 @@ func (a App) observe(sessionID string, ev core.Event) App {
 		// the whole Agent would copy the dms map per token - the cost
 		// App.wants exists to avoid.
 		a = a.refreshedBar(sessionID)
+		a = a.notedEnvInit(sessionID)
 	}
 
 	// A DM-sent turn (inDM) is held out of the room only while its DM is on

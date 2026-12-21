@@ -128,7 +128,8 @@ type wireFrame struct {
 	// a delta: it is read as the latest value and never accumulated, which is
 	// what keeps it clear of the /clear reset that CLAUDE.md warns spend
 	// accounting about.
-	Model string `json:"model"`
+	Model        string `json:"model"`
+	APIKeySource string `json:"apiKeySource"` // SessionFacts.KeySource
 
 	// Cwd is the directory an init frame says the session is running in - on
 	// init and on no other frame, which is what makes it safe to merge. Read

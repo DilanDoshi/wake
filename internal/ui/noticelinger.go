@@ -53,6 +53,12 @@ type stuckPin struct {
 	said   string
 	format string
 	parked bool
+
+	// standing is a failure only a change of environment lifts (envcredential.go):
+	// a park or a wake is no step towards it, so the pin is drawn as it was said
+	// whatever the agent's state, and no resume unpins it.
+	standing bool
+	login    loginKind // standing's cause: which credential, read again each draw
 }
 
 // armNoticeLinger times the newest report, once. Run after every message, so a

@@ -97,12 +97,13 @@ func (s *Session) startAgent(ctx context.Context) (*agentProcess, error) {
 	if err != nil {
 		return nil, err
 	}
-	cmd, launcher, err := agentCommand(ctx, s.cfg.Launcher, s.cfg.Dir, args)
+	env := agentEnv(os.Environ(), s.cfg.NoEnvCredentials)
+	cmd, launcher, err := agentCommand(ctx, s.cfg.Launcher, s.cfg.Dir, args, env)
 	if err != nil {
 		return nil, fmt.Errorf("prepare claude for session %s in %s: %w", s.cfg.SessionID, s.cfg.Dir, err)
 	}
 	if cmd.Env == nil {
-		cmd.Env = agentEnv(os.Environ())
+		cmd.Env = env
 	}
 	errTail := &tailWriter{max: stderrTailBytes}
 	cmd.Stderr = errTail

@@ -175,7 +175,7 @@ func signalAgentLauncher(sig syscall.Signal) error {
 	select {}
 }
 
-func agentCommand(ctx context.Context, launcher AgentLauncher, dir string, args []string) (*exec.Cmd, *agentLauncherPipes, error) {
+func agentCommand(ctx context.Context, launcher AgentLauncher, dir string, args, env []string) (*exec.Cmd, *agentLauncherPipes, error) {
 	if launcher.executable == "" {
 		cmd := execCommand(ctx, claudeBinary, args...)
 		cmd.Dir = dir
@@ -186,7 +186,7 @@ func agentCommand(ctx context.Context, launcher AgentLauncher, dir string, args 
 		return nil, nil, err
 	}
 	cmd := execCommand(ctx, launcher.executable, append([]string{agentLauncherArg}, args...)...)
-	cmd.Env = append(agentEnv(os.Environ()),
+	cmd.Env = append(env,
 		agentLauncherMarkerEnv+"="+agentLauncherProtocol,
 		agentLauncherDirEnv+"="+dir,
 	)

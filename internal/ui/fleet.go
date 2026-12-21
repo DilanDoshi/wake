@@ -135,6 +135,11 @@ type Agent struct {
 	// one dated to attach time.
 	watchedStart bool
 
+	// login is where the login came from (core.Credential), as a byte beside the
+	// small fields: an Agent is copied into every retained room line, so growing
+	// it costs every event (TestRoomBeforeMetadataAllocationStaysBoundedAtTheCap).
+	login loginKind
+
 	Tool    string
 	ToolArg string
 
@@ -375,7 +380,7 @@ func (f Fleet) WithStatus(st *rpc.Status) Fleet {
 		}
 		// The report is the only route to these - and to PRs - for a client that
 		// attached after they were set. See rpc.SessionStatus.Commands.
-		a = a.withCommands(s.Commands).withAgents(s.Agents).withPRs(s.PRs)
+		a = a.withCommands(s.Commands).withAgents(s.Agents).withPRs(s.PRs).withCredential(s.Credential)
 		// The goal both sets and clears from the report (unlike Commands): the
 		// daemon holds it authoritatively, so its snapshot is never spuriously
 		// empty. The live KindGoal fold is the fresher source for a watching client.
@@ -551,7 +556,7 @@ func (a Agent) withFacts(f *core.SessionFacts) Agent {
 	if len(f.MCPServers) > 0 {
 		a.MCPNeedsAuth = needsAuth(f.MCPServers)
 	}
-	a = a.withCommands(f.SlashCommands).withAgents(f.Agents)
+	a = a.withCommands(f.SlashCommands).withAgents(f.Agents).withEnvKey(f.KeySource)
 	// Summed, not replaced: every result reports its own turn's output.
 	a.Tokens += f.OutputTokens
 	// **Replaced within a message and summed across them**, which is the one

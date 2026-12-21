@@ -52,6 +52,8 @@ type agentLauncherRecord struct {
 	StatusPipeInherited   bool
 	LifetimePipeInherited bool
 	FileCheckpointing     string
+	APIKeyPresent         bool
+	AuthTokenPresent      bool
 }
 
 func TestMain(m *testing.M) {
@@ -113,6 +115,8 @@ func recordAgentLauncherTarget() {
 	_, record.LauncherMarkerPresent = os.LookupEnv(agentLauncherMarkerEnv)
 	_, record.LauncherDirPresent = os.LookupEnv(agentLauncherDirEnv)
 	record.FileCheckpointing = os.Getenv(fileCheckpointingEnv)
+	_, record.APIKeyPresent = os.LookupEnv(EnvAPIKey)
+	_, record.AuthTokenPresent = os.LookupEnv(EnvAuthToken)
 	record.ControlPipeInherited = inheritedAgentLauncherPipe(agentLauncherControlFD, agentLauncherTestControlIDEnv)
 	record.StatusPipeInherited = inheritedAgentLauncherPipe(agentLauncherStatusFD, agentLauncherTestStatusIDEnv)
 	record.LifetimePipeInherited = inheritedAgentLauncherPipe(agentLauncherLifetimeFD, agentLauncherTestLifetimeIDEnv)
@@ -363,16 +367,25 @@ func TestAgentLauncherPreservesTargetAndScrubsPrivateEnvironment(t *testing.T) {
 
 func startRecordedAgentLauncher(t *testing.T) (*Session, string, agentLauncherRecord) {
 	t.Helper()
+	return startRecordedAgentLauncherWith(t, func(*Config) {})
+}
+
+// startRecordedAgentLauncherWith is startRecordedAgentLauncher for a session
+// whose config the caller has changed.
+func startRecordedAgentLauncherWith(t *testing.T, change func(*Config)) (*Session, string, agentLauncherRecord) {
+	t.Helper()
 	launcher := launcherTestFixture(t)
 	wantDir, err := filepath.EvalSymlinks(t.TempDir())
 	if err != nil {
 		t.Fatalf("resolve target directory: %v", err)
 	}
-	s := NewSession(Config{
+	cfg := Config{
 		SessionID: "0a1b2c3d-0000-4000-8000-00000000feed",
 		Dir:       wantDir,
 		Launcher:  launcher,
-	})
+	}
+	change(&cfg)
+	s := NewSession(cfg)
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	t.Cleanup(cancel)
 

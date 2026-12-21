@@ -1306,7 +1306,7 @@ func TestScrubbedEnvDropsNestedSessionIdentityAndKeepsCredentials(t *testing.T) 
 func TestAgentEnvTurnsOnFileCheckpointingUnlessTheOperatorNamedIt(t *testing.T) {
 	in := []string{"PATH=/usr/bin", "CLAUDECODE=1"}
 	before := strings.Join(in, "\x00")
-	got := agentEnv(in)
+	got := agentEnv(in, false)
 	if !slices.Contains(got, fileCheckpointingEnv+"=true") {
 		t.Errorf("agentEnv(%q) = %q, want %s=true added", in, got, fileCheckpointingEnv)
 	}
@@ -1318,7 +1318,7 @@ func TestAgentEnvTurnsOnFileCheckpointingUnlessTheOperatorNamedIt(t *testing.T) 
 	}
 
 	optedOut := []string{"PATH=/usr/bin", fileCheckpointingEnv + "=false"}
-	if got := agentEnv(optedOut); !slices.Equal(got, optedOut) {
+	if got := agentEnv(optedOut, false); !slices.Equal(got, optedOut) {
 		t.Errorf("agentEnv(%q) = %q, want the operator's own value left alone", optedOut, got)
 	}
 }

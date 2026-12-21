@@ -147,6 +147,11 @@ var claudeWireVocabulary = wordSet([]string{
 	// config file above cannot say.
 	"loggedIn", "authMethod",
 
+	// Where a session's login came from, which init and an initialize receipt's
+	// account name (credential.go's Credential reads the two together): a
+	// variable's name or "none", never its value.
+	"apiKeySource", "tokenSource",
+
 	// The image block and its base64 source. Recorded only in
 	// testdata/input/image-block.stdin.jsonl (see notInTheCorpus): Wake writes
 	// it and reads it back off a transcript, but no recorded stdout carries one.
@@ -571,6 +576,11 @@ var deliberatelyGeneric = wordSet([]string{
 	// receipt still takes naming "control_response", which is policed.
 	"commands",
 
+	// An initialize receipt's account, generic for "commands"' reason: plain
+	// English that Wake's own types spell. Not a route in on its own - reaching
+	// the receipt still takes naming "control_response", which is policed.
+	"account",
+
 	// A workflow_agent's own fields, the plainest English among them:
 	// "index" and "title" are a workflow_phase's, "tokens" a
 	// workflow_agent's. Policing any would fire across the tree - Wake's own
@@ -895,7 +905,10 @@ var notNamedByTheAirlock = map[string]string{
 // 282 → 283: "hasTrustDialogAccepted", the folder trust DecodeTrustedDirs reads
 // off Claude's config file so the manager starts an agent only in a folder claude
 // already trusts. Excused in notInTheCorpus: a config key, not a stream.
-const policedWordCount = 283
+// 283 → 285: "apiKeySource" and "tokenSource", where a session's login came from,
+// read off init and an initialize receipt's account. api-error-env-key.jsonl,
+// api-error-env-token.jsonl.
+const policedWordCount = 285
 
 // notWireVocabulary is every remaining string the airlock names: Wake's own
 // error text and the formatting constants. Import paths are skipped

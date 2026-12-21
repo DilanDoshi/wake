@@ -152,6 +152,8 @@ flags, anywhere:
   --fleet <name>          which fleet to talk to; several can run in one directory
   --max-agents <n>        how many sessions the fleet runs at once, 1 to 50 (50 unless set);
                           with wake, new, attach or manager, until the fleet stops
+  --no-api-key            agents ignore ` + list(core.EnvCredentials) + ` and use your
+                          claude.ai login; also WAKE_NO_API_KEY=1; same verbs, until the fleet stops
 
 flags, on the verbs that start a session (` + list(spawningVerbs) + `):
   --effort <level>        ` + list(core.EffortLevels) + `
@@ -222,6 +224,24 @@ func run(args []string, out io.Writer) error {
 		if err := maxAgentsGoesWith(args); err != nil {
 			return err
 		}
+	}
+	// The switch for the environment credentials, the cap's way, with its variable
+	// beside it: one place sets it, from either. The variable is read only where it
+	// applies, so a mistyped one cannot stop `wake stop`.
+	args, noKeyGiven, err := noAPIKeyFlag(args)
+	if err != nil {
+		return err
+	}
+	switch {
+	case noAPIKeyApplies(args):
+		if fleetNoAPIKey, err = noAPIKeyOn(noKeyGiven, os.Getenv(noAPIKeyEnv)); err != nil {
+			return err
+		}
+	case noKeyGiven:
+		return fmt.Errorf("%s sets how a fleet starts its agents, so it goes with wake, %s - not %s",
+			noAPIKeyFlagName, list(noAPIKeyVerbs), args[0])
+	default:
+		fleetNoAPIKey = false
 	}
 	// A bare `wake` with no fleet named starts a **new** one, which is the whole
 	// of the difference between this and every verb below it.
