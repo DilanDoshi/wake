@@ -153,6 +153,7 @@ func TestTheHelpCarriesTheKeyLinesTheSurfacesDraw(t *testing.T) {
 	check("the board (rows)", boardKeyLineRows)
 	check("the board (tiles)", boardKeyLineTiles)
 	check("/status", statusHint)
+	check("/usage", usageKeys)
 	check("the completion menu", completionKeys)
 	check("the /quit @team confirm", quitConfirmKeys)
 	check("the save dialog", saveDialogKeys)
@@ -372,6 +373,7 @@ var surfaceHandlers = map[string][][2]string{
 	"completionKey":   {{"completion.go", "completionKey"}},
 	"cardKey":         {{"cardkeys.go", "cardKey"}},
 	"statusKey":       {{"statuscmd.go", "statusKey"}},
+	"usageKey":        {{"usagemenu.go", "usageKey"}},
 	"dragKey":         {{"agentdrag.go", "dragKey"}},
 	"mcpMenuKey": {
 		{"mcpmenu.go", "mcpMenuKey"}, {"mcpmenu.go", "mcpListKey"}, {"mcpmenu.go", "mcpDetailKey"}, {"mcpmenu.go", "mcpToolsKey"},

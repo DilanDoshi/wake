@@ -145,7 +145,9 @@ func TestEveryChunkSplitRendersAsTheWholeDoes(t *testing.T) {
 	})
 }
 
-// corpusTexts is every distinct assistant block in the recordings, by where it came from.
+// corpusTexts is every distinct assistant block in the recordings, by where it came
+// from, less the replies Wake draws as their own lines (DrawnAsLines): never as
+// markdown or a streamed preview, and their column padding wraps as neither does.
 func corpusTexts(t *testing.T) map[string]string {
 	t.Helper()
 	out := map[string]string{}
@@ -175,7 +177,7 @@ func corpusTexts(t *testing.T) map[string]string {
 					continue // a recorded stderr line or a frame this build does not decode
 				}
 				for _, ev := range evs {
-					if ev.Kind != core.KindAssistantText || ev.Subagent != nil || strings.TrimSpace(ev.Text) == "" || seen[ev.Text] {
+					if ev.Kind != core.KindAssistantText || ev.Subagent != nil || strings.TrimSpace(ev.Text) == "" || seen[ev.Text] || DrawnAsLines(ev) {
 						continue
 					}
 					seen[ev.Text] = true

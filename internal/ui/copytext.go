@@ -39,7 +39,7 @@ func copiedAs(ev core.Event) (rejoin, string) {
 	switch {
 	case ev.Subagent != nil:
 		return rowsAsDrawn, ""
-	case drawnAsLines(ev):
+	case render.DrawnAsLines(ev):
 		return typedRows, ev.Text
 	case ev.Kind == core.KindAssistantText, ev.Kind == core.KindUserText && ev.Echoed:
 		return markdownRows, ev.Text

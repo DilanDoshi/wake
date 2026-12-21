@@ -736,16 +736,6 @@ type Event struct {
 	SessionUsage *SessionUsage `json:"session_usage,omitempty"`
 }
 
-// SessionUsage is the signed-in account's five-hour session window as one API
-// response reported it: the share used, 0 to 1, and when the window resets.
-// Warned and Limited are Claude's own verdict on that window.
-type SessionUsage struct {
-	Used    float64   `json:"used"`
-	Resets  time.Time `json:"resets"`
-	Warned  bool      `json:"warned,omitempty"`
-	Limited bool      `json:"limited,omitempty"`
-}
-
 // apiNotice tells a failed turn by what recovers it: a usage limit its reset, an
 // unreachable API the connection, a dead login a new process, any other named
 // kind the next send. A kind missing or not a string names nothing, and reads as

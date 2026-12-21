@@ -267,6 +267,9 @@ func waitForParentToExit() {
 // stdin, alive until stdin closes.
 func runFakeClaude() int {
 	_ = os.Unsetenv(fakeClaudeEnv)
+	if slices.Contains(os.Args, "--safe-mode") {
+		return fakeUsageOneShot() // the daemon's /usage one-shot - see usageask_test.go
+	}
 	if slices.Contains(os.Args, "--bare") {
 		return fakeOneShot() // the daemon's /list-agents one-shot - see peers_test.go
 	}
@@ -294,6 +297,8 @@ func runFakeClaude() int {
 		return fakeFlood(sid)
 	case "slow":
 		return fakeSlowTurns(sid)
+	case spenderScript:
+		return fakeSpender(sid)
 	case "noisyexit":
 		return fakeNoisyExit(sid)
 	case "delayedexit":

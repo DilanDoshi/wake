@@ -197,6 +197,25 @@ def scrub_reply(body, slash_mapping):
     return bool(held) or isinstance(cmds, list)
 
 
+# A /usage reply ends with a breakdown of the operator's own sessions, skills,
+# plugins and MCP servers. Nothing reads it, so it is cut from its heading to the
+# end of the string, or to the tag that closes the reply's envelope.
+USAGE_BREAKDOWN = re.compile(r"\n\nWhat's contributing to your usage\?.*?(?=</local-command-stdout>|\Z)", re.DOTALL)
+
+
+def scrub_usage_reply(node: object) -> bool:
+    """Cut the breakdown off every string of a frame in place; report whether one was there."""
+    cut = False
+    items = node.items() if isinstance(node, dict) else enumerate(node) if isinstance(node, list) else ()
+    for key, value in list(items):
+        if isinstance(value, str) and USAGE_BREAKDOWN.search(value):
+            node[key] = USAGE_BREAKDOWN.sub("", value)
+            cut = True
+        elif isinstance(value, (dict, list)):
+            cut = scrub_usage_reply(value) or cut
+    return cut
+
+
 def scrub_text(text, names, slash_mapping):
     """Delete environment keys from init frames, then rewrite what identifies."""
     out = []
@@ -216,6 +235,8 @@ def scrub_text(text, names, slash_mapping):
             # in, so the diff is the removal rather than a reformat of 80 files.
             line = json.dumps(frame, separators=(",", ":"), ensure_ascii=False)
         elif (body := reply_body(frame)) is not None and scrub_reply(body, slash_mapping):
+            line = json.dumps(frame, separators=(",", ":"), ensure_ascii=False)
+        elif scrub_usage_reply(frame):
             line = json.dumps(frame, separators=(",", ":"), ensure_ascii=False)
         out.append(line)
 

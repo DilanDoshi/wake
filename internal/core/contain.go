@@ -367,6 +367,14 @@ func containedFacts(f *SessionFacts) *SessionFacts {
 	c.Model, c.Dir = Contained(c.Model), Contained(c.Dir)
 	c.KeySource, c.TokenSource = Contained(c.KeySource), Contained(c.TokenSource)
 	c.SlashCommands, c.Agents = containedAll(c.SlashCommands), containedAll(c.Agents)
+	if c.Spend != nil {
+		spend := make([]ModelSpend, len(c.Spend))
+		for i, m := range c.Spend {
+			m.Model = Contained(m.Model)
+			spend[i] = m
+		}
+		c.Spend = spend
+	}
 	if c.MCPServers != nil {
 		servers := make([]MCPServer, len(c.MCPServers))
 		for i, s := range c.MCPServers {
