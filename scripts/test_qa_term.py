@@ -65,6 +65,26 @@ class Driver(unittest.TestCase):
         found = self.run_verb("wait", "a", r"hi\^\[\[A\^\[\[1;2D\^\]\^\[", "5")
         self.assertEqual(found.returncode, 0, self.run_verb("screen", "a").stdout)
 
+    def test_a_key_that_has_no_name_is_refused_and_nothing_is_sent(self) -> None:
+        self.serve("k", ECHO)
+        for keys in (["q"], ["enter", "q"], ["Enter"]):
+            with self.subTest(keys=keys):
+                out = self.run_verb("key", "k", *keys)
+                self.assertNotEqual(out.returncode, 0)
+                self.assertNotIn("Traceback", out.stderr)
+                self.assertIn(f"unknown key {keys[-1]!r}", out.stderr)
+                self.assertIn("type", out.stderr)
+        self.run_verb("key", "k", "enter")  # the driver is alive, and no refused call sent its named key
+        shown = self.run_verb("screen", "k").stdout
+        self.assertEqual(shown.count("^M"), 1, shown)
+
+    def test_key_with_no_keys_is_refused_not_a_silent_success(self) -> None:
+        self.serve("n", ECHO)
+        out = self.run_verb("key", "n")  # what an unquoted, empty $KEYS in zsh becomes
+        self.assertNotEqual(out.returncode, 0)
+        self.assertNotIn("Traceback", out.stderr)
+        self.assertIn("named key", out.stderr)
+
     def test_a_click_is_a_press_and_a_release_with_its_modifier(self) -> None:
         self.serve("c", ECHO)
         self.run_verb("click", "c", "5", "2", "shift")

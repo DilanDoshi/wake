@@ -46,8 +46,8 @@ The owner's real fleet runs on `~/.wake`, and the owner's login and usage allowa
   `--fleet`, `/wake-name`, `--max-agents`, a stop removing the fleet's directory) run in a **scratch
   `HOME`** (`QA_HOME=$QA_ROOT/home-x QA_NOSOCK=1`, which is refused without the `QA_HOME`): there is no
   login there, so no real turns, which costs nothing and is enough for them.
-- **Models: Haiku 5.5, low effort**, `--model claude-haiku-5-5 --effort low`, and tiny turns (a word spelled
-  backwards). *Standing choice pending the owner's confirmation; until then it is what the v0.1.20 run was
+- **Models: Haiku 5.5, low effort**, `--model claude-haiku-5-5 --effort low`, and tiny turns (a word reversed
+  by `rev`). *Standing choice pending the owner's confirmation; until then it is what the v0.1.20 run was
   approved for, and every other live test is Sonnet-only.* **Verify it from the transcripts** at the end:
   every assistant record names the model, bar claude's own `<synthetic>` resume-close.
 - **The manager is started without `CLAUDE_CODE_SAFE_MODE`** (safe mode starts no MCP server, so it would
@@ -93,7 +93,7 @@ t() { "$QA_ROOT/venv/bin/python" scripts/qa-term.py "$@"; }
 S=$QA_ROOT/s1/wake.sock                        # a fresh directory per scenario
 WAKE_SOCKET=$S scripts/qa-start.sh w1 200 50 "$QA_ROOT/proj/s1" -- wake manager --model claude-haiku-5-5 --effort low
 WAKE_SOCKET=$S scripts/qa-start.sh w2 200 50 "$QA_ROOT/proj/s1" -- wake new maya --model claude-haiku-5-5 --effort low
-t type w2 'spell the word ready backwards, nothing else'; t key w2 enter
+t type w2 'run `echo ready | rev` in bash and reply with only its output'; t key w2 enter   # key: named keys only; text and letters are type
 t wait w2 'ydaer' 60            # a string the prompt never typed; exit 0 on a match, 1 on timeout
 t screen w2                     # the numbered screen;  t rect w2 X0 X1 Y0 Y1;  t grep w2 REGEX
 t click w2 120 4 shift          # 0-based cells; shift|ctrl|both; drag, wheel, status, quit
@@ -210,8 +210,10 @@ severity, each waiver and who gave it, and the areas not run with the reason.
 
 ## Traps this run has met
 
-- **Main chat and a conversation echo what you typed.** Ask for a transformation (a word backwards) so the
-  string you wait for is one you never typed; a wait on a word the prompt contains passes at once.
+- **Main chat and a conversation echo what you typed.** Wait for a string you never typed, one a command
+  prints: ``run `echo KIWI | rev` in bash and reply with only its output``, then wait for `IWIK`. A wait on a
+  word the prompt contains passes at once, and a model asked to reverse the word itself can get it wrong
+  (Sonnet at low effort answered `WIKI` for `KIWI`).
 - **`esc esc` with a prefilled draft clears the draft**; the rewind picker needs a second `esc esc`. The
   picker lists the newest prompt first and starts on it, so one `↓` is the *older* of two. A first `esc` in
   main chat with no agent selected raises a notice.

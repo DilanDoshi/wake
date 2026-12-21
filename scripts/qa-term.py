@@ -8,8 +8,9 @@ screen in pyte; every other verb is one short request to it.
 
     qa-term.py serve NAME COLS ROWS -- CMD ...     (scripts/qa-start.sh does this, with its guards)
     qa-term.py type NAME TEXT          literal text          send NAME 'ESCAPES'   python-style escapes
-    qa-term.py key NAME KEY ...        enter esc tab shift-tab bs space up down left right
+    qa-term.py key NAME KEY ...        named keys only: enter esc tab shift-tab bs space up down left right
                                        shift-up/down/left/right alt-enter pgup pgdn ctrl-<letter> ctrl-]
+                                       (a letter or a digit is `type`; an unknown name sends nothing)
     qa-term.py screen NAME             the whole screen, numbered
     qa-term.py rect NAME X0 X1 Y0 Y1   a rectangle (columns are cut as characters, not bytes)
     qa-term.py grep NAME REGEX         the numbered rows that match
@@ -218,6 +219,14 @@ def main() -> None:
     elif verb == "type":
         send(name, a[2])
     elif verb == "key":
+        if not a[2:]:
+            sys.exit("key needs at least one named key; letters and text go through `type`")
+        for k in a[2:]:
+            if k not in KEYS:  # before any is sent: a refused call writes nothing
+                sys.exit(
+                    f"unknown key {k!r}: `key` takes named keys only; "
+                    "letters and text go through `type`"
+                )
         for k in a[2:]:
             send(name, KEYS[k])
             time.sleep(0.12)
