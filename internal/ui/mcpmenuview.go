@@ -1,11 +1,14 @@
 package ui
 
-// How the /mcp menu draws: Claude Code's own layout - servers grouped by where
-// they are configured, a ✔ ⚠ ✘ ⊘ glyph and a status per row, a detail view with
-// numbered actions - inside the titled box the resume picker uses.
+// How the /mcp menu draws: Claude Code's own pages (matched against 2.1.354,
+// maintained by hand) - servers grouped by where they are configured with a
+// ✔ ⚠ ✘ ◯ glyph and a status per row, a detail page of bold-labelled rows and
+// its actions, a tool list and a tool's page - inside the titled box the resume
+// picker uses.
 
 import (
-	"fmt"
+	"path/filepath"
+	"sort"
 	"strings"
 
 	"github.com/charmbracelet/lipgloss"
@@ -21,28 +24,45 @@ const (
 	// mcpConnectorSignIn is where a claude.ai connector is signed in to: on
 	// claude.ai, not in a terminal - the connector's auth lives with the account.
 	mcpConnectorSignIn = "sign in on claude.ai (Settings → Connectors), then Reconnect"
+
+	mcpHeading   = "MCP servers"
+	mcpLearnMore = "Learn more: https://code.claude.com/docs/en/mcp"
+
+	// mcpCursor leads the cursored row, as Claude's does.
+	mcpCursor = "❯ "
+	mcpIndent = "  "
+
+	// mcpTailGap is the space between the longest name that has a tail (a tool
+	// count, "needs sign-in") and that column.
+	mcpTailGap = 3
 )
 
-// mcpScopes is the list's grouping, closest scope first - the precedence
-// Claude Code resolves a name clash by. where is the file a scope lives in.
-var mcpScopes = []struct{ scope, title, where string }{
-	{core.MCPScopeLocal, "Local MCPs", "~/.claude.json, this project"},
-	{core.MCPScopeProject, "Project MCPs", ".mcp.json"},
-	{core.MCPScopeUser, "User MCPs", "~/.claude.json"},
-	{core.MCPScopePlugin, "Plugin MCPs", ""},
-	{core.MCPScopeClaudeAI, "claude.ai", ""},
-	{core.MCPScopeManaged, "Managed MCPs", ""},
-	{core.MCPScopeEnterprise, "Managed MCPs", ""},
-	{core.MCPScopeDynamic, "Session MCPs", ""},
+// mcpScopes is the list's grouping, in the order Claude Code draws it. placed
+// means the header names where the scope is configured, in parentheses; a
+// server of any other scope - a --mcp-config one included - lands under
+// "Other MCPs", which is where Claude puts it.
+var mcpScopes = []struct {
+	scope, title string
+	placed       bool
+}{
+	{core.MCPScopeProject, "Project MCPs", true},
+	{core.MCPScopeLocal, "Local MCPs", true},
+	{core.MCPScopeUser, "User MCPs", true},
+	{core.MCPScopePlugin, "Plugin MCPs", false},
+	{core.MCPScopeClaudeAI, "claude.ai", false},
+	{core.MCPScopeManaged, "Managed MCPs", false},
+	{core.MCPScopeEnterprise, "Managed MCPs", false},
 }
+
+const mcpOtherTitle = "Other MCPs"
 
 type mcpGroup struct {
 	title, where string
 	servers      []core.MCPServerStatus
 }
 
-// mcpGroups splits the servers by scope, in mcpScopes' order, with any scope
-// this build does not know last under its own name.
+// mcpGroups splits the servers by scope in mcpScopes' order, each group by name,
+// with every scope this build does not list last under "Other MCPs".
 func mcpGroups(servers []core.MCPServerStatus) []mcpGroup {
 	var groups []mcpGroup
 	known := map[string]bool{}
@@ -54,9 +74,14 @@ func mcpGroups(servers []core.MCPServerStatus) []mcpGroup {
 				in = append(in, s)
 			}
 		}
-		if len(in) > 0 {
-			groups = append(groups, mcpGroup{sc.title, sc.where, in})
+		if len(in) == 0 {
+			continue
 		}
+		where := ""
+		if sc.placed {
+			where = tildePaths(in[0].Location)
+		}
+		groups = append(groups, mcpGroup{sc.title, where, byName(in)})
 	}
 	var other []core.MCPServerStatus
 	for _, s := range servers {
@@ -65,24 +90,57 @@ func mcpGroups(servers []core.MCPServerStatus) []mcpGroup {
 		}
 	}
 	if len(other) > 0 {
-		groups = append(groups, mcpGroup{"Other MCPs", "", other})
+		groups = append(groups, mcpGroup{mcpOtherTitle, "", byName(other)})
 	}
 	return groups
 }
 
-// mcpLook is a state's glyph, its colour and its words.
+// byName is a copy of servers sorted by name, case aside, as Claude lists them.
+func byName(servers []core.MCPServerStatus) []core.MCPServerStatus {
+	out := append([]core.MCPServerStatus(nil), servers...)
+	sort.SliceStable(out, func(i, j int) bool {
+		return strings.ToLower(out[i].Name) < strings.ToLower(out[j].Name)
+	})
+	return out
+}
+
+// tildePaths is a location with the home directory written as ~, wherever a
+// path starts in it: the file, and the project a local server is private to.
+func tildePaths(loc string) string {
+	home, err := core.HomeDir()
+	if err != nil || loc == "" {
+		return loc
+	}
+	shorten := func(path string) string {
+		switch {
+		case path == home:
+			return homeGlyph
+		case strings.HasPrefix(path, home+string(filepath.Separator)):
+			return homeGlyph + path[len(home):]
+		}
+		return path
+	}
+	const project = " [project: "
+	file, rest, hasProject := strings.Cut(loc, project)
+	if !hasProject || !strings.HasSuffix(rest, "]") {
+		return shorten(loc)
+	}
+	return shorten(file) + project + shorten(rest[:len(rest)-1]) + "]"
+}
+
+// mcpLook is a state's glyph on the list, its colour and its words.
 func mcpLook(state string) (string, lipgloss.Style, string) {
 	switch state {
 	case core.MCPConnected:
 		return "✔", ToolOkStyle, "connected"
 	case core.MCPNeedsAuth:
-		return "⚠", warnStyle, "needs authentication"
+		return "⚠", warnStyle, "needs sign-in"
 	case core.MCPFailed:
 		return "✘", ErrorStyle, "failed"
 	case core.MCPDisabled:
-		return "⊘", HintStyle, "disabled"
+		return "◯", HintStyle, "disabled"
 	case core.MCPPending:
-		return "○", HintStyle, "connecting…"
+		return "…", HintStyle, "connecting…"
 	}
 	return "?", HintStyle, state
 }
@@ -114,26 +172,35 @@ func (m MCPMenu) View(width, maxRows int) string {
 		lines, focus = m.detailLines(inner)
 	case mcpTools:
 		lines, focus = m.toolLines(inner)
+	case mcpTool:
+		lines, focus = m.toolPage(inner), 0
 	default:
 		lines, focus = m.listLines(inner)
 	}
+	lines = append(lines, "")
+	for _, row := range strings.Split(ansi.Wrap(m.keyHint(), inner, ""), "\n") {
+		lines = append(lines, mutedLine(row, inner))
+	}
 	lines = windowed(lines, focus, maxRows-2)
 	body := lipgloss.NewStyle().PaddingLeft(1).Render(strings.Join(lines, "\n"))
-	return titledBox(body, w, BoxStyle.Padding(0), m.title(), m.keyHint(), AccentStyle, HintStyle)
+	return titledBox(body, w, BoxStyle.Padding(0), m.title(), "", AccentStyle, HintStyle)
 }
 
 // mcpAliasKeys are the keys the menu binds and its key line leaves off: a server's
-// numbered actions, and ⌃C, which closes it and parks.
-const mcpAliasKeys = "1-9 run the numbered action · ⌃C closes the menu and parks the agent in front of you"
+// actions by their position, and ⌃C, which closes it and parks.
+const mcpAliasKeys = "↵ is the enter the lines above name · 1-9 run the action in that position · ⌃C closes the menu and parks the agent in front of you"
 
+// The key lines, in Claude Code's words, under the page as Claude's are.
 func (m MCPMenu) keyHint() string {
 	switch m.Level {
 	case mcpDetail:
-		return "↑↓ move · ↵ choose · esc back"
+		return "↑/↓ to navigate · enter to select · esc to go back"
 	case mcpTools:
-		return "↑↓ move · esc back"
+		return "↑/↓ to navigate · enter to view · esc to go back"
+	case mcpTool:
+		return "esc to go back"
 	}
-	return "↑↓ move · ↵ open · esc close"
+	return "↑/↓ to navigate · enter to view · esc to close"
 }
 
 // windowed keeps the focused line in view when the lines outgrow the box.
@@ -145,6 +212,8 @@ func windowed(lines []string, focus, rows int) []string {
 	return lines[start : start+rows]
 }
 
+var mcpBold = lipgloss.NewStyle().Bold(true)
+
 func (m MCPMenu) listLines(width int) ([]string, int) {
 	if !m.Loaded {
 		return []string{mutedLine(mcpChecking, width)}, 0
@@ -152,16 +221,14 @@ func (m MCPMenu) listLines(width int) ([]string, int) {
 	if len(m.Servers) == 0 {
 		return []string{mutedLine(mcpNone, width)}, 0
 	}
-	pad := 0
-	for _, s := range m.Servers {
-		pad = max(pad, lipgloss.Width(s.Name))
-	}
-	lines := []string{mutedLine(plural(len(m.Servers), "server"), width)}
+	groups := mcpGroups(m.Servers)
+	pad := mcpTailColumn(m.Servers)
+	lines := []string{mcpBold.Render(mcpHeading), mutedLine(plural(len(m.Servers), "server"), width)}
 	focus, row := 0, 0
-	for _, g := range mcpGroups(m.Servers) {
-		head := lipgloss.NewStyle().Bold(true).Foreground(Text).Render(g.title)
+	for _, g := range groups {
+		head := mcpIndent + mcpBold.Render(g.title)
 		if g.where != "" {
-			head += " " + HintStyle.Render("("+g.where+")")
+			head += HintStyle.Render(" (" + g.where + ")")
 		}
 		lines = append(lines, "", ansi.Truncate(head, width, ellipsis))
 		for _, s := range g.servers {
@@ -172,128 +239,48 @@ func (m MCPMenu) listLines(width int) ([]string, int) {
 			row++
 		}
 	}
-	return lines, focus
+	return append(lines, "", mutedLine(mcpLearnMore, width)), focus
 }
 
-// mcpRow is one server: a cursor, its glyph, its name and what it is doing - a
-// tool count once it is connected, which is what Claude Code shows there.
+// mcpTail is what a row says after its name: a tool count once it is connected
+// with tools, "needs sign-in" for a server that wants it, and nothing else.
+func mcpTail(s core.MCPServerStatus) string {
+	switch {
+	case s.State == core.MCPConnected && len(s.Tools) > 0:
+		return plural(len(s.Tools), "tool")
+	case s.State == core.MCPNeedsAuth:
+		return mcpWords(s.State)
+	}
+	return ""
+}
+
+func mcpWords(state string) string { _, _, word := mcpLook(state); return word }
+
+// mcpTailColumn is the width the names are padded to, so the tails line up:
+// the longest name that has a tail, and the gap. Rows with no tail do not widen it.
+func mcpTailColumn(servers []core.MCPServerStatus) int {
+	pad := 0
+	for _, s := range servers {
+		if mcpTail(s) != "" {
+			pad = max(pad, lipgloss.Width(s.Name))
+		}
+	}
+	return pad + mcpTailGap
+}
+
+// mcpRow is one server: a cursor, its glyph, its name and its tail.
 func mcpRow(s core.MCPServerStatus, pad int, cursored bool, width int) string {
-	glyph, style, word := mcpLook(s.State)
-	if s.State == core.MCPConnected {
-		word = plural(len(s.Tools), "tool")
-	}
-	lead := cardUnchosen
-	nameStyle := TextStyle
+	glyph, style, _ := mcpLook(s.State)
+	lead, nameStyle := mcpIndent, lipgloss.NewStyle()
 	if cursored {
-		lead, nameStyle = cardCursor, AccentStyle
+		lead, nameStyle = mcpCursor, mcpCursorStyle
 	}
-	name := s.Name + strings.Repeat(" ", max(0, pad-lipgloss.Width(s.Name)))
-	row := nameStyle.Render(lead) + style.Render(glyph) + " " + nameStyle.Render(name) + "  " + HintStyle.Render(word)
+	row := nameStyle.Render(lead) + style.Render(glyph) + " " + nameStyle.Render(s.Name)
+	if tail := mcpTail(s); tail != "" {
+		row += strings.Repeat(" ", max(0, pad-lipgloss.Width(s.Name))) + HintStyle.Render(tail)
+	}
 	return ansi.Truncate(row, width, ellipsis)
 }
 
-// field is one "Label:  value" row of the detail view.
-func field(label, value string, width int) string {
-	return ansi.Truncate(HintStyle.Render(fmt.Sprintf("%-9s", label+":"))+value, width, ellipsis)
-}
-
-func (m MCPMenu) detailLines(width int) ([]string, int) {
-	s, _ := m.server()
-	glyph, style, word := mcpLook(s.State)
-	status := style.Render(glyph + " " + word)
-	if s.Info != "" {
-		status += HintStyle.Render(" · " + s.Info)
-	}
-	lines := []string{field("Status", status, width)}
-	if s.Target != "" {
-		label, target := "Command", s.Target
-		if strings.Contains(s.Target, "://") {
-			label = "URL"
-		}
-		if s.Transport != "" {
-			target += HintStyle.Render(" (" + s.Transport + ")")
-		}
-		lines = append(lines, field(label, TextStyle.Render(target), width))
-	}
-	lines = append(lines, field("Config", TextStyle.Render(mcpScopeName(s.Scope)), width))
-	if s.State == core.MCPConnected {
-		lines = append(lines, field("Tools", TextStyle.Render(fmt.Sprint(len(s.Tools))), width))
-	}
-	if s.Error != "" {
-		lines = append(lines, field("Error", ErrorStyle.Render(collapseWhitespaceOneLine(s.Error)), width))
-	}
-	if s.Scope == core.MCPScopeClaudeAI && s.State == core.MCPNeedsAuth {
-		lines = append(lines, "")
-		for _, row := range strings.Split(ansi.Wrap(mcpConnectorSignIn, width, ""), "\n") {
-			lines = append(lines, mutedLine(row, width))
-		}
-	}
-	lines = append(lines, "")
-	focus := len(lines)
-	for i, act := range m.actions() {
-		if i == m.Action {
-			focus = len(lines)
-		}
-		lines = append(lines, optionRow(fmt.Sprintf("%d. %s", i+1, act), width, i == m.Action, false, AccentStyle))
-	}
-	if line := m.outcome(width); line != "" {
-		lines = append(lines, "", line)
-	}
-	return lines, focus
-}
-
-// mcpScopeName is where a scope's servers are configured, for the detail view.
-func mcpScopeName(scope string) string {
-	for _, sc := range mcpScopes {
-		if sc.scope == scope && sc.where != "" {
-			return strings.TrimSuffix(sc.title, " MCPs") + "  " + sc.where
-		}
-		if sc.scope == scope {
-			return sc.title
-		}
-	}
-	return scope
-}
-
-// mcpBusy is what the detail view says while an action waits for its reply.
-var mcpBusy = map[string]string{
-	core.MCPAskReconnect: "reconnecting…",
-	core.MCPAskEnable:    "switching it on…",
-	core.MCPAskDisable:   "switching it off…",
-	mcpAskSignIn:         "signing in…",
-}
-
-// outcome is the action in flight, or how the last one ended.
-func (m MCPMenu) outcome(width int) string {
-	switch {
-	case m.Busy != "":
-		return mutedLine(mcpBusy[m.Busy], width)
-	case m.Result == "":
-		return ""
-	case m.Failed:
-		return ansi.Truncate(ErrorStyle.Render("✘ "+collapseWhitespaceOneLine(m.Result)), width, ellipsis)
-	}
-	return ansi.Truncate(ToolOkStyle.Render("✔ "+m.Result), width, ellipsis)
-}
-
-// toolLines is the server's tools. The session reports names and whether a tool
-// only reads - no descriptions (see core.MCPTool) - so that is what shows.
-func (m MCPMenu) toolLines(width int) ([]string, int) {
-	s, _ := m.server()
-	if len(s.Tools) == 0 {
-		return []string{mutedLine("this server offers no tools", width)}, 0
-	}
-	lines := make([]string, 0, len(s.Tools))
-	for i, t := range s.Tools {
-		label := t.Name
-		if t.ReadOnly {
-			label += "  " + HintStyle.Render("read-only")
-		}
-		lead, style := cardUnchosen, TextStyle
-		if i == m.Action {
-			lead, style = cardCursor, AccentStyle
-		}
-		lines = append(lines, ansi.Truncate(style.Render(lead)+style.Render(t.Name)+strings.TrimPrefix(label, t.Name), width, ellipsis))
-	}
-	return lines, m.Action
-}
+// mcpCursorStyle is Claude's colour for the row the cursor is on.
+var mcpCursorStyle = lipgloss.NewStyle().Foreground(Mention)

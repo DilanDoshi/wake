@@ -109,15 +109,15 @@ func TestAnMCPStatusReplyCarriesEveryServer(t *testing.T) {
 		got[s.Name] = s
 	}
 	echo := got["echo"]
-	if echo.State != MCPConnected || echo.Scope != "user" || echo.Transport != "stdio" ||
-		!strings.HasSuffix(echo.Target, "/echo_server.py") || echo.Info != "echo-probe 0.0.1" {
+	if echo.State != MCPConnected || echo.Scope != "user" ||
+		echo.Remote || !strings.HasSuffix(echo.Target, "/echo_server.py") {
 		t.Errorf("echo = %+v", echo)
 	}
 	if len(echo.Tools) != 2 || echo.Tools[0] != (MCPTool{Name: "echo", ReadOnly: true}) ||
 		echo.Tools[1] != (MCPTool{Name: "shout"}) {
 		t.Errorf("echo tools = %+v", echo.Tools)
 	}
-	if l := got["linear"]; l.State != MCPNeedsAuth || l.Transport != "http" || l.Target != "https://mcp.linear.app/mcp" {
+	if l := got["linear"]; l.State != MCPNeedsAuth || !l.Remote || l.Target != "https://mcp.linear.app/mcp" {
 		t.Errorf("linear = %+v", l)
 	}
 	if b := got["broken"]; b.State != MCPFailed || !strings.Contains(b.Error, "ENOENT") || b.Target != "/nonexistent/mcp-server" {
@@ -377,7 +377,7 @@ func TestAClaudeAIConnectorDecodesAndConnectsOnReconnect(t *testing.T) {
 	}
 	before, after := servers("conn-02"), servers("conn-05")
 	drive := before["claude.ai Google Drive"]
-	if drive.Scope != MCPScopeClaudeAI || drive.Transport != "claudeai-proxy" || drive.State != MCPNeedsAuth {
+	if drive.Scope != MCPScopeClaudeAI || !drive.Remote || drive.State != MCPNeedsAuth {
 		t.Errorf("before the reconnect drive = %+v", drive)
 	}
 	if after["claude.ai Google Drive"].State != MCPConnected || len(after["claude.ai Google Drive"].Tools) == 0 {
@@ -415,4 +415,59 @@ func fixtureLineContaining(t *testing.T, name, marker string) string {
 	t.Helper()
 	line, _ := findFixtureLine(t, name, marker)
 	return line
+}
+
+// 2.1.354's status carries, per server, how it is reached (config.url makes it
+// remote) and which scope it came from; every state the /mcp page draws is in
+// the recording (testdata/stream/mcp-status-2-1-354.jsonl).
+func TestTheStatusOf2_1_354DecodesWhatTheDetailPageDraws(t *testing.T) {
+	ev := onlyEvent0(t, fixtureLineContaining(t, "mcp-status-2-1-354.jsonl", `"request_id":"mcp-01"`))
+	if ev.Kind != KindMCPReply || ev.MCP == nil {
+		t.Fatalf("kind %q, MCP %+v", ev.Kind, ev.MCP)
+	}
+	got := map[string]MCPServerStatus{}
+	for _, s := range ev.MCP.Servers {
+		got[s.Name] = s
+	}
+	for name, want := range map[string]struct {
+		state, scope string
+		remote       bool
+		tools        int
+	}{
+		"user-full":      {MCPConnected, MCPScopeUser, false, 13},
+		"user-http":      {MCPConnected, MCPScopeUser, true, 4},
+		"user-oauth":     {MCPNeedsAuth, MCPScopeUser, true, 0},
+		"user-slow":      {MCPPending, MCPScopeUser, false, 0},
+		"proj-shared":    {MCPConnected, MCPScopeProject, false, 2},
+		"local-off":      {MCPDisabled, MCPScopeLocal, false, 0},
+		"local-broken":   {MCPFailed, MCPScopeLocal, false, 0},
+		"local-notools":  {MCPConnected, MCPScopeLocal, false, 0},
+		"dyn-flag":       {MCPConnected, MCPScopeDynamic, false, 2},
+		"user-http-1125": {MCPConnected, MCPScopeUser, true, 4},
+	} {
+		s, ok := got[name]
+		if !ok {
+			t.Errorf("%s is missing from %d servers", name, len(got))
+			continue
+		}
+		if s.State != want.state || s.Scope != want.scope || s.Remote != want.remote || len(s.Tools) != want.tools {
+			t.Errorf("%s = state %q scope %q remote %v tools %d; want %+v", name, s.State, s.Scope, s.Remote, len(s.Tools), want)
+		}
+	}
+	if s := got["user-http"]; s.Target != "http://127.0.0.1:18931/mcp" {
+		t.Errorf("a remote server's Target = %q, want its URL", s.Target)
+	}
+	if s := got["user-full"]; !strings.HasPrefix(s.Target, "python3 /tmp/probe/stdio_srv.py full ") {
+		t.Errorf("a stdio server's Target = %q, want its command line", s.Target)
+	}
+}
+
+// A claude.ai connector is reached by URL too, through claude.ai's proxy.
+func TestAConnectorIsRemote(t *testing.T) {
+	ev := onlyEvent0(t, fixtureLineContaining(t, "mcp-connectors.jsonl", `"request_id":"conn-02"`))
+	for _, s := range ev.MCP.Servers {
+		if !s.Remote {
+			t.Errorf("%s is not remote: %+v", s.Name, s)
+		}
+	}
 }

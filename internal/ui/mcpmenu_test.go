@@ -16,14 +16,11 @@ import (
 
 // Four servers, one in each state the recording caught.
 var (
-	mcpFirecrawl = core.MCPServerStatus{Name: "firecrawl", State: core.MCPConnected, Scope: "user",
-		Transport: "stdio", Target: "npx -y firecrawl-mcp", Info: "firecrawl-mcp 3.2.1",
+	mcpFirecrawl = core.MCPServerStatus{Name: "firecrawl", State: core.MCPConnected, Scope: "user", Target: "npx -y firecrawl-mcp", Location: "~/.claude.json",
 		Tools: []core.MCPTool{{Name: "firecrawl_scrape"}, {Name: "firecrawl_search", ReadOnly: true}}}
-	mcpHiggsfield = core.MCPServerStatus{Name: "higgsfield", State: core.MCPNeedsAuth, Scope: "user",
-		Transport: "http", Target: "https://mcp.higgsfield.ai/mcp"}
-	mcpGithub = core.MCPServerStatus{Name: "github", State: core.MCPFailed, Scope: "project",
-		Transport: "stdio", Target: "/usr/local/bin/github-mcp", Error: "ENOENT: no such file or directory"}
-	mcpEcho = core.MCPServerStatus{Name: "echo", State: core.MCPDisabled, Scope: "project", Transport: "stdio"}
+	mcpHiggsfield = core.MCPServerStatus{Name: "higgsfield", State: core.MCPNeedsAuth, Scope: "user", Target: "https://mcp.higgsfield.ai/mcp", Remote: true, Location: "~/.claude.json"}
+	mcpGithub     = core.MCPServerStatus{Name: "github", State: core.MCPFailed, Scope: "project", Target: "/usr/local/bin/github-mcp", Error: "ENOENT: no such file or directory", Location: "/work/app/.mcp.json"}
+	mcpEcho       = core.MCPServerStatus{Name: "echo", State: core.MCPDisabled, Scope: "project", Location: "/work/app/.mcp.json"}
 )
 
 func mcpReplyFrame(session string, r core.MCPResult) rpc.Frame {
@@ -82,7 +79,7 @@ func TestSlashMCPAsksTheConversationsAgentForItsServers(t *testing.T) {
 	if len(got) != 1 || got[0].Kind != rpc.FrameMCPList || got[0].SessionID != "s1" {
 		t.Fatalf("wrote %v, want one mcp list for s1", sentKinds(got))
 	}
-	if view := shown(a); !strings.Contains(view, "Manage MCP servers") || !strings.Contains(view, "checking servers") {
+	if view := shown(a); !strings.Contains(view, "MCP · @alex") || !strings.Contains(view, "checking servers") {
 		t.Errorf("the menu is not up and waiting:\n%s", view)
 	}
 	if a.composer().Value() != "" {
@@ -95,9 +92,9 @@ func TestTheListIsGroupedByWhereEachServerIsConfigured(t *testing.T) {
 	a = deliver(a, serversReply("s1", mcpFirecrawl, mcpHiggsfield, mcpGithub, mcpEcho))
 	view := shown(a)
 	for _, want := range []string{
-		"4 servers", "Project MCPs", ".mcp.json", "User MCPs", "~/.claude.json",
-		"firecrawl", "2 tools", "higgsfield", "needs authentication",
-		"github", "failed", "echo", "disabled",
+		"MCP servers", "4 servers", "Project MCPs (/work/app/.mcp.json)", "User MCPs (~/.claude.json)",
+		"✔ firecrawl", "2 tools", "⚠ higgsfield", "needs sign-in",
+		"✘ github", "◯ echo",
 	} {
 		if !strings.Contains(view, want) {
 			t.Errorf("the list does not show %q:\n%s", want, view)
@@ -127,6 +124,10 @@ func openDetail(t *testing.T, a App, n int) App {
 	return pressMenu(a, keyEnter)
 }
 
+// menuText is the menu drawn on its own, 100 columns wide: a pane beside the
+// sidebar is too narrow to show a value unwrapped.
+func menuText(a App) string { return stripANSI(a.mcpUI.menu.View(100, 45)) }
+
 func loadedMenu(t *testing.T) (App, *recorder) {
 	t.Helper()
 	a, rec := mcpDM(t)
@@ -137,38 +138,52 @@ func loadedMenu(t *testing.T) (App, *recorder) {
 
 func TestEachStateOffersItsOwnActions(t *testing.T) {
 	cases := []struct {
-		pos         int
-		name        string
-		show, avoid []string
+		pos        int
+		name       string
+		show, acts []string // acts in the order Claude Code lists them
+		avoid      []string
 	}{
-		{0, "github", []string{"Status:", "failed", "ENOENT", "Command:", "/usr/local/bin/github-mcp", "Reconnect", "Disable"}, []string{"Authenticate", "View tools"}},
-		{1, "echo", []string{"disabled", "Enable"}, []string{"Reconnect", "Authenticate"}},
-		{2, "firecrawl", []string{"connected", "firecrawl-mcp 3.2.1", "npx -y firecrawl-mcp", "View tools", "Reconnect", "Disable"}, []string{"Authenticate", "Enable"}},
-		{3, "higgsfield", []string{"needs authentication", "URL:", "https://mcp.higgsfield.ai/mcp", "Authenticate", "Disable"}, []string{"View tools", "Reconnect"}},
+		{1, "github", []string{"Status:", "✘ failed", "Issue:", "ENOENT", "Command:", "/usr/local/bin/github-mcp", "Config location:", "/work/app/.mcp.json"},
+			[]string{"Reconnect", "Disable in this project", "Back"}, []string{"Authenticate", "View tools", "Capabilities:"}},
+		{0, "echo", []string{"◯ disabled", "Config location:"},
+			[]string{"Enable", "Back"}, []string{"Reconnect", "Authenticate", "Disable in this project"}},
+		{2, "firecrawl", []string{"MCP server", "✔ connected", "Command:", "npx -y firecrawl-mcp", "Config location:", "~/.claude.json", "Capabilities:", "2 tools"},
+			[]string{"View tools", "Reconnect", "Disable in this project", "Back"}, []string{"Authenticate", "Re-authenticate", "Clear authentication", "Enable"}},
+		{3, "higgsfield", []string{"⚠ needs sign-in", "URL:", "https://mcp.higgsfield.ai/mcp"},
+			[]string{"Authenticate", "Disable in this project", "Back"}, []string{"View tools", "Reconnect", "Capabilities:"}},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			a, _ := loadedMenu(t)
-			view := shown(openDetail(t, a, c.pos))
+			view := menuText(openDetail(t, a, c.pos))
 			for _, w := range c.show {
 				if !strings.Contains(view, w) {
-					t.Errorf("the %s detail does not show %q:\n%s", c.name, w, view)
+					t.Errorf("the %s page does not show %q:\n%s", c.name, w, view)
 				}
 			}
 			for _, w := range c.avoid {
 				if strings.Contains(view, w) {
-					t.Errorf("the %s detail offers %q, which cannot help it:\n%s", c.name, w, view)
+					t.Errorf("the %s page offers %q, which cannot help it:\n%s", c.name, w, view)
 				}
+			}
+			last := -1
+			for _, w := range c.acts {
+				at := strings.LastIndex(view, w)
+				if at < 0 || at < last {
+					t.Fatalf("the %s page does not list %v in that order:\n%s", c.name, c.acts, view)
+				}
+				last = at
 			}
 		})
 	}
 }
 
-// Reconnect writes the ask, a refusal lands in the detail view in Claude's own
-// words, and a success refreshes the list so the state shown is the live one.
+// Reconnect writes the ask. As in Claude Code a refusal stays on the page, in its
+// words, and the list is asked for again so the page's Issue row says why; a
+// success closes the menu on "Reconnected to <name>.".
 func TestReconnectAsksAndItsAnswerIsShown(t *testing.T) {
 	a, rec := loadedMenu(t)
-	a = pressMenu(openDetail(t, a, 0), keyEnter) // github: Reconnect is the first action
+	a = pressMenu(openDetail(t, a, 1), keyEnter) // github: Reconnect is the first action
 	got := rec.taken(t)
 	if len(got) != 1 || got[0].Kind != rpc.FrameMCPReconnect || got[0].SessionID != "s1" || got[0].Text != "github" {
 		t.Fatalf("wrote %v, want a reconnect of github on s1", sentKinds(got))
@@ -178,8 +193,11 @@ func TestReconnectAsksAndItsAnswerIsShown(t *testing.T) {
 	}
 
 	a = deliver(a, mcpReplyFrame("s1", core.MCPResult{Ask: core.MCPAskReconnect, Server: "github", Error: "ENOENT: still missing"}))
-	if view := shown(a); !strings.Contains(view, "ENOENT: still missing") {
-		t.Errorf("the refusal is not in the detail view:\n%s", view)
+	if view := shown(a); !strings.Contains(view, "✘ Couldn't reconnect to github") {
+		t.Errorf("the refusal is not on the page in Claude's words:\n%s", view)
+	}
+	if got := rec.taken(t); len(got) != 1 || got[0].Kind != rpc.FrameMCPList {
+		t.Errorf("a refused reconnect wrote %v, want a fresh list for the Issue row", sentKinds(got))
 	}
 	if n, ok := notice.Latest(); ok && strings.Contains(n.String(), "refused") {
 		t.Errorf("an MCP refusal reached the notice row as a mode refusal: %q", n.String())
@@ -187,23 +205,34 @@ func TestReconnectAsksAndItsAnswerIsShown(t *testing.T) {
 
 	a = pressMenu(a, keyEnter)
 	rec.taken(t)
-	deliver(a, mcpReplyFrame("s1", core.MCPResult{Ask: core.MCPAskReconnect, Server: "github"}))
-	if got := rec.taken(t); len(got) != 1 || got[0].Kind != rpc.FrameMCPList {
-		t.Errorf("a successful reconnect wrote %v, want a fresh list", sentKinds(got))
+	a = deliver(a, mcpReplyFrame("s1", core.MCPResult{Ask: core.MCPAskReconnect, Server: "github"}))
+	if strings.Contains(shown(a), mcpTitle) {
+		t.Errorf("a reconnect that worked left the menu open:\n%s", shown(a))
+	}
+	if n := latestNotice(t); n != "Reconnected to github." {
+		t.Errorf("notice = %q, want Claude's sentence", n)
 	}
 }
 
+// Disable and Enable go back to the list once the session has answered, with a
+// fresh list asked for, and say nothing - as Claude Code's menu does.
 func TestDisableAndEnableSwitchTheServer(t *testing.T) {
 	a, rec := loadedMenu(t)
-	a = openDetail(t, a, 2)                       // firecrawl: View tools, Reconnect, Disable
+	a = openDetail(t, a, 2)                       // firecrawl: View tools, Reconnect, Disable in this project, Back
 	a = pressMenu(pressMenu(a, keyDown), keyDown) // onto Disable
 	a = pressMenu(a, keyEnter)
 	if got := rec.taken(t); len(got) != 1 || got[0].Kind != rpc.FrameMCPDisable || got[0].Text != "firecrawl" {
 		t.Fatalf("wrote %v, want firecrawl disabled", sentKinds(got))
 	}
-	a = pressMenu(a, keyEsc)
-	a = openDetail(t, pressMenu(pressMenu(a, keyUp), keyUp), 1) // echo, from the top
-	pressMenu(a, keyEnter)
+	a = deliver(a, mcpReplyFrame("s1", core.MCPResult{Ask: core.MCPAskDisable, Server: "firecrawl"}))
+	if view := shown(a); !strings.Contains(view, "4 servers") || strings.Contains(view, "Status:") {
+		t.Fatalf("a switch did not go back to the list:\n%s", view)
+	}
+	if got := rec.taken(t); len(got) != 1 || got[0].Kind != rpc.FrameMCPList {
+		t.Errorf("a switch wrote %v, want a fresh list", sentKinds(got))
+	}
+	a = openDetail(t, pressMenu(pressMenu(a, keyUp), keyUp), 0) // echo, from firecrawl's row
+	pressMenu(a, keyEnter)                                      // Enable
 	if got := rec.taken(t); len(got) != 1 || got[0].Kind != rpc.FrameMCPEnable || got[0].Text != "echo" {
 		t.Fatalf("wrote %v, want echo enabled", sentKinds(got))
 	}
@@ -235,7 +264,7 @@ func TestViewToolsListsThemAndEscapeWalksBackOut(t *testing.T) {
 		t.Fatalf("esc did not return to the list:\n%s", shown(a))
 	}
 	a = pressMenu(a, keyEsc)
-	if strings.Contains(shown(a), "Manage MCP servers") {
+	if strings.Contains(shown(a), mcpTitle) {
 		t.Fatalf("esc on the list did not close the menu:\n%s", shown(a))
 	}
 }
@@ -253,7 +282,7 @@ func TestTheMenuTakesEveryKey(t *testing.T) {
 func TestTheMenuClosesWhenItsAgentEnds(t *testing.T) {
 	a, _ := loadedMenu(t)
 	a = a.withRoster(rpc.SessionStatus{ID: "s1", Name: "alex", State: rpc.StateEnded})
-	if strings.Contains(shown(a), "Manage MCP servers") {
+	if strings.Contains(shown(a), mcpTitle) {
 		t.Error("the menu outlived its agent")
 	}
 }
@@ -272,7 +301,7 @@ func TestTheRoomAimsTheMenuWithAMention(t *testing.T) {
 	if len(got) != 1 || got[0].Kind != rpc.FrameMCPList || got[0].SessionID != "s2" {
 		t.Fatalf("@bea /mcp wrote %v, want a list for bea (s2)", sentKinds(got))
 	}
-	if !strings.Contains(shown(m), "Manage MCP servers") {
+	if !strings.Contains(shown(m), mcpTitle) {
 		t.Errorf("the menu did not open in the room:\n%s", shown(m))
 	}
 }
@@ -288,7 +317,7 @@ func TestAParkedAgentHasNoServersToAsk(t *testing.T) {
 	if got := rec.taken(t); len(got) != 0 {
 		t.Errorf("asked a parked agent: %v", sentKinds(got))
 	}
-	if strings.Contains(shown(m), "Manage MCP servers") || !strings.Contains(latestNotice(t), "parked") {
+	if strings.Contains(shown(m), mcpTitle) || !strings.Contains(latestNotice(t), "parked") {
 		t.Errorf("a parked agent's menu opened, or nothing said why not (%q)", latestNotice(t))
 	}
 }
@@ -408,7 +437,7 @@ func TestASignInRefusesANameThatReadsAsAFlag(t *testing.T) {
 // stops waiting on it and says why, and the next action is not blocked.
 func TestARefusedActionStopsWaiting(t *testing.T) {
 	a, rec := loadedMenu(t)
-	a = pressMenu(openDetail(t, a, 0), keyEnter) // reconnect github
+	a = pressMenu(openDetail(t, a, 1), keyEnter) // reconnect github
 	rec.taken(t)
 	a = deliver(a, rpc.Frame{Kind: rpc.FrameError, SessionID: "s1", Text: "session s1 is not accepting input"})
 	if view := shown(a); strings.Contains(view, "reconnecting") || !strings.Contains(view, "not accepting input") {
@@ -426,7 +455,7 @@ func TestAGapSettlesEveryWaitingMCPAsk(t *testing.T) {
 	a, rec := loadedMenu(t)
 	var ran []*exec.Cmd
 	a = a.WithHandOver(fakeHandOver{&ran}.handOver)
-	a = pressMenu(openDetail(t, a, 0), keyEnter) // reconnect github: busy
+	a = pressMenu(openDetail(t, a, 1), keyEnter) // reconnect github: busy
 	m, cmd := a.Update(mcpSignedInMsg{Session: "s1", Server: "higgsfield"})
 	drainBatch(cmd)
 	a = m.(App)
@@ -444,7 +473,7 @@ func TestAGapSettlesEveryWaitingMCPAsk(t *testing.T) {
 	if a.mcpUI.sweep.active() {
 		t.Error("the sign-in's sweep still waits after the gap")
 	}
-	if n := latestNotice(t); !strings.Contains(n, "higgsfield signed in") || strings.Contains(n, "failing") {
+	if n := latestNotice(t); !strings.Contains(n, "higgsfield signed in") || strings.Contains(n, "failing") || strings.Contains(n, "connected") {
 		t.Errorf("the sweep's line = %q; after a gap it may not claim a failure it never saw", n)
 	}
 }
@@ -454,8 +483,8 @@ func TestAGapSettlesEveryWaitingMCPAsk(t *testing.T) {
 // claude.ai itself, so the menu offers a reconnect and says where - never the
 // terminal hand-off, which is claude mcp login's, for the operator's own servers.
 var (
-	mcpDocs  = core.MCPServerStatus{Name: "claude.ai Claude Docs", State: core.MCPConnected, Scope: core.MCPScopeClaudeAI, Transport: "claudeai-proxy", Target: "https://api.anthropic.com/v1/x", Tools: []core.MCPTool{{Name: "search"}}}
-	mcpSlack = core.MCPServerStatus{Name: "claude.ai Slack", State: core.MCPNeedsAuth, Scope: core.MCPScopeClaudeAI, Transport: "claudeai-proxy", Target: "https://api.anthropic.com/v1/x"}
+	mcpDocs  = core.MCPServerStatus{Name: "claude.ai Claude Docs", State: core.MCPConnected, Scope: core.MCPScopeClaudeAI, Target: "https://api.anthropic.com/v1/x", Tools: []core.MCPTool{{Name: "search"}}}
+	mcpSlack = core.MCPServerStatus{Name: "claude.ai Slack", State: core.MCPNeedsAuth, Scope: core.MCPScopeClaudeAI, Target: "https://api.anthropic.com/v1/x"}
 )
 
 func TestClaudeAIConnectorsHaveTheirOwnSection(t *testing.T) {
@@ -480,7 +509,7 @@ func TestAConnectorNotSignedInPointsAtClaudeAI(t *testing.T) {
 	var ran []*exec.Cmd
 	a = deliver(a, serversReply("s1", mcpSlack)).WithHandOver(fakeHandOver{&ran}.handOver)
 	view := shown(pressMenu(a, keyEnter))
-	for _, want := range []string{"needs authentication", "Reconnect", "Disable", "sign in on claude.ai"} {
+	for _, want := range []string{"needs sign-in", "Reconnect", "Disable in this project", "Back", "sign in on claude.ai"} {
 		if !strings.Contains(view, want) {
 			t.Errorf("the connector's detail does not show %q:\n%s", want, view)
 		}

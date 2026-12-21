@@ -342,8 +342,8 @@ func containedMCP(r *MCPResult) *MCPResult {
 		servers := make([]MCPServerStatus, len(c.Servers))
 		for i, s := range c.Servers {
 			s.Name, s.State, s.Error = Contained(s.Name), Contained(s.State), Contained(s.Error)
-			s.Scope, s.Transport = Contained(s.Scope), Contained(s.Transport)
-			s.Target, s.Info = Contained(s.Target), Contained(s.Info)
+			s.Scope = Contained(s.Scope)
+			s.Target, s.Location = Contained(s.Target), Contained(s.Location)
 			if s.Tools != nil {
 				tools := make([]MCPTool, len(s.Tools))
 				for j, t := range s.Tools {

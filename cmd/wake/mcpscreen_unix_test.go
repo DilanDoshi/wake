@@ -3,6 +3,7 @@
 package main
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 )
@@ -12,15 +13,82 @@ func TestSlashMCPDrawsTheServerMenuOnScreen(t *testing.T) {
 	withScriptedAgent(t, scriptMCP)
 	t.Setenv("WAKE_SOCKET", tempSocket(t))
 
-	s := startWakeInAConversation(t, 120, 36)
+	s := startWakeInAConversation(t, 140, 40)
 	s.await("ready")
 	s.send("/mcp\r")
-	s.await("Manage MCP servers")
-	s.await("needs authentication")
-	for _, want := range []string{"User MCPs", "firecrawl", "1 tool", "higgsfield"} {
+	s.await("MCP · @")
+	s.await("needs sign-in")
+	for _, want := range []string{"MCP servers", "3 servers", "User MCPs (~/.claude.json)", "✔ firecrawl", "1 tool", "✔ linear", "2 tools", "⚠ higgsfield", "Learn more: https://code.claude.com/docs/en/mcp"} {
 		if !strings.Contains(s.text(), want) {
 			t.Errorf("the menu does not show %q:\n%s", want, s.dump())
 		}
+	}
+}
+
+// A server's page is Claude Code's, whole, at the width of a wide terminal and
+// of a narrow one: the same rows and actions, with a long value wrapped under
+// itself rather than cut.
+func TestAServersPageIsClaudeCodesAtTwoWidths(t *testing.T) {
+	for _, cols := range []int{140, 80} {
+		t.Run(fmt.Sprintf("%d columns", cols), func(t *testing.T) {
+			withScriptedAgent(t, scriptMCP)
+			t.Setenv("WAKE_SOCKET", tempSocket(t))
+			s := startWakeInAConversation(t, cols, 40)
+			s.await("ready")
+			s.send("/mcp\r")
+			s.await("needs sign-in")
+			s.send("\r") // firecrawl, first by name
+			s.await("Config location:")
+			for _, want := range []string{"firecrawl", "MCP server", "Status:", "✔ connected", "Command:", "npx -y firecrawl-mcp",
+				"Config location:", "~/.claude.json", "Capabilities:", "1 tool", "❯ View tools", "Reconnect", "Disable in this project", "Back",
+				"enter to select · esc to go back"} {
+				if !strings.Contains(s.text(), want) {
+					t.Errorf("at %d columns the page does not show %q:\n%s", cols, want, s.dump())
+				}
+			}
+			if strings.Contains(s.text(), "Authenticate") {
+				t.Errorf("a local server offers a sign-in:\n%s", s.dump())
+			}
+		})
+	}
+}
+
+// A remote server offers both ways to change its sign-in; Clear authentication
+// runs claude's sign-out, closes the menu on Claude's sentence and has the agent
+// reconnect, with no terminal given away.
+func TestClearAuthenticationOnScreen(t *testing.T) {
+	withScriptedAgent(t, scriptMCP)
+	t.Setenv("WAKE_SOCKET", tempSocket(t))
+	s := startWakeInAConversation(t, 140, 40)
+	s.await("ready")
+	s.send("/mcp\r")
+	s.await("needs sign-in")
+	s.send("\x1b[B\x1b[B\r") // linear, third by name
+	s.await("Clear authentication")
+	for _, want := range []string{"URL:", "https://mcp.linear.app/mcp", "Re-authenticate"} {
+		if !strings.Contains(s.text(), want) {
+			t.Errorf("linear's page does not show %q:\n%s", want, s.dump())
+		}
+	}
+	s.send("\x1b[B\x1b[B\r") // View tools, Re-authenticate, Clear authentication
+	s.await("Authentication cleared for linear. linear requires authentication.")
+	if strings.Contains(s.text(), "MCP · @") {
+		t.Errorf("the menu stayed open after the sign-out:\n%s", s.dump())
+	}
+}
+
+// Reconnect closes the menu on "Reconnected to <name>.", as Claude Code's does.
+func TestReconnectOnScreen(t *testing.T) {
+	withScriptedAgent(t, scriptMCP)
+	t.Setenv("WAKE_SOCKET", tempSocket(t))
+	s := startWakeInAConversation(t, 140, 40)
+	s.await("ready")
+	s.send("/mcp\r")
+	s.await("needs sign-in")
+	s.send("\r\x1b[B\r") // firecrawl: View tools, Reconnect
+	s.await("Reconnected to firecrawl.")
+	if strings.Contains(s.text(), "MCP · @") {
+		t.Errorf("the menu stayed open after the reconnect:\n%s", s.dump())
 	}
 }
 
@@ -32,8 +100,8 @@ func openHiggsfield(t *testing.T) *screen {
 	s := startWakeInAConversation(t, 120, 36)
 	s.await("ready")
 	s.send("/mcp\r")
-	s.await("needs authentication")
-	s.send("\x1b[B\r") // down to higgsfield, open it
+	s.await("needs sign-in")
+	s.send("\x1b[B\r") // down to higgsfield (second by name), open it
 	s.await("Authenticate")
 	return s
 }
@@ -49,8 +117,7 @@ func TestAuthenticateHandsTheTerminalToTheSignInAndComesBack(t *testing.T) {
 	s.send("hello\r")
 	// Wake has the terminal back, the agent reconnected, and the refreshed
 	// detail view shows the server connected.
-	s.await("higgsfield signed in · reconnected on")
-	s.await("✔ connected")
+	s.await("Signed in and connected to higgsfield.")
 	if got := s.text(); strings.Contains(got, "stdin isn't a terminal") {
 		t.Fatalf("the sign-in was handed a pipe, not the terminal:\n%s", s.dump())
 	}

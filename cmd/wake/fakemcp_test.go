@@ -10,8 +10,9 @@ import (
 )
 
 // scriptMCP answers the three MCP control requests in the shapes
-// testdata/stream/mcp-control.jsonl recorded: two user-scope servers, one
-// connected and one that needs signing in until a reconnect succeeds.
+// testdata/stream/mcp-control.jsonl and mcp-status-2-1-354.jsonl recorded: three
+// user-scope servers - a local one, a remote one signed in, and a remote one
+// that needs signing in until a reconnect succeeds.
 const scriptMCP = "mcp"
 
 func fakeAgentMCP(sid string) int {
@@ -36,7 +37,8 @@ func fakeAgentMCP(sid string) int {
 				higgs = `{"name":"higgsfield","status":"connected","scope":"user","config":{"type":"http","url":"https://mcp.higgsfield.ai/mcp"},"tools":[{"name":"generate","annotations":{}}]}`
 			}
 			fmt.Printf(`{"type":"control_response","response":{"subtype":"success","request_id":%q,"response":{"mcpServers":[`+
-				`{"name":"firecrawl","status":"connected","scope":"user","config":{"type":"stdio","command":"npx","args":["-y","firecrawl-mcp"]},"tools":[{"name":"firecrawl_scrape","annotations":{}}]},%s]}}}`+"\n", f.RequestID, higgs)
+				`{"name":"firecrawl","status":"connected","scope":"user","config":{"type":"stdio","command":"npx","args":["-y","firecrawl-mcp"]},"tools":[{"name":"firecrawl_scrape","annotations":{}}]},`+
+				`{"name":"linear","status":"connected","scope":"user","config":{"type":"http","url":"https://mcp.linear.app/mcp"},"tools":[{"name":"list_issues","annotations":{"readOnly":true}},{"name":"save_issue","annotations":{}}]},%s]}}}`+"\n", f.RequestID, higgs)
 		case "mcp_reconnect":
 			signedIn = true
 			fmt.Printf(`{"type":"control_response","response":{"subtype":"success","request_id":%q}}`+"\n", f.RequestID)
@@ -51,6 +53,10 @@ func fakeAgentMCP(sid string) int {
 // terminal, as the real one does, then reads one line and prints it back - so a
 // screen test can see the typed keys reached the child rather than Wake.
 func fakeClaudeMCP(args []string) int {
+	if len(args) == 2 && args[0] == "logout" { // clears stored credentials: no terminal wanted
+		fmt.Printf("Cleared stored credentials for %q\n", args[1])
+		return 0
+	}
 	if len(args) < 2 || args[0] != "login" {
 		return 2
 	}

@@ -101,6 +101,8 @@ func (a App) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 	case mcpSignedInMsg:
 		return a.mcpSignedIn(m)
+	case mcpSignedOutMsg:
+		return a.mcpSignedOut(m)
 
 	case tea.BlurMsg:
 		a = a.withWindowFocus(false) // and on to the composer, whose caret stops blinking

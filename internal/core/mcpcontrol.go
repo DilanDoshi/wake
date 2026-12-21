@@ -36,13 +36,14 @@ type MCPServerStatus struct {
 	// Scope is the config it came from: user, project, local, dynamic, ...
 	Scope string `json:"scope,omitempty"`
 
-	// Transport is stdio, http, sse, ...; Target is the URL for a remote server
-	// and the command line for a local one.
-	Transport string `json:"transport,omitempty"`
-	Target    string `json:"target,omitempty"`
+	// Target is the URL for a remote server and the command line for a local
+	// one. Remote says which: the config named a url.
+	Target string `json:"target,omitempty"`
+	Remote bool   `json:"remote,omitempty"`
 
-	// Info is the server's own name and version, once it has connected.
-	Info string `json:"info,omitempty"`
+	// Location is the file or place the config lives in, which the status does
+	// not say: the daemon fills it in from Scope and the agent's directory.
+	Location string `json:"location,omitempty"`
 
 	Tools []MCPTool `json:"tools,omitempty"`
 }
