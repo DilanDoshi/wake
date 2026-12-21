@@ -11,30 +11,18 @@
 //     was refused as an `unseen later turn`, and a rewind to the FIRST prompt left
 //     the pane drawn.
 //
-// Every expected answer is a word a prompt asks to have spelled backwards, so a
-// string the screen holds can only have come from the model.
+// Every expected answer is a word a prompt has the shell reverse (liveprompts_unix_test.go),
+// so a string the screen holds can only have come from the agent running the command, and
+// the shell, not the model, spells it.
 
 package main
 
 import (
-	"fmt"
 	"slices"
 	"strings"
 	"testing"
 	"time"
 )
-
-// askReversed is a prompt whose answer, reversed(word), it never spells.
-func askReversed(word string) string {
-	return fmt.Sprintf("Reply with the word %s spelled backwards, in capital letters. Nothing else.", word)
-}
-
-// askSlowReversed is a prompt for a foreground command that takes about a second
-// per ping before it prints reversed(word): a turn that stays open long enough
-// to send a message into.
-func askSlowReversed(word string, pings int) string {
-	return fmt.Sprintf("Run this bash command and reply with only its output: ping -c %d 127.0.0.1 >/dev/null; echo %s | rev", pings, word)
-}
 
 // promptHead is the start of a prompt, which is all a pane can be asked to hold
 // on one row: a composer wraps what is longer than it is wide.
@@ -43,14 +31,6 @@ func promptHead(prompt string) string { return prompt[:min(len(prompt), 36)] }
 // boxStarts is whether a composer on rows holds a draft that begins as prompt does.
 func boxStarts(rows []string, prompt string) bool {
 	return strings.Contains(strings.Join(rows, "\n"), "│ > "+promptHead(prompt))
-}
-
-func reversed(word string) string {
-	r := []rune(word)
-	for i, j := 0, len(r)-1; i < j; i, j = i+1, j-1 {
-		r[i], r[j] = r[j], r[i]
-	}
-	return string(r)
 }
 
 // liveRewind rewinds the conversation of agent name, in the pane that holds the
@@ -177,7 +157,7 @@ func TestLiveRewindBehindASteerIsAccepted(t *testing.T) {
 	if !seen(s, "working", liveTimeout) {
 		t.Fatalf("the turn never started.\n%s", s.dump())
 	}
-	s.send("Also reply with the word MANGO spelled backwards, in capital letters.\r")
+	s.send(alsoReversed("MANGO") + "\r")
 	if !awaitLive(t, s, "the reply to the prompt", reversed("KIWI")) || !awaitLive(t, s, "the reply to the steer", reversed("MANGO")) {
 		t.FailNow()
 	}
