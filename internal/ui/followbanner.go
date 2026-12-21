@@ -58,6 +58,26 @@ func (d DM) followed() DM {
 // the click, since nothing else on this row looks interactive.
 const followBannerText = "↓ new messages below - scroll down or click here"
 
+// followBannerForms are its shorter forms, longest first, for a pane narrower
+// than the sentence: the instruction is never cut, only said in fewer words. The
+// shortest fits the narrowest pane (minPaneWidth).
+var followBannerForms = [...]string{
+	followBannerText,
+	"↓ new messages below - click here",
+	"↓ new below - click here",
+}
+
+// widestFitting is the longest of forms (longest first) that fits width, or the
+// shortest when none does.
+func widestFitting(forms []string, width int) string {
+	for _, form := range forms {
+		if ansi.StringWidth(form) <= width {
+			return form
+		}
+	}
+	return forms[len(forms)-1]
+}
+
 // followLine is the absolute transcript line the banner draws on, and -1 when
 // the reader is already following. Computed fresh rather than stored, the way
 // t.bottom already is: it is a pure function of scroll, content and height, so
@@ -78,15 +98,9 @@ func withFollowBanner(rendered string, tr transcript, width int, detached bool) 
 	if tr.followLine() < 0 && !detached {
 		return rendered
 	}
-	text := followBannerText
+	text := widestFitting(followBannerForms[:], width)
 	if detached {
-		text = dmNewerNotLoaded[len(dmNewerNotLoaded)-1]
-		for _, form := range dmNewerNotLoaded {
-			if ansi.StringWidth(form) <= width {
-				text = form
-				break
-			}
-		}
+		text = widestFitting(dmNewerNotLoaded[:], width)
 	}
 	lines := strings.Split(rendered, "\n")
 	last := len(lines) - 1
