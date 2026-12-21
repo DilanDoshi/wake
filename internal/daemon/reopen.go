@@ -19,6 +19,11 @@ import (
 	"github.com/DilanDoshi/wake/internal/rpc"
 )
 
+// neverTookATurn follows a name in the line a reopen says of a session it could not
+// bring back for want of a conversation (a fork opened and quit before its first
+// turn writes none).
+const neverTookATurn = " never took a turn, so there was nothing to bring back"
+
 // reopenOrder is the marked records in the order a reopen takes them: the manager,
 // then the working, then the idle - so under a cap the fleet's most alive agents
 // get the slots - the oldest park first within each, and what stays parked last.
@@ -63,9 +68,13 @@ func (s *server) reopen(ctx context.Context, c *client) {
 		}
 		// A session that never took a turn has no transcript, and claude refuses to
 		// resume one: nothing to bring back, so no process and no row (parkedStatuses
-		// offers none either). A manager nobody spoke to is started afresh by the verb.
+		// offers none either) - but it was on the roster at the quit, so the window is
+		// told. A manager nobody spoke to is started afresh by the verb, and not named.
 		if _, ran := transcriptPath(rec.ID); !ran {
 			s.spendMark(rec)
+			if rec.Name != core.ManagerName {
+				c.enqueue(errorFrame(rec.ID, rec.Name+neverTookATurn))
+			}
 			continue
 		}
 		if rec.leftMark() != leftParked && s.reopenOne(c, quiet, rec) {
