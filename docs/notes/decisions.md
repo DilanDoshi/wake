@@ -20,7 +20,10 @@ Five findings of the pre-release QA, each root-caused before it was built (`fix/
   `Rowed for 5m 58s` on a ping 46 seconds old. **Two fixes, each alone enough for the case seen and neither for
   the other's**: silence is counted from `max(lastEvent, owedAt)` (`agent.noteSent` stamps `owedAt`, left alone by
   the watchdog and the OS-probe schedule, which still read `lastEvent`; `QuietMS` is still "since the last event"), and
-  a turn opens on the first report of any in-flight state (`Fleet.WithStatus`), which closes idle → blocked → working too.
+  a turn's clock (`turnclock.go`) opens on the first report of working or silent, or of blocked while this window has a
+  message in flight to that agent (`openBlockedTurns`, the UI's own record of a send). **An ask with no turn behind it - a
+  background subagent's, on an idle agent - opens none** (the owner's call via wake-orch): the last turn's figures stay and
+  its end draws no done line, and a turn that starts behind it opens at its working report. A done line needs an open clock.
 - **The follow banner is said in fewer words before it is cut** (`followBannerForms`, the detached banner's rule through
   one `widestFitting`): `↓ new messages below - scroll down or click here` is 48 cells and a pane may be 24.
 - **`@who /cmd` is `/cmd @who` for every target-command and any who nobody live answers to** (`mentionedTarget`, which

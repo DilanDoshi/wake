@@ -135,6 +135,10 @@ type Agent struct {
 	// one dated to attach time.
 	watchedStart bool
 
+	// turnOpen is whether a turn's clock is running: opened by a report with a turn behind it,
+	// closed by one with none in flight (turnclock.go).
+	turnOpen bool
+
 	Tool    string
 	ToolArg string
 
@@ -382,40 +386,9 @@ func (f Fleet) WithStatus(st *rpc.Status) Fleet {
 		a.goal = goalFromReport(s.Goal)
 		a.loop = loopFromReport(s.Loop)
 
-		// Stamped on the way *into* a turn, so the heartbeat measures the turn
-		// rather than the report: reports fire on a state change, but an agent
-		// stays working across ten tool calls and several of them. Any in-flight
-		// state opens it - a send after a long idle gap reports silent, an ask
-		// blocked, before the working that follows - or that turn would wear the
-		// last one's start.
-		if turnInFlight(s.State) && !turnInFlight(a.State) {
-			a.startedAt = clock()
-			// A Working *first* report (empty prior state) is a turn already in
-			// flight at attach, whose start we did not see - so it earns no done line.
-			a.watchedStart = a.State != ""
-			// A new turn owns the count as well as the clock, and clearing it
-			// *here* is what covers the ends fold cannot see. Every `result`
-			// frame reaches KindTurnEnd, interrupted ones included - but a turn
-			// can end with no result at all: ⌃C closes stdin on a working agent,
-			// and the next thing that session does is a new turn under this same
-			// record. Clearing only at the end carried the parked turn's figure
-			// into it and every turn after.
-			a.TurnTokens, a.turnDone, a.turnCur = 0, 0, 0
-		}
-		// The working→idle edge of a witnessed turn. Two facts ride it. The done
-		// line's duration, gated on watchedStart (a turn whose start we saw). And
-		// inDM: fold clears it on the KindTurnEnd event, but a frame gap can eat
-		// that event and leave it stale, wrongly holding this agent's next turn's
-		// prose out of the room - so the report is the gap-robust second observable
-		// of the same turn-end. Not gated on watchedStart: a turn joined mid-flight
-		// still ended here. spoke is left to fold - clearing it before a late
-		// KindTurnEnd would draw a spurious finished marker. See docs/notes/bugs.md.
-		if s.State == rpc.StateIdle && turnInFlight(a.State) {
-			a.inDM = false
-			if a.watchedStart {
-				a.doneAt, a.turnDur = clock(), clock().Sub(a.startedAt)
-			}
-		}
+		// The turn's clock opens or closes on this report, and a witnessed turn's end is
+		// captured for the done line (turnclock.go).
+		a = a.turnReported(s.State)
 		// A park or an end forgets it: a wake starts fresh and reports idle directly
 		// (no working report between), so the pre-park summary must not reappear.
 		// inDM goes too - a woken session's first turn must not inherit a stale one.
