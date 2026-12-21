@@ -55,8 +55,12 @@ and the 2026-09-29 audit found over forty entries still reading as open that wer
 - **The room's own sign-in check still runs in the window's environment.** The daemon's look reads the agents'; the room's pin
   (`internal/ui/signin.go`) only shares the command's spelling now (`core.AuthStatusArgs`). *Closes with:* the room asking the
   daemon, which takes a frame.
-- **A wait is 30 s**, five looks. A login that takes longer is resumed at the last look and fails, and BUG-64's retries (15 s, 1 min,
-  5 min) take it from there, as they did before.
+- **A wait is 30 s**, four looks. A login that takes longer is resumed when the last wait is out and fails, and BUG-64's retries (15 s,
+  1 min, 5 min) take it from there, as they did before. **A stop whose input is full** (`blocked`) asks again at every liveness tick
+  until it takes the resume, since it keeps no record of the answer: one 50 ms process each, only while the input stays full.
+- **A `resuming…` line is left as it is when the agent is parked, quit or its stream has a gap before it answers**, as a `trying
+  again in …` line is when no retry arrives; nothing forgets it (the API-retry line does, on a gap). It reads as it was last
+  known. *Closes with:* retiring a told line to `resumed` or to nothing on the agent's park or end, which is a guess either way.
 
 ## FROM `feat/team-pause`, 2026-12-19 — what `/pause` left out
 

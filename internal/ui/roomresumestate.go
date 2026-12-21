@@ -16,6 +16,7 @@ import (
 	"fmt"
 	"maps"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/DilanDoshi/wake/internal/core"
@@ -31,8 +32,11 @@ const (
 	resumeStopped                    // the resumed turn failed some other way
 )
 
-// resumeNote is a head line's telling: its state, and for resumeWaiting the wait.
+// resumeNote is a head line's telling: whose resume it is, its state, and for
+// resumeWaiting the wait. Kept only while it is being told: a settled line is
+// drawn as any other and has none.
 type resumeNote struct {
+	agent string
 	state resumeState
 	wait  time.Duration
 }
@@ -45,14 +49,15 @@ const (
 	stoppedAgainTell  = " - and stopped again"
 )
 
-var resumeAfters = [...]string{resumedByLimit: autoResumedAfter, resumedByReconnect: autoReconnectedAfter, resumedByReopen: autoReopenedAfter}
+// resumedWord is the verb every resume tail opens with; what follows it is the cause.
+const resumedWord = " resumed"
 
 // resumeWords is a resume's line as told, without its count.
 func resumeWords(ev core.Event, a Agent, n resumeNote) string {
 	cause := resumeCauseOf(ev.MessageID)
 	switch n.state {
 	case resumeTrying:
-		return resumingLead + a.Name + resumeAfters[cause] + resumingTail
+		return resumingLead + a.Name + strings.TrimPrefix(resumeTails[cause], resumedWord) + resumingTail
 	case resumeWaiting:
 		if n.wait <= 0 {
 			return autoResumedLead + a.Name + loginGaveUpTell
@@ -78,7 +83,7 @@ func waitText(d time.Duration) string {
 // live resume that opens a run, and never otherwise.
 func headNote(ev core.Event, st resumeStep) (resumeNote, bool) {
 	if st.action == resumeHeads && ev.Resuming {
-		return resumeNote{state: resumeTrying}, true
+		return resumeNote{agent: ev.SessionID, state: resumeTrying}, true
 	}
 	return resumeNote{}, false
 }
@@ -90,7 +95,7 @@ func (r Room) toldAfter(line roomLine, note resumeNote, told bool, step resumeSt
 		r.notes = withNote(r.notes, line.id, note)
 	}
 	if step.stops {
-		r = r.told(step.head, resumeNote{state: resumeStopped}, resumeTrying)
+		r = r.toldAt(step.head, resumeStopped, 0, resumeTrying)
 	}
 	return r
 }
@@ -105,32 +110,61 @@ func withNote(notes map[uint64]resumeNote, id uint64, note resumeNote) map[uint6
 	return next
 }
 
-// noteResume is what an agent's event does to how its open resume line is told:
-// the daemon's word that the login was not ready, or its own model output. A
-// subagent's output is not the agent's, and a local command's reply ran none.
+// noteResume is what an agent's event does to how its resume lines are told: the
+// daemon's word that the login was not ready retells the newest, its own model
+// output settles every one. By agent and not by the fold's run, which any line in
+// its thread ends: the operator's own `continue` is the usual one, and the answer to
+// it is still the resume's. A subagent's output is not the agent's, and a local
+// command's reply ran none.
 func (r Room) noteResume(id string, ev core.Event) Room {
-	run, open := r.runs[id]
-	if !open || run.head < r.said.first() || ev.Subagent != nil {
+	if ev.Subagent != nil {
 		return r
 	}
+	heads := r.toldHeads(id)
 	switch {
-	case ev.Notice == core.NoticeLoginNotReady && ev.Retry != nil:
-		return r.told(run.head, resumeNote{state: resumeWaiting, wait: ev.Retry.Delay}, resumeTrying, resumeWaiting, resumeStopped)
+	case len(heads) > 0 && ev.Notice == core.NoticeLoginNotReady && ev.Retry != nil:
+		return r.toldLine(heads[len(heads)-1], resumeWaiting, ev.Retry.Delay)
 	case ev.ModelOutput():
-		return r.told(run.head, resumeNote{state: resumeSettled}, resumeTrying, resumeWaiting, resumeStopped)
+		for _, head := range heads {
+			r = r.toldLine(head, resumeSettled, 0)
+		}
 	}
 	return r
 }
 
-// told retells the head at said index idx as next and redraws its row in place,
-// when it is being told and in one of the states from.
-func (r Room) told(idx int, next resumeNote, from ...resumeState) Room {
+// toldHeads is the ids of the agent's lines still being told, oldest first.
+func (r Room) toldHeads(agent string) []uint64 {
+	var ids []uint64
+	for id, note := range r.notes {
+		if note.agent == agent {
+			ids = append(ids, id)
+		}
+	}
+	slices.Sort(ids)
+	return ids
+}
+
+// toldLine retells the line with that id, if the room still holds it.
+func (r Room) toldLine(id uint64, state resumeState, wait time.Duration) Room {
+	for i := r.said.len() - 1; i >= r.said.first(); i-- { // a head is near the end
+		if r.said.at(i).id == id {
+			return r.toldAt(i, state, wait)
+		}
+	}
+	return r
+}
+
+// toldAt retells the line at said index idx as state and redraws its row in place,
+// when it is being told and in one of the states from (any, when none is named). A
+// settled line gives up its note and is drawn as any other.
+func (r Room) toldAt(idx int, state resumeState, wait time.Duration, from ...resumeState) Room {
 	head := r.said.at(idx)
 	cur, told := r.notes[head.id]
-	if !told || cur == next || !slices.Contains(from, cur.state) {
+	next := resumeNote{agent: cur.agent, state: state, wait: wait}
+	if !told || cur == next || len(from) > 0 && !slices.Contains(from, cur.state) {
 		return r
 	}
-	r.notes = withNote(r.notes, head.id, next)
+	r.notes = withoutNote(withNote(r.notes, head.id, next), head.id, state == resumeSettled)
 	if head.rows == 0 { // a focus hides it; it is told as it is shown
 		return r
 	}
@@ -138,14 +172,26 @@ func (r Room) told(idx int, next resumeNote, from ...resumeState) Room {
 	return r
 }
 
-// hasResumeRun reports whether any chat holds an open resume line for the agent,
-// map lookups only: the model-output hook runs on every event.
-func (a App) hasResumeRun(id string) bool {
-	if _, open := a.room.runs[id]; open {
+// withoutNote is notes less id when drop, nil once empty.
+func withoutNote(notes map[uint64]resumeNote, id uint64, drop bool) map[uint64]resumeNote {
+	if !drop {
+		return notes
+	}
+	delete(notes, id) // withNote just copied it
+	if len(notes) == 0 {
+		return nil
+	}
+	return notes
+}
+
+// hasToldLine reports whether any chat holds a resume line of the agent's still
+// being told, a walk of a few notes: the model-output hook runs on every event.
+func (a App) hasToldLine(id string) bool {
+	if len(a.room.toldHeads(id)) > 0 {
 		return true
 	}
 	for _, chat := range a.teamChats {
-		if _, open := chat.runs[id]; open {
+		if len(chat.toldHeads(id)) > 0 {
 			return true
 		}
 	}
@@ -156,7 +202,7 @@ func (a App) hasResumeRun(id string) bool {
 // for it (noteResume). The line is the room's alone: a conversation draws each
 // resume as the record it is.
 func (a App) observeResume(id string, ev core.Event) App {
-	if ev.Notice != core.NoticeLoginNotReady && !ev.ModelOutput() || !a.hasResumeRun(id) {
+	if ev.Notice != core.NoticeLoginNotReady && !ev.ModelOutput() || !a.hasToldLine(id) {
 		return a
 	}
 	return a.eachRoomKept(func(r Room) Room { return r.noteResume(id, ev) })

@@ -199,3 +199,77 @@ func TestTheAppTellsTheRoomWhatAnAgentsEventsMeanForItsResumeLine(t *testing.T) 
 		t.Errorf("the conversation lost events: %d, was %d", got, dmEvents)
 	}
 }
+
+// What closes a run - the operator's own `continue`, a broadcast, a peer's message,
+// a turn that ended well - does not freeze the line: the agent's answer settles it
+// and the daemon's word retells it, whichever line the run's end left it above.
+func TestALineStillSettlesAfterItsRunClosed(t *testing.T) {
+	toSydney := roomLine{ev: core.Event{Kind: core.KindUserText, Text: "continue"}, to: "s1"}
+	for name, run := range map[string]func(Room) Room{
+		"the operator's own continue": func(r Room) Room { return r.appendLine(toSydney) },
+		"a broadcast": func(r Room) Room {
+			return r.appendLine(roomLine{ev: core.Event{Kind: core.KindUserText, Text: "everyone stop"}})
+		},
+		"a turn that ended well": func(r Room) Room {
+			ev, by := foldMarker(foldSydney, false)
+			return r.Append(ev, by)
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			told := foldRoom().Append(liveResume(foldSydney, false), foldSydney).noteResume("s1", notReady(foldSydney, 15*time.Second))
+			r := run(told).noteResume("s1", foldProse(foldSydney, "back at it"))
+			if got := rowsWith(r, "↻"); len(got) != 1 || got[0] != resumedLine {
+				t.Errorf("after %s and an answer the line reads %q, want %q:\n%s", name, got, resumedLine, strings.Join(foldedRows(r), "\n"))
+			}
+		})
+	}
+}
+
+func TestTheDaemonsWordReachesALineWhoseRunClosed(t *testing.T) {
+	r := foldRoom().Append(liveResume(foldSydney, false), foldSydney)
+	r = r.appendLine(roomLine{ev: core.Event{Kind: core.KindUserText, Text: "status?"}, to: "s1"}).noteResume("s1", notReady(foldSydney, time.Minute))
+	if got := rowsWith(r, "isn't ready yet"); len(got) != 1 || !strings.Contains(got[0], "trying again in 1m") {
+		t.Errorf("the word did not reach a line whose run closed: %q\n%s", got, strings.Join(foldedRows(r), "\n"))
+	}
+}
+
+// A resume after the run closed is a line of its own, and the agent's answer
+// settles every line of its that was still being told.
+func TestAnAnswerSettlesEveryLineOfTheAgentsStillBeingTold(t *testing.T) {
+	r := foldRoom().Append(liveResume(foldSydney, false), foldSydney)
+	r = r.appendLine(roomLine{ev: core.Event{Kind: core.KindUserText, Text: "status?"}, to: "s1"})
+	r = r.Append(liveResume(foldSydney, false), foldSydney)
+	if got := rowsWith(r, "↻"); len(got) != 2 {
+		t.Fatalf("two runs should be two lines, drew %q", got)
+	}
+	r = r.noteResume("s1", foldProse(foldSydney, "back at it"))
+	for _, row := range rowsWith(r, "↻") {
+		if row != resumedLine {
+			t.Errorf("a line is still told as %q after the agent answered", row)
+		}
+	}
+	if len(r.notes) != 0 {
+		t.Errorf("a settled line keeps a note: %v", r.notes)
+	}
+}
+
+// Another agent's words settle nothing of this one's, with or without runs.
+func TestAnotherAgentsAnswerLeavesALineWhoseRunClosedAsItWas(t *testing.T) {
+	r := foldRoom().Append(liveResume(foldSydney, false), foldSydney)
+	r = r.appendLine(roomLine{ev: core.Event{Kind: core.KindUserText, Text: "status?"}, to: "s1"}).noteResume("s2", foldProse(foldJohn, "carrying on"))
+	if got := onlyRow(t, r); got != resumingLine {
+		t.Errorf("another agent's answer changed the line to %q", got)
+	}
+}
+
+// The daemon's word is about the newest resume, so only the newest line is retold;
+// an older one whose run closed keeps what it said until the agent answers.
+func TestTheDaemonsWordRetellsTheNewestLineOnly(t *testing.T) {
+	r := foldRoom().Append(liveResume(foldSydney, false), foldSydney)
+	r = r.appendLine(roomLine{ev: core.Event{Kind: core.KindUserText, Text: "status?"}, to: "s1"})
+	r = r.Append(liveResume(foldSydney, false), foldSydney).noteResume("s1", notReady(foldSydney, time.Minute))
+	got := rowsWith(r, "↻")
+	if len(got) != 2 || got[0] != resumingLine || !strings.Contains(got[1], "trying again in 1m") {
+		t.Errorf("the word retold %q, want the older line as it was and the newer retold", got)
+	}
+}

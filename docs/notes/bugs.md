@@ -2094,7 +2094,7 @@ on a closed local port; no real login touched):
 **Fix:** branch `fix/login-resume-waits-for-login`. `internal/daemon/logincheck.go`: before the one `continue` a login makes, the
 daemon asks `claude auth status --json` in the agents' own environment (`core.AuthStatusCommand`, `--no-api-key` honoured), one run for
 the whole fleet. Signed in or no answer: resume as before. Signed out: look again after 2, 4, 8 and 16 s on the resume goroutine's one
-timer (`usageStop.look`), and after the fifth look resume anyway. Main chat (`internal/ui/roomresumestate.go`): a live resume
+timer (`usageStop.look`), four looks in all, and when the last wait is out resume anyway. Main chat (`internal/ui/roomresumestate.go`): a live resume
 (`core.Event.Resuming`) reads `↻ resuming kit after the usage limit…` and is redrawn in place: `resumed` on the agent's own model
 output, the daemon's `core.NoticeLoginNotReady` with the real wait (`the new login isn't ready yet - trying again in 1m`, or that it
 stopped trying), `- and stopped again` when the turn failed some other way. Decided in `decisions.md` (2026-12-21).

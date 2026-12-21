@@ -16,14 +16,16 @@ names a new account before a running claude can take its login, and the line was
 - **The one `continue` a login makes waits until `claude auth status --json` says signed in** (`logincheck.go`), asked in the
   agents' environment - the daemon's own, less `EnvCredentials` under `--no-api-key`, `core.AuthStatusCommand` - so it answers about the
   login the agents use and not the window's (the gap `deferred.md`'s 2026-12-12 notes for the room's own check). One run for every
-  stopped agent, off the resume goroutine's own thread, bounded at five seconds and by the daemon ending.
+  stopped agent, run on the resume goroutine (it waits for nothing else for those milliseconds), beside the socket as every
+  one-shot is, bounded at five seconds and by the daemon ending: a look the daemon's end cut short resumes nothing.
   - **Anything it cannot answer resumes at once**, as before: no claude, a deadline, a claude without the command, a shape this build
     cannot read, an API key or a cloud provider (no account in the config file, so no login resume at all). Only a parsed
     `loggedIn:false` waits, so a wrong guess costs a wait and never an agent left stopped.
   - **Why a timer and not the config watch alone.** Claude's credentials are not always a file: the keychain's write moves nothing
     the watch sees, so waiting for the next config change could wait for nothing. The goroutine's one timer looks again after 2, 4, 8
-    and 16 s (`loginWaits`), five looks and 30 s in all, then resumes whatever it says. Each look is a 50 ms process for the whole
-    fleet, only while a login's resume is waiting, never more than five per login, and nothing is armed when none waits ("cheap
+    and 16 s (`loginWaits`), four looks and 30 s in all, then resumes without a fifth, which nothing it said could change. Each look is
+    a 50 ms process for the whole fleet, only while a login's resume is waiting, never more than four per login (bar the liveness
+    tick while an agent's input is full, which asks again), and nothing is armed when none waits ("cheap
     to leave open"). BUG-64's retries (15 s, 1 min, 5 min) are the backstop and unchanged. 30 s is under the 43 s the owner's own
     switch took, which is not a number to chase: a wait is only worth what the next resume would have cost, and that is 15 s.
   - **A config signal does not look again**: `.claude.json` is written by every running claude all day, so a look per write would
@@ -47,7 +49,10 @@ names a new account before a running claude can take its login, and the line was
     hook, only from "resuming": the daemon's word, which arrives first, stands).
   - **The count stays what it was**: the attempts so far, drawn after the first (`×2`). It never says a thing worked that did not,
     now that the words do. A first line that says "resuming" is `×1` and has no count.
-  - **Run rules are untouched.** The state is a `Room.notes` entry by head id, kept, forgotten and cleared with `counts` (the
+  - **Run rules are untouched.** The state is a `Room.notes` entry by head id, naming the agent and kept only while the line is being told - settled, it is
+    deleted and the line is drawn as any other. **It follows the agent, not the fold's run**, which any line in the agent's thread
+    ends (the operator's own `continue` above all, which is how BUG-83 itself was recovered): the code review found a line left
+    "trying again in 15s" for good after one. Kept, forgotten and cleared with `counts` (the
     retention budget forbids a field on `roomLine`, and `core.Event` may not grow either: `Resuming` sits among the bools to fill
     their padding, `TestRoomBeforeMetadataAllocationStaysBoundedAtTheCap` caught the first placement at +35 bytes an event). A
     line read back off disk is not marked `Resuming` and draws `resumed`, as before, so restore, an older daemon and every test that

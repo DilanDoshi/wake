@@ -1,7 +1,7 @@
 package daemon
 
 // The resume a login makes waits until the new login reads (the owner's
-// 2026-12-21 report, BUG-64's second find): Claude's config file names the new
+// 2026-12-21 report, BUG-83): Claude's config file names the new
 // account before the credentials a running claude reads can be taken, so a
 // "continue" sent at that write fails "Not logged in" and main chat has said
 // "resumed". The daemon asks claude whether the login reads, in the agents'
@@ -133,9 +133,9 @@ func pastTheLooks() {
 	time.Sleep(4 * all)
 }
 
-// A login that never reads is looked at the first time and len(loginWaits) more,
-// then resumed anyway: the daemon never holds an agent past its last look, and
-// BUG-64's retries take over from there.
+// A login that never reads is looked at len(loginWaits) times, and resumed once the
+// last wait is out: the daemon never holds an agent past it, and BUG-64's retries
+// take over from there.
 func TestALoginThatNeverReadsIsResumedAfterTheLastLook(t *testing.T) {
 	compressLoginWaits(t)
 	compressRetries(t)
@@ -147,7 +147,7 @@ func TestALoginThatNeverReadsIsResumedAfterTheLastLook(t *testing.T) {
 
 	signIn(t, dir, "acct-b", "2")
 	c.awaitResumed(id)
-	if got, want := looks(loginFile), 1+len(loginWaits); got != want {
+	if got, want := looks(loginFile), len(loginWaits); got != want {
 		t.Errorf("the daemon looked %d times before it resumed, want %d", got, want)
 	}
 	c.awaitEvent(id, notLoggedIn)
@@ -184,9 +184,11 @@ func TestTheLookRunsInTheAgentsEnvironment(t *testing.T) {
 
 // A wait whose login is no longer the one signed in - the operator went back to
 // the limited account - ends: the stop is left to its reset or the next login, and
-// the daemon neither looks again nor resumes.
+// the daemon neither looks again nor resumes. The waits are long beside the config
+// write, so the return is read at the second look and not after the last.
 func TestAWaitEndsWhenTheLimitedAccountIsSignedInAgain(t *testing.T) {
 	compressLoginWaits(t)
+	loginWaits = []time.Duration{300 * time.Millisecond, 300 * time.Millisecond, 300 * time.Millisecond, 300 * time.Millisecond}
 	loginFile := filepath.Join(t.TempDir(), "login")
 	t.Setenv(fakeLoginFileEnv, loginFile)
 	c, dir := limitedFleet(t, noResetNamed)
@@ -196,13 +198,43 @@ func TestAWaitEndsWhenTheLimitedAccountIsSignedInAgain(t *testing.T) {
 	signIn(t, dir, "acct-b", "2")
 	awaitLooks(t, loginFile, 1)
 	signIn(t, dir, acctLimited, "3")
-	pastTheLooks()
-	after := looks(loginFile)
-	pastTheLooks()
-	if got := looks(loginFile); got != after || after == 1+len(loginWaits) {
-		t.Errorf("the daemon kept looking: %d looks, then %d", after, got)
+	time.Sleep(3 * loginWaits[0]) // past the second look, and the third
+	if got := looks(loginFile); got != 1 {
+		t.Errorf("the daemon looked %d times, want the one before the account went back", got)
 	}
 	if n := counted(loginFile, ".continues"); n != 0 {
 		t.Errorf("%d continues reached an agent whose limited account is signed in", n)
+	}
+}
+
+// The daemon ending in the middle of a look is not an answer: nothing is resumed
+// for agents that are about to be parked.
+func TestALookTheDaemonEndsResumesNothing(t *testing.T) {
+	a := stoppedAgent(t, time.Now())
+	s := fleetOf(t, a)
+	held := s.limited()
+	close(s.done)
+	s.resumeWhenLoginReads(held)
+	select {
+	case <-a.in:
+		t.Error("a resume was queued after the daemon ended")
+	default:
+	}
+}
+
+// A stop that has waited out every wait goes without another look, whatever one
+// would say: it is a process nobody would learn anything from.
+func TestAStopThatWaitedOutEveryWaitIsResumedWithoutALook(t *testing.T) {
+	loginFile := filepath.Join(t.TempDir(), "login")
+	t.Setenv(fakeLoginFileEnv, loginFile)
+	a := stoppedAgent(t, time.Now())
+	a.limit.looks = len(loginWaits)
+	s := fleetOf(t, a)
+	s.resumeWhenLoginReads(s.limited())
+	if got := looks(loginFile); got != 0 {
+		t.Errorf("a stop with no wait left was looked at %d times", got)
+	}
+	if n := queuedResumes(a); n != 1 {
+		t.Errorf("the stop got %d resumes, want 1", n)
 	}
 }

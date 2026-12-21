@@ -229,7 +229,7 @@ func (r Room) folded(runs resumeRuns, st resumeStep, ev core.Event) Room {
 	case st.action == resumeFolds:
 		r = r.countedHead(st.head, ev)
 	case st.stops:
-		r = r.told(st.head, resumeNote{state: resumeStopped}, resumeTrying)
+		r = r.toldAt(st.head, resumeStopped, 0, resumeTrying)
 	}
 	return r
 }
@@ -242,7 +242,7 @@ func (r Room) countedHead(idx int, ev core.Event) Room {
 	head := r.said.at(idx)
 	r.counts = withCount(r.counts, head.id, max(r.counts[head.id], 1)+1)
 	if ev.Resuming {
-		r.notes = withNote(r.notes, head.id, resumeNote{state: resumeTrying})
+		r.notes = withNote(r.notes, head.id, resumeNote{agent: ev.SessionID, state: resumeTrying})
 	}
 	if head.rows == 0 { // a focus hides it; the count waits for it to be shown
 		return r
