@@ -243,8 +243,8 @@ CARD_GROUPS = [
                 "the rule marking what arrived while you were away, and the draft you had "
                 "not sent, images included. Scroll to the top and it reads an older page, so "
                 "scrollback reaches the start of the transcript. What only a live "
-                "conversation shows, such as the done line and expanded tool results, is "
-                "not redrawn.",
+                "conversation shows, such as expanded tool results, is not redrawn. The window "
+                "remembers your place for as long as it stays open.",
             ),
             card(
                 "Find any session with /resume",

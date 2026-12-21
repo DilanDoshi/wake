@@ -22,7 +22,7 @@ absent — and is not drawn from the bindings.
 |---|---|
 | `↵` | Send |
 | `⎋` | Interrupt the current turn — safe on a blocked agent, no respawn |
-| `↑↓` | Recall your previous prompts into **this** pane (Claude Code's own history keys), on an empty or single-line draft; on a multi-line one they move the query cursor between its lines. `⌥` held does the same — it is not a separate binding. With messages queued to a working agent, `↑` takes them back into the draft instead; in main chat or a team's chat it takes back the lines you typed there that no agent has read yet |
+| `↑↓` | Recall your previous prompts into **this** pane (Claude Code's own history keys; a conversation opened again after `⌃W` has the ones it holds again), on an empty or single-line draft; on a multi-line one they move the query cursor between its lines. `⌥` held does the same — it is not a separate binding. With messages queued to a working agent, `↑` takes them back into the draft instead; in main chat or a team's chat it takes back the lines you typed there that no agent has read yet |
 | `⌥↵` `⌃J` | A newline in the draft, rather than sending it |
 | `⌃]` | **Send now** to a working agent: takes your queued messages back and sends them with the draft as one message, which moves a running Bash command to the background and is read in the same turn. In main chat or a team's chat, with an empty box, it hurries the agents holding a line you typed there |
 | `⎋⎋` | Clear a conversation's draft — the first `⎋` interrupts *and* arms, the second clears. On an **idle conversation with no draft**, that second `⎋` opens a rewind picker to an earlier prompt instead — restore the conversation, the code, or both; restoring code previews the files first and takes `↵` twice |
@@ -45,7 +45,8 @@ conversation, at its first three rows under a `⤷ +N lines · ⌃E or click to 
 three rows or fewer is drawn whole. `⌃E` opens every fold in the pane and a click opens one, as for a
 tool result. A sender's Claude Code appends a paragraph to its messages once it has handled content
 others wrote; Wake takes that paragraph off, and a message you have opened carries a muted
-`· may relay others' content` after its head (a folded line is clean).
+`· may relay others' content` after its head where the message is drawn whole: in main chat a fold you
+have opened, in a conversation any message short enough not to fold (a folded line is clean).
 
 Expanding returns you to the newest line. That is the same thing a width change does, for the same
 reason: the lines a scroll position points at have renumbered underneath it.

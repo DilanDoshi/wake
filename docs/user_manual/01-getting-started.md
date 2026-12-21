@@ -82,8 +82,9 @@ Code: the same rendering, the same `/commands`, the same `@file` completion. `�
 and leaves you in main chat. Wake lets a closed conversation go, and opening it again reads it back from
 Claude's own transcript: you land on the message you were on, under the rule that marks what arrived
 while you were away, with the draft you had not sent still in the box. Scrolling to the top reads an
-older page. What only a live conversation draws (the `✻ … done` line, the `✻ Compacted` line, expanded
-tool results) is not redrawn, and a streamed answer is plain until its block finishes.
+older page. What only a live conversation draws (the `✻ Compacted` line and expanded tool results) is not
+redrawn, the `✻ … done` line comes back only if this window watched the turn end, and a streamed answer is
+plain until its block finishes. This window remembers where you were for as long as it stays open.
 
 `wake` starts no agent of its own because main chat is what it is a request about — you will be
 running fifteen of these, not one. `wake new` is the verb that means *an agent, and put me in it*.

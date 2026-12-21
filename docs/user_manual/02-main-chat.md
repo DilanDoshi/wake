@@ -37,11 +37,11 @@ this (`@manager` reaches it by name too). Only when there is no manager at all d
 message resolve to nobody — in a group chat with thirty members, "send to whoever" is not otherwise
 a thing you can mean.
 
-The manager starts agents when you ask. It may use a directory the fleet already works in, or any other
+The manager starts agents when you ask. It may use a directory the fleet already has, or any other
 existing directory you name in full that Claude Code already trusts (it refuses `/`, your home folder
 and any folder holding it, anything inside a hidden folder in your home, and a system directory other
-than `/tmp`; a refusal says to open `claude` in that directory once to trust it, or to start the agent
-yourself). When it starts one somewhere new to the fleet, main chat says so in one line that stays:
+than `/tmp`; a directory Claude Code does not trust yet is refused with `open claude in <dir> once to trust
+it, or start the agent yourself`, and the other refusals say why). When it starts one somewhere new to the fleet, main chat says so in one line that stays:
 `manager started @kit in ~/proj/api (a new directory for this fleet)`.
 
 **`@` is overloaded, exactly as in Claude Code.** `@sydney` is a session if a live session is
@@ -270,7 +270,8 @@ Two things about it are deliberate and unlike every chat app:
 - **The rules do not move.** A marker that relocates every time you leave erases the landmark
   exactly when you are using it.
 - **You see the newest three.** Older boundaries are dropped, because each one is two lines in the
-  loudest colour on screen and they all land in the band you scroll back through.
+  loudest colour on screen and they all land in the band you scroll back through. A conversation
+  you closed with `⌃W` and opened again keeps only the newest.
 
 A window resize can remove surplus rules from the screen. That is expected: it only ever removes
 ones the cap had already excluded, and it never moves one that survives.
