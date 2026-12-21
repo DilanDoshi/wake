@@ -382,10 +382,13 @@ func (f Fleet) WithStatus(st *rpc.Status) Fleet {
 		a.goal = goalFromReport(s.Goal)
 		a.loop = loopFromReport(s.Loop)
 
-		// Stamped on the way *into* working, so the heartbeat measures the turn
+		// Stamped on the way *into* a turn, so the heartbeat measures the turn
 		// rather than the report: reports fire on a state change, but an agent
-		// stays working across ten tool calls and several of them.
-		if s.State == rpc.StateWorking && !turnInFlight(a.State) {
+		// stays working across ten tool calls and several of them. Any in-flight
+		// state opens it - a send after a long idle gap reports silent, an ask
+		// blocked, before the working that follows - or that turn would wear the
+		// last one's start.
+		if turnInFlight(s.State) && !turnInFlight(a.State) {
 			a.startedAt = clock()
 			// A Working *first* report (empty prior state) is a turn already in
 			// flight at attach, whose start we did not see - so it earns no done line.

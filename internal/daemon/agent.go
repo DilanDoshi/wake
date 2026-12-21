@@ -241,6 +241,10 @@ type agent struct {
 	started   time.Time
 	lastEvent time.Time
 	owed      bool
+	// owedAt is when the turn now owed was sent. Silence is counted from it as well
+	// as lastEvent, so a send after a long idle gap is not silent before claude's
+	// first event (stateLocked).
+	owedAt time.Time
 	// claudeID is the session id claude is currently writing this conversation
 	// under, which is the one its transcript is named after. Equal to the
 	// agent's own id until a /clear mints a new one. See observe.
@@ -666,6 +670,9 @@ func (a *agent) noteSent() bool {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	was := a.owed
+	if !was {
+		a.owedAt = time.Now()
+	}
 	a.owed = true
 	return was
 }
@@ -733,11 +740,19 @@ func (a *agent) stateLocked(now time.Time) string {
 		return rpc.StateWorking
 	case !a.owed:
 		return rpc.StateIdle
-	case now.Sub(a.lastEvent) >= silenceLimit:
+	case now.Sub(laterOf(a.lastEvent, a.owedAt)) >= silenceLimit:
 		return rpc.StateSilent
 	default:
 		return rpc.StateWorking
 	}
+}
+
+// laterOf is the later of two times.
+func laterOf(a, b time.Time) time.Time {
+	if b.After(a) {
+		return b
+	}
+	return a
 }
 
 // changed reports whether this agent's state, or whether it has a loop, has moved
