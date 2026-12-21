@@ -38,6 +38,15 @@ and the 2026-09-29 audit found over forty entries still reading as open that wer
 
 ---
 
+## KNOWN GAP, 2026-12-18 - the backlog arithmetic in the daemon's comments is macOS's
+
+`attach.go`, `stop.go`, `lock.go` and `reap.go` explain the shutdown wait with "128 dials, then ECONNREFUSED, 12.8 s at
+100 ms". Probed on both systems with a listener that never accepts: macOS refuses the 129th dial with `ECONNREFUSED`;
+Linux accepts 4097 (`somaxconn` 4096) and then fails with `EAGAIN`; closing the pending client connections frees no slot
+on either. No code keys on the errno (`EnsureRunning` forks on any dial error, `listen()` reads any failed probe dial as
+stale), so behaviour is the same and the daemon lock is what protects a live fleet; only the numbers and the errno in
+those comments are macOS's. *Closes with:* the comments saying so, if anyone edits them.
+
 ## KNOWN GAP, 2026-12-16 — the cursor's copy of an agent on several teams is told apart by the Faint attribute alone, and Terminal.app is unchecked
 
 An agent on several teams is a row in each box; with it selected, the copy the cursor is on wears the lit style and every other
@@ -403,12 +412,9 @@ stopped-fleet case if wanted. See `decisions.md`, 2026-10-24.
 The bar under the roster (`internal/ui/usagebar.go`, `decisions.md` 2026-10-24) draws the five-hour window
 off `rate_limit_event`. Consciously left out:
 
-- **The weekly window.** The owner's pick. `unifiedWindows.seven_day` is also unreliable: carried by 2.1.246,
-  2.1.281 and 2.1.288, absent from 2.1.282, 2.1.302 and a live 2.1.310.
-- **A reading before any agent's first API response.** A fresh room has none, so it draws no bar. Headless
-  claude answers a bare `/usage` with no model turn ($0, about six seconds on 2.1.310): a one-shot like the
-  `/list-agents` one could seed it. Not taken: it needs the credential, so it cannot be `--bare`, and a full
-  claude runs the operator's SessionStart hooks; it scans local session history; and its reply is English to parse.
+- **The weekly window on the bar.** The owner's pick. `/usage` shows it (2026-12-19).
+- **A reading before any agent's first API response.** A fresh room has none, so it draws no bar until one, or until
+  `/usage` is opened, whose safe-mode one-shot fills it (2026-12-19).
 - **The per-window `status`** 2.1.310 puts in each `unifiedWindows` entry. Unrecorded; the verdict comes from
   the top-level status while `rateLimitType` names the window, so a five-hour warning arriving while the
   week's is the top-level one draws uncoloured.

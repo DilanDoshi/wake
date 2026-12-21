@@ -107,7 +107,7 @@ func TestWakeOwnsNoCommandClaudeAlsoHas(t *testing.T) {
 	// decisions.md's rule for one of those is that it carries a count, so a
 	// command cannot be added without the passthrough guard being looked at. Named
 	// for its half of the overload: commandCount is how many goroutines a Cmd costs.
-	const wakeCommandCount = 24
+	const wakeCommandCount = 25
 	if len(commands) != wakeCommandCount {
 		t.Fatalf("Wake owns %d slash commands and wakeCommandCount says %d: a command added without "+
 			"looking at the passthrough list is one that may already work for the agent", len(commands), wakeCommandCount)
@@ -280,7 +280,7 @@ func TestRoomTargetCommandsAreASubsetOfCommands(t *testing.T) {
 			t.Errorf("teamTargetCommands has %q and roomTargetCommands does not, so `@team /%s` folds into nothing", word, word)
 		}
 	}
-	const roomTargetCommandCount = 10
+	const roomTargetCommandCount = 11
 	if len(roomTargetCommands) != roomTargetCommandCount {
 		t.Errorf("roomTargetCommands has %d entries, want %d: a change to the set of @who commands has to be "+
 			"looked at, not slipped in", len(roomTargetCommands), roomTargetCommandCount)
@@ -1118,6 +1118,7 @@ func TestEveryRedirectOnlyCommandNamesARecordingThatShowsTheRedirect(t *testing.
 // redirectOnlyCommands and the exception is retired. See docs/notes/deferred.md.
 var ownerClaimedCommands = map[string]string{
 	colorCommand: "owner ruling 2026-08-27; no headless recording yet",
+	usageCommand: "owner ruling 2026-12-19: Wake draws the account's limits and the fleet's tokens",
 	// The room's /clear, bare and in the room only: in a conversation and as
 	// `@who /clear` the word still reaches the agent.
 	clearCommand: "owner ruling 2026-10-19; room only, so claude's /clear keeps working everywhere it did",

@@ -40,27 +40,35 @@ func usageRows(u *rpc.SessionUsage, width int) []string {
 	if u == nil || width <= 0 {
 		return nil
 	}
-	fill, figure := usageFillStyle, TextStyle
-	switch {
-	case u.Limited:
-		fill, figure = ErrorStyle, ErrorStyle
-	case u.Warned:
-		fill, figure = warnStyle, warnStyle
-	}
-	cells := max(width-usageFigureCells-1, 0)
-	used := min(max((u.Percent*cells+50)/100, 0), cells)
-	clock := u.Resets.Local().Format(usageClock)
-	shown, caption := figure.Render(fmt.Sprintf("%*d%%", usageFigureCells-1, u.Percent)), "session · ↻ "+clock
+	bar, shown := usageBar(u, max(width-usageFigureCells-1, 0))
+	caption := "session · ↻ " + u.Resets.Local().Format(usageClock)
 	if u.Lapsed {
-		used = 0
-		shown, caption = HintStyle.Render(fmt.Sprintf("%*s", usageFigureCells, "—")), "session · reset "+clock
+		caption = "session · reset " + u.Resets.Local().Format(usageClock)
 	}
-	bar := fill.Render(strings.Repeat(usageBarGlyph, used)) + usageTrackStyle.Render(strings.Repeat(usageBarGlyph, cells-used))
 	return []string{
 		fitRow(usageRuleStyle.Render(strings.Repeat(sectionRule, width)), width),
 		fitRow(bar+" "+shown, width),
 		fitRow(HintStyle.Render(caption), width),
 	}
+}
+
+// usageBar is one window drawn: the bar over cells and its figure. The used
+// cells and the figure wear Claude's verdict; a lapsed reading is all track -
+// the window reset. The sidebar's bar and /usage's rows share it.
+func usageBar(u *rpc.SessionUsage, cells int) (bar, figure string) {
+	fill, text := usageFillStyle, TextStyle
+	switch {
+	case u.Limited:
+		fill, text = ErrorStyle, ErrorStyle
+	case u.Warned:
+		fill, text = warnStyle, warnStyle
+	}
+	used := min(max((u.Percent*cells+50)/100, 0), cells)
+	figure = text.Render(fmt.Sprintf("%*d%%", usageFigureCells-1, u.Percent))
+	if u.Lapsed {
+		used, figure = 0, HintStyle.Render(fmt.Sprintf("%*s", usageFigureCells, "—"))
+	}
+	return fill.Render(strings.Repeat(usageBarGlyph, used)) + usageTrackStyle.Render(strings.Repeat(usageBarGlyph, cells-used)), figure
 }
 
 // withUsageRows renders the last report's reading at the sidebar's width - on

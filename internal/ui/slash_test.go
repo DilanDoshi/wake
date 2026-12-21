@@ -142,7 +142,9 @@ func TestAnOperatorsOwnCommandStillReachesTheAgent(t *testing.T) {
 		// working and nothing else would say so.
 		"/config model=opus",
 		"/config permissionMode=plan autoCompact=false",
-		"/usage",
+		// claude's alias of /usage, which Wake claimed (owner, 2026-12-19); this
+		// one still reaches the agent.
+		"/cost",
 	} {
 		t.Run(text, func(t *testing.T) {
 			fresh(t)

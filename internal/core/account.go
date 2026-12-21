@@ -15,10 +15,13 @@
 package core
 
 import (
+	"bytes"
+	"cmp"
 	"encoding/json"
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -207,25 +210,121 @@ type wireUsageWindow struct {
 	Resets int64    `json:"resetsAt"`
 }
 
-// sessionUsage is the five-hour window a rate_limit_info reports, nil when it
-// names no figure for it - or one of a shape Wake does not know, which costs
-// the reading and not the frame. Claude's verdict is the top-level status, and
-// only while Type names this window: a weekly warning says nothing about it.
-func sessionUsage(r *wireRateLimit) *SessionUsage {
-	var windows struct {
-		FiveHour *wireUsageWindow `json:"five_hour"`
+// rateLimitSevenDay names the plan's weekly window, both as a rateLimitType and
+// as a key of unifiedWindows.
+const rateLimitSevenDay = "seven_day"
+
+// planUsage is the five-hour window a rate_limit_info reports, its Week the
+// seven-day one; nil for neither.
+func planUsage(r *wireRateLimit) *SessionUsage {
+	session, week := planWindow(r, rateLimitFiveHour), planWindow(r, rateLimitSevenDay)
+	if week == nil {
+		return session
 	}
+	if session == nil {
+		session = &SessionUsage{}
+	}
+	session.Week = &WeekUsage{Used: week.Used, Resets: week.Resets, Warned: week.Warned, Limited: week.Limited}
+	return session
+}
+
+// planWindow is one of unifiedWindows, nil when the frame names no figure for
+// it - or one of a shape Wake does not know, which costs that reading and not
+// the frame. Claude's verdict is the top-level status, and only while Type
+// names this window: a weekly warning says nothing about the session.
+func planWindow(r *wireRateLimit, name string) *SessionUsage {
+	var windows map[string]json.RawMessage
 	if r == nil || json.Unmarshal(r.Windows, &windows) != nil {
 		return nil
 	}
-	w := windows.FiveHour
-	if w == nil || w.Used == nil || w.Resets == 0 {
+	var w wireUsageWindow
+	if json.Unmarshal(windows[name], &w) != nil || w.Used == nil || w.Resets == 0 {
 		return nil
 	}
 	u := &SessionUsage{Used: *w.Used, Resets: time.Unix(w.Resets, 0)}
-	if r.Type == rateLimitFiveHour {
+	if r.Type == name {
 		u.Warned = r.Status == rateLimitWarning
 		u.Limited = r.Status != "" && r.Status != rateLimitAllowed && !u.Warned
 	}
 	return u
+}
+
+// wireModel is one entry of modelUsage, on a result frame and on a
+// transcript's cost-state record. The cost beside these is left unread.
+type wireModel struct {
+	ContextWindow int `json:"contextWindow"`
+	Input         int `json:"inputTokens"`
+	Output        int `json:"outputTokens"`
+	CacheRead     int `json:"cacheReadInputTokens"`
+	CacheWrite    int `json:"cacheCreationInputTokens"`
+}
+
+// withSpend is a result's facts with what each model has used.
+func withSpend(facts SessionFacts, usage map[string]wireModel) *SessionFacts {
+	facts.Spend = modelSpend(usage)
+	return &facts
+}
+
+// modelSpend is modelUsage as Wake's own rows, by model id; nil for none.
+func modelSpend(usage map[string]wireModel) []ModelSpend {
+	var out []ModelSpend
+	for model, m := range usage {
+		out = append(out, ModelSpend{Model: Contained(model), Input: m.Input, Output: m.Output, CacheWrite: m.CacheWrite, CacheRead: m.CacheRead})
+	}
+	slices.SortFunc(out, func(a, b ModelSpend) int { return cmp.Compare(a.Model, b.Model) })
+	return out
+}
+
+// costStateType marks the record claude appends to a transcript when a
+// conversation's process ends or /clears: its totals, which a resume or a fork
+// restores.
+const costStateType = "cost-state"
+
+// DecodeCostState reads one transcript line as a cost-state record naming at
+// least one model's tokens.
+func DecodeCostState(line []byte) ([]ModelSpend, bool) {
+	if !bytes.Contains(line, []byte(costStateType)) {
+		return nil, false
+	}
+	var r struct {
+		Type       string               `json:"type"`
+		ModelUsage map[string]wireModel `json:"modelUsage"`
+	}
+	if json.Unmarshal(line, &r) != nil || r.Type != costStateType {
+		return nil, false
+	}
+	spend := modelSpend(r.ModelUsage)
+	return spend, spend != nil
+}
+
+// derivedFromType marks the record claude writes into a transcript naming the
+// conversation it was copied from - by a fork, or a /clear.
+const derivedFromType = "derived-from"
+
+// forkDerivation is its "via" for a fork, which copies the source's totals; a
+// /clear's successor starts from nothing.
+const forkDerivation = "fork"
+
+// DecodeForkSource reads one transcript line as a fork's record of the
+// conversation it was copied from.
+func DecodeForkSource(line []byte) (string, bool) {
+	if !bytes.Contains(line, []byte(derivedFromType)) {
+		return "", false
+	}
+	var r struct {
+		Type     string `json:"type"`
+		Sessions []struct {
+			ID  string `json:"id"`
+			Via string `json:"via"`
+		} `json:"sessions"`
+	}
+	if json.Unmarshal(line, &r) != nil || r.Type != derivedFromType {
+		return "", false
+	}
+	for _, s := range r.Sessions {
+		if s.Via == forkDerivation && s.ID != "" {
+			return s.ID, true
+		}
+	}
+	return "", false
 }
