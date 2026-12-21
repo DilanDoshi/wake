@@ -365,6 +365,7 @@ func containedFacts(f *SessionFacts) *SessionFacts {
 	}
 	c := *f
 	c.Model, c.Dir = Contained(c.Model), Contained(c.Dir)
+	c.KeySource, c.TokenSource = Contained(c.KeySource), Contained(c.TokenSource)
 	c.SlashCommands, c.Agents = containedAll(c.SlashCommands), containedAll(c.Agents)
 	if c.Spend != nil {
 		spend := make([]ModelSpend, len(c.Spend))

@@ -23,7 +23,7 @@ Wake is **public** and sits beside Anthropic's own product. Non-negotiable:
 - **Recordings:** capture into a sterile `HOME`, then run `scripts/scrub-fixtures.py`.
   `internal/core/corpus_test.go` fails CI on home-shaped paths, machine env keys, or unknown
   `slash_commands`. A signed-in recording's `initialize` reply names the person, the organization and the
-  plan: the scrubber keeps only `tokenSource` and `apiProvider` of `account` and deletes
+  plan: the scrubber keeps only `tokenSource`, `apiKeySource` and `apiProvider` of `account` and deletes
   `stored_login_organization_uuid` (`REPLY_DEAD_KEYS`, kept in step with `replyEnvironmentKeys`;
   `TestNoRecordedInitializeReplyNamesAnAccount`). Fix a failure with the scrubber, never by editing the guard or allowlist. The one
   allowlist edit that is right is a command Claude itself bundles (2.1.329's twelve went on in the
@@ -69,6 +69,11 @@ screen-scrapes** — all state comes from structured JSON on stdout.
   `attach` or `manager`) sets how many sessions the fleet runs at once, 1 to 50, 50 unless set (owner's
   2026-10-20 ruling): `connect` sends `FrameSetMaxAgents` on the verb's own connection, so it reaches a
   running fleet and lasts until the daemon stops; it stops nothing already running. `cmd/wake/maxagents.go`.
+  **`--no-api-key`** (or `WAKE_NO_API_KEY=1`, the same switch; with the same verbs plus `fork` and `import`) has the
+  fleet's agents ignore `ANTHROPIC_API_KEY`/`ANTHROPIC_AUTH_TOKEN` from the daemon's environment so they use the
+  claude.ai login; an agent whose credential came from the environment is named once in main chat, its `/status`
+  Login row says so, and a rejected one gets a hint to restart the fleet without it. `cmd/wake/noapikey.go`,
+  `internal/ui/envcredential.go`.
 - **Spawn flags** (`new`, `manager`, `/new`): `--effort`, `--model`, `--max-budget-usd`,
   `--fallback-model` (all four survive a park), `--worktree <name>` (Wake runs `git worktree add`; never
   passes claude's `--worktree`), `--add-dir` (repeatable), `--debug-file <name>` / `--debug`
@@ -392,7 +397,8 @@ One line each; the full argument is in the named file or `docs/notes/decisions.m
 - `/manager-stop` refuses a parked manager and a missing one; it does not borrow park's
   blocked-agent refusal (a stop has no wake).
 - `/reauth` parks sessions marked by a 401 (upstream bug #48786, shared-OAuth refresh race) so
-  a new process reads a fresh login. Wake never runs `claude auth login`.
+  a new process reads a fresh login; a failed turn on an environment credential is never marked, counted or parked.
+  Wake never runs `claude auth login`.
   `internal/ui/apierror.go`, `reauth.go`.
 - **A session parked for a failing API wakes itself** (auto-park or `/reauth`) on proof that follows
   the *confirmed* park: a turn the API accepted from any agent (never a `LocalCommand` reply such as
@@ -948,7 +954,7 @@ yet says so in bold.**
 
 | What | Where |
 |---|---|
-| Entrypoint, verbs | `cmd/wake/main.go` · `fleets.go` (`--fleet`, `wake fleets`) · `fleetend.go` (what a stop's removal came to) · bare `wake`: `openroom.go` · `--max-agents`: `maxagents.go` · the reopen frame: `reopen.go` (pty tests `reopenscreen_unix_test.go`) · attach/detach: `attach.go` · `match.go` · `fork.go` · `import.go` · `status.go` · `statusteam.go` · `stop.go` · `manager.go` · `mcp.go` · `ensuremanager.go` · `setupterminal.go` · `termsetupprompt.go` · `signin.go` (the room's wait on Claude's config file) · `internal/termsetup/` |
+| Entrypoint, verbs | `cmd/wake/main.go` · `fleets.go` (`--fleet`, `wake fleets`) · `fleetend.go` (what a stop's removal came to) · bare `wake`: `openroom.go` · `--max-agents`: `maxagents.go` · the reopen frame: `reopen.go` (pty tests `reopenscreen_unix_test.go`) · attach/detach: `attach.go` · `match.go` · `fork.go` · `import.go` · `status.go` · `statusteam.go` · `stop.go` · `manager.go` · `mcp.go` · `ensuremanager.go` · `setupterminal.go` · `termsetupprompt.go` · `signin.go` (the room's wait on Claude's config file) · `internal/termsetup/` · `--no-api-key`: `noapikey.go` · where a login came from: `internal/core/credential.go`, `internal/ui/envcredential.go` (pty test `cmd/wake/envcredentialscreen_unix_test.go`) |
 | Click setup and check | `internal/termsetup/clicks.go` (kinds, statuses, what each click is for and its keys) · `knowledge_clicks.go` (each terminal's answer) · `clicks_audit.go` (Ghostty's refusing settings) · `clicks_probe.go` (the check's state) · `clicks_report.go` (the report, and the section `setup-terminal` prints) · `cmd/wake/setupclicks.go` (the verb's half) · `clickcheck.go` (the program) · pty test `cmd/wake/clickcheckscreen_unix_test.go` · `internal/termsetup/wrap.go` (`Wrap`, `Fit`, `snippet`, `MinWrapWidth`) · `cmd/wake/setupwidth.go` (the width and the prose printers) · pty test `cmd/wake/setupterminalwidthscreen_unix_test.go` |
 | Emergency exit, terminal hand-over | `cmd/wake/killswitch.go` (and `alignedPipe`, the pipe Bubble Tea reads, and `focusLast`; `pipequeue_unix.go`/`_other.go`) · `handover.go` · `shiftescape.go` (Shift-clicks asked for, and given back on every way out) |
 | Window focus (blur hides the caret and accent) | `internal/ui/windowfocus.go` · `Composer.windowBlurred` (`composer.go`) · `composersFocused` (`panes.go`) · `ResumePicker.windowBlurred` · tests `internal/ui/windowfocus_test.go`, `cmd/wake/focusreport_unix_test.go`, `focuslastprop_unix_test.go` (50,000 random reads), `focuspaste_unix_test.go`, pty `cmd/wake/focusscreen_unix_test.go` |

@@ -183,11 +183,11 @@ class TheFeaturesPage(unittest.TestCase):
         "36-boxes",
     )
 
-    def test_it_has_thirty_two_cards_in_groups_of_10_7_8_3_3_1(self):
+    def test_it_has_thirty_five_cards_in_groups_of_10_8_10_3_3_1(self):
         self.assertEqual(
-            [len(group) for _, _, group in cardcopy.CARD_GROUPS], [10, 7, 8, 3, 3, 1]
+            [len(group) for _, _, group in cardcopy.CARD_GROUPS], [10, 8, 10, 3, 3, 1]
         )
-        self.assertEqual(len(cards()), 32)
+        self.assertEqual(len(cards()), 35)
 
     def test_seven_cards_carry_a_clip_and_they_are_the_named_seven(self):
         self.assertEqual(sorted(c.cut.clip for c in cards() if c.cut), list(self.SEVEN))

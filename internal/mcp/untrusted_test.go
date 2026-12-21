@@ -131,6 +131,14 @@ var agentAuthored = map[string]bool{
 	// because every field needs one, not because a tool prints it.
 	"Commands": true,
 
+	// Credential is claude's word for where its login came from (a variable's name,
+	// "none", or a source of its own), off the structured init and handshake reply
+	// that only claude emits, so an agent's output cannot forge it. It has a path
+	// all the same: a settings file an agent can write in a directory it reaches
+	// can name a key helper the next process reports, so it is true, and contained
+	// as every session fact is. Never rendered on this surface (notInTheStatusReport).
+	"Credential": true,
+
 	// Agents is the agent's, on Commands' footing: the subagent types come from
 	// `.claude/agents/*.md` files an agent can write in a directory it can reach, so
 	// what a later init advertises is a value an agent decided. Never rendered on

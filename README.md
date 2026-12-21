@@ -2,7 +2,7 @@
 
 A terminal app for developers running many Claude Code sessions at once. 
 
-**Current version:** 0.1.20 · **[Download the latest release →](https://github.com/DilanDoshi/wake/releases/latest)**
+**Current version:** 0.1.21 · **[Download the latest release →](https://github.com/DilanDoshi/wake/releases/latest)**
 
 **Website:** [wake-landing-rouge.vercel.app](https://wake-landing-rouge.vercel.app/)
 
@@ -118,6 +118,7 @@ command it has, read from the build itself and narrowed as you type.
 wake                    start a new fleet, name it, and open it
 wake --fleet <name>     open one that already exists, as `⌃Q` left it (a bare `wake` always makes a new one)
 wake --max-agents <n>   run at most n sessions at once, 1 to 50 (50 unless set); also with new, attach, manager
+wake --no-api-key       agents use your claude.ai login, never ANTHROPIC_API_KEY or ANTHROPIC_AUTH_TOKEN; also WAKE_NO_API_KEY=1; with new, attach, manager, fork, import
 wake fleets             every fleet on this machine, and what each is: running, parked, crashed or stopped
 wake new [name]         open a conversation with a new agent, with a name you choose
 wake attach <who>       open a conversation with one already running, by name or id
@@ -149,7 +150,7 @@ Flags on the verbs that start a session (`new`, `manager`):
 **Slash commands**
 
 - `/new` takes `--worktree`, `--add-dir`, `--debug-file` and `--debug` too.
-- The other slash commands are `/resume`, `/park`, `/pause`, `/name`, `/task`, `/color`, `/team`, `/quit`, `/adopt`, `/mcp`, `/login`, `/reauth`, `/manager`, `/manager-stop`, `/board`, `/workflows`, `/status`, `/groupchat-filter`, `/wake-name`, `/wake-help`, `/jump`, `/fork`, `/chat` and `/friends`.
+- The other slash commands are `/resume`, `/park`, `/pause`, `/name`, `/task`, `/color`, `/team`, `/quit`, `/adopt`, `/mcp`, `/login`, `/reauth`, `/manager`, `/manager-stop`, `/board`, `/workflows`, `/status`, `/usage`, `/groupchat-filter`, `/wake-name`, `/wake-help`, `/jump`, `/fork`, `/chat` and `/friends`.
 - `/effort` and `/model` configure the session they are addressed to.
 - `/jump [filter]` is `⌃F`.
 - `/chat <team|none>` opens that team's chat, or the one for the agents with no team, in a new column (in a window under 120 columns, in place of the pane on screen); `⌃W` closes it, and a team with nobody on the roster has no chat to open.
@@ -163,6 +164,7 @@ Flags on the verbs that start a session (`new`, `manager`):
 - `/wake-name <name>` renames the fleet you are in, so `wake --fleet <name>` and `wake fleets` know it by the new name. The agents already running keep reaching it, and every open window says so. A bare `/wake-name` says what the fleet is called. The unnamed fleet keeps its name.
 - Every window titles its terminal tab with the fleet's name, retitles it on a `/wake-name`, and gives the shell its own title back when you leave.
 - `/status [@who]` shows an agent's own facts — state, ids, model, context, effort, permission mode, team, builds, and what this window holds in memory — without sending it anything, the manager's included.
+- `/usage [@who]` is Wake's own read-only menu over the message box: the account's five-hour and weekly limits and when each resets, every live agent's model, turns, tokens and context left with a fleet total (`s` sorts), and tokens by model. `@who` highlights that agent's row. Nothing is sent to any agent, and `/cost` still reaches one.
 - A bare `/clear` typed in main chat or a team's chat is Wake's own: it empties that chat in this window and reaches no agent (conversations and `↑` history are kept). `@name /clear`, and `/clear` in a conversation, still clear that agent.
 - Main chat also drops its oldest 1,000 messages itself whenever it holds 3,000, in this window only.
 - Everything else you type is passed to the agent byte for byte.
@@ -187,11 +189,12 @@ Flags on the verbs that start a session (`new`, `manager`):
 **What you see**
 
 - `/board` scrolls a fleet bigger than the screen (wheel, `PgUp`/`PgDn`, `Home`/`End`), three tiles across.
-- A long message one Claude session sends another (`↪ sender → recipient`) folds at three rows in main chat and in a conversation; `⌃E` or a click opens it. A conversation draws its own agent's sends the same way.
+- A long message one Claude session sends another (`↪ sender → recipient`) folds at three rows in main chat and in a conversation; `⌃E` or a click opens it. A conversation draws its own agent's sends the same way. The paragraph a sender's Claude Code appends once it has handled content others wrote is taken off the message; a muted `· may relay others' content` follows the line's head where the message is drawn whole (in main chat, a fold you have opened; in a conversation, any message short enough not to fold).
+- `⌃W` closes a conversation and lets it go. Opening it again reads its transcript back and puts you on the record you were on, with the draft you had not sent; scrolling to the top reads an older page. A window holds about 3,000 events of one conversation (the oldest go 256 at a time), and a `… newer messages not loaded` banner offers a jump to the newest. A closed conversation is remembered by the window that closed it, for as long as that window stays open.
 - A question that takes several answers draws `[ ]` boxes you tick with `↵`, the option's digit or space, and Next or Submit walks on.
 - A table too narrow for its pane is drawn as records, `Header: value` a line, as Claude Code draws one.
 - A conversation showing a question card scrolls as one page under the wheel. The wheel over the right sidebar scrolls a roster taller than its column, and over a query box a draft taller than the box.
-- Once an agent reports it, the account's five-hour session usage is a bar under the roster (`session · ↻ 4:09pm`), and a friend sits on it — Skip the tug, Ollie the otter, Bo the whale or Puff the pufferfish. `/friends` picks one, or none, for this machine.
+- Once an agent reports it (or `/usage` is opened), the account's five-hour session usage is a bar under the roster (`session · ↻ 4:09pm`), and a friend sits on it — Skip the tug, Ollie the otter, Bo the whale or Puff the pufferfish. `/friends` picks one, or none, for this machine. `/usage` opens the whole picture.
 - A message that opens with a skill (`/init-orch you are …`) is drawn as your own turn, whole, with the skill's name in the skill colour.
 - A window the terminal reports as unfocused draws no caret and no focus colour, so it no longer claims "type here".
 - A `/loop`'s wakeup is no longer drawn as your turn when a conversation is reopened.
@@ -219,6 +222,7 @@ make test    # the suite under -race
 make lint    # golangci-lint
 make quick   # build, lint and a cached plain suite, for iterating — not the gate
 make cover   # the suite without -race, and the coverage gate: 80% per package
+make live    # SPENDS MONEY: the real-claude release-gate scenarios on a scratch fleet; not a merge gate
 make soak    # 20 fake sessions through a real daemon
 ```
 

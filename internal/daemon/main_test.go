@@ -340,6 +340,8 @@ func runFakeClaude() int {
 		return fakeHandshake(sid, false) // see commands_test.go
 	case "handshakerefused":
 		return fakeHandshake(sid, true)
+	case "credentialenv":
+		return fakeCredentialEnv(sid) // see noapikey_test.go
 	case "probe":
 		return fakeModelProbe(sid)
 	case "renamesync":

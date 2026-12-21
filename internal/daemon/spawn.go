@@ -277,6 +277,7 @@ func (s *server) launch(c *client, cfg core.Config, parent string, replaces *age
 		return false
 	}
 	cfg = s.withFleetBrief(cfg)
+	cfg.NoEnvCredentials = s.noEnvCredentials.Load()
 	// Every agent runs under the durable supervisor, so this daemon keeps an
 	// off-disk handle to its whole process group that outlives the daemon. A
 	// platform without one returns an empty launcher and the agent runs directly.

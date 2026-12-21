@@ -77,7 +77,7 @@ var nestedSessionEnv = []string{
 // recordings show apiKeySource none), and a bare claude with no token and no
 // provider selected has nothing to spend through. The prefix covers switches
 // added after this list was written.
-var oneShotCredentialEnv = []string{"ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "CLAUDE_CODE_OAUTH_TOKEN"}
+var oneShotCredentialEnv = append(slices.Clone(EnvCredentials), "CLAUDE_CODE_OAUTH_TOKEN")
 
 const oneShotProviderPrefix = "CLAUDE_CODE_USE_"
 
@@ -115,9 +115,19 @@ func oneShot(ctx context.Context, dir string, argv, env []string) *exec.Cmd {
 const fileCheckpointingEnv = "CLAUDE_CODE_ENABLE_SDK_FILE_CHECKPOINTING"
 
 // agentEnv is the environment an agent's claude runs with: scrubbedEnv, with
-// file checkpointing on unless the operator's environment already names it.
-func agentEnv(env []string) []string {
+// file checkpointing on unless the operator's environment already names it, and
+// without EnvCredentials when withoutCredentials is set (wake --no-api-key), so
+// the agent uses the claude.ai login. Only those two: CLAUDE_CODE_OAUTH_TOKEN is
+// the subscription's own and a provider switch or gateway address is not a
+// credential.
+func agentEnv(env []string, withoutCredentials bool) []string {
 	out := scrubbedEnv(env)
+	if withoutCredentials {
+		out = slices.DeleteFunc(out, func(kv string) bool {
+			name, _, _ := strings.Cut(kv, "=")
+			return IsEnvCredential(name)
+		})
+	}
 	for _, kv := range out {
 		if name, _, _ := strings.Cut(kv, "="); name == fileCheckpointingEnv {
 			return out

@@ -171,7 +171,7 @@ KEY_GROUPS = [
             key(
                 ["⌃W"],
                 "Close pane",
-                "Closes the open conversation. Main chat stays.",
+                "Closes the open conversation; opening it again in this window puts you back where you were. Main chat stays.",
                 ("⌃W",),
             ),
         ],

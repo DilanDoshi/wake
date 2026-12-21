@@ -8122,6 +8122,85 @@ rewound branch, finds an absorbed message by its stamp, echoes its cursor), `int
 those tests name were mutation-checked, and the ~30 existing tests that asserted the old keep-on-close rule were rewritten and audited one by
 one (the table is in the PR): five of them were vacuous after the first rewrite and were repaired.
 
+## 2026-12-18 — a rejected key from the fleet's environment is told for what it is, never marked or parked (the owner, via wake-orch)
+
+The incident: the owner's shell exported an `ANTHROPIC_API_KEY` the API rejects. Each fleet's daemon inherited it and passed it to
+every agent, and a headless claude uses that variable ahead of the claude.ai login whenever it is set. For weeks a wrapper on
+`PATH` that dropped the variable from what it launched hid it; when that wrapper's directory was emptied every new or woken agent
+failed its first turn with `authentication_failed`, and the notice said `/reauth to bring it back`. `/reauth` could not help: the
+new process inherits the same environment.
+
+**Where the login came from is each agent's own word, never the daemon's environment** (`core.Credential`, `credential.go`). Two
+reads, both recorded on claude 2.1.352 in a scratch HOME with a deliberately bad credential and no spend
+(`testdata/stream/api-error-env-key.jsonl`, `api-error-env-token.jsonl`): `init.apiKeySource` (every turn) names the key's variable,
+and the `initialize` reply's `account` (before the first turn) names it as `apiKeySource` and an auth token as `tokenSource`. **An
+init never names an auth token** (a token fleet's init reads `none`), so reading init alone would call it a claude.ai login: the
+reply is read too, the daemon keeps both (`agent.keySource`, `tokenSource`), and an init's `none` cannot erase the reply's token.
+Reading the daemon's environment instead would be wrong in both directions (the shim stripped the key the daemon held; the
+`--no-api-key` switch strips it from agents too). The resolved word rides `rpc.SessionStatus.Credential` for a window that attached
+late, and an init naming an environment credential sets it ahead of the report, so the turn that failed on it already knows.
+`claude auth status` is not the source: it runs in the window's environment, which `deferred.md` already records.
+
+**Ruling 1 — a failed turn on an environment credential is not marked, not counted and not parked.** The 401 path marks the agent
+for `/reauth` and counts one per failure, auto-parking at the third (`authRetryParkAttempt`). That is right for an OAuth race: a new
+process reads a fresh login. An environment credential fails on the first request with no retry (one `authentication_failed` frame
+per turn, no `api_retry`), so the third failed turn would park the agent, and a woken process inherits the same environment and
+fails again, after which it waits for `/login` alone, which cannot change a variable. So the turn is told instead: `@x: ANTHROPIC_API_KEY
+is rejected - ⌃Q⌃Q, unset it, then wake --fleet <name>` (`rpc.FleetCommand`: a bare `wake` for a socket
+set by hand, which names no fleet), as the timed notice and as the pin, which stands until a turn goes through
+(`stuckPin.standing`: a park or a wake is no step towards it, and `reconciledPins` does not lift it on a resume). The pin keeps the
+kind of credential and reads the fleet's name when it is drawn, so a `/wake-name` after the failure is followed. The cause comes first and the sentence is short so a row cut at 80 columns keeps it and `⌃Q⌃Q` behind a long
+manager name: `@manager-<fleet>` ahead of the longest variable still shows `⌃Q⌃Q` up to a 25-column fleet name
+(`TestTheEnvKeyHintKeepsItsFirstStepBehindALongFleetName`), and a real pty holds it for `manager-harbor`
+(`TestTheEnvKeyHintKeepsItsCauseAndFirstStepAt80Columns`, whose socket directory is named so the manager's name is the
+same every run). Two earlier wordings lost `⌃Q⌃Q`: `from this fleet's environment is rejected` in the pty at once, and
+`(environment) is rejected` behind a long fleet name, which the adversarial review computed and a pty with a random
+temp-directory name had passed only by chance. The word "environment" lives in the once-per-window notice and `/status`. A width test sizes its app from the start and asserts the width it cuts at (`at80`): a second resize only pends behind the settle, so the first two width tests cut at 200 columns and could not fail. A failure on any other login, or on one nobody has said yet, is
+unchanged: marked, counted, `/reauth`. **Not covered, by design:** a stale `CLAUDE_CODE_OAUTH_TOKEN` (the retry path and the 401
+handling above; Wake keeps that variable on purpose) and an `apiKeyHelper` (not the environment).
+
+**Ruling 2 — one notice per window, off the agents' own word.** The first agent a window sees on an environment credential says,
+as an ordinary timed notice, `Agents in this fleet use ANTHROPIC_API_KEY from the shell that started it, not your claude.ai login.`
+and names `--no-api-key`; no later report, init or agent says it again, and another window says it once more
+(`App.envNoticed`, checked where an init folds and where a report does, so the walk of the agents stops once it has spoken).
+
+**Ruling 3 — `/status` has a `Login` row**, `claude.ai login`, `API key (environment)` or `auth token (environment)`, any other
+source claude names as it said it, `not signed in` while this window's sign-in pin stands, and no row until the agent has said
+(a guess is worse than a blank). The variable's name is in the notice and the pin; the row is short enough for a narrow pane.
+
+**Ruling 4 — `--no-api-key`, or `WAKE_NO_API_KEY=1`, makes a fleet's agents run without the two variables**
+(`core.EnvCredentials`: `ANTHROPIC_API_KEY`, `ANTHROPIC_AUTH_TOKEN`). **One switch, two inputs**, set in the one place `run` parses
+`--max-agents` (`cmd/wake/noapikey.go`): the flag, or the variable (`1`/`0`/`true`/`false`; anything else is refused by name rather
+than read as off, since whoever typed it believes the key is gone), on every verb that starts an agent (`noAPIKeyVerbs`: `wake`,
+`new`, `attach`, `manager`, `fork` and `import`, read past any spawn flag, so `wake --effort max new` is `new`; the cap goes
+with the first four only). `fork` and `import` are in because they start a daemon and an agent as `new` does and the variable is
+the standing preference: an operator who quit the fleet and runs `wake fork x` against it must not find the forked agent on the key
+(the code review's finding; a first cut shared the cap's list and ignored the variable there without a word),
+sent as `FrameNoAPIKey` on the verb's own connection, so it reaches a running fleet and lasts until its daemon stops, once per
+command. The variable is read only for a verb it applies to, so a mistyped one cannot stop `wake stop`. The daemon copies it into
+every `core.Config` in `launch`, the one door a spawn, fork, import, wake, resume and the manager all pass, and `core.agentEnv`
+drops the two for the direct and the supervised path alike (`agentCommand` takes the environment, so the paths cannot differ).
+**Only those two**: `CLAUDE_CODE_OAUTH_TOKEN` is the subscription's own token and is kept, a provider switch or `ANTHROPIC_BASE_URL`
+is not a credential, and `oneShotCredentialEnv` is now built from the same list plus the token, so the one-shot strips exactly what it
+did. It strips nothing already running. No machine setting: that would be new persisted state, which needs the owner's OK
+(`friends.json` is the precedent), and the variable is its stateless form. `rpc.Status.NoAPIKey` lets `wake status` say so.
+
+**Ruling 5 — the corpus guard is a closed set, and watches the whole corpus.** The first guard held a recorded source to a
+shape (a bare run of letters and underscores); the adversarial review planted `correcthorsebatterystaple` and `hunter_two` past it.
+`credentialSources` is now the words Wake knows (`none`, the two variables, `CLAUDE_CODE_OAUTH_TOKEN`): a source claude names
+that nobody listed fails, and whoever sees it decides - adds the word, or deletes a recording that holds a credential. The same set
+holds every `init`'s own `apiKeySource` (read by core and drawn by nothing, so nothing else would notice a key there) across
+`testdata/` and `docs/`, and `TestNoCorpusFileCarriesAnAnthropicKey` scans both for `sk-ant-` followed by 16 key characters (the
+prefix alone is prose in the findings notes). This edits a guard that CLAUDE.md says to fix with the scrubber, so it is argued
+here: the scrubber keeps `account.apiKeySource` (a variable's name, never a value), the guard's allowed-keys list is its own copy
+and had to name it, and every change to it makes the guard strictly harder to pass.
+
+**Held by** `credential_test.go`, `envcredential_test.go`, `envcredential_unix_test.go` (the supervised target's own environment) in
+core; `credential_test.go` and `noapikey_test.go` in the daemon (a fake claude that reports its own environment, through a spawn, a
+park and wake, and a second window's switch); `envcredential_test.go` in ui (the recorded failure through the real decoder); `noapikey_test.go` in cmd/wake; the
+corpus guards `TestNoRecordedInitializeReplyNamesAnAccount`, `TestNoRecordedInitNamesAKeyInItsKeySource` and
+`TestNoCorpusFileCarriesAnAnthropicKey` (ruling 5); and the pty tests `envcredentialscreen_unix_test.go`.
+
 ## 2026-12-19 — the manager may start an agent in any existing directory, guarded and trusted (the owner, via wake-orch)
 
 **This reverses the old bound**, "only a directory the fleet already occupies" (2026-12-15's and before). `spawn_agent` now

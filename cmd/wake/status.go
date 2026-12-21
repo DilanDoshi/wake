@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/DilanDoshi/wake/internal/core"
 	"github.com/DilanDoshi/wake/internal/daemon"
 	"github.com/DilanDoshi/wake/internal/rpc"
 	"github.com/DilanDoshi/wake/internal/version"
@@ -68,6 +69,9 @@ func formatStatus(st rpc.Status, team string) string {
 		}
 		if st.MaxAgents > 0 {
 			fmt.Fprintf(&b, "%d of %d sessions running (%s sets how many).\n", runningCount(st), st.MaxAgents, maxAgentsFlagName)
+		}
+		if st.NoAPIKey {
+			fmt.Fprintf(&b, "Its agents ignore %s (%s).\n", list(core.EnvCredentials), noAPIKeyFlagName)
 		}
 
 	case len(st.Sessions) > 0:

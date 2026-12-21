@@ -97,6 +97,7 @@ func (a *agent) handshakeAnswered(ev core.Event) bool {
 		logf("wake: session %s: handshake refused: %s", a.id, ev.Control.Error)
 	default:
 		a.learnCommands(ev)
+		a.learnCredential(ev)
 		a.askOwn(rpc.Frame{Kind: rpc.FrameMCPList, SessionID: a.id})
 	}
 	return mine
@@ -114,6 +115,18 @@ func (a *agent) learnCommands(ev core.Event) {
 	if len(a.commands) == 0 {
 		a.commands = ev.Session.SlashCommands
 	}
+}
+
+// learnCredential keeps where the handshake's reply says this process's login
+// came from. The reply is the process's own word and the newest at that point, so
+// it replaces what an earlier process said; one that names neither claims neither.
+func (a *agent) learnCredential(ev core.Event) {
+	if ev.Session == nil || (ev.Session.KeySource == "" && ev.Session.TokenSource == "") {
+		return
+	}
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	a.keySource, a.tokenSource = ev.Session.KeySource, ev.Session.TokenSource
 }
 
 // connectorsReported reconnects each claude.ai connector a status reply shows
