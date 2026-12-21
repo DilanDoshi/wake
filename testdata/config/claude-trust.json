@@ -1,0 +1,9 @@
+{
+  "projects": {
+    "/tmp/scratch/plain": {"allowedTools": [], "hasTrustDialogAccepted": true, "lastVersionBase": "2.1.353"},
+    "/tmp/scratch/plain/sub": {"allowedTools": [], "hasTrustDialogAccepted": false, "lastVersionBase": "2.1.353"},
+    "/tmp/scratch/repo": {"allowedTools": [], "hasTrustDialogAccepted": true, "lastVersionBase": "2.1.353"},
+    "/tmp/scratch/linktarget": {"allowedTools": [], "hasTrustDialogAccepted": true, "lastVersionBase": "2.1.353"},
+    "/tmp/scratch": {"allowedTools": [], "hasTrustDialogAccepted": false, "lastVersionBase": "2.1.353"}
+  }
+}

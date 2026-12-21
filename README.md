@@ -150,14 +150,15 @@ Flags on the verbs that start a session (`new`, `manager`):
 **Slash commands**
 
 - `/new` takes `--worktree`, `--add-dir`, `--debug-file` and `--debug` too.
-- The other slash commands are `/resume`, `/park`, `/name`, `/task`, `/color`, `/team`, `/quit`, `/adopt`, `/mcp`, `/login`, `/reauth`, `/manager`, `/manager-stop`, `/board`, `/workflows`, `/status`, `/groupchat-filter`, `/wake-name`, `/wake-help`, `/jump`, `/fork`, `/chat` and `/friends`.
+- The other slash commands are `/resume`, `/park`, `/pause`, `/name`, `/task`, `/color`, `/team`, `/quit`, `/adopt`, `/mcp`, `/login`, `/reauth`, `/manager`, `/manager-stop`, `/board`, `/workflows`, `/status`, `/groupchat-filter`, `/wake-name`, `/wake-help`, `/jump`, `/fork`, `/chat` and `/friends`.
 - `/effort` and `/model` configure the session they are addressed to.
 - `/jump [filter]` is `⌃F`.
 - `/chat <team|none>` opens that team's chat, or the one for the agents with no team, in a new column (in a window under 120 columns, in place of the pane on screen); `⌃W` closes it, and a team with nobody on the roster has no chat to open.
 - `/fork [@who]` branches the conversation you are in (`@who /fork` from main chat; a team is refused).
 - `/quit` interrupts the agent as `esc` does, stops it and ends everything it started, within seconds, on a blocked agent too (its question is withdrawn, not answered no). The transcript stays for `/resume`, and `wake stop` interrupts first as well.
-- `/park`, `/quit` and `/resume` take a team as well as one agent:
+- `/park`, `/pause`, `/quit` and `/resume` take a team as well as one agent:
   - `/park @backend` parks every live agent on the team (one waiting on a question is left, and named).
+  - `/pause @backend` stops the turn of every one that is mid-turn, as `esc` would (one waiting on you is left).
   - `/quit @backend` ends them after a confirm.
   - `/resume backend` wakes the parked ones.
 - `/wake-name <name>` renames the fleet you are in, so `wake --fleet <name>` and `wake fleets` know it by the new name. The agents already running keep reaching it, and every open window says so. A bare `/wake-name` says what the fleet is called. The unnamed fleet keeps its name.
@@ -177,7 +178,7 @@ Flags on the verbs that start a session (`new`, `manager`):
 - `/team <name>` adds an agent to an operator-named team — heading a roster/board section, addressed as `@team` — and keeps its other teams; `/team leave <name>` takes it off one and `/team none` off all. An agent on several teams is drawn in each team's box, and the manager can fan a message out to one with its own tool.
 - An agent can see its team too: `wake status` prints each agent's `team <name>` (`--team <name>` lists everyone on one team), and every ordinary agent starts with a short note on how to ask.
 - Claude sessions know each fleet's manager as `manager-<fleet>`, so managers of several fleets are told apart in Claude's own peer list (`@manager /rename ops` makes it `manager-ops`).
-- The manager starts agents for you in a directory the fleet already works in (a fresh fleet's own: where you opened it), and can pick a spawned agent's model and effort when you ask it to.
+- The manager starts agents for you in any existing directory you have trusted in Claude Code (never your home folder itself, a hidden folder in it or a system directory; a directory the fleet already works in needs no check), says so in main chat when it starts one somewhere new, and can pick a spawned agent's model and effort when you ask it to.
 
 **Shell commands**
 

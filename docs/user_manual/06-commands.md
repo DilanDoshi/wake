@@ -161,6 +161,7 @@ command that ships without a line here fails the build; `/wake-help` draws the s
 /team [@who] leave <name>            take it off one team
 /team [@who] none                    take it off every team
 /park [@who|@team]                  park one session, as ⌃C does, or every live one of a team
+/pause [@who|@team]                 stop a turn, as ⎋ does: one session's, or every mid-turn one of a team
 /quit [@who|@team]                  end one session and what it started and drop its row (transcript stays for /resume), or a team's after a confirm
 /adopt                              adopt a claude session this machine already has, from main chat
 /manager                            the switch: start one, wake a parked one, or park a running one
@@ -217,10 +218,11 @@ and a window opened later starts with it. In Kitty, Ghostty and cmux the friend 
 in other terminals, and under tmux or an editor's terminal, it is a small block drawing in the same cells.
 `WAKE_FRIEND_ART=blocks` asks for the block drawing anywhere.
 
-`/park`, `/quit` and `/resume` take a **team** as well as one agent - see
-[Parking or quitting a team](04-lifecycle.md#parking-or-quitting-a-team). In main chat, `@backend /park`
-and `@backend /quit` mean the same; every other `@team /command` of Wake's is refused, since it is
-per-agent.
+`/park`, `/pause`, `/quit` and `/resume` take a **team** as well as one agent - see
+[Pausing a turn](04-lifecycle.md#pausing-a-turn) and
+[Parking or quitting a team](04-lifecycle.md#parking-or-quitting-a-team). In main chat, `@backend /park`,
+`@backend /pause` and `@backend /quit` mean the same; every other `@team /command` of Wake's is refused,
+since it is per-agent.
 
 One consequence: if you have your own `.claude/commands/resume.md`, Wake's `/resume` shadows it.
 

@@ -276,10 +276,14 @@ func runFakeAgent() int {
 		return fakeAgentCodeStream(sid, "    ")
 	case scriptSends:
 		return fakeAgentSends(sid)
+	case scriptManages:
+		return fakeAgentManages(sid)
 	case scriptSignedOut:
 		return fakeAgentSignedOut(sid)
 	case scriptEnvKey:
 		return fakeAgentEnvKey(sid)
+	case scriptPauses:
+		return fakeAgentPauses(sid)
 	}
 	return fakeAgentEcho(sid)
 }

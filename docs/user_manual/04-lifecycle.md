@@ -45,6 +45,21 @@ parking closes the agent's stdin, and closing stdin while it is waiting on a per
 recorded by the CLI as *you denying it* — a denial you never made, which survives the wake and
 cannot be told apart from a real one afterwards. Interrupt with `⎋` first, then park.
 
+## Pausing a turn
+
+**`/pause @backend`** stops the turn of every backend agent that is mid-turn, as `⎋` does in one agent's
+conversation. Each stays running, and what was queued behind its turn is still queued, so it reads that
+next. An agent waiting on you, with a permission request or a question, is left alone: an interrupt would
+take the request down as though you had said no. Main chat draws one line, such as
+`paused 2 of @backend (kit, rhea) · 1 waiting on you, left alone`, and nothing asks you to confirm.
+
+An agent waiting out a usage limit or a lost connection is idle, so it is left too, and it still resumes on
+its own.
+
+`/pause @maya` does one agent and `@maya /pause` means the same; a bare `/pause` pauses the agent `⎋` would
+stop.
+`/pause @manager` and `@manager /pause` stop the manager's turn, which a team's verbs never reach.
+
 ## Parking or quitting a team
 
 **`/park @backend`** parks every live agent on the backend team at once. An agent blocked on a

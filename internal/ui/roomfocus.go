@@ -59,7 +59,8 @@ func focusAdmits(l roomLine, focus string) bool {
 			// id comparison.
 			admit = l.by.ID == id || l.ev.SessionID == id
 		default:
-			admit = l.ev.SessionID == id
+			// `to` is set for an operator-made record that names several threads (/pause).
+			admit = l.ev.SessionID == id || addressedTo(l.to, id)
 		}
 		if admit {
 			return true

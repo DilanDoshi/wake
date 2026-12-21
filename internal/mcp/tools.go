@@ -377,18 +377,15 @@ const (
 	dirBytes  = 200
 )
 
-// spawnAgent starts one agent, in a directory the fleet is already working in.
+// spawnAgent starts one agent.
 //
-// # Why the directory is bounded to the fleet's own
+// # Where it may start one
 //
-// A spawn is the first tool on this surface that creates something, and the
-// argument it takes is a path. Unbounded, that is a model choosing any
-// directory on the machine to start an agent in - which is the manager's own
-// escalation path with the shell taken out and a repository put back in. The
-// fleet's directories are the ones the report already carries, the manager's own
-// start directory included (spawndirs.go), and it is told them: an empty fleet's
-// listing and a refusal name them. So this adds no reach: it lets the manager
-// put an agent where the operator already put one, and nowhere else.
+// A directory the fleet already has, which the operator chose, or any other
+// existing one that passes newDir (spawnguard.go): not the home directory, a
+// hidden folder of it or a system directory, and trusted by claude. The bounds
+// and the argument for them are the FrameSpawn verdict's. A directory new to the
+// fleet is recorded in the answer, which main chat reads to tell the operator.
 //
 // It takes an optional name and no label. A name the manager asks for rides on
 // Frame.Text to the daemon's own claim()/normalizeName, which stays the sole
@@ -408,9 +405,10 @@ const (
 func spawnAgent() Tool {
 	return Tool{
 		Name: "spawn_agent",
-		Description: "Start one new agent in a directory the fleet is already working in, and return its id. " +
-			"The directory must be one the fleet is already in: where an agent is running, or the folder you were started in. " +
-			"list_agents names it when no agent is running, and a refused call lists what it accepts - you cannot start an agent somewhere new. " +
+		Description: "Start one new agent in an existing directory, named by its absolute path, and return its id. " +
+			"Any directory will do: where an agent is running (agent_status names it), the folder you were started in (list_agents names it when no agent is running), or a project the operator named. " +
+			"Write ~ out in full. One the fleet has no agent in yet must be one Claude Code already trusts, and is never the operator's home directory itself, a hidden folder in it (~/.ssh, ~/.claude and the like), / or a system directory; a refused call says why. " +
+			"Main chat tells the operator when you start one somewhere new. Wake makes no directory. " +
 			"Optionally give it a name to call it (e.g. \"x\"); omit the name to have one assigned. " +
 			"Give it an effort or a model only when the operator asked for one; omit both otherwise. " +
 			"This costs a process and money for as long as it runs, and there is a fleet-wide cap: " +
@@ -425,9 +423,11 @@ func spawnAgent() Tool {
 			if err != nil {
 				return "", err
 			}
-			at, ok := fleetOccupies(st, dir)
-			if !ok {
-				return "", spawnRefusal(st, dir)
+			at, inFleet := fleetOccupies(st, dir)
+			if !inFleet {
+				if at, err = newDir(dir); err != nil {
+					return "", spawnRefusal(st, err)
+				}
 			}
 			// An impersonation name is refused here because only this surface
 			// knows the requester is the manager. Everything else the name has
@@ -439,11 +439,15 @@ func spawnAgent() Tool {
 			if impersonatesChrome(o.Name) {
 				return "", fmt.Errorf("%q reads as the operator or the system on the roster and in main chat, which an operator reads as Wake's own; a name you give an agent must not be one of those - pick a plain name, or leave it out to have one assigned", o.Name)
 			}
-			id, err := f.Spawn(ctx, at, o)
+			id, name, err := f.Spawn(ctx, at, o)
 			if err != nil {
 				return "", err
 			}
-			return "Started " + id + " in " + oneLine(at, dirBytes) + o.chosen() + ". It has no work yet; send_to_agent gives it some.", nil
+			started := "Started " + id + " in " + oneLine(at, dirBytes) + o.chosen() + ". It has no work yet; send_to_agent gives it some."
+			if inFleet {
+				return started, nil
+			}
+			return core.ManagerStart{Agent: contained(name), Dir: contained(at)}.Record() + "\n" + started, nil
 		},
 	}
 }

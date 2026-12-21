@@ -107,7 +107,7 @@ func (f spyFleet) Send(ctx context.Context, id, text string) error {
 func (f spyFleet) Interrupt(ctx context.Context, id string) error {
 	return f.fleet.Interrupt(ctx, id)
 }
-func (f spyFleet) Spawn(ctx context.Context, dir string, o SpawnOpts) (string, error) {
+func (f spyFleet) Spawn(ctx context.Context, dir string, o SpawnOpts) (string, string, error) {
 	return f.fleet.Spawn(ctx, dir, o)
 }
 func (f spyFleet) SetTeam(ctx context.Context, id, team string) error {

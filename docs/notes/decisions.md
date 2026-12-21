@@ -8,6 +8,44 @@ that" and the answer is not in a commit message.
 
 ---
 
+## 2026-12-19 — `/pause` is `⎋` for one agent or a whole team (the owner's OK, via wake-orch)
+
+The owner approved a pause to go with `/park` and `/quit`: stop what is running without ending, parking or forgetting
+anything. Built in `internal/ui/teampause.go`, over the team verbs' own resolution (`aimAt`).
+
+- **What it writes is what `⎋` writes to an agent mid-turn**: one `FrameInterrupt` per agent, all in one write, no new frame. The agent stays
+  live, and **what is queued behind its turn stays queued**, so it reads that next (`⌃Q` is the one that cancels it).
+- **Only an agent mid-turn gets one**: state working or silent, or a message this window has just written that no report
+  has caught up with (`inflight`, `queue.go`'s "busy, deterministically"). "Stop" straight after "go" is the moment a
+  pause is for. Idle, parked and ended agents are left. **An interrupt that reaches claude before it has taken the
+  message up does not stop it** (claude 2.1.353, probed live 2026-12-20 on Sonnet: the receipt names it still queued
+  and the turn runs; half a second later the same line stops it), so a pause inside that instant reads as done and
+  is not. `⎋` has the same window.
+- **A blocked agent is skipped, and known to be blocked from the agent, never from a pane** (`waiting`): the report's
+  `blocked`, or the fleet's ask set, which hears an ask before the report does. An interrupt would take the ask down as
+  though it had been answered no. The races that remain are `⎋`'s own: an ask raised between the report and the frame,
+  or a report assembled before the ask dropping its card; the daemon applies an interrupt without looking.
+- **No confirm**: it is as cheap to undo as `⎋`. **One line in the main chat**, a record like the take-back's and not a
+  timed notice (`noticePaused`, UI-only, not restored by a reopen): `paused 2 of @backend (kit, rhea) · 1 waiting on you,
+  left alone`, or `no agent of @backend is mid-turn`. It draws in every group chat that holds one of the team's threads
+  (`focusAdmits` reads `to`) and in the one it was typed in; typed in a conversation it is also a notice, since that pane
+  draws no group chat, and so it is with the chat scrolled back, where the line is out of view. It is drawn on the
+  keypress, as `⎋`'s is: a write that fails is reported and the line stands. Refusals (a parked or ended target, a
+  name nobody has, `@none`) stay notices.
+- **The manager is never a member**, and `/pause @manager` and `@manager /pause` both stop its turn.
+- **`@who /pause` is `/pause @who` for any who** (`mentionedPause`), the manager, a parked or ended agent, `@all` and a
+  name nobody has included, so it is done or refused and never sent as text. A mention nobody live answers to is
+  otherwise text to the manager, which holds an interrupt tool and claude has no `/pause` to read. `@who /park` still
+  sends it, unchanged.
+- **`@none` is refused**, as for `/park @none`: no spelling takes every loose agent at once.
+- **The word** is claimed on the corpus rule: no recorded `slash_commands` carries it, and claude 2.1.353's `init` (a
+  scratch `HOME`) advertises no `/pause`, so it needs no owner-claimed exception. `teamTargetCommands` grows to
+  `park`, `pause`, `quit`.
+- **`slash.go`** was 797 lines and the max is 800, so `wakeVerbs`, which names neither the router's map nor its prefix,
+  moved to `completion.go`, its caller.
+
+---
+
 ## 2026-12-19 — `/usage` is Wake's, and draws the plan and the fleet (the owner, via wake-orch)
 
 `/usage` passed through to the agent and drew claude's English as plain lines. The owner: take it over. It is an
@@ -8126,3 +8164,48 @@ core; `credential_test.go` and `noapikey_test.go` in the daemon (a fake claude t
 park and wake, and a second window's switch); `envcredential_test.go` in ui (the recorded failure through the real decoder); `noapikey_test.go` in cmd/wake; the
 corpus guards `TestNoRecordedInitializeReplyNamesAnAccount`, `TestNoRecordedInitNamesAKeyInItsKeySource` and
 `TestNoCorpusFileCarriesAnAnthropicKey` (ruling 5); and the pty tests `envcredentialscreen_unix_test.go`.
+
+## 2026-12-19 — the manager may start an agent in any existing directory, guarded and trusted (the owner, via wake-orch)
+
+**This reverses the old bound**, "only a directory the fleet already occupies" (2026-12-15's and before). `spawn_agent` now
+takes any existing directory named by an absolute path. Rulings, all the owner's, the same day:
+
+1. **A directory the fleet already has is taken as before**, its own spelling and unguarded: the operator chose it. A fleet
+   opened with `wake` in `~` still starts an agent in `~`.
+2. **A directory new to the fleet** is one function (`internal/mcp/spawnguard.go`'s `newDir`): never `/`, the home directory
+   or a folder holding it, anything inside a `$HOME/.*` folder (`~/.ssh`, `~/.claude`, `~/.wake`, `~/.config`, `~/.aws` and
+   what they link to), or a system directory except `/tmp`. Every comparison is `os.SameFile` on the resolved path and its
+   parents, so a symlink, a folded case and a macOS firmlink name what they name. Started by the **resolved** path, so a link
+   the check looked at cannot be retargeted. Wake makes no directory; `~` is never expanded (the refusal names the home).
+3. **It must be a folder claude already trusts** (`spawntrust.go`; the observed rules and their version are
+   `docs/superpowers/notes/2026-12-19-folder-trust-findings.md`). Headless claude never asks, so an injected manager could
+   otherwise run a fresh clone's hooks and MCP servers. Refused in one line: "open claude in <dir> once to trust it, or start
+   the agent yourself". The fleet's directories skip the check.
+4. **Main chat says so**: `manager started @kit in ~/proj/api (a new directory for this fleet)`, a record and not a timed
+   notice.
+
+**Where the line comes from.** The daemon cannot tell the manager's spawn from a person's (the socket has no caller auth) and
+Wake owns no state, so the record is the **first line of `spawn_agent`'s own answer** (`core.ManagerStart`), which the model
+cannot write and no other tool's answer opens with. Main chat reads it off the manager's stream, and on a reopen off the
+manager's transcript with the rest of its history (checked live: the line came back after `⌃Q` and `wake`). So it lasts as
+long as that transcript's tail is read, and is gone after `/manager-stop` or a `/clear` of the manager, like the rest of its
+lines. Like every restored line it is also cut by the two caps: the daemon reads the manager's newest 400 events, and main
+chat keeps 1,600 restored events across the whole fleet. "New" is the old bound's set, `fleetDirs` (every session in the
+report, not the park book's). A spawn now waits 30 s rather than 3 before it is reported failed, so a slow start is not
+made twice with no line.
+
+**Not closed, and what is given up.** An injected manager now chooses among every folder the operator has trusted, and a
+folder under home that is not dot-named (`~/Library` among them) is open. A directory replaced between the check and claude's
+start takes a process that can already write there. A **fleet** directory later replaced by a symlink is started by its
+spelling, unguarded, as before this change. This bounds the manager's tool, not an agent: one with Bash can dial the socket
+and send `FrameSpawn` with any directory.
+
+**Reviewed** by a read-only code review and an adversarial one (Sonnet 5.5, xhigh). Fixed from them: a `.git` symlinked or
+hard-linked from a real worktree borrowed its repository's trust; an acceptance recorded for a path now a worktree of an
+untrusted repository counted; a bare repository's worktrees could never be trusted; a folder name could wrap into a second
+start line or carry bidi runes to the screen; a pipe swapped in for a git file hung every manager tool; and the tests could
+read the operator's real config.
+
+**Checked live** (2026-12-20, Sonnet 5.5 at low effort on a real login, both transcripts checked for the model): a new `/tmp`
+folder was refused and the manager relayed the trust line; a new empty folder inside this trusted repository was started,
+with the line in main chat, and the line was still there after `⌃Q` and `wake`.

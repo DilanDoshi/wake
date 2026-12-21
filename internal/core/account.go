@@ -1,6 +1,7 @@
 // Who Claude is signed in as, whether it is signed in at all, how much of its
-// session window it has used, and when a usage limit says it resets - part of the
-// airlock; see protocol.go.
+// session window it has used, when a usage limit says it resets, and which
+// folders its trust dialog was accepted for - part of the airlock; see
+// protocol.go.
 //
 // All are Claude Code's formats: the account is a key of its config file,
 // which every claude process rewrites, and the reset is the English of its
@@ -31,7 +32,7 @@ import (
 // account changes them; a rewrite of the same profile does not.
 type Account struct{ ID, Org string }
 
-// wireConfig is the one key of Claude's config file Wake reads.
+// wireConfig is the account key of Claude's config file.
 type wireConfig struct {
 	OAuthAccount *struct {
 		AccountUUID      string `json:"accountUuid"`
@@ -47,6 +48,31 @@ func DecodeAccount(raw []byte) (Account, bool) {
 		return Account{}, false
 	}
 	return Account{ID: c.OAuthAccount.AccountUUID, Org: c.OAuthAccount.OrganizationUUID}, true
+}
+
+// wireTrust is the other key of that file Wake reads: the folders claude's
+// trust dialog was accepted for.
+type wireTrust struct {
+	Projects map[string]struct {
+		Accepted bool `json:"hasTrustDialogAccepted"`
+	} `json:"projects"`
+}
+
+// DecodeTrustedDirs is every directory Claude's config file records its trust
+// dialog accepted for, keyed as claude wrote it (absolute and resolved). None
+// for a file that does not say, or was caught half written.
+func DecodeTrustedDirs(raw []byte) []string {
+	var w wireTrust
+	if json.Unmarshal(raw, &w) != nil {
+		return nil
+	}
+	var dirs []string
+	for dir, p := range w.Projects {
+		if p.Accepted && filepath.IsAbs(dir) {
+			dirs = append(dirs, dir)
+		}
+	}
+	return dirs
 }
 
 // AuthStatus is what `claude auth status --json` says of the sign-in, and only

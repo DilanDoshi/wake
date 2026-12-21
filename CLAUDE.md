@@ -1276,9 +1276,13 @@ first, and read it.
   visible says so, with the reason.
   - **Videos must be live, not mocked, wherever possible** (owner's rule, 2026-09-28, with standing permission to
     run a live `claude` session for it — this covers videos only, not tests): record with
-    VHS against the real `wake` driving a real `claude`. Fall back to the scripted fake `claude` on
-    a shim `PATH` (`demo/agent/claude`) only for a flow a live session cannot produce on demand (an
-    API failure, a specific ask), and say in the PR body which clips are scripted and why. Never the
+    VHS against the real `wake` driving a real `claude`. **Real wherever possible and necessary; scripted
+    only when a real take cannot suffice** (owner's 2026-12-21 restatement): the scripted fake `claude` on a
+    shim `PATH` (`demo/agent/claude`) is for a flow a live session cannot produce on demand (an API failure, a
+    specific ask, a peer message claude marks only once a session has the tag), never for convenience. Private
+    figures on screen (the account's usage) are masked or blurred in a real take, not replaced by a script; a
+    machine too loaded to film waits for calm, or falls back to stills of the real binary. Say in the PR body
+    which clips are scripted and why. Never the
     owner's fleet: scratch `HOME` (log the real `claude` in there without copying the owner's
     credentials into the repo or the frames), and a **fresh `WAKE_SOCKET` directory per take** (a
     reused one inherits orphans and hangs `wake new`).
