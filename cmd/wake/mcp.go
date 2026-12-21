@@ -100,13 +100,22 @@ func (f socketFleet) SetColor(_ context.Context, id, color string) error {
 // `wake new --effort/--model` fills, so configRefusal checks them as it does
 // those. Nothing is spelled here that is not already the daemon's rule for
 // every other spawn.
-func (f socketFleet) Spawn(_ context.Context, dir string, o mcp.SpawnOpts) (string, error) {
+//
+// The name comes off the same reply that acknowledges the spawn: the daemon takes
+// the row before it starts anything, so its report already names it.
+func (f socketFleet) Spawn(_ context.Context, dir string, o mcp.SpawnOpts) (string, string, error) {
 	id := uuid.NewString()
 	spawn := rpc.Frame{Kind: rpc.FrameSpawn, SessionID: id, Dir: dir, Text: o.Name, Effort: o.Effort, Model: o.Model}
-	if err := f.act(spawn); err != nil {
-		return "", err
+	st, err := f.actReport(spawn)
+	if err != nil {
+		return "", "", err
 	}
-	return id, nil
+	for _, s := range st.Sessions {
+		if s.ID == id {
+			return id, s.Name, nil
+		}
+	}
+	return id, "", nil
 }
 
 // actTimeout bounds an acting call's wait for the daemon to answer.
@@ -128,6 +137,11 @@ func (f socketFleet) Spawn(_ context.Context, dir string, o mcp.SpawnOpts) (stri
 var actTimeout = defaultActTimeout
 
 const defaultActTimeout = 3 * time.Second
+
+// spawnTimeout is a spawn's bound instead: it starts a process, which a loaded
+// machine can take past actTimeout, and a start reported as failed is one the
+// manager makes again, with no line in main chat. A var for tests, like actTimeout.
+var spawnTimeout = 30 * time.Second
 
 // act writes one verb and does not return until the daemon has taken it.
 //
@@ -158,6 +172,12 @@ const defaultActTimeout = 3 * time.Second
 // notice row if it is still attached - and it is a far smaller window than "the
 // daemon never had it".
 func (f socketFleet) act(verb rpc.Frame) error {
+	_, err := f.actReport(verb)
+	return err
+}
+
+// actReport is act, keeping the report the daemon answered with.
+func (f socketFleet) actReport(verb rpc.Frame) (rpc.Status, error) {
 	conn, err := daemon.Dial(f.socket)
 	if err != nil {
 		// Never daemon.EnsureRunning, which forks a daemon when nothing is
@@ -166,7 +186,7 @@ func (f socketFleet) act(verb rpc.Frame) error {
 		// by somebody who asked for a fleet, and the daemon it forked would
 		// hold no sessions - so every later tool call would answer confidently
 		// about an empty fleet that is not the one being managed.
-		return fmt.Errorf("no daemon is listening on %s, so nothing could be sent; call list_agents to see what is running", f.socket)
+		return rpc.Status{}, fmt.Errorf("no daemon is listening on %s, so nothing could be sent; call list_agents to see what is running", f.socket)
 	}
 	defer func() { _ = conn.Close() }()
 
@@ -175,14 +195,18 @@ func (f socketFleet) act(verb rpc.Frame) error {
 	// connection rather than on one call removes the class rather than the
 	// instance, and the two frames below go into a socket buffer this process
 	// does not own.
-	if err := conn.SetDeadline(time.Now().Add(actTimeout)); err != nil {
-		return fmt.Errorf("bounding the exchange with the daemon: %w", err)
+	bound := actTimeout
+	if verb.Kind == rpc.FrameSpawn {
+		bound = max(bound, spawnTimeout)
+	}
+	if err := conn.SetDeadline(time.Now().Add(bound)); err != nil {
+		return rpc.Status{}, fmt.Errorf("bounding the exchange with the daemon: %w", err)
 	}
 	if err := rpc.WriteFrameTo(conn, verb); err != nil {
-		return fmt.Errorf("asking the daemon to %s: %w", verb.Kind, err)
+		return rpc.Status{}, fmt.Errorf("asking the daemon to %s: %w", verb.Kind, err)
 	}
 	if err := rpc.WriteFrameTo(conn, rpc.Frame{Kind: rpc.FrameStatus}); err != nil {
-		return fmt.Errorf("asking the daemon whether it took the %s: %w", verb.Kind, err)
+		return rpc.Status{}, fmt.Errorf("asking the daemon whether it took the %s: %w", verb.Kind, err)
 	}
 	return awaitTaken(conn, verb)
 }
@@ -209,7 +233,7 @@ func (f socketFleet) act(verb rpc.Frame) error {
 // this would report a timeout on a send that succeeded. Unlikely - the reader is
 // a tight loop with two frames to consume - and the failure is in the honest
 // direction, which is why it is a paragraph rather than a redesign.
-func awaitTaken(conn net.Conn, verb rpc.Frame) error {
+func awaitTaken(conn net.Conn, verb rpc.Frame) (rpc.Status, error) {
 	frames, errs := rpc.ReadFrames(conn)
 	// Closed and drained on every path out, including the early returns:
 	// abandoning frames while the reader still has data parks that goroutine on
@@ -225,13 +249,16 @@ func awaitTaken(conn net.Conn, verb rpc.Frame) error {
 	for f := range frames {
 		switch {
 		case f.Kind == rpc.FrameError && f.SessionID == verb.SessionID:
-			return errors.New(f.Text)
+			return rpc.Status{}, errors.New(f.Text)
 		case f.Kind == rpc.FrameStatusReply:
-			return nil
+			if f.Status == nil {
+				return rpc.Status{}, nil
+			}
+			return *f.Status, nil
 		}
 	}
 	if err := <-errs; err != nil {
-		return fmt.Errorf("waiting for the daemon to take the %s: %w", verb.Kind, err)
+		return rpc.Status{}, fmt.Errorf("waiting for the daemon to take the %s: %w", verb.Kind, err)
 	}
-	return fmt.Errorf("the daemon closed the connection without saying whether it took the %s", verb.Kind)
+	return rpc.Status{}, fmt.Errorf("the daemon closed the connection without saying whether it took the %s", verb.Kind)
 }

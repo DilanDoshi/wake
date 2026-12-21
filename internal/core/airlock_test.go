@@ -139,6 +139,9 @@ var claudeWireVocabulary = wordSet([]string{
 	// record that keeps them.
 	"cost-state", "inputTokens", "outputTokens", "cacheReadInputTokens", "cacheCreationInputTokens",
 
+	// The folder trust account.go reads off the same file (2026-12-19).
+	"hasTrustDialogAccepted",
+
 	// `claude auth status --json`'s answer, which account.go reads to tell a
 	// machine that is not signed in from one that is - by any method, which the
 	// config file above cannot say.
@@ -889,7 +892,10 @@ var notNamedByTheAirlock = map[string]string{
 // the body and notes on the event. cross-session-artifact-trailer.jsonl, both formats.
 // 269 → 282: the /usage report, the transcript's cost-state and derived-from
 // records and the cost statistics line (2026-12-19).
-const policedWordCount = 282
+// 282 → 283: "hasTrustDialogAccepted", the folder trust DecodeTrustedDirs reads
+// off Claude's config file so the manager starts an agent only in a folder claude
+// already trusts. Excused in notInTheCorpus: a config key, not a stream.
+const policedWordCount = 283
 
 // notWireVocabulary is every remaining string the airlock names: Wake's own
 // error text and the formatting constants. Import paths are skipped
@@ -916,6 +922,9 @@ var notWireVocabulary = wordSet([]string{
 	// account.go: where Claude's config file lives (named outside core too),
 	// the reset clause of a usage-limit message, and the parse of its date.
 	"CLAUDE_CONFIG_DIR", ".claude.json",
+	// Its projects key: a plain word the daemon also uses, as the name of the
+	// directory transcripts live in.
+	"projects",
 	// vocabulary.go: where Claude's session registry keeps its records, and the
 	// ref /list-agents prints after a name a send may carry.
 	"sessions", ".json", `^(.+) \[[0-9a-f]+\]$`,
@@ -1225,6 +1234,10 @@ var notInTheCorpus = map[string]string{
 	"oauthAccount":     "a key of Claude's config file, never of its stream",
 	"accountUuid":      "a key of Claude's config file, never of its stream",
 	"organizationUuid": "a key of Claude's config file, never of its stream",
+
+	// The folder's trust, off the same file: read off the config claude 2.1.353
+	// wrote in a scratch HOME (testdata/config/claude-trust.json).
+	"hasTrustDialogAccepted": "a key of Claude's config file, never of its stream",
 
 	// The answer of `claude auth status --json`, a command's output and not its
 	// stream: no recording carries it (it names the config directory and the

@@ -59,13 +59,14 @@ type Fleet interface {
 	// session - the esc that shipped, which is what "pause" means.
 	Interrupt(ctx context.Context, id string) error
 
-	// Spawn starts one agent in a directory and returns the id it was given.
+	// Spawn starts one agent in a directory and returns the id it was given, and
+	// the name the daemon gave it ("" when its report does not say).
 	// The id is minted by the caller, so it is knowable before the daemon has
 	// confirmed anything - which is what lets the tool answer with something
 	// the manager can address.
 	//
 	// o is what the manager chose for the agent; its zero value chose nothing.
-	Spawn(ctx context.Context, dir string, o SpawnOpts) (string, error)
+	Spawn(ctx context.Context, dir string, o SpawnOpts) (id, name string, err error)
 
 	// SetTeam puts one agent on a team, addressed by id, and keeps the teams it
 	// is already on (an agent can be on several: owner's 2026-12-08 ask). The tag

@@ -627,17 +627,17 @@ func TestAResumedManagerGetsItsNameBack(t *testing.T) {
 	}
 }
 
-// The scope tells the manager that the folder the operator opened the fleet in
-// is somewhere it may start an agent. A manager alone in a fresh fleet reads
-// "a directory the fleet is already working in", finds no agent, and gives up.
+// The scope tells the manager where an agent may start: any existing directory,
+// the one the operator opened the fleet in included, and what refuses a new one,
+// so it neither refuses itself nor keeps trying.
 func TestTheScopeSaysTheFolderTheFleetWasOpenedInCountsForASpawn(t *testing.T) {
 	for _, line := range strings.Split(managerScope, "\n") {
 		if !strings.HasPrefix(line, "- spawn_agent ") {
 			continue
 		}
-		for _, want := range []string{"the folder you were started in", "list_agents names it", "a refused call lists"} {
+		for _, want := range []string{"existing directory", "absolute path", "the folder you were started in", "list_agents names it", "Claude Code already trusts", "home directory itself", "a refused call says why"} {
 			if !strings.Contains(line, want) {
-				t.Errorf("the scope's spawn_agent line is %q and does not say %q: a fresh fleet has no agent to be in a directory, so the manager reads the bound as a refusal", line, want)
+				t.Errorf("the scope's spawn_agent line is %q and does not say %q", line, want)
 			}
 		}
 		return

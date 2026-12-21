@@ -102,4 +102,9 @@ const (
 	// restore from the uuid it stamped (rpc.MessageResumed, beside
 	// rpc.MessageReconnected or rpc.MessageReopened for the others).
 	NoticeAutoResumed Notice = "auto_resumed"
+
+	// NoticeManagerStarted is main chat's line for an agent the manager started in
+	// a directory the fleet had no agent in (owner's 2026-12-19 ruling), read off
+	// the manager's own spawn_agent answer (ManagerStart), never off a frame.
+	NoticeManagerStarted Notice = "manager_started"
 )

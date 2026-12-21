@@ -177,7 +177,7 @@ Flags on the verbs that start a session (`new`, `manager`):
 - `/team <name>` adds an agent to an operator-named team — heading a roster/board section, addressed as `@team` — and keeps its other teams; `/team leave <name>` takes it off one and `/team none` off all. An agent on several teams is drawn in each team's box, and the manager can fan a message out to one with its own tool.
 - An agent can see its team too: `wake status` prints each agent's `team <name>` (`--team <name>` lists everyone on one team), and every ordinary agent starts with a short note on how to ask.
 - Claude sessions know each fleet's manager as `manager-<fleet>`, so managers of several fleets are told apart in Claude's own peer list (`@manager /rename ops` makes it `manager-ops`).
-- The manager starts agents for you in a directory the fleet already works in (a fresh fleet's own: where you opened it), and can pick a spawned agent's model and effort when you ask it to.
+- The manager starts agents for you in any existing directory you have trusted in Claude Code (never your home folder itself, a hidden folder in it or a system directory; a directory the fleet already works in needs no check), says so in main chat when it starts one somewhere new, and can pick a spawned agent's model and effort when you ask it to.
 
 **Shell commands**
 

@@ -365,8 +365,9 @@ func TestNoSurfaceEmitsACharacterThatCanActAsStructure(t *testing.T) {
 				"agent_status": statusReport(s),
 				// A directory is whoever-made-it text too: the ended row leaves the
 				// fleet empty, so the empty-fleet answer is the one that names it.
-				"an empty fleet":  emptyFleet(rpc.Status{Sessions: []rpc.SessionStatus{{ID: idPeter, Name: "peter", Dir: s.Dir, State: rpc.StateEnded}}}),
-				"a spawn refusal": spawnRefusal(rpc.Status{Sessions: []rpc.SessionStatus{s}}, s.Dir).Error(),
+				"an empty fleet": emptyFleet(rpc.Status{Sessions: []rpc.SessionStatus{{ID: idPeter, Name: "peter", Dir: s.Dir, State: rpc.StateEnded}}}),
+				// A refusal names the path asked for and the fleet's own.
+				"a spawn refusal": spawnRefusal(rpc.Status{Sessions: []rpc.SessionStatus{s}}, refusalFor(s.Dir)).Error(),
 			} {
 				body := out
 				if r == '\n' {
@@ -450,4 +451,10 @@ func TestEveryToolThatReturnsAgentTextSaysSoInItsDescription(t *testing.T) {
 // answers with Wake's own sentence and a name.
 var returnsAgentText = map[string]bool{
 	"list_agents": true, "agent_status": true, "roll_up": true,
+}
+
+// refusalFor is why a directory new to the fleet is refused.
+func refusalFor(dir string) error {
+	_, err := newDir(dir)
+	return err
 }
