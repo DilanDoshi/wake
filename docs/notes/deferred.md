@@ -40,8 +40,8 @@ and the 2026-09-29 audit found over forty entries still reading as open that wer
 
 ## FROM `feat/team-pause`, 2026-12-19 — what `/pause` left out
 
-- **`@all /pause` does not pause the fleet**: it is refused like any name nobody answers to (`/pause @all` too). `@all
-  /park` and `@all /quit` still reach every agent as literal text (below). *Closes with:* the owner asking for a
+- **`@all /pause` does not pause the fleet**: it is refused like any name nobody answers to (`/pause @all` too), as `@all
+  /park` and `@all /quit` now are (`mentionedTarget`, `decisions.md` 2026-12-20). *Closes with:* the owner asking for a
   fleet-wide pause.
 - **A member stopped by a usage limit or an unreachable API is idle, so a pause leaves it**, and the daemon's pending
   `continue` still resumes it later; `⎋` in its own pane cancels that (`dropLimit`). *Closes with:* the owner's call on
@@ -51,9 +51,6 @@ and the 2026-09-29 audit found over forty entries still reading as open that wer
 - **A pause in the instant after a send can miss** (`decisions.md`, 2026-12-19): claude has not taken the message up,
   so the interrupt does nothing to it and the line still says paused. *Closes with:* reading the interrupt receipt's
   `still_queued` and interrupting again, or saying so.
-- **`@who /park`, and every other target-command but `/pause`, at a parked, ended or unknown name goes to the manager
-  as text** (older than this branch; found by its review). The manager holds interrupt, send and group tools, so it may
-  act on the words. *Closes with:* `mentionedPause`'s fold, for every word in `roomTargetCommands`.
 - **No key**: `/pause` is typed. A roster header action is deferred with `/park`'s.
 
 ---
@@ -194,8 +191,8 @@ live. Older than the window. *Closes with:* `completionUp` declining when no men
 - **A roster header action**, such as ⌃C on a picked team header parking the team. It reads well beside
   the channels (#194), but ⌃C is a reflex key and ⌃C⌃C is the emergency exit, so a whole team would be
   one reflex away. Today a picked header gets ⌃C's "parks one conversation" advice. Owner's call.
-- **`@all /park` and `@all /quit`** still reach every agent as literal text, the hole the team refusal's
-  comment names. `⌃Q⌃Q` and `wake stop` are the fleet-wide forms.
+- **`@all /park` and `@all /quit`** are refused, never sent as text (`mentionedTarget`, 2026-12-20). `⌃Q⌃Q` and
+  `wake stop` are the fleet-wide forms.
 - **A name/team collision** (an agent named like a team) is still not refused by the daemon (the teams
   entry below). Every team verb resolves the name first, as routing does, so a team that shares an
   agent's name cannot be parked or quit by that word while the agent is live. It can be resumed by it

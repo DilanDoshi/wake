@@ -8,6 +8,39 @@ that" and the answer is not in a commit message.
 
 ---
 
+## 2026-12-20 — the v0.1.21 QA findings: a turn's clock, a banner, a fold, a count and a reopen (the owner's "fix them if you find the root cause", via wake-orch)
+
+Five findings of the pre-release QA, each root-caused before it was built (`fix/qa-0121-findings`).
+
+- **A turn's age wore the last turn's start.** `agent.stateLocked` read a turn that was owed with no event for
+  `silenceLimit` (5 minutes) as `silent`, and only an *event* moved `lastEvent`, so a send after a 5-minute idle gap
+  read `silent` until claude's first event: a healthy agent drawn `◌` (attention rank 3, above working) and, in a
+  full report pushed by a teammate's event, reported so to every window. The UI stamped `startedAt` only on a
+  `working` report from a state not in flight, so idle → silent → working never stamped, and the second turn read
+  `Rowed for 5m 58s` on a ping 46 seconds old. **Two fixes, each alone enough for the case seen and neither for
+  the other's**: silence is counted from `max(lastEvent, owedAt)` (`agent.noteSent` stamps `owedAt`, left alone by
+  the watchdog and the OS-probe schedule, which still read `lastEvent`; `QuietMS` is still "since the last event"), and
+  a turn opens on the first report of any in-flight state (`Fleet.WithStatus`), which closes idle → blocked → working too.
+- **The follow banner is said in fewer words before it is cut** (`followBannerForms`, the detached banner's rule through
+  one `widestFitting`): `↓ new messages below - scroll down or click here` is 48 cells and a pane may be 24.
+- **`@who /cmd` is `/cmd @who` for every target-command and any who nobody live answers to** (`mentionedTarget`, which
+  replaces `mentionedPause` and `restingTeam`): a parked or ended agent, `@all`, a team at rest, `@none`, a name nobody has.
+  Resolve's order is unchanged - a live agent and a live team keep their own paths - and so is the manager: `@manager
+  /cmd` stays a message, as every one is, but pause. A path (`@src/x.go /fork`) and a quoted session name are no agent's
+  name, so their words stay the operator's. `@all /park` and `@all /quit` were sent to every agent as literal text and are
+  refused, closing those two `deferred.md` entries.
+- **⌃Q says what it parks and what it found parked**: `Parking 4 agents (1 already parked)`, in the notice and the exit
+  line (`ui.ParkingWords`). The count `ParkedFleet` returns is still every agent carried forward (`carriedForward`'s
+  ruling stands: a hand-parked session is in the book and comes back as a `▪` row), so a fleet parked by hand is
+  `Parking nothing more (2 already parked)` and never "0 agents", the line `TestCtrlQOnAFleetParkedByHandDoesNotReportZero`
+  is about.
+- **A reopen names a session it could not bring back** (`neverTookATurn`): one error frame, the notice every refusal
+  of a reopen is, `alex never took a turn, so there was nothing to bring back`. The manager is not named (the verb
+  starts a new one), and a hand-parked session that never ran is, since it was on the roster. The record's name is
+  all the daemon has: a fork is not recorded as one, so the words do not say "fork".
+
+---
+
 ## 2026-12-19 — `/pause` is `⎋` for one agent or a whole team (the owner's OK, via wake-orch)
 
 The owner approved a pause to go with `/park` and `/quit`: stop what is running without ending, parking or forgetting
@@ -33,10 +66,10 @@ anything. Built in `internal/ui/teampause.go`, over the team verbs' own resoluti
   keypress, as `⎋`'s is: a write that fails is reported and the line stands. Refusals (a parked or ended target, a
   name nobody has, `@none`) stay notices.
 - **The manager is never a member**, and `/pause @manager` and `@manager /pause` both stop its turn.
-- **`@who /pause` is `/pause @who` for any who** (`mentionedPause`), the manager, a parked or ended agent, `@all` and a
-  name nobody has included, so it is done or refused and never sent as text. A mention nobody live answers to is
-  otherwise text to the manager, which holds an interrupt tool and claude has no `/pause` to read. `@who /park` still
-  sends it, unchanged.
+- **`@who /pause` is `/pause @who` for any who** (`mentionedTarget`, which 2026-12-20 made every target-command's),
+  the manager, a parked or ended agent, `@all` and a name nobody has included, so it is done or refused and never sent
+  as text. A mention nobody live answers to is otherwise text to the manager, which holds an interrupt tool and claude
+  has no `/pause` to read.
 - **`@none` is refused**, as for `/park @none`: no spelling takes every loose agent at once.
 - **The word** is claimed on the corpus rule: no recorded `slash_commands` carries it, and claude 2.1.353's `init` (a
   scratch `HOME`) advertises no `/pause`, so it needs no owner-claimed exception. `teamTargetCommands` grows to
@@ -472,7 +505,7 @@ calls. Built in `internal/ui/teamverbs.go`.
     The fold also resolves the same way the router does, by construction.
   - Every other Wake target-command still refuses a team (`TestEveryOtherTargetCommandAtATeamIsStillRefused`),
     and the set is pinned to exactly these two.
-  - A team with nothing running is folded too (`restingTeam`). `core.Resolve` fans out to live members
+  - A team with nothing running is folded too (`mentionedTarget`). `core.Resolve` fans out to live members
     only, so `@backend /park` would otherwise reach the manager as text.
 - **Completion.** `/park` reaches the `/` menu through `wakeWords`. In the room, `/park @` and `/quit @`
   already offered a live team as `(team)`. `/resume ` with one character typed offers the parked
