@@ -18,16 +18,24 @@ func TestAMentionedParkAtAnAgentNobodyLiveAnswersToIsRefusedNotSentAsText(t *tes
 	s.await("@omar is parked - ")
 	s.settle()
 
-	for _, c := range []struct{ draft, said string }{
-		{"@omar /park", "@omar is parked already"},
-		{"@nobody /park", "no live agent answers to that handle"},
-		{"@all /park", "no live agent answers to that handle"},
+	// A refusal of a name nobody has keeps the draft in the box, where a send would clear it: that is
+	// the signal for `@all`, whose refusal words are already on screen from `@nobody`'s.
+	for _, c := range []struct {
+		draft, said string
+		kept        bool
+	}{
+		{"@omar /park", "@omar is parked already", false},
+		{"@nobody /park", "no live agent answers to that handle", true},
+		{"@all /park", "", true},
 	} {
 		s.send(c.draft + "\r")
-		s.await(c.said)
+		if c.said != "" {
+			s.await(c.said)
+		}
 		s.settle()
 		t.Logf("SCREENSHOT %s:\n%s", c.draft, s.dump())
-		if inTheBox(s, c.draft) { // some refusals keep the draft: esc clears it, so the next is typed alone
+		if c.kept {
+			heldAs(t, s, c.draft)
 			clearBox(t, s, c.draft)
 		}
 	}

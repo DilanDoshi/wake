@@ -18,10 +18,14 @@ Five findings of the pre-release QA, each root-caused before it was built (`fix/
   full report pushed by a teammate's event, reported so to every window. The UI stamped `startedAt` only on a
   `working` report from a state not in flight, so idle → silent → working never stamped, and the second turn read
   `Rowed for 5m 58s` on a ping 46 seconds old. **Two fixes, each alone enough for the case seen and neither for
-  the other's**: silence is counted from `max(lastEvent, owedAt)` (`agent.noteSent` stamps `owedAt`, left alone by
-  the watchdog and the OS-probe schedule, which still read `lastEvent`; `QuietMS` is still "since the last event"), and
-  a turn's clock (`turnclock.go`) opens on the first report of working or silent, or of blocked while this window has a
-  message in flight to that agent (`openBlockedTurns`, the UI's own record of a send). **An ask with no turn behind it - a
+  the other's**: silence is counted from the later of `lastEvent` and `owedAt` (`agent.noteSent` and the daemon's own
+  `continue`, `sendResume`, which sets `owed` itself, stamp `owedAt`; the watchdog and the OS-probe schedule still read
+  `lastEvent`, while the report's `QuietMS`, the evidence behind the state, counts from the later of the two, or a ping to an agent
+  idle an hour ranked it the stalest worker and told the manager it was stalled), and a turn's clock (`turnclock.go`) opens on the first
+  report of working or silent, or of blocked while this window has a message in flight to that agent (`openBlockedTurns`,
+  the UI's own record of a send), or of blocked as an agent's very first report, a turn joined mid-ask, whose clock is
+  unwatched and earns no done line (as a working first report never did, and as a turn in flight across a frame gap does not:
+  `ForgetTurns` keeps its clock open). **An ask with no turn behind it - a
   background subagent's, on an idle agent - opens none** (the owner's call via wake-orch): the last turn's figures stay and
   its end draws no done line, and a turn that starts behind it opens at its working report. A done line needs an open clock.
 - **The follow banner is said in fewer words before it is cut** (`followBannerForms`, the detached banner's rule through
@@ -37,10 +41,17 @@ Five findings of the pre-release QA, each root-caused before it was built (`fix/
   ruling stands: a hand-parked session is in the book and comes back as a `▪` row), so a fleet parked by hand is
   `Parking nothing more (2 already parked)` and never "0 agents", the line `TestCtrlQOnAFleetParkedByHandDoesNotReportZero`
   is about.
-- **A reopen names a session it could not bring back** (`neverTookATurn`): one error frame, the notice every refusal
-  of a reopen is, `alex never took a turn, so there was nothing to bring back`. The manager is not named (the verb
-  starts a new one), and a hand-parked session that never ran is, since it was on the roster. The record's name is
-  all the daemon has: a fork is not recorded as one, so the words do not say "fork".
+- **A reopen names a session it could not bring back** (`noConversationToResume`): **one** error frame, the notice every
+  refusal of a reopen is, naming every such session (a window keeps one notice, so a frame each would show the last):
+  `alex has no saved conversation to resume, so there was nothing to bring back`, or `alex, cy have …`. The manager is
+  not named (the verb starts a new one), and a hand-parked session with no transcript is, since it was on the roster. **The
+  words claim no more than the daemon knows**: a missing transcript is a fork or session that never took a turn, but also one
+  claude aged out or a projects directory that could not be read, so "never took a turn" (the first draft) could be false.
+  A fork is not recorded as one, so the words do not say "fork".
+- **An outside session's unquoted name before a target-command is refused** (review, 2026-12-20): `@build-bot /status` used to
+  reach the manager as text to relay, and is now refused as a name nobody has, for the twelve `roomTargetCommands` words; a
+  quoted name (`@"build bot" /status`) and a path stay messages. No claude reads these words, so the relay did nothing a
+  message could not say.
 
 ---
 

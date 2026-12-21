@@ -6,7 +6,6 @@ package daemon
 
 import (
 	"fmt"
-	"maps"
 	"slices"
 	"testing"
 	"time"
@@ -506,20 +505,17 @@ func TestReopenBringsBackNothingThatNeverRan(t *testing.T) {
 			t.Errorf("session %s, which never ran, is among the sessions as %+v: claude exits 1 resuming it", id, row)
 		}
 	}
-	// It says so, once each, of the two an operator could have known by name: not of
-	// the manager (the verb starts a new one) and not of the session that ran.
-	said := map[string]string{}
+	// It says so in ONE frame, naming each: a window keeps one notice, so a frame a session would
+	// have shown only the last. Not the manager (the verb starts a new one) and not the session that ran.
+	var said []string
 	for _, f := range c.seen {
 		if f.Kind == rpc.FrameError {
-			said[f.SessionID] = f.Text
+			said = append(said, f.Text)
 		}
 	}
-	want := map[string]string{
-		idAlpha: "alex never took a turn, so there was nothing to bring back",
-		idGamma: "cy never took a turn, so there was nothing to bring back",
-	}
-	if !maps.Equal(said, want) {
-		t.Errorf("the reopen said %v, want %v: a fleet that came back without an agent says which, and why", said, want)
+	want := []string{"alex, cy have no saved conversation to resume, so there was nothing to bring back"}
+	if !slices.Equal(said, want) {
+		t.Errorf("the reopen said %q, want %q: a fleet that came back without agents says which, and why", said, want)
 	}
 	stays(t, log)
 	marks := bookedLeft(t, socket)

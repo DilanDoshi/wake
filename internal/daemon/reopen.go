@@ -19,10 +19,10 @@ import (
 	"github.com/DilanDoshi/wake/internal/rpc"
 )
 
-// neverTookATurn follows a name in the line a reopen says of a session it could not
-// bring back for want of a conversation (a fork opened and quit before its first
-// turn writes none).
-const neverTookATurn = " never took a turn, so there was nothing to bring back"
+// noConversationToResume follows the names in the one line a reopen says of the sessions
+// it could not bring back for want of a transcript: a fork opened and quit before its
+// first turn writes none, and claude ages old ones out, so it claims no more than that.
+const noConversationToResume = " no saved conversation to resume, so there was nothing to bring back"
 
 // reopenOrder is the marked records in the order a reopen takes them: the manager,
 // then the working, then the idle - so under a cap the fleet's most alive agents
@@ -62,6 +62,7 @@ func (s *server) reopen(ctx context.Context, c *client) {
 	// reply, its own FrameStatus after this: a launch answers a client of nobody's,
 	// and only what it refused is passed on.
 	quiet := newClient(nil)
+	var gone []string // sessions with nothing to bring back, said in one line: a window keeps one notice
 	for _, rec := range reopenOrder(s.parked.records()) {
 		if s.stopping(ctx) {
 			return
@@ -73,7 +74,7 @@ func (s *server) reopen(ctx context.Context, c *client) {
 		if _, ran := transcriptPath(rec.ID); !ran {
 			s.spendMark(rec)
 			if rec.Name != core.ManagerName {
-				c.enqueue(errorFrame(rec.ID, rec.Name+neverTookATurn))
+				gone = append(gone, rec.Name)
 			}
 			continue
 		}
@@ -84,6 +85,13 @@ func (s *server) reopen(ctx context.Context, c *client) {
 			return
 		}
 		s.holdParked(rec)
+	}
+	if len(gone) > 0 {
+		verb := " has"
+		if len(gone) > 1 {
+			verb = " have"
+		}
+		c.enqueue(errorFrame("", strings.Join(gone, ", ")+verb+noConversationToResume))
 	}
 	s.pushStatus()
 }
