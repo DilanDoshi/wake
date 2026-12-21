@@ -119,8 +119,13 @@ func TestAnAgentBlockedOnATurnThisWindowSentHasItsClockOpenFromThere(t *testing.
 	a := newRoomApp(t).withRoster(rpc.SessionStatus{ID: "s1", Name: "alex", State: rpc.StateWorking})
 	atTime(t, start.Add(time.Minute))
 	a = a.withRoster(rpc.SessionStatus{ID: "s1", Name: "alex", State: rpc.StateIdle})
-	a.inflight = map[string]map[string]bool{"s1": {"msg-1": true}} // sent just now, no report caught up
 	atTime(t, start.Add(6*time.Minute))
+	m, cmd := a.withDraft("@alex are you there").submit(false) // a real send: the mark openBlockedTurns reads
+	a = m.(App)
+	if len(a.inflight["s1"]) != 1 {
+		t.Fatalf("the send marked %v in flight, want one message: the test would not be about a send", a.inflight)
+	}
+	_ = sentFrames(t, a, cmd)
 	a = a.withRoster(rpc.SessionStatus{ID: "s1", Name: "alex", State: rpc.StateBlocked})
 	atTime(t, start.Add(6*time.Minute+time.Second))
 	a = a.withRoster(rpc.SessionStatus{ID: "s1", Name: "alex", State: rpc.StateWorking})
@@ -145,5 +150,36 @@ func TestAWorkingTurnThatGoesSilentAndBackKeepsItsStart(t *testing.T) {
 	got := f.agents["a"]
 	if age := turnAge(got.State, got.startedAt); age != 6*time.Minute {
 		t.Errorf("working, silent, working: turn age = %v, want 6m - the turn is one turn", age)
+	}
+}
+
+// A turn already in flight when this window attached earns no done line, whichever
+// in-flight state the first report names: its start was not seen, so a duration would
+// be made up. A blocked first report opens an unwatched clock, so the working report
+// after the ask is answered does not open a watched one.
+func TestATurnJoinedMidAskGetsNoDoneLine(t *testing.T) {
+	f := NewFleet().WithStatus(stateStatus(rpc.StateBlocked)) // first ever report
+	f = f.WithStatus(stateStatus(rpc.StateWorking))           // the ask was answered
+	f = f.WithStatus(stateStatus(rpc.StateIdle))
+
+	if got := f.agents["a"]; !got.doneAt.IsZero() {
+		t.Errorf("a turn joined while blocked drew a done line of %v", got.turnDur)
+	}
+}
+
+// A frame gap forgets what this window believed of a turn, so one still in flight after
+// it is joined mid-flight: no done line, even when the agent was blocked with no clock.
+func TestATurnJoinedAfterAGapWhileBlockedGetsNoDoneLine(t *testing.T) {
+	start := time.Now()
+	atTime(t, start)
+	f := NewFleet().WithStatus(stateStatus(rpc.StateIdle))
+	f = f.WithStatus(stateStatus(rpc.StateBlocked)) // a background ask: no clock
+	f = f.ForgetTurns()
+	atTime(t, start.Add(time.Minute))
+	f = f.WithStatus(stateStatus(rpc.StateWorking))
+	f = f.WithStatus(stateStatus(rpc.StateIdle))
+
+	if got := f.agents["a"]; !got.doneAt.IsZero() {
+		t.Errorf("a turn joined after a gap drew a done line of %v", got.turnDur)
 	}
 }

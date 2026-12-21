@@ -107,7 +107,8 @@ func TestAMentionedTargetCommandAtALiveAgentOrTeamKeepsItsOwnPath(t *testing.T) 
 	if got := submittedFrames(t, targetRoom(t), "@backend /color green"); len(got) != 0 {
 		t.Errorf("@backend /color green wrote %s, want it refused: a team takes no /color", brief(got))
 	}
-	if note, _ := notice.Latest(); !strings.Contains(note.String(), "backend") {
-		t.Errorf("@backend /color green said %q, want the refusal naming the team", note.String())
+	// The team refusal that names the per-agent form (send.go), not the unknown-name one the fold would give.
+	if note, _ := notice.Latest(); note.String() != fmt.Sprintf(teamCommandRefused, "color", "backend") {
+		t.Errorf("@backend /color green said %q, want %q", note.String(), fmt.Sprintf(teamCommandRefused, "color", "backend"))
 	}
 }

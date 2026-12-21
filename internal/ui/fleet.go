@@ -392,7 +392,8 @@ func (f Fleet) WithStatus(st *rpc.Status) Fleet {
 		a.loop = loopFromReport(s.Loop)
 
 		// The turn's clock opens or closes on this report, and a witnessed turn's end is
-		// captured for the done line (turnclock.go).
+		// captured for the done line (turnclock.go). Before a.State takes the report: it
+		// reads the state this one follows.
 		a = a.turnReported(s.State)
 		// A park or an end forgets it: a wake starts fresh and reports idle directly
 		// (no working report between), so the pre-park summary must not reappear.
@@ -766,6 +767,7 @@ func (f Fleet) ForgetTurns() Fleet {
 		a.Tool, a.ToolArg, a.Doing = "", "", ""
 		a.TurnTokens, a.turnDone, a.turnCur, a.startedAt = 0, 0, 0, time.Time{}
 		a.doneAt, a.turnDur, a.failed, a.watchedStart = time.Time{}, 0, false, false
+		a.turnOpen = turnInFlight(a.State) // one still in flight is joined mid-flight: open, unwatched
 		f.agents[id] = a
 	}
 	return f

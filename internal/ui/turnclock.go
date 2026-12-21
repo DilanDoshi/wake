@@ -15,12 +15,10 @@ import (
 	"github.com/DilanDoshi/wake/internal/rpc"
 )
 
-// turnOpened is a with a turn's clock started now.
-func (a Agent) turnOpened() Agent {
-	a.turnOpen, a.startedAt = true, clock()
-	// A Working *first* report (empty prior state) is a turn already in
-	// flight at attach, whose start we did not see - so it earns no done line.
-	a.watchedStart = a.State != ""
+// turnOpened is a with a turn's clock started now. watched is whether its start was seen:
+// a turn already in flight at attach earns no done line, since a duration would be made up.
+func (a Agent) turnOpened(watched bool) Agent {
+	a.turnOpen, a.startedAt, a.watchedStart = true, clock(), watched
 	// A new turn owns the count as well as the clock, and clearing it
 	// *here* is what covers the ends fold cannot see. Every `result`
 	// frame reaches KindTurnEnd, interrupted ones included - but a turn
@@ -32,12 +30,16 @@ func (a Agent) turnOpened() Agent {
 	return a
 }
 
-// turnReported is a, whose last state is still its own, after a report naming state:
-// the clock opens or closes, and a witnessed turn's end is captured for the done line.
+// turnReported is a after a report naming state, called before a.State takes it: the
+// clock opens or closes, and a witnessed turn's end is captured for the done line.
+// Working and silent open it; blocked opens it only as the agent's first report, a turn
+// joined mid-ask, whose clock is unwatched (openBlockedTurns opens the others).
 func (a Agent) turnReported(state string) Agent {
 	switch {
-	case (state == rpc.StateWorking || state == rpc.StateSilent) && !a.turnOpen:
-		a = a.turnOpened()
+	case turnInFlight(state) && !a.turnOpen && (state != rpc.StateBlocked || a.State == ""):
+		// A first report already in flight is a turn begun before this client attached,
+		// whose start we did not see.
+		a = a.turnOpened(a.State != "")
 	case state == rpc.StateIdle && turnInFlight(a.State):
 		// The working→idle edge of a witnessed turn. Two facts ride it. The done
 		// line's duration, gated on watchedStart (a turn whose start we saw). And
@@ -63,15 +65,9 @@ func (a Agent) turnReported(state string) Agent {
 func (a App) openBlockedTurns() App {
 	for id := range a.inflight {
 		if agent, ok := a.fleet.agents[id]; ok && agent.State == rpc.StateBlocked && !agent.turnOpen {
-			a.fleet = a.fleet.withAgent(id, agent.turnOpened())
+			a.fleet = a.fleet.copy()
+			a.fleet.agents[id] = agent.turnOpened(true)
 		}
 	}
 	return a
-}
-
-// withAgent is f with one agent's record replaced, copy on write.
-func (f Fleet) withAgent(id string, a Agent) Fleet {
-	f = f.copy()
-	f.agents[id] = a
-	return f
 }
