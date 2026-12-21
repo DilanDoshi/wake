@@ -161,6 +161,7 @@ command that ships without a line here fails the build; `/wake-help` draws the s
 /manager-stop                       end the manager for good (a fresh /manager starts a new one)
 /board                              the fleet as one row per agent; ⇥ tiles it into a live wall; a fleet bigger than the screen scrolls
 /status [@who]                      an agent's own facts — state, ids, model, context, effort, permission mode, team, builds; read-only
+/usage [@who]                       the plan's session and weekly limits, each agent's turns, tokens and context, and tokens by model; @who highlights that agent; read-only (see below)
 /workflows [@who]                   a Workflow run's phases and agents: filter them, stop the run, or save its script as a command
 /wake-name [<name>]                 rename this fleet; bare says its name
 /jump [<filter>]                    find an agent by a few letters of its name and open it in a new pane; ⌃F is the same (see below)
@@ -220,6 +221,17 @@ One consequence: if you have your own `.claude/commands/resume.md`, Wake's `/res
 
 Note `/clear` **changes the session id**, which Wake tracks — the conversation continues under a new
 id and the roster follows it.
+
+## `/usage` — the plan's limits and what each agent has used
+
+A read-only box over the composer: the five-hour and weekly windows with when each resets, then every live agent with its
+model, turns, tokens and context left, a fleet total, and tokens by model. `↑↓` and `⇞⇟` scroll, `s` sorts by tokens,
+context left, turns or name, and any other key closes it (`⌃C` also parks). Opening it asks your own `claude` for its
+`/usage` once, which costs nothing and takes a few seconds; nothing is written to any agent.
+
+Tokens are claude's own totals for each agent's conversations (a fork counts from its branch point); turns are counted
+since the fleet's daemon started. An agent's row shows `—` until it has finished a turn. A login with no plan (an API
+key, or signed out) shows the tables and says it has no limits.
 
 ## `/jump` — find an agent by name
 

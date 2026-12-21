@@ -26,11 +26,13 @@ package core
 import (
 	"bytes"
 	"encoding/json"
+	"math"
 	"path/filepath"
 	"regexp"
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 	"unicode"
 )
 
@@ -397,6 +399,109 @@ func IsLocalCommandRecord(line []byte) bool {
 		return false
 	}
 	return isLocalCommandPlumbing(content) && strings.HasPrefix(strings.TrimSpace(content), "<command-name>")
+}
+
+// UsageVerb is claude's /usage command, which its one-shot is sent and an agent
+// must offer before one is run.
+const UsageVerb = "usage"
+
+// costStatsStart opens the reply of a login with no plan limits: cost statistics.
+const costStatsStart = "Estimated cost:"
+
+// The kinds a /usage report names its limits by.
+const (
+	limitSession      = "session"
+	limitWeek         = "weekly_all"
+	limitWeekForModel = "weekly_scoped"
+)
+
+// wireReplyLine is a line of a /usage one-shot's output: the structured report
+// on its synthetic assistant frame (testdata/stream/usage.jsonl, 2.1.353), and
+// the result's text.
+type wireReplyLine struct {
+	Type    string `json:"type"`
+	Result  string `json:"result"`
+	Turns   *int   `json:"num_turns"`
+	Message struct {
+		Model string `json:"model"`
+	} `json:"message"`
+	Report *struct {
+		RateLimits *struct {
+			Limits []wireLimit `json:"limits"`
+		} `json:"rate_limits"`
+	} `json:"usage_report"`
+}
+
+type wireLimit struct {
+	Kind    string   `json:"kind"`
+	Percent *float64 `json:"percent"`
+	Resets  string   `json:"resets_at"`
+	Scope   *struct {
+		Model *struct {
+			Name string `json:"display_name"`
+		} `json:"model"`
+	} `json:"scope"`
+}
+
+// replyLines is every readable line of out.
+func replyLines(out []byte) []wireReplyLine {
+	var lines []wireReplyLine
+	for raw := range bytes.Lines(out) {
+		var l wireReplyLine
+		if json.Unmarshal(raw, &l) == nil {
+			lines = append(lines, l)
+		}
+	}
+	return lines
+}
+
+// PlanFromOutput reads the limits out of a /usage one-shot's output, or that the
+// login has none. ok is false for output carrying neither.
+func PlanFromOutput(out []byte) (PlanReading, bool) {
+	noPlan := false
+	for _, l := range replyLines(out) {
+		if l.Report != nil && l.Report.RateLimits != nil {
+			return planOf(l.Report.RateLimits.Limits), true
+		}
+		noPlan = noPlan || (l.Type == "result" && strings.HasPrefix(l.Result, costStatsStart))
+	}
+	return PlanReading{NoPlan: noPlan}, noPlan
+}
+
+// planOf is each limit claude named: a kind this build does not know, or one
+// with no figure or reset, is left out.
+func planOf(limits []wireLimit) PlanReading {
+	var out PlanReading
+	for _, l := range limits {
+		resets, err := time.Parse(time.RFC3339, l.Resets)
+		if err != nil || l.Percent == nil {
+			continue
+		}
+		window := PlanWindow{Percent: int(math.Round(*l.Percent)), Resets: resets}
+		switch {
+		case l.Kind == limitSession:
+			out.Session = &window
+		case l.Kind == limitWeek:
+			out.Week = &window
+		case l.Kind == limitWeekForModel && l.Scope != nil && l.Scope.Model != nil:
+			out.Models = append(out.Models, ModelWeek{Name: Contained(l.Scope.Model.Name), PlanWindow: window})
+		}
+	}
+	return out
+}
+
+// ModelRan reports whether a one-shot's output holds a model's answer: a real
+// assistant frame, or a result that counted a turn.
+func ModelRan(out []byte) bool {
+	for _, l := range replyLines(out) {
+		switch {
+		case l.Type == "assistant" && l.Message.Model != "" && l.Message.Model != syntheticModel:
+			return true
+		case l.Type == "result" && l.Turns != nil && *l.Turns > 0:
+			return true
+		}
+	}
+	return false
 }
 
 // A sender's Claude Code appends this paragraph to its message - after a blank line and inside

@@ -82,16 +82,27 @@ var oneShotCredentialEnv = []string{"ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN",
 const oneShotProviderPrefix = "CLAUDE_CODE_USE_"
 
 // ListAgentsCommand is the one-shot that lists the machine's sessions, run in
-// dir: claude found on this process's PATH as an agent's is, with an agent's
-// scrubbed environment less any credential, and in a group of its own that
-// cancelling ctx kills whole. The caller feeds stdin and reads stdout.
+// dir with an agent's scrubbed environment less any credential. The caller feeds
+// stdin and reads stdout.
 func ListAgentsCommand(ctx context.Context, dir string) *exec.Cmd {
-	cmd := execCommand(ctx, claudeBinary, listAgentsArgv()...)
-	cmd.Dir = dir
-	cmd.Env = slices.DeleteFunc(scrubbedEnv(os.Environ()), func(kv string) bool {
+	env := slices.DeleteFunc(scrubbedEnv(os.Environ()), func(kv string) bool {
 		name, _, _ := strings.Cut(kv, "=")
 		return slices.Contains(oneShotCredentialEnv, name) || strings.HasPrefix(name, oneShotProviderPrefix)
 	})
+	return oneShot(ctx, dir, listAgentsArgv(), env)
+}
+
+// UsageCommand is the one-shot that asks claude's /usage, run in dir with an
+// agent's environment: it needs the login the agents use.
+func UsageCommand(ctx context.Context, dir string) *exec.Cmd {
+	return oneShot(ctx, dir, usageArgv(), scrubbedEnv(os.Environ()))
+}
+
+// oneShot is claude found on this process's PATH as an agent's is, in a group of
+// its own that cancelling ctx kills whole.
+func oneShot(ctx context.Context, dir string, argv, env []string) *exec.Cmd {
+	cmd := execCommand(ctx, claudeBinary, argv...)
+	cmd.Dir, cmd.Env = dir, env
 	cmd.WaitDelay = waitDelay
 	setProcessGroup(cmd)
 	cmd.Cancel = func() error { return killProcessGroup(cmd) }

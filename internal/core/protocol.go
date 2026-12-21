@@ -544,7 +544,7 @@ func resultFacts(f wireFrame) *SessionFacts {
 			facts.ContextWindow = max(facts.ContextWindow, m.ContextWindow)
 		}
 	}
-	return &facts
+	return withSpend(facts, f.ModelUsage)
 }
 
 // messageStateEvent reports what became of a message Wake sent.
@@ -578,7 +578,7 @@ func rateLimitEvent(f wireFrame, raw json.RawMessage) Event {
 		SessionID:    f.SessionID,
 		Text:         status,
 		Notice:       rateLimitNotice(status),
-		SessionUsage: sessionUsage(f.RateLimit),
+		SessionUsage: planUsage(f.RateLimit),
 		Raw:          raw,
 	}
 }

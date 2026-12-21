@@ -148,6 +148,11 @@ const mcpVerb = SlashPrefix + mcpCommand // for resumeVerb's reason
 const statusCommand = "status"
 const statusVerb = SlashPrefix + statusCommand
 
+// usageCommand is Wake's by the owner's 2026-12-19 ruling: claude advertises it
+// and answers in English alone. usagemenu.go.
+const usageCommand = "usage"
+const usageVerb = SlashPrefix + usageCommand
+
 // friendsCommand picks the friend on the usage bar; no recorded init advertises it. friendsmenu.go.
 const friendsCommand = "friends"
 const friendsVerb = SlashPrefix + friendsCommand
@@ -373,6 +378,7 @@ var commands = map[string]func(App, string) (App, tea.Cmd){
 	jumpCommand:            App.jump,
 	forkCommand:            App.forkAgent,
 	chatCommand:            App.openChat,
+	usageCommand:           App.usage,
 }
 
 // clearCommand is the room's own /clear (roomclear.go). The word is claude's, so
@@ -420,6 +426,7 @@ var roomTargetCommands = map[string]struct{}{
 	workflowsCommand: {},
 	statusCommand:    {},
 	forkCommand:      {},
+	usageCommand:     {},
 }
 
 // teamTargetCommands are the roomTargetCommands whose `@who` may be a team, so
@@ -779,15 +786,3 @@ const adoptCommand = "adopt"
 // surface that shows a command takes a rendered spelling, so that "what a
 // leading slash means" stays in the router.
 const adoptVerb = SlashPrefix + adoptCommand
-
-// AdoptUsage is what the picker says about taking one, and about taking
-// several - which is the founding message's plural and the half `wake import`
-// does not do.
-//
-// Exported because the picker is *rendered by cmd/wake*: internal/ui may not
-// read this machine, so the rows come from over there while the sentence
-// naming a command only this package answers comes from here. That is
-// ParkedNotice's arrangement and its reason - and it is also what keeps every
-// `/command` this build tells an operator to type inside the two packages
-// TestEverySlashCommandAnySentenceNamesIsOneThisPackageAnswers walks.
-const AdoptUsage = adoptVerb + " <id> adopts one, " + adoptVerb + " <id> <id> adopts several"

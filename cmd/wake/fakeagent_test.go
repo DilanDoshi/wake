@@ -207,6 +207,9 @@ func runFakeAgent() int {
 	if len(os.Args) > 2 && os.Args[1] == "auth" && os.Args[2] == "status" {
 		return fakeClaudeAuth()
 	}
+	if slices.Contains(os.Args, "--safe-mode") {
+		return fakeUsageReply()
+	}
 	if slices.Contains(os.Args, "--bare") {
 		return fakeBareListing()
 	}
@@ -247,6 +250,8 @@ func runFakeAgent() int {
 		return fakeAgentDispatchesLive(sid)
 	case scriptWorkflows:
 		return fakeAgentWorkflows(sid)
+	case scriptUsageMenu:
+		return fakeAgentUsageMenu(sid)
 	case scriptMCP:
 		return fakeAgentMCP(sid)
 	case scriptAtMenu:

@@ -438,6 +438,7 @@ func (a App) menuAround(card, id string, width, height int) string {
 	stack = above(stack, a.jumpView(id, width, height, stack))
 	stack = above(stack, a.mcpView(id, width, height, stack))
 	stack = above(stack, a.statusView(id, width, height, stack))
+	stack = above(stack, a.usageView(id, width, height, stack))
 	return above(stack, a.completionView(width, id))
 }
 

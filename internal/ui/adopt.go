@@ -322,3 +322,15 @@ func shortSource(id string) string {
 	}
 	return id[:shortIDLen]
 }
+
+// AdoptUsage is what the picker says about taking one, and about taking
+// several - which is the founding message's plural and the half `wake import`
+// does not do.
+//
+// Exported because the picker is *rendered by cmd/wake*: internal/ui may not
+// read this machine, so the rows come from over there while the sentence
+// naming a command only this package answers comes from here. That is
+// ParkedNotice's arrangement and its reason - and it is also what keeps every
+// `/command` this build tells an operator to type inside the two packages
+// TestEverySlashCommandAnySentenceNamesIsOneThisPackageAnswers walks.
+const AdoptUsage = adoptVerb + " <id> adopts one, " + adoptVerb + " <id> <id> adopts several"

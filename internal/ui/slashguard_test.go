@@ -1118,6 +1118,7 @@ func TestEveryRedirectOnlyCommandNamesARecordingThatShowsTheRedirect(t *testing.
 // redirectOnlyCommands and the exception is retired. See docs/notes/deferred.md.
 var ownerClaimedCommands = map[string]string{
 	colorCommand: "owner ruling 2026-08-27; no headless recording yet",
+	usageCommand: "owner ruling 2026-12-19: Wake draws the account's limits and the fleet's tokens",
 	// The room's /clear, bare and in the room only: in a conversation and as
 	// `@who /clear` the word still reaches the agent.
 	clearCommand: "owner ruling 2026-10-19; room only, so claude's /clear keeps working everywhere it did",
