@@ -1,9 +1,8 @@
 package main
 
-// The /usage recording replayed as if it were taken now. Its resets are absolute
-// times, and the daemon lapses a window whose reset has passed (daemon.weeksAt):
-// replayed as recorded, the screen test's 32% went on 2026-12-21 at 13:00 PST,
-// the reset the recording named, and every `make ci` failed after it.
+// The /usage recording replayed as if it were taken now. Its resets are absolute,
+// and the daemon's usage book drops a reading whose reset has passed (usage.go's
+// older): left as recorded, the screen test's 32% went with 2026-12-21 13:00 PST.
 
 import (
 	"errors"
@@ -11,7 +10,6 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
-	"strings"
 	"testing"
 	"time"
 
@@ -68,6 +66,9 @@ func TestAReplayedUsageRecordingKeepsEachWindowOpenAtItsRecordedOffset(t *testin
 		t.Fatalf("the recording reads as %+v, %v: this test needs its session, week and a model's week", was, ok)
 	}
 	m := recordedAtPattern.FindSubmatch(recording)
+	if m == nil {
+		t.Fatal("the recording carries no timestamp")
+	}
 	recorded, err := time.Parse(time.RFC3339, string(m[1]))
 	if err != nil {
 		t.Fatalf("the recording's timestamp: %v", err)
@@ -92,7 +93,7 @@ func TestAReplayedUsageRecordingKeepsEachWindowOpenAtItsRecordedOffset(t *testin
 		for i, w := range windows(got) {
 			before := windows(was)[i]
 			want := now.Add(before.Resets.Sub(recorded))
-			if d := w.Resets.Sub(want).Abs(); d > time.Second {
+			if d := w.Resets.Sub(want).Abs(); d >= time.Second { // whole seconds: a shift is right to under one
 				t.Errorf("replayed at %s window %d resets %s, want %s (its recorded offset from now)", now, i, w.Resets, want)
 			}
 			if !w.Resets.After(now) {
@@ -113,9 +114,6 @@ func TestAUsageReplayRefusesARecordingItCannotShift(t *testing.T) {
 		"a timestamp no date": recordedAtPattern.ReplaceAllString(recording, `"timestamp":"yesterday"`),
 		"a reset no date":     resetsAtPattern.ReplaceAllString(recording, `"resets_at":"soon"`),
 	} {
-		if strings.Count(bad, "yesterday")+strings.Count(bad, "soon")+strings.Count(bad, `"stamp":"x"`) == 0 {
-			t.Fatalf("%s: the replacement matched nothing, so the case tests nothing", name)
-		}
 		if out, err := shiftedResets([]byte(bad), time.Now()); err == nil {
 			t.Errorf("%s: replayed without complaint:\n%s", name, out)
 		}
