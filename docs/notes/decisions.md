@@ -8209,3 +8209,20 @@ read the operator's real config.
 **Checked live** (2026-12-20, Sonnet 5.5 at low effort on a real login, both transcripts checked for the model): a new `/tmp`
 folder was refused and the manager relayed the trust line; a new empty folder inside this trusted repository was started,
 with the line in main chat, and the line was still there after `⌃Q` and `wake`.
+
+## 2026-12-21 — a recording replayed into a daemon in another process has its absolute times shifted to now (wake-orch, after `make ci` went red on every branch)
+
+`TestSlashUsageDrawsTheFleetsUsageOnAScreen` replayed `testdata/stream/usage.jsonl` verbatim, and the recording's `resets_at` for the week was
+2026-12-21 13:00 PST. The daemon lapses a window whose reset has passed (`daemon.weeksAt`), so from that minute the menu showed the live
+event's 20% in place of the report's 32% and the test failed on `main` and on every branch, with nothing changed. The v0.1.21 gate had run the
+night before.
+
+**The rule:** a recording that names an absolute future time (a reset, an expiry) is replayed into a real daemon with each such time moved by how far
+now is from the recording's own clock, so a window open when it was recorded is open now (`shiftedResets`, `cmd/wake/fakeusagereplay_test.go`; the
+file stays as recorded). The daemon's `limitClock` seam cannot reach a pty'd `wake`, which is why the shift is in the fake. A new such fake takes
+the same shift.
+
+**Swept, and safe:** every other reset in `testdata/` is already in the past, and a past time that a test passes on today passes forever
+(`usage-week-only.jsonl` is read by `core`'s parse test alone, against fixed times); the Go tests that name 2026 dates pass an explicit `now`; the
+age formatters (`ago`, `age`) are display-only and no test asserts a fixed date through them; `fakeagentusage_test.go` and the daemon's fakes build
+their times from `time.Now()`.
