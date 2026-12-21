@@ -2057,3 +2057,48 @@ starts, it returns what runs once the snapshot is taken. `TestAParkWhoseListingO
 the park's listing until the turn has ended and the shell's start has asked for its own, and that one until the agent is parked,
 and the fake's turn waits on the test (`fakeTurnAfterEnv`), so no ordering depends on a duration. Red on the old order with the natural failure's message and log; green
 with the fix. The natural test stays as the end-to-end check.
+
+## BUG-83 — a login's resume was written before the new login could be read, and main chat said "resumed" for every attempt
+
+**Found 2026-12-21** (the owner, `sing-dev`, two agents a usage limit had stopped; PST, daemon log and the two transcripts). The owner
+switched accounts to clear a limit; main chat said `↻ … resumed after the usage limit` and nothing kept going.
+
+- 11:46:12.012 the config file named the new account and the daemon wrote `continue` to both agents. The synthetic "Not logged in"
+  came back 51 and 78 ms later: too fast for a request, so claude's own local no-credentials gate.
+- The 15 s retry (BUG-64) failed the same way, 5 and 25 ms after its write. One agent went through on the 1 min retry (11:47:27, first
+  output 4 s later); the other when the owner typed `continue` himself at 11:46:55 (its own 1 min retry was due at 11:47:27 and would
+  have worked). So the new login became usable between 15 and 43 s after the config file named it.
+- Main chat drew one `↻ … resumed after the usage limit` line at the first write and #248's fold turned the later attempts into `×N`:
+  nothing on screen said any of them had failed. The owner waited 75 s for what read as a working resume.
+- **How often:** of the 1,588 login resumes in every `daemon.log` under `~/.wake` since 2026-11-22, 1,412 (89%) went through at the first
+  `continue`, 97 needed one retry and 79 two, and none the third. A 1 min wait is the usual price of the tail, and the line was wrong on
+  every one of the 176.
+
+**Cause, two parts.** (1) `resumeOnLogin` took the config file's account as proof the new login could be read; BUG-64 gave a failed
+resume a retry but not a reason to wait first. (2) The resume line was drawn when the `continue` was written, the one moment nothing
+yet said it had worked.
+
+**Measured, 2026-12-21, claude 2.1.354, a scratch `HOME` and `CLAUDE_CONFIG_DIR`, nothing sent off the machine** (`ANTHROPIC_BASE_URL`
+on a closed local port; no real login touched):
+- A running claude that started signed out, and had just failed a turn "Not logged in", took credentials written to its
+  `.credentials.json` **on its very next turn** (0.0 s): it re-reads per request, for a file-backed credential.
+- `claude auth status --json` is a fresh process (40-90 ms), shows a credential write and a removal at once, and when signed out exits 1
+  but still prints `loggedIn:false`.
+- A second `initialize` on a running session is accepted, but its `account` stays `tokenSource: none` through a credential write and a
+  removal, so it cannot ask a process whether it holds the login.
+- **Not established:** whether the 15-43 s lag is the credential being written after the config file, or a running claude holding the
+  keychain read for a while (the owner's login is the keychain's, and no keychain was written). The fix is right under either: under
+  the second a fresh process reads the new login at once, the `continue` is written as before and BUG-64's retries recover it. See
+  `deferred.md` (2026-12-21) for the owner's read-only check.
+
+**Fix:** branch `fix/login-resume-waits-for-login`. `internal/daemon/logincheck.go`: before the one `continue` a login makes, the
+daemon asks `claude auth status --json` in the agents' own environment (`core.AuthStatusCommand`, `--no-api-key` honoured), one run for
+the whole fleet. Signed in or no answer: resume as before. Signed out: look again after 2, 4, 8 and 16 s on the resume goroutine's one
+timer (`usageStop.look`), and after the fifth look resume anyway. Main chat (`internal/ui/roomresumestate.go`): a live resume
+(`core.Event.Resuming`) reads `↻ resuming kit after the usage limit…` and is redrawn in place: `resumed` on the agent's own model
+output, the daemon's `core.NoticeLoginNotReady` with the real wait (`the new login isn't ready yet - trying again in 1m`, or that it
+stopped trying), `- and stopped again` when the turn failed some other way. Decided in `decisions.md` (2026-12-21).
+
+Held by `loginwait_e2e_test.go` (the wait, the cap, the environment, a wait ended by the account coming back), `usagelimit_e2e_test.go`'s
+`TestAFailedLoginResumeSaysWhenItWillTryAgain`, `roomresumestate_test.go` and the screen test `loginresumescreen_unix_test.go`. Red
+before: the daemon resumed at once and never asked.

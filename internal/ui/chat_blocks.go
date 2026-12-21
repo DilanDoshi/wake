@@ -126,10 +126,13 @@ const (
 	// takenBackLead heads the record of a broadcast taken back from one agent.
 	takenBackLead = "↩ took back a message to "
 	// autoResumedLead and autoResumedTail frame the agent the daemon resumed.
-	autoResumedLead     = "↻ "
-	autoResumedTail     = " resumed after the usage limit"
-	autoReconnectedTail = " resumed after the connection came back"
-	autoReopenedTail    = " resumed after the fleet was reopened"
+	autoResumedLead      = "↻ "
+	autoResumedAfter     = " after the usage limit"
+	autoReconnectedAfter = " after the connection came back"
+	autoReopenedAfter    = " after the fleet was reopened"
+	autoResumedTail      = " resumed" + autoResumedAfter
+	autoReconnectedTail  = " resumed" + autoReconnectedAfter
+	autoReopenedTail     = " resumed" + autoReopenedAfter
 )
 
 // renderRoomBlock is the one seam through which the Room renders an event. A

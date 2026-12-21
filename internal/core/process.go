@@ -98,6 +98,14 @@ func UsageCommand(ctx context.Context, dir string) *exec.Cmd {
 	return oneShot(ctx, dir, usageArgv(), scrubbedEnv(os.Environ()))
 }
 
+// AuthStatusCommand is the one-shot that asks whether the login the agents use
+// reads, run in dir with an agent's own environment (withoutCredentials as
+// wake --no-api-key leaves it): the answer is theirs, not the window's. It runs
+// no model turn.
+func AuthStatusCommand(ctx context.Context, dir string, withoutCredentials bool) *exec.Cmd {
+	return oneShot(ctx, dir, authStatusArgv(), agentEnv(os.Environ(), withoutCredentials))
+}
+
 // oneShot is claude found on this process's PATH as an agent's is, in a group of
 // its own that cancelling ctx kills whole.
 func oneShot(ctx context.Context, dir string, argv, env []string) *exec.Cmd {

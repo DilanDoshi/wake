@@ -25,6 +25,7 @@ func limitEvent(reset string) core.Event {
 // stoppedAgent is an idle agent a limit stopped at hit, signed in as acct-a.
 func stoppedAgent(t *testing.T, hit time.Time) *agent {
 	t.Helper()
+	fakeClaudeOnPath(t, "usagelimit") // a login's look runs claude: never this machine's
 	dir := t.TempDir()
 	t.Setenv("CLAUDE_CONFIG_DIR", dir)
 	signIn(t, dir, "acct-a", "1")

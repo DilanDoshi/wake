@@ -50,6 +50,11 @@ type usageStop struct {
 	retry   time.Time
 	tries   int
 
+	// look is when a login's resume asks again whether the new login reads, looks
+	// how many times it has found it not (logincheck.go).
+	look  time.Time
+	looks int
+
 	unreachable bool
 	netOnly     bool
 
@@ -291,18 +296,22 @@ func (s *server) nextDue() (time.Time, bool) {
 	return due, len(stops) > 0
 }
 
-// due is when this stop resumes on its own, zero for never: the sooner of its
-// retry and its reset past the slack.
+// due is when this stop resumes on its own, zero for never: the soonest of its
+// retry, its look and its reset past the slack.
 func (u usageStop) due() time.Time {
 	due := u.retry
 	if reset := u.reset.Add(resetSlack); !u.reset.IsZero() && (due.IsZero() || reset.Before(due)) {
 		due = reset
 	}
+	if !u.look.IsZero() && (due.IsZero() || u.look.Before(due)) {
+		due = u.look
+	}
 	return due
 }
 
 // resumeOnLogin resumes every agent stopped under an account other than the
-// one signed in now. One stopped before the account could be read takes it.
+// one signed in now, once the new login reads (logincheck.go). One stopped before
+// the account could be read takes it.
 func (s *server) resumeOnLogin() {
 	stops := s.limited()
 	limits := false
@@ -316,6 +325,7 @@ func (s *server) resumeOnLogin() {
 	if now == (core.Account{}) {
 		return
 	}
+	asking := map[*agent]heldStop{}
 	for a, stop := range stops {
 		switch {
 		case stop.unreachable || stop.reopened: // a login says nothing about a connection or a quit
@@ -323,16 +333,18 @@ func (s *server) resumeOnLogin() {
 			a.mu.Lock()
 			a.limit.account = now
 			a.mu.Unlock()
-		case stop.ready && stop.account != now:
-			s.resume(a, stop.at, "its usage limit, on a login to another account", loginTry{made: true, reset: stop.reset})
+		case stop.ready && stop.account != now && stop.look.IsZero(): // a waiting one looks on its own timer
+			asking[a] = stop
 		}
 	}
+	s.resumeWhenLoginReads(asking)
 }
 
 // resumeDue resumes every agent whose login's retry is due or whose reset has
 // passed. A reset is wall-clock time, so a laptop that slept through it resumes
 // on the next wake; a retry counts awake time, as a timer does.
 func (s *server) resumeDue(now time.Time) {
+	s.resumeLooks(now)
 	for a, stop := range s.limited() {
 		switch {
 		case !stop.ready:
@@ -374,7 +386,7 @@ func (s *server) resume(a *agent, at time.Time, why string, login loginTry) {
 	}
 	ask := &resumeAsk{at: at, login: login, announce: func(id string) {
 		logf("wake: session %s resumed after %s", a.id, why)
-		ev := core.Event{Kind: core.KindUserText, Notice: core.NoticeAutoResumed, Text: resumeText, MessageID: id}
+		ev := core.Event{Kind: core.KindUserText, Notice: core.NoticeAutoResumed, Text: resumeText, MessageID: id, Resuming: true}
 		s.broadcast(rpc.Frame{Kind: rpc.FrameEvent, SessionID: a.id, Event: &ev})
 	}}
 	select {

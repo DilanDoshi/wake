@@ -267,6 +267,9 @@ func waitForParentToExit() {
 // stdin, alive until stdin closes.
 func runFakeClaude() int {
 	_ = os.Unsetenv(fakeClaudeEnv)
+	if len(os.Args) > 1 && os.Args[1] == "auth" {
+		return fakeAuthStatus() // the daemon's sign-in check - see loginwait_e2e_test.go
+	}
 	if slices.Contains(os.Args, "--safe-mode") {
 		return fakeUsageOneShot() // the daemon's /usage one-shot - see usageask_test.go
 	}

@@ -38,6 +38,26 @@ and the 2026-09-29 audit found over forty entries still reading as open that wer
 
 ---
 
+## FROM `fix/login-resume-waits-for-login`, 2026-12-21 — what the login-resume wait left out
+
+- **Why the new login took 15-43 s to read is unobserved.** Either the credential is written after the config file names the account,
+  or a running claude holds its keychain read for a while; only the first is a lag the wait removes, and a run in a scratch config
+  dir (a file-backed credential, `bugs.md` BUG-83) cannot tell them apart. *Closes with:* the owner's read-only check at his next
+  switch - `while :; do date +%T; claude auth status --json | grep loggedIn; sleep 2; done` in a terminal, beside when his agents'
+  first `continue` fails - which shows when a fresh process first reads the login against when the running ones do.
+- **A conversation draws every `continue` as `resumed`, the moment it is written.** It is the record of a message the model read, and
+  the room's lines are the fleet's account of it; the room is told as it goes and the conversation is not. *Closes with:* a
+  conversation's own "resuming" row, if the owner asks.
+- **A window attached after a resume was written never sees its "resuming" state**: the announce is a broadcast, not replayed, so
+  that window's room holds no head for it and draws what comes after as a fresh line or not at all (a not-ready word with no head
+  is dropped). The restore reads `resumed` off the transcript. Rare: a window that attaches in the seconds between a write and an
+  answer.
+- **The room's own sign-in check still runs in the window's environment.** The daemon's look reads the agents'; the room's pin
+  (`internal/ui/signin.go`) only shares the command's spelling now (`core.AuthStatusArgs`). *Closes with:* the room asking the
+  daemon, which takes a frame.
+- **A wait is 30 s**, five looks. A login that takes longer is resumed at the last look and fails, and BUG-64's retries (15 s, 1 min,
+  5 min) take it from there, as they did before.
+
 ## FROM `feat/team-pause`, 2026-12-19 — what `/pause` left out
 
 - **`@all /pause` does not pause the fleet**: it is refused like any name nobody answers to (`/pause @all` too). `@all
