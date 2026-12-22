@@ -169,7 +169,7 @@ command that ships without a line here fails the build; `/wake-help` draws the s
 /board                              the fleet as one row per agent; ⇥ tiles it into a live wall; a fleet bigger than the screen scrolls
 /status [@who]                      an agent's own facts — state, ids, model, context, effort, permission mode, team, builds, what this window holds in memory; read-only
 /usage [@who]                       the plan's session and weekly limits, each agent's turns, tokens and context, and tokens by model; @who highlights that agent; read-only (see below)
-/workflows [@who]                   a Workflow run's phases and agents: filter them, stop the run, or save its script as a command
+/workflows [@who]                   a Workflow run's phases and agents: filter them, stop the run, ask its agent to relaunch a stopped or failed one (`p`), or save its script as a command
 /wake-name [<name>]                 rename this fleet; bare says its name
 /jump [<filter>]                    find an agent by a few letters of its name and open it in a new pane; ⌃F is the same (see below)
 /chat <team|none>                   open that team's group chat in a new column (in place of the pane on screen under 120 columns), or `none` for the agents with no team; a plain line in it goes to the whole group (chapter 2)

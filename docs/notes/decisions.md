@@ -8354,3 +8354,25 @@ in the fake. A new such fake takes the same shift.
   the daemon's and core's usage-limit and login-retry tests give `hit` and `now` explicitly.
 - The age formatters (`ago`, `age`) are display-only and no test asserts a fixed date through them.
 - `fakeagentusage_test.go`, `fakeagentusagemenu_test.go` and `demo/agent/claude` build their times from the clock.
+
+## 2026-12-22 — a stopped or failed workflow run is relaunched by a message to its agent (the owner's ask, via wake-orch)
+
+Claude Code 2.1.345+ resumes a run with `p` in its `/workflows`. Headless has no such request (`pause_task`, `resume_task` and `resume_workflow` are all
+"Unsupported control request subtype"), so `p` in Wake's view writes **one ordinary message to the run's agent**: `Relaunch workflow run wf_X: call the
+Workflow tool with the same script and resumeFromRunId set to "wf_X".` A real claude (2.1.356, Sonnet 5.5 at low effort) called `Workflow` with the
+script and `resumeFromRunId` on the first try, replayed the agents that had finished and ran the rest (`workflow-findings.md`, section 8). It costs that
+agent a model turn, which the owner accepted.
+
+- **Armed like the stop.** `p` arms, `↵` asks, any other key takes it back; the cue names the agent, because the cost is its turn. It is offered only for
+  a run that ended stopped or failed **and** whose record names its run id. A running run is stopped, a finished one has nothing to resume.
+- **The run id comes off the run's record** (`core.WorkflowRun.RunID`, the record's `runId`, fenced to `wf_` and letters, digits and dashes before it
+  can reach a message), because no frame carries it: the task frames' own `run_id` is another id. The daemon already sends the record in
+  `FrameWorkflowsReply`, so there is **no new frame and no daemon change**; the view asks again when the open run ends, which is when claude writes the
+  record. The id travels in a message an agent reads, so a record that names anything but that shape names no run, and `p` is not offered.
+- **A busy agent is not refused.** It is written at once and pinned `⧗`, as a typed message is (a message to a working agent is read at its next tool
+  boundary). A parked or ended agent gets the advice a typed message gets and nothing is written. The message echoes in the agent's conversation as the
+  operator's own line, because that is what it is.
+- **The relaunch is a new task.** The stopped task's row stays as it ended and the new one starts beside it; the record on disk is the new task's, so
+  the old row, which the daemon's next reply no longer names, stops offering `p`: one relaunch per stop.
+- **Not done:** pause (no wire form), a per-agent restart, and a relaunch across a `/clear` (`deferred.md`).
+

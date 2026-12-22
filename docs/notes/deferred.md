@@ -7043,3 +7043,18 @@ transcript's start (`decisions.md`, 2026-12-17). Left out on purpose:
   and `key NAME esc esc enter` would exit 0 having delivered part of it. Nothing here can make that path answer: on macOS a write to the
   master of a pty whose client has exited succeeds, so a test for the fix could not go red. *Closes with:* `send` exiting on `ok: false`,
   once a platform or a failure that returns it can be reproduced.
+
+## FROM `feat/workflow-relaunch-key`, 2026-12-22 — what the workflow relaunch key left out
+
+- **A run from before a `/clear` offers no `p`.** Claude resumes a run only in the session that made it, and a `/clear` starts a new session id; the
+  record stays under the old conversation's directory, which `WorkflowRuns` does not read for the new one (inferred, not probed). *Closes with:* a probe
+  of a relaunch across a `/clear`, then reading the earlier conversations' records or saying why `p` is missing.
+- **A second `↵` before the new task starts writes a second message.** Between the confirm and the relaunch's `task_started` the stopped row still
+  offers `p`; claude refuses to resume a run whose agents have not exited, so the cost is a second model turn explaining it. *Closes with:* a window
+  that marks the run as asked until a task starts under its run id, if anyone ever double-presses.
+- **A record not yet on disk when the ending lands leaves no `p` until the view is reopened.** Claude wrote it in the same millisecond as the ending
+  frames in both recordings, and the ask goes over a socket and a disk read, so none was seen to miss; one ask per ending is all there is. *Closes with:*
+  an ask on `p` pressed with no run id, if a miss is ever seen.
+- **Only a stopped run was recorded live.** A failed one is relaunched by the same message on claude's documented route (stopped, paused or failed
+  runs resume alike) and `p` is offered for it; no recording shows it. *Closes with:* a failed workflow's relaunch in the next live QA.
+
