@@ -53,6 +53,9 @@ func TestModelNameReadsLikeClaudes(t *testing.T) {
 		{"claude-opus-5", 1_000_000, "Opus 5 (1M context)"},
 		{"claude-sonnet-5", 200_000, "Sonnet 5"},
 		{"claude-haiku-4-5", 200_000, "Haiku 4.5"},
+		// 2.1.354's new defaults, both 1M context.
+		{"claude-opus-5-6", 1_000_000, "Opus 5.6 (1M context)"},
+		{"claude-sonnet-5-6", 1_000_000, "Sonnet 5.6 (1M context)"},
 		// A model this build has not been told about is still named.
 		{"claude-something-7", 200_000, "claude-something-7"},
 		{"", 200_000, ""},
