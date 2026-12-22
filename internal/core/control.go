@@ -420,6 +420,7 @@ type wireControlResp struct {
 	Subtype   string          `json:"subtype"`
 	RequestID string          `json:"request_id"`
 	Error     string          `json:"error"`
+	ErrorCode string          `json:"error_code"`
 	Response  wireControlBody `json:"response"`
 }
 
@@ -582,6 +583,7 @@ func controlResponseEvent(f wireFrame, raw json.RawMessage) Event {
 		StillQueued: f.Response.Response.StillQueued,
 		Cancelled:   f.Response.Response.Cancelled.uuids,
 		Error:       f.Response.Error,
+		RefusalCode: f.Response.ErrorCode,
 		Recalled:    f.Response.Response.Cancelled.recalled,
 	}
 	ev.Session = handshakeFacts(f.Response.Response)

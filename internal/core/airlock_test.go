@@ -331,14 +331,15 @@ var claudeWireVocabulary = wordSet([]string{
 	// and the prefix Claude names every connector with.
 	"initialize", "claude.ai ",
 
-	// Two of the five permission modes, and the two that are *not* in
+	// Three of the six permission modes, and the three that are *not* in
 	// deliberatelyGeneric with "auto" and "default". The argument there was that
 	// policing the plainest English in the corpus would fire across the tree;
-	// these two are camelCase mode words no Go program writes by accident, so
-	// they cost Wake nothing and internal/ui reaches both through core's
+	// these are camelCase mode words no Go program writes by accident, so
+	// they cost Wake nothing and internal/ui reaches each through core's
 	// constants. Run rather than assumed: no file outside this package names
-	// either literal.
-	"acceptEdits", "dontAsk",
+	// any of the literals. error_code is the refusal's own name beside its words
+	// (bypass_not_launched on a bypass the process was not started to allow).
+	"acceptEdits", "dontAsk", "bypassPermissions", "error_code",
 
 	// An interactive ask, its payload, and the answer that rides back inside
 	// its allow.
@@ -908,7 +909,10 @@ var notNamedByTheAirlock = map[string]string{
 // 283 → 285: "apiKeySource" and "tokenSource", where a session's login came from,
 // read off init and an initialize receipt's account. api-error-env-key.jsonl,
 // api-error-env-token.jsonl.
-const policedWordCount = 285
+// 285 → 287: "bypassPermissions", the one mode a process started with the allow
+// flag accepts, and "error_code", a refusal's own name (bypass_not_launched).
+// mode-bypass-allowed.jsonl, mode-bypass-refused.jsonl.
+const policedWordCount = 287
 
 // notWireVocabulary is every remaining string the airlock names: Wake's own
 // error text and the formatting constants. Import paths are skipped

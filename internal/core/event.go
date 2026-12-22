@@ -492,6 +492,10 @@ type ControlResult struct {
 	StillQueued []string `json:"still_queued"`
 	Cancelled   []string `json:"cancelled"`
 	Error       string   `json:"error,omitempty"`
+	// RefusalCode is claude's own name for a refusal, beside its words, so a
+	// reader need not match English: bypass_not_launched for a bypass the process
+	// was not started to allow.
+	RefusalCode string `json:"refusal_code,omitempty"`
 	// Recalled is a take-back's answer: whether claude gave the message back.
 	Recalled *bool `json:"recalled,omitempty"`
 }
