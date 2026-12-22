@@ -175,7 +175,7 @@ Flags on the verbs that start a session (`new`, `manager`):
 - In main chat and a team's chat, a draft that is only a mention (`@name`, `@team`, `@all`, `@manager`, an outside session's name) is held in the box, not sent, until words, an image, a `/command` or a `!cmd` follow it.
 - A lone `@name` narrows main chat to that agent's thread, and a lone `@team` to its members'. `⌃A` widens it back to everyone while still addressing them, and `/groupchat-filter off` flips that default.
 - A leading `@"session name"` that names no agent in your fleet is relayed by the manager to that Claude session.
-- When a message in main chat starts with `@`, the menu opens on the agent you messaged last, with the highlight on it, so `↵` or `⇥` addresses it again.
+- When a message in main chat or a team's chat starts with `@`, the menu opens on the agents you have messaged, the newest first with the highlight on it, so `↵` or `⇥` addresses it again; the letters you type keep every one that matches above the rest.
 - `/team <name>` adds an agent to an operator-named team — heading a roster/board section, addressed as `@team` — and keeps its other teams; `/team leave <name>` takes it off one and `/team none` off all. An agent on several teams is drawn in each team's box, and the manager can fan a message out to one with its own tool.
 - An agent can see its team too: `wake status` prints each agent's `team <name>` (`--team <name>` lists everyone on one team), and every ordinary agent starts with a short note on how to ask.
 - Claude sessions know each fleet's manager as `manager-<fleet>`, so managers of several fleets are told apart in Claude's own peer list (`@manager /rename ops` makes it `manager-ops`).
