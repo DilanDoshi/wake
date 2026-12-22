@@ -20,7 +20,8 @@ const scriptUsageMenu = "usagemenu"
 // usageReplyFixture is the recorded /usage one-shot.
 const usageReplyFixture = "usage.jsonl"
 
-// fakeUsageReply reads its stdin to EOF, then answers with the recording.
+// fakeUsageReply reads its stdin to EOF, then answers with the recording as if it
+// were taken now (fakeusagereplay_test.go), so its windows are open on any date.
 func fakeUsageReply() int {
 	_, _ = io.Copy(io.Discard, os.Stdin)
 	_, here, _, _ := runtime.Caller(0)
@@ -29,7 +30,12 @@ func fakeUsageReply() int {
 		fmt.Fprintln(os.Stderr, "fake: read fixture:", err)
 		return 1
 	}
-	fmt.Print(string(b))
+	shifted, err := shiftedResets(b, time.Now())
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "fake: shift fixture:", err)
+		return 1
+	}
+	fmt.Print(string(shifted))
 	return 0
 }
 
