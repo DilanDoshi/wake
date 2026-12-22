@@ -250,11 +250,9 @@ func checkFleetName(name string) error {
 	return nil
 }
 
-// Fleets is every named fleet on this machine, in name order.
-//
-// The default fleet is **not** in the list and is not missing from it: it has no
-// name, so there is nothing to print in a column of names, and `wake status`
-// with no fleet is already how somebody looks at it.
+// Fleets is every fleet on this machine: the unnamed one first, as LegacyFleet and
+// only when it has something in it (legacyFleetExists), then the named ones in name
+// order. Leaving it out would hide whatever a machine held before fleets had names.
 //
 // A directory with no socket in it is still a fleet. It is one that has been
 // stopped rather than one that never existed - the park book beside it is what

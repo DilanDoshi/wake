@@ -24,10 +24,11 @@
 //
 // So there are two rules here, and they are not style:
 //
-//  1. **An expected string may never appear in the prompt that asks for it.**
-//     Every prompt below asks for a *transformation* - PONG backwards, six times
-//     seven, the Greek letters - so the answer is a string this test never typed
-//     and the echo cannot satisfy it.
+//  1. **An expected string may never appear in the prompt that asks for it, and a
+//     model may not be the one to compute it.** Every prompt below asks for a
+//     *transformation* the shell does - PONG reversed by `rev`, six times seven -
+//     or a fact the model knows, the Greek letters, so the answer is a string this
+//     test never typed and the echo cannot satisfy it (liveprompts_unix_test.go).
 //  2. **State claims are read off the awareness strip, not off content.**
 //     `working`, `need you` and `idle` are internal/ui's own words for what an
 //     agent is doing (stateLabel), so "both agents ran at once" and "an agent is
@@ -275,16 +276,17 @@ func TestLiveJourney(t *testing.T) {
 
 	// --- 3. a turn at all, and what the room does with a reply ---------------
 	//
-	// GNOP is never typed: the prompt asks for PONG reversed. That is the whole
-	// discriminator between this passing and the echo satisfying it.
+	// GNOP is never typed: the prompt has the shell reverse PONG. That is the whole
+	// discriminator between this passing and the echo satisfying it, and the shell
+	// computes it: a model asked to spell a word backwards got one wrong (v0.1.21's QA).
 	t.Run("reply", func(t *testing.T) {
 		focusRoom(t, s)
-		liveSay(s, "@"+first+" Reply with the word PONG spelled backwards. Nothing else.")
+		liveSay(s, "@"+first+" "+askReversed("PONG"))
 
 		if !seen(s, "working", liveTimeout) {
 			t.Errorf("%s never entered `working` - the turn never started.\n%s", first, s.dump())
 		}
-		awaitLive(t, s, "reply", "GNOP")
+		awaitLive(t, s, "reply", reversed("PONG"))
 		s.settle()
 		t.Logf("PHASE 3 - a reply in the room\n%s", s.dump())
 	})
