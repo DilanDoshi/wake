@@ -283,6 +283,25 @@ func TestCtrlQsExitLineIsCountedByTheModelRatherThanAskedOfTheDaemon(t *testing.
 	}
 }
 
+// The line counts what this ⌃Q parks and names the agents it found parked: the QA
+// run's "Parking 5 agents" over a window reading `4 idle · 1 parked`. The true total
+// still decides whether anything is carried, so an all-parked fleet never reads zero.
+func TestTheExitLineSplitsWhatItParksFromWhatWasAlreadyParked(t *testing.T) {
+	for _, c := range []struct {
+		n, held int
+		want    string
+	}{
+		{5, 0, "Parking 5 agents."},
+		{5, 1, "Parking 4 agents (1 already parked)."},
+		{2, 1, "Parking 1 agent (1 already parked)."},
+		{2, 2, "Parking nothing more (2 already parked)."},
+	} {
+		if got := parkAllLine(c.n, c.held, "", ui.QueueAtQuit{}, nil); !strings.Contains(got, c.want) {
+			t.Errorf("parkAllLine(%d, %d) = %q, want it to carry %q", c.n, c.held, got, c.want)
+		}
+	}
+}
+
 // The promise is made only where it was earned.
 //
 // **This is the surface outstanding bug 3 is actually read on.** The notice row
@@ -299,12 +318,12 @@ func TestCtrlQsExitLineIsCountedByTheModelRatherThanAskedOfTheDaemon(t *testing.
 // reports what is not known and names the verbs that answer it, which is `wake
 // stop`'s own rule about never claiming more than you can see.
 func TestTheExitLineOnlyPromisesAParkedFleetWhenTheDaemonConfirmedIt(t *testing.T) {
-	confirmed := parkAllLine(2, "", ui.QueueAtQuit{}, nil)
+	confirmed := parkAllLine(2, 0, "", ui.QueueAtQuit{}, nil)
 	if !strings.Contains(confirmed, "Parking 2 agents") {
 		t.Errorf("a ⌃Q the daemon confirmed printed %q, and the promise is what the key is for", confirmed)
 	}
 
-	unconfirmed := parkAllLine(2, "", ui.QueueAtQuit{}, errors.New("the daemon did not answer within 3s"))
+	unconfirmed := parkAllLine(2, 0, "", ui.QueueAtQuit{}, errors.New("the daemon did not answer within 3s"))
 	if strings.Contains(unconfirmed, "Parking 2 agents") {
 		t.Errorf("a ⌃Q nothing confirmed printed %q - the same sentence a confirmed one prints. That is "+
 			"the whole of outstanding bug 3: an operator is told a fleet is parked, closes the window, "+
@@ -338,7 +357,7 @@ func TestTheExitLineOnlyPromisesAParkedFleetWhenTheDaemonConfirmedIt(t *testing.
 func TestTheExitLineSaysWhatTheDaemonDoesWithTurnsAndPrintsTheQueuedWords(t *testing.T) {
 	queued := []ui.QueuedMessage{{To: []string{"alex", "robin"}, Text: "ship it\nand the docs"}}
 
-	this := parkAllLine(2, "", ui.QueueAtQuit{Cancelled: true}, nil)
+	this := parkAllLine(2, 0, "", ui.QueueAtQuit{Cancelled: true}, nil)
 	if !strings.Contains(this, "interrupted") || strings.Contains(this, "finished in time") {
 		t.Errorf("a ⌃Q this build's daemon confirmed printed %q: it interrupts every turn, so the grace's hedge no longer describes it", this)
 	}
@@ -348,7 +367,7 @@ func TestTheExitLineSaysWhatTheDaemonDoesWithTurnsAndPrintsTheQueuedWords(t *tes
 	if !strings.Contains(this, "brings the fleet back as you left it") || strings.Contains(this, "pick them up") {
 		t.Errorf("a ⌃Q this build's daemon confirmed printed %q: a reopen brings the fleet back as left, nothing is left for /resume and `continue` to pick up", this)
 	}
-	other := parkAllLine(2, "", ui.QueueAtQuit{Messages: queued}, nil)
+	other := parkAllLine(2, 0, "", ui.QueueAtQuit{Messages: queued}, nil)
 	if !strings.Contains(other, "`/resume all`") {
 		t.Errorf("a ⌃Q to a daemon on another build printed %q: it books no marks, so a reopen is empty and /resume all brings the agents back", other)
 	}
@@ -357,7 +376,7 @@ func TestTheExitLineSaysWhatTheDaemonDoesWithTurnsAndPrintsTheQueuedWords(t *tes
 	}
 	for _, q := range []ui.QueueAtQuit{{Messages: queued, Cancelled: true}, {Messages: queued}} {
 		for _, err := range []error{nil, errors.New("the daemon did not answer within 3s")} {
-			got := parkAllLine(2, "", q, err)
+			got := parkAllLine(2, 0, "", q, err)
 			for _, want := range []string{"alex, robin: ship it", "and the docs"} {
 				if !strings.Contains(got, want) {
 					t.Errorf("⌃Q (cancelled %v, err %v) printed %q, missing %q: nothing on disk keeps those words", q.Cancelled, err, got, want)

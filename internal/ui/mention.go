@@ -208,6 +208,35 @@ func loneMention(text string) bool {
 	return !strings.ContainsFunc(token, unicode.IsSpace)
 }
 
+// mentionedTarget is `@who /cmd` for a Wake target-command, folded into `/cmd @who`
+// for any who the route does not take to a live agent or team: a parked or ended
+// agent, `@all`, a team at rest, a word nobody answers to. core.Resolve hands those to
+// the manager as the draft's own words, or `@all` to every agent, so Wake's command
+// would go to claude as text - which none reads, and a manager might act on - where
+// folded it is done or refused as the typed form is. The manager is the service:
+// `@manager /cmd` stays a message, as every one is, but pause (decisions.md,
+// 2026-12-19). A path or a quoted name is no agent's name, so its words stay the
+// operator's.
+func (a App) mentionedTarget(r roomRoute, wire string) (App, tea.Cmd, bool) {
+	if r.mentioned || r.Team != "" {
+		return a, nil, false
+	}
+	// Any space ends the mention, a newline too, as core.Resolve splits it.
+	body := strings.TrimSpace(wire)
+	at := strings.IndexFunc(body, unicode.IsSpace)
+	if at < 0 {
+		return a, nil, false
+	}
+	who, mention := strings.CutPrefix(body[:at], agentPrefix)
+	rest := strings.Join(strings.Fields(body[at:]), " ")
+	word, command := leadingRoomTargetCommand(rest)
+	if !mention || !command || !canBeginName(who) || strings.HasPrefix(who, mentionQuote) ||
+		a.fleet.isManager(who) && word != pauseCommand {
+		return a, nil, false
+	}
+	return a.mentionCommand(who, rest)
+}
+
 // route is the one answer to "where does this draft go".
 //
 // The composer's question and ↵'s question are the same question, asked in one

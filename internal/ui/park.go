@@ -187,6 +187,10 @@ type parkAll struct {
 	// before the write, because after tea.Quit there is no model anybody reads.
 	asked int
 
+	// already is how many of asked were parked before this ⌃Q, by hand: they are
+	// carried forward, not parked now (ParkingWords).
+	already int
+
 	// pressed records that ⌃Q is why this program is ending. It is set when the
 	// park is confirmed - the operator's second ⌃Q, since the first only arms -
 	// and never cleared: a further ⌃Q is a no-op (armParkFleet), not a restart.
@@ -350,8 +354,8 @@ func (a App) parkFleet() (tea.Model, tea.Cmd, bool) {
 	// ⌃Q never re-asks and never schedules a second deadline racing the first.
 	// beginQuit's first verb wins at the daemon regardless.
 	queue := QueueAtQuit{Messages: a.queuedNow(), Cancelled: a.daemon.build == version.Build()}
-	a.quit = parkAll{asked: a.carriedForward(), pressed: true, queue: queue}
-	said := fmt.Sprintf(parkingFleet, plural(a.quit.asked, "agent"), WayBack(a.daemon.fleet, queue.Cancelled))
+	a.quit = parkAll{asked: a.carriedForward(), already: a.alreadyParked(), pressed: true, queue: queue}
+	said := fmt.Sprintf(parkingFleet, ParkingWords(a.quit.asked, a.quit.already), WayBack(a.daemon.fleet, queue.Cancelled))
 	if n := len(queue.Messages); n > 0 {
 		said += fmt.Sprintf(parkingQueued, plural(n, "message"))
 	}
@@ -496,6 +500,34 @@ func (a App) carriedForward() int {
 		}
 	}
 	return n
+}
+
+// alreadyParked is how many of carriedForward's agents a hand-park already holds.
+func (a App) alreadyParked() int {
+	n := 0
+	for _, agent := range a.fleet.Agents() {
+		if agent.State == rpc.StateParked {
+			n++
+		}
+	}
+	return n
+}
+
+// AlreadyParked is how many of ParkedFleet's agents were parked before ⌃Q was
+// pressed: the exit line says they are carried forward, not parked now.
+func (a App) AlreadyParked() int { return a.quit.already }
+
+// ParkingWords is what a ⌃Q parks, over the agents it carries forward (carried)
+// of which already were parked by hand: "4 agents (1 already parked)". Never "0
+// agents" over a fleet parked by hand, which says it is closing over nothing.
+func ParkingWords(carried, already int) string {
+	switch {
+	case already <= 0:
+		return plural(carried, "agent")
+	case already >= carried:
+		return fmt.Sprintf("nothing more (%d already parked)", already)
+	}
+	return fmt.Sprintf("%s (%d already parked)", plural(carried-already, "agent"), already)
 }
 
 // ParkedFleet is how many agents ⌃Q asked to park, whether ⌃Q is why this

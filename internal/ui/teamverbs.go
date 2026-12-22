@@ -239,23 +239,6 @@ func (a App) teamParkArrived(id string) (App, bool) {
 	return a, true
 }
 
-// restingTeam is a room draft `@team /park`, `/pause` or `/quit` at a team with
-// nothing running, which core.Resolve routes past the team (it fans out to live
-// members only) to the manager as text; the fold gives it the typed form's answer.
-func (a App) restingTeam(wire string) (team, text string, ok bool) {
-	head, rest, _ := strings.Cut(strings.TrimSpace(wire), " ")
-	who, mention := strings.CutPrefix(head, agentPrefix)
-	team = strings.ToLower(who)
-	if _, named := a.fleet.ByName(who); !mention || named || len(a.teamLive(team)) > 0 || len(a.teamParked(team)) == 0 {
-		return "", "", false
-	}
-	word, cmd := leadingRoomTargetCommand(rest)
-	if _, takesTeam := teamTargetCommands[word]; !cmd || !takesTeam {
-		return "", "", false
-	}
-	return team, strings.TrimSpace(rest), true
-}
-
 // confirmTeamQuit opens the quit confirm over the members, resolved now and held:
 // the fleet moves, and a confirm that re-resolved would stop somebody it never named.
 // Who stays parked is held with them and drawn on the card (quitconfirm.go).

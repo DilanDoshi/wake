@@ -435,7 +435,7 @@ func (a *agent) sendResume(r resumeAsk) {
 		if a.limit.reopened {
 			flags |= rpc.MessageReopened
 		}
-		a.limit, a.unproven, a.login, a.owed = usageStop{}, a.limit.unreachable, r.login, true
+		a.limit, a.unproven, a.login, a.owed, a.owedAt = usageStop{}, a.limit.unreachable, r.login, true, time.Now()
 	case mine:
 		a.limit.queued = false // a later trigger may try again
 	}

@@ -227,8 +227,12 @@ func TestCtrlQCountsWhatItCarriesForwardAndNotWhatItCouldSendTo(t *testing.T) {
 			"one ⌃C already parked, which is in the book and will be offered back - and an ended session "+
 			"is not bookable at all", n)
 	}
-	if !strings.Contains(shown(m), "3 agents") {
-		t.Errorf("the notice row says something other than 3 agents:\n%s", shown(m))
+	// The number carried forward is 3, but the verb parks 2: the third is already parked.
+	if !strings.Contains(shown(m), "parking 2 agents (1 already parked)") {
+		t.Errorf("the notice row does not say what this ⌃Q parks and what it found parked:\n%s", shown(m))
+	}
+	if held := m.(App).AlreadyParked(); held != 1 {
+		t.Errorf("AlreadyParked = %d, want 1: marco was parked by ⌃C first", held)
 	}
 }
 
@@ -256,6 +260,11 @@ func TestCtrlQOnAFleetParkedByHandDoesNotReportZero(t *testing.T) {
 		t.Errorf("⌃Q over a fleet somebody parked with ⌃C first reports %d, want 2: the daemon writes "+
 			"both into the book and the next `wake` offers both back, so a zero here is the client "+
 			"disowning a fleet it is carrying", n)
+	}
+	// And the sentence must not say "parking 0 agents" either, the zero this test is named for.
+	said := shown(m)
+	if strings.Contains(said, "0 agents") || !strings.Contains(said, "parking nothing more (2 already parked)") {
+		t.Errorf("a ⌃Q over a fleet parked by hand says:\n%s\nwant it to say nothing is left to park and 2 already are", said)
 	}
 }
 

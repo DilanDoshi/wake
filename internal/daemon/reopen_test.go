@@ -475,9 +475,10 @@ func TestAnotherWindowsHistoryDoesNotReleaseTheContinue(t *testing.T) {
 
 // A session that never ran has no transcript, and claude refuses to resume one
 // (a fake claude does not, which is why this says so): a reopen wakes nothing of
-// the kind, a parked row included, and spends the mark. The record stays in the
-// book as parkedStatuses leaves it, offered nowhere. A manager nobody wrote to is
-// among them: the verb's own ensureManager starts a new one.
+// the kind, a parked row included, and spends the mark - saying so, one line a
+// session, since it was on the roster at ⌃Q. The record stays in the book as
+// parkedStatuses leaves it, offered nowhere. A manager nobody wrote to is among
+// them, and is not named: the verb's own ensureManager starts a new one.
 func TestReopenBringsBackNothingThatNeverRan(t *testing.T) {
 	socket := tempSocket(t)
 	ran := testSessionID("d44d")
@@ -504,10 +505,17 @@ func TestReopenBringsBackNothingThatNeverRan(t *testing.T) {
 			t.Errorf("session %s, which never ran, is among the sessions as %+v: claude exits 1 resuming it", id, row)
 		}
 	}
+	// It says so in ONE frame, naming each: a window keeps one notice, so a frame a session would
+	// have shown only the last. Not the manager (the verb starts a new one) and not the session that ran.
+	var said []string
 	for _, f := range c.seen {
 		if f.Kind == rpc.FrameError {
-			t.Errorf("the reopen said %q of a record it had nothing to do with", f.Text)
+			said = append(said, f.Text)
 		}
+	}
+	want := []string{"alex, cy have no saved conversation to resume, so there was nothing to bring back"}
+	if !slices.Equal(said, want) {
+		t.Errorf("the reopen said %q, want %q: a fleet that came back without agents says which, and why", said, want)
 	}
 	stays(t, log)
 	marks := bookedLeft(t, socket)
