@@ -50,8 +50,14 @@ names a new account before a running claude can take its login, and the line was
     ready - stopped trying until the next login or the reset` when none is left;
   - `↻ kit resumed after the usage limit - and stopped again` when the resumed turn failed some other way (the failed marker's own
     hook, only from "resuming": the daemon's word, which arrives first, stands).
-  - **The count stays what it was**: the attempts so far, drawn after the first (`×2`). It never says a thing worked that did not,
-    now that the words do. A first line that says "resuming" is `×1` and has no count.
+  - **The count is how many times the agent was resumed, and a try that failed is not one** (wake-orch's question on the first dry
+    take: `resumed after the usage limit ×2` for one failed try and one that took; the plan had said failed attempts stop being
+    counted, and the first cut kept them counting). A try the daemon writes onto a line still being told - one the login did not
+    take, one that failed another way, one not yet answered - is the same resume again: the line says how it went and the count
+    does not move (`countedHead`). It moves when the agent is resumed again after an answered one (`resumed ... ×2` is resumed
+    twice), and for a resume not marked `Resuming` (read back off disk, an older daemon), which counts every one as the fold always
+    did. So the flipping account that keeps failing is one line that reads `the new login isn't ready yet - trying again in 15s` and
+    not a climbing figure; the 2026-11-18 screenful is still one line.
   - **Run rules are untouched.** The state is a `Room.notes` entry by head id, naming the agent and kept only while the line is being told - settled, it is
     deleted and the line is drawn as any other. **It follows the agent, not the fold's run**, which any line in the agent's thread
     ends (the operator's own `continue` above all, which is how BUG-83 itself was recovered): the code review found a line left

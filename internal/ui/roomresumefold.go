@@ -235,12 +235,16 @@ func (r Room) folded(runs resumeRuns, st resumeStep, ev core.Event) Room {
 }
 
 // countedHead counts one more resume on the run's head line and redraws its row,
-// told as under way when the daemon has just written it. The row is the one it
-// already had - a resume is one muted line however wide the pane - so nothing below
-// it moves and no reader's place needs translating.
+// told as under way when the daemon has just written it. A try the daemon writes
+// onto a line still being told - one that failed, or is not yet answered - is the
+// same resume again and is not counted: the line says how it went. The row is the
+// one it already had - a resume is one muted line however wide the pane - so
+// nothing below it moves and no reader's place needs translating.
 func (r Room) countedHead(idx int, ev core.Event) Room {
 	head := r.said.at(idx)
-	r.counts = withCount(r.counts, head.id, max(r.counts[head.id], 1)+1)
+	if _, told := r.notes[head.id]; !ev.Resuming || !told {
+		r.counts = withCount(r.counts, head.id, max(r.counts[head.id], 1)+1)
+	}
 	if ev.Resuming {
 		r.notes = withNote(r.notes, head.id, resumeNote{agent: ev.SessionID, state: resumeTrying})
 	}

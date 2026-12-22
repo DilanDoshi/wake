@@ -3,20 +3,24 @@
 package main
 
 import (
-	"slices"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 )
 
 // On a real screen: an agent a limit keeps stopping as the account flips is
-// resumed each time, and the room draws one line for it with a count that
-// climbs - not a line per resume. The resume the agent answers is the last one
-// the count takes, and the next resume after it is a line of its own.
-func TestTheRoomFoldsAnAgentsRepeatedResumesIntoOneCountedLine(t *testing.T) {
+// resumed each time, and the room draws one line for it, told as it goes - a try
+// that failed is told by the line and not counted. The resume the agent answers
+// reads resumed, and the next resume after its words is a line of its own.
+func TestTheRoomFoldsAnAgentsRepeatedResumesIntoOneLine(t *testing.T) {
 	withScriptedAgent(t, scriptUsageLimitsHold)
 	t.Setenv("WAKE_SOCKET", tempSocket(t))
 	dir := t.TempDir()
 	t.Setenv("CLAUDE_CONFIG_DIR", dir)
+	handled := filepath.Join(dir, "handled")
+	t.Setenv(fakeHandledEnv, handled)
 	signInAs(t, dir, "acct-1")
 
 	s := startWakeInAConversation(t, 160, 40)
@@ -27,36 +31,62 @@ func TestTheRoomFoldsAnAgentsRepeatedResumesIntoOneCountedLine(t *testing.T) {
 	s.send("\x17") // ⌃W: main chat
 	s.await("main chat")
 
-	// The line is told as it goes (roomresumestate.go): each resume the spent account
-	// answers reads as the login not ready (no reset named, so it reads as the old
-	// login's limit again), and the count is what climbs.
-	// Each flip waits for the line to say the last resume was answered, so the next
-	// finds the agent stopped again rather than still holding the one before.
-	answered := func(count string) {
-		s.awaitFrame("the resume line told as the login not ready"+count, func(rows []string) bool {
-			return slices.ContainsFunc(rows, func(row string) bool {
-				return strings.Contains(row, "↻ "+name+": the new login isn't ready yet") && strings.HasSuffix(strings.TrimRight(strings.Split(row, "│")[0], " "), strings.TrimSpace(count))
-			})
-		})
+	// Each flip is written until the agent has taken up the resume it brings: one
+	// written before the last failure was read finds no stop to resume, and the
+	// account it names is then still another's than the stop's when it is written again.
+	flip := func(account string, turns int) {
+		t.Helper()
+		deadline := time.Now().Add(screenTimeout)
+		for handledTurns(handled) < turns {
+			if time.Now().After(deadline) {
+				t.Fatalf("the agent took up %d turns, want %d, after the flip to %s:\n%s", handledTurns(handled), turns, account, s.dump())
+			}
+			signInAs(t, dir, account)
+			time.Sleep(300 * time.Millisecond)
+		}
 	}
-	signInAs(t, dir, "acct-2")
-	answered("")
-	signInAs(t, dir, "acct-3")
-	answered(" ×2")
-	signInAs(t, dir, "acct-4")
-	answered(" ×3")
-	if n := strings.Count(s.text(), "↻"); n != 1 {
-		t.Errorf("the room should draw one resume line for three resumes, drew %d:\n%s", n, s.dump())
+	notReady := "↻ " + name + ": the new login isn't ready yet"
+	flip("acct-2", 2)
+	s.await(notReady)
+	flip("acct-3", 3)
+	flip("acct-4", 4)
+	s.await(notReady)
+	if rows := resumeRows(s.text()); len(rows) != 1 || strings.Contains(rows[0], "×") {
+		t.Errorf("the room should draw one uncounted line for three tries that failed, drew %q:\n%s", rows, s.dump())
 	}
 
-	signInAs(t, dir, freeAccount) // the limit lifts: the agent answers this continue
+	flip(freeAccount, 5) // the limit lifts: the agent answers this continue
 	s.await(heardPrefix + "continue")
-	s.await("↻ " + name + " resumed after the usage limit ×4")
+	s.await("↻ " + name + " resumed after the usage limit")
+	if rows := resumeRows(s.text()); len(rows) != 1 || strings.Contains(rows[0], "×") {
+		t.Errorf("one resume took, and the line counts more: %q\n%s", rows, s.dump())
+	}
 	s.awaitGone("Wake resumes it")
 
 	signInAs(t, dir, "acct-5") // spent again: the next resume is a line of its own
 	s.send("@" + name + " again\r")
 	s.await("Wake resumes it")
-	signInAs(t, dir, "acct-6")
+	flip("acct-6", 7)
 	s.awaitCount("↻", 2)
+}
+
+// resumeRows are the rows of the screen that tell a resume. The limit's own notice
+// counts too, with a (×4) of its own, which is not the line's.
+func resumeRows(text string) []string {
+	var rows []string
+	for _, row := range strings.Split(text, "\n") {
+		if strings.Contains(row, "↻") {
+			rows = append(rows, row)
+		}
+	}
+	return rows
+}
+
+// handledTurns is how many turns the limit agent has taken up.
+func handledTurns(path string) int {
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		return 0
+	}
+	return strings.Count(string(raw), "\n")
 }

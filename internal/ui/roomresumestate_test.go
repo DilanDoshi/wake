@@ -98,18 +98,18 @@ func TestALoginNotReadyIsToldWithItsRealWaitAndTheNextTryTakesItBack(t *testing.
 	}
 
 	r = r.Append(liveResume(foldSydney, false), foldSydney) // the retry
-	if got, want := onlyRow(t, r), "↻ resuming sydney after the usage limit… ×2"; got != want {
-		t.Errorf("the next try drew %q, want %q", got, want)
+	if got := onlyRow(t, r); got != resumingLine {
+		t.Errorf("the next try drew %q, want %q: a try that failed is told by the line, not counted", got, resumingLine)
 	}
 	r = r.noteResume("s1", notReady(foldSydney, time.Minute))
-	if got, want := onlyRow(t, r), "↻ sydney: the new login isn't ready yet - trying again in 1m ×2"; got != want {
+	if got, want := onlyRow(t, r), "↻ sydney: the new login isn't ready yet - trying again in 1m"; got != want {
 		t.Errorf("drew %q, want %q", got, want)
 	}
 
 	r = r.Append(liveResume(foldSydney, false), foldSydney)
 	r = r.noteResume("s1", foldProse(foldSydney, "back at it"))
-	if got, want := onlyRow(t, r), resumedLine+" ×3"; got != want {
-		t.Errorf("after three tries and an answer drew %q, want %q", got, want)
+	if got := onlyRow(t, r); got != resumedLine {
+		t.Errorf("after three tries and an answer drew %q, want %q: it resumed once", got, resumedLine)
 	}
 }
 
@@ -308,11 +308,11 @@ func TestASwallowedFailedMarkerStillTellsTheHead(t *testing.T) {
 	failed, by := foldMarker(foldSydney, true)
 	r = r.Append(failed, by)
 	r = r.Append(liveResume(foldSydney, false), foldSydney)
-	if got, want := onlyRow(t, r), "↻ resuming sydney after the usage limit… ×2"; got != want {
-		t.Fatalf("the second try drew %q, want %q", got, want)
+	if got := onlyRow(t, r); got != resumingLine {
+		t.Fatalf("the second try drew %q, want %q", got, resumingLine)
 	}
 	r = r.Append(failed, by) // the run's marker is drawn: this one folds away
-	if got, want := onlyRow(t, r), "↻ sydney resumed after the usage limit - and stopped again ×2"; got != want {
+	if got, want := onlyRow(t, r), "↻ sydney resumed after the usage limit - and stopped again"; got != want {
 		t.Errorf("the second failure drew %q, want %q", got, want)
 	}
 }
@@ -369,5 +369,40 @@ func TestAToldLineInATeamChatIsFound(t *testing.T) {
 	}
 	if a.hasToldLine("s2") {
 		t.Error("another agent's line was found")
+	}
+}
+
+// The count is how many times the agent was resumed: a try that failed (the login
+// not ready, a turn that failed some other way) or is still unanswered is told by
+// the line and not counted, and one the agent answered is, when it is resumed again.
+func TestOnlyAnAnsweredResumeIsCountedWhenTheAgentIsResumedAgain(t *testing.T) {
+	r := foldRoom().Append(liveResume(foldSydney, false), foldSydney).noteResume("s1", notReady(foldSydney, 15*time.Second))
+	r = r.Append(liveResume(foldSydney, false), foldSydney) // the retry
+	r = r.Append(liveResume(foldSydney, false), foldSydney) // a second trigger while that is unanswered
+	if got := onlyRow(t, r); got != resumingLine {
+		t.Errorf("tries that failed or were pending drew %q, want %q", got, resumingLine)
+	}
+	r = r.noteResume("s1", foldProse(foldSydney, "back at it"))
+	if got := onlyRow(t, r); got != resumedLine {
+		t.Fatalf("after the answer the line reads %q, want %q", got, resumedLine)
+	}
+
+	r = r.Append(liveResume(foldSydney, false), foldSydney) // limited again, and resumed again
+	if got, want := onlyRow(t, r), "↻ resuming sydney after the usage limit… ×2"; got != want {
+		t.Errorf("the resume after an answered one drew %q, want %q", got, want)
+	}
+	r = r.noteResume("s1", foldProse(foldSydney, "and again"))
+	if got, want := onlyRow(t, r), resumedLine+" ×2"; got != want {
+		t.Errorf("resumed twice drew %q, want %q", got, want)
+	}
+}
+
+// A line read back off disk, or sent by an older daemon, has no state to tell and
+// counts every resume, as the fold always did.
+func TestAResumeNotToldAsLiveCountsEveryOne(t *testing.T) {
+	r := foldRoom().Append(liveResume(foldSydney, false), foldSydney)
+	r = r.Append(foldResume(foldSydney, false), foldSydney)
+	if got, want := onlyRow(t, r), "↻ resuming sydney after the usage limit… ×2"; got != want {
+		t.Errorf("a resume with no state drew %q, want %q", got, want)
 	}
 }

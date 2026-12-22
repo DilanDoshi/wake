@@ -75,6 +75,10 @@ func fakeAgentUsageLimitsHold(sid string) int {
 	return fakeAgentBehindLimit(sid, func(account string) bool { return account != freeAccount })
 }
 
+// fakeHandledEnv names a file the limit agents add a line to for every turn they take
+// up, which is how a test knows a resume has landed on it.
+const fakeHandledEnv = "WAKE_E2E_FAKE_HANDLED"
+
 func fakeAgentBehindLimit(sid string, spent func(account string) bool) int {
 	sayText(sid, "ready")
 	sayResult(sid)
@@ -85,7 +89,14 @@ func fakeAgentBehindLimit(sid string, spent func(account string) bool) int {
 			continue
 		}
 		raw, _ := os.ReadFile(path)
-		if account, _ := core.DecodeAccount(raw); spent(account.ID) {
+		account, _ := core.DecodeAccount(raw)
+		if handled := os.Getenv(fakeHandledEnv); handled != "" {
+			if f, err := os.OpenFile(handled, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o600); err == nil {
+				_, _ = f.WriteString("x\n")
+				_ = f.Close()
+			}
+		}
+		if spent(account.ID) {
 			fmt.Printf(`{"type":"assistant","is_api_error_message":true,"error":"rate_limit","session_id":%q,"message":{"model":"<synthetic>","role":"assistant","content":[{"type":"text","text":"You've hit your session limit"}]}}`+"\n", sid)
 		} else {
 			sayText(sid, heardPrefix+text)

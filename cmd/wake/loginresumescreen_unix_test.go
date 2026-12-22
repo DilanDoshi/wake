@@ -45,8 +45,11 @@ func TestMainChatTellsALoginsResumeAsItGoes(t *testing.T) {
 	if strings.Contains(s.text(), "resumed after") {
 		t.Errorf("main chat said resumed over a login that was not ready:\n%s", s.dump())
 	}
-	s.await("↻ resuming " + name + " after the usage limit… ×2")
-	s.await("↻ " + name + " resumed after the usage limit ×2")
+	s.await("↻ resuming " + name + " after the usage limit…") // the retry, told as a try and not counted
+	s.await("↻ " + name + " resumed after the usage limit")
+	if rows := resumeRows(s.text()); len(rows) != 1 || strings.Contains(rows[0], "×") {
+		t.Errorf("main chat drew %q for one agent that was resumed once, want one uncounted line:\n%s", rows, s.dump())
+	}
 	if n := strings.Count(s.text(), "after the usage limit"); n != 1 {
 		t.Errorf("main chat drew %d resume lines for one agent, want one:\n%s", n, s.dump())
 	}
