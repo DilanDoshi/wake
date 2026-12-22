@@ -8279,3 +8279,31 @@ read the operator's real config.
 **Checked live** (2026-12-20, Sonnet 5.5 at low effort on a real login, both transcripts checked for the model): a new `/tmp`
 folder was refused and the manager relayed the trust line; a new empty folder inside this trusted repository was started,
 with the line in main chat, and the line was still there after `⌃Q` and `wake`.
+
+## 2026-12-21 — a recording replayed into a daemon in another process has its absolute times shifted to now (wake-orch, after `make ci` went red on every branch)
+
+`TestSlashUsageDrawsTheFleetsUsageOnAScreen` replayed `testdata/stream/usage.jsonl` verbatim, and the recording's `resets_at` for the week was
+2026-12-21 13:00 PST. The daemon's usage book (`usageBook.read`, `take`, `older`, `daemon/usage.go`) drops a reading whose reset has passed when a
+later-resetting one is held, and the fake agent's own `rate_limit_event` holds the week a day on. From that minute the report's 32% lost to the
+event's 20% and the test failed on `main` and on every branch, with nothing changed. (`weeksAt` only lapses the per-model rows: the `Week·Fable` row
+reads `—`.) The v0.1.21 gate had run the night before.
+
+**The rule:** a recording that names an absolute future time (a reset, an expiry) and is replayed into a real daemon beside a live event has each such
+time moved by how far now is from the recording's own clock, so a window open when it was recorded is open now (`shiftedResets`,
+`cmd/wake/fakeusagereplay_test.go`; the file stays as recorded). The daemon's `limitClock` seam cannot reach a pty'd `wake`, which is why the shift is
+in the fake. A new such fake takes the same shift.
+
+**Swept** (every `testdata/` reset, expiry and `*ResetsAt` value, the Go tests that name 2026 dates, the fakes, `demo/` and `scripts/`):
+
+- Every reset in `testdata/` is in the past but one, `overageResetsAt` 2027-01-01 in `midturn-recall-now-2-1-347.jsonl`; `credential_expires_at` is
+  2026-12-25 in that file and 2027-01-17 in `usage.jsonl` and `usage-week-only.jsonl`. **Nothing in Go reads any of the three keys** (the recall fixture
+  is decoded by `internal/core/recall347_test.go` alone), so none is a bomb; a change that starts reading one of them is the first to fire on its date,
+  and shifts it as above.
+- `internal/daemon/usageask_test.go` replays `usage.jsonl` **unshifted** into an in-process daemon, and by now the week and the model's week are lapsed
+  there. It stays green because its fake sends no `rate_limit_event` to compete and it asserts percents only, never `Lapsed`; an assertion on `Lapsed`
+  or a competing event added there would need the same shift.
+- `usage-week-only.jsonl` is read by `core`'s parse test alone, against fixed times.
+- The Go tests that name 2026 dates pass them as an explicit `now`, pin the clock (`holdClock`, `pinClock`) or hand them to code that never reads it;
+  the daemon's and core's usage-limit and login-retry tests give `hit` and `now` explicitly.
+- The age formatters (`ago`, `age`) are display-only and no test asserts a fixed date through them.
+- `fakeagentusage_test.go`, `fakeagentusagemenu_test.go` and `demo/agent/claude` build their times from the clock.
