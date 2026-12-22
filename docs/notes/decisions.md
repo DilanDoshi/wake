@@ -8225,19 +8225,21 @@ was unreachable by construction (`2026-08-12-permission-mode-findings.md` §7). 
 2. **⇧⇥ walks claude's own order for such an agent**: `default → acceptEdits → plan → bypassPermissions → auto`, observed in an
    interactive claude 2.1.354 in a scratch HOME with and without the allow flag (`internal/ui/testdata/claude-mode-cycle.json`,
    both cycles). Every other agent keeps the four-position cycle and is never walked into bypass.
-3. **A confirm stands in front of the step into bypass** (a `Picker` drawn as a question card, the team-quit confirm's shape):
-   cursor on **Never mind**, `esc` and Never mind change nothing, only **Bypass permissions** writes `set_permission_mode`. It holds
-   the agent it was opened for and asks again at confirm: a report that took the opt-in away, or an agent that parked, between the
-   open and the ↵ writes nothing. The label still moves on claude's receipt, never on the keystroke.
+3. **A confirm stands in front of the steps that ask nothing**: into bypass, and (the owner's 2026-12-22 follow-up) into plan for an
+   agent that opted in, because claude says plan mode in such a session "won't ask before most edits or commands". One
+   `Picker` drawn as a question card, the team-quit confirm's shape, with the mode's own words (`noAskWords`): cursor on
+   **Never mind**, `esc` and Never mind change nothing, only the second row writes `set_permission_mode`. It holds the agent it
+   was opened for, closes when that agent parks, ends, stops on an ask or loses the opt-in (`noAskStale`, run on every report
+   and when an ask arrives), asks again at ↵ (and writes only a mode that asks nothing for that agent), and ⌥↵ never
+   confirms. The label still moves on claude's receipt, never on the keystroke. An agent that did not opt in steps into plan
+   freely, as before.
 4. **Always visible.** The status bar says `permissions: bypass` in the warning colour; the roster row (after the name, with the
    goal and loop markers) and the board tile wear `‼` while the agent is believed to be in bypass and running. The belief is
    not only one window's memory: the daemon notes the mode its last receipt, status frame or init named (`agent.mode`, in
    memory, never persisted) and reports it for a running agent (`SessionStatus.PermissionMode`), and a window that has no
    belief about an agent (a late attach, a frame gap, `forgotModes`) fills it from the report - never replacing one it holds,
    since a report built before a receipt can arrive after it. Without that a window read `auto` for an agent still in bypass.
-   **Plan counts too**: claude says plan mode in a session started allowing bypass "won't ask before most edits or commands", so
-   for an opted-in agent the bar reads `plan (won't ask)` in the warning colour. (Whether plan also needs the confirm is the
-   owner's call; it has none today.)
+   **Plan counts too**: for an opted-in agent the bar reads `plan (won't ask)` in the warning colour for as long as it holds.
 5. **A park keeps the opt-in and drops the mode.** `parkedRecord.AllowBypass` beside the budget; re-passed on a live wake and on a
    wake from the book. The woken agent is back in `auto` and the existing notice says so. A fork, an import and a `/resume` of a bare
    transcript carry none: a fork is a new agent with no flag to choose with, and an import is a hand-started claude.
@@ -8259,16 +8261,26 @@ the next `init` reporting it; one started without answers `bypass_not_launched`.
 `auto` comes back in `auto`** even when the first process ended in bypass (probed with a no-login turn: the first init said
 `bypassPermissions`, the resumed one `auto`), so a woken agent really is in `auto`. **Interactive claude, unlike headless, asks the
 operator once to accept a warning when started with the allow flag**; a Wake agent is headless, so no such dialog appears. In an
-interactive session started with the allow flag, claude says `plan mode won't ask before most edits or commands`; Wake says the same,
-once, when such an agent enters plan.
+interactive session started with the allow flag, claude says `plan mode won't ask before most edits or commands`; Wake says the same
+in the plan confirm. **A typed `/plan` is no way round it**: a headless session answers `/plan isn't available in this environment`
+with no turn and stays in its mode (probed on 2.1.354, scratch HOME, $0), as `/status` and the others do.
+
+**The owner's rulings on the review's three open questions (2026-12-22, via wake-orch).** (1) Plan gets the confirm, above.
+(2) **No terminal check**: `wake new --bypass-permissions` is not refused from a non-tty. The accepted risk, named: an agent
+(any process that can run `wake` or dial the socket; agents inherit `WAKE_SOCKET`) can opt another agent in, through the CLI or
+a raw `FrameSpawn{AllowBypass: true}`, and can then move it into bypass with a raw `FrameMode`. The operator's choice binds the
+keys and the manager's tool, not the socket. (3) **The manager is shown each agent's permission mode, read-only**
+(`agent_status`'s `permission mode` line, `SessionStatus.PermissionMode`); it still sets none - `FrameMode` stays refused and
+no verb was added - and `mcpguard_test.go`'s `FrameMode` and `FrameSend` verdicts and the two reflective tables in
+`internal/mcp` are re-argued for it (`BypassAvailable`, the opt-in itself, stays off that surface).
 
 **Not closed.** The confirm is the UI's: the daemon socket has no caller auth, so a client that dials it can send `FrameMode` for
-bypass to an opted-in agent without it, as it can already send `FrameSpawn` with any directory. **And the opt-in is a spawn
-frame's field**, so any process that can dial the socket - an agent with Bash among them, since agents inherit `WAKE_SOCKET` -
+bypass, or for plan, to an opted-in agent without it (the daemon guards only the opt-in, and only for bypass), as it can already send `FrameSpawn` with any directory. **And the opt-in is a spawn
+frame's field** (the owner's ruling above: no terminal check), so any process that can dial the socket - an agent with Bash among them, since agents inherit `WAKE_SOCKET` -
 can send `FrameSpawn{AllowBypass: true}`, mint an opted-in agent and then move it into bypass with a raw `FrameMode`. The
 operator's choice is binding on the keys and on the manager's tool, not on the socket. What the daemon enforces is the
 opt-in, which it keeps in its own memory and the park book. The manager's `send` verdict is re-argued for this in
-`mcpguard_test.go`: it can message an agent in bypass, and is not shown which are. A hand-edited park book can give an ordinary agent the opt-in, which is
+`mcpguard_test.go`: it can message an agent in bypass, and is shown which are. A hand-edited park book can give an ordinary agent the opt-in, which is
 the operator's own file. Claude's refusals for root, managed `disableBypassPermissionsMode` and `--restricted` were not
 reproduced (none applies to this machine); they reach the operator as the notice above, or as an agent that fails to start if
 claude refuses the allow flag itself.

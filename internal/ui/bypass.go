@@ -1,12 +1,14 @@
 package ui
 
-// Bypass permissions: the one mode that asks nothing, reachable only for an
+// Bypass permissions: the mode that asks nothing, reachable only for an
 // agent the operator opted in (`wake new --bypass-permissions`, `/new
-// --bypass-permissions`) and only through ⇧⇥ and a confirm.
+// --bypass-permissions`) and only through ⇧⇥ and a confirm. Plan mode, for such
+// an agent, asks nothing before most edits or commands either (claude says so
+// itself), so the step into it is behind the same confirm.
 //
 // The opt-in is the daemon's report (Agent.BypassAvailable); the mode is claude's
 // receipt, like every other (mode.go). What lives here is the confirm that stands
-// in front of the ⇧⇥ position, and what an agent in bypass looks like.
+// in front of those two ⇧⇥ positions, and what an agent in them looks like.
 
 import (
 	"fmt"
@@ -22,13 +24,13 @@ import (
 )
 
 const (
-	// bypassCommand is the Picker word of the confirm. It is no slash command: the
+	// noAskCommand is the Picker word of the confirm. It is no slash command: the
 	// confirm is opened by ⇧⇥ alone, and nothing typed reaches it.
-	bypassCommand = "bypass"
+	noAskCommand = "no-ask"
 
-	// The confirm's two rows, the cursor opening on the first.
-	bypassNeverMind     = "Never mind"
-	bypassConfirmOption = "Bypass permissions"
+	// noAskNeverMind is the confirm's first row, where the cursor opens; the second
+	// is the mode's own (confirmWords).
+	noAskNeverMind = "Never mind"
 
 	// bypassWord is how the status bar says the mode: claude's long word is the
 	// wire's, and the roster and tiles say it with the marker.
@@ -43,25 +45,40 @@ const (
 	// outranks the token figure.
 	bypassGlyph = "‼"
 
-	// The confirm's words. What bypass still leaves is claude's own list for it
-	// (its permission-modes and Agent SDK permissions pages): deny rules, ask rules
-	// and hooks hold - "a hook deny applies even in bypassPermissions" - and a
-	// critical deletion still asks.
-	bypassConfirmTitle  = "bypass %s%s"
-	bypassConfirmAsk    = "Bypass all permission checks for %s%s?"
-	bypassNeverMindHint = "Nothing changes; %s%s keeps its permissions."
-	bypassConfirmHint   = "It will run every tool without asking. Deny rules, ask rules, hooks and critical deletes still apply."
-	bypassConfirmKeys   = cardMoveKeys + cardDot + escGlyph + " cancel"
+	noAskNeverMindHint = "Nothing changes; %s%s keeps its permissions."
+	noAskKeys          = cardMoveKeys + cardDot + escGlyph + " cancel"
 
-	// bypassGone is said when the agent is no longer one the confirm may move: its
+	// noAskGone is said when the agent is no longer one the confirm may move: its
 	// opt-in left the report, or it parked or ended while the confirm was open.
-	bypassGone = "%s%s can no longer be moved into bypass permissions."
-
-	// planUnderBypass is said when an agent started allowing bypass enters plan.
-	// Claude says it too, on its own screen: in such a session plan mode does not
-	// ask before most edits or commands.
-	planUnderBypass = "%s%s is in plan mode, but it was started allowing bypass, so plan mode won't ask before most edits or commands."
+	noAskGone = "%s%s can no longer be moved to %q."
 )
+
+// confirmWords are one confirm's words. What bypass still leaves is claude's own
+// list for it (its permission-modes and Agent SDK permissions pages): deny rules,
+// ask rules and hooks hold - "a hook deny applies even in bypassPermissions" - and
+// a critical deletion still asks. What plan leaves is claude's own note for a
+// session started allowing bypass.
+//
+// shortAsk is the question for a pane too short for the long one: the question
+// shortens before anything the keys act on is cut.
+type confirmWords struct{ title, ask, shortAsk, option, hint string }
+
+var noAskWords = map[string]confirmWords{
+	core.PermissionModeBypass: {
+		title:    "bypass %s%s",
+		ask:      "Bypass all permission checks for %s%s?",
+		shortAsk: "Bypass all permission checks for %s%s?",
+		option:   "Bypass permissions",
+		hint:     "It will run every tool without asking. Deny rules, ask rules, hooks and critical deletes still apply.",
+	},
+	core.PermissionModePlan: {
+		title:    "plan %s%s",
+		ask:      "%s%s was started allowing bypass, so plan mode won't ask before most edits or commands. Move it into plan mode?",
+		shortAsk: "Plan mode won't ask for %s%s. Move it there?",
+		option:   "Plan mode",
+		hint:     "Most edits and commands will run without asking until it leaves plan mode.",
+	},
+}
 
 // bypassAvailable is whether the daemon reports this agent as started allowing
 // bypass. Off the fleet and never off a belief of this window's: it is the one
@@ -80,57 +97,90 @@ func markable(state string) bool { return state != rpc.StateParked && state != r
 // word, via modeOf.
 func (a App) inBypass(id string) bool { return a.modeOf(id) == core.PermissionModeBypass }
 
-// confirmBypass opens the confirm for one agent, held by id: the fleet moves, and
-// a confirm that re-resolved its target would move an agent nobody chose.
-func (a App) confirmBypass(id string) App {
+// confirmNoAsk opens the confirm for one agent and the mode it would move to,
+// held by id: the fleet moves, and a confirm that re-resolved its target would
+// move an agent nobody chose.
+func (a App) confirmNoAsk(id, mode string) App {
 	a.picker = Picker{
-		Word: bypassCommand, Targets: []string{id}, Names: []string{a.agentName(id)},
-		Options: []string{bypassNeverMind, bypassConfirmOption},
+		Word: noAskCommand, Mode: mode, Targets: []string{id}, Names: []string{a.agentName(id)},
+		Options: []string{noAskNeverMind, noAskWords[mode].option},
 	}
 	return a
 }
 
-// bypassChosen is ↵ on the confirm's second row. It asks again at the door, so a
+// noAskChosen is ↵ on the confirm's second row. It asks again at the door, so a
 // report that took the opt-in away, or an agent that parked, between the open and
-// the ↵ writes nothing. The mode still moves on the receipt, never here.
-func (a App) bypassChosen(p Picker) (App, tea.Cmd) {
+// the ↵ writes nothing - and it writes only a mode that asks nothing for this
+// agent, whatever built the confirm. The mode still moves on the receipt, never
+// here.
+func (a App) noAskChosen(p Picker) (App, tea.Cmd) {
 	if len(p.Targets) != 1 {
 		return a, nil
 	}
 	id := p.Targets[0]
-	if !a.bypassAvailable(id) || a.endedAgent(id) || a.parkedAgent(id) {
-		notice.Report(bypassGone, agentPrefix, a.agentName(id))
+	ag, ok := a.fleet.Agent(id)
+	if !ok || !wontAsk(ag, p.Mode) || !ag.BypassAvailable || a.endedAgent(id) || a.parkedAgent(id) {
+		notice.Report(noAskGone, agentPrefix, a.agentName(id), noAskWords[p.Mode].option)
 		return a, nil
 	}
-	if a.blockedAgent(id) {
+	if a.askOutstanding(id) {
 		notice.Report(modeWouldRaceAnAsk, agentPrefix, a.agentName(id))
 		return a, nil
 	}
-	return a.asked(id, core.PermissionModeBypass), a.write(modeFailed, rpc.Frame{Kind: rpc.FrameMode, SessionID: id, Mode: core.PermissionModeBypass})
+	return a.asked(id, p.Mode), a.write(modeFailed, rpc.Frame{Kind: rpc.FrameMode, SessionID: id, Mode: p.Mode})
 }
 
-// bypassView draws the confirm as the team-quit confirm is drawn: a card's frame,
-// a question naming the agent, the two rows, and the cursored row's description.
+// askOutstanding is whether this agent is stopped on a permission request: the
+// report says it is blocked, or a card this window holds does. The card arrives
+// with the ask and the report a moment later, and a confirm must not be offered,
+// or confirmed, in between.
+func (a App) askOutstanding(id string) bool {
+	_, carded := a.cardOf(id)
+	return carded || a.blockedAgent(id)
+}
+
+// stepNeedsConfirm is whether ⇧⇥ into this mode is behind the confirm for this
+// agent: bypass, and plan for an agent the operator opted in. (Only an opted-in
+// agent's cycle holds bypass at all, and the door asks again about the opt-in.)
+func (a App) stepNeedsConfirm(id, mode string) bool {
+	ag, ok := a.fleet.Agent(id)
+	return ok && wontAsk(ag, mode)
+}
+
+// noAskView draws the confirm as the team-quit confirm is drawn: a card's frame,
+// a question naming the agent and the mode, the two rows, and the cursored row's
+// description.
 //
 // The fullest form the pane has room for: with the description slot, or when the
 // pane is too short for it, the question and the two rows alone, so the rows the
 // keys act on and the key line stay on screen.
-func (p Picker) bypassView(width int) string {
-	card := p.bypassCard(width, true)
-	if p.room != 0 && lipgloss.Height(card) > p.room {
-		card = p.bypassCard(width, false)
+func (p Picker) noAskView(width int) string {
+	var card string
+	for tier := range 3 {
+		card = p.noAskCard(width, tier)
+		if p.room == 0 || lipgloss.Height(card) <= p.room {
+			break
+		}
 	}
 	return card
 }
 
-func (p Picker) bypassCard(width int, slot bool) string {
+// noAskCard is the confirm at one tier: whole, without the description slot, or
+// without the slot and with the short question.
+func (p Picker) noAskCard(width, tier int) string {
+	slot := tier == 0
 	name := ""
 	if len(p.Names) > 0 {
 		name = p.Names[0]
 	}
-	return cardFrame(width, cardLead+fmt.Sprintf(bypassConfirmTitle, agentPrefix, name),
+	words := noAskWords[p.Mode]
+	return cardFrame(width, cardLead+fmt.Sprintf(words.title, agentPrefix, name),
 		func(inner int) string {
-			rows := []string{questionText(fmt.Sprintf(bypassConfirmAsk, agentPrefix, name), inner)}
+			ask := words.ask
+			if tier == 2 {
+				ask = words.shortAsk
+			}
+			rows := []string{questionText(fmt.Sprintf(ask, agentPrefix, name), inner)}
 			if slot {
 				rows = append(rows, "")
 			}
@@ -138,17 +188,16 @@ func (p Picker) bypassCard(width int, slot bool) string {
 				rows = append(rows, optionRow(option, inner, i == p.Cursor, false, AccentStyle))
 			}
 			if slot {
-				hint := fmt.Sprintf(bypassNeverMindHint, agentPrefix, name)
-				if p.Cursor == 1 {
-					hint = bypassConfirmHint
-				}
-				rows = append(rows, "", detailBlock(hint, inner))
+				// The quit confirm's fixed slot: held to the tallest description, so a ↓
+				// changes its words and moves nothing else.
+				details := []string{fmt.Sprintf(noAskNeverMindHint, agentPrefix, name), words.hint}
+				rows = append(rows, "", quitSlot(details, p.Cursor, inner))
 			}
 			return strings.Join(rows, "\n")
 		},
 		func(room int) string {
-			if ansi.StringWidth(bypassConfirmKeys) <= room {
-				return bypassConfirmKeys
+			if ansi.StringWidth(noAskKeys) <= room {
+				return noAskKeys
 			}
 			return cardMoveKeys
 		})
@@ -199,27 +248,20 @@ func (a App) modesFromReport(st *rpc.Status) App {
 	return a
 }
 
-// bypassStale closes the confirm when what made it safe is gone: the agent it
+// noAskStale closes the confirm when what made it safe is gone: the agent it
 // names parked, ended, was stopped on an ask, or no longer reports the opt-in. A
-// confirm that outlived a card would be drawn again, cursor still on Bypass, once
+// confirm that outlived a card would be drawn again, cursor still on its mode, once
 // the card was answered.
-func (a App) bypassStale() App {
-	if a.picker.Word != bypassCommand {
+func (a App) noAskStale() App {
+	if a.picker.Word != noAskCommand {
 		return a
 	}
 	if len(a.picker.Targets) != 1 {
 		return a.closePicker()
 	}
 	id := a.picker.Targets[0]
-	if !a.bypassAvailable(id) || a.endedAgent(id) || a.parkedAgent(id) || a.blockedAgent(id) {
+	if !a.bypassAvailable(id) || a.endedAgent(id) || a.parkedAgent(id) || a.askOutstanding(id) {
 		return a.closePicker()
 	}
 	return a
-}
-
-// planWarned says plan mode will not ask, for an agent started allowing bypass.
-func (a App) planWarned(sessionID, mode string) {
-	if mode == core.PermissionModePlan && a.bypassAvailable(sessionID) && a.modeOf(sessionID) != mode {
-		notice.Report(planUnderBypass, agentPrefix, a.agentName(sessionID))
-	}
 }

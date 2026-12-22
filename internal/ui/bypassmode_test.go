@@ -9,6 +9,7 @@ package ui
 
 import (
 	"encoding/json"
+	"fmt"
 	"math/rand"
 	"os"
 	"path/filepath"
@@ -105,13 +106,7 @@ func noticeText() string {
 }
 
 func bypassFramesIn(frames []rpc.Frame) []rpc.Frame {
-	var out []rpc.Frame
-	for _, f := range frames {
-		if f.Kind == rpc.FrameMode && f.Mode == core.PermissionModeBypass {
-			out = append(out, f)
-		}
-	}
-	return out
+	return modeFramesIn(frames, core.PermissionModeBypass)
 }
 
 func TestBypassIsACyclePositionOnlyForAnAgentThatOptedIn(t *testing.T) {
@@ -204,17 +199,17 @@ func TestShiftTabIntoBypassOpensAConfirmAndWritesNothing(t *testing.T) {
 	if len(frames) != 0 {
 		t.Fatalf("⇧⇥ into bypass wrote %+v before anybody confirmed", frames)
 	}
-	if !a.picker.Open() || a.picker.Word != bypassCommand {
+	if !a.picker.Open() || a.picker.Word != noAskCommand {
 		t.Fatal("⇧⇥ into bypass opened no confirm")
 	}
-	if a.picker.Cursor != 0 || a.picker.Options[0] != bypassNeverMind {
-		t.Errorf("the confirm opens on %d (%v), want the cursor on %q", a.picker.Cursor, a.picker.Options, bypassNeverMind)
+	if a.picker.Cursor != 0 || a.picker.Options[0] != noAskNeverMind {
+		t.Errorf("the confirm opens on %d (%v), want the cursor on %q", a.picker.Cursor, a.picker.Options, noAskNeverMind)
 	}
 	if got := a.modeOf(id); got != core.PermissionModePlan {
 		t.Errorf("the mode moved to %q while the confirm was open", got)
 	}
 	view := shown(a)
-	for _, want := range []string{"Bypass all permission checks for @kit", bypassNeverMind, bypassConfirmOption} {
+	for _, want := range []string{"Bypass all permission checks for @kit", noAskNeverMind, noAskWords[core.PermissionModeBypass].option} {
 		if !strings.Contains(view, want) && !strings.Contains(view, strings.ToLower(want)) {
 			t.Errorf("the confirm does not say %q:\n%s", want, view)
 		}
@@ -299,9 +294,11 @@ func TestAnAgentThatDidNotOptInIsNeverAskedForBypass(t *testing.T) {
 
 // The adversarial walk: over random sequences of the keys an operator can press
 // and of what the fleet can do meanwhile (a report moving the agent between
-// states and taking its opt-in away, an ask landing), a bypass frame is written
-// only by ↵ on an open confirm whose cursor is on the bypass row, only for the
-// agent that confirm names, and never for an agent that did not opt in.
+// states and taking its opt-in away, an ask landing), a frame for a mode that
+// asks nothing - bypass, and plan for an agent that opted in - is written only by
+// ↵ on an open confirm for that mode with the cursor on its row, only for the
+// agent that confirm names; and a frame for bypass is never written for an agent
+// that did not opt in.
 func TestNoKeySequenceReachesBypassWithoutTheConfirmOrTheOptIn(t *testing.T) {
 	// The three keys of the journey are listed three times, so a walk reaches the
 	// confirm often enough to say something about what it does.
@@ -312,14 +309,20 @@ func TestNoKeySequenceReachesBypassWithoutTheConfirmOrTheOptIn(t *testing.T) {
 	const fleetMoves = 5
 	rng := rand.New(rand.NewSource(20261222))
 	for _, optedIn := range []bool{true, false} {
-		reached := 0
-		for run := range 100 {
+		reached := map[string]int{}
+		for run := range 160 {
 			a, id := bypassRoom(t, optedIn)
-			if run%2 == 0 {
+			// Begin one step before each confirm, or at the start: all three are walks.
+			switch run % 3 {
+			case 0:
 				a = a.moved(id, core.PermissionModePlan)
+			case 1:
+				a = a.moved(id, core.PermissionModeAcceptEdits)
 			}
+			var trace []string
 			for step := range 14 {
 				if n := rng.Intn(len(keys) + fleetMoves); n >= len(keys) {
+					trace = append(trace, fmt.Sprintf("fleet%d", n-len(keys)))
 					switch n - len(keys) {
 					case 0:
 						a = a.reported(id, "", rpc.StateParked, optedIn)
@@ -335,28 +338,36 @@ func TestNoKeySequenceReachesBypassWithoutTheConfirmOrTheOptIn(t *testing.T) {
 					continue
 				}
 				k := keys[rng.Intn(len(keys))]
-				held := ""
-				if a.picker.Open() && a.picker.Word == bypassCommand && len(a.picker.Targets) == 1 {
-					held = a.picker.Targets[0]
+				trace = append(trace, k.String())
+				held, heldMode := "", ""
+				if a.picker.Open() && a.picker.Word == noAskCommand && len(a.picker.Targets) == 1 {
+					held, heldMode = a.picker.Targets[0], a.picker.Mode
 				}
 				confirming := held != "" && a.picker.Cursor == 1 && k == tea.KeyEnter
+				// What the fleet says now, not what the walk began with: a report in
+				// the middle can take the opt-in away, and plan is then a free step.
+				before := a.fleet
 				var frames []rpc.Frame
 				a, frames = pressFrames(t, a, k)
-				for _, f := range bypassFramesIn(frames) {
-					reached++
+				for _, f := range frames {
+					ag, _ := before.Agent(f.SessionID) // the agent the frame is for, as the fleet said before the key
+					if f.Kind != rpc.FrameMode || (f.Mode != core.PermissionModeBypass && !(ag.BypassAvailable && f.Mode == core.PermissionModePlan)) {
+						continue
+					}
+					reached[f.Mode]++
 					switch {
-					case !optedIn:
+					case !ag.BypassAvailable:
 						t.Fatalf("run %d step %d: an agent that did not opt in was asked for bypass", run, step)
 					case !confirming:
-						t.Fatalf("run %d step %d: ↵ wrote bypass with no confirm on the bypass row", run, step)
-					case f.SessionID != held:
-						t.Fatalf("run %d step %d: the confirm names %s and the frame went to %s", run, step, held, f.SessionID)
+						t.Fatalf("run %d step %d: ↵ wrote %s with no confirm on its row (run began in mode #%d; %v)", run, step, f.Mode, run%3, trace)
+					case f.SessionID != held || f.Mode != heldMode:
+						t.Fatalf("run %d step %d: the confirm names %s for %s and the frame was %s for %s", run, step, heldMode, held, f.Mode, f.SessionID)
 					}
 				}
 			}
 		}
-		if optedIn && reached < 3 {
-			t.Fatalf("only %d walks ever confirmed bypass, so this test proved little about the keys that can", reached)
+		if optedIn && (reached[core.PermissionModeBypass] < 3 || reached[core.PermissionModePlan] < 3) {
+			t.Fatalf("walks confirmed %v: too few of each for this test to say anything about the keys that can", reached)
 		}
 	}
 }
@@ -449,26 +460,6 @@ func TestARefusedBypassIsReportedInClaudesWords(t *testing.T) {
 	if got := a.modeOf(id); got == core.PermissionModeBypass {
 		t.Error("a refusal moved the label into bypass")
 	}
-}
-
-// Claude says, on its own screen, that plan mode in a session started allowing
-// bypass will not ask before most edits or commands. An opted-in agent that
-// reaches plan says so too.
-func TestAnOptedInAgentEnteringPlanIsToldPlanWillNotAsk(t *testing.T) {
-	a, id := bypassRoom(t, true)
-	notice.Reset()
-	a = a.moved(id, core.PermissionModePlan)
-	if text := noticeText(); !strings.Contains(text, "plan") || !strings.Contains(text, "won't ask") {
-		t.Errorf("the notice %q does not warn that plan mode won't ask for an agent started allowing bypass", text)
-	}
-
-	b, other := bypassRoom(t, false)
-	notice.Reset()
-	b = b.moved(other, core.PermissionModePlan)
-	if text := noticeText(); text != "" {
-		t.Errorf("an agent that did not opt in was warned about plan: %q", text)
-	}
-	_ = b
 }
 
 // reported is one fleet report naming a mode for the agent.
@@ -607,7 +598,7 @@ func TestAltEnterDoesNotConfirmTheBypass(t *testing.T) {
 	}
 }
 
-// bypassChosen asks again at the door about every way the agent can have become
+// noAskChosen asks again at the door about every way the agent can have become
 // one it must not move, independently of the report that closes a stale confirm:
 // here the fleet changes under a confirm that is still open.
 func TestAConfirmAtTheDoorRefusesAnAgentThatChangedUnderIt(t *testing.T) {
@@ -623,12 +614,12 @@ func TestAConfirmAtTheDoorRefusesAnAgentThatChangedUnderIt(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			a, id := bypassRoom(t, true)
-			p := Picker{Word: bypassCommand, Targets: []string{id}, Names: []string{"kit"}, Options: []string{bypassNeverMind, bypassConfirmOption}, Cursor: 1}
+			p := Picker{Word: noAskCommand, Mode: core.PermissionModeBypass, Targets: []string{id}, Names: []string{"kit"}, Options: []string{noAskNeverMind, noAskWords[core.PermissionModeBypass].option}, Cursor: 1}
 			a.picker = p
 			a.fleet = a.fleet.WithStatus(&rpc.Status{Running: true, Sessions: []rpc.SessionStatus{
 				{ID: id, Name: "kit", State: tc.state, BypassAvailable: tc.optedIn},
 			}})
-			_, cmd := a.bypassChosen(p)
+			_, cmd := a.noAskChosen(p)
 			runEveryCmd(cmd)
 			if got := bypassFramesIn(recorderOf(t, a).taken(t)); len(got) != 0 {
 				t.Errorf("a confirm for an agent that is %s wrote %+v", tc.name, got)
@@ -656,7 +647,7 @@ func TestTheConfirmMovesTheAgentItNamesNotTheOneThePickIsOnNow(t *testing.T) {
 	}
 }
 
-// bypassStale on its own, one clause at a time: the report path above is also
+// noAskStale on its own, one clause at a time: the report path above is also
 // closed by other things that move when an agent parks or stops, so it cannot
 // say which clause did the work.
 func TestEachWayAConfirmGoesStaleClosesItOnItsOwn(t *testing.T) {
@@ -672,14 +663,14 @@ func TestEachWayAConfirmGoesStaleClosesItOnItsOwn(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			a, id := bypassRoom(t, true)
-			a = a.confirmBypass(id)
-			if got := a.bypassStale(); !got.picker.Open() {
+			a = a.confirmNoAsk(id, core.PermissionModeBypass)
+			if got := a.noAskStale(); !got.picker.Open() {
 				t.Fatal("a confirm for a healthy opted-in agent was closed")
 			}
 			a.fleet = a.fleet.WithStatus(&rpc.Status{Running: true, Sessions: []rpc.SessionStatus{
 				{ID: id, Name: "kit", State: tc.state, BypassAvailable: tc.optedIn},
 			}})
-			if a.bypassStale().picker.Open() {
+			if a.noAskStale().picker.Open() {
 				t.Errorf("a confirm for an agent that is %s stays open", tc.name)
 			}
 		})

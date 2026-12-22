@@ -421,11 +421,10 @@ var notInTheStatusReport = map[string]string{
 	"Conversation":   "the claude conversation a /clear moved this session onto, which a wake resumes and a client follows. It is a second UUID for one agent, and the manager addresses agents by ID alone - handing it another id for the same agent invites sending to the wrong one, with no verb here that needs it",
 	"ContextWindow":  "the window the context figure is a percentage of, ContextTokens' other half and out for its reason: it rides the report only so a client can compute ctx, and no verb here acts on it",
 
-	"BypassAvailable": "whether the operator opted this agent in to bypassPermissions (`wake new --bypass-permissions`), the operator's choice and not a fact this surface can act on: the manager has no verb that sets a mode (FrameMode is refused it, mcpguard_test.go) and cannot start an agent able to reach one, so telling it which agents may run without asking invites reading the list as a lever it does not hold. It rides the report only so a client's ⇧⇥ knows which cycle to walk",
-	"PermissionMode":  "the mode the daemon last saw the session in, which a client fills a belief it lacks from. The manager has no verb that sets a mode and never needs to know which agents run without asking; an unasked-for list of who is in bypass is a list of the agents it would be most dangerous to message, handed to the one reader that can message them. It rides the report only so a late window can draw the bar and the marker",
+	"BypassAvailable": "whether the operator opted this agent in to bypassPermissions (`wake new --bypass-permissions`), the operator's choice and not a fact this surface can act on: no verb here sets a mode (FrameMode is refused the manager, mcpguard_test.go) and the manager cannot start an agent able to reach one. What the manager is shown is the mode an agent is in (agent_status's permission mode line), which is the fact; whether an agent could have been moved into bypass is the operator's own record. It rides the report only so a client's ⇧⇥ knows which cycle to walk",
 }
 
-const notInTheStatusReportCount = 16
+const notInTheStatusReportCount = 15
 
 // agent_status is the daemon's facts, and which facts is a decision that
 // should fail loudly when rpc.SessionStatus grows a field.
@@ -704,5 +703,32 @@ func TestTheFramingNoteFitsInTheLineBoundItGoesThrough(t *testing.T) {
 	}
 	if len(agentTextNote) > digestLineMax {
 		t.Errorf("the framing note is %d bytes against the digest's %d", len(agentTextNote), digestLineMax)
+	}
+}
+
+// The manager is told each agent's permission mode, read-only (owner's 2026-12-22
+// ruling): which agents are in bypass is a fact it should be able to see
+// before it messages one. It is still no way to change one - FrameMode stays
+// refused it (cmd/wake/mcpguard_test.go) - and nothing here is a tool.
+func TestAgentStatusNamesTheAgentsPermissionMode(t *testing.T) {
+	s := rpc.SessionStatus{ID: "s1", Name: "kit", State: rpc.StateWorking, PermissionMode: "bypassPermissions"}
+	if report := statusReport(s); !strings.Contains(report, "permission mode: bypassPermissions") {
+		t.Errorf("the report does not name the mode:\n%s", report)
+	}
+	s.PermissionMode = ""
+	if report := statusReport(s); strings.Contains(report, "permission mode") {
+		t.Errorf("the report names a mode it was not told:\n%s", report)
+	}
+}
+
+// The manager's tool says it reports the mode, and as Wake last saw it: the daemon
+// notes what a receipt or an init named, which can lag a mode claude changed
+// without saying.
+func TestAgentStatusDescribesTheModeItReports(t *testing.T) {
+	d := agentStatus().Description
+	for _, want := range []string{"permission mode", "as Wake last saw it"} {
+		if !strings.Contains(d, want) {
+			t.Errorf("agent_status's description does not say %q: %s", want, d)
+		}
 	}
 }

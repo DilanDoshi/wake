@@ -115,8 +115,8 @@ func (a App) observe(sessionID string, ev core.Event) App {
 			// suppressed: a blocked agent needs the operator whichever pane
 			// they were last typing in.
 			a.cards = a.cards.Add(sessionID, e)
-			if len(a.picker.Targets) == 1 && a.picker.Targets[0] == sessionID && a.picker.Word == bypassCommand {
-				a = a.closePicker() // an ask stops the agent the confirm names: see bypassStale
+			if len(a.picker.Targets) == 1 && a.picker.Targets[0] == sessionID && a.picker.Word == noAskCommand {
+				a = a.closePicker() // an ask stops the agent the confirm names: see noAskStale
 			}
 			if e.Kind != core.KindPermissionRequest {
 				continue

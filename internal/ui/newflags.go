@@ -43,7 +43,8 @@ const (
 	fallbackNewFlag = "--fallback-model"
 
 	// bypassNewFlag opts the agent in to bypassPermissions, as the shell verb's
-	// own switch does: ⇧⇥ can reach it, after a confirm, and it starts in auto.
+	// own switch does: ⇧⇥ can reach it, with a confirm before plan and bypass, and
+	// it starts in auto.
 	bypassNewFlag = "--bypass-permissions"
 )
 

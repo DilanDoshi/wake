@@ -41,7 +41,7 @@ func (a App) applyStatus(st *rpc.Status) App {
 	a = a.settleGone(st)
 	a.fleet = a.fleet.WithStatus(st)
 	a.daemon = a.daemon.with(st)
-	a = a.withFleetName(st).withUsageRows().modesFromReport(st).bypassStale()
+	a = a.withFleetName(st).withUsageRows().modesFromReport(st).noAskStale()
 	// The State backstop for the queue: a working→idle edge on this report frees an
 	// agent whose in-flight message's completed lifecycle was lost to a gap. Per
 	// report, so an edge inside one batch is not collapsed. See queue.go.

@@ -67,16 +67,19 @@ report spend against it, so treat the cap as a stop and not as a gauge.
 **`--bypass-permissions`** lets one agent reach `bypassPermissions`, the mode that runs every tool without
 asking, on `new` and `/new` only (`wake manager --bypass-permissions` is refused: the manager can never have
 it). It does not start the agent in bypass: the agent still starts in `auto`, and `⇧⇥` walks `default` →
-`acceptEdits` → `plan` → `bypass` → `auto` for it alone. Stepping into `bypass` first opens a small
-confirmation over the composer, with the cursor on **Never mind**; only **Bypass permissions** sends the
-change. While the agent is in bypass the status bar says `bypass` in the warning colour and its roster row
-and board tile wear a `‼` marker; a window that opens late, or loses frames, takes the mode from the
-daemon's own note of it rather than reading `auto`. Deny rules, ask rules, hooks and critical deletes still apply in Claude Code's bypass. The
-choice survives a park, but the mode does not: a woken agent comes back in `auto`, still able to reach
-`bypass` behind the confirm. Plan mode for such an agent does not ask before most edits or commands
-(Claude Code says so itself), so its bar reads `plan (won't ask)` in the warning colour and Wake says so
-once when it enters it. When Claude Code refuses a request for bypass, the refusal appears as a notice in
-its own words and with its own code beside them.
+`acceptEdits` → `plan` → `bypass` → `auto` for it alone. Stepping into `plan` or into `bypass` first opens
+a small confirmation over the composer, with the cursor on **Never mind**; only its second row sends the
+change. Plan is confirmed too because, in a session started allowing bypass, Claude Code's plan mode does
+not ask before most edits or commands (Claude Code says so itself).
+
+While the agent is in bypass the status bar says `bypass` in the warning colour and its roster row and
+board tile wear a `‼` marker; in plan its bar reads `plan (won't ask)` in the warning colour. A window
+that opens late, or loses frames, takes the mode from the daemon's own note of it rather than reading
+`auto`. The manager is told each agent's permission mode as Wake last saw it, read-only: it can see which
+agents are in bypass and can set none (an opted-in agent in plan reads as plain `plan` to it). Deny rules, ask rules, hooks and critical deletes still apply in Claude Code's
+bypass. The choice survives a park, but the mode does not: a woken agent comes back in `auto`, still able
+to reach `plan` and `bypass` behind the confirm. When Claude Code refuses a request for bypass, the refusal
+appears as a notice in its own words and with its own code beside them.
 
 **`--fallback-model <model,model>`** is what the agent runs instead when its first choice is
 overloaded, tried in order, with the first re-tried at the start of every turn. This matters at

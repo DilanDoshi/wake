@@ -76,8 +76,8 @@ type spawnOpts struct {
 	DebugFile string
 
 	// AllowBypass makes bypassPermissions reachable for this one agent, through
-	// ⇧⇥ and a confirmation. It starts nothing in bypass: the agent still spawns
-	// in auto. A switch, and never for the manager (flagsSuitFor).
+	// ⇧⇥, with a confirmation before its steps into plan and into bypass. It starts
+	// nothing in bypass: the agent still spawns in auto. A switch, and never for the manager (flagsSuitFor).
 	AllowBypass bool
 }
 

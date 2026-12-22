@@ -72,6 +72,9 @@ type Picker struct {
 	Team   string
 	Parked []string
 
+	// Mode is the mode the ⇧⇥ confirm would move its one target to (noAskCommand).
+	Mode string
+
 	// room is the rows the pane can give the menu, set at draw time like
 	// ResumePicker.windowBlurred; 0 draws the confirm whole.
 	room int
@@ -200,7 +203,7 @@ func (a App) pickerKey(m tea.KeyMsg) (App, tea.Cmd, bool) {
 	case tea.KeyEsc:
 		return a.closePicker(), nil, true
 	case tea.KeyEnter:
-		if m.Alt && a.picker.Word == bypassCommand {
+		if m.Alt && a.picker.Word == noAskCommand {
 			return a.closePicker(), nil, true // ⌥↵ is a newline, never a confirm
 		}
 		next, cmd := a.confirmPicker()
@@ -235,11 +238,11 @@ func (a App) confirmPicker() (App, tea.Cmd) {
 		}
 		return a.quitTeam(p.Team, p.Targets)
 	}
-	if p.Word == bypassCommand {
-		if chosen == bypassNeverMind {
+	if p.Word == noAskCommand {
+		if chosen == noAskNeverMind {
 			return a, nil
 		}
-		return a.bypassChosen(p)
+		return a.noAskChosen(p)
 	}
 
 	if chosen == typedEscape {
@@ -295,8 +298,8 @@ func (p Picker) View(width int) string {
 		return p.friendsView(width)
 	case quitCommand:
 		return p.quitView(width)
-	case bypassCommand:
-		return p.bypassView(width)
+	case noAskCommand:
+		return p.noAskView(width)
 	}
 	rows := make([]string, 0, len(p.Options)+2)
 	rows = append(rows, detailRow(p.Header(), width))

@@ -94,7 +94,8 @@ var agentAuthored = map[string]bool{
 
 	// PermissionMode is the mode word off claude's own structured receipt, status
 	// and init frames, which the model's output cannot write; the daemon notes it in
-	// memory. Never rendered on this surface (notInTheStatusReport).
+	// memory. Rendered on agent_status as one clipped line, so a manager can see
+	// which agents are in bypass; read-only.
 	"PermissionMode": false,
 
 	"ID":       false,
@@ -286,9 +287,10 @@ func TestNoFieldCanForgeALineOnAnySurface(t *testing.T) {
 				// one would make the forged row gain a line for being *set*
 				// rather than for carrying a newline, which is not what this
 				// test is about.
-				Effort: core.EffortMax,
-				Team:   "backend",
-				Color:  "blue",
+				Effort:         core.EffortMax,
+				Team:           "backend",
+				Color:          "blue",
+				PermissionMode: core.PermissionModePlan,
 			}
 			if field.Name == "State" {
 				// A state carrying anything is a state nothing has ruled on,

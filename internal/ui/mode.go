@@ -125,8 +125,8 @@ const (
 // (bypassCycle, Agent.BypassAvailable): Claude Code's own order when bypass is
 // available is default → acceptEdits → plan → bypassPermissions → auto, observed
 // in claude 2.1.354 (the fixture's second cycle). Every other agent keeps the
-// cycle above and is never walked into it, and the step into bypass opens a
-// confirm (bypass.go) rather than writing a frame.
+// cycle above and is never walked into it, and its steps into plan and into
+// bypass open a confirm (bypass.go) rather than writing a frame.
 //
 // The order costs half of what it replaced and the half kept is the one that
 // matters. Every session spawns `auto`, so the first press is auto → default and
@@ -196,16 +196,16 @@ func (a App) cycleMode() (tea.Model, tea.Cmd, bool) {
 		// park make: nothing was lost and the roster already says so.
 		return a, nil, true
 	}
-	if a.blockedAgent(id) {
+	if a.askOutstanding(id) {
 		notice.Report(modeWouldRaceAnAsk, agentPrefix, a.agentName(id))
 		return a, nil, true
 	}
 
 	want := nextModeFor(a.cyclingFrom(id), a.bypassAvailable(id))
-	if want == core.PermissionModeBypass {
-		// The one position that asks nothing is never written on a keystroke: the
-		// confirm is, and it holds the agent it was opened for.
-		return a.confirmBypass(id), nil, true
+	if a.stepNeedsConfirm(id, want) {
+		// A position that asks nothing is never written on a keystroke: the confirm
+		// is, and it holds the agent it was opened for.
+		return a.confirmNoAsk(id, want), nil, true
 	}
 	if a.focus != id {
 		notice.Report(modeAsked, agentPrefix, a.agentName(id), want)
@@ -365,7 +365,6 @@ func (a App) observedMode(sessionID string, ev core.Event) App {
 	if ev.PermissionMode == "" {
 		return a
 	}
-	a.planWarned(sessionID, ev.PermissionMode)
 	return a.answered(sessionID).notedMode(sessionID, ev.PermissionMode)
 }
 

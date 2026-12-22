@@ -1,10 +1,11 @@
 //go:build unix
 
 // Bypass permissions on a real screen: an agent opted in with --bypass-permissions
-// walks ⇧⇥ to the confirm, cancels it twice, confirms it once, and wears the
-// status bar's warning and the roster's marker until it leaves bypass; a park and
-// a wake keep the opt-in and drop the mode. An agent that did not opt in is never
-// offered the confirm. internal/ui holds the rules in process; this is the journey.
+// walks ⇧⇥ to the plan confirm and then the bypass confirm, cancels each, confirms
+// each, and wears the status bar's warning and the roster's marker until it leaves
+// bypass; a park and a wake keep the opt-in and drop the mode. An agent that did
+// not opt in is never offered a confirm. internal/ui holds the rules in process;
+// this is the journey.
 
 package main
 
@@ -15,6 +16,7 @@ import (
 
 const (
 	shiftTab      = "\x1b[Z"
+	planAsk       = "was started allowing bypass, so plan mode"
 	bypassAsk     = "Bypass all permission checks for"
 	bypassMarker  = "‼"
 	enterKey      = "\r"
@@ -29,7 +31,7 @@ func (s *screen) cycleTo(want string) {
 	s.await("permissions: " + want)
 }
 
-func TestAnOptedInAgentReachesBypassOnlyThroughTheConfirm(t *testing.T) {
+func TestAnOptedInAgentReachesPlanAndBypassOnlyThroughTheConfirms(t *testing.T) {
 	withScriptedAgent(t, scriptBypass)
 	t.Setenv("WAKE_SOCKET", tempSocket(t))
 
@@ -39,9 +41,24 @@ func TestAnOptedInAgentReachesBypassOnlyThroughTheConfirm(t *testing.T) {
 
 	s.cycleTo("default")
 	s.cycleTo("acceptEdits")
-	s.cycleTo("plan")
-	// plan, for an agent started allowing bypass, does not ask: said once, in claude's sense.
-	s.await("won't ask")
+
+	// plan, for an agent started allowing bypass, asks nothing before most edits or
+	// commands, so ⇧⇥ into it opens a confirm too, and the bar stays on acceptEdits.
+	s.send(shiftTab)
+	s.await(planAsk)
+	if strings.Contains(s.text(), "permissions: plan") {
+		t.Fatalf("the bar says plan before anybody confirmed\n%s", s.dump())
+	}
+	t.Logf("SCREENSHOT the plan confirm, cursor on never mind:\n%s", s.dump())
+	s.send(escapeKeyByte)
+	s.awaitGone(planAsk)
+	s.await("permissions: acceptEdits")
+	s.send(shiftTab)
+	s.await(planAsk)
+	s.send(arrowDownKey)
+	s.send(enterKey)
+	s.await("permissions: plan (won't ask)")
+	s.awaitGone(planAsk)
 
 	// ⇧⇥ from plan opens the confirm and writes nothing: the bar stays on plan.
 	s.send(shiftTab)
@@ -92,7 +109,11 @@ func TestTheOptInSurvivesAParkAndTheModeDoesNot(t *testing.T) {
 	name := s.agentName()
 	s.cycleTo("default")
 	s.cycleTo("acceptEdits")
-	s.cycleTo("plan")
+	s.send(shiftTab)
+	s.await(planAsk)
+	s.send(arrowDownKey)
+	s.send(enterKey)
+	s.await("permissions: plan (won't ask)")
 	s.send(shiftTab)
 	s.await(bypassAsk)
 	s.send(arrowDownKey)
@@ -114,13 +135,12 @@ func TestTheOptInSurvivesAParkAndTheModeDoesNot(t *testing.T) {
 		t.Fatalf("the marker survived the park though the mode did not\n%s", s.dump())
 	}
 
-	// And bypass is still reachable for it, behind the confirm.
+	// And the opt-in is back: its step into plan is behind the confirm again.
 	s.openAgent(name)
 	s.cycleTo("default")
 	s.cycleTo("acceptEdits")
-	s.cycleTo("plan")
 	s.send(shiftTab)
-	s.await(bypassAsk)
+	s.await(planAsk) // the opt-in came back with the wake
 	s.send(escapeKeyByte)
 }
 

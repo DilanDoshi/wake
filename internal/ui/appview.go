@@ -472,7 +472,7 @@ func (a App) pickerView(width, height int, id string) string {
 		return "" // a card is the pane's to answer first; the picker returns after it
 	}
 	p := a.picker
-	if p.Word == quitCommand || p.Word == bypassCommand {
+	if p.Word == quitCommand || p.Word == noAskCommand {
 		// Told the rows the pane has, as resumeView is: the pane clips a menu from the
 		// bottom, which would take the quit row and the key line first.
 		p.room = max(a.menuRoom(id, width, height), 1)
