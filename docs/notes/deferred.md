@@ -7039,12 +7039,6 @@ transcript's start (`decisions.md`, 2026-12-17). Left out on purpose:
 
 ## FROM `fix/qa-0121-tooling`, 2026-12-20 — what the QA tooling fixes left out
 
-- **The four live scenarios that now drive a Bash tool turn have not run.** The rewind redraw, the rewind to the only prompt, the
-  reopen's `spawnAnswered` and `TestLiveJourney`'s reply phase waited on a string the model reversed; they now ask the agent to run
-  `echo WORD | rev` (`cmd/wake/liveprompts_unix_test.go`), so each drives a tool turn where it drove a plain reply, and no rewind
-  fixture in `testdata/transcript` has a `tool_use` or `tool_result` record. *What would reopen it:* the owner's word for a live run
-  (`make live`). *Watch* `reversed("CHERRY"): false` after the reopen: a rewound turn's tool-result row leaking out of the active-branch
-  walk would show there.
 - **`qa-term.py`'s `send` discards the driver's `{"ok": false}` reply.** A write to the pty that fails answers `ok: false` with the error,
   and `key NAME esc esc enter` would exit 0 having delivered part of it. Nothing here can make that path answer: on macOS a write to the
   master of a pty whose client has exited succeeds, so a test for the fix could not go red. *Closes with:* `send` exiting on `ok: false`,

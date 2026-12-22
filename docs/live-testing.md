@@ -956,20 +956,22 @@ The menu's data and actions are recorded (`testdata/stream/mcp-control.jsonl`) a
 hand-off is proven on a pty (`cmd/wake/mcpscreen_unix_test.go`) — against a fake `claude mcp
 login`. What only a real server and a real browser can settle:
 
-- [ ] **Authenticate a server that needs it** (`/mcp`, pick a `⚠ needs authentication` row, `↵`
-      on Authenticate). Wake steps aside, `Signing in to <server> for Wake` heads Claude's own
-      sign-in, the browser opens, and approving it brings Wake back with the row `✔ connected`
-      and `<server> signed in · reconnected on …` on the notice row. **The unverified half:** that
-      a *running* agent picks the fresh token up on `mcp_reconnect` rather than needing a restart
-      — the reconnect after a sign-in rests on it. If the row stays `⚠`, park and resume the
-      agent and report it.
-- [ ] **⌃C at the sign-in** cancels the sign-in only: Wake comes back with `✘ sign-in did not
-      finish`, the fleet untouched.
+- [ ] **Authenticate a server that needs it** (`/mcp`, open the page of a `⚠ needs sign-in`
+      server, `↵` on Authenticate). Wake steps aside, `Signing in to <server> for Wake` heads
+      Claude's own sign-in, the browser opens, and approving it brings Wake back with the menu
+      closed on `Signed in and connected to <server>.` on the notice row (` · reconnected on
+      <agents>` follows it when more than one agent was stuck on the server); `/mcp` again shows
+      the server `✔ connected`. **The unverified half:** that a *running* agent picks the fresh
+      token up on `mcp_reconnect` rather than needing a restart — the reconnect after a sign-in
+      rests on it. If the page stays up with `✘ Couldn't reconnect to <server>`, or `/mcp` still
+      shows `⚠ needs sign-in`, park and resume the agent and report it.
+- [ ] **⌃C at the sign-in** cancels the sign-in only: Wake comes back on the server's page with
+      `✘ sign-in did not finish: …` under its rows, the fleet untouched.
 - [ ] **Two agents stuck on the same server**: signing in from one reconnects both.
 - [ ] **claude.ai connectors reach a new agent.** With a connector signed in on claude.ai (Gmail,
       say), start an agent and open `/mcp` on it: the **claude.ai** section lists it `✔ connected`
       within a few seconds, with no action from you, and asking the agent to use it works. A
-      connector never signed in stays `⚠ needs authentication` and says to sign in on claude.ai.
+      connector never signed in stays `⚠ needs sign-in`, and its page says to sign in on claude.ai.
 
 ## The conversation's `@` menu — what only a real machine shows
 
