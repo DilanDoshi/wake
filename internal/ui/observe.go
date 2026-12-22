@@ -21,6 +21,9 @@ func (a App) observe(sessionID string, ev core.Event) App {
 	// it is read before the two returns below - the final failure is one. See
 	// apiretry.go.
 	a = a.observeRetry(sessionID, ev)
+	// The room's line for a resume of this agent is told what the event means for
+	// it, before the returns below: the failure is one. See roomresumestate.go.
+	a = a.observeResume(sessionID, ev)
 	// Read before the failure's return below too: turnDone withholds the ✔ and
 	// the done line over a turn the API failed. See turnoutcome.go.
 	a.fleet = a.fleet.withTurnOutcome(sessionID, ev)

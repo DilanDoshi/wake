@@ -53,11 +53,13 @@ const (
 	resumeSwallows                     // a failed turn's marker the run already drew
 )
 
-// resumeStep is what one line did to the runs: the action, and for a fold the
-// said index of the head that now stands for it.
+// resumeStep is what one line did to the runs: the action, for a fold the said
+// index of the head that now stands for it, and for a failed turn's marker - drawn
+// or swallowed - that the head's resume did not take (stops).
 type resumeStep struct {
 	action resumeAction
 	head   int
+	stops  bool
 }
 
 // hides reports a line that is not drawn because a counted line stands for it.
@@ -93,10 +95,10 @@ func (s resumeRuns) step(l roomLine, at, first int) (resumeRuns, resumeStep) {
 		return s.with(id, resumeRun{head: at, cause: cause}), resumeStep{action: resumeHeads}
 	case failedMarker(l.ev) && open && run.head >= first:
 		if run.marked {
-			return s, resumeStep{action: resumeSwallows}
+			return s, resumeStep{action: resumeSwallows, head: run.head, stops: true}
 		}
 		run.marked = true
-		return s.with(id, run), resumeStep{}
+		return s.with(id, run), resumeStep{head: run.head, stops: true}
 	case failedMarker(l.ev):
 		return s, resumeStep{}
 	default:
@@ -193,38 +195,59 @@ func unionCounts(a, b map[uint64]int) map[uint64]int {
 }
 
 // drawn is the block for one line: roomBlock's, except a resume that stands for
-// several, which draws once with the count.
+// several or is being told, which draws once with the count.
 func (r Room) drawn(l roomLine, expanded bool) block {
-	if n := r.counts[l.id]; n > 1 {
-		return block{text: repeatedResume(l.ev, l.by, n, r.blockWidth())}
+	note, told := r.notes[l.id]
+	return r.drawnAs(l, note, told, expanded)
+}
+
+// drawnAs is drawn with the way a resume's line is told given, for the head about
+// to be appended, which has no id yet to look it up by.
+func (r Room) drawnAs(l roomLine, note resumeNote, told, expanded bool) block {
+	if n := r.counts[l.id]; n > 1 || told {
+		return block{text: repeatedResume(l.ev, l.by, max(n, 1), note, r.blockWidth())}
 	}
 	return renderRoomBlock(l.ev, l.by, l.recipient, r.blockWidth(), expanded)
 }
 
-// repeatedResume is the resume line with its count, cut to width from the
-// words so the count stays.
-func repeatedResume(ev core.Event, a Agent, n, width int) string {
-	count := fmt.Sprintf(resumeCountFormat, n)
-	words := ansi.Truncate(autoResumedText(ev, a), max(width-ansi.StringWidth(count), 0), ellipsis)
+// repeatedResume is the resume line as it is told, with its count after the
+// first, cut to width from the words so the count stays.
+func repeatedResume(ev core.Event, a Agent, n int, note resumeNote, width int) string {
+	count := ""
+	if n > 1 {
+		count = fmt.Sprintf(resumeCountFormat, n)
+	}
+	words := ansi.Truncate(resumeWords(ev, a, note), max(width-ansi.StringWidth(count), 0), ellipsis)
 	return mutedLine(words+count, width)
 }
 
 // folded is the room after a line the runs folded away: it is not appended, so
 // nothing is spent but the runs, and a fold redraws its head.
-func (r Room) folded(runs resumeRuns, st resumeStep) Room {
+func (r Room) folded(runs resumeRuns, st resumeStep, ev core.Event) Room {
 	r.lineMoves, r.runs = nil, runs
-	if st.action == resumeFolds {
-		r = r.countedHead(st.head)
+	switch {
+	case st.action == resumeFolds:
+		r = r.countedHead(st.head, ev)
+	case st.stops:
+		r = r.toldAt(st.head, resumeStopped, 0, resumeTrying)
 	}
 	return r
 }
 
-// countedHead counts one more resume on the run's head line and redraws its row.
-// The row is the one it already had - a resume is one muted line however wide the
-// pane - so nothing below it moves and no reader's place needs translating.
-func (r Room) countedHead(idx int) Room {
+// countedHead counts one more resume on the run's head line and redraws its row,
+// told as under way when the daemon has just written it. A try the daemon writes
+// onto a line still being told - one that failed, or is not yet answered - is the
+// same resume again and is not counted: the line says how it went. The row is the
+// one it already had - a resume is one muted line however wide the pane - so
+// nothing below it moves and no reader's place needs translating.
+func (r Room) countedHead(idx int, ev core.Event) Room {
 	head := r.said.at(idx)
-	r.counts = withCount(r.counts, head.id, max(r.counts[head.id], 1)+1)
+	if _, told := r.notes[head.id]; !ev.Resuming || !told {
+		r.counts = withCount(r.counts, head.id, max(r.counts[head.id], 1)+1)
+	}
+	if ev.Resuming {
+		r.notes = withNote(r.notes, head.id, resumeNote{agent: ev.SessionID, state: resumeTrying})
+	}
 	if head.rows == 0 { // a focus hides it; the count waits for it to be shown
 		return r
 	}

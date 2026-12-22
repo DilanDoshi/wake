@@ -21,6 +21,7 @@ package core
 import (
 	"cmp"
 	"fmt"
+	"strings"
 
 	"github.com/google/uuid"
 )
@@ -268,6 +269,13 @@ func listAgentsArgv() []string {
 		"--verbose",
 	}
 }
+
+// AuthStatusArgs is the question whether claude is signed in: the room asks it
+// through a shell and the daemon runs it as a one-shot (AuthStatusCommand).
+const AuthStatusArgs = "auth status --json"
+
+// authStatusArgv is AuthStatusArgs as an argv.
+func authStatusArgv() []string { return strings.Fields(AuthStatusArgs) }
 
 // UsageOneShotName is what the /usage one-shot is registered as while it runs,
 // so a listing of the machine's sessions can leave it out.

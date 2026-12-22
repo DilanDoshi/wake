@@ -72,6 +72,9 @@ func (s *server) fanOut(a *agent) {
 		default:
 			s.broadcast(f)
 		}
+		if notReady, ok := a.loginNotReady(ev, now); ok { // after the failure it answers
+			s.broadcast(rpc.Frame{Kind: rpc.FrameEvent, SessionID: a.id, Event: &notReady})
+		}
 		a.continueRewind(ev)
 
 		// The account's session window, off any agent's API response: one push

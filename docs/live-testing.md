@@ -1136,6 +1136,18 @@ nothing, so run it in your own terminal. Each is about twenty seconds.
 - [ ] **`wake setup-terminal` with no flag, on a terminal** ends with `check your clicks now? [y/N]`;
       `y` opens the same box, `n` leaves the terminal alone.
 
+## A login's resume — the keychain half (BUG-83)
+
+The suite proves the wait with a fake `claude auth status`; only your own login shows whether a running claude
+takes a new login at once or holds its keychain read for a while (`deferred.md`, 2026-12-21).
+
+- [ ] **Switch accounts while agents sit on a usage limit** (or log out and in again), with
+      `while :; do date +%T; claude auth status --json | grep loggedIn; sleep 2; done` running in another
+      terminal. Expect main chat to say nothing while that loop says `false`, then `↻ resuming <name> after the
+      usage limit…`, and `resumed` once the agent answers. If a line says `the new login isn't ready yet - trying
+      again in 15s`, note the time the loop first said `true` against the time of the agent's first answer: the gap
+      is the running claude's own lag, and it decides whether the wait can be shortened.
+
 ## Reporting back
 
 For anything that fails, this is what makes it fixable:

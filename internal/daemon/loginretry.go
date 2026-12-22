@@ -58,3 +58,24 @@ func (l loginTry) failed(notice core.Notice, reset, now time.Time, account core.
 	}
 	return stop, true
 }
+
+// loginNotReady is the word that the failure ev, which noteLimit judged at now,
+// was a login's resume reaching a process that cannot take the new login yet: the
+// try that failed, how many there are, and the wait before the next - zero once
+// none is left. The stop noteLimit re-armed is the proof: it carries that instant.
+func (a *agent) loginNotReady(ev core.Event, now time.Time) (core.Event, bool) {
+	if ev.Kind != core.KindAPIError || ev.Subagent != nil {
+		return core.Event{}, false
+	}
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if a.limit.tries == 0 || !a.limit.at.Equal(now) {
+		return core.Event{}, false
+	}
+	var wait time.Duration
+	if !a.limit.retry.IsZero() {
+		wait = a.limit.retry.Sub(now)
+	}
+	retry := &core.APIRetry{Attempt: a.limit.tries, Max: len(loginRetries), Delay: wait}
+	return core.Event{Kind: core.KindSystem, Notice: core.NoticeLoginNotReady, Retry: retry}, true
+}

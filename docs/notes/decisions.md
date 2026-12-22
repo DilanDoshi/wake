@@ -55,6 +55,76 @@ Five findings of the pre-release QA, each root-caused before it was built (`fix/
 
 ---
 
+## 2026-12-21 — a login's resume waits for the new login to read, and main chat tells a resume as it goes (the owner, via wake-orch)
+
+The owner's report (`bugs.md`, BUG-83): after a switch of accounts main chat said "resumed" and nothing kept going. The config file
+names a new account before a running claude can take its login, and the line was drawn at the write.
+
+- **The one `continue` a login makes waits until `claude auth status --json` says signed in** (`logincheck.go`), asked in the
+  agents' environment - the daemon's own, less `EnvCredentials` under `--no-api-key`, `core.AuthStatusCommand` - so it answers about the
+  login the agents use and not the window's (the gap `deferred.md`'s 2026-12-12 notes for the room's own check). One run for every
+  stopped agent, run on the resume goroutine (it waits for nothing else for those milliseconds), beside the socket as every
+  one-shot is, bounded at five seconds and by the daemon ending: a look the daemon's end cut short resumes nothing.
+  - **Anything it cannot answer resumes at once**, as before: no claude, a deadline, a claude without the command, a shape this build
+    cannot read, an API key or a cloud provider (no account in the config file, so no login resume at all). Only a parsed
+    `loggedIn:false` waits, so a wrong guess costs a wait and never an agent left stopped.
+  - **Why a timer and not the config watch alone.** Claude's credentials are not always a file: the keychain's write moves nothing
+    the watch sees, so waiting for the next config change could wait for nothing. The goroutine's one timer looks again after 2, 4, 8
+    and 16 s (`loginWaits`), four looks and 30 s in all, then resumes without a fifth, which nothing it said could change. Each look is
+    a 50 ms process for the whole fleet, only while a login's resume is waiting, never more than four per login (bar the liveness
+    tick while an agent's input is full, which asks again), and nothing is armed when none waits ("cheap
+    to leave open"). BUG-64's retries (15 s, 1 min, 5 min) are the backstop and unchanged. 30 s is under the 43 s the owner's own
+    switch took, which is not a number to chase: a wait is only worth what the next resume would have cost, and that is 15 s.
+  - **A look supersedes the BUG-64 retry a failed resume armed** (`waitForLogin` clears `retry` and `tries`, the count a login's
+    resume starts over as well): a retry the new login's look is holding back would write the `continue` it waits to write, and
+    being in the past it would keep the resume goroutine's timer firing (the adversarial review).
+  - **A config signal does not look again**: `.claude.json` is written by every running claude all day, so a look per write would
+    be a poll by another name. Only the timer looks, and a wait whose account is no longer the one signed in - the operator went
+    back, or logged out - ends, the stop left to its next login or its reset.
+  - **Not established**, and the fix is right either way (`deferred.md`): whether the lag is the credential written late or a running
+    claude holding a keychain read. Under the first, the wait saves about 55 s of the 75; under the second, a fresh process reads the
+    login at once and the old behaviour returns, no worse.
+  - **Why not ask the process.** A repeated `initialize` is accepted and answers for the login the process started with, never the
+    one it holds now (measured, `bugs.md`); a turn is a model call. `claude auth status` is the one question that runs no turn.
+- **A resume's line is told as it goes** (`roomresumestate.go`), in main chat only; a conversation still draws every `continue` as the
+  record it is. The daemon marks a resume it has just written `core.Event.Resuming`, and the head line of the run (the fold's own,
+  `roomresumefold.go`) reads:
+  - `↻ resuming kit after the usage limit…` (or `the connection came back`, `the fleet was reopened`) until something is known;
+  - `↻ kit resumed after the usage limit` once **the agent's own model output** arrives, or its own turn ends without the API failing it (an
+    interrupt, a silent turn; a subagent's output and a local command's reply prove nothing), redrawn in place;
+  - `↻ kit: the new login isn't ready yet - trying again in 1m` on the daemon's `core.NoticeLoginNotReady`, with the wait the daemon
+    holds (`Event.Retry.Delay`, off `usageStop.retry`: the real next try, not a copy of `loginRetries`), or `the new login isn't
+    ready - stopped trying until the next login or the reset` when none is left;
+  - `↻ kit resumed after the usage limit - and stopped again` when the resumed turn failed some other way (the failed marker's own
+    hook, only from "resuming": the daemon's word, which arrives first, stands).
+  - **The count is how many times the agent was resumed, and a try that failed is not one** (wake-orch's question on the first dry
+    take: `resumed after the usage limit ×2` for one failed try and one that took; the plan had said failed attempts stop being
+    counted, and the first cut kept them counting). A try the daemon writes onto a line still being told - one the login did not
+    take, one that failed another way, one not yet answered - is the same resume again: the line says how it went and the count
+    does not move (`countedHead`). It moves when the agent is resumed again after an answered one (`resumed ... ×2` is resumed
+    twice), and for a resume not marked `Resuming` (read back off disk, an older daemon), which counts every one as the fold always
+    did. So the flipping account that keeps failing is one line that reads `the new login isn't ready yet - trying again in 15s` and
+    not a climbing figure; the 2026-11-18 screenful is still one line.
+  - **Run rules are untouched.** The state is a `Room.notes` entry by head id, naming the agent and kept only while the line is being told - settled, it is
+    deleted and the line is drawn as any other. **It follows the agent, not the fold's run**, which any line in the agent's thread
+    ends (the operator's own `continue` above all, which is how BUG-83 itself was recovered): the code review found a line left
+    "trying again in 15s" for good after one. Kept, forgotten and cleared with `counts` (the
+    retention budget forbids a field on `roomLine`, and `core.Event` may not grow either: `Resuming` sits among the bools to fill
+    their padding, `TestRoomBeforeMetadataAllocationStaysBoundedAtTheCap` caught the first placement at +35 bytes an event). A
+    line read back off disk is not marked `Resuming` and draws `resumed`, as before, so restore, an older daemon and every test that
+    appends an unmarked resume are unchanged. The not-ready word is not a line of the room (it never reaches `appendLine`): `App.observe` hands it, with
+    the agent's model output, to `Room.noteResume`, which redraws the head's one row - a state is always one row, so nothing below
+    moves (`transcript.rewritten`, as the count does).
+  - **A no-reset limit after a login's resume now reads "not ready"**: `loginTry.failed` already treats two limits naming no reset
+    as the same (`2026-11-07` above), and the words follow the daemon. The field's limit messages name a reset, so the new
+    account's own limit is a different one and is not told as "not ready".
+- **Held by** `loginwait_e2e_test.go` over real processes (the wait with a counted fake `auth status`, the cap, the agents'
+  environment with and without `--no-api-key`, a wait ended by the account's return),
+  `TestAFailedLoginResumeSaysWhenItWillTryAgain`, `roomresumestate_test.go`, and the screen test
+  `cmd/wake/loginresumescreen_unix_test.go` (the whole sequence, real wait of 15 s included). Each branch mutation-checked.
+
+---
+
 ## 2026-12-19 — `/pause` is `⎋` for one agent or a whole team (the owner's OK, via wake-orch)
 
 The owner approved a pause to go with `/park` and `/quit`: stop what is running without ending, parking or forgetting

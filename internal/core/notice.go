@@ -103,6 +103,14 @@ const (
 	// rpc.MessageReconnected or rpc.MessageReopened for the others).
 	NoticeAutoResumed Notice = "auto_resumed"
 
+	// NoticeLoginNotReady is the daemon's word that a resume a login made reached a
+	// process that could not take the new login yet ("Not logged in", or the old
+	// account's limit again), and when it will try again: Event.Retry carries the
+	// try that failed, how many it makes, and the wait before the next - none left
+	// when the wait is zero. A KindSystem the daemon authors, with no frame behind
+	// it (internal/daemon/loginretry.go).
+	NoticeLoginNotReady Notice = "login_not_ready"
+
 	// NoticeManagerStarted is main chat's line for an agent the manager started in
 	// a directory the fleet had no agent in (owner's 2026-12-19 ruling), read off
 	// the manager's own spawn_agent answer (ManagerStart), never off a frame.
