@@ -90,8 +90,8 @@ its own name, colour and teams.
 
 - An agent that was **idle** comes back idle, and nothing is sent to it.
 - An agent that was **mid-turn**, one waiting on a permission question included, is told `continue`
-  once and picks the turn up. Main chat draws it as `↻ maya resumed after the fleet was reopened`.
-- An agent you **parked by hand** before you quit stays parked, a `▪` row, until you `/resume` it. The manager is the
+  once and picks the turn up. Main chat draws it as `↻ maya resumed after the fleet was reopened` (`↻ resuming maya after the fleet was reopened…` until maya speaks).
+- An agent you **parked by hand** before you quit, if it had taken a turn, stays parked, a `▪` row, until you `/resume` it. The manager is the
   exception: every verb that opens main chat starts it again.
 - Panes and layout are not restored.
 - Under `--max-agents` the manager comes first, then the agents that were working, then the idle ones,
@@ -103,6 +103,10 @@ after a `⌃Q⌃Q` reopens the fleet and then opens maya's conversation (`wake f
 already open). `wake status`, `wake stop` and `wake manager` reopen nothing. A fleet whose daemon crashed comes back empty, because a crash was not
 your choice, and so does one that a build before v0.1.19 parked, since that build did not note what each agent
 was doing: `/resume all` brings its agents back. `wake stop` is final, and nothing is reopened after it.
+
+The line `⌃Q` leaves on your terminal counts what this `⌃Q` parks and what it found parked already: `Parking 4 agents (1 already parked)`, or `Parking nothing more (2 already parked)` when you had parked everything by hand.
+
+A session that never took a turn has no transcript for claude to resume, so the reopen brings nothing back for it, and the window that opens the fleet says so, naming each one: `alex has no saved conversation to resume, so there was nothing to bring back`. A manager nobody spoke to is started afresh and not named.
 
 **Anything still mid-turn when you press `⌃Q` is interrupted, as `⎋` would, and parked.** The turn
 ends at once, and when the fleet is reopened the agent is told `continue` and picks the turn up.
