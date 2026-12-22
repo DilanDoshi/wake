@@ -273,6 +273,8 @@ func filledSessionStatus(t *testing.T) SessionStatus {
 			v.Field(i).SetString("value of " + f.Name)
 		case reflect.Int, reflect.Int64:
 			v.Field(i).SetInt(int64(i) + 1)
+		case reflect.Bool:
+			v.Field(i).SetBool(true) // BypassAvailable: a false would cross the wire as an absent key
 		case reflect.Slice:
 			// []string (RequestIDs, Commands) and []int (PRs). Distinct per field for
 			// the same reason the string case is, so a mis-wired field is a failure.

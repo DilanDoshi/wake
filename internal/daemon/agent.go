@@ -183,6 +183,16 @@ type agent struct {
 	budget   string
 	fallback string
 
+	// mode is the permission mode the last receipt, status frame or init named: the
+	// daemon's own memory, never persisted, reported while the session runs so a
+	// late client need not guess. Read through the report under mu.
+	mode string
+
+	// allowBypass is the operator's opt-in to bypassPermissions: the process was
+	// started with claude's allow flag. Written by launch and parkedAgent before
+	// the row is published, never again; read under mu like budget.
+	allowBypass bool
+
 	// commands is the slash commands the last init advertised - or, before the
 	// first, the handshake's reply (learnCommands) - kept so they
 	// reach a client that attached after that init - the completion menu's, and
@@ -479,6 +489,10 @@ func (a *agent) observe(ev core.Event) (learned bool) {
 	// (maySpawn). See core.SessionFacts.Dir.
 	if ev.Session != nil && filepath.IsAbs(ev.Session.Dir) {
 		a.cwd = ev.Session.Dir
+	}
+
+	if ev.PermissionMode != "" {
+		a.mode = ev.PermissionMode
 	}
 
 	// The completion menu's, kept for the report so a client that attached after

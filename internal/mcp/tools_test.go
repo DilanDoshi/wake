@@ -420,9 +420,12 @@ var notInTheStatusReport = map[string]string{
 	"ContextTokens":  "how full the context is, the operator's status bar and not a fact this surface acts on: there is no /compact or /clear verb here, and it rides the report only so a client that never saw the result frame it comes on can still draw the ctx segment. Unlike Budget it is a live measurement rather than a cap with no progress, but it is still nothing a manager holds a verb for",
 	"Conversation":   "the claude conversation a /clear moved this session onto, which a wake resumes and a client follows. It is a second UUID for one agent, and the manager addresses agents by ID alone - handing it another id for the same agent invites sending to the wrong one, with no verb here that needs it",
 	"ContextWindow":  "the window the context figure is a percentage of, ContextTokens' other half and out for its reason: it rides the report only so a client can compute ctx, and no verb here acts on it",
+
+	"BypassAvailable": "whether the operator opted this agent in to bypassPermissions (`wake new --bypass-permissions`), the operator's choice and not a fact this surface can act on: the manager has no verb that sets a mode (FrameMode is refused it, mcpguard_test.go) and cannot start an agent able to reach one, so telling it which agents may run without asking invites reading the list as a lever it does not hold. It rides the report only so a client's ⇧⇥ knows which cycle to walk",
+	"PermissionMode":  "the mode the daemon last saw the session in, which a client fills a belief it lacks from. The manager has no verb that sets a mode and never needs to know which agents run without asking; an unasked-for list of who is in bypass is a list of the agents it would be most dangerous to message, handed to the one reader that can message them. It rides the report only so a late window can draw the bar and the marker",
 }
 
-const notInTheStatusReportCount = 14
+const notInTheStatusReportCount = 16
 
 // agent_status is the daemon's facts, and which facts is a decision that
 // should fail loudly when rpc.SessionStatus grows a field.

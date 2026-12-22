@@ -87,6 +87,16 @@ var agentAuthored = map[string]bool{
 	"Error":   true,
 	"Label":   true,
 
+	// BypassAvailable is Wake's own memory of the operator's opt-in at spawn; nothing
+	// on claude's wire reports it, so no agent can write it. Never rendered on this
+	// surface (notInTheStatusReport).
+	"BypassAvailable": false,
+
+	// PermissionMode is the mode word off claude's own structured receipt, status
+	// and init frames, which the model's output cannot write; the daemon notes it in
+	// memory. Never rendered on this surface (notInTheStatusReport).
+	"PermissionMode": false,
+
 	"ID":       false,
 	"Name":     false,
 	"Dir":      false,

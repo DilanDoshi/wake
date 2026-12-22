@@ -14,35 +14,37 @@ func (a *agent) snapshot() rpc.SessionStatus {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	st := rpc.SessionStatus{
-		ID:             a.id,
-		Name:           a.name,
-		Label:          a.label,
-		Color:          a.color,
-		Dir:            a.dir,
-		Cwd:            a.runningIn(),
-		ParentID:       a.parent,
-		Tool:           a.tool,
-		ToolArg:        a.toolArg,
-		Effort:         cmp.Or(a.confirmedEffort, a.effort),
-		ConfirmedModel: a.confirmedModel,
-		Model:          a.observedModel,
-		ContextTokens:  a.contextTokens,
-		ContextWindow:  a.contextWindow,
-		Budget:         a.budget,
-		Credential:     core.Credential(a.keySource, a.tokenSource),
-		Agents:         a.agents,
-		PRs:            slices.Clone(a.prs),
-		Goal:           goalStatus(a.goalCondition),
-		Loop:           loopStatus(a.loop),
-		State:          a.stateLocked(time.Now()),
-		RequestIDs:     a.pendingIDsLocked(),
-		PID:            a.sess.Pgid(),
-		QuietMS:        time.Since(a.lastEvent).Milliseconds(),
+		ID:              a.id,
+		Name:            a.name,
+		Label:           a.label,
+		Color:           a.color,
+		Dir:             a.dir,
+		Cwd:             a.runningIn(),
+		ParentID:        a.parent,
+		Tool:            a.tool,
+		ToolArg:         a.toolArg,
+		Effort:          cmp.Or(a.confirmedEffort, a.effort),
+		ConfirmedModel:  a.confirmedModel,
+		Model:           a.observedModel,
+		ContextTokens:   a.contextTokens,
+		ContextWindow:   a.contextWindow,
+		Budget:          a.budget,
+		BypassAvailable: a.allowBypass,
+		Credential:      core.Credential(a.keySource, a.tokenSource),
+		Agents:          a.agents,
+		PRs:             slices.Clone(a.prs),
+		Goal:            goalStatus(a.goalCondition),
+		Loop:            loopStatus(a.loop),
+		State:           a.stateLocked(time.Now()),
+		RequestIDs:      a.pendingIDsLocked(),
+		PID:             a.sess.Pgid(),
+		QuietMS:         time.Since(a.lastEvent).Milliseconds(),
 	}
 	// Nothing can be sent to a parked or ended session, so its list serves no menu
 	// a client can use, yet it is most of a report's bytes. The agent keeps it.
 	if st.State != rpc.StateParked && st.State != rpc.StateEnded {
 		st.Commands = a.commands
+		st.PermissionMode = a.mode
 	}
 	st.SetTeams(a.teams)
 	if conv := a.conversationLocked(); conv != a.id {
