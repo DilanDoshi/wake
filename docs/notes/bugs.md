@@ -2057,3 +2057,34 @@ starts, it returns what runs once the snapshot is taken. `TestAParkWhoseListingO
 the park's listing until the turn has ended and the shell's start has asked for its own, and that one until the agent is parked,
 and the fake's turn waits on the test (`fakeTurnAfterEnv`), so no ordering depends on a duration. Red on the old order with the natural failure's message and log; green
 with the fix. The natural test stays as the end-to-end check.
+
+## BUG-84 — ⌃W did not close a pane while the /mcp menu, /status, /usage or the workflows view was over it
+
+**Found 2026-12-21** from the owner's report ("when i am in the mcp menu i cannot ctrl w to close the window"); **on `main` too** (a137faf9),
+reproduced in-process on it and on #309's head.
+
+`App.key` (and `Update`, for the workflows and help views) asks each modal's own handler before the switch that holds `case
+tea.KeyCtrlW: closeDM`, and a handler that "owns every key" returns handled for one it does not name, so ⌃W never arrived.
+There is no shared path and ⌃C is the only key they all hand back (the kill switch's precedent). The pickers (`/effort`, `/model`,
+`/friends`) return unhandled for an unnamed key and always closed the pane.
+
+**Fixed:** `closedUnderCtrlW` (`ctrlw.go`), called once from `Update` before any handler: ⌃W closes the menus drawn over the
+focused pane that have no text to type (`/mcp`, `/status`, `/usage`, the workflows view), as `closeModalsExcept` does when the pane
+goes, and the key goes on to `closeDM`. **What is left as it was:** a surface with a query being typed (the jump box, the resume and help search boxes, the workflows'
+save dialog) swallows ⌃W as a dead key, so a reflex that means delete-a-word elsewhere does not close a pane; the sidebar's bar lets go
+of the keys and the key then closes the pane, as it always did; and in main chat, which no key closes, nothing is closed by this change
+(`/mcp` and `/workflows` over it keep the key silently, `/status` and `/usage` close on any key). `TestCtrlWClosesThePaneWhateverMenuIsOverIt`
+(each surface, shown open first), `TestCtrlWWithATextSurfaceUp` (the search boxes and the bar), `TestCtrlWAndTheWorkflowsView`, `TestOnlyCtrlWClosesTheMenusOverAPane`, and the pty
+`TestCtrlWClosesThePaneWithTheMCPMenuOpen` (red without the fix: `"MCP · @name" never left the screen`).
+
+## BUG-85 — ⌃W with a completion menu open crashed the program
+
+**Found 2026-12-21** while probing BUG-84, **on `main` too** (a137faf9): type `/mc` or `@b` in a conversation and press ⌃W.
+
+`closeDM` drops the conversation and then `resizePanes` runs `windowed()`, which sized the completion menu against
+`a.completion.pane` - still the dropped pane's id, for which `paneSize` answers the room's column - so `menuRoom` measured a
+conversation that no longer exists and `textarea.SetWidth` dereferenced a nil. Nothing reset a completion when its pane went.
+
+**Fixed at the reader:** `windowed()` drops a completion whose pane is neither the room nor in the grid (whatever took the pane away:
+⌃W, a `/quit`, a replaced slot), `TestCtrlWWithACompletionMenuOpenDoesNotPanic` and the pty
+`TestCtrlWWithACompletionMenuOpenClosesThePaneOnScreen` (red without the fix: the program is gone).

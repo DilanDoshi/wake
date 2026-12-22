@@ -623,7 +623,7 @@ var deliberatelyGeneric = wordSet([]string{
 	// stream-json's - daemon/manager.go writes mcpServers as the key of the MCP
 	// config file it hands the manager.
 	"enabled", "failed", "disabled", "scope", "version", "args", "config",
-	"annotations", "tools", "mcpServers", "serverInfo",
+	"annotations", "tools", "mcpServers", "serverInfo", "headers",
 	// And the config scopes a row names ("user" is policed already, as a role).
 	"local", "project", "plugin", "claudeai", "managed", "enterprise", "dynamic",
 

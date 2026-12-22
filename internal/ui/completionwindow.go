@@ -20,6 +20,12 @@ import (
 func (a App) windowed() App {
 	rows := completionRows
 	if id := a.completion.pane; a.completion.open() {
+		if !a.grid.Has(id) { // the room is in the grid as its first column's top
+			// Its pane is gone (⌃W, a /quit): a menu for a draft nobody holds any more,
+			// and nothing to measure it against.
+			a.completion = completion{pane: a.focus}
+			return a
+		}
 		if w, h, ok := a.paneSize(id); ok {
 			rows = clamp(a.menuRoom(id, w, h)-1, 1, completionRows) // one row is the key line
 		}

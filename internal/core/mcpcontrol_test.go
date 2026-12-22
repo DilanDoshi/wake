@@ -109,15 +109,15 @@ func TestAnMCPStatusReplyCarriesEveryServer(t *testing.T) {
 		got[s.Name] = s
 	}
 	echo := got["echo"]
-	if echo.State != MCPConnected || echo.Scope != "user" || echo.Transport != "stdio" ||
-		!strings.HasSuffix(echo.Target, "/echo_server.py") || echo.Info != "echo-probe 0.0.1" {
+	if echo.State != MCPConnected || echo.Scope != "user" ||
+		echo.Headers || !strings.HasSuffix(echo.Target, "/echo_server.py") {
 		t.Errorf("echo = %+v", echo)
 	}
 	if len(echo.Tools) != 2 || echo.Tools[0] != (MCPTool{Name: "echo", ReadOnly: true}) ||
 		echo.Tools[1] != (MCPTool{Name: "shout"}) {
 		t.Errorf("echo tools = %+v", echo.Tools)
 	}
-	if l := got["linear"]; l.State != MCPNeedsAuth || l.Transport != "http" || l.Target != "https://mcp.linear.app/mcp" {
+	if l := got["linear"]; l.State != MCPNeedsAuth || l.Target != "https://mcp.linear.app/mcp" {
 		t.Errorf("linear = %+v", l)
 	}
 	if b := got["broken"]; b.State != MCPFailed || !strings.Contains(b.Error, "ENOENT") || b.Target != "/nonexistent/mcp-server" {
@@ -377,7 +377,7 @@ func TestAClaudeAIConnectorDecodesAndConnectsOnReconnect(t *testing.T) {
 	}
 	before, after := servers("conn-02"), servers("conn-05")
 	drive := before["claude.ai Google Drive"]
-	if drive.Scope != MCPScopeClaudeAI || drive.Transport != "claudeai-proxy" || drive.State != MCPNeedsAuth {
+	if drive.Scope != MCPScopeClaudeAI || drive.State != MCPNeedsAuth {
 		t.Errorf("before the reconnect drive = %+v", drive)
 	}
 	if after["claude.ai Google Drive"].State != MCPConnected || len(after["claude.ai Google Drive"].Tools) == 0 {
@@ -415,4 +415,92 @@ func fixtureLineContaining(t *testing.T, name, marker string) string {
 	t.Helper()
 	line, _ := findFixtureLine(t, name, marker)
 	return line
+}
+
+// 2.1.354's status carries, per server, how it is reached (config.url makes it
+// remote) and which scope it came from; every state the /mcp page draws is in
+// the recording (testdata/stream/mcp-status-2-1-354.jsonl).
+func TestTheStatusOf2_1_354DecodesWhatTheDetailPageDraws(t *testing.T) {
+	ev := onlyEvent0(t, fixtureLineContaining(t, "mcp-status-2-1-354.jsonl", `"request_id":"mcp-01"`))
+	if ev.Kind != KindMCPReply || ev.MCP == nil {
+		t.Fatalf("kind %q, MCP %+v", ev.Kind, ev.MCP)
+	}
+	got := map[string]MCPServerStatus{}
+	for _, s := range ev.MCP.Servers {
+		got[s.Name] = s
+	}
+	for name, want := range map[string]struct {
+		state, scope string
+		tools        int
+	}{
+		"user-full":      {MCPConnected, MCPScopeUser, 13},
+		"user-http":      {MCPConnected, MCPScopeUser, 4},
+		"user-oauth":     {MCPNeedsAuth, MCPScopeUser, 0},
+		"user-slow":      {MCPPending, MCPScopeUser, 0},
+		"proj-shared":    {MCPConnected, MCPScopeProject, 2},
+		"local-off":      {MCPDisabled, MCPScopeLocal, 0},
+		"local-broken":   {MCPFailed, MCPScopeLocal, 0},
+		"local-notools":  {MCPConnected, MCPScopeLocal, 0},
+		"dyn-flag":       {MCPConnected, MCPScopeDynamic, 2},
+		"user-http-1125": {MCPConnected, MCPScopeUser, 4},
+	} {
+		s, ok := got[name]
+		if !ok {
+			t.Errorf("%s is missing from %d servers", name, len(got))
+			continue
+		}
+		if s.State != want.state || s.Scope != want.scope || len(s.Tools) != want.tools {
+			t.Errorf("%s = state %q scope %q tools %d; want %+v", name, s.State, s.Scope, len(s.Tools), want)
+		}
+	}
+	if s := got["user-http"]; s.Target != "http://127.0.0.1:18931/mcp" {
+		t.Errorf("a remote server's Target = %q, want its URL", s.Target)
+	}
+	if s := got["user-full"]; !strings.HasPrefix(s.Target, "python3 /tmp/probe/stdio_srv.py full ") {
+		t.Errorf("a stdio server's Target = %q, want its command line", s.Target)
+	}
+}
+
+// A server's static headers are its sign-in, and a header's value is a credential: the
+// status keeps only that there are some. Every remote kind the 2.1.354 status carries
+// is in the second recorded reply (testdata/stream/mcp-status-2-1-354.jsonl, mcp-02).
+func TestAServersHeadersAreCountedAndNeverKept(t *testing.T) {
+	ev := onlyEvent0(t, fixtureLineContaining(t, "mcp-status-2-1-354.jsonl", `"request_id":"mcp-02"`))
+	got := map[string]MCPServerStatus{}
+	for _, s := range ev.MCP.Servers {
+		got[s.Name] = s
+	}
+	for name, headers := range map[string]bool{"hdr-http": true, "usr-oauth": false, "sse-srv": false, "proj-http": false, "dyn-http": false, "loc-oauth": false} {
+		s, ok := got[name]
+		if !ok || s.Headers != headers {
+			t.Errorf("%s: found %v, Headers %v; want %v", name, ok, s.Headers, headers)
+		}
+	}
+	for _, name := range []string{"usr-oauth", "proj-http", "loc-http", "dyn-oauth", "hdr-http"} {
+		if want := "http://127.0.0.1:"; !strings.HasPrefix(got[name].Target, want) {
+			t.Errorf("%s: Target %q is not the URL", name, got[name].Target)
+		}
+	}
+	if got["sse-srv"].State != MCPFailed || got["usr-oauth"].State != MCPNeedsAuth || got["dyn-oauth"].Scope != MCPScopeDynamic {
+		t.Errorf("states or scopes lost: %+v %+v %+v", got["sse-srv"], got["usr-oauth"], got["dyn-oauth"])
+	}
+	line := `{"type":"control_response","response":{"subtype":"success","request_id":"r","response":{"mcpServers":[` +
+		`{"name":"h","status":"connected","config":{"type":"http","url":"https://x.example/mcp","headers":{"Authorization":"Bearer SECRET-VALUE"}}}]}}}`
+	for _, headers := range []string{`{}`, `null`, `[]`, `"x"`, `7`, `true`} {
+		odd := `{"type":"control_response","response":{"subtype":"success","request_id":"r","response":{"mcpServers":[` +
+			`{"name":"a","status":"connected","config":{"type":"http","url":"https://x.example/mcp","headers":` + headers + `}},` +
+			`{"name":"b","status":"failed","error":"e","config":{"type":"stdio","command":"c"}}]}}}`
+		ev := onlyEvent(t, odd, 0)
+		if ev.Kind != KindMCPReply || len(ev.MCP.Servers) != 2 || ev.MCP.Servers[0].Headers || ev.MCP.Servers[1].Error != "e" {
+			t.Errorf("headers %s: the status was lost or invented headers: %+v", headers, ev.MCP)
+		}
+	}
+	one := onlyEvent(t, line, 0).MCP.Servers[0]
+	raw, err := json.Marshal(one)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !one.Headers || strings.Contains(string(raw), "SECRET-VALUE") || strings.Contains(string(raw), "Authorization") {
+		t.Errorf("headers: %v, and the status as it travels is %s", one.Headers, raw)
+	}
 }
