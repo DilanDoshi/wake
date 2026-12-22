@@ -92,6 +92,11 @@ type Roster struct {
 	// whole values - and nil on the App's own.
 	retrying *map[string]apiRetry
 
+	// modes is the permission mode this client believes each session is in, set on
+	// the drawn copy by WithModes for the bypass marker. A pointer for retrying's
+	// reason, and nil on the App's own.
+	modes *map[string]string
+
 	// Selected is the agent the cursor is on, by id. Empty means none - which
 	// is the honest state for a fleet with nothing in it, and for a jump that
 	// found nothing to jump to.
@@ -139,6 +144,18 @@ type Roster struct {
 func (r Roster) WithRetrying(retrying map[string]apiRetry) Roster {
 	r.retrying = &retrying
 	return r
+}
+
+// WithModes is the modes this client believes, for the draw: an agent in bypass
+// wears the marker on its row.
+func (r Roster) WithModes(modes map[string]string) Roster {
+	r.modes = &modes
+	return r
+}
+
+// bypassing is whether id is believed to be in bypass, off the set the draw gave.
+func (r Roster) bypassing(id string) bool {
+	return r.modes != nil && (*r.modes)[id] == core.PermissionModeBypass
 }
 
 // retried is whether id's request is being retried, off the set the draw gave.
@@ -315,7 +332,7 @@ func (r Roster) rows(a Agent, subs []Task, width int) []string {
 	if a.State == rpc.StateWorking && r.retried(a.ID) {
 		glyph = retryGlyph
 	}
-	out := []string{r.headStyle(a).Render(headLine(a, glyph, width))}
+	out := []string{r.headStyle(a).Render(headLine(a, glyph, r.bypassing(a.ID) && markable(a.State), width))}
 	if a.Tool != "" {
 		// Indented to sit under the name rather than under the glyph: the glyph
 		// is the row's own column and what follows it is about the agent.
@@ -474,7 +491,7 @@ func copyStyle(a Agent) lipgloss.Style { return identityRowStyle(a, true).Faint(
 // Dropped rather than abbreviated further for the same reason `⌃Q` reads
 // `quit & park all`: a partial `↓ 12` is a *different number*, and a wrong
 // figure on screen is worse than no figure.
-func headLine(a Agent, glyph string, width int) string {
+func headLine(a Agent, glyph string, bypass bool, width int) string {
 	head := glyph + " " + a.Name
 	if a.Unread > 0 {
 		badge := " " + unreadBadge(a.Unread)
@@ -492,6 +509,15 @@ func headLine(a Agent, glyph string, width int) string {
 	// always-on, so it takes its column before the figure that drops first.
 	if a.loop.Active {
 		if marker := " " + loopGlyph; lipgloss.Width(head)+lipgloss.Width(marker) <= width {
+			head += marker
+		}
+	}
+	// The bypass marker follows the loop's, for the same reason: it is on while the
+	// mode holds, so it takes its column before the figure that drops first. Cut
+	// whole when the row has no room, never in part, and plain like the others - a
+	// styled run inside the row's own style would end its colour at the marker.
+	if bypass {
+		if marker := " " + bypassGlyph; lipgloss.Width(head)+lipgloss.Width(marker) <= width {
 			head += marker
 		}
 	}

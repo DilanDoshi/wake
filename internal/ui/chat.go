@@ -653,7 +653,7 @@ func (r Room) ScrollUp(lines int) Room {
 // zero Agent draws no bar, which is how an empty room is spelled.
 func (r Room) withBar(agent Agent, mode string, width int) Room {
 	key := barKey{
-		width: width, dir: agent.Cwd, model: agent.Model, mode: mode, state: agent.State,
+		width: width, dir: agent.Cwd, model: agent.Model, mode: mode, optedIn: agent.BypassAvailable, state: agent.State,
 		used: agent.ContextTokens, window: agent.ContextWindow, prs: agent.prs,
 		goal: agent.goal, loop: agent.loop,
 	}

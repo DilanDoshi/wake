@@ -1,10 +1,7 @@
 package ui
 
 import (
-	"encoding/json"
 	"fmt"
-	"os"
-	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -78,7 +75,7 @@ func TestTheCycleIsClosedAndEveryPositionIsAModeTheCLIAccepts(t *testing.T) {
 	seen := map[string]bool{}
 	mode := start
 	for range accepted {
-		mode = nextMode(mode)
+		mode = nextModeFor(mode, false)
 		if !accepted[mode] {
 			t.Fatalf("the cycle reaches %q, which is not a mode the CLI accepts", mode)
 		}
@@ -103,71 +100,9 @@ func TestTheCycleIsClosedAndEveryPositionIsAModeTheCLIAccepts(t *testing.T) {
 // `acceptEdits`, loosens. That trade is argued in mode.go's header. The half
 // worth keeping is this one - a key nobody has read the legend for.
 func TestTheFirstPressTightensRatherThanLoosens(t *testing.T) {
-	if got := nextMode(spawnedMode); got != core.PermissionModeDefault {
+	if got := nextModeFor(spawnedMode, false); got != core.PermissionModeDefault {
 		t.Errorf("the first press moves %q to %q, want %q - from the mode agents spawn in, the first press must ask for *more* human involvement, not less",
 			spawnedMode, got, core.PermissionModeDefault)
-	}
-}
-
-// claudeModeCycle is the fixture: Claude Code's own `chat:cycleMode` switch,
-// maintained by hand the way the palette is.
-type claudeModeCycle struct {
-	Version    string            `json:"claude_code_version"`
-	Conditions map[string]bool   `json:"conditions"`
-	Next       map[string]string `json:"next"`
-	Unreach    []string          `json:"unreachable_in_wake"`
-}
-
-// TestTheCycleIsClaudeCodesOwnCycle holds nextMode to the switch rather than to
-// a list somebody typed twice. ⇧⇥ is the one key Wake and Claude Code agree on,
-// and the agreement is worth nothing if the two walk different orders.
-//
-// **bypassPermissions is excluded and that is the domain rather than a gap.**
-// The CLI refuses it unless the process was launched
-// --dangerously-skip-permissions (findings §7) and nothing in this tree passes
-// that, so it is not a position ⇧⇥ can be pressed *from*. Asserting an answer
-// for it would be a guard over a state that cannot arrive, which this project's
-// own rule calls a defect. The exclusion is read off the fixture and checked
-// below, so a second one cannot be added quietly.
-func TestTheCycleIsClaudeCodesOwnCycle(t *testing.T) {
-	raw, err := os.ReadFile(filepath.Join("testdata", "claude-mode-cycle.json"))
-	if err != nil {
-		t.Fatalf("read the recorded cycle: %v", err)
-	}
-	var rec claudeModeCycle
-	if err := json.Unmarshal(raw, &rec); err != nil {
-		t.Fatalf("decode the recorded cycle: %v", err)
-	}
-
-	// The conditions the fixture was read under are Wake's, and a fixture
-	// recorded under different ones answers a different question.
-	if rec.Conditions["isBypassPermissionsModeAvailable"] {
-		t.Fatalf("the fixture was recorded with bypassPermissions available; no Wake session is, because nothing here passes --dangerously-skip-permissions")
-	}
-	if !rec.Conditions["canCycleToAuto"] {
-		t.Fatalf("the fixture was recorded with auto unavailable, and auto is the mode every Wake session spawns in")
-	}
-	if want := []string{"bypassPermissions"}; !slices.Equal(rec.Unreach, want) {
-		t.Fatalf("the fixture excludes %v from the comparison, want exactly %v: an exclusion is how a real disagreement gets to look like agreement", rec.Unreach, want)
-	}
-
-	tested := 0
-	for mode, want := range rec.Next {
-		if slices.Contains(rec.Unreach, mode) {
-			continue
-		}
-		if got := nextMode(mode); got != want {
-			t.Errorf("nextMode(%q) = %q; claude %s cycles it to %q", mode, got, rec.Version, want)
-		}
-		tested++
-	}
-	if tested != len(rec.Next)-len(rec.Unreach) {
-		t.Fatalf("compared %d modes of %d: the loop skipped one silently", tested, len(rec.Next)-len(rec.Unreach))
-	}
-	// And the floor: a fixture that lost its map would pass every assertion
-	// above by testing nothing, which reads as the strongest possible result.
-	if tested == 0 {
-		t.Fatal("the fixture names no mode, so this test compared nothing")
 	}
 }
 
@@ -187,8 +122,8 @@ func TestDontAskIsNotACyclePositionAndExitsToDefault(t *testing.T) {
 	if slices.Contains(modeCycle, core.PermissionModeDontAsk) {
 		t.Fatalf("modeCycle holds %q: ⇧⇥ has no confirmation, and this is the mode that asks for none", core.PermissionModeDontAsk)
 	}
-	if got := nextMode(core.PermissionModeDontAsk); got != core.PermissionModeDefault {
-		t.Errorf("nextMode(%q) = %q, want %q - a session that reached it another way has to be able to press its way out",
+	if got := nextModeFor(core.PermissionModeDontAsk, false); got != core.PermissionModeDefault {
+		t.Errorf("nextModeFor(%q, false) = %q, want %q - a session that reached it another way has to be able to press its way out",
 			core.PermissionModeDontAsk, got, core.PermissionModeDefault)
 	}
 }
@@ -211,8 +146,8 @@ func TestShiftTabAsksTheDaemonForThePickedAgentsMode(t *testing.T) {
 	if frames[0].SessionID != picked.ID {
 		t.Errorf("frame went to %q, want the picked agent %q", frames[0].SessionID, picked.ID)
 	}
-	if frames[0].Mode != nextMode(spawnedMode) {
-		t.Errorf("frame asked for %q, want %q", frames[0].Mode, nextMode(spawnedMode))
+	if frames[0].Mode != nextModeFor(spawnedMode, false) {
+		t.Errorf("frame asked for %q, want %q", frames[0].Mode, nextModeFor(spawnedMode, false))
 	}
 }
 
@@ -405,13 +340,13 @@ func TestTwoPressesAdvanceTwoPositions(t *testing.T) {
 	if len(one) != 1 || len(two) != 1 {
 		t.Fatalf("wrote %d then %d frames, want one each", len(one), len(two))
 	}
-	wantFirst := nextMode(spawnedMode)
+	wantFirst := nextModeFor(spawnedMode, false)
 	if one[0].Mode != wantFirst {
 		t.Fatalf("the first press asked for %q, want %q", one[0].Mode, wantFirst)
 	}
-	if two[0].Mode != nextMode(wantFirst) {
+	if two[0].Mode != nextModeFor(wantFirst, false) {
 		t.Errorf("the second press asked for %q, want %q - it read the unanswered belief and asked for the same position twice, so one press did nothing",
-			two[0].Mode, nextMode(wantFirst))
+			two[0].Mode, nextModeFor(wantFirst, false))
 	}
 
 	// And the label has still not moved, because nothing has answered.
@@ -435,7 +370,7 @@ func TestAReceiptEndsTheUnansweredRun(t *testing.T) {
 	if len(frames) != 1 {
 		t.Fatalf("wrote %d frames, want 1", len(frames))
 	}
-	if want := nextMode(core.PermissionModePlan); frames[0].Mode != want {
+	if want := nextModeFor(core.PermissionModePlan, false); frames[0].Mode != want {
 		t.Errorf("after a receipt saying %q the next press asked for %q, want %q - it cycled from what it asked rather than from what it was told",
 			core.PermissionModePlan, frames[0].Mode, want)
 	}

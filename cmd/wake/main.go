@@ -164,6 +164,7 @@ flags, on the verbs that start a session (` + list(spawningVerbs) + `):
   --add-dir <dir>         let this session's tools reach a directory outside its own; repeatable
   --debug-file <name>     write this session's debug log there, under the fleet's own debug directory
   --debug <categories>    narrow that log, as api,hooks or !1p,!file; needs --debug-file
+  --bypass-permissions    let ⇧⇥ reach bypassPermissions for this agent, after a confirm; it still starts in auto; not for manager
 
 flags, on wake status:
   --team <name>           only the agents on that team

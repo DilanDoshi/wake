@@ -64,7 +64,7 @@ typed into it, mention and all.
 | Key | Does |
 |---|---|
 | `⇥` | Complete the `/` or `@` word you are typing (see below). In main chat and in a conversation it does nothing else: the keys stay in their pane and the draft is left as typed. (`/board`, the `/resume` picker and the workflow save box read it first and give it their own job.) Stepping between panes is `⇧←` `⇧→` |
-| `⇧⇥` | Cycle the permission mode of the agent the roster has selected: `default` → `acceptEdits` → `plan` → `auto`, the same four Claude Code walks |
+| `⇧⇥` | Cycle the permission mode of the agent the roster has selected: `default` → `acceptEdits` → `plan` → `auto`, the same four Claude Code walks. An agent started with `--bypass-permissions` also walks `bypass` (between `plan` and `auto`, as Claude Code does), behind a confirm whose cursor starts on **Never mind** |
 | `⌃X` | Jump to the next blocked agent |
 | `⌃F` | **Jump to any agent by name** — a box over the composer, a few letters narrow the fleet, `↵` opens the agent in a new column (in a window one column wide, in place of the pane on screen, as a click on its row does), `⌃B` below, `⌃D` in the focused pane, `⎋` closes it. Also `/jump [<filter>]` (see [chapter 6](06-commands.md#jump--find-an-agent-by-name)) |
 | `⇧↑` `⇧↓` | Move the roster cursor — which is what the open keys below read. It stops on the channel headers too, `all` and each team's, where `↵` picks that channel for main chat. (Plain `↑↓` are prompt history; the roster took `⇧` when they did) |

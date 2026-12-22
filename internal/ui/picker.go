@@ -200,6 +200,9 @@ func (a App) pickerKey(m tea.KeyMsg) (App, tea.Cmd, bool) {
 	case tea.KeyEsc:
 		return a.closePicker(), nil, true
 	case tea.KeyEnter:
+		if m.Alt && a.picker.Word == bypassCommand {
+			return a.closePicker(), nil, true // ⌥↵ is a newline, never a confirm
+		}
 		next, cmd := a.confirmPicker()
 		return next, cmd, true
 	}
@@ -231,6 +234,12 @@ func (a App) confirmPicker() (App, tea.Cmd) {
 			return a, nil
 		}
 		return a.quitTeam(p.Team, p.Targets)
+	}
+	if p.Word == bypassCommand {
+		if chosen == bypassNeverMind {
+			return a, nil
+		}
+		return a.bypassChosen(p)
 	}
 
 	if chosen == typedEscape {
@@ -286,6 +295,8 @@ func (p Picker) View(width int) string {
 		return p.friendsView(width)
 	case quitCommand:
 		return p.quitView(width)
+	case bypassCommand:
+		return p.bypassView(width)
 	}
 	rows := make([]string, 0, len(p.Options)+2)
 	rows = append(rows, detailRow(p.Header(), width))

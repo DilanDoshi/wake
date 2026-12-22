@@ -8209,3 +8209,66 @@ read the operator's real config.
 **Checked live** (2026-12-20, Sonnet 5.5 at low effort on a real login, both transcripts checked for the model): a new `/tmp`
 folder was refused and the manager relayed the trust line; a new empty folder inside this trusted repository was started,
 with the line in main chat, and the line was still there after `⌃Q` and `wake`.
+
+## 2026-12-22 — bypass permissions are an agent's own opt-in, reached by ⇧⇥ behind a confirm (the owner, via wake-orch)
+
+The owner ruled that Claude Code's `bypassPermissions` becomes available in Wake, per agent and never by default. Until now Wake
+never passed claude's allow flag, so `set_permission_mode` for bypass was refused by claude for every session and the mode
+was unreachable by construction (`2026-08-12-permission-mode-findings.md` §7). That floor is now Wake's own.
+
+**What is built.**
+1. **Per agent, reachable, not started.** `wake new --bypass-permissions` and `/new --bypass-permissions` (a switch: it takes no
+   value) make the agent's process start with `--allow-dangerously-skip-permissions` and still spawn in `auto`. The flag that
+   would start a session in bypass, and the environment switch that allows it everywhere, are spelled nowhere
+   (`TestTheBypassFlagsAreSpelledOnlyInArgvAndOnlyAsTheAllowForm`). `wake manager --bypass-permissions` is refused: the shared
+   flag parser carries a per-flag list of verbs that never take it (`spawnFlag.notFor`).
+2. **⇧⇥ walks claude's own order for such an agent**: `default → acceptEdits → plan → bypassPermissions → auto`, observed in an
+   interactive claude 2.1.354 in a scratch HOME with and without the allow flag (`internal/ui/testdata/claude-mode-cycle.json`,
+   both cycles). Every other agent keeps the four-position cycle and is never walked into bypass.
+3. **A confirm stands in front of the step into bypass** (a `Picker` drawn as a question card, the team-quit confirm's shape):
+   cursor on **Never mind**, `esc` and Never mind change nothing, only **Bypass permissions** writes `set_permission_mode`. It holds
+   the agent it was opened for and asks again at confirm: a report that took the opt-in away, or an agent that parked, between the
+   open and the ↵ writes nothing. The label still moves on claude's receipt, never on the keystroke.
+4. **Always visible.** The status bar says `permissions: bypass` in the warning colour; the roster row (after the name, with the
+   goal and loop markers) and the board tile wear `‼` while the agent is believed to be in bypass and running. The belief is
+   not only one window's memory: the daemon notes the mode its last receipt, status frame or init named (`agent.mode`, in
+   memory, never persisted) and reports it for a running agent (`SessionStatus.PermissionMode`), and a window that has no
+   belief about an agent (a late attach, a frame gap, `forgotModes`) fills it from the report - never replacing one it holds,
+   since a report built before a receipt can arrive after it. Without that a window read `auto` for an agent still in bypass.
+   **Plan counts too**: claude says plan mode in a session started allowing bypass "won't ask before most edits or commands", so
+   for an opted-in agent the bar reads `plan (won't ask)` in the warning colour. (Whether plan also needs the confirm is the
+   owner's call; it has none today.)
+5. **A park keeps the opt-in and drops the mode.** `parkedRecord.AllowBypass` beside the budget; re-passed on a live wake and on a
+   wake from the book. The woken agent is back in `auto` and the existing notice says so. A fork, an import and a `/resume` of a bare
+   transcript carry none: a fork is a new agent with no flag to choose with, and an import is a hand-started claude.
+6. **The manager never has it.** `launchRefusal` refuses the manager's name with the opt-in whoever built the Config (the one door a
+   spawn frame, a wake and a resume all pass), a book row naming the manager is read as no opt-in (`bookBypass`), `FrameMode` stays
+   refused to it, and `spawn_agent` has no argument for it (`mcpguard_test.go` argues both verdicts). The daemon also refuses a
+   mode frame for bypass on an agent that did not opt in, with a sentence naming `--bypass-permissions`.
+7. **Refusals are claude's words.** A refused request is a receipt with subtype `error`, its reason and its own `error_code`
+   (`bypass_not_launched`, `mode-bypass-refused.jsonl`); the notice carries the reason with the code beside it
+   (`ControlResult.RefusalCode`, decoded behind the airlock), which is the one thing a reader can search for.
+
+**A session never starts in bypass**: every path starts in `spawnPermissionMode`, and `launchRefusal` refuses any other Config that names
+bypass as its start mode. `TestOnlyTheCarryingPathsSetTheOptInAndEveryStartModeIsTheSpawnConstant` reads the daemon's source for
+the places a Config gets its opt-in and its start mode.
+
+**Checked in claude 2.1.354** (scratch HOME, no model turn, `mode-bypass-allowed.jsonl`, `mode-bypass-refused.jsonl`): a headless
+process started with the allow flag accepts bypass, leaves it and re-enters it, with a `system/status` frame after each change and
+the next `init` reporting it; one started without answers `bypass_not_launched`. **A `--resume` with the allow flag and the spawn mode
+`auto` comes back in `auto`** even when the first process ended in bypass (probed with a no-login turn: the first init said
+`bypassPermissions`, the resumed one `auto`), so a woken agent really is in `auto`. **Interactive claude, unlike headless, asks the
+operator once to accept a warning when started with the allow flag**; a Wake agent is headless, so no such dialog appears. In an
+interactive session started with the allow flag, claude says `plan mode won't ask before most edits or commands`; Wake says the same,
+once, when such an agent enters plan.
+
+**Not closed.** The confirm is the UI's: the daemon socket has no caller auth, so a client that dials it can send `FrameMode` for
+bypass to an opted-in agent without it, as it can already send `FrameSpawn` with any directory. **And the opt-in is a spawn
+frame's field**, so any process that can dial the socket - an agent with Bash among them, since agents inherit `WAKE_SOCKET` -
+can send `FrameSpawn{AllowBypass: true}`, mint an opted-in agent and then move it into bypass with a raw `FrameMode`. The
+operator's choice is binding on the keys and on the manager's tool, not on the socket. What the daemon enforces is the
+opt-in, which it keeps in its own memory and the park book. The manager's `send` verdict is re-argued for this in
+`mcpguard_test.go`: it can message an agent in bypass, and is not shown which are. A hand-edited park book can give an ordinary agent the opt-in, which is
+the operator's own file. Claude's refusals for root, managed `disableBypassPermissionsMode` and `--restricted` were not
+reproduced (none applies to this machine); they reach the operator as the notice above, or as an agent that fails to start if
+claude refuses the allow flag itself.
