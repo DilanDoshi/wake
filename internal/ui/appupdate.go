@@ -101,6 +101,8 @@ func (a App) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 	case mcpSignedInMsg:
 		return a.mcpSignedIn(m)
+	case mcpSignedOutMsg:
+		return a.mcpSignedOut(m)
 
 	case tea.BlurMsg:
 		a = a.withWindowFocus(false) // and on to the composer, whose caret stops blinking
@@ -157,6 +159,8 @@ func (a App) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		if a, dragEsc = a.dragKey(m); dragEsc {
 			return a, nil // esc ends a drag and is nothing else
 		}
+		// ⌃W takes the menus over its pane along, before they can swallow it. See ctrlw.go.
+		a = a.closedUnderCtrlW(m)
 		// Before anything acts on a draft - the view hides its pane's. See workflowKey.
 		next, cmd, took := a.workflowKey(m)
 		if took {

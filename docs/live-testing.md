@@ -447,35 +447,45 @@ back.**
 
 ## 8a. Named fleets — several Wakes at once, in one directory
 
-**New 2026-08-15, and never run outside a test.** A fleet is a directory under `~/.wake/fleets/`
-holding its own socket; everything else it owns is a file beside that socket. A bare `wake` is the
-unnamed fleet at `~/.wake/` and is unchanged, so every agent and park book you already have is
-still that one's.
+A fleet is a directory under `~/.wake/fleets/` holding its own socket; everything else it owns is a
+file beside that socket. The **unnamed fleet** is `~/.wake/` itself: a verb with no `--fleet` (`wake
+status`, `wake new`, `wake stop`) reaches it, and `wake --fleet default` names it. A bare `wake` is
+not that fleet: it starts a **new named one** (unless `$WAKE_SOCKET` is set, where it opens the fleet on
+that socket). So the sessions a machine had before named fleets are the unnamed fleet's, still there
+and still its own.
 
-- [ ] **A bare `wake` starts a *new* fleet every time**, prints its name, and opens it. Run it
-      twice and you have two. This is the change with the sharpest edge on it: the obvious command
-      is no longer the way back to what you had.
-- [ ] `wake --fleet <name>` from that line comes back to the one it named.
-- [ ] **`wake --fleet default` reaches the fleet you already had** - the 8 sessions in
-      `~/.wake/parked.json`. That word is the only way to it now, and if it does not work, every
-      fleet on this machine from before today is stranded. Check this one first.
+- [ ] **A bare `wake` starts a *new* fleet every time**, prints its name and the command that comes
+      back to it (``fleet <name>. `wake --fleet <name>` comes back to it; `wake fleets` lists them all.``),
+      and opens it. Run it twice and you have two. This is the sharpest edge here: the obvious
+      command is not the way back to what you had.
+- [ ] `wake --fleet <name>` from that line comes back to the one it named, as `⌃Q` left it.
+- [ ] **`wake --fleet default` opens the unnamed fleet**, with whatever `~/.wake/parked.json` and the
+      roster beside it hold. It is the way to that fleet's main chat, and if it does not work, every
+      session on a machine from before named fleets is stranded. Check this one first on such a machine.
 - [ ] `wake --fleet a` and `wake --fleet b` **in this same directory**, in two terminals. Two
       separate fleets, each with its own agents. Neither should list the other's.
-- [ ] `wake fleets` names both. With none, it says how to make one.
-- [ ] A bare `wake` afterwards is still the fleet you had — the 8 sessions in `~/.wake/parked.json`,
-      not an empty one. **If that is wrong, the default fleet moved and every existing fleet on the
-      machine went with it**, which is the one failure here that loses something.
+- [ ] `wake fleets` names both, each with its state (`running`, `parked`, `crashed`, `stopped` or
+      `unreadable`), and the unnamed fleet as `default` when `~/.wake` holds one. With none at all, it
+      says how to make one.
+- [ ] After all of the above, `wake status` with no `--fleet` is still the unnamed fleet's, not an
+      empty one or one of these. **If a bare `wake` ever opens the unnamed fleet, or a verb with no
+      `--fleet` ever lands on a named one, the default moved and every existing session on the machine
+      went with it**, which is the one failure here that loses something.
 - [ ] `⌃Q` in one fleet and check the other keeps running. They are separate daemons, so quitting
-      one is not quitting the other — and the exit line does not say which one it parked.
-- [ ] `wake --fleet a status` and `wake --fleet a stop` address that fleet and no other.
+      one is not quitting the other. The exit line names the fleet it parked, as the `wake --fleet
+      <name>` that brings it back; read that it is the right one. `⌃O` then `↵` in the other prints the
+      three commands that reach a fleet with no window open (`wake --fleet <name>` · `… status` · `… stop`).
+- [ ] `wake --fleet a status` and `wake --fleet a stop` address that fleet and no other. A stopped
+      named fleet is removed: it leaves `wake fleets` and its name is free, unless something Wake does
+      not own is in its directory (`stopped · keeps …`). The unnamed fleet is never removed.
 - [ ] **Two windows side by side are told apart by their tab titles and their exit lines.** Main
       chat's frame does not name its fleet, but the terminal's tab title does (`wake fleets`' name;
-      `default` for the unnamed fleet, `wake` for a socket set by hand) and so do the `⌃Q`, `⌃O`
-      and way-back lines the shell is left with. Say whether that is enough in practice, or whether
-      the frame should carry it (the awareness strip's `#workspace` segment names a directory, not
-      the fleet).
+      `default` for the unnamed fleet, `wake` for a socket set by hand), and so do the `⌃Q`, `⌃O`
+      and way-back lines the shell is left with, and a bare `/wake-name` says it. Say whether that is
+      enough in practice, or whether the frame should carry it (the awareness strip's `#workspace`
+      segment names the focused conversation's directory, and nothing in main chat).
 - [ ] A silly name — `wake --fleet ../escape` — is refused with a sentence rather than writing a
-      socket somewhere. The suite covers twelve of these; this is the one that matters if the
+      socket somewhere. The suite covers the shapes of these; this is the one that matters if the
       refusal ever regresses.
 
 ## 9. The notice row

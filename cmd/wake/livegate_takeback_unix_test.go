@@ -24,7 +24,7 @@ func TestLiveTakeBackInMainChatNeverRunsTheLine(t *testing.T) {
 		t.Fatalf("the turn never started.\n%s", s.dump())
 	}
 	closeConversation(t, s, "maya") // main chat is left holding the keys
-	line := "@maya Also reply with the word MANGO spelled backwards, in capital letters."
+	line := "@maya " + alsoReversed("MANGO")
 	s.send(line + "\r")
 	s.settle()
 
@@ -46,7 +46,12 @@ func TestLiveTakeBackInMainChatNeverRunsTheLine(t *testing.T) {
 		t.Errorf("the agent answered a line that was taken back.\n%s", s.dump())
 	}
 	r.note()
-	if strings.Contains(liveTranscript(t, liveSessionID(t, "maya")), "MANGO") {
+	// The transcript holds the first turn's prompt, so a read that found nothing cannot pass the absence below.
+	transcript := liveTranscript(t, liveSessionID(t, "maya"))
+	if !strings.Contains(transcript, "KIWI") {
+		t.Fatalf("the agent's transcript lacks the first turn: the absence check below would pass on nothing.")
+	}
+	if strings.Contains(transcript, "MANGO") {
 		t.Errorf("the taken-back line is in the agent's transcript: claude was given it.")
 	}
 }

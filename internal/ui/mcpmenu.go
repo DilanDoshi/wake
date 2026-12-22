@@ -1,8 +1,9 @@
 package ui
 
 // `/mcp`: one agent's MCP servers, drawn the way Claude Code's own /mcp menu
-// draws them - a list grouped by where each server is configured, a detail view
-// with numbered actions, and the server's tools.
+// draws them - a list grouped by where each server is configured, a server's
+// page with its actions, its tools and a tool's page (mcpmenuview.go,
+// mcpdetailview.go).
 //
 // # Why this is live rather than a health check
 //
@@ -26,6 +27,8 @@ package ui
 
 import (
 	"fmt"
+	"slices"
+	"strings"
 
 	tea "github.com/charmbracelet/bubbletea"
 
@@ -47,22 +50,36 @@ const (
 	mcpList mcpLevel = iota
 	mcpDetail
 	mcpTools
+	mcpTool
 )
 
-// mcpAction is one numbered row of the detail view, in Claude Code's words.
+// mcpAction is one row of a server's page, in Claude Code's words.
 type mcpAction string
 
 const (
 	actViewTools mcpAction = "View tools"
 	actAuth      mcpAction = "Authenticate"
+	actReauth    mcpAction = "Re-authenticate"
+	actClear     mcpAction = "Clear authentication"
 	actReconnect mcpAction = "Reconnect"
 	actEnable    mcpAction = "Enable"
-	actDisable   mcpAction = "Disable"
+	actDisable   mcpAction = "Disable in this project"
+	actBack      mcpAction = "Back"
 )
 
-// mcpAskSignIn is the busy word while a sign-in holds the terminal; the other
-// busy values are the core.MCPAsk* word the reply will carry.
-const mcpAskSignIn = "sign-in"
+// The busy words of the two actions no daemon reply answers - a sign-in holds the
+// terminal, a sign-out runs claude once - beside the core.MCPAsk* words the
+// others wait on.
+const (
+	mcpAskSignIn = "sign-in"
+	mcpAskClear  = "sign-out"
+)
+
+// What a finished action says, in Claude Code's words (2.1.354), as a notice.
+const (
+	mcpReconnected       = "Reconnected to %s."
+	mcpCouldNotReconnect = "Couldn't reconnect to %s"
+)
 
 // MCPMenu is the open menu. Session is the agent whose servers these are, and
 // "" means there is no menu; Pane is the pane it was opened in and is drawn in.
@@ -77,11 +94,23 @@ type MCPMenu struct {
 	Server  string // the server the detail and tools views show
 	Action  int    // the detail view's action, or the tools view's row
 	Busy    string // the ask in flight on Server, until its reply lands
-	Result  string // what the last action came back as
-	Failed  bool
+	Result  string // why the last action did not work, shown under the page's rows
+
+	// AfterSignIn is the reconnect Busy waits on being a finished sign-in's, which
+	// the sweep's notice answers rather than "Reconnected to".
+	AfterSignIn bool
 }
 
 func (m MCPMenu) Open() bool { return m.Session != "" }
+
+// idle is the menu with nothing in flight: Busy, and what rides on it, go together.
+func (m MCPMenu) idle() MCPMenu { m.Busy, m.AfterSignIn = "", false; return m }
+
+// waitsOnDaemon is an ask in flight that a daemon reply will answer, and so a
+// gap may have eaten: a sign-in or a sign-out is the terminal's or a process's.
+func (m MCPMenu) waitsOnDaemon() bool {
+	return m.Busy != "" && m.Busy != mcpAskSignIn && m.Busy != mcpAskClear
+}
 
 // mcpState is everything /mcp keeps on the App: the menu, cmd/wake's terminal
 // hand-off, a sign-in's fleet sweep, and the asks a reply owes the daemon -
@@ -134,26 +163,53 @@ func (m MCPMenu) server() (core.MCPServerStatus, bool) {
 	return core.MCPServerStatus{}, false
 }
 
-// actions are what the detail view offers a server in this state: only what
-// could help it, the way Claude Code's own menu hides Authenticate from a
-// server that is already connected.
+// mcpByURL is a server reached by URL, which is what its Target says whatever
+// else a status carried: the scheme is the whole test, so an older daemon, a type
+// the config left out or a type this build has not seen cannot hide one. A stdio
+// command that merely names a URL is a command, and starts with the program.
+func mcpByURL(s core.MCPServerStatus) bool {
+	target := strings.ToLower(s.Target)
+	for _, scheme := range []string{"https://", "http://", "wss://", "ws://"} {
+		if strings.HasPrefix(target, scheme) {
+			return true
+		}
+	}
+	return false
+}
+
+// mcpSignsIn is a server claude's own sign-in and sign-out can reach, and Claude
+// offers them: a remote one whose sign-in is OAuth, in a config the CLI reads. A
+// static header is its own sign-in (Claude shows it "authenticated" and offers
+// neither action), a connector is signed in on claude.ai, and a --mcp-config server
+// lives in no file `claude mcp` could look it up in.
+func mcpSignsIn(s core.MCPServerStatus) bool {
+	return mcpByURL(s) && !s.Headers && s.Scope != core.MCPScopeClaudeAI && s.Scope != core.MCPScopeDynamic
+}
+
+// actions are what a server's page offers in this state, in Claude Code's order:
+// only what could help it. A session does not say whether a remote server is
+// signed in, so a connected or failed one offers both ways to change that.
 func (m MCPMenu) actions() []mcpAction {
 	s, ok := m.server()
 	if !ok {
 		return nil
 	}
-	switch s.State {
-	case core.MCPConnected:
-		return []mcpAction{actViewTools, actReconnect, actDisable}
-	case core.MCPNeedsAuth:
-		if s.Scope == core.MCPScopeClaudeAI {
-			return []mcpAction{actReconnect, actDisable} // signed in on claude.ai; see mcpConnectorSignIn
-		}
-		return []mcpAction{actAuth, actDisable}
-	case core.MCPDisabled:
-		return []mcpAction{actEnable}
+	switch {
+	case s.State == core.MCPDisabled:
+		return []mcpAction{actEnable, actBack}
+	case s.State == core.MCPNeedsAuth && s.Scope == core.MCPScopeClaudeAI:
+		return []mcpAction{actReconnect, actDisable, actBack} // signed in on claude.ai; see mcpConnectorSignIn
+	case s.State == core.MCPNeedsAuth:
+		return []mcpAction{actAuth, actDisable, actBack}
 	}
-	return []mcpAction{actReconnect, actDisable}
+	var acts []mcpAction
+	if s.State == core.MCPConnected && len(s.Tools) > 0 {
+		acts = append(acts, actViewTools)
+	}
+	if mcpSignsIn(s) && (s.State == core.MCPConnected || s.State == core.MCPFailed) {
+		acts = append(acts, actReauth, actClear)
+	}
+	return append(acts, actReconnect, actDisable, actBack)
 }
 
 // mcpMenuKey is the menu's keys, read above App.key's switch. It takes every
@@ -173,6 +229,8 @@ func (a App) mcpMenuKey(m tea.KeyMsg) (App, tea.Cmd, bool) {
 		return next, cmd, true
 	case mcpTools:
 		return a.mcpToolsKey(menu, m), nil, true
+	case mcpTool:
+		return a.mcpToolKey(menu, m), nil, true
 	}
 	return a.mcpListKey(menu, m), nil, true
 }
@@ -189,7 +247,8 @@ func (a App) mcpListKey(menu MCPMenu, m tea.KeyMsg) App {
 			if name := servers[menu.Cursor].Name; name != menu.Server {
 				// Busy is the shown server's; another's in-flight ask must not
 				// block this one, and its reply is then no longer this view's.
-				menu.Server, menu.Busy, menu.Result, menu.Failed = name, "", "", false
+				menu = menu.idle()
+				menu.Server, menu.Result = name, ""
 			}
 			menu.Level, menu.Action = mcpDetail, 0
 		}
@@ -207,10 +266,6 @@ func (a App) mcpDetailKey(menu MCPMenu, m tea.KeyMsg) (App, tea.Cmd) {
 		menu.Action = clamp(menu.Action+arrowStep(m), 0, max(len(acts)-1, 0))
 	case tea.KeyEnter:
 		return a.mcpRun(menu, menu.Action)
-	case tea.KeyRunes:
-		if d := digit(m); d > 0 {
-			return a.mcpRun(menu, d-1)
-		}
 	}
 	a.mcpUI.menu = menu
 	return a, nil
@@ -223,6 +278,19 @@ func (a App) mcpToolsKey(menu MCPMenu, m tea.KeyMsg) App {
 		menu.Level, menu.Action = mcpDetail, 0
 	case tea.KeyUp, tea.KeyDown:
 		menu.Action = clamp(menu.Action+arrowStep(m), 0, max(len(s.Tools)-1, 0))
+	case tea.KeyEnter:
+		if menu.Action < len(s.Tools) {
+			menu.Level = mcpTool
+		}
+	}
+	a.mcpUI.menu = menu
+	return a
+}
+
+// mcpToolKey is a tool's page, which has nothing to choose: esc goes back to the list.
+func (a App) mcpToolKey(menu MCPMenu, m tea.KeyMsg) App {
+	if m.Type == tea.KeyEsc {
+		menu.Level = mcpTools
 	}
 	a.mcpUI.menu = menu
 	return a
@@ -235,14 +303,6 @@ func arrowStep(m tea.KeyMsg) int {
 	return 1
 }
 
-// digit is 1-9 for a single digit rune, and 0 for anything else.
-func digit(m tea.KeyMsg) int {
-	if len(m.Runes) != 1 || m.Runes[0] < '1' || m.Runes[0] > '9' {
-		return 0
-	}
-	return int(m.Runes[0] - '0')
-}
-
 // mcpRun is one action, chosen. Nothing moves until the agent answers, and a
 // second action waits for the first's reply rather than racing it.
 func (a App) mcpRun(menu MCPMenu, i int) (App, tea.Cmd) {
@@ -251,7 +311,7 @@ func (a App) mcpRun(menu MCPMenu, i int) (App, tea.Cmd) {
 		a.mcpUI.menu = menu
 		return a, nil
 	}
-	menu.Action, menu.Result, menu.Failed = i, "", false
+	menu.Action, menu.Result = i, ""
 	s, _ := menu.server()
 	kind, ask := "", ""
 	switch acts[i] {
@@ -259,8 +319,14 @@ func (a App) mcpRun(menu MCPMenu, i int) (App, tea.Cmd) {
 		menu.Level, menu.Action = mcpTools, 0
 		a.mcpUI.menu = menu
 		return a, nil
-	case actAuth:
+	case actBack:
+		menu.Level, menu.Action = mcpList, 0
+		a.mcpUI.menu = menu
+		return a, nil
+	case actAuth, actReauth:
 		return a.authenticate(menu, s)
+	case actClear:
+		return a.clearAuthentication(menu, s)
 	case actReconnect:
 		kind, ask = rpc.FrameMCPReconnect, core.MCPAskReconnect
 	case actEnable:
@@ -287,34 +353,78 @@ func (a App) observedMCP(sessionID string, ev core.Event) App {
 		return a
 	}
 	if r.Ask == core.MCPAskServers {
+		on := menu.selected()
 		menu.Loaded, menu.Servers = true, r.Servers
 		menu.Cursor = clamp(menu.Cursor, 0, max(len(r.Servers)-1, 0))
 		if _, still := menu.server(); menu.Level != mcpList && !still {
 			menu.Level = mcpList
 		}
-		menu.Action = clamp(menu.Action, 0, max(len(menu.actions())-1, 0))
-		a.mcpUI.menu = menu
+		a.mcpUI.menu = menu.keptOn(on)
 		return a
 	}
 	if r.Server != menu.Server || r.Ask != menu.Busy {
 		return a
 	}
-	menu.Busy = ""
-	if r.Error != "" {
-		menu.Result, menu.Failed = r.Error, true
-	} else {
-		menu.Result = mcpDone[r.Ask]
-		a = a.oweMCP(rpc.Frame{Kind: rpc.FrameMCPList, SessionID: sessionID})
+	return a.mcpActionLanded(menu, r)
+}
+
+// selected is the action the cursor is on, by name: "" off a server's page.
+func (m MCPMenu) selected() mcpAction {
+	acts := m.actions()
+	if m.Level != mcpDetail || m.Action >= len(acts) {
+		return ""
+	}
+	return acts[m.Action]
+}
+
+// keptOn is the menu with its cursor placed again after the servers changed. A
+// refreshed page can have more or fewer actions, so the one the cursor was on
+// stays under it by name (a retry's Enter never lands on Disable); a tool is kept
+// by its place, bounded, and its page goes back to the tool list when it is gone.
+func (m MCPMenu) keptOn(was mcpAction) MCPMenu {
+	switch m.Level {
+	case mcpDetail:
+		acts := m.actions()
+		m.Action = clamp(m.Action, 0, max(len(acts)-1, 0))
+		if i := slices.Index(acts, was); i >= 0 {
+			m.Action = i
+		}
+	case mcpTools, mcpTool:
+		s, _ := m.server()
+		gone := m.Action >= len(s.Tools)
+		m.Action = clamp(m.Action, 0, max(len(s.Tools)-1, 0))
+		if m.Level == mcpTool && gone {
+			m.Level = mcpTools
+		}
+	}
+	return m
+}
+
+// mcpActionLanded is an action's answer, ending as Claude Code's menu does: a
+// reconnect that worked closes the menu on a line, one that did not stays on
+// the page saying so, and a switch on or off goes back to the list. Every
+// outcome but a closed menu asks for a fresh list, so the page shows the live state.
+func (a App) mcpActionLanded(menu MCPMenu, r core.MCPResult) App {
+	afterSignIn := menu.AfterSignIn
+	menu = menu.idle()
+	list := rpc.Frame{Kind: rpc.FrameMCPList, SessionID: menu.Session}
+	switch {
+	case r.Error != "" && r.Ask == core.MCPAskReconnect:
+		menu.Result = fmt.Sprintf(mcpCouldNotReconnect, r.Server)
+		a = a.oweMCP(list)
+	case r.Error != "":
+		menu.Result = r.Error
+	case r.Ask == core.MCPAskReconnect:
+		if !afterSignIn { // a sign-in's own closing line comes from its sweep
+			notice.Report(mcpReconnected, r.Server)
+		}
+		return a.closeMCP()
+	default:
+		menu.Level, menu.Action = mcpList, 0
+		a = a.oweMCP(list)
 	}
 	a.mcpUI.menu = menu
 	return a
-}
-
-// mcpDone is what a successful action says, beside the ✔.
-var mcpDone = map[string]string{
-	core.MCPAskReconnect: "reconnected",
-	core.MCPAskEnable:    "enabled",
-	core.MCPAskDisable:   "disabled",
 }
 
 func (a App) oweMCP(f rpc.Frame) App {
@@ -351,8 +461,9 @@ const mcpNoAnswer = "no answer came back; the list below is fresh - try again"
 func (a App) forgotMCP() App {
 	menu := a.mcpUI.menu
 	if menu.Open() {
-		if menu.Busy != "" && menu.Busy != mcpAskSignIn {
-			menu.Busy, menu.Result, menu.Failed = "", mcpNoAnswer, true
+		if menu.waitsOnDaemon() {
+			menu = menu.idle()
+			menu.Result = mcpNoAnswer
 			a.mcpUI.menu = menu
 		}
 		a = a.oweMCP(rpc.Frame{Kind: rpc.FrameMCPList, SessionID: menu.Session})
@@ -378,8 +489,9 @@ func (a App) mcpRefused(id, why string) App {
 	case !menu.Open() || menu.Session != id:
 	case !menu.Loaded:
 		a = a.closeMCP()
-	case menu.Busy != "" && menu.Busy != mcpAskSignIn:
-		menu.Busy, menu.Result, menu.Failed = "", why, true
+	case menu.waitsOnDaemon():
+		menu = menu.idle()
+		menu.Result = why
 		a.mcpUI.menu = menu
 	}
 	sw := a.mcpUI.sweep
@@ -395,14 +507,14 @@ func (a App) mcpLive(id string) bool {
 	return ok && agent.State != rpc.StateParked && agent.State != rpc.StateEnded
 }
 
-// title heads the menu's box.
+// mcpTitle heads the menu's box, before the agent whose servers these are.
+const mcpTitle = "MCP · "
+
+// title heads the menu's box, naming the server on every page under the list so
+// a page scrolled short of its own heading still says whose it is.
 func (m MCPMenu) title() string {
-	switch m.Level {
-	case mcpDetail:
-		return fmt.Sprintf("%s · %s%s", m.Server, agentPrefix, m.Name)
-	case mcpTools:
-		s, _ := m.server()
-		return m.Server + " · " + plural(len(s.Tools), "tool")
+	if m.Level == mcpList {
+		return mcpTitle + agentPrefix + m.Name
 	}
-	return "Manage MCP servers · " + agentPrefix + m.Name
+	return mcpTitle + m.Server + " · " + agentPrefix + m.Name
 }
