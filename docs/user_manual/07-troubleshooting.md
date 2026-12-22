@@ -122,8 +122,15 @@ reset, or when you sign in to another account` until a turn goes through.
 You don't have to send anything. Wake writes `continue` to every agent the limit stopped, once, either
 when the reset it named has passed or as soon as you sign in to a different Claude account in any
 other terminal (`/login` in another Claude Code session counts). It shows as `↻ resumed after the
-usage limit`, not as your words. When the limit stops an agent again each time you switch accounts, main chat
-folds its repeated resumes into the first line, `↻ … resumed after the usage limit ×3`, and main chat
+usage limit`, not as your words. Claude's config file can name the new account before it can be used, so on a
+login Wake first asks `claude auth status` whether it reads. While it says signed out Wake looks up to four times (at once, then after 2, 4
+and 8 seconds) and resumes anyway 16 seconds after the fourth. A resume that a process still on the old login answers ("Not logged in", or the
+same limit again) is tried after 15 seconds, 1 minute and 5 minutes. Main chat tells every resume as it goes:
+`↻ resuming kit after the usage limit…`, then `↻ kit resumed after the usage limit` once the agent's own words arrive;
+`↻ kit: the new login isn't ready yet - trying again in 1m` when the login was not usable yet (or `… stopped trying until the
+next login or the reset` when no try is left); and `… - and stopped again` when the resumed turn failed another way. When an agent is resumed, answers, and is
+stopped by the limit again after another account switch, main chat folds the resumes into one line, `↻ … resumed after the usage limit ×3`; a resume
+that fails at once is told by that line (`… stopped again`, `isn't ready yet`) and is not counted. Main chat
 narrowed to one agent or team draws only that agent's own. If you message the agent first, the resume waits for that turn, and
 if it goes through nothing more is sent; `esc` on the agent cancels the resume. Signing in again to the same account changes nothing — only
 a different account, or the reset, lifts the limit.
@@ -139,7 +146,7 @@ with a status reads `API error 529` instead.
 When claude gives up, the notice row keeps `@x: … — Wake resumes it when the connection is back`. You
 don't have to send anything: Wake writes `continue` to the agent once, as soon as another agent's turn
 goes through or the machine reports a network change, and draws it as
-`↻ resumed after the connection came back`, not as your words.
+`↻ resumed after the connection came back` (first `↻ resuming … after the connection came back…`), not as your words.
 
 ## A key does nothing
 
