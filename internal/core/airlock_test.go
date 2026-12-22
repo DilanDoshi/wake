@@ -256,8 +256,10 @@ var claudeWireVocabulary = wordSet([]string{
 	// is the Workflow tool's own input key, also on the record; workflowProgress
 	// is the record's snapshot wrapper, distinct from the stream's
 	// workflow_progress above. Wake's own word for the whole record is
-	// WorkflowRun. See DecodeWorkflowRun.
-	"workflowName", "summary", "startTime", "totalTokens", "script", "workflowProgress",
+	// WorkflowRun. See DecodeWorkflowRun. "runId" is the record's own id, the
+	// handle the Workflow tool's resumeFromRunId takes (findings.md, section 8);
+	// WorkflowRun.RunID is Wake's.
+	"workflowName", "summary", "startTime", "totalTokens", "script", "workflowProgress", "runId",
 
 	// The Agent SDK's stopTask(taskId) (findings.md §6), the wire form of the
 	// control_request EncodeStopTask sends. "task_id" is already policed above.
@@ -908,7 +910,9 @@ var notNamedByTheAirlock = map[string]string{
 // 283 → 285: "apiKeySource" and "tokenSource", where a session's login came from,
 // read off init and an initialize receipt's account. api-error-env-key.jsonl,
 // api-error-env-token.jsonl.
-const policedWordCount = 285
+// 285 → 286: "runId", the run record's own id a workflow relaunch names.
+// testdata/workflow/run-agent-error.json.
+const policedWordCount = 286
 
 // notWireVocabulary is every remaining string the airlock names: Wake's own
 // error text and the formatting constants. Import paths are skipped

@@ -9,7 +9,10 @@ package core
 // from Claude - workflowSnapshotOf and workflowOf in protocol.go do that
 // reading and build these values.
 
-import "time"
+import (
+	"strings"
+	"time"
+)
 
 // WorkflowUpdate is a workflow task's own half of a TaskUpdate.
 //
@@ -106,6 +109,7 @@ type WorkflowAgent struct {
 // in encode.go builds one; internal/daemon reads the file.
 type WorkflowRun struct {
 	TaskID   string            `json:"task"`
+	RunID    string            `json:"run,omitempty"` // the id a relaunch names; "" when the record's was not the shape claude writes
 	Name     string            `json:"name"`
 	Summary  string            `json:"summary,omitempty"`
 	Status   TaskStatus        `json:"status"`
@@ -114,6 +118,25 @@ type WorkflowRun struct {
 	Duration time.Duration     `json:"duration,omitempty"`
 	Script   string            `json:"script,omitempty"` // the daemon's, for a save; never sent to a client
 	Progress *WorkflowSnapshot `json:"progress,omitempty"`
+}
+
+// maxRunIDLen bounds a run id: claude writes wf_ and eleven characters.
+const maxRunIDLen = 64
+
+// runIDOf is id when it is a run id's shape - wf_, then letters, digits and
+// dashes - and "" otherwise. It names the run in a message to an agent, so a
+// record that says anything else is read as having none.
+func runIDOf(id string) string {
+	rest, ok := strings.CutPrefix(id, "wf_")
+	if !ok || rest == "" || len(id) >= maxRunIDLen {
+		return ""
+	}
+	for _, r := range rest {
+		if r != '-' && (r < '0' || r > '9') && (r < 'a' || r > 'z') && (r < 'A' || r > 'Z') {
+			return ""
+		}
+	}
+	return id
 }
 
 // DecodeSidechainLine decodes one line of a workflow agent's own on-disk
