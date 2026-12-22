@@ -111,7 +111,7 @@ func TestAnUnexpectedWindowShapeKeepsTheFrame(t *testing.T) {
 	ev := onlyEvent(t, bad, 0)
 	// A warning always carries the window it names (ratelimitwarning_test.go), so
 	// "no reading" is no window figure, not no SessionUsage.
-	if u := ev.SessionUsage; u != nil && (!u.Resets.IsZero() || u.Week != nil) {
+	if u := ev.SessionUsage; u != nil && (u.Used != 0 || !u.Resets.IsZero() || u.Week != nil || u.Warned || u.Limited) {
 		t.Errorf("a five-hour window of the wrong shape left a reading: %+v", u)
 	}
 	if ev.Kind != KindRateLimit || ev.Notice != NoticeRateLimited {

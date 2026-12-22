@@ -250,14 +250,35 @@ func namedWindow(r *wireRateLimit) *NamedWindow {
 		n.Which = LimitWeek
 	}
 	var used *float64
-	if json.Unmarshal(r.Used, &used) == nil {
+	if json.Unmarshal(r.Used, &used) == nil && used != nil && *used >= 0 && *used <= maxUsedShare {
 		n.Used = used
 	}
 	var resets *int64
-	if json.Unmarshal(r.Resets, &resets) == nil && resets != nil && *resets != 0 {
-		n.Resets = time.Unix(*resets, 0)
+	if json.Unmarshal(r.Resets, &resets) == nil && resets != nil {
+		n.Resets, _ = resetTime(*resets)
 	}
 	return n
+}
+
+// maxUsedShare bounds a window's share used (1 is the limit): past it, or below
+// zero, a figure is a malformed frame's, and would print as a garbage percent.
+const maxUsedShare = 100
+
+// The Unix times a reset may hold, which are the calendar's years 1 to 9999.
+var (
+	firstReset = time.Date(1, 1, 1, 0, 0, 0, 0, time.UTC).Unix()
+	lastReset  = time.Date(9999, 12, 31, 23, 59, 59, 0, time.UTC).Unix()
+)
+
+// resetTime is a window's reset off a Unix time, false for none: zero, or one no
+// calendar holds. Time.MarshalJSON refuses a year past 9999 (claude's
+// milliseconds read as seconds), and a frame the daemon cannot marshal drops
+// every window it is sent to.
+func resetTime(sec int64) (time.Time, bool) {
+	if sec == 0 || sec < firstReset || sec > lastReset {
+		return time.Time{}, false
+	}
+	return time.Unix(sec, 0), true
 }
 
 // planWindow is one of unifiedWindows, nil when the frame names no figure for
@@ -270,10 +291,14 @@ func planWindow(r *wireRateLimit, name string) *SessionUsage {
 		return nil
 	}
 	var w wireUsageWindow
-	if json.Unmarshal(windows[name], &w) != nil || w.Used == nil || w.Resets == 0 {
+	if json.Unmarshal(windows[name], &w) != nil || w.Used == nil {
 		return nil
 	}
-	u := &SessionUsage{Used: *w.Used, Resets: time.Unix(w.Resets, 0)}
+	resets, ok := resetTime(w.Resets)
+	if !ok {
+		return nil
+	}
+	u := &SessionUsage{Used: *w.Used, Resets: resets}
 	if r.Type == name {
 		u.Warned = r.Status == rateLimitWarning
 		u.Limited = r.Status != "" && r.Status != rateLimitAllowed && !u.Warned

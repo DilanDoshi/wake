@@ -50,10 +50,11 @@ func rateLimitText(u *core.SessionUsage) string {
 		return rateLimitApproaching
 	}
 	n := u.Named
-	parts := []string{rateLimitApproaching}
+	head := rateLimitApproaching
 	if !n.Warned {
-		parts[0] = rateLimitReached
+		head = rateLimitReached
 	}
+	parts := []string{head}
 	figure := windowWord(n.Which)
 	if n.Used != nil {
 		figure = strings.TrimSpace(figure + " " + strconv.Itoa(int(math.Round(*n.Used*100))) + "% used")
