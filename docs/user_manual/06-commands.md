@@ -196,7 +196,7 @@ command that ships without a line here fails the build; `/wake-help` draws the s
 /groupchat-filter [on|off]          whether a lone @name narrows main chat and team chats by default (bare reports)
 /clear                              in main chat or a team chat only: empty it in this window (agents untouched)
 /reauth                             recover a fleet knocked out by an expired shared login
-/mcp [@who]                         an agent's MCP servers: status, sign in, reconnect, on/off, tools
+/mcp [@who]                         an agent's MCP servers: their pages, sign in and out, reconnect, on/off, tools (see below)
 /login                              the auth panel — sign in or check status
 /effort                             pick a reasoning level — bare, no argument
 /model                              pick a model — bare, no argument
@@ -241,10 +241,26 @@ in other terminals, and under tmux or an editor's terminal, it is a small block 
 `@backend /pause` and `@backend /quit` mean the same; every other `@team /command` of Wake's is refused,
 since it is per-agent.
 
+A Wake command typed as `@who /command` is done or refused whoever `who` is, as `/command @who` would be: a parked or ended agent, `@all`,
+a team nobody is running on and a name nobody has are never sent to an agent as text. `@manager /command` is still a message to the
+manager, except `/pause`, and a path or a quoted session name is not an agent's name, so its words stay yours.
+
 One consequence: if you have your own `.claude/commands/resume.md`, Wake's `/resume` shadows it.
 
 Note `/clear` **changes the session id**, which Wake tracks — the conversation continues under a new
 id and the roster follows it.
+
+## `/mcp` — an agent's MCP servers
+
+Wake draws Claude Code's own MCP pages for one agent, read from its running session (matched against Claude Code 2.1.354, maintained by hand). `/mcp` opens them for the conversation you are in, or in main chat for the agent the roster has picked; `/mcp @who` and `@who /mcp` name another. A parked or ended agent has no servers running, and Wake says to `/resume` it first.
+
+- **The list** groups the servers by where each is configured: project, local and user ones under a heading that names their config file, then plugin, claude.ai and managed ones, then `Other MCPs`, where a `--mcp-config` server lands. Names are sorted inside a group. Each row has a status mark, and the server's tool count once it is connected with tools, or `needs sign-in`.
+- **A server's page** shows its `Status`, an `Issue` when claude reported an error, the `Command` it runs or its `URL`, its `Config location` and, once it is connected, its `Capabilities` (the tool count), then its actions.
+- **The actions** follow Claude Code's and fit the server's state, in this order: `View tools` (connected, with tools; it opens the tool list and a tool's own page), `Re-authenticate` and `Clear authentication` (a connected or failed remote server, one reached by a URL, that has no static headers), `Reconnect`, `Disable in this project` and `Back`. A server that needs sign-in offers `Authenticate`, `Disable in this project` and `Back` instead (a `--mcp-config` one too). A claude.ai connector that needs sign-in offers `Reconnect`, `Disable in this project` and `Back`, and says it is signed in on claude.ai. A disabled server offers `Enable` and `Back`.
+- **What an action does.** `Reconnect` closes the menu on `Reconnected to X.`, or stays on the page with `✘ Couldn't reconnect to X` and says why under `Issue`. `Enable` and `Disable` go back to the list. `Authenticate` and `Re-authenticate` hand your terminal to `claude mcp login`, and Wake reconnects the agents waiting on that server when it finishes. `Clear authentication` runs `claude mcp logout` and reconnects the agent you asked about.
+- **Keys.** `↑↓` move, `↵` selects, `esc` goes back a page and closes the menu from the list, `⌃C` closes it and parks the agent in front of you (in main chat, the one the roster has picked), and `⌃W` closes it along with the conversation it is over (over main chat, which no key closes, it does nothing).
+
+A headless session does not report a server's protocol version, whether it is signed in, its log, its resource or prompt counts, or a tool's description and parameters, so Wake draws none of them, and a tool's page says so. A `--mcp-config` server never offers `Re-authenticate` or `Clear authentication`, because `claude mcp login` and `logout` cannot find a server that is in no config file. `Config location` and the group headings come from the daemon: a fleet started on an older build shows them blank until `⌃Q⌃Q` and a reopen. Nothing is written to the agent, so nothing enters its context.
 
 ## `/usage` — the plan's limits and what each agent has used
 
