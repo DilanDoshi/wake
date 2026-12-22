@@ -723,6 +723,12 @@ One line each; the full argument is in the named file or `docs/notes/decisions.m
   reset that passes draws `session · reset …` on an empty bar, noticed by the liveness tick, not a timer.
   Rendered per report and in `resizePanes`, never per frame; the roster is drawn in, and clicked against, the
   same `App.rosterHeight`. `internal/ui/usagebar.go`.
+- **The usage warning line** (owner's 2026-12-22 ask): a `rate_limit_event` that is not benign pops one timed notice
+  naming the window its verdict is about, how full it is and when it resets - `usage limit approaching · weekly 78% used ·
+  resets Wed 12am`, `… · session 90% used · resets 3:40pm` - off the top-level `rateLimitType`, `utilization` and `resetsAt`
+  (every recorded warning has them; `unifiedWindows` is on some), carried as `core.NamedWindow` on `SessionUsage` and timed
+  in `resetText`'s clock. Claude's status word is never drawn; a status past the warning reads `usage limit reached`; a
+  window type Wake has no name for is left unnamed. `internal/ui/ratelimit.go`, `decisions.md` (2026-12-22).
 - **A friend's picture is sent once, never in a frame**: every frame as a quiet Kitty virtual placement from
   `Init` (after the alt screen is entered) and again after a hand-over re-enters it (`mcpSignedIn`); after that
   it is unicode-placeholder text, each cell carrying its own colour (the image id), so a selection leaves it as

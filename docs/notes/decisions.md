@@ -8354,3 +8354,28 @@ in the fake. A new such fake takes the same shift.
   the daemon's and core's usage-limit and login-retry tests give `hit` and `now` explicitly.
 - The age formatters (`ago`, `age`) are display-only and no test asserts a fixed date through them.
 - `fakeagentusage_test.go`, `fakeagentusagemenu_test.go` and `demo/agent/claude` build their times from the clock.
+
+## 2026-12-22 — the usage warning line names the window, its figure and its reset, and never claude's status word (the owner's ask, via wake-orch)
+
+The strip read `! usage limit approaching · allowed_warning`: claude's own status value, printed beside the prefix, with no window, figure or
+reset. The owner asked for "80% of weekly used" or "x% of y limit" there.
+
+- **What a warning carries.** 18 recorded `allowed_warning` frames in 16 fixtures (2.1.238 on) all carry, at the top level of `rate_limit_info`,
+  `rateLimitType` (the window the verdict is about), `utilization` (that window's share, 0 to 1) and `resetsAt` (Unix seconds); 11 add a
+  `surpassedThreshold`. `unifiedWindows` is on 10 of the 18, so the top level is the source, and where both exist the two figures agree in every
+  frame. A warning can fire low (one frame is at 45% with no threshold), so the line states the figure and claims no threshold.
+- **The words.** `session` for `five_hour` (the bar's word) and `weekly` for `seven_day` and `seven_day_overage_included`, the weekly variant older
+  claudes name (the owner's word; `/usage` says Week). The reset is `resetText`'s: a clock time for the session, the weekday for the week, and for
+  a window type Wake has no name for - none is recorded beside these three - no window word and the weekday form. `seven_day_opus`,
+  `seven_day_sonnet` and `overage` appear in third-party SDK notes only, so they are not mapped: a recorded value or nothing.
+- **The head.** `usage limit approaching` for claude's warning; any other non-benign status (the SDK lists `rejected`; no recording has one) reads
+  `usage limit reached`, with no raw word either way. The status is read once in core (`NamedWindow.Warned`) and the UI never spells it.
+- **Where it rides.** `core.NamedWindow` on `SessionUsage` (as `Week` is, not on `Event`, which every retained room line copies). A warning
+  always carries it, even with no `unifiedWindows`, so `SessionUsage` non-nil no longer means a reading: the daemon's `usageBook.note` already
+  took a carrier with no `Resets` and no `Week` as nothing, and `TestAWarningNamingAWindowAloneMovesNoBar` holds it. The bar and `/usage` are
+  unchanged; a warning for a window neither draws shows only in the strip.
+- **Claude's own sentence is not on the wire.** A headless claude sends the status and the window; its terminal's wording of the warning does not
+  reach stdout, and the documentation found was third-party. What the line matches is claude's `/usage` vocabulary (session, week) and clock format,
+  by hand.
+- **Held by** `internal/core/ratelimitwarning_test.go` (every recorded warning, an unknown type, a figure of the wrong shape or null), the daemon
+  test above, and `internal/ui/ratelimitwords_test.go` (each sentence, the whole line on the strip), each mutation-checked.

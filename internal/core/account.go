@@ -214,18 +214,50 @@ type wireUsageWindow struct {
 // as a key of unifiedWindows.
 const rateLimitSevenDay = "seven_day"
 
+// rateLimitSevenDayOverage is the weekly window that counts overage, a
+// rateLimitType older claudes name (partial-turn.jsonl).
+const rateLimitSevenDayOverage = "seven_day_overage_included"
+
 // planUsage is the five-hour window a rate_limit_info reports, its Week the
-// seven-day one; nil for neither.
+// seven-day one and its Named the window a warning is about; nil for none.
 func planUsage(r *wireRateLimit) *SessionUsage {
-	session, week := planWindow(r, rateLimitFiveHour), planWindow(r, rateLimitSevenDay)
-	if week == nil {
+	session, week, named := planWindow(r, rateLimitFiveHour), planWindow(r, rateLimitSevenDay), namedWindow(r)
+	if week == nil && named == nil {
 		return session
 	}
 	if session == nil {
 		session = &SessionUsage{}
 	}
-	session.Week = &WeekUsage{Used: week.Used, Resets: week.Resets, Warned: week.Warned, Limited: week.Limited}
+	if week != nil {
+		session.Week = &WeekUsage{Used: week.Used, Resets: week.Resets, Warned: week.Warned, Limited: week.Limited}
+	}
+	session.Named = named
 	return session
+}
+
+// namedWindow is the window a warning or a limit is about, off the top level of
+// rate_limit_info; nil for a benign status. A figure or a reset of an unexpected
+// shape costs itself, never the frame.
+func namedWindow(r *wireRateLimit) *NamedWindow {
+	if r == nil || rateLimitNotice(r.Status) == "" {
+		return nil
+	}
+	n := &NamedWindow{Warned: r.Status == rateLimitWarning}
+	switch r.Type {
+	case rateLimitFiveHour:
+		n.Which = LimitSession
+	case rateLimitSevenDay, rateLimitSevenDayOverage:
+		n.Which = LimitWeek
+	}
+	var used *float64
+	if json.Unmarshal(r.Used, &used) == nil {
+		n.Used = used
+	}
+	var resets *int64
+	if json.Unmarshal(r.Resets, &resets) == nil && resets != nil && *resets != 0 {
+		n.Resets = time.Unix(*resets, 0)
+	}
+	return n
 }
 
 // planWindow is one of unifiedWindows, nil when the frame names no figure for
