@@ -309,11 +309,13 @@ func agentTable(rows []usageAgent, width int, by usageSort, aimed string) ([]str
 		if r.knowsContext {
 			leftText = fmt.Sprintf("%d%%", r.contextLeft)
 		}
-		style := TextStyle
-		if r.id == aimed {
-			style, at = AccentStyle, len(out)
+		row := cols.line(r.name, r.model, turnsText, tokensText, leftText)
+		if r.id != aimed {
+			out = append(out, TextStyle.Render(row))
+			continue
 		}
-		out = append(out, style.Render(cols.line(r.name, r.model, turnsText, tokensText, leftText)))
+		at = len(out)
+		out = append(append(out, AccentStyle.Render(row)), modelDetail(r.spend, width)...)
 	}
 	total := "fleet · " + plural(len(rows), "agent")
 	if reported < len(rows) {
@@ -390,20 +392,17 @@ func rightAligned(s string, width int) string {
 	return strings.Repeat(" ", max(width-lipgloss.Width(s), 0)) + s
 }
 
-// modelTable is the listed agents' tokens by model, the biggest first; nil for
-// none.
-func modelTable(rows []usageAgent, width int) []string {
+// spendByModel is the spends summed by model, one entry however claude spells an
+// id, the biggest first.
+func spendByModel(spends ...[]core.ModelSpend) []core.ModelSpend {
 	byModel := map[string]core.ModelSpend{}
-	for _, r := range rows {
-		for _, m := range r.spend {
+	for _, spend := range spends {
+		for _, m := range spend {
 			key := modelKey(m.Model)
 			t := byModel[key]
 			byModel[key] = core.ModelSpend{Model: key, Input: t.Input + m.Input, Output: t.Output + m.Output,
 				CacheWrite: t.CacheWrite + m.CacheWrite, CacheRead: t.CacheRead + m.CacheRead}
 		}
-	}
-	if len(byModel) == 0 {
-		return nil
 	}
 	models := make([]core.ModelSpend, 0, len(byModel))
 	for _, m := range byModel {
@@ -412,6 +411,47 @@ func modelTable(rows []usageAgent, width int) []string {
 	slices.SortFunc(models, func(x, y core.ModelSpend) int {
 		return cmp.Or(cmp.Compare(spendTotal(y), spendTotal(x)), cmp.Compare(x.Model, y.Model))
 	})
+	return models
+}
+
+// The aimed agent's listing sits two cells in under its row and hangs a wrapped
+// line two cells further. It wraps one cell short of the room, since a hyphen
+// is written past the limit.
+const (
+	detailIndent = "  "
+	detailMargin = 5
+)
+
+// modelDetail is claude's own listing of an agent's models, as its /usage draws a
+// session's: each model's four counts apart, never a total, and no dollar figure
+// (Wake reads none of claude's). Nothing for an agent with no figure.
+func modelDetail(spend []core.ModelSpend, width int) []string {
+	var out []string
+	for _, m := range spendByModel(spend) {
+		text := fmt.Sprintf("%s: %s input, %s output, %s cache read, %s cache write",
+			m.Model, humanTokens(m.Input), humanTokens(m.Output), humanTokens(m.CacheRead), humanTokens(m.CacheWrite))
+		for i, row := range strings.Split(ansi.Wordwrap(text, width-detailMargin, ""), "\n") {
+			indent := detailIndent
+			if i > 0 {
+				indent += detailIndent
+			}
+			out = append(out, TextStyle.Render(indent+row))
+		}
+	}
+	return out
+}
+
+// modelTable is the listed agents' tokens by model, the biggest first; nil for
+// none.
+func modelTable(rows []usageAgent, width int) []string {
+	spends := make([][]core.ModelSpend, len(rows))
+	for i, r := range rows {
+		spends[i] = r.spend
+	}
+	models := spendByModel(spends...)
+	if len(models) == 0 {
+		return nil
+	}
 	heads := []string{"input", "output", "cache wr", "cache rd", "total"}
 	cells := func(m core.ModelSpend) []string {
 		return []string{humanTokens(m.Input), humanTokens(m.Output), humanTokens(m.CacheWrite), humanTokens(m.CacheRead), humanTokens(spendTotal(m))}

@@ -6,6 +6,7 @@ package ui
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -14,6 +15,7 @@ import (
 	"github.com/charmbracelet/lipgloss"
 
 	"github.com/DilanDoshi/wake/internal/core"
+	"github.com/DilanDoshi/wake/internal/notice"
 	"github.com/DilanDoshi/wake/internal/rpc"
 )
 
@@ -90,8 +92,8 @@ func TestTheUsageReplyFillsThePlanTheTableAndTheModels(t *testing.T) {
 	out := stripANSI(a.applyFrame(usageReply()).usageView("s1", 100, 60, ""))
 	for _, want := range []string{
 		"Session", "34%", "Week", "32%", "Week·Fable", "1%", "resets Mon 3pm", "read 4:09pm",
-		"Opus 5.5", "Sonnet 5.5", "Haiku 5.5", "12.4M", "38%", "90%",
-		"fleet · 4 agents (1 not counted)", "17.4M", "15.4M",
+		"Opus 5.5", "Sonnet 5.5", "Haiku 5.5", "12.4m", "38%", "90%",
+		"fleet · 4 agents (1 not counted)", "17.4m", "15.4m",
 		"by model", "cache rd",
 	} {
 		if !strings.Contains(out, want) {
@@ -261,7 +263,7 @@ func TestTheUsageViewFitsItsPane(t *testing.T) {
 			}
 		}
 		for _, line := range lines {
-			if strings.Contains(line, "12.4M") && strings.Contains(line, ellipsis) {
+			if strings.Contains(line, "12.4m") && strings.Contains(line, ellipsis) {
 				t.Errorf("width %d: a column the pane has no room for cuts a row: %q", width, stripANSI(line))
 			}
 		}
@@ -331,8 +333,8 @@ func TestAModelIsOneRowHoweverItsIDIsSpelled(t *testing.T) {
 	out := stripANSI(a.applyFrame(reply).usageView("s1", 100, 60, ""))
 	_, models, _ := strings.Cut(out, "by model")
 	if strings.Contains(models, "[1m]") || strings.Contains(models, "claude-") || !strings.Contains(models, "Haiku 4.5") ||
-		strings.Count(models, "Opus 5.5") != 1 || !strings.Contains(models, "3.0M") {
-		t.Errorf("by model = %q, want one Opus 5.5 row of 3.0M and Haiku 4.5", models)
+		strings.Count(models, "Opus 5.5") != 1 || !strings.Contains(models, "3.0m") {
+		t.Errorf("by model = %q, want one Opus 5.5 row of 3.0m and Haiku 4.5", models)
 	}
 }
 
@@ -378,7 +380,7 @@ func TestTheUsageTotalCountsItsAgents(t *testing.T) {
 }
 
 // A fleet's cache reads run to billions. A figure the column cannot hold is cut to
-// a different number, so the table draws it in B, in the row, the fleet's total
+// a different number, so the table draws it in b, in the row, the fleet's total
 // and tokens by model alike.
 func TestBillionsOfTokensAreNotCutInTheTable(t *testing.T) {
 	a, _ := usageDM(t, 140, 60)
@@ -392,9 +394,9 @@ func TestBillionsOfTokensAreNotCutInTheTable(t *testing.T) {
 			if !strings.HasPrefix(text, row) {
 				continue
 			}
-			rows[row] = strings.Contains(text, "11.3B") && !strings.Contains(text, ellipsis)
+			rows[row] = strings.Contains(text, "11.3b") && !strings.Contains(text, ellipsis)
 			if !rows[row] {
-				t.Errorf("the %q row does not read 11.3B whole: %q", row, text)
+				t.Errorf("the %q row does not read 11.3b whole: %q", row, text)
 			}
 		}
 	}
@@ -524,5 +526,197 @@ func TestTheUsageTotalIsNotCutAtThePanesWidths(t *testing.T) {
 		if !strings.Contains(total, "fleet · 25 agents (13 not counted)") {
 			t.Errorf("width %d: the total is cut: %q", width, total)
 		}
+	}
+}
+
+// roomUsage opens /usage from main chat with draft typed, the reply landed.
+func roomUsage(t *testing.T, draft string) App {
+	t.Helper()
+	fresh(t)
+	st := usageFleet()
+	a := NewRoomApp(newRecorder(t), Stream{}, nil).withSize(140, 60).applyFrame(rpc.Frame{Kind: rpc.FrameStatusPush, Status: &st})
+	m, cmd := typeAndSubmit(a, draft)
+	drainBatch(cmd)
+	return m.(App).applyFrame(usageReply())
+}
+
+// detailOf is the listing under agent name's row: the indented rows that follow it.
+func detailOf(t *testing.T, lines []string, name string) []string {
+	t.Helper()
+	for i, line := range lines {
+		if !strings.HasPrefix(stripANSI(line), name+" ") {
+			continue
+		}
+		var out []string
+		for _, next := range lines[i+1:] {
+			text := strings.TrimRight(stripANSI(next), " ")
+			if !strings.HasPrefix(text, "  ") {
+				break
+			}
+			out = append(out, text)
+		}
+		return out
+	}
+	t.Fatalf("the table has no %q row", name)
+	return nil
+}
+
+// listings is every row of the view that lists a model's counts.
+func listings(lines []string) []string {
+	var out []string
+	for _, line := range lines {
+		if text := strings.TrimRight(stripANSI(line), " "); strings.HasPrefix(text, "  ") && strings.Contains(text, " input, ") {
+			out = append(out, text)
+		}
+	}
+	return out
+}
+
+// Claude Code lists a session's models in its own words, the four counts apart and
+// no total (its /usage; /cost is the same). An aimed agent gets that listing under
+// its row, one line per model however its id is spelled, and none carries a dollar
+// figure Wake does not hold.
+func TestAnAimedAgentListsItsModelsTheWayClaudeDoes(t *testing.T) {
+	a := roomUsage(t, usageVerb+" @alex")
+	reply := usageReply()
+	reply.Usage.Agents[0].Spend = []core.ModelSpend{
+		{Model: "claude-opus-5-5[1m]", Input: 180_135, Output: 12_938_336, CacheWrite: 123_848_032, CacheRead: 11_102_406_854},
+		{Model: "claude-opus-5-5", Input: 5, Output: 4, CacheWrite: 3, CacheRead: 2},
+		{Model: "claude-sonnet-5-5", Input: 2, Output: 4, CacheWrite: 99_200, CacheRead: 19_300},
+	}
+	lines, _ := a.applyFrame(reply).usageLines(100)
+	want := []string{
+		"  claude-opus-5-5: 180.1k input, 12.9m output, 11.1b cache read, 123.8m cache write",
+		"  claude-sonnet-5-5: 2 input, 4 output, 19.3k cache read, 99.2k cache write",
+	}
+	if got := detailOf(t, lines, "alex"); !slices.Equal(got, want) {
+		t.Errorf("alex's listing is %q, want %q", got, want)
+	}
+	if strings.Contains(strings.Join(lines, "\n"), "$") {
+		t.Errorf("the view draws a dollar figure Wake does not hold")
+	}
+}
+
+// Only an aimed agent has one: a bare /usage in main chat aims at no one, and a
+// conversation's aims at its own agent, as its row is highlighted.
+func TestOnlyAnAimedAgentHasAModelListing(t *testing.T) {
+	bare, _ := roomUsage(t, usageVerb).usageLines(100)
+	if got := listings(bare); len(got) != 0 {
+		t.Errorf("a bare /usage in main chat lists %q", got)
+	}
+	named, _ := roomUsage(t, usageVerb+" @bea").usageLines(100)
+	if got, want := listings(named), []string{"  claude-sonnet-5-5: 10 input, 2.0m output, 30 cache read, 20 cache write"}; !slices.Equal(got, want) {
+		t.Errorf("/usage @bea lists %q, want %q", got, want)
+	}
+	a, _ := usageDM(t, 140, 60)
+	own, _ := a.applyFrame(usageReply()).usageLines(100)
+	if got, want := listings(own), []string{"  claude-opus-5-5: 10 input, 12.4m output, 30 cache read, 20 cache write"}; !slices.Equal(got, want) {
+		t.Errorf("a conversation's /usage lists %q, want its own agent's %q", got, want)
+	}
+}
+
+// An agent with no figure has a row that says so with its dash and nothing under
+// it to read as a count.
+func TestAnAimedAgentWithNoFigureHasNoListing(t *testing.T) {
+	lines, _ := roomUsage(t, usageVerb+" @cy").usageLines(100)
+	if got := detailOf(t, lines, "cy"); len(got) != 0 {
+		t.Errorf("cy has no figure yet but lists %q", got)
+	}
+}
+
+// A parked agent is not in the table, so the menu says why nothing is highlighted;
+// a running one, named or not, is told nothing.
+func TestUsageOfAParkedAgentSaysItIsNotListed(t *testing.T) {
+	roomUsage(t, usageVerb+" @dee")
+	if n, ok := notice.Latest(); !ok || !strings.Contains(n.Text, "dee is not running") {
+		t.Errorf("no notice names the parked agent: %v %v", n, ok)
+	}
+	for _, draft := range []string{usageVerb, usageVerb + " @bea", "@bea " + usageVerb} {
+		notice.Reset()
+		roomUsage(t, draft)
+		if n, ok := notice.Latest(); ok && strings.Contains(n.Text, "not running") {
+			t.Errorf("%q says an agent is not running: %q", draft, n.Text)
+		}
+	}
+	notice.Reset()
+	usageDM(t, 140, 40)
+	if n, ok := notice.Latest(); ok && strings.Contains(n.Text, "not running") {
+		t.Errorf("a conversation's /usage says an agent is not running: %q", n.Text)
+	}
+}
+
+// A line wider than the pane wraps under itself, the continuation hung two cells
+// further in: the four counts all stay, nothing is cut, and no row outgrows the
+// pane - the break after a hyphen of a long id included.
+func TestAModelLineWrapsRatherThanBeingCut(t *testing.T) {
+	a := roomUsage(t, usageVerb+" @alex")
+	reply := usageReply()
+	reply.Usage.Agents[0].Spend = []core.ModelSpend{
+		{Model: "claude-opus-5-5", Input: 180_135, Output: 12_938_336, CacheWrite: 123_848_032, CacheRead: 11_102_406_854},
+		{Model: "anthropic.claude-3-5-sonnet-20241022-v2:0", Input: 7, Output: 7, CacheWrite: 7, CacheRead: 7},
+	}
+	a = a.applyFrame(reply)
+	hyphens := reply
+	hyphens.Usage = &rpc.UsageReport{Agents: slices.Clone(reply.Usage.Agents)}
+	hyphens.Usage.Agents[0].Spend = nil
+	for seg := 1; seg <= 7; seg++ { // ids of every hyphen spacing, so some break lands exactly on the wrap limit
+		id := strings.Repeat(strings.Repeat("a", seg)+"-", 9) + "z"
+		hyphens.Usage.Agents[0].Spend = append(hyphens.Usage.Agents[0].Spend, core.ModelSpend{Model: id, Input: 1})
+	}
+	swept := roomUsage(t, usageVerb+" @alex").applyFrame(hyphens)
+	for width := 24; width <= 80; width++ {
+		lines, _ := swept.usageLines(width)
+		for _, row := range detailOf(t, lines, "alex") {
+			if strings.Contains(row, ellipsis) || lipgloss.Width(row) > width {
+				t.Errorf("width %d: a row is cut or overflows: %q", width, row)
+			}
+		}
+	}
+	for _, width := range []int{58, 40, 30} {
+		lines, _ := a.usageLines(width)
+		got := detailOf(t, lines, "alex")
+		if len(got) < 4 {
+			t.Fatalf("width %d: the lines did not wrap: %q", width, got)
+		}
+		if !strings.HasPrefix(got[0], "  claude-opus") || !strings.HasPrefix(got[1], "    ") || strings.HasPrefix(got[1], "     ") {
+			t.Errorf("width %d: the continuation is not hung two cells in: %q", width, got[:2])
+		}
+		for _, row := range got {
+			if strings.Contains(row, ellipsis) || lipgloss.Width(row) > width {
+				t.Errorf("width %d: a row is cut or overflows: %q", width, row)
+			}
+		}
+		joined := strings.Join(strings.Fields(strings.Join(got, " ")), " ")
+		for _, want := range []string{"180.1k input", "12.9m output", "11.1b cache read", "123.8m cache write", "7 input", "7 cache write"} {
+			if !strings.Contains(joined, want) {
+				t.Errorf("width %d: the listing lost %q: %q", width, want, joined)
+			}
+		}
+	}
+}
+
+// On a fleet longer than the pane, the aimed row is in view and so is its listing,
+// which sits under it.
+func TestAnAimedAgentsListingIsInViewOnALongFleet(t *testing.T) {
+	fresh(t)
+	var sessions []rpc.SessionStatus
+	var agents []rpc.AgentUsage
+	for i := range 25 {
+		id := fmt.Sprintf("s%02d", i)
+		sessions = append(sessions, rpc.SessionStatus{ID: id, Name: fmt.Sprintf("agent%02d", i), State: rpc.StateIdle})
+		out := 1_000_000 * (i + 1)
+		if i == 19 {
+			out = 7_770_000
+		}
+		agents = append(agents, rpc.AgentUsage{SessionID: id, Turns: 1, Spend: []core.ModelSpend{{Model: "claude-opus-5-5", Output: out}}})
+	}
+	st := rpc.Status{Running: true, Sessions: sessions}
+	a := NewRoomApp(newRecorder(t), Stream{}, nil).withSize(140, 24).applyFrame(rpc.Frame{Kind: rpc.FrameStatusPush, Status: &st})
+	m, cmd := typeAndSubmit(a, usageVerb+" @agent19")
+	drainBatch(cmd)
+	reply := rpc.Frame{Kind: rpc.FrameUsageReply, Usage: &rpc.UsageReport{Agents: agents}}
+	out := shown(m.(App).applyFrame(reply))
+	if !strings.Contains(out, "agent19 ") || !strings.Contains(out, "7.8m output") {
+		t.Errorf("the aimed row or its listing is out of view:\n%s", out)
 	}
 }

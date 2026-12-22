@@ -8,6 +8,32 @@ that" and the answer is not in a commit message.
 
 ---
 
+## 2026-12-22 — `/usage` draws tokens the way claude does (the owner's "what does claude code do? do that one", via wake-orch)
+
+The owner asked whether the menu's token counts were right. They were (every agent's row matched claude's own totals
+to 0.1m), but a fleet's figures ran to billions, a cut figure reads as a different number, and on that fleet 98% of them
+were cache reads. The owner: match claude. Checked on claude 2.1.355, interactive, and against its docs (`/costs`,
+`/statusline`, `/commands`, `/monitoring-usage`, `/analytics`):
+
+- **Claude shows no per-session total** (on 2.1.355 and in those docs). `/cost` is an alias of `/usage`, whose Session
+  block lists each model's input, output, cache read and cache write apart with a dollar figure. The one headline is the
+  Stats tab's account-wide `Total tokens`, which adds all four (cache reads included) and splits them on the next line.
+  The status line's token fields are the current context, and the spinner's arrow is the turn's output.
+- **So a row's tokens stay the sum of all four**, with the by-model split under the table, and an aimed agent
+  (`/usage @who`, or a bare `/usage` in its conversation) gets claude's own listing of its models under its row, the
+  four apart, in claude's words (`modelDetail`). No dollar figure: Wake reads none of claude's (`wireModel`), and
+  computes none. An agent with no figure has no listing, and a parked one the sidebar still lists, which is not in the
+  table, gets a notice naming it.
+- **Lowercase `k`/`m`/`b` everywhere `humanTokens` draws** (the working line, the roster's working figure
+  `TurnTokens`, a dispatch's and a workflow agent's tokens, the compaction line, `/usage`), as claude's `/usage`, `/stats`
+  and `/context` draw them. A model's own label keeps claude's `(1M context)`. A figure that rounds up reads in the next
+  unit (999,999 is `1.0m`).
+- **A figure is as of the agent's last finished turn** (the owner: no seeding from a transcript, so an agent shows `—` until
+  its next result and the total names how many it leaves out). A finished reading that listed no session window says so
+  and nothing more, since claude leaves a limit out at times.
+
+---
+
 ## 2026-12-20 — the v0.1.21 QA findings: a turn's clock, a banner, a fold, a count and a reopen (the owner's "fix them if you find the root cause", via wake-orch)
 
 Five findings of the pre-release QA, each root-caused before it was built (`fix/qa-0121-findings`).
