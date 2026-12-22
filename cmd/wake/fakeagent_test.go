@@ -268,6 +268,8 @@ func runFakeAgent() int {
 		return fakeAgentLoginLag(sid)
 	case scriptUsageReadings:
 		return fakeAgentUsageReadings(sid)
+	case scriptUsageWarning:
+		return fakeAgentUsageWarning(sid)
 	case scriptUnreachable:
 		return fakeAgentUnreachable(sid)
 	case scriptSteers:
