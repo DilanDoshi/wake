@@ -29,6 +29,7 @@ const (
 type workflowRunView struct {
 	Session, Agent, Task, Name, Summary string
 	RunID                               string // the record's run id, "" until the daemon has read one for this task
+	Relaunched                          bool   // this view has already asked its agent to relaunch it
 	Status                              core.TaskStatus
 	Error                               string
 	Started                             time.Time
@@ -86,6 +87,9 @@ func (a App) agentRuns(ag Agent) []workflowRunView {
 		if !seen[rec.TaskID] {
 			out = append(out, diskRun(rec, ag))
 		}
+	}
+	for i := range out {
+		out[i].Relaunched = a.workflow.relaunched[[2]string{ag.ID, out[i].Task}]
 	}
 	return out
 }
@@ -207,18 +211,29 @@ func (a App) reaskWorkflowAgent() App {
 
 // onWorkflowProgress is observe's half of the view: only a task frame carries a
 // snapshot or an ending, so every other event - a streamed token above all -
-// costs nothing. One that ended the open run takes its armed stop back and asks
-// for the run's record, which claude writes as the run ends and which names the
-// run id a relaunch needs; one that moved the open agent re-asks and re-lays it out.
+// costs nothing. One that ended the open run takes its armed stop back, and any
+// workflow's ending in the view's scope asks for the runs' records, which claude
+// writes as a run ends and which name the run id a relaunch needs; one that moved
+// the open agent re-asks and re-lays it out.
 func (a App) onWorkflowProgress(sessionID string, ev core.Event) App {
 	if ev.Task == nil {
 		return a
 	}
-	if v := a.workflow.view; v.Open() && v.Task == ev.Task.ID && ev.Task.Phase == core.TaskEnded &&
-		!slices.Contains(a.workflow.asks, sessionID) {
+	if a.workflowEndedInView(sessionID, ev.Task) && !slices.Contains(a.workflow.asks, sessionID) {
 		a = a.askWorkflows(sessionID)
 	}
 	return a.settledArm().reaskWorkflowAgent().relaidAgent()
+}
+
+// workflowEndedInView is whether u ends a workflow run of an agent the open view
+// shows. An ending names no kind, so the fleet's own row for the task says it.
+func (a App) workflowEndedInView(sessionID string, u *core.TaskUpdate) bool {
+	v := a.workflow.view
+	if !v.Open() || u.Phase != core.TaskEnded || (v.Session != "" && v.Session != sessionID) {
+		return false
+	}
+	row, ok := a.fleet.tasks[sessionID].forID(u.ID)
+	return ok && row.Kind == core.TaskWorkflow
 }
 
 // sameProgress is the part of an agent's entry that says its transcript grew.

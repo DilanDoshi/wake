@@ -112,7 +112,11 @@ func (v WorkflowView) Open() bool { return v.Up }
 type workflowState struct {
 	view WorkflowView
 	disk map[string][]core.WorkflowRun // each session's runs off disk, replaced per reply
-	asks []string                      // sessions owed a FrameWorkflows; Update's drain writes them
+	// relaunched holds the runs this view has asked an agent to relaunch, by
+	// session and task, so p is withheld on one while its relaunch runs. Replaced,
+	// never mutated, as disk is.
+	relaunched map[[2]string]bool
+	asks       []string // sessions owed a FrameWorkflows; Update's drain writes them
 
 	transcript agentTranscript    // the open agent's own transcript, its latest reply; nothing else's is kept
 	asked      core.WorkflowAgent // the open agent as it stood when it was last asked for

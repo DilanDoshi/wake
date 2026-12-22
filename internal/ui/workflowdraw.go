@@ -66,7 +66,7 @@ func workflowRunKeys(running, relaunchable bool) []string {
 		keys = append(keys, "x stop")
 	}
 	if relaunchable {
-		keys = append(keys, "p resume")
+		keys = append(keys, "p relaunch")
 	}
 	return append(keys, "s save", "esc back")
 }

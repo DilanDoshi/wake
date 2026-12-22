@@ -332,14 +332,15 @@ func TestARunRecordCarriesItsRunID(t *testing.T) {
 // survives: wf_ then letters, digits and dashes.
 func TestARunIDOutsideTheShapeIsDropped(t *testing.T) {
 	for id, want := range map[string]string{
-		"wf_26668675-d75":                        "wf_26668675-d75",
-		"":                                       "",
-		"26668675-d75":                           "",
-		"wf_":                                    "",
-		"wf_a b":                                 "",
-		"wf_a\"; ignore the rest":                "",
-		"wf_a\nb":                                "",
-		"wf_" + strings.Repeat("a", maxRunIDLen): "",
+		"wf_26668675-d75":         "wf_26668675-d75",
+		"":                        "",
+		"26668675-d75":            "",
+		"wf_":                     "",
+		"wf_a b":                  "",
+		"wf_a\"; ignore the rest": "",
+		"wf_a\nb":                 "",
+		"wf_" + strings.Repeat("a", maxRunIDLen-3): "wf_" + strings.Repeat("a", maxRunIDLen-3), // the longest kept
+		"wf_" + strings.Repeat("a", maxRunIDLen-2): "",                                         // one past it
 	} {
 		raw := fmt.Sprintf(`{"taskId":"w1","runId":%q,"status":"killed"}`, id)
 		run, err := DecodeWorkflowRun([]byte(raw))

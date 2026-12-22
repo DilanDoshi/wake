@@ -5,9 +5,10 @@ package core
 // See docs/superpowers/notes/2026-09-23-workflow-findings.md for the wire
 // this resolves.
 //
-// It is not an airlock file. It holds no wire spelling and no JSON tags read
-// from Claude - workflowSnapshotOf and workflowOf in protocol.go do that
-// reading and build these values.
+// It is not an airlock file. It holds no JSON tags read from Claude -
+// workflowSnapshotOf and workflowOf in protocol.go do that reading and build
+// these values - and the one spelling it holds is runIDOf's wf_, the shape a
+// run's id must have before it can be named in a message to an agent.
 
 import (
 	"strings"
@@ -120,7 +121,7 @@ type WorkflowRun struct {
 	Progress *WorkflowSnapshot `json:"progress,omitempty"`
 }
 
-// maxRunIDLen bounds a run id: claude writes wf_ and eleven characters.
+// maxRunIDLen bounds a run id: claude writes wf_ and twelve characters.
 const maxRunIDLen = 64
 
 // runIDOf is id when it is a run id's shape - wf_, then letters, digits and
@@ -128,7 +129,7 @@ const maxRunIDLen = 64
 // record that says anything else is read as having none.
 func runIDOf(id string) string {
 	rest, ok := strings.CutPrefix(id, "wf_")
-	if !ok || rest == "" || len(id) >= maxRunIDLen {
+	if !ok || rest == "" || len(id) > maxRunIDLen {
 		return ""
 	}
 	for _, r := range rest {

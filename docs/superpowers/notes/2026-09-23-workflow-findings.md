@@ -125,7 +125,7 @@ tool's `resumeFromRunId` input, which only the model can call, so the one way to
 
 - **Three ids, one of them on no frame.** `task_id` (`w`-prefixed, nine characters) is the run's task. The task
   frames also carry a `run_id` (`0mxz4heb2-b568e620`'s shape) from 2.1.356 - **not** what `resumeFromRunId` takes.
-  The run id it takes is `wf_` and eleven characters: it is in the `Workflow` tool's result text, in the run's
+  The run id it takes is `wf_` and twelve characters: it is in the `Workflow` tool's result text, in the run's
   directory names, and in `runId` on the run's own record, which claude writes as the run ends or is stopped
   (`run-stopped.json`). Wake reads it off the record (`core.WorkflowRun.RunID`).
 - **The message.** `Relaunch workflow run wf_X: call the Workflow tool with the same script and resumeFromRunId set
@@ -144,7 +144,8 @@ tool's `resumeFromRunId` input, which only the model can call, so the one way to
 - **Same session only** (claude's docs). A `/clear` starts a new session id, so the run's record stays in the old
   conversation's directory (inferred, not probed): Wake offers `p` only for a record it reads from the current one.
 - **Provenance.** A real HOME (a model turn needs the login), then `scripts/scrub-fixtures.py`, then by hand: the
-  partial `stream_event` frames and the `rate_limit_event` (the account's usage) are dropped, and each `init`'s
-  `mcp__` tool names are removed; its `slash_commands` were cut to the allowlist's before the scrubber ran. The
+  partial `stream_event` frames and the `rate_limit_event` (the account's usage) are dropped, each result's
+  `credential_expires_at` is deleted, and each `init`'s `mcp__` tool names are removed; its `slash_commands` were cut
+  to the allowlist's before the scrubber ran. The
   scrubber deleted its plugin, agent and skill lists. Its account, organisation and email fields do not exist in
   the frame, and nothing names the operator's projects (the script is four `Reply with only the number N` agents).

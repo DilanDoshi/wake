@@ -140,7 +140,7 @@ func TestAStoppedWorkflowIsRelaunchedByAskingItsAgent(t *testing.T) {
 	s.openWorkflowRow()
 	s.await("Phases")
 	s.settle()
-	if strings.Contains(s.text(), "p resume") {
+	if strings.Contains(s.text(), "p relaunch") {
 		t.Fatalf("a running run offers p.\n%s", s.dump())
 	}
 
@@ -148,7 +148,7 @@ func TestAStoppedWorkflowIsRelaunchedByAskingItsAgent(t *testing.T) {
 	s.await("↵ stop " + workflowName)
 	s.send("\r")
 	s.await(" · halted")
-	s.await("p resume") // the ending asked for the record, which names the run
+	s.await("p relaunch") // the ending asked for the record, which names the run
 
 	s.send("p")
 	s.await("↵ ask " + name + " to relaunch " + workflowName)

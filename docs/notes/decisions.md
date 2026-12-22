@@ -8372,7 +8372,10 @@ agent a model turn, which the owner accepted.
 - **A busy agent is not refused.** It is written at once and pinned `⧗`, as a typed message is (a message to a working agent is read at its next tool
   boundary). A parked or ended agent gets the advice a typed message gets and nothing is written. The message echoes in the agent's conversation as the
   operator's own line, because that is what it is.
-- **The relaunch is a new task.** The stopped task's row stays as it ended and the new one starts beside it; the record on disk is the new task's, so
-  the old row, which the daemon's next reply no longer names, stops offering `p`: one relaunch per stop.
+- **The relaunch is a new task.** The stopped task's row stays as it ended and the new one starts beside it; the record on disk is the new task's once
+  it ends. Any workflow's ending in the view's scope asks the daemon for the records again (once per drain), so the old row, which a reply no longer
+  names, stops offering `p`, and the new task offers it if it ends unfinished. Until then **the view remembers it asked** (`relaunched`, per session and
+  task) and withholds `p` on that row: one ask per stop.
+- **The key reads `p relaunch`, not Claude's `p resume`:** in Wake `/resume` wakes a parked session, and what happens here is the model relaunching.
 - **Not done:** pause (no wire form), a per-agent restart, and a relaunch across a `/clear` (`deferred.md`).
 

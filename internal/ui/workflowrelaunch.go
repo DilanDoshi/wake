@@ -12,6 +12,7 @@ package ui
 
 import (
 	"fmt"
+	"maps"
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/google/uuid"
@@ -35,9 +36,12 @@ const (
 
 // canRelaunch is whether a run offers p: one that ended unfinished, stopped or
 // failed, whose record names it - a running run is stopped, a finished one has
-// nothing to resume, and without the record's run id there is nothing to name.
+// nothing to resume, and without the record's run id there is nothing to name -
+// and that this view has not already asked for. The ask is held until the
+// daemon's next records name a new task for the run, which moves the record off
+// this row.
 func canRelaunch(run workflowRunView) bool {
-	return (run.Status == core.TaskStopped || run.Status == core.TaskFailed) && run.RunID != ""
+	return (run.Status == core.TaskStopped || run.Status == core.TaskFailed) && run.RunID != "" && !run.Relaunched
 }
 
 // relaunchable is the open run while it can be relaunched: what ↵ may ask for.
@@ -72,6 +76,12 @@ func (a App) relaunchRun() (App, tea.Cmd) {
 	} else {
 		a, frames = a.markSent(id, msg), []rpc.Frame{sendFrame(id, msg)}
 	}
+	asked := maps.Clone(a.workflow.relaunched)
+	if asked == nil {
+		asked = map[[2]string]bool{}
+	}
+	asked[[2]string{id, run.Task}] = true
+	a.workflow.relaunched = asked
 	notice.Report(workflowRelaunchAsked, agentPrefix, name, oneLine(run.Name))
 	return a, a.write(workflowRelaunchFailed, frames...)
 }
