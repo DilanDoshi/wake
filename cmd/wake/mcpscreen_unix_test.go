@@ -136,3 +136,40 @@ func TestCtrlCAtTheSignInCancelsItAndNotWake(t *testing.T) {
 		t.Fatalf("⌃C⌃C at the child's prompt fired Wake's emergency exit:\n%s", s.dump())
 	}
 }
+
+// ⌃W closes the conversation's pane with the /mcp menu open over it: the menu
+// used to swallow the key (BUG-84), so the pane stayed.
+func TestCtrlWClosesThePaneWithTheMCPMenuOpen(t *testing.T) {
+	withScriptedAgent(t, scriptMCP)
+	t.Setenv("WAKE_SOCKET", tempSocket(t))
+	s := startWakeInAConversation(t, 140, 40)
+	s.await("ready")
+	name := s.agentName()
+	s.send("/mcp\r")
+	s.await("needs sign-in")
+	s.await("MCP · @" + name)
+	s.send("\x17") // ⌃W
+	s.awaitGone("MCP · @" + name)
+	// The conversation's pane went with it: its composer, labelled with the
+	// agent's name, is no longer drawn.
+	s.awaitGone("@" + name + " ─╮")
+	if !strings.Contains(s.text(), "main chat") {
+		t.Errorf("main chat is not on screen after the pane closed:\n%s", s.dump())
+	}
+}
+
+// ⌃W with a completion menu open closed the pane by way of a panic (BUG-85).
+func TestCtrlWWithACompletionMenuOpenClosesThePaneOnScreen(t *testing.T) {
+	withScriptedAgent(t, scriptMCP)
+	t.Setenv("WAKE_SOCKET", tempSocket(t))
+	s := startWakeInAConversation(t, 140, 40)
+	s.await("ready")
+	name := s.agentName()
+	s.send("/mc")
+	s.await("complete")
+	s.send("\x17")
+	s.awaitGone("@" + name + " ─╮")
+	if !strings.Contains(s.text(), "main chat") {
+		t.Errorf("the program is not showing main chat after ⌃W over a completion menu:\n%s", s.dump())
+	}
+}

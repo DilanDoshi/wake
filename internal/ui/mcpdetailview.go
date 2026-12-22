@@ -106,7 +106,7 @@ func mcpReachedBy(s core.MCPServerStatus) []string {
 	switch {
 	case s.Target == "":
 		return nil
-	case s.Remote:
+	case mcpByURL(s):
 		return []string{"URL", s.Target}
 	case s.Scope == core.MCPScopeDynamic:
 		return nil

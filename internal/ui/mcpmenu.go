@@ -28,6 +28,7 @@ package ui
 import (
 	"fmt"
 	"slices"
+	"strings"
 
 	tea "github.com/charmbracelet/bubbletea"
 
@@ -162,11 +163,26 @@ func (m MCPMenu) server() (core.MCPServerStatus, bool) {
 	return core.MCPServerStatus{}, false
 }
 
-// mcpSignsIn is a server claude's own sign-in and sign-out can reach: a remote
-// one in a config the CLI reads. A connector is signed in on claude.ai, and a
-// --mcp-config server lives in no file `claude mcp` could look it up in.
+// mcpByURL is a server reached by URL, which is what its Target says whatever
+// else a status carried: the scheme is the whole test, so an older daemon, a type
+// the config left out or a type this build has not seen cannot hide one. A stdio
+// command that merely names a URL is a command, and starts with the program.
+func mcpByURL(s core.MCPServerStatus) bool {
+	for _, scheme := range []string{"https://", "http://", "wss://", "ws://"} {
+		if strings.HasPrefix(strings.ToLower(s.Target), scheme) {
+			return true
+		}
+	}
+	return false
+}
+
+// mcpSignsIn is a server claude's own sign-in and sign-out can reach, and Claude
+// offers them: a remote one whose sign-in is OAuth, in a config the CLI reads. A
+// static header is its own sign-in (Claude shows it "authenticated" and offers
+// neither action), a connector is signed in on claude.ai, and a --mcp-config server
+// lives in no file `claude mcp` could look it up in.
 func mcpSignsIn(s core.MCPServerStatus) bool {
-	return s.Remote && s.Scope != core.MCPScopeClaudeAI && s.Scope != core.MCPScopeDynamic
+	return mcpByURL(s) && !s.Headers && s.Scope != core.MCPScopeClaudeAI && s.Scope != core.MCPScopeDynamic
 }
 
 // actions are what a server's page offers in this state, in Claude Code's order:

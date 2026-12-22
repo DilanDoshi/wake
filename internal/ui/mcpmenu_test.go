@@ -18,7 +18,7 @@ import (
 var (
 	mcpFirecrawl = core.MCPServerStatus{Name: "firecrawl", State: core.MCPConnected, Scope: "user", Target: "npx -y firecrawl-mcp", Location: "~/.claude.json",
 		Tools: []core.MCPTool{{Name: "firecrawl_scrape"}, {Name: "firecrawl_search", ReadOnly: true}}}
-	mcpHiggsfield = core.MCPServerStatus{Name: "higgsfield", State: core.MCPNeedsAuth, Scope: "user", Target: "https://mcp.higgsfield.ai/mcp", Remote: true, Location: "~/.claude.json"}
+	mcpHiggsfield = core.MCPServerStatus{Name: "higgsfield", State: core.MCPNeedsAuth, Scope: "user", Target: "https://mcp.higgsfield.ai/mcp", Location: "~/.claude.json"}
 	mcpGithub     = core.MCPServerStatus{Name: "github", State: core.MCPFailed, Scope: "project", Target: "/usr/local/bin/github-mcp", Error: "ENOENT: no such file or directory", Location: "/work/app/.mcp.json"}
 	mcpEcho       = core.MCPServerStatus{Name: "echo", State: core.MCPDisabled, Scope: "project", Location: "/work/app/.mcp.json"}
 )

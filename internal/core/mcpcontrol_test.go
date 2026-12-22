@@ -110,14 +110,14 @@ func TestAnMCPStatusReplyCarriesEveryServer(t *testing.T) {
 	}
 	echo := got["echo"]
 	if echo.State != MCPConnected || echo.Scope != "user" ||
-		echo.Remote || !strings.HasSuffix(echo.Target, "/echo_server.py") {
+		echo.Headers || !strings.HasSuffix(echo.Target, "/echo_server.py") {
 		t.Errorf("echo = %+v", echo)
 	}
 	if len(echo.Tools) != 2 || echo.Tools[0] != (MCPTool{Name: "echo", ReadOnly: true}) ||
 		echo.Tools[1] != (MCPTool{Name: "shout"}) {
 		t.Errorf("echo tools = %+v", echo.Tools)
 	}
-	if l := got["linear"]; l.State != MCPNeedsAuth || !l.Remote || l.Target != "https://mcp.linear.app/mcp" {
+	if l := got["linear"]; l.State != MCPNeedsAuth || l.Target != "https://mcp.linear.app/mcp" {
 		t.Errorf("linear = %+v", l)
 	}
 	if b := got["broken"]; b.State != MCPFailed || !strings.Contains(b.Error, "ENOENT") || b.Target != "/nonexistent/mcp-server" {
@@ -377,7 +377,7 @@ func TestAClaudeAIConnectorDecodesAndConnectsOnReconnect(t *testing.T) {
 	}
 	before, after := servers("conn-02"), servers("conn-05")
 	drive := before["claude.ai Google Drive"]
-	if drive.Scope != MCPScopeClaudeAI || !drive.Remote || drive.State != MCPNeedsAuth {
+	if drive.Scope != MCPScopeClaudeAI || drive.State != MCPNeedsAuth {
 		t.Errorf("before the reconnect drive = %+v", drive)
 	}
 	if after["claude.ai Google Drive"].State != MCPConnected || len(after["claude.ai Google Drive"].Tools) == 0 {
@@ -431,27 +431,26 @@ func TestTheStatusOf2_1_354DecodesWhatTheDetailPageDraws(t *testing.T) {
 	}
 	for name, want := range map[string]struct {
 		state, scope string
-		remote       bool
 		tools        int
 	}{
-		"user-full":      {MCPConnected, MCPScopeUser, false, 13},
-		"user-http":      {MCPConnected, MCPScopeUser, true, 4},
-		"user-oauth":     {MCPNeedsAuth, MCPScopeUser, true, 0},
-		"user-slow":      {MCPPending, MCPScopeUser, false, 0},
-		"proj-shared":    {MCPConnected, MCPScopeProject, false, 2},
-		"local-off":      {MCPDisabled, MCPScopeLocal, false, 0},
-		"local-broken":   {MCPFailed, MCPScopeLocal, false, 0},
-		"local-notools":  {MCPConnected, MCPScopeLocal, false, 0},
-		"dyn-flag":       {MCPConnected, MCPScopeDynamic, false, 2},
-		"user-http-1125": {MCPConnected, MCPScopeUser, true, 4},
+		"user-full":      {MCPConnected, MCPScopeUser, 13},
+		"user-http":      {MCPConnected, MCPScopeUser, 4},
+		"user-oauth":     {MCPNeedsAuth, MCPScopeUser, 0},
+		"user-slow":      {MCPPending, MCPScopeUser, 0},
+		"proj-shared":    {MCPConnected, MCPScopeProject, 2},
+		"local-off":      {MCPDisabled, MCPScopeLocal, 0},
+		"local-broken":   {MCPFailed, MCPScopeLocal, 0},
+		"local-notools":  {MCPConnected, MCPScopeLocal, 0},
+		"dyn-flag":       {MCPConnected, MCPScopeDynamic, 2},
+		"user-http-1125": {MCPConnected, MCPScopeUser, 4},
 	} {
 		s, ok := got[name]
 		if !ok {
 			t.Errorf("%s is missing from %d servers", name, len(got))
 			continue
 		}
-		if s.State != want.state || s.Scope != want.scope || s.Remote != want.remote || len(s.Tools) != want.tools {
-			t.Errorf("%s = state %q scope %q remote %v tools %d; want %+v", name, s.State, s.Scope, s.Remote, len(s.Tools), want)
+		if s.State != want.state || s.Scope != want.scope || len(s.Tools) != want.tools {
+			t.Errorf("%s = state %q scope %q tools %d; want %+v", name, s.State, s.Scope, len(s.Tools), want)
 		}
 	}
 	if s := got["user-http"]; s.Target != "http://127.0.0.1:18931/mcp" {
@@ -462,12 +461,37 @@ func TestTheStatusOf2_1_354DecodesWhatTheDetailPageDraws(t *testing.T) {
 	}
 }
 
-// A claude.ai connector is reached by URL too, through claude.ai's proxy.
-func TestAConnectorIsRemote(t *testing.T) {
-	ev := onlyEvent0(t, fixtureLineContaining(t, "mcp-connectors.jsonl", `"request_id":"conn-02"`))
+// A server's static headers are its sign-in, and a header's value is a credential: the
+// status keeps only that there are some. Every remote kind the 2.1.354 status carries
+// is in the second recorded reply (testdata/stream/mcp-status-2-1-354.jsonl, mcp-02).
+func TestAServersHeadersAreCountedAndNeverKept(t *testing.T) {
+	ev := onlyEvent0(t, fixtureLineContaining(t, "mcp-status-2-1-354.jsonl", `"request_id":"mcp-02"`))
+	got := map[string]MCPServerStatus{}
 	for _, s := range ev.MCP.Servers {
-		if !s.Remote {
-			t.Errorf("%s is not remote: %+v", s.Name, s)
+		got[s.Name] = s
+	}
+	for name, headers := range map[string]bool{"hdr-http": true, "usr-oauth": false, "sse-srv": false, "proj-http": false, "dyn-http": false, "loc-oauth": false} {
+		s, ok := got[name]
+		if !ok || s.Headers != headers {
+			t.Errorf("%s: found %v, Headers %v; want %v", name, ok, s.Headers, headers)
 		}
+	}
+	for _, name := range []string{"usr-oauth", "proj-http", "loc-http", "dyn-oauth", "hdr-http"} {
+		if want := "http://127.0.0.1:"; !strings.HasPrefix(got[name].Target, want) {
+			t.Errorf("%s: Target %q is not the URL", name, got[name].Target)
+		}
+	}
+	if got["sse-srv"].State != MCPFailed || got["usr-oauth"].State != MCPNeedsAuth || got["dyn-oauth"].Scope != MCPScopeDynamic {
+		t.Errorf("states or scopes lost: %+v %+v %+v", got["sse-srv"], got["usr-oauth"], got["dyn-oauth"])
+	}
+	line := `{"type":"control_response","response":{"subtype":"success","request_id":"r","response":{"mcpServers":[` +
+		`{"name":"h","status":"connected","config":{"type":"http","url":"https://x.example/mcp","headers":{"Authorization":"Bearer SECRET-VALUE"}}}]}}}`
+	one := onlyEvent(t, line, 0).MCP.Servers[0]
+	raw, err := json.Marshal(one)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !one.Headers || strings.Contains(string(raw), "SECRET-VALUE") || strings.Contains(string(raw), "Authorization") {
+		t.Errorf("headers: %v, and the status as it travels is %s", one.Headers, raw)
 	}
 }

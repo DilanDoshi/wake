@@ -345,7 +345,8 @@ const (
 func IsClaudeAIConnector(name string) bool { return strings.HasPrefix(name, "claude.ai ") }
 
 // wireMCPStatus is one row of an mcp_status receipt's mcpServers. The reply's
-// other fields (source, transport, urlHost, serverInfo, the tools' _meta) are not read.
+// other fields (source, transport, urlHost, serverInfo, the tools' _meta) are not read, and the
+// config's headers only for whether there are any.
 type wireMCPStatus struct {
 	Name   string `json:"name"`
 	Status string `json:"status"`
@@ -355,6 +356,8 @@ type wireMCPStatus struct {
 		URL     string   `json:"url"`
 		Command string   `json:"command"`
 		Args    []string `json:"args"`
+		// Only whether there are headers is read, never what they say.
+		Headers map[string]json.RawMessage `json:"headers"`
 	} `json:"config"`
 	Tools []struct {
 		Name        string `json:"name"`
@@ -383,7 +386,7 @@ func mcpStatusReply(ev Event, r *wireControlResp) (Event, bool) {
 
 func mcpServerStatus(w wireMCPStatus) MCPServerStatus {
 	s := MCPServerStatus{Name: w.Name, State: w.Status, Error: w.Error, Scope: w.Scope,
-		Target: w.Config.URL, Remote: w.Config.URL != ""}
+		Target: w.Config.URL, Headers: len(w.Config.Headers) > 0}
 	if s.Target == "" {
 		s.Target = strings.TrimSpace(strings.Join(append([]string{w.Config.Command}, w.Config.Args...), " "))
 	}

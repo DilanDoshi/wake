@@ -10,6 +10,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -44,7 +45,7 @@ func linesEqual(t *testing.T, got, want []string) {
 }
 
 var (
-	mcpDemob = core.MCPServerStatus{Name: "demob-testing", State: core.MCPConnected, Scope: core.MCPScopeLocal, Target: "https://api.example.test/mcp/t/demob", Remote: true,
+	mcpDemob = core.MCPServerStatus{Name: "demob-testing", State: core.MCPConnected, Scope: core.MCPScopeLocal, Target: "https://api.example.test/mcp/t/demob",
 		Location: "~/.claude.json [project: ~/Documents/app]", Tools: manyTools(13)}
 )
 
@@ -110,7 +111,11 @@ func TestAFailedServersPageSaysWhyAndWrapsUnderItsValue(t *testing.T) {
 
 func TestEveryKindOfServerGetsItsOwnActionsAndRows(t *testing.T) {
 	user := func(name, state string, remote bool, tools int) core.MCPServerStatus {
-		return core.MCPServerStatus{Name: name, State: state, Scope: core.MCPScopeUser, Location: "~/.claude.json", Tools: manyTools(tools), Remote: remote, Target: "x"}
+		target := "python3 x" // a command, or a URL
+		if remote {
+			target = "https://x.example/mcp"
+		}
+		return core.MCPServerStatus{Name: name, State: state, Scope: core.MCPScopeUser, Location: "~/.claude.json", Tools: manyTools(tools), Target: target}
 	}
 	for _, c := range []struct {
 		name      string
@@ -121,18 +126,18 @@ func TestEveryKindOfServerGetsItsOwnActionsAndRows(t *testing.T) {
 	}{
 		{"pending", user("slow", core.MCPPending, false, 0), []string{"Status:           ◯ connecting…"},
 			[]string{"Reconnect", "Disable in this project", "Back"}, []string{"Capabilities:"}},
-		{"needs sign-in", user("oauth", core.MCPNeedsAuth, true, 0), []string{"Status:           ⚠ needs sign-in", "URL:              x"},
+		{"needs sign-in", user("oauth", core.MCPNeedsAuth, true, 0), []string{"Status:           ⚠ needs sign-in", "URL:              https://x.example/mcp"},
 			[]string{"Authenticate", "Disable in this project", "Back"}, []string{"Reconnect", "Capabilities:"}},
-		{"connected with no tools", user("bare", core.MCPConnected, false, 0), []string{"Command:          x", "Capabilities:     0 tools"},
+		{"connected with no tools", user("bare", core.MCPConnected, false, 0), []string{"Command:          python3 x", "Capabilities:     0 tools"},
 			[]string{"Reconnect", "Disable in this project", "Back"}, []string{"View tools"}},
-		{"failed remote", user("rem", core.MCPFailed, true, 0), []string{"Status:           ✘ failed", "URL:              x"},
+		{"failed remote", user("rem", core.MCPFailed, true, 0), []string{"Status:           ✘ failed", "URL:              https://x.example/mcp"},
 			[]string{"Re-authenticate", "Clear authentication", "Reconnect", "Disable in this project", "Back"}, []string{"View tools", "Capabilities:"}},
 		{"disabled", user("off", core.MCPDisabled, false, 0), []string{"Status:           ◯ disabled"},
 			[]string{"Enable", "Back"}, []string{"Reconnect", "Capabilities:"}},
-		{"claude.ai connector", core.MCPServerStatus{Name: "claude.ai Docs", State: core.MCPConnected, Scope: core.MCPScopeClaudeAI, Remote: true, Target: "x", Tools: manyTools(1)},
+		{"claude.ai connector", core.MCPServerStatus{Name: "claude.ai Docs", State: core.MCPConnected, Scope: core.MCPScopeClaudeAI, Target: "https://connector.example/mcp", Tools: manyTools(1)},
 			[]string{"Capabilities:     1 tool"}, []string{"View tools", "Reconnect", "Disable in this project", "Back"}, []string{"Re-authenticate", "Clear authentication"}},
-		{"remote and given on the command line", core.MCPServerStatus{Name: "dynrem", State: core.MCPConnected, Scope: core.MCPScopeDynamic, Remote: true, Target: "x", Tools: manyTools(1)},
-			[]string{"URL:              x"}, []string{"View tools", "Reconnect", "Disable in this project", "Back"}, []string{"Re-authenticate", "Clear authentication"}},
+		{"remote and given on the command line", core.MCPServerStatus{Name: "dynrem", State: core.MCPConnected, Scope: core.MCPScopeDynamic, Target: "https://dyn.example/mcp", Tools: manyTools(1)},
+			[]string{"URL:              https://dyn.example/mcp"}, []string{"View tools", "Reconnect", "Disable in this project", "Back"}, []string{"Re-authenticate", "Clear authentication"}},
 		{"given on the command line", core.MCPServerStatus{Name: "dyn", State: core.MCPConnected, Scope: core.MCPScopeDynamic,
 			Target: "python3 x", Location: "Dynamically configured", Tools: manyTools(2)},
 			[]string{"Config location:  Dynamically configured", "Capabilities:     2 tools"},
@@ -190,7 +195,7 @@ func TestTheListIsClaudeCodes(t *testing.T) {
 	loc := func(s core.MCPServerStatus, where string) core.MCPServerStatus { s.Location = where; return s }
 	m := menuOf(
 		loc(core.MCPServerStatus{Name: "user-slow", State: core.MCPPending, Scope: core.MCPScopeUser}, "~/.claude.json"),
-		loc(core.MCPServerStatus{Name: "user-oauth", State: core.MCPNeedsAuth, Scope: core.MCPScopeUser, Remote: true}, "~/.claude.json"),
+		loc(core.MCPServerStatus{Name: "user-oauth", State: core.MCPNeedsAuth, Scope: core.MCPScopeUser, Target: "https://oauth.example/mcp"}, "~/.claude.json"),
 		loc(core.MCPServerStatus{Name: "user-http-1105", State: core.MCPConnected, Scope: core.MCPScopeUser, Tools: manyTools(4)}, "~/.claude.json"),
 		loc(core.MCPServerStatus{Name: "user-auth", State: core.MCPFailed, Scope: core.MCPScopeUser}, "~/.claude.json"),
 		loc(core.MCPServerStatus{Name: "local-off-for-the-project", State: core.MCPDisabled, Scope: core.MCPScopeLocal}, "~/.claude.json [project: ~/Documents/app]"),
@@ -302,7 +307,7 @@ func TestHomeIsWrittenAsATilde(t *testing.T) {
 // ---- the actions that end in a line
 
 var mcpRemote = core.MCPServerStatus{Name: "linear", State: core.MCPConnected, Scope: core.MCPScopeUser,
-	Target: "https://mcp.linear.app/mcp", Remote: true, Location: "~/.claude.json", Tools: manyTools(2)}
+	Target: "https://mcp.linear.app/mcp", Location: "~/.claude.json", Tools: manyTools(2)}
 
 // claudeOnPath puts a `claude` first on PATH that records its arguments and
 // directory in a file and exits with code, printing out.
@@ -666,5 +671,67 @@ func TestASignOutThatFailsAfterThePageWasReopenedIsANotice(t *testing.T) {
 	}
 	if n := latestNotice(t); n != "linear: late failure" {
 		t.Errorf("notice = %q", n)
+	}
+}
+
+// ---- which remote servers get the sign-in actions: Claude Code 2.1.354's answer, per kind
+
+// Observed in Claude's own pages: a remote server signed in with OAuth, in any scope,
+// offers Re-authenticate and Clear authentication; one whose config carries static
+// headers is "authenticated" by them and offers neither; one not signed in offers
+// Authenticate. A session cannot say which of the first two a connected server is, so
+// Wake offers the pair for every remote server but a header one (headers are in the
+// status), and cannot run `claude mcp` for a server given on the command line.
+func TestSignInActionsFollowTheKindOfRemoteServer(t *testing.T) {
+	oauth := []mcpAction{actViewTools, actReauth, actClear, actReconnect, actDisable, actBack}
+	plain := []mcpAction{actViewTools, actReconnect, actDisable, actBack}
+	remote := func(scope, state, url string, headers bool) core.MCPServerStatus {
+		s := core.MCPServerStatus{Name: "srv", State: state, Scope: scope, Target: url, Headers: headers}
+		if state == core.MCPConnected {
+			s.Tools = manyTools(2)
+		}
+		return s
+	}
+	const url = "https://host.example/mcp"
+	for _, c := range []struct {
+		name string
+		s    core.MCPServerStatus
+		want []mcpAction
+	}{
+		{"http, user scope", remote(core.MCPScopeUser, core.MCPConnected, url, false), oauth},
+		{"http, local scope", remote(core.MCPScopeLocal, core.MCPConnected, url, false), oauth},
+		{"http, project scope (.mcp.json)", remote(core.MCPScopeProject, core.MCPConnected, url, false), oauth},
+		{"http on a plain address", remote(core.MCPScopeUser, core.MCPConnected, "http://127.0.0.1:8931/mcp", false), oauth},
+		{"a ws:// address", remote(core.MCPScopeUser, core.MCPConnected, "ws://host.example/mcp", false), oauth},
+		{"a capitalised scheme", remote(core.MCPScopeUser, core.MCPConnected, "HTTPS://host.example/mcp", false), oauth},
+		{"sse that failed", remote(core.MCPScopeUser, core.MCPFailed, "http://host.example/sse", false),
+			[]mcpAction{actReauth, actClear, actReconnect, actDisable, actBack}},
+		{"static headers, user scope", remote(core.MCPScopeUser, core.MCPConnected, url, true), plain},
+		{"static headers, project scope", remote(core.MCPScopeProject, core.MCPConnected, url, true), plain},
+		{"needs sign-in, user scope", remote(core.MCPScopeUser, core.MCPNeedsAuth, url, false), []mcpAction{actAuth, actDisable, actBack}},
+		{"needs sign-in, local scope", remote(core.MCPScopeLocal, core.MCPNeedsAuth, url, false), []mcpAction{actAuth, actDisable, actBack}},
+		{"needs sign-in, project scope", remote(core.MCPScopeProject, core.MCPNeedsAuth, url, false), []mcpAction{actAuth, actDisable, actBack}},
+		{"given on the command line (claude mcp cannot find it)", remote(core.MCPScopeDynamic, core.MCPConnected, url, false), plain},
+		{"a connector (signed in on claude.ai)", remote(core.MCPScopeClaudeAI, core.MCPConnected, url, false), plain},
+		{"stdio that names a URL", remote(core.MCPScopeUser, core.MCPConnected, "npx -y mcp-remote https://host.example/mcp", false), plain},
+		{"stdio, local scope", remote(core.MCPScopeLocal, core.MCPConnected, "/usr/local/bin/server", false), plain},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			m := menuOf(c.s)
+			m.Server, m.Level = c.s.Name, mcpDetail
+			if got := m.actions(); !slices.Equal(got, c.want) {
+				t.Errorf("actions = %v, want %v", got, c.want)
+			}
+		})
+	}
+}
+
+// A daemon from before the headers flag, or a status with no type, is no reason to hide the actions.
+func TestAnOlderDaemonsStatusStillGetsTheSignInActions(t *testing.T) {
+	s := core.MCPServerStatus{Name: "srv", State: core.MCPConnected, Scope: core.MCPScopeLocal, Target: "https://host.example/mcp", Tools: manyTools(1)}
+	m := menuOf(s)
+	m.Server, m.Level = s.Name, mcpDetail
+	if got := strings.Join(menuLines(m, 100, 40), "\n"); !strings.Contains(got, "Re-authenticate") || !strings.Contains(got, "Clear authentication") {
+		t.Errorf("the page lacks the sign-in actions:\n%s", got)
 	}
 }
