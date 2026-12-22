@@ -36,6 +36,11 @@ const (
 	fakeOldLoginEnv     = "WAKE_FAKE_OLD_LOGIN"
 	fakeOldLoginAuthEnv = "WAKE_FAKE_OLD_LOGIN_AUTH"
 	notLoggedIn         = "Not logged in · Please run /login"
+
+	// fakeLoginFileEnv names the file whose existence is the new login becoming
+	// readable: until it exists the fake answers "Not logged in" to a "continue"
+	// and `claude auth status` says signed out (loginwait_e2e_test.go).
+	fakeLoginFileEnv = "WAKE_FAKE_LOGIN_FILE"
 )
 
 // fakeUsageLimit answers every turn by the account Claude's config file names:
@@ -56,6 +61,7 @@ func fakeUsageLimit(sid string) int {
 			continue
 		case strings.Contains(line, `"text":"continue"`):
 			continues++
+			noteFakeLine(".continues")
 			if lineResumed(line) {
 				marked++
 			}
@@ -65,6 +71,8 @@ func fakeUsageLimit(sid string) int {
 		acct, _ := core.DecodeAccount(raw)
 		limited := acct.ID == acctLimited && (os.Getenv(fakeLimitOnceEnv) == "" || turns == 1)
 		switch {
+		case acct.ID != acctLimited && !loginReadable() && strings.Contains(line, `"text":"continue"`):
+			emitAPIError(sid, "authentication_failed", notLoggedIn)
 		case acct.ID != acctLimited && oldLogin > 0 && strings.Contains(line, `"text":"continue"`):
 			oldLogin--
 			if os.Getenv(fakeOldLoginAuthEnv) != "" {
@@ -135,12 +143,21 @@ func stopOnLimit(t *testing.T, c *testClient, id, name string) {
 }
 
 // awaitResumed waits for the daemon's announcement that it resumed one agent.
-func (c *testClient) awaitResumed(id string) {
+func (c *testClient) awaitResumed(id string) rpc.Frame {
 	c.t.Helper()
-	c.await("the auto-resume of "+id, func(f rpc.Frame) bool {
+	return c.await("the auto-resume of "+id, func(f rpc.Frame) bool {
 		return f.Kind == rpc.FrameEvent && f.SessionID == id && f.Event != nil &&
 			f.Event.Notice == core.NoticeAutoResumed && f.Event.Kind == core.KindUserText
 	})
+}
+
+// awaitNotReady waits for the daemon's word that a login's resume found the new
+// login not ready, and when it tries again.
+func (c *testClient) awaitNotReady(id string) core.Event {
+	c.t.Helper()
+	return *c.await("the not-ready word for "+id, func(f rpc.Frame) bool {
+		return f.Kind == rpc.FrameEvent && f.SessionID == id && f.Event != nil && f.Event.Notice == core.NoticeLoginNotReady
+	}).Event
 }
 
 // continuesSent asks the fake how many "continue"s reached it.
@@ -293,4 +310,31 @@ func TestALoginsRetriesStopAtTheirCap(t *testing.T) {
 	}
 	pastTheRetries()
 	continuesSent(c, id, fmt.Sprintf("continues=%d marked=%d", tries, tries))
+}
+
+// A resume is announced as under way, since only the agent's own output proves it
+// took; one a login's old token fails is followed by the word that the login is
+// not ready and when the next try comes - the real wait, off the daemon's schedule
+// - and the last failure says there are no more.
+func TestAFailedLoginResumeSaysWhenItWillTryAgain(t *testing.T) {
+	compressRetries(t)
+	oldLoginAnswers(t, 100, true)
+	c, dir := limitedFleet(t, noResetNamed)
+	id := testSessionID("e8e8")
+	stopOnLimit(t, c, id, "sydney")
+
+	signIn(t, dir, "acct-b", "2")
+	if announced := c.awaitResumed(id); !announced.Event.Resuming {
+		t.Error("a resume was announced as done: only the agent's own output says it took")
+	}
+	for i, wait := range loginRetries {
+		got := c.awaitNotReady(id)
+		if got.Retry == nil || got.Retry.Delay != wait || got.Retry.Attempt != i+1 || got.Retry.Max != len(loginRetries) {
+			t.Fatalf("failure %d said %+v, want a try in %v (%d of %d)", i+1, got.Retry, wait, i+1, len(loginRetries))
+		}
+		c.awaitResumed(id)
+	}
+	if last := c.awaitNotReady(id); last.Retry == nil || last.Retry.Delay != 0 {
+		t.Errorf("the last failure said %+v, want no further try", last.Retry)
+	}
 }

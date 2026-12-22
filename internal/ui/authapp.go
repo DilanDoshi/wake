@@ -19,7 +19,7 @@ const (
 	// authStatusCmd reads whether this machine is signed in. `claude` rather than
 	// an absolute path, for mcpListCmd's reason: the same binary the daemon spawns
 	// agents with, so it reports on the installation the fleet runs.
-	authStatusCmd = "claude auth status --json"
+	authStatusCmd = "claude " + core.AuthStatusArgs
 
 	// authChecking is what is said while the check runs. Brief, but not instant,
 	// so a keystroke that appeared to do nothing gets a word.

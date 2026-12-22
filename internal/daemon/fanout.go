@@ -62,7 +62,7 @@ func (s *server) fanOut(a *agent) {
 		// between fan-out being free and being the bottleneck. A workflow's
 		// start is the one copied, to keep its script here (forClients), and a
 		// send by address another, to name who it reached (addressed).
-		out := s.addressed(forClients(ev))
+		out := s.addressed(forClients(a.located(ev)))
 		f := rpc.Frame{Kind: rpc.FrameEvent, SessionID: a.id, Event: &out}
 		switch c, asked := a.mcpAsker(ev); {
 		case asked && c == nil:
@@ -71,6 +71,9 @@ func (s *server) fanOut(a *agent) {
 			c.enqueue(f) // an MCP answer or a preview is its asker's alone; see askMCP
 		default:
 			s.broadcast(f)
+		}
+		if notReady, ok := a.loginNotReady(ev, now); ok { // after the failure it answers
+			s.broadcast(rpc.Frame{Kind: rpc.FrameEvent, SessionID: a.id, Event: &notReady})
 		}
 		a.continueRewind(ev)
 

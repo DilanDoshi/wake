@@ -8,6 +8,123 @@ that" and the answer is not in a commit message.
 
 ---
 
+## 2026-12-20 — the v0.1.21 QA findings: a turn's clock, a banner, a fold, a count and a reopen (the owner's "fix them if you find the root cause", via wake-orch)
+
+Five findings of the pre-release QA, each root-caused before it was built (`fix/qa-0121-findings`).
+
+- **A turn's age wore the last turn's start.** `agent.stateLocked` read a turn that was owed with no event for
+  `silenceLimit` (5 minutes) as `silent`, and only an *event* moved `lastEvent`, so a send after a 5-minute idle gap
+  read `silent` until claude's first event: a healthy agent drawn `◌` (attention rank 3, above working) and, in a
+  full report pushed by a teammate's event, reported so to every window. The UI stamped `startedAt` only on a
+  `working` report from a state not in flight, so idle → silent → working never stamped, and the second turn read
+  `Rowed for 5m 58s` on a ping 46 seconds old. **Two fixes, each alone enough for the case seen and neither for
+  the other's**: silence is counted from the later of `lastEvent` and `owedAt` (`agent.noteSent` and the daemon's own
+  `continue`, `sendResume`, which sets `owed` itself, stamp `owedAt`; the watchdog and the OS-probe schedule still read
+  `lastEvent`, while the report's `QuietMS`, the evidence behind the state, counts from the later of the two, or a ping to an agent
+  idle an hour ranked it the stalest worker and told the manager it was stalled), and a turn's clock (`turnclock.go`) opens on the first
+  report of working or silent, or of blocked while this window has a message in flight to that agent (`openBlockedTurns`,
+  the UI's own record of a send), or of blocked as an agent's very first report, a turn joined mid-ask, whose clock is
+  unwatched and earns no done line (as a working first report never did, and as a turn in flight across a frame gap does not:
+  `ForgetTurns` keeps its clock open). **An ask with no turn behind it - a
+  background subagent's, on an idle agent - opens none** (the owner's call via wake-orch): the last turn's figures stay and
+  its end draws no done line, and a turn that starts behind it opens at its working report. A done line needs an open clock.
+- **The follow banner is said in fewer words before it is cut** (`followBannerForms`, the detached banner's rule through
+  one `widestFitting`): `↓ new messages below - scroll down or click here` is 48 cells and a pane may be 24.
+- **`@who /cmd` is `/cmd @who` for every target-command and any who nobody live answers to** (`mentionedTarget`, which
+  replaces `mentionedPause` and `restingTeam`): a parked or ended agent, `@all`, a team at rest, `@none`, a name nobody has.
+  Resolve's order is unchanged - a live agent and a live team keep their own paths - and so is the manager: `@manager
+  /cmd` stays a message, as every one is, but pause. A path (`@src/x.go /fork`) and a quoted session name are no agent's
+  name, so their words stay the operator's. `@all /park` and `@all /quit` were sent to every agent as literal text and are
+  refused, closing those two `deferred.md` entries.
+- **⌃Q says what it parks and what it found parked**: `Parking 4 agents (1 already parked)`, in the notice and the exit
+  line (`ui.ParkingWords`). The count `ParkedFleet` returns is still every agent carried forward (`carriedForward`'s
+  ruling stands: a hand-parked session is in the book and comes back as a `▪` row), so a fleet parked by hand is
+  `Parking nothing more (2 already parked)` and never "0 agents", the line `TestCtrlQOnAFleetParkedByHandDoesNotReportZero`
+  is about.
+- **A reopen names a session it could not bring back** (`noConversationToResume`): **one** error frame, the notice every
+  refusal of a reopen is, naming every such session (a window keeps one notice, so a frame each would show the last):
+  `alex has no saved conversation to resume, so there was nothing to bring back`, or `alex, cy have …`. The manager is
+  not named (the verb starts a new one), and a hand-parked session with no transcript is, since it was on the roster. **The
+  words claim no more than the daemon knows**: a missing transcript is a fork or session that never took a turn, but also one
+  claude aged out or a projects directory that could not be read, so "never took a turn" (the first draft) could be false.
+  A fork is not recorded as one, so the words do not say "fork".
+- **An outside session's unquoted name before a target-command is refused** (review, 2026-12-20): `@build-bot /status` used to
+  reach the manager as text to relay, and is now refused as a name nobody has, for the twelve `roomTargetCommands` words; a
+  quoted name (`@"build bot" /status`) and a path stay messages. No claude reads these words, so the relay did nothing a
+  message could not say.
+
+---
+
+## 2026-12-21 — a login's resume waits for the new login to read, and main chat tells a resume as it goes (the owner, via wake-orch)
+
+The owner's report (`bugs.md`, BUG-83): after a switch of accounts main chat said "resumed" and nothing kept going. The config file
+names a new account before a running claude can take its login, and the line was drawn at the write.
+
+- **The one `continue` a login makes waits until `claude auth status --json` says signed in** (`logincheck.go`), asked in the
+  agents' environment - the daemon's own, less `EnvCredentials` under `--no-api-key`, `core.AuthStatusCommand` - so it answers about the
+  login the agents use and not the window's (the gap `deferred.md`'s 2026-12-12 notes for the room's own check). One run for every
+  stopped agent, run on the resume goroutine (it waits for nothing else for those milliseconds), beside the socket as every
+  one-shot is, bounded at five seconds and by the daemon ending: a look the daemon's end cut short resumes nothing.
+  - **Anything it cannot answer resumes at once**, as before: no claude, a deadline, a claude without the command, a shape this build
+    cannot read, an API key or a cloud provider (no account in the config file, so no login resume at all). Only a parsed
+    `loggedIn:false` waits, so a wrong guess costs a wait and never an agent left stopped.
+  - **Why a timer and not the config watch alone.** Claude's credentials are not always a file: the keychain's write moves nothing
+    the watch sees, so waiting for the next config change could wait for nothing. The goroutine's one timer looks again after 2, 4, 8
+    and 16 s (`loginWaits`), four looks and 30 s in all, then resumes without a fifth, which nothing it said could change. Each look is
+    a 50 ms process for the whole fleet, only while a login's resume is waiting, never more than four per login (bar the liveness
+    tick while an agent's input is full, which asks again), and nothing is armed when none waits ("cheap
+    to leave open"). BUG-64's retries (15 s, 1 min, 5 min) are the backstop and unchanged. 30 s is under the 43 s the owner's own
+    switch took, which is not a number to chase: a wait is only worth what the next resume would have cost, and that is 15 s.
+  - **A look supersedes the BUG-64 retry a failed resume armed** (`waitForLogin` clears `retry` and `tries`, the count a login's
+    resume starts over as well): a retry the new login's look is holding back would write the `continue` it waits to write, and
+    being in the past it would keep the resume goroutine's timer firing (the adversarial review).
+  - **A config signal does not look again**: `.claude.json` is written by every running claude all day, so a look per write would
+    be a poll by another name. Only the timer looks, and a wait whose account is no longer the one signed in - the operator went
+    back, or logged out - ends, the stop left to its next login or its reset.
+  - **Not established**, and the fix is right either way (`deferred.md`): whether the lag is the credential written late or a running
+    claude holding a keychain read. Under the first, the wait saves about 55 s of the 75; under the second, a fresh process reads the
+    login at once and the old behaviour returns, no worse.
+  - **Why not ask the process.** A repeated `initialize` is accepted and answers for the login the process started with, never the
+    one it holds now (measured, `bugs.md`); a turn is a model call. `claude auth status` is the one question that runs no turn.
+- **A resume's line is told as it goes** (`roomresumestate.go`), in main chat only; a conversation still draws every `continue` as the
+  record it is. The daemon marks a resume it has just written `core.Event.Resuming`, and the head line of the run (the fold's own,
+  `roomresumefold.go`) reads:
+  - `↻ resuming kit after the usage limit…` (or `the connection came back`, `the fleet was reopened`) until something is known;
+  - `↻ kit resumed after the usage limit` once **the agent's own model output** arrives, or its own turn ends without the API failing it (an
+    interrupt, a silent turn; a subagent's output and a local command's reply prove nothing), redrawn in place;
+  - `↻ kit: the new login isn't ready yet - trying again in 1m` on the daemon's `core.NoticeLoginNotReady`, with the wait the daemon
+    holds (`Event.Retry.Delay`, off `usageStop.retry`: the real next try, not a copy of `loginRetries`), or `the new login isn't
+    ready - stopped trying until the next login or the reset` when none is left;
+  - `↻ kit resumed after the usage limit - and stopped again` when the resumed turn failed some other way (the failed marker's own
+    hook, only from "resuming": the daemon's word, which arrives first, stands).
+  - **The count is how many times the agent was resumed, and a try that failed is not one** (wake-orch's question on the first dry
+    take: `resumed after the usage limit ×2` for one failed try and one that took; the plan had said failed attempts stop being
+    counted, and the first cut kept them counting). A try the daemon writes onto a line still being told - one the login did not
+    take, one that failed another way, one not yet answered - is the same resume again: the line says how it went and the count
+    does not move (`countedHead`). It moves when the agent is resumed again after an answered one (`resumed ... ×2` is resumed
+    twice), and for a resume not marked `Resuming` (read back off disk, an older daemon), which counts every one as the fold always
+    did. So the flipping account that keeps failing is one line that reads `the new login isn't ready yet - trying again in 15s` and
+    not a climbing figure; the 2026-11-18 screenful is still one line.
+  - **Run rules are untouched.** The state is a `Room.notes` entry by head id, naming the agent and kept only while the line is being told - settled, it is
+    deleted and the line is drawn as any other. **It follows the agent, not the fold's run**, which any line in the agent's thread
+    ends (the operator's own `continue` above all, which is how BUG-83 itself was recovered): the code review found a line left
+    "trying again in 15s" for good after one. Kept, forgotten and cleared with `counts` (the
+    retention budget forbids a field on `roomLine`, and `core.Event` may not grow either: `Resuming` sits among the bools to fill
+    their padding, `TestRoomBeforeMetadataAllocationStaysBoundedAtTheCap` caught the first placement at +35 bytes an event). A
+    line read back off disk is not marked `Resuming` and draws `resumed`, as before, so restore, an older daemon and every test that
+    appends an unmarked resume are unchanged. The not-ready word is not a line of the room (it never reaches `appendLine`): `App.observe` hands it, with
+    the agent's model output, to `Room.noteResume`, which redraws the head's one row - a state is always one row, so nothing below
+    moves (`transcript.rewritten`, as the count does).
+  - **A no-reset limit after a login's resume now reads "not ready"**: `loginTry.failed` already treats two limits naming no reset
+    as the same (`2026-11-07` above), and the words follow the daemon. The field's limit messages name a reset, so the new
+    account's own limit is a different one and is not told as "not ready".
+- **Held by** `loginwait_e2e_test.go` over real processes (the wait with a counted fake `auth status`, the cap, the agents'
+  environment with and without `--no-api-key`, a wait ended by the account's return),
+  `TestAFailedLoginResumeSaysWhenItWillTryAgain`, `roomresumestate_test.go`, and the screen test
+  `cmd/wake/loginresumescreen_unix_test.go` (the whole sequence, real wait of 15 s included). Each branch mutation-checked.
+
+---
+
 ## 2026-12-19 — `/pause` is `⎋` for one agent or a whole team (the owner's OK, via wake-orch)
 
 The owner approved a pause to go with `/park` and `/quit`: stop what is running without ending, parking or forgetting
@@ -33,10 +150,10 @@ anything. Built in `internal/ui/teampause.go`, over the team verbs' own resoluti
   keypress, as `⎋`'s is: a write that fails is reported and the line stands. Refusals (a parked or ended target, a
   name nobody has, `@none`) stay notices.
 - **The manager is never a member**, and `/pause @manager` and `@manager /pause` both stop its turn.
-- **`@who /pause` is `/pause @who` for any who** (`mentionedPause`), the manager, a parked or ended agent, `@all` and a
-  name nobody has included, so it is done or refused and never sent as text. A mention nobody live answers to is
-  otherwise text to the manager, which holds an interrupt tool and claude has no `/pause` to read. `@who /park` still
-  sends it, unchanged.
+- **`@who /pause` is `/pause @who` for any who** (`mentionedTarget`, which 2026-12-20 made every target-command's),
+  the manager, a parked or ended agent, `@all` and a name nobody has included, so it is done or refused and never sent
+  as text. A mention nobody live answers to is otherwise text to the manager, which holds an interrupt tool and claude
+  has no `/pause` to read.
 - **`@none` is refused**, as for `/park @none`: no spelling takes every loose agent at once.
 - **The word** is claimed on the corpus rule: no recorded `slash_commands` carries it, and claude 2.1.353's `init` (a
   scratch `HOME`) advertises no `/pause`, so it needs no owner-claimed exception. `teamTargetCommands` grows to
@@ -472,7 +589,7 @@ calls. Built in `internal/ui/teamverbs.go`.
     The fold also resolves the same way the router does, by construction.
   - Every other Wake target-command still refuses a team (`TestEveryOtherTargetCommandAtATeamIsStillRefused`),
     and the set is pinned to exactly these two.
-  - A team with nothing running is folded too (`restingTeam`). `core.Resolve` fans out to live members
+  - A team with nothing running is folded too (`mentionedTarget`). `core.Resolve` fans out to live members
     only, so `@backend /park` would otherwise reach the manager as text.
 - **Completion.** `/park` reaches the `/` menu through `wakeWords`. In the room, `/park @` and `/quit @`
   already offered a live team as `(team)`. `/resume ` with one character typed offers the parked
@@ -8209,6 +8326,34 @@ read the operator's real config.
 **Checked live** (2026-12-20, Sonnet 5.5 at low effort on a real login, both transcripts checked for the model): a new `/tmp`
 folder was refused and the manager relayed the trust line; a new empty folder inside this trusted repository was started,
 with the line in main chat, and the line was still there after `⌃Q` and `wake`.
+
+## 2026-12-21 — a recording replayed into a daemon in another process has its absolute times shifted to now (wake-orch, after `make ci` went red on every branch)
+
+`TestSlashUsageDrawsTheFleetsUsageOnAScreen` replayed `testdata/stream/usage.jsonl` verbatim, and the recording's `resets_at` for the week was
+2026-12-21 13:00 PST. The daemon's usage book (`usageBook.read`, `take`, `older`, `daemon/usage.go`) drops a reading whose reset has passed when a
+later-resetting one is held, and the fake agent's own `rate_limit_event` holds the week a day on. From that minute the report's 32% lost to the
+event's 20% and the test failed on `main` and on every branch, with nothing changed. (`weeksAt` only lapses the per-model rows: the `Week·Fable` row
+reads `—`.) The v0.1.21 gate had run the night before.
+
+**The rule:** a recording that names an absolute future time (a reset, an expiry) and is replayed into a real daemon beside a live event has each such
+time moved by how far now is from the recording's own clock, so a window open when it was recorded is open now (`shiftedResets`,
+`cmd/wake/fakeusagereplay_test.go`; the file stays as recorded). The daemon's `limitClock` seam cannot reach a pty'd `wake`, which is why the shift is
+in the fake. A new such fake takes the same shift.
+
+**Swept** (every `testdata/` reset, expiry and `*ResetsAt` value, the Go tests that name 2026 dates, the fakes, `demo/` and `scripts/`):
+
+- Every reset in `testdata/` is in the past but one, `overageResetsAt` 2027-01-01 in `midturn-recall-now-2-1-347.jsonl`; `credential_expires_at` is
+  2026-12-25 in that file and 2027-01-17 in `usage.jsonl` and `usage-week-only.jsonl`. **Nothing in Go reads any of the three keys** (the recall fixture
+  is decoded by `internal/core/recall347_test.go` alone), so none is a bomb; a change that starts reading one of them is the first to fire on its date,
+  and shifts it as above.
+- `internal/daemon/usageask_test.go` replays `usage.jsonl` **unshifted** into an in-process daemon, and by now the week and the model's week are lapsed
+  there. It stays green because its fake sends no `rate_limit_event` to compete and it asserts percents only, never `Lapsed`; an assertion on `Lapsed`
+  or a competing event added there would need the same shift.
+- `usage-week-only.jsonl` is read by `core`'s parse test alone, against fixed times.
+- The Go tests that name 2026 dates pass them as an explicit `now`, pin the clock (`holdClock`, `pinClock`) or hand them to code that never reads it;
+  the daemon's and core's usage-limit and login-retry tests give `hit` and `now` explicitly.
+- The age formatters (`ago`, `age`) are display-only and no test asserts a fixed date through them.
+- `fakeagentusage_test.go`, `fakeagentusagemenu_test.go` and `demo/agent/claude` build their times from the clock.
 
 ## 2026-12-22 — bypass permissions are an agent's own opt-in, reached by ⇧⇥ behind a confirm (the owner, via wake-orch)
 

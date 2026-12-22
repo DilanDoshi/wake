@@ -244,3 +244,50 @@ func TestTheLoginRetriesOutwaitTheHoldsSeen(t *testing.T) {
 		t.Errorf("the last retry waits %v, not under the six minutes a hand-sent continue took", last)
 	}
 }
+
+// The daemon says the login was not ready only of the failure that re-armed the
+// stop - a login's resume reaching the old login - with the wait it holds; another
+// turn that meets the old login while the retry stands, the new account's own
+// limit and any other event say nothing.
+func TestOnlyAFailureThatArmedARetryIsToldAsNotReady(t *testing.T) {
+	la := losAngeles(t)
+	after := time.Date(2026, 11, 6, 14, 44, 0, 0, la)
+	a := resumed(t, byLogin)
+
+	a.noteLimit(noLogin, after)
+	got, ok := a.loginNotReady(noLogin, after)
+	if !ok || got.Notice != core.NoticeLoginNotReady || got.Kind != core.KindSystem {
+		t.Fatalf("the login's failed resume told %+v (%v), want a not-ready word", got, ok)
+	}
+	if r := got.Retry; r == nil || r.Attempt != 1 || r.Max != len(loginRetries) || r.Delay != loginRetries[0] {
+		t.Errorf("the word carried %+v, want try 1 of %d in %v", r, len(loginRetries), loginRetries[0])
+	}
+
+	for _, tc := range []struct {
+		name string
+		ev   core.Event
+	}{
+		{"another turn meeting the old login", noLogin},
+		{"another turn meeting the old limit", limitEvent("6:50pm")},
+		{"the new account's own limit", limitEvent("9:15pm")},
+		{"a turn that went through", core.Event{Kind: core.KindAssistantText, Text: "back at it"}},
+	} {
+		at := after.Add(5 * time.Second)
+		a.noteLimit(tc.ev, at)
+		if got, ok := a.loginNotReady(tc.ev, at); ok {
+			t.Errorf("%s was told as not ready: %+v", tc.name, got)
+		}
+	}
+}
+
+// A subagent's failure is not the agent's own, so it is never the word.
+func TestASubagentsFailureIsNotTheLoginNotReady(t *testing.T) {
+	after := time.Date(2026, 11, 6, 14, 44, 0, 0, losAngeles(t))
+	a := resumed(t, byLogin)
+	sub := noLogin
+	sub.Subagent = &core.Subagent{}
+	a.noteLimit(noLogin, after)
+	if got, ok := a.loginNotReady(sub, after); ok {
+		t.Errorf("a subagent's failure was told as not ready: %+v", got)
+	}
+}

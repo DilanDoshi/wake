@@ -13,6 +13,12 @@ import (
 func (a *agent) snapshot() rpc.SessionStatus {
 	a.mu.Lock()
 	defer a.mu.Unlock()
+	// Quiet since the last event or, for a turn just sent to an agent idle a while, the send:
+	// the evidence behind State counts from the same moment stateLocked does.
+	quietSince := a.lastEvent
+	if a.owedAt.After(quietSince) {
+		quietSince = a.owedAt
+	}
 	st := rpc.SessionStatus{
 		ID:              a.id,
 		Name:            a.name,
@@ -38,7 +44,7 @@ func (a *agent) snapshot() rpc.SessionStatus {
 		State:           a.stateLocked(time.Now()),
 		RequestIDs:      a.pendingIDsLocked(),
 		PID:             a.sess.Pgid(),
-		QuietMS:         time.Since(a.lastEvent).Milliseconds(),
+		QuietMS:         time.Since(quietSince).Milliseconds(),
 	}
 	// Nothing can be sent to a parked or ended session, so its list serves no menu
 	// a client can use, yet it is most of a report's bytes. The agent keeps it.

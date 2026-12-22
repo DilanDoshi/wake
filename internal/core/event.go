@@ -626,6 +626,11 @@ type Event struct {
 	// RelaysOthers: a KindCrossSession's sender noted it had handled others' content (a trailer, off Text).
 	RelaysOthers bool `json:"relays_others,omitempty"`
 
+	// Resuming marks a NoticeAutoResumed the daemon has just written: the "continue" is on
+	// its way, and only the agent's own output says it took. Never set on a line read back
+	// off disk. Among the bools for the same reason as LoopWakeup.
+	Resuming bool `json:"resuming,omitempty"`
+
 	// FromName attributes a KindCrossSession event: the peer's display name (its
 	// own --name). It is what the room heads the line with, matched to a fleet
 	// agent for its colour; set by the decoder off the <cross-session-message>
@@ -679,9 +684,9 @@ type Event struct {
 	// event - the same pointer-payload shape Goal and Task use. See CompactSummary.
 	Compaction *CompactSummary `json:"compaction,omitempty"`
 
-	// Retry is a NoticeAPIRetrying's count and pause, nil on every other event, a
-	// 401 retry's KindAPIError included - the same pointer-payload shape
-	// Compaction uses. See APIRetry.
+	// Retry is a NoticeAPIRetrying's count and pause, or a NoticeLoginNotReady's
+	// try and wait, nil on every other event, a 401 retry's KindAPIError included -
+	// the same pointer-payload shape Compaction uses. See APIRetry.
 	Retry *APIRetry `json:"retry,omitempty"`
 
 	// Control is the payload of a KindControlReceipt, nil on every other

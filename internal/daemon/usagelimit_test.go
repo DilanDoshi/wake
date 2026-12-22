@@ -25,6 +25,7 @@ func limitEvent(reset string) core.Event {
 // stoppedAgent is an idle agent a limit stopped at hit, signed in as acct-a.
 func stoppedAgent(t *testing.T, hit time.Time) *agent {
 	t.Helper()
+	fakeClaudeOnPath(t, "usagelimit") // a login's look runs claude: never this machine's
 	dir := t.TempDir()
 	t.Setenv("CLAUDE_CONFIG_DIR", dir)
 	signIn(t, dir, "acct-a", "1")
@@ -165,6 +166,45 @@ func TestAReadyAgentIsResumedOnceUnderTheResumeMark(t *testing.T) {
 	}
 	if a.usageStopped() {
 		t.Error("a resumed agent still reads stopped")
+	}
+}
+
+// The daemon's own "continue" is a send too: an agent a limit stopped for hours is not
+// silent the instant it is resumed, before claude's first event (stateLocked counts a
+// turn's silence from its send; sendResume sets owed itself, not through noteSent).
+func TestADaemonResumeAfterALongStopIsWorkingNotSilent(t *testing.T) {
+	fakeClaudeOnPath(t, "usagelimit")
+	a := stoppedAgent(t, time.Now())
+	ctx, cancel := context.WithCancel(context.Background())
+	a.sess = core.NewSession(core.Config{SessionID: idAlpha})
+	if err := a.sess.Start(ctx); err != nil {
+		cancel()
+		t.Fatalf("start: %v", err)
+	}
+	t.Cleanup(func() {
+		_ = a.sess.Stop()
+		for range a.sess.Events() {
+		}
+		cancel()
+	})
+	a.mu.Lock()
+	a.lastEvent = time.Now().Add(-silenceLimit - time.Hour)
+	a.owedAt = a.lastEvent
+	a.mu.Unlock()
+	var ids []string
+	a.sendResume(resumeCounter(stopAt(a), &ids))
+	if len(ids) != 1 {
+		t.Fatalf("announced %d resumes, want 1: the agent was not resumed, so the test proves nothing", len(ids))
+	}
+
+	a.mu.Lock()
+	got, unreachable := a.stateLocked(time.Now()), a.unreachable
+	a.mu.Unlock()
+	if unreachable != nil {
+		t.Fatalf("the continue could not be written (%v), so the test proves nothing", unreachable)
+	}
+	if got != rpc.StateWorking {
+		t.Errorf("a resumed agent reads %q the instant its continue is sent, want %q", got, rpc.StateWorking)
 	}
 }
 

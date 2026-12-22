@@ -36,13 +36,17 @@ type MCPServerStatus struct {
 	// Scope is the config it came from: user, project, local, dynamic, ...
 	Scope string `json:"scope,omitempty"`
 
-	// Transport is stdio, http, sse, ...; Target is the URL for a remote server
-	// and the command line for a local one.
-	Transport string `json:"transport,omitempty"`
-	Target    string `json:"target,omitempty"`
+	// Target is the URL for a remote server and the command line for a local one.
+	Target string `json:"target,omitempty"`
 
-	// Info is the server's own name and version, once it has connected.
-	Info string `json:"info,omitempty"`
+	// Headers is set for a server whose config carries static headers - a token
+	// in a header is its sign-in, so Claude offers it no OAuth actions. Only that
+	// there are some is kept: a header's value is a credential and is never read.
+	Headers bool `json:"headers,omitempty"`
+
+	// Location is the file or place the config lives in, which the status does
+	// not say: the daemon fills it in from Scope and the agent's directory.
+	Location string `json:"location,omitempty"`
 
 	Tools []MCPTool `json:"tools,omitempty"`
 }

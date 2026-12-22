@@ -2057,3 +2057,79 @@ starts, it returns what runs once the snapshot is taken. `TestAParkWhoseListingO
 the park's listing until the turn has ended and the shell's start has asked for its own, and that one until the agent is parked,
 and the fake's turn waits on the test (`fakeTurnAfterEnv`), so no ordering depends on a duration. Red on the old order with the natural failure's message and log; green
 with the fix. The natural test stays as the end-to-end check.
+
+## BUG-84 — ⌃W did not close a pane while the /mcp menu, /status, /usage or the workflows view was over it
+
+**Found 2026-12-21** from the owner's report ("when i am in the mcp menu i cannot ctrl w to close the window"); **on `main` too** (a137faf9),
+reproduced in-process on it and on #309's head.
+
+`App.key` (and `Update`, for the workflows and help views) asks each modal's own handler before the switch that holds `case
+tea.KeyCtrlW: closeDM`, and a handler that "owns every key" returns handled for one it does not name, so ⌃W never arrived.
+There is no shared path and ⌃C is the only key they all hand back (the kill switch's precedent). The pickers (`/effort`, `/model`,
+`/friends`) return unhandled for an unnamed key and always closed the pane.
+
+**Fixed:** `closedUnderCtrlW` (`ctrlw.go`), called once from `Update` before any handler: ⌃W closes the menus drawn over the
+focused pane that have no text to type (`/mcp`, `/status`, `/usage`, the workflows view), as `closeModalsExcept` does when the pane
+goes, and the key goes on to `closeDM`. **What is left as it was:** a surface with a query being typed (the jump box, the resume and help search boxes, the workflows'
+save dialog) swallows ⌃W as a dead key, so a reflex that means delete-a-word elsewhere does not close a pane; the sidebar's bar lets go
+of the keys and the key then closes the pane, as it always did; and in main chat, which no key closes, nothing is closed by this change
+(`/mcp` and `/workflows` over it keep the key silently, `/status` and `/usage` close on any key). `TestCtrlWClosesThePaneWhateverMenuIsOverIt`
+(each surface, shown open first), `TestCtrlWWithATextSurfaceUp` (the search boxes and the bar), `TestCtrlWAndTheWorkflowsView`, `TestOnlyCtrlWClosesTheMenusOverAPane`, and the pty
+`TestCtrlWClosesThePaneWithTheMCPMenuOpen` (red without the fix: `"MCP · @name" never left the screen`).
+
+## BUG-85 — ⌃W with a completion menu open crashed the program
+
+**Found 2026-12-21** while probing BUG-84, **on `main` too** (a137faf9): type `/mc` or `@b` in a conversation and press ⌃W.
+
+`closeDM` drops the conversation and then `resizePanes` runs `windowed()`, which sized the completion menu against
+`a.completion.pane` - still the dropped pane's id, for which `paneSize` answers the room's column - so `menuRoom` measured a
+conversation that no longer exists and `textarea.SetWidth` dereferenced a nil. Nothing reset a completion when its pane went.
+
+**Fixed at the reader:** `windowed()` drops a completion whose pane is neither the room nor in the grid (whatever took the pane away:
+⌃W, a `/quit`, a replaced slot), `TestCtrlWWithACompletionMenuOpenDoesNotPanic` and the pty
+`TestCtrlWWithACompletionMenuOpenClosesThePaneOnScreen` (red without the fix: the program is gone).
+
+## BUG-83 — a login's resume was written before the new login could be read, and main chat said "resumed" for every attempt
+
+**Found 2026-12-21** (the owner, `sing-dev`, two agents a usage limit had stopped; PST, daemon log and the two transcripts). The owner
+switched accounts to clear a limit; main chat said `↻ … resumed after the usage limit` and nothing kept going.
+
+- 11:46:12.012 the config file named the new account and the daemon wrote `continue` to both agents. The synthetic "Not logged in"
+  came back 51 and 78 ms later: too fast for a request, so claude's own local no-credentials gate.
+- The 15 s retry (BUG-64) failed the same way, 5 and 25 ms after its write. One agent went through on the 1 min retry (11:47:27, first
+  output 4 s later); the other when the owner typed `continue` himself at 11:46:55 (its own 1 min retry was due at 11:47:27 and would
+  have worked). So the new login became usable between 15 and 43 s after the config file named it.
+- Main chat drew one `↻ … resumed after the usage limit` line at the first write and #248's fold turned the later attempts into `×N`:
+  nothing on screen said any of them had failed. The owner waited 75 s for what read as a working resume.
+- **How often:** of the 1,588 login resumes in every `daemon.log` under `~/.wake` since 2026-11-22, 1,412 (89%) went through at the first
+  `continue`, 97 needed one retry and 79 two, and none the third. A 1 min wait is the usual price of the tail, and the line was wrong on
+  every one of the 176.
+
+**Cause, two parts.** (1) `resumeOnLogin` took the config file's account as proof the new login could be read; BUG-64 gave a failed
+resume a retry but not a reason to wait first. (2) The resume line was drawn when the `continue` was written, the one moment nothing
+yet said it had worked.
+
+**Measured, 2026-12-21, claude 2.1.354, a scratch `HOME` and `CLAUDE_CONFIG_DIR`, nothing sent off the machine** (`ANTHROPIC_BASE_URL`
+on a closed local port; no real login touched):
+- A running claude that started signed out, and had just failed a turn "Not logged in", took credentials written to its
+  `.credentials.json` **on its very next turn** (0.0 s): it re-reads per request, for a file-backed credential.
+- `claude auth status --json` is a fresh process (40-90 ms), shows a credential write and a removal at once, and when signed out exits 1
+  but still prints `loggedIn:false`.
+- A second `initialize` on a running session is accepted, but its `account` stays `tokenSource: none` through a credential write and a
+  removal, so it cannot ask a process whether it holds the login.
+- **Not established:** whether the 15-43 s lag is the credential being written after the config file, or a running claude holding the
+  keychain read for a while (the owner's login is the keychain's, and no keychain was written). The fix is right under either: under
+  the second a fresh process reads the new login at once, the `continue` is written as before and BUG-64's retries recover it. See
+  `deferred.md` (2026-12-21) for the owner's read-only check.
+
+**Fix:** branch `fix/login-resume-waits-for-login`. `internal/daemon/logincheck.go`: before the one `continue` a login makes, the
+daemon asks `claude auth status --json` in the agents' own environment (`core.AuthStatusCommand`, `--no-api-key` honoured), one run for
+the whole fleet. Signed in or no answer: resume as before. Signed out: look again after 2, 4, 8 and 16 s on the resume goroutine's one
+timer (`usageStop.look`), four looks in all, and when the last wait is out resume anyway. Main chat (`internal/ui/roomresumestate.go`): a live resume
+(`core.Event.Resuming`) reads `↻ resuming kit after the usage limit…` and is redrawn in place: `resumed` on the agent's own model
+output, the daemon's `core.NoticeLoginNotReady` with the real wait (`the new login isn't ready yet - trying again in 1m`, or that it
+stopped trying), `- and stopped again` when the turn failed some other way. Decided in `decisions.md` (2026-12-21).
+
+Held by `loginwait_e2e_test.go` and `logincheck_test.go` (the wait, the cap, one look for the fleet and none for a config write, the schedule, each condition that ends or holds a look, the environment), `usagelimit_e2e_test.go`'s
+`TestAFailedLoginResumeSaysWhenItWillTryAgain`, `roomresumestate_test.go` and the screen test `loginresumescreen_unix_test.go`. Red
+before: the daemon resumed at once and never asked.

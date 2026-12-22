@@ -105,6 +105,9 @@ type Room struct {
 	runs   resumeRuns
 	counts map[uint64]int
 
+	// notes is how each live resume's head is told, by roomLine.id, kept with counts.
+	notes map[uint64]resumeNote
+
 	composer Composer
 	width    int
 	height   int
@@ -359,15 +362,16 @@ func (r Room) appendLine(line roomLine) Room {
 	line = withFailedStamp(line)
 	runs, step := r.runs.step(line, r.said.len(), r.said.first())
 	if step.hides() {
-		return r.folded(runs, step)
+		return r.folded(runs, step, line.ev)
 	}
 	hidden := !r.admits(line)
+	note, told := headNote(line.ev, step)
 	var b block
 	if !hidden {
 		// A new event carries no per-line open of its own, but expandAll is a
 		// standing choice: while it is set, a long reply arriving lands expanded
 		// too, so ⌃E's "show everything" keeps meaning everything.
-		b = r.drawn(line, r.expandAll)
+		b = r.drawnAs(line, note, told, r.expandAll)
 		if b.text == "" {
 			return r
 		}
@@ -386,6 +390,7 @@ func (r Room) appendLine(line roomLine) Room {
 		r.said = r.said.append(line)
 	}
 	r.runs = runs
+	r = r.toldAfter(line, note, told, step)
 	if drop := roomTrimCount(r.said.count()); drop > 0 {
 		r = r.reclaimOldest(drop)
 		r.trimmed += drop
@@ -448,6 +453,7 @@ func (r Room) Before(earlier []roomLine) Room {
 	r.hist = len(hist) - drop
 	r.runs = openRuns(combined[r.hist:], r.hist)
 	r.counts = keptOn(unionCounts(keptOn(r.counts, live), histCounts), combined)
+	r.notes = keptOn(r.notes, combined)
 	r.reclaimed = r.reclaimed || drop > 0
 	// A merge both drops the oldest history and re-derives its ids, so an open
 	// kept on a line that left - or whose id changed - would linger. Keep only
@@ -488,7 +494,7 @@ func (r Room) reclaimOldest(drop int) Room {
 	}
 	oldFirst := r.tr.first()
 	evicted := r.said.slice(r.said.first(), r.said.first()+drop)
-	r.expanded, r.typedIn, r.counts = forgotten(r.expanded, evicted), forgotten(r.typedIn, evicted), forgotten(r.counts, evicted)
+	r.expanded, r.typedIn, r.counts, r.notes = forgotten(r.expanded, evicted), forgotten(r.typedIn, evicted), forgotten(r.counts, evicted), forgotten(r.notes, evicted)
 	cut := r.tr.lines.first() + roomRenderedLines(evicted) + r.bannerRows()
 	// App.withRoom must distinguish the marker newly placed at cut-1 from the
 	// evicted content row that previously occupied that absolute index. Retained

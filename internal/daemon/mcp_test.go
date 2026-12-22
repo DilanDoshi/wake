@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"log"
 	"os"
+	"path/filepath"
 	"strings"
 	"sync"
 	"testing"
@@ -63,6 +64,8 @@ func TestAnMCPFrameWithoutAServerIsRefused(t *testing.T) {
 // would read as a permission-mode refusal - carrying what was asked of which
 // server.
 func TestTheAgentsAnswersArriveAsMCPReplies(t *testing.T) {
+	cfg := t.TempDir()
+	t.Setenv("CLAUDE_CONFIG_DIR", cfg) // where a user server's config is placed
 	fakeClaudeOnPath(t, "mcp")
 	d := startDaemon(t)
 	c := attach(t, d.socket)
@@ -80,6 +83,8 @@ func TestTheAgentsAnswersArriveAsMCPReplies(t *testing.T) {
 	c.send(rpc.Frame{Kind: rpc.FrameMCPList, SessionID: idAlpha})
 	if r := reply(); r.Ask != core.MCPAskServers || len(r.Servers) != 1 || r.Servers[0].State != core.MCPNeedsAuth {
 		t.Errorf("status reply = %+v", r)
+	} else if want := filepath.Join(cfg, ".claude.json"); r.Servers[0].Location != want || r.Servers[0].Target != "https://mcp.linear.app/mcp" {
+		t.Errorf("a window's copy of the status names the server %q at %q; want it placed in %q at its URL", r.Servers[0].Location, r.Servers[0].Target, want)
 	}
 	c.send(rpc.Frame{Kind: rpc.FrameMCPReconnect, SessionID: idAlpha, Text: "linear"})
 	if r := reply(); r.Ask != core.MCPAskReconnect || r.Server != "linear" || r.Error != "Server status: needs-auth" {

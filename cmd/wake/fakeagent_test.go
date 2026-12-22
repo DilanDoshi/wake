@@ -272,6 +272,8 @@ func runFakeAgent() int {
 		return fakeAgentUsageLimits(sid)
 	case scriptUsageLimitsHold:
 		return fakeAgentUsageLimitsHold(sid)
+	case scriptLoginLag:
+		return fakeAgentLoginLag(sid)
 	case scriptUsageReadings:
 		return fakeAgentUsageReadings(sid)
 	case scriptUnreachable:

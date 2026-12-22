@@ -146,16 +146,8 @@ func (s *server) readPeers(ctx context.Context) ([]core.Peer, error) {
 // It is ended by the deadline or the daemon ending, with anything it started. A
 // run that reached a model is refused, however it ended.
 func (s *server) oneShotReply(ctx context.Context, deadline time.Duration, command func(context.Context, string) *exec.Cmd, line string) (core.Event, []byte, error) {
-	ctx, cancel := context.WithTimeout(ctx, deadline)
+	ctx, cancel := s.boundedByDaemon(ctx, deadline)
 	defer cancel()
-	// The daemon ending ends the run, rather than shutdown waiting it out.
-	s.start(func() {
-		select {
-		case <-s.done:
-			cancel()
-		case <-ctx.Done():
-		}
-	})
 	ask, err := core.EncodeUserMessage(line, nil, "", false)
 	if err != nil {
 		return core.Event{}, nil, err
@@ -176,6 +168,20 @@ func (s *server) oneShotReply(ctx context.Context, deadline time.Duration, comma
 	}
 	ev, err := resultOf(out.buf.Bytes())
 	return ev, out.buf.Bytes(), err
+}
+
+// boundedByDaemon is ctx ended by the deadline or by the daemon ending, rather
+// than shutdown waiting a one-shot out.
+func (s *server) boundedByDaemon(ctx context.Context, deadline time.Duration) (context.Context, context.CancelFunc) {
+	ctx, cancel := context.WithTimeout(ctx, deadline)
+	s.start(func() {
+		select {
+		case <-s.done:
+			cancel()
+		case <-ctx.Done():
+		}
+	})
+	return ctx, cancel
 }
 
 // endGroup kills what is left of a finished one-shot's process group: a child
