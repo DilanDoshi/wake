@@ -515,7 +515,8 @@ One line each; the full argument is in the named file or `docs/notes/decisions.m
 - **The tip a rewind declares is claude's newest turn**: a prompt, one it started itself (a loop's wakeup),
   **a local command's invocation record** (`/model`, `/rename`, `/effort`, `/context`: Wake's own `/model` probe
   lands after turn one of every agent) or **a message it took up mid-turn**. Declared as the prompt before one, a
-  rewind is refused as an `unseen later turn` (2.1.288 to 2.1.347). `RewindTargets` returns the tip beside the
+  rewind is refused as an `unseen later turn` (`rewound:false`, `reason:"unseen_later_turn"`; 2.1.288 to 2.1.356).
+  `RewindTargets` returns the tip beside the
   prompts (`RewindLastSeen` on the reply) and the picker sends it; the command and the absorbed message are never
   targets (`core.IsLocalCommandRecord`, `localCommandTip`).
 - The on-disk transcript is an append-only tree; `core.ActiveBranch` walks `parentUuid` from the live
@@ -1092,13 +1093,15 @@ guards (ui `WithStatus` fold, mcp `agentAuthored`, mcp `notInTheStatusReport`).
 
 ## Claude Code CLI surface
 
-**Verified against v2.1.335** (re-checked 2026-12-02: every flag below but `--permission-prompt-tool` has
-its own `--help` row, identical to 2.1.332's bar `doctor`'s description, and Wake's own argv ran live **on a reduced
-set**: init, a tool turn, a foreground interrupt, `/clear` with a background shell, interrupt then stdin close with a
-shell running, plain and `now` mid-turn sends, `rewind_files` preview and restore, a conversation rewind and the
-session registry. **The self-paced and fixed `/loop`, background-subagent hand-back, foreground fork, permission
-deny/allow and skill/hook scenarios were not re-run on 2.1.335** - their last live run is 2.1.332's, and
-`docs/notes/deferred.md` lists them); corpus captured at 2.1.226–2.1.329. A fixture's `init` names its version. Findings notes:
+**Verified against v2.1.356** (re-checked 2026-12-22 across 2.1.336 to 2.1.356: every flag below but `--permission-prompt-tool` has
+its own `--help` row, identical between 2.1.355 and 2.1.356 and differing from 2.1.335's by `--allow-account-switch`, a
+reworded `--strict-mcp-config` and an `accept-program` verb, and Wake's own argv ran live **on 2.1.356**: init, a tool turn,
+a foreground and a background-shell interrupt and stdin close, a long `sleep`, a SIGKILL then `--resume`, a fork, permission
+deny/allow, self-paced and fixed `/loop`, a rewind declaring the tip, a subagent hand-back and a skill's injected command under
+a hook; local-command answers and the manager's strict MCP config also on 2.1.355; `make drift` passed on this machine's
+transcripts. **Not run:** `rewind_files`, `/clear` with a shell, `now` sends and the session registry (last run on 2.1.335),
+a resume across accounts (needs a second login) and a classifier failure (not inducible); `docs/notes/deferred.md` lists them);
+corpus captured at 2.1.226–2.1.329. A fixture's `init` names its version. Findings notes:
 `docs/superpowers/notes/`.
 
 | Need | Flag |
@@ -1142,6 +1145,8 @@ deny/allow and skill/hook scenarios were not re-run on 2.1.335** - their last li
   assistant record on disk, `No response requested.`, ahead of the next prompt; never on stdout (seen
   2.1.303–2.1.322). Core drops it by the record itself, not by what it follows (`isResumeClose`); the
   model gate keeps an agent's own words drawn. `resume-interrupted.jsonl`, `resume-killed.jsonl`.
+- **A tool call killed with the process is closed on `--resume`** by a user `tool_result` (`is_error`, "[Tool call interrupted: the
+  session ended before this call's result was recorded …]") ahead of that `<synthetic>` record (2.1.356, on disk only).
 - One `can_use_tool` carries three shapes; `AskUserQuestion` answers ride in
   `updatedInput.answers` (`core.askKind`, decided by payload shape, never tool name).
 - A question killed by closing stdin is indistinguishable from an operator deny.
@@ -1167,6 +1172,9 @@ deny/allow and skill/hook scenarios were not re-run on 2.1.335** - their last li
   `/effort`/`/model` do nothing (`num_turns: 0`, `$0`). `/status` answers "isn't available in this
   environment" with no turn (2.1.296, `testdata/stream/bare-status.jsonl`), as a hand probe found
   `/permissions`, `/memory`, `/hooks` and `/help` do; only `/status`'s answer is recorded.
+- **Headless answers "isn't available in this environment." to `/voice call`, `/desktop` (alias `/app`), `/remote-control` and
+  `/workflows`** (no turn, `$0`; 2.1.355, 2.1.356), none is in `init.slash_commands`, and `--remote-control <name>` under `--print`
+  is ignored (debug log `remote=false`, no bridge). The interactive CLI's `/voice call` is undocumented at 2.1.356.
 - `stream_event` text deltas are byte-identical to the completed `assistant` block
   (`testdata/stream/partial-turn.jsonl`); unrecognised shapes yield no event.
 - **2.1.322 prints `system/ui_invalidate` before every session's `init`** (after `session_title_changed`,
@@ -1177,6 +1185,8 @@ deny/allow and skill/hook scenarios were not re-run on 2.1.335** - their last li
 - **2.1.335 stamps `written_at` (an ISO time) on `init`, `command_lifecycle`, `result`, `rate_limit_event` and the
   `status`, `session_title_changed`, `background_tasks_changed` and `task_*` system frames**, never on `stream_event`,
   `assistant`, `user` or `control_response`; a 2.1.332 control run sends none, and nothing reads it (recorded live, no fixture).
+- **2.1.356 sends `tool_progress` (top level, about every 30 s of a foreground tool) and `system/permission_check_status`
+  (`checking`, then `done`)**: both decode to nothing, and nothing reads them (recorded live, no fixture).
 - The checklist is `TaskCreate`/`TaskUpdate` keyed on a monotonic id. Claude Code offers those tools by default only on
   older models (its docs: "Task tool availability"), so a current-model agent keeps no list and its working label is a
   pool word; `CLAUDE_CODE_ENABLE_TODO_TOOLS=1` in the operator's environment brings them back, which Wake passes through
@@ -1196,6 +1206,9 @@ deny/allow and skill/hook scenarios were not re-run on 2.1.335** - their last li
   id; `pause_task` is refused. **A relaunch is a new task under the same `wf_` run id**, which only the run's record
   on disk and the `Workflow` tool's result text carry (the task frames' own `run_id` is another id), and it overwrites
   that record. `docs/superpowers/notes/2026-09-23-workflow-findings.md`.
+- **A workflow has no resume control request**: `pause_task`, `resume_task` and `resume_workflow` are "Unsupported control request
+  subtype" (2.1.355, 2.1.356), only `stop_task` is taken; a resume is the model's own `Workflow` call with `resumeFromRunId`,
+  which is what `p` in the `/workflows` view asks the run's agent to make.
 - A headless session answers `mcp_status`/`mcp_reconnect`/`mcp_toggle` with no model turn
   (2.1.281, `testdata/stream/mcp-control.jsonl`). Reconnect/toggle reply with the bare `success` a
   mode change gets — only the request id says what it answers. `mcp_toggle` persists. The status
@@ -1238,8 +1251,13 @@ deny/allow and skill/hook scenarios were not re-run on 2.1.335** - their last li
   or workflow ends on its own, and a Monitor is a `local_bash` task like a shell (2.1.329, live). A claude ends its own tasks when it exits
   after an interrupt, so `⌃Q` needed no sweep for a plain `sleep`. Each Bash command, foreground or
   background, runs in a process group of its own (`pgid` its shell's pid). `docs/notes/bugs.md` BUG-75.
-- **A standalone `sleep N` in Bash is refused** (2.1.329, "use Monitor"), so a probe that asks for one has it
-  run in the background; test an interrupt with a foreground command that runs, such as `ping -c 45 127.0.0.1`.
+- **A standalone `sleep N` in Bash runs** (2.1.356; refused at 2.1.329, changed in 2.1.351): `sleep 30` held its turn 30 s as a
+  `local_bash` task, and a plain user line written meanwhile did not background it (read at the tool boundary). Test an
+  interrupt with a foreground command that runs, such as `ping -c 45 127.0.0.1`.
+- **`-p --resume` of a session another account or API key started stops** with a `This session was started with …` message unless
+  `--allow-account-switch` is passed (2.1.341+; untested, it needs a second login); any of Wake's resumes can meet it.
+- **A subscription login's `-p` auto mode is reviewed by the server**: `CLAUDE_CODE_AUTO_MODE_MODEL` changed nothing (a bogus id ran
+  the command), so 2.1.337's `is_error` and exit 1 "when auto mode could not check an action" is untested (2.1.356).
 - **`CLAUDE_CODE_SAFE_MODE=1` starts no MCP server, `--mcp-config` ones included** (2.1.329): a manager probed
   under it has no tools, so probe a manager without it.
 - **`/clear` leaves running background work running** (2.1.319+): `task_updated` and `task_notification` arrive

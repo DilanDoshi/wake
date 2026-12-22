@@ -6741,11 +6741,11 @@ Wake was audited against 2.1.335 on a reduced live set (CLAUDE.md, "Verified aga
 decoded with no error, no `KindUnknown` and no misread operator turn, and `make drift`'s core test over this machine's
 transcripts passed (its daemon discovery test was not run). Left out:
 
-- **Six scenarios were not re-run on 2.1.335**; their last live run is 2.1.332's, which was clean. *Closes with:* one
-  live run of each on Haiku with Wake's own argv, decoded through `core`, then the "Verified against" note stops
-  naming exceptions: a self-paced `/loop` wakeup, then a rewind declaring the tip (#255); a fixed `/loop`, then
-  `CronDelete`; a background subagent that hands back before its own shell ends (#256, one "finished" line); a
-  foreground fork; a permission deny, then an allow; a skill call and a hook (`PreSkillShellCommand`).
+- **Six scenarios were not re-run on 2.1.335**; **closed on 2.1.356 (2026-12-22)**, where each ran live with Wake's own argv on
+  Sonnet 5.5 and matched CLAUDE.md: a self-paced `/loop` wakeup, then a rewind declaring the tip (#255); a fixed `/loop`, then
+  `CronDelete`; a background subagent that hands back before its own shell ends (#256, one "finished" line); a foreground
+  fork; a permission deny, then an allow; a skill call and a hook (`PreSkillShellCommand`). They were checked by a key census
+  against `testdata/stream`, not decoded through `core`; the 2.1.356 scan below lists what is still open.
 - **New keys on 2.1.335's stdout that nothing reads.** `written_at` is 2.1.335's own (a 2.1.332 control sends none;
   CLAUDE.md names the frames). Not attributed to a version, since the control ran one tool turn only:
   `command_lifecycle.idle`, `task_notification.duration_ms`, an interrupted `result`'s
@@ -6753,6 +6753,24 @@ transcripts passed (its daemon discovery test was not run). Left out:
   `removedUserMessageUuids`, `firstRemovedUuids` and `lastKeptUuids` beside `rewound`, `targetMessageUuid`,
   `prefillText` and `precedingAssistantUuid`. *Closes with:* a 2.1.332 control of an interrupt and a rewind, if any of
   them is ever wanted.
+
+## FROM the claude 2.1.356 scan, 2026-12-22
+
+Wake was scanned against 2.1.336 to 2.1.356 and its argv ran live on 2.1.356 (CLAUDE.md, "Verified against"). Left out:
+
+- **A resume across an account switch** (`--allow-account-switch`, 2.1.341+): `-p --resume` of a session another account or API
+  key started stops with a `This session was started with …` message. Wake's wake, `/resume`, fork and import can meet it, and
+  what Wake would see (an exit, stderr, no result) is unknown. *Waits on a second login* (the owner has one; signing in is his to
+  do). *Closes with:* one probe under it, then a ruling: name the cause, offer a fork, never pass the flag silently.
+- **Four scenarios last run on 2.1.335**: `rewind_files` preview and restore, `/clear` with a background shell, `now` mid-turn
+  sends and the session registry record. *Closes with:* one run each, decoded through `core` (`make drift` passed on this
+  machine's transcripts on 2026-12-22, on its second run: the first read a scratch transcript another session had just deleted).
+- **An auto-mode classifier failure** (2.1.337: `claude -p` ends `is_error` with exit 1 when auto mode could not check an action).
+  On a subscription login the server reviews and `CLAUDE_CODE_AUTO_MODE_MODEL` is ignored, so it cannot be induced. *Closes with:*
+  a run behind a gateway that refuses the review, if Wake's agents ever run on one.
+- **`claude --desktop` and the interactive `/voice call`** were not run (one opens an app, the other has no documentation);
+  headless refuses every form of both. *Closes with:* the owner trying `claude --desktop --resume <id>` on a scratch session, if
+  that ever matters.
 
 ## FROM `feat/agents-on-several-teams`, 2026-12-08 — what several teams left out
 
@@ -6835,7 +6853,7 @@ A verb that opens the room reopens the fleet as `⌃Q` left it (`decisions.md`, 
 - **The one-time terminal-setup notice is for Ghostty, Kitty and Alacritty only.** iTerm2, VS Code and WezTerm users have manual
   steps behind `wake setup-terminal` but are never told the verb exists, and Terminal.app has nothing to configure.
   *Closes with:* offering the verb where `Info.ManualSteps` is set.
-- **No minimum claude version is stated anywhere**, and Wake's argv is verified against 2.1.335 (2.1.340 answered every probe here).
+- **No minimum claude version is stated anywhere**, and Wake's argv is verified against 2.1.356 (2.1.340 answered every probe here).
   A claude too old for a flag fails the spawn with its own stderr. *Closes with:* a floor found by running Wake's argv on older
   versions, then named in the README and refused at the door.
 - **A key in cmux is unverified:** the docs never name Ghostty's `text:` action, so the Shift+Enter and Cmd+Left/Right binds
