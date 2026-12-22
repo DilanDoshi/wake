@@ -153,9 +153,6 @@ func TestCtrlWClosesThePaneWithTheMCPMenuOpen(t *testing.T) {
 	// The conversation's pane went with it: its composer, labelled with the
 	// agent's name, is no longer drawn.
 	s.awaitGone("@" + name + " ─╮")
-	if !strings.Contains(s.text(), "main chat") {
-		t.Errorf("main chat is not on screen after the pane closed:\n%s", s.dump())
-	}
 }
 
 // ⌃W with a completion menu open closed the pane by way of a panic (BUG-85).

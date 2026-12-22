@@ -703,6 +703,7 @@ func TestSignInActionsFollowTheKindOfRemoteServer(t *testing.T) {
 		{"http, project scope (.mcp.json)", remote(core.MCPScopeProject, core.MCPConnected, url, false), oauth},
 		{"http on a plain address", remote(core.MCPScopeUser, core.MCPConnected, "http://127.0.0.1:8931/mcp", false), oauth},
 		{"a ws:// address", remote(core.MCPScopeUser, core.MCPConnected, "ws://host.example/mcp", false), oauth},
+		{"a wss:// address", remote(core.MCPScopeUser, core.MCPConnected, "wss://host.example/mcp", false), oauth},
 		{"a capitalised scheme", remote(core.MCPScopeUser, core.MCPConnected, "HTTPS://host.example/mcp", false), oauth},
 		{"sse that failed", remote(core.MCPScopeUser, core.MCPFailed, "http://host.example/sse", false),
 			[]mcpAction{actReauth, actClear, actReconnect, actDisable, actBack}},
@@ -715,6 +716,9 @@ func TestSignInActionsFollowTheKindOfRemoteServer(t *testing.T) {
 		{"a connector (signed in on claude.ai)", remote(core.MCPScopeClaudeAI, core.MCPConnected, url, false), plain},
 		{"stdio that names a URL", remote(core.MCPScopeUser, core.MCPConnected, "npx -y mcp-remote https://host.example/mcp", false), plain},
 		{"stdio, local scope", remote(core.MCPScopeLocal, core.MCPConnected, "/usr/local/bin/server", false), plain},
+		{"stdio that starts like a scheme (http-server)", remote(core.MCPScopeUser, core.MCPConnected, "http-server --port 8080", false), plain},
+		{"stdio that starts like a scheme (websocat)", remote(core.MCPScopeUser, core.MCPConnected, "websocat ws://host.example/mcp", false), plain},
+		{"needs sign-in, given on the command line (Claude offers Authenticate)", remote(core.MCPScopeDynamic, core.MCPNeedsAuth, url, false), []mcpAction{actAuth, actDisable, actBack}},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			m := menuOf(c.s)
@@ -726,8 +730,9 @@ func TestSignInActionsFollowTheKindOfRemoteServer(t *testing.T) {
 	}
 }
 
-// A daemon from before the headers flag, or a status with no type, is no reason to hide the actions.
-func TestAnOlderDaemonsStatusStillGetsTheSignInActions(t *testing.T) {
+// A status that names a URL and nothing else - no headers flag, no location, no type,
+// as a daemon from before them sends - is no reason to hide the actions.
+func TestAStatusWithNothingButAURLStillGetsTheSignInActions(t *testing.T) {
 	s := core.MCPServerStatus{Name: "srv", State: core.MCPConnected, Scope: core.MCPScopeLocal, Target: "https://host.example/mcp", Tools: manyTools(1)}
 	m := menuOf(s)
 	m.Server, m.Level = s.Name, mcpDetail

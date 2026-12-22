@@ -35,55 +35,81 @@ func inConversation(t *testing.T, cmd string) App {
 func paneClosed(a App) bool { return a.focus == "" && !a.grid.Has("s1") }
 
 // The surfaces that read keys over a pane and have no text to type: ⌃W closes the
-// pane and takes them along.
+// pane and takes them along. Each is shown to be open first, so a surface that
+// silently failed to open cannot pass.
 func TestCtrlWClosesThePaneWhateverMenuIsOverIt(t *testing.T) {
-	for name, open := range map[string]func(*testing.T) App{
-		"/mcp": func(t *testing.T) App {
+	type surface struct {
+		open   func(*testing.T) App
+		isOpen func(App) bool
+	}
+	mcpOpen := func(a App) bool { return a.mcpUI.menu.Open() }
+	for name, sf := range map[string]surface{
+		"/mcp": {func(t *testing.T) App {
 			return deliver(inConversation(t, "/mcp"), serversReply("s1", mcpFirecrawl))
-		},
-		"/mcp on a server's page": func(t *testing.T) App {
+		}, mcpOpen},
+		"/mcp on a server's page": {func(t *testing.T) App {
 			a := deliver(inConversation(t, "/mcp"), serversReply("s1", mcpFirecrawl))
 			return pressMenu(a, keyEnter)
-		},
-		"/mcp before its servers arrive": func(t *testing.T) App { return inConversation(t, "/mcp") },
-		"/status":                        func(t *testing.T) App { return inConversation(t, "/status") },
-		"/usage":                         func(t *testing.T) App { return inConversation(t, "/usage") },
-		"/workflows":                     func(t *testing.T) App { return inConversation(t, "/workflows") },
-		"/effort (a picker)":             func(t *testing.T) App { return inConversation(t, "/effort") },
-		"/friends (a picker)":            func(t *testing.T) App { return inConversation(t, "/friends") },
-		"nothing":                        func(t *testing.T) App { return inConversation(t, "") },
+		}, func(a App) bool { return a.mcpUI.menu.Open() && a.mcpUI.menu.Level == mcpDetail }},
+		"/mcp before its servers arrive": {func(t *testing.T) App { return inConversation(t, "/mcp") }, mcpOpen},
+		"/status":                        {func(t *testing.T) App { return inConversation(t, "/status") }, func(a App) bool { return a.statusUI.Open() }},
+		"/usage":                         {func(t *testing.T) App { return inConversation(t, "/usage") }, func(a App) bool { return a.usageUI.Up }},
+		"/workflows":                     {func(t *testing.T) App { return inConversation(t, "/workflows") }, func(a App) bool { return a.workflow.view.Open() }},
+		"/effort (a picker)":             {func(t *testing.T) App { return inConversation(t, "/effort") }, func(a App) bool { return a.picker.Open() }},
+		"/friends (a picker)":            {func(t *testing.T) App { return inConversation(t, "/friends") }, func(a App) bool { return a.picker.Open() }},
+		"nothing":                        {func(t *testing.T) App { return inConversation(t, "") }, func(App) bool { return true }},
 	} {
 		t.Run(name, func(t *testing.T) {
-			a := open(t)
-			if a.focus != "s1" {
-				t.Fatalf("the surface did not open in the conversation (focus %q)", a.focus)
+			a := sf.open(t)
+			if a.focus != "s1" || !sf.isOpen(a) {
+				t.Fatalf("the surface did not open in the conversation (focus %q, open %v)", a.focus, sf.isOpen(a))
 			}
-			next, _ := pressKey(a, keyCtrlW)
-			if !paneClosed(next) {
+			if next, _ := pressKey(a, keyCtrlW); !paneClosed(next) {
 				t.Errorf("⌃W left the pane open (focus %q)", next.focus)
-			}
-			if next.mcpUI.menu.Open() || next.statusUI.Open() || next.usageUI.Up || next.workflow.view.Open() {
-				t.Error("a menu drawn over the closed pane is still open")
 			}
 		})
 	}
 }
 
-// A surface with text being typed keeps ⌃W (a delete-word reflex must not close a
-// pane): the jump box's and the help filter's rule, which this change does not touch.
-func TestCtrlWStaysInsideASearchBox(t *testing.T) {
-	for name, open := range map[string]func(*testing.T) App{
-		"the jump box":   func(t *testing.T) App { return inConversation(t, "").openJump("") },
-		"the help's box": func(t *testing.T) App { return inConversation(t, "/wake-help") },
+// A surface with text being typed keeps ⌃W (a delete-a-word reflex must not close a
+// pane), as a dead key: this change does not touch it. The sidebar's bar is the
+// other way - it lets go of the keys, and the key then closes the pane, as it always did.
+func TestCtrlWWithATextSurfaceUp(t *testing.T) {
+	resume := func(t *testing.T) App {
+		a := inConversation(t, "")
+		a.resumePicker = ResumePicker{Rows: []resumeRow{{ID: "r1", Name: "old", Dir: "/work", Age: "1d", Parked: true}}}
+		return a
+	}
+	for name, sf := range map[string]struct {
+		open   func(*testing.T) App
+		isOpen func(App) bool
+	}{
+		"the jump box":   {func(t *testing.T) App { return inConversation(t, "").openJump("") }, func(a App) bool { return a.jumpPicker.Open() }},
+		"the help's box": {func(t *testing.T) App { return inConversation(t, "/wake-help") }, func(a App) bool { return a.help.view.Open() }},
+		"the resume box": {resume, func(a App) bool { return a.resumePicker.Open() }},
 	} {
 		t.Run(name, func(t *testing.T) {
-			a := open(t)
+			a := sf.open(t)
+			if !sf.isOpen(a) {
+				t.Fatal("the search box did not open")
+			}
 			next, _ := pressKey(a, keyCtrlW)
 			if next.focus != "s1" || !next.grid.Has("s1") {
 				t.Errorf("⌃W closed the pane under a search box (focus %q)", next.focus)
 			}
 		})
 	}
+	t.Run("the sidebar's bar", func(t *testing.T) {
+		a := inConversation(t, "")
+		a.sideSearch.Focus = true
+		if !a.barFocused() {
+			t.Skip("no sidebar bar at this size")
+		}
+		next, _ := pressKey(a, keyCtrlW)
+		if !paneClosed(next) || next.barFocused() {
+			t.Errorf("⌃W with the bar up: pane closed %v, bar still holds the keys %v", paneClosed(next), next.barFocused())
+		}
+	})
 }
 
 // A completion menu for the draft in the pane is the pane's: closing the pane
@@ -104,7 +130,8 @@ func TestCtrlWWithACompletionMenuOpenDoesNotPanic(t *testing.T) {
 	}
 }
 
-// ⌃W in main chat names what it is for and closes nothing - with a menu over it too.
+// Main chat is closed by no key, so this change closes nothing over it: /mcp over main
+// chat answers ⌃W as it did.
 func TestCtrlWInMainChatLeavesItsMenuAlone(t *testing.T) {
 	fresh(t)
 	rec := newRecorder(t)

@@ -168,8 +168,9 @@ func (m MCPMenu) server() (core.MCPServerStatus, bool) {
 // the config left out or a type this build has not seen cannot hide one. A stdio
 // command that merely names a URL is a command, and starts with the program.
 func mcpByURL(s core.MCPServerStatus) bool {
+	target := strings.ToLower(s.Target)
 	for _, scheme := range []string{"https://", "http://", "wss://", "ws://"} {
-		if strings.HasPrefix(strings.ToLower(s.Target), scheme) {
+		if strings.HasPrefix(target, scheme) {
 			return true
 		}
 	}

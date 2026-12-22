@@ -486,6 +486,15 @@ func TestAServersHeadersAreCountedAndNeverKept(t *testing.T) {
 	}
 	line := `{"type":"control_response","response":{"subtype":"success","request_id":"r","response":{"mcpServers":[` +
 		`{"name":"h","status":"connected","config":{"type":"http","url":"https://x.example/mcp","headers":{"Authorization":"Bearer SECRET-VALUE"}}}]}}}`
+	for _, headers := range []string{`{}`, `null`, `[]`, `"x"`, `7`, `true`} {
+		odd := `{"type":"control_response","response":{"subtype":"success","request_id":"r","response":{"mcpServers":[` +
+			`{"name":"a","status":"connected","config":{"type":"http","url":"https://x.example/mcp","headers":` + headers + `}},` +
+			`{"name":"b","status":"failed","error":"e","config":{"type":"stdio","command":"c"}}]}}}`
+		ev := onlyEvent(t, odd, 0)
+		if ev.Kind != KindMCPReply || len(ev.MCP.Servers) != 2 || ev.MCP.Servers[0].Headers || ev.MCP.Servers[1].Error != "e" {
+			t.Errorf("headers %s: the status was lost or invented headers: %+v", headers, ev.MCP)
+		}
+	}
 	one := onlyEvent(t, line, 0).MCP.Servers[0]
 	raw, err := json.Marshal(one)
 	if err != nil {

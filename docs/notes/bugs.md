@@ -2070,10 +2070,11 @@ There is no shared path and ⌃C is the only key they all hand back (the kill sw
 
 **Fixed:** `closedUnderCtrlW` (`ctrlw.go`), called once from `Update` before any handler: ⌃W closes the menus drawn over the
 focused pane that have no text to type (`/mcp`, `/status`, `/usage`, the workflows view), as `closeModalsExcept` does when the pane
-goes, and the key goes on to `closeDM`. **What keeps ⌃W:** a surface with text being typed (the jump box, the resume and help search
-boxes, the sidebar's bar, the workflows' save dialog), where a delete-word reflex must not close a pane, and main chat, which no
-key closes (nothing is closed on its behalf; the notice says what the key is for). `TestCtrlWClosesThePaneWhateverMenuIsOverIt`
-(each surface), `TestCtrlWStaysInsideASearchBox`, `TestCtrlWAndTheWorkflowsView`, `TestOnlyCtrlWClosesTheMenusOverAPane`, and the pty
+goes, and the key goes on to `closeDM`. **What is left as it was:** a surface with a query being typed (the jump box, the resume and help search boxes, the workflows'
+save dialog) swallows ⌃W as a dead key, so a reflex that means delete-a-word elsewhere does not close a pane; the sidebar's bar lets go
+of the keys and the key then closes the pane, as it always did; and in main chat, which no key closes, nothing is closed by this change
+(`/mcp` and `/workflows` over it keep the key silently, `/status` and `/usage` close on any key). `TestCtrlWClosesThePaneWhateverMenuIsOverIt`
+(each surface, shown open first), `TestCtrlWWithATextSurfaceUp` (the search boxes and the bar), `TestCtrlWAndTheWorkflowsView`, `TestOnlyCtrlWClosesTheMenusOverAPane`, and the pty
 `TestCtrlWClosesThePaneWithTheMCPMenuOpen` (red without the fix: `"MCP · @name" never left the screen`).
 
 ## BUG-85 — ⌃W with a completion menu open crashed the program

@@ -356,8 +356,9 @@ type wireMCPStatus struct {
 		URL     string   `json:"url"`
 		Command string   `json:"command"`
 		Args    []string `json:"args"`
-		// Only whether there are headers is read, never what they say.
-		Headers map[string]json.RawMessage `json:"headers"`
+		// Only whether there are headers is read, never what they say, and any
+		// shape this build cannot read costs that fact and not the status.
+		Headers json.RawMessage `json:"headers"`
 	} `json:"config"`
 	Tools []struct {
 		Name        string `json:"name"`
@@ -384,9 +385,16 @@ func mcpStatusReply(ev Event, r *wireControlResp) (Event, bool) {
 	return ev, true
 }
 
+// hasHeaders is whether a config's headers are an object with something in it. An
+// empty one is none, as Claude Code treats it; a value that is no object is none.
+func hasHeaders(raw json.RawMessage) bool {
+	var named map[string]json.RawMessage
+	return json.Unmarshal(raw, &named) == nil && len(named) > 0
+}
+
 func mcpServerStatus(w wireMCPStatus) MCPServerStatus {
 	s := MCPServerStatus{Name: w.Name, State: w.Status, Error: w.Error, Scope: w.Scope,
-		Target: w.Config.URL, Headers: len(w.Config.Headers) > 0}
+		Target: w.Config.URL, Headers: hasHeaders(w.Config.Headers)}
 	if s.Target == "" {
 		s.Target = strings.TrimSpace(strings.Join(append([]string{w.Config.Command}, w.Config.Args...), " "))
 	}

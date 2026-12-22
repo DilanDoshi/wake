@@ -6,10 +6,13 @@ package ui
 // They are closed first, as they are when the pane goes anyway
 // (closeModalsExcept), and the key goes on to close the pane.
 //
-// What keeps ⌃W is a surface with text being typed - the jump box, the resume and
-// help search boxes, the sidebar's bar, the workflows' save dialog - where it is a
-// delete-word reflex that must not close a pane. And in main chat, which no key
-// closes, nothing is closed on its behalf: ⌃W names what it is for.
+// What is left as it was: a surface with a query being typed - the jump box and
+// the resume and help search boxes, and the workflows' save dialog - swallows ⌃W as
+// a dead key, so a reflex that means delete-a-word elsewhere does not close a pane;
+// the sidebar's bar lets go of the keys and the key then closes the pane, as it
+// always did; and in main chat, which no key closes, nothing is closed by this
+// change - a menu over it answers ⌃W as it did (/mcp and /workflows keep it
+// silently, /status and /usage close on any key).
 
 import (
 	tea "github.com/charmbracelet/bubbletea"
