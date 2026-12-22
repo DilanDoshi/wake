@@ -56,8 +56,23 @@ func TestModelNameReadsLikeClaudes(t *testing.T) {
 		// 2.1.354's new defaults, both 1M context.
 		{"claude-opus-5-6", 1_000_000, "Opus 5.6 (1M context)"},
 		{"claude-sonnet-5-6", 1_000_000, "Sonnet 5.6 (1M context)"},
+		// The id claude sends can carry a window or a date; the name is the same.
+		{"claude-opus-5-6[1m]", 1_000_000, "Opus 5.6 (1M context)"},
+		{"claude-opus-5-5[1m]", 1_000_000, "Opus 5.5 (1M context)"},
+		{"claude-opus-5[1m]", 1_000_000, "Opus 5 (1M context)"},
+		{"claude-haiku-4-5-20251001", 200_000, "Haiku 4.5"},
+		{"claude-haiku-4-5-20251001[1m]", 0, "Haiku 4.5"},
+		// The note follows the window, not the suffix: none until a result frame has one.
+		{"claude-opus-5-5[1m]", 0, "Opus 5.5"},
 		// A model this build has not been told about is still named.
 		{"claude-something-7", 200_000, "claude-something-7"},
+		// Only a window or a date comes off: an unknown id is drawn as it arrived,
+		// never as the nearest name the table knows.
+		{"claude-something-7[1m]", 200_000, "claude-something-7[1m]"},
+		{"claude-opus-4-6-20260501", 200_000, "claude-opus-4-6-20260501"},
+		{"claude-opus-5-6-preview", 200_000, "claude-opus-5-6-preview"},
+		// An id that is only a suffix is drawn whole, never as nothing.
+		{"[1m]", 0, "[1m]"},
 		{"", 200_000, ""},
 	} {
 		if got := modelName(tc.id, tc.window); got != tc.want {

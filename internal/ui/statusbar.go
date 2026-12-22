@@ -350,12 +350,13 @@ const largeContext = 1_000_000
 const longContextNote = " (1M context)"
 
 // modelName is what the bar calls the model, with the long-context note Claude
-// adds when the window is one.
+// adds when the window is one. The lookup ignores the window or date claude may
+// add to an id (modelKey); a miss draws the id whole, as it arrived.
 func modelName(id string, window int) string {
 	if id == "" {
 		return ""
 	}
-	name, ok := modelDisplay[id]
+	name, ok := modelDisplay[modelKey(id)]
 	if !ok {
 		name = id
 	}
