@@ -24,8 +24,12 @@ const (
 	usageTitle    = "Usage"
 	usageChecking = "checking…"
 	usageOtherRun = "(the daemon is another build: restart the fleet if nothing comes)"
-	usageFootnote = "tokens: claude's totals per conversation · turns: since Wake started"
 	usageNone     = "—"
+	usageNoLimit  = "no five-hour limit listed"
+
+	// What the figures count; the turns clause only where the table draws turns.
+	usageTokensNote = "tokens: claude's totals per conversation, as of each agent's last finished turn (" + usageNone + " means none yet)"
+	usageTurnsNote  = "turns: since Wake started"
 
 	planLabelMax   = 14
 	planResetCells = 14 // "resets 12:40am", "resets Mon 3pm"
@@ -115,7 +119,7 @@ func (a App) usageLines(width int) ([]string, int) {
 	if models := modelTable(rows, width); len(models) > 0 {
 		lines = append(append(lines, ""), models...)
 	}
-	lines = append(lines, "", HintStyle.Render(usageFootnote))
+	lines = append(append(lines, ""), footnote(width)...)
 	for i, line := range lines {
 		lines[i] = ansi.Truncate(line, width, ellipsis) // one row each, so the scroll counts what is drawn
 	}
@@ -152,11 +156,7 @@ func (a App) planLines(width int) []string {
 func (a App) planRow(label string, u *rpc.SessionUsage, weekly bool, width int) []string {
 	head := HintStyle.Render(label) + " "
 	if u == nil {
-		missing := usageNone
-		if !a.usageUI.heard || a.usageUI.report.Plan.Checking {
-			missing = usageChecking
-		}
-		return []string{head + HintStyle.Render(missing)}
+		return []string{head + HintStyle.Render(a.missingWindow(!weekly))}
 	}
 	cells := min(width-lipgloss.Width(label)-1-1-usageFigureCells-2-planResetCells, planBarMax)
 	if cells < planBarMin {
@@ -171,6 +171,20 @@ func (a App) planRow(label string, u *rpc.SessionUsage, weekly bool, width int) 
 		return []string{row, "  " + reset}
 	}
 	return []string{row + "  " + reset}
+}
+
+// missingWindow is what stands where a window has no figure. It claims only what
+// the reading listed: claude leaves a window out at times (core's plan_test.go).
+func (a App) missingWindow(session bool) string {
+	v := a.usageUI
+	p := v.report.Plan
+	switch {
+	case !v.heard || p.Checking:
+		return usageChecking
+	case session && !p.ReadAt.IsZero() && p.Problem == "":
+		return usageNoLimit
+	}
+	return usageNone
 }
 
 // resetText is when a window resets, or that it has.
@@ -303,12 +317,25 @@ func agentTable(rows []usageAgent, width int, by usageSort, aimed string) ([]str
 	}
 	total := "fleet · " + plural(len(rows), "agent")
 	if reported < len(rows) {
-		total += fmt.Sprintf(" (%d reported)", reported)
+		total += fmt.Sprintf(" (%d not counted)", len(rows)-reported)
 	}
 	if cols.model > 0 {
 		cols.name, cols.model = cols.name+1+cols.model, 0
 	}
 	return append(out, TextStyle.Bold(true).Render(cols.line(total, "", fmt.Sprint(turns), humanTokens(tokens), ""))), at
+}
+
+// footnote is what the figures count, wrapped to width rather than cut.
+func footnote(width int) []string {
+	note := usageTokensNote
+	if tableColumns(width).turns > 0 {
+		note += " · " + usageTurnsNote
+	}
+	rows := strings.Split(ansi.Wordwrap(note, width, ""), "\n")
+	for i, row := range rows {
+		rows[i] = HintStyle.Render(row)
+	}
+	return rows
 }
 
 // usageColumns are the table's widths, 0 for a column the pane has no room for.

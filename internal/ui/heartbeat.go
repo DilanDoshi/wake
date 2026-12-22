@@ -117,10 +117,13 @@ func tokenText(tokens int) string {
 	return metaSep + tokenArrow + " " + humanTokens(tokens) + " tokens"
 }
 
-// humanTokens abbreviates the way Claude does: 11600 reads 11.6k.
+// humanTokens abbreviates the way Claude does: 11600 reads 11.6k. A figure that
+// rounds up to the next unit reads in it: 999,999 is 1.0M, never 1000.0k.
 func humanTokens(n int) string {
 	switch {
-	case n >= 1_000_000:
+	case n >= 999_950_000:
+		return fmt.Sprintf("%.1fB", float64(n)/1_000_000_000)
+	case n >= 999_950:
 		return fmt.Sprintf("%.1fM", float64(n)/1_000_000)
 	case n >= 1_000:
 		return fmt.Sprintf("%.1fk", float64(n)/1_000)

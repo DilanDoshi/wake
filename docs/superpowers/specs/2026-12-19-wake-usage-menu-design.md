@@ -31,14 +31,15 @@ Figures are made up.
  │ tern                               Sonnet 5.5      12    2.2M      81% ││
  │ wren                               Haiku 5.5        9    640k      88% ││
  │ lark                               Sonnet 5.5       —       —        — ││
- │ fleet · 7 agents (6 reported)                     124   30.0M          ││
+ │ fleet · 7 agents (1 not counted)                  124   30.0M          ││
  │                                                                        ││
  │ by model            input     output   cache wr   cache rd      total  ││
  │ Opus 5.5              58k       212k       1.4M      16.8M      18.5M  ││
  │ Sonnet 5.5            31k       164k       980k       9.7M      10.9M  ││
  │ Haiku 5.5              9k        22k       110k       499k       640k  ││
  │                                                                        ││
- │ tokens: claude's totals per conversation · turns: since Wake started   ││
+ │ tokens: claude's totals per conversation, as of each agent's last      ││
+ │ finished turn (— means none yet) · turns: since Wake started           ││
  ╰─ ↑↓ scroll · s sorts: tokens · any other key closes ───────────────────╯│
  ╭────────────────────────────────────────────────────────────────────────╮│───────────────────────
  │ >                                                                      ││███████░░░░░░░░░░░  34%
@@ -62,14 +63,15 @@ Figures are made up.
  │ tern                                   Sonnet 5.5      12    2.2M      81% │
  │ wren                                   Haiku 5.5        9    640k      88% │
  │ lark                                   Sonnet 5.5       —       —        — │
- │ fleet · 7 agents (6 reported)                         124   30.0M          │
+ │ fleet · 7 agents (1 not counted)                      124   30.0M          │
  │                                                                            │
  │ by model             input      output    cache wr    cache rd       total │
  │ Opus 5.5               58k        212k        1.4M       16.8M       18.5M │
  │ Sonnet 5.5             31k        164k        980k        9.7M       10.9M │
  │ Haiku 5.5               9k         22k        110k        499k        640k │
  │                                                                            │
- │ tokens: claude's totals per conversation · turns: since Wake started       │
+ │ tokens: claude's totals per conversation, as of each agent's last finished │
+ │ turn (— means none yet) · turns: since Wake started                        │
  ╰─ ↑↓ scroll · s sorts: tokens · any other key closes ───────────────────────╯
  ╭────────────────────────────────────────────────────────────────────────────╮
  │ >                                                                          │

@@ -5,6 +5,7 @@ package ui
 // an agent; the daemon is asked once, at open.
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 	"time"
@@ -90,7 +91,7 @@ func TestTheUsageReplyFillsThePlanTheTableAndTheModels(t *testing.T) {
 	for _, want := range []string{
 		"Session", "34%", "Week", "32%", "Week·Fable", "1%", "resets Mon 3pm", "read 4:09pm",
 		"Opus 5.5", "Sonnet 5.5", "Haiku 5.5", "12.4M", "38%", "90%",
-		"fleet · 4 agents (3 reported)", "17.4M", "15.4M",
+		"fleet · 4 agents (1 not counted)", "17.4M", "15.4M",
 		"by model", "cache rd",
 	} {
 		if !strings.Contains(out, want) {
@@ -372,6 +373,156 @@ func TestTheUsageTotalCountsItsAgents(t *testing.T) {
 		drainBatch(cmd)
 		if out := stripANSI(m.(App).usageView("", 100, 40, "")) + " "; !strings.Contains(out, tc.want) {
 			t.Errorf("%d agents: the total does not read %q:\n%s", len(tc.agents), tc.want, out)
+		}
+	}
+}
+
+// A fleet's cache reads run to billions. A figure the column cannot hold is cut to
+// a different number, so the table draws it in B, in the row, the fleet's total
+// and tokens by model alike.
+func TestBillionsOfTokensAreNotCutInTheTable(t *testing.T) {
+	a, _ := usageDM(t, 140, 60)
+	reply := usageReply()
+	reply.Usage.Agents[0].Spend = []core.ModelSpend{{Model: "claude-opus-5-5", Output: 20_000_000, CacheRead: 11_300_800_000}}
+	lines, _ := a.applyFrame(reply).usageLines(58)
+	rows := map[string]bool{}
+	for _, line := range lines {
+		text := stripANSI(line)
+		for _, row := range []string{"alex", "fleet ·", "Opus 5.5"} {
+			if !strings.HasPrefix(text, row) {
+				continue
+			}
+			rows[row] = strings.Contains(text, "11.3B") && !strings.Contains(text, ellipsis)
+			if !rows[row] {
+				t.Errorf("the %q row does not read 11.3B whole: %q", row, text)
+			}
+		}
+	}
+	if len(rows) != 3 {
+		t.Errorf("found the rows %v, want alex, the fleet's total and Opus 5.5", rows)
+	}
+}
+
+// The footnote wraps to the pane rather than being cut, and names turns only
+// where the table draws that column.
+func TestTheFootnoteIsWrappedNotCutAndNamesTurnsOnlyWhereTheyAreDrawn(t *testing.T) {
+	a, _ := usageDM(t, 140, 60)
+	a = a.applyFrame(usageReply())
+	for _, tc := range []struct {
+		width      int
+		turnsShown bool
+	}{{30, false}, {58, false}, {100, true}} {
+		lines, _ := a.usageLines(tc.width)
+		header, foot, blank := "", []string{}, -1
+		for i, line := range lines {
+			if line == "" {
+				blank = i
+			}
+			if strings.Contains(stripANSI(line), "ctx left") {
+				header = stripANSI(line)
+			}
+		}
+		for _, line := range lines[blank+1:] {
+			text := stripANSI(line)
+			if strings.Contains(text, ellipsis) || lipgloss.Width(text) > tc.width {
+				t.Errorf("width %d: a footnote row is cut or overflows: %q", tc.width, text)
+			}
+			foot = append(foot, text)
+		}
+		words := strings.Join(strings.Fields(strings.Join(foot, " ")), " ")
+		if got := strings.Contains(header, "turns"); got != tc.turnsShown {
+			t.Fatalf("width %d: the table draws its turns column = %v, want %v:\n%s", tc.width, got, tc.turnsShown, header)
+		}
+		if !strings.Contains(words, "as of each agent's last finished turn") {
+			t.Errorf("width %d: the footnote does not say the figures are as of the last finished turn: %q", tc.width, words)
+		}
+		if got := strings.Contains(words, "turns: since Wake started"); got != tc.turnsShown {
+			t.Errorf("width %d: the footnote names turns = %v, want %v (the column is drawn = %v): %q", tc.width, got, tc.turnsShown, tc.turnsShown, words)
+		}
+	}
+}
+
+// planRowOf is the plan block's row that starts with label, as drawn.
+func planRowOf(t *testing.T, a App, label string) string {
+	t.Helper()
+	lines, _ := a.usageLines(100)
+	for _, line := range lines {
+		if text := stripANSI(line); strings.HasPrefix(text, label+" ") {
+			return strings.TrimRight(text, " ")
+		}
+	}
+	t.Fatalf("the view has no %q row", label)
+	return ""
+}
+
+// Claude leaves a window out at times (core's plan_test.go, usage-week-only.jsonl),
+// so a row claims only what the reading it holds listed: a finished reading with
+// no session window says so, and every other way of having no figure stays a dash
+// or "checking…".
+func TestTheSessionRowSaysOnlyWhatTheReadingListed(t *testing.T) {
+	session := &rpc.SessionUsage{Percent: 34, Resets: time.Date(2026, 12, 22, 14, 0, 0, 0, time.Local)}
+	week := &rpc.SessionUsage{Percent: 70, Resets: time.Date(2026, 12, 23, 0, 0, 0, 0, time.Local)}
+	read := time.Date(2026, 12, 22, 10, 29, 0, 0, time.Local)
+	for _, tc := range []struct {
+		name  string
+		plan  rpc.PlanReport
+		label string
+		want  string
+	}{
+		{"a reading with no session", rpc.PlanReport{Week: week, ReadAt: read}, "Session", usageNoLimit},
+		{"a run in flight", rpc.PlanReport{Week: week, ReadAt: read, Checking: true}, "Session", usageChecking},
+		{"a reply that read nothing", rpc.PlanReport{Week: week}, "Session", usageNone},
+		{"a run that failed", rpc.PlanReport{Week: week, ReadAt: read, Problem: "claude did not answer its /usage"}, "Session", usageNone},
+		{"a reading with no week", rpc.PlanReport{Session: session, ReadAt: read}, "Week", usageNone},
+	} {
+		a, _ := usageDM(t, 140, 40)
+		reply := usageReply()
+		reply.Usage.Plan = tc.plan
+		row := planRowOf(t, a.applyFrame(reply), tc.label)
+		if !strings.HasSuffix(row, " "+tc.want) {
+			t.Errorf("%s: the %s row is %q, want it to end in %q", tc.name, tc.label, row, tc.want)
+		}
+		if tc.want != usageNoLimit && strings.Contains(row, "five-hour") {
+			t.Errorf("%s: the %s row claims a limit it was not told of: %q", tc.name, tc.label, row)
+		}
+	}
+}
+
+// Before the reply there is no reading to say anything about.
+func TestTheSessionRowIsCheckingBeforeTheReply(t *testing.T) {
+	a, _ := usageDM(t, 140, 40)
+	if row := planRowOf(t, a, "Session"); !strings.HasSuffix(row, " "+usageChecking) {
+		t.Errorf("before the reply the Session row is %q, want %q", row, usageChecking)
+	}
+}
+
+// The total names the agents it leaves out, only when there are some.
+func TestTheUsageTotalNamesWhoIsNotCounted(t *testing.T) {
+	a, _ := usageDM(t, 140, 60)
+	reply := usageReply()
+	if out := shown(a.applyFrame(reply)); !strings.Contains(out, "fleet · 4 agents (1 not counted)") {
+		t.Errorf("the total does not name the agent it leaves out:\n%s", out)
+	}
+	reply.Usage.Agents = append(reply.Usage.Agents, rpc.AgentUsage{SessionID: "s3", Turns: 1, Spend: []core.ModelSpend{{Model: "claude-haiku-5-5", Output: 5}}})
+	out := shown(a.applyFrame(reply))
+	if !strings.Contains(out, "fleet · 4 agents") || strings.Contains(out, "not counted") {
+		t.Errorf("the total names an agent it leaves out when every agent has a figure:\n%s", out)
+	}
+}
+
+// The total keeps its words whole at the widths a pane draws it: the merged name
+// column is the pane less 18 cells under 60 and less 25 from 60, and a two-digit
+// count is the widest it gets in practice.
+func TestTheUsageTotalIsNotCutAtThePanesWidths(t *testing.T) {
+	rows := make([]usageAgent, 25)
+	for i := range rows {
+		rows[i] = usageAgent{id: fmt.Sprint("s", i), name: fmt.Sprint("agent", i), reported: i < 12}
+	}
+	for _, width := range []int{52, 58, 60, 61, 100} {
+		table, _ := agentTable(rows, width, sortByName, "")
+		total := stripANSI(table[len(table)-1])
+		if !strings.Contains(total, "fleet · 25 agents (13 not counted)") {
+			t.Errorf("width %d: the total is cut: %q", width, total)
 		}
 	}
 }
