@@ -351,7 +351,8 @@ func TestNoKeySequenceReachesBypassWithoutTheConfirmOrTheOptIn(t *testing.T) {
 				a, frames = pressFrames(t, a, k)
 				for _, f := range frames {
 					ag, _ := before.Agent(f.SessionID) // the agent the frame is for, as the fleet said before the key
-					if f.Kind != rpc.FrameMode || (f.Mode != core.PermissionModeBypass && !(ag.BypassAvailable && f.Mode == core.PermissionModePlan)) {
+					asksNothing := f.Mode == core.PermissionModeBypass || (ag.BypassAvailable && f.Mode == core.PermissionModePlan)
+					if f.Kind != rpc.FrameMode || !asksNothing {
 						continue
 					}
 					reached[f.Mode]++

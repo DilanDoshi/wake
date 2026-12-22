@@ -106,9 +106,9 @@ func TestBothConfirmsCancelConfirmAndRefuseAltEnterAlike(t *testing.T) {
 				}
 			}
 
-			a, id := open()
-			next, cmd := pressKey(a, tea.KeyMsg{Type: tea.KeyDown})
-			next, cmd = pressKey(next, tea.KeyMsg{Type: tea.KeyEnter, Alt: true})
+			a, _ := open()
+			a, _ = pressFrames(t, a, tea.KeyDown)
+			next, cmd := pressKey(a, tea.KeyMsg{Type: tea.KeyEnter, Alt: true})
 			runEveryCmd(cmd)
 			if got := modeFramesIn(recorderOf(t, next).taken(t), step.into); len(got) != 0 {
 				t.Errorf("⌥↵ confirmed the %s step: %+v", step.into, got)
@@ -117,7 +117,7 @@ func TestBothConfirmsCancelConfirmAndRefuseAltEnterAlike(t *testing.T) {
 				t.Errorf("⌥↵ left the %s confirm open", step.into)
 			}
 
-			a, id = open()
+			a, id := open()
 			a, _ = pressFrames(t, a, tea.KeyDown)
 			a, frames := pressFrames(t, a, tea.KeyEnter)
 			if got := modeFramesIn(frames, step.into); len(got) != 1 || got[0].SessionID != id {

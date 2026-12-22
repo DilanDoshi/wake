@@ -119,7 +119,7 @@ func decodeFixtureFile(t *testing.T, path string) []Event {
 	if err != nil {
 		t.Fatalf("open %s: %v", path, err)
 	}
-	defer f.Close()
+	defer func() { _ = f.Close() }()
 	var out []Event
 	sc := bufio.NewScanner(f)
 	sc.Buffer(make([]byte, 0, initialLineBytes), maxLineBytes)
