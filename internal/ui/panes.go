@@ -540,6 +540,9 @@ func (a App) closeModalsExcept(f string) App {
 	if a.jumpPicker.Open() && a.jumpPicker.Pane != f {
 		a = a.closeJump() // drawn over its pane only: left open it would read keys undrawn
 	}
+	if a.searchBox.Open() && a.searchBox.Pane != f {
+		a = a.closeSearch() // and so is the search box
+	}
 	if a.rewind.Session != "" && a.rewind.Session != f {
 		// Hygiene rather than a second gate - rewindKey already refuses to
 		// act on a picker whose Session is not a.focus. Without this, tabbing

@@ -172,6 +172,7 @@ command that ships without a line here fails the build; `/wake-help` draws the s
 /workflows [@who]                   a Workflow run's phases and agents: filter them, stop the run, or save its script as a command
 /wake-name [<name>]                 rename this fleet; bare says its name
 /jump [<filter>]                    find an agent by a few letters of its name and open it in a new pane; ⌃F is the same (see below)
+/search [<words>]                   find words in any agent's conversation, newest first, and open the message in a new pane (see below)
 /chat <team|none>                   open that team's group chat in a new column (in place of the pane on screen under 120 columns), or `none` for the agents with no team; a plain line in it goes to the whole group (chapter 2)
 /fork [@who]                        branch a conversation: a new agent with its history so far; bare is the one with the keys, or in main chat the one the sidebar has picked
 /wake-help [<filter>]               every key and command Wake has, narrowed as you type; read-only (see below)
@@ -279,6 +280,39 @@ than moving the keys to another pane under it. It keeps the height it opened wit
 filter line edits like the chat box: `←` `→`, `Home` `End`, `⌥←` `⌥→` (or `⌥B` `⌥F`) by word, `⌥⌫`
 deletes a word, `⌃U` and `⌃K` delete to either end. `/resume`'s search box does the same. It lists what the sidebar lists, so an agent parked in this run is there too; a session
 parked in an earlier run is still `/resume`'s.
+
+## `/search` — find words in any conversation
+
+```
+/search          the box, empty
+/search staging  the same, with `staging` already typed and asked
+```
+
+`/jump` finds an agent by its name; `/search` finds what was said. It opens a box over the composer in the jump
+box's shape: a filter line, a rule, and up to eight hits under it, each with the agent in its colour, how long
+ago, and a window of the message with the words that matched marked (`›` begins something you said). Type
+words and pause: the words are asked about a quarter of a second after the last key, not on every key, and
+**every word must be in one message**, in any order and in any case. One letter asks nothing. The box fills
+in as the conversations are read (`reading 7/31` in its top edge) and starts with the newest message of
+every agent; it keeps an agent's newest twenty hits and says `newest of each agent` when it left some out.
+
+What it reads is each agent's **current** conversation, as its pane shows it - one from before a `/clear` is
+`/resume`'s - for every agent on the sidebar: live, blocked or parked in this run, the manager too. It looks at what
+people wrote: your turns, the agents' replies and peers' messages, not tool calls or what they printed.
+A fork's copy of what its source said is the source's hit, once. Nothing is indexed and nothing runs while the box is
+closed: each ask reads the transcripts, newest message first, and stops at a change of the words, at `⎋` and at a
+closed window. Transcripts can run to a gigabyte; the read holds a few megabytes of one at a time.
+
+`↑↓` move (no wrap), and `↵` opens the cursored hit's agent **in a new column** as a click on its sidebar row does,
+`⌃B` below the focused pane and `⌃D` in it. `⎋` closes the box and stops the reading, and `⌃C` closes it and parks
+nobody. As the jump box does, it owns the keyboard while it is up and keeps its height as you type.
+
+**Landing, and getting back.** The conversation opens on the message, whatever lies between it and now: the
+daemon reads the transcript around it, the message and the ones that follow. A conversation opened this way is not
+following the newest message, and says so in the line under it: `… newer messages not loaded - scroll down or
+click here to jump to the newest`. Scroll down to its bottom, or click that line, and the pane reads the newest
+page again - draft kept - and follows as ever; scroll up and older pages read in as ever. A message on a branch a
+rewind abandoned is not in its conversation, and the box says so rather than land somewhere else.
 
 `/fork` is what `⌃F` was before it became the finder. It branches the conversation you are in, `/fork @alex` branches
 that agent's from anywhere, and `@alex /fork` is the same aimed from main chat; see [chapter 5](05-forking.md).

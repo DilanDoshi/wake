@@ -19,6 +19,10 @@ const (
 	FrameSearchReply = "search_reply" // daemon → client: SearchFrame, a snapshot of what the read has found
 )
 
+// SearchMinRunes is the shortest term a query may be built on: one letter would pass every
+// line of every transcript. The daemon refuses a query with none, and a window does not ask.
+const SearchMinRunes = 2
+
 // SearchFrame is FrameSearchReply's payload, on Frame.Search. Each reply is the whole
 // answer so far, not a delta: a window can lose frames, and the next one supersedes.
 type SearchFrame struct {

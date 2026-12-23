@@ -400,5 +400,5 @@ func (a App) notedGap(n int) App {
 	for id := range a.dms { // a reply the gap dropped will not come
 		a = a.olderAbandoned(id)
 	}
-	return a
+	return a.searchGapped()
 }

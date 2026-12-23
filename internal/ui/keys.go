@@ -115,6 +115,10 @@ func (a App) key(m tea.KeyMsg) (tea.Model, tea.Cmd, bool) {
 	if next, cmd, handled := a.jumpKey(m); handled {
 		return next, cmd, true
 	}
+	// The search box is a modal filter box too, and closes on ⌃C without parking anybody.
+	if next, cmd, handled := a.searchKey(m); handled {
+		return next, cmd, true
+	}
 	// The sidebar's search bar, while a click has it. It is no modal: a key it does not
 	// read lets go of it and goes on, so the model is kept even when the key is not taken.
 	next, barTook := a.barKey(m)

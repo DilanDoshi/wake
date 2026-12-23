@@ -11,13 +11,11 @@ import (
 	"strings"
 	"unicode"
 	"unicode/utf8"
+
+	"github.com/DilanDoshi/wake/internal/rpc"
 )
 
 const (
-	// searchMinRunes is the shortest term a query may be built on: one letter would
-	// pass every line of every transcript.
-	searchMinRunes = 2
-
 	// searchMaxTerms and searchMaxTermRunes bound what one query can ask of a scan.
 	searchMaxTerms     = 8
 	searchMaxTermRunes = 64
@@ -54,7 +52,7 @@ func parseSearchQuery(text string) (searchQuery, bool) {
 		q.words = append(q.words, foldRunes(runes))
 		q.raw = append(q.raw, string(runes))
 	}
-	return q, longest >= searchMinRunes
+	return q, longest >= rpc.SearchMinRunes
 }
 
 // foldRune is the one case matching compares in: the smallest rune of a letter's

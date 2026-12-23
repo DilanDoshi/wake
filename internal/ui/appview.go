@@ -436,6 +436,7 @@ func (a App) menuAround(card, id string, width, height int) string {
 	stack := above(above(card, a.pickerView(width, height, id)), a.rewindView(width, id))
 	stack = above(stack, a.resumeView(id, width, height, stack))
 	stack = above(stack, a.jumpView(id, width, height, stack))
+	stack = above(stack, a.searchView(id, width, height, stack))
 	stack = above(stack, a.mcpView(id, width, height, stack))
 	stack = above(stack, a.statusView(id, width, height, stack))
 	stack = above(stack, a.usageView(id, width, height, stack))
