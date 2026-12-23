@@ -166,7 +166,7 @@ func (a App) planRow(label string, u *rpc.SessionUsage, weekly bool, width int) 
 	if cells > 0 {
 		bar += " "
 	}
-	row, reset := head+bar+figure, HintStyle.Render(resetText(*u, weekly))
+	row, reset := head+bar+figure, HintStyle.Render(resetText(*u, weekly, a.stamps.zone.location()))
 	if lipgloss.Width(row)+2+lipgloss.Width(reset) > width {
 		return []string{row, "  " + reset}
 	}
@@ -174,8 +174,8 @@ func (a App) planRow(label string, u *rpc.SessionUsage, weekly bool, width int) 
 }
 
 // resetText is when a window resets, or that it has.
-func resetText(u rpc.SessionUsage, weekly bool) string {
-	at := u.Resets.Local()
+func resetText(u rpc.SessionUsage, weekly bool, loc *time.Location) string {
+	at := u.Resets.In(loc)
 	clock := at.Format(usageClock)
 	if weekly {
 		clock = at.Format("Mon ") + strings.Replace(clock, ":00", "", 1)
@@ -192,7 +192,7 @@ func (a App) usageSource() string {
 	p := v.report.Plan
 	last := ""
 	if !p.ReadAt.IsZero() {
-		last = " · last read " + clockText(p.ReadAt)
+		last = " · last read " + clockText(p.ReadAt, a.stamps.zone.location())
 	}
 	switch {
 	case !v.heard && a.daemon.build != version.Build():
@@ -202,12 +202,12 @@ func (a App) usageSource() string {
 	case p.Problem != "":
 		return p.Problem + last
 	case !p.ReadAt.IsZero():
-		return "from claude's /usage · read " + clockText(p.ReadAt)
+		return "from claude's /usage · read " + clockText(p.ReadAt, a.stamps.zone.location())
 	}
 	return ""
 }
 
-func clockText(t time.Time) string { return t.Local().Format(usageClock) }
+func clockText(t time.Time, loc *time.Location) string { return t.In(loc).Format(usageClock) }
 
 // usageAgents is each agent the fleet runs, with what the daemon reported.
 func (a App) usageAgents() []usageAgent {

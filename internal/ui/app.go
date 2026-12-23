@@ -160,6 +160,10 @@ type App struct {
 	statusUI StatusView  // /status's view; see statuscmd.go
 	usageUI  UsageView   // /usage's view; see usagemenu.go
 	corner   corner      // the friend on the usage bar; see friends.go
+	stamps   stampStyle  // whether a head wears the time, and where its clock is; see stamps.go
+
+	// stampSave remembers a change of stamps for the next window; nil keeps nothing.
+	stampSave func(on bool, zone string) error
 
 	room       Room
 	teamChats  map[string]Room // the team chats open, by pane id; see teamchat.go

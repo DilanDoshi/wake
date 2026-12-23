@@ -150,7 +150,7 @@ Flags on the verbs that start a session (`new`, `manager`):
 **Slash commands**
 
 - `/new` takes `--worktree`, `--add-dir`, `--debug-file` and `--debug` too.
-- The other slash commands are `/resume`, `/park`, `/pause`, `/name`, `/task`, `/color`, `/team`, `/quit`, `/adopt`, `/mcp`, `/login`, `/reauth`, `/manager`, `/manager-stop`, `/board`, `/workflows`, `/status`, `/usage`, `/groupchat-filter`, `/wake-name`, `/wake-help`, `/jump`, `/fork`, `/chat` and `/friends`.
+- The other slash commands are `/resume`, `/park`, `/pause`, `/name`, `/task`, `/color`, `/team`, `/quit`, `/adopt`, `/mcp`, `/login`, `/reauth`, `/manager`, `/manager-stop`, `/board`, `/workflows`, `/status`, `/usage`, `/groupchat-filter`, `/timestamps`, `/wake-name`, `/wake-help`, `/jump`, `/fork`, `/chat` and `/friends`.
 - `/effort` and `/model` configure the session they are addressed to.
 - `/jump [filter]` is `⌃F`.
 - `/chat <team|none>` opens that team's chat, or the one for the agents with no team, in a new column (in a window under 120 columns, in place of the pane on screen); `⌃W` closes it, and a team with nobody on the roster has no chat to open.
