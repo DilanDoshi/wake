@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -160,6 +161,22 @@ func searchedAgent(t *testing.T) (*testClient, func()) {
 	return c, release
 }
 
+// readFor takes in what arrives for d: c.seen fills only while a wait reads.
+func (c *testClient) readFor(d time.Duration) {
+	deadline := time.After(d)
+	for {
+		select {
+		case f, open := <-c.frames:
+			if !open {
+				return
+			}
+			c.seen = append(c.seen, f)
+		case <-deadline:
+			return
+		}
+	}
+}
+
 func searchedAfter(c *testClient, id string) bool {
 	for _, f := range c.seen {
 		if f.Kind == rpc.FrameSearchReply && f.RequestID == id && f.Search != nil && f.Search.Done {
@@ -173,14 +190,14 @@ func TestANewSearchReplacesTheOneInFlight(t *testing.T) {
 	c, release := searchedAgent(t)
 
 	c.send(rpc.Frame{Kind: rpc.FrameSearch, Text: "deploy", RequestID: "q2"})
-	time.Sleep(quietFor) // the daemon has the second ask before the first is let go
+	c.readFor(quietFor) // the daemon has the second ask before the first is let go
 	release()
 	got := searchAnswer(c, "q2")
 
 	if strings.Join(hitKeys(got), "|") != "a11a:a-1" {
 		t.Errorf("the second search found %v, want the agent's message", hitKeys(got))
 	}
-	time.Sleep(quietFor)
+	c.readFor(quietFor)
 	if searchedAfter(c, "q1") {
 		t.Error("the replaced search still ended Done: its read must stop and say nothing")
 	}
@@ -190,9 +207,9 @@ func TestAnEmptyQueryOnlyCancels(t *testing.T) {
 	c, release := searchedAgent(t)
 
 	c.send(rpc.Frame{Kind: rpc.FrameSearch, Text: "", RequestID: "q1"})
-	time.Sleep(quietFor)
+	c.readFor(quietFor)
 	release()
-	time.Sleep(quietFor)
+	c.readFor(quietFor)
 
 	if searchedAfter(c, "q1") {
 		t.Error("a cancelled search ended Done")
@@ -265,5 +282,27 @@ func TestASnapshotPutsAHitWithNoTimeAfterEveryOneWithOne(t *testing.T) {
 
 	if got := run.snapshot(true).Hits; got[0].MessageID != "old" || got[1].MessageID != "no-time" {
 		t.Errorf("order %s then %s, want the dated hit first", got[0].MessageID, got[1].MessageID)
+	}
+}
+
+func TestSnapshotsOfAReadGoOutOnceAtOnceAndOnceMoreAfterAPause(t *testing.T) {
+	var sent atomic.Int32
+	sender := &searchSender{send: func() { sent.Add(1) }}
+
+	for range 5 { // five files finish together
+		sender.changed()
+	}
+	if got := sent.Load(); got != 1 {
+		t.Fatalf("%d snapshots went out for a burst, want the first at once and no more yet", got)
+	}
+	time.Sleep(3 * searchFlush)
+	if got := sent.Load(); got != 2 {
+		t.Errorf("%d snapshots after the pause, want the burst's rest said once more", got)
+	}
+	sender.changed()
+	sender.stop()
+	time.Sleep(3 * searchFlush)
+	if got := sent.Load(); got != 2 {
+		t.Errorf("%d snapshots after stop, want none: a finished read says its last itself", got)
 	}
 }
