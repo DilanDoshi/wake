@@ -277,9 +277,10 @@ func (a App) openFound(place func(App, string, string) App) App {
 		notice.Report(searchGone, h.SessionID)
 		return a
 	}
+	held := a.dms[ag.ID] != nil
 	next, opened := a.openedBy(place, ag)
 	if !opened {
 		return a
 	}
-	return next.closeSearch().selectOpened(ag.ID, "")
+	return next.landedOn(ag.ID, h.MessageID, held).closeSearch().selectOpened(ag.ID, "")
 }

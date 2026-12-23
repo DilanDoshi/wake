@@ -50,6 +50,12 @@ type dmWindow struct {
 	// asking before the same record again would read the same page for ever.
 	edge string
 
+	// landed is a window opened on a search hit, and landedAt the scroll it landed at: the
+	// reader has not moved while the scroll is still there, so the bottom being in view is
+	// the page's doing and not a way back to the newest page.
+	landed   bool
+	landedAt int
+
 	// seek is a closed conversation's place being looked for: the pages read for
 	// it are held unrendered in seek.pages until it is found or the window's bound
 	// says it is further back than this window can hold.
@@ -188,6 +194,23 @@ func (d DM) tipCut(events []core.Event) int {
 	return dmRetentionEvents
 }
 
+// detachedHere marks a window whose newest end is not held: nothing live folds into it and
+// no preview of the answer being written draws under it.
+func (d DM) detachedHere() DM {
+	d.win.detached = true
+	d.partial = d.partial.cleared().unsynced()
+	d.tr.tail = d.tailRows()
+	return d
+}
+
+// landedAtEvent puts the reader on an event of a window that already holds it, as a search
+// hit does: the top row, and the reader's own next move is what asks for anything.
+func (d DM) landedAtEvent(event int) DM {
+	d = d.scrolledToEvent(event, 0)
+	d.win.landed, d.win.landedAt = true, d.tr.scroll
+	return d
+}
+
 // prepended puts events, already filed and filtered, above everything held and
 // lays the conversation out again. It holds at most dmRetentionEvents: the newest
 // go past that, and the window is detached. A bookmark puts back what a closed
@@ -200,9 +223,7 @@ func (d DM) prepended(earlier []core.Event, bm *bookmark) (DM, bool) {
 	cut := len(events) > dmRetentionEvents
 	if cut {
 		events = events[:d.tipCut(events)]
-		d.win.detached = true
-		d.partial = d.partial.cleared().unsynced()
-		d.tr.tail = d.tailRows()
+		d = d.detachedHere()
 	}
 	// Re-derive the checklist over the whole sequence, in order, so a list built
 	// before this client attached comes back and the live half continues from it.

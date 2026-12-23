@@ -27,6 +27,9 @@ type historyAsk struct {
 // made in, so it costs a map read and two comparisons.
 func (a App) windowScrolled(id string) App {
 	if dm := a.dms[id]; dm != nil && dm.win.detached && dm.tr.atBottom() {
+		if dm.win.landed && dm.tr.scroll == dm.win.landedAt {
+			return a // a search hit's page has just landed: the reader has not gone down yet
+		}
 		return a.reloadNewest(id)
 	}
 	return a.olderWanted(id)

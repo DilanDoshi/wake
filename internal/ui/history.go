@@ -15,6 +15,7 @@ package ui
 import (
 	tea "github.com/charmbracelet/bubbletea"
 
+	"github.com/DilanDoshi/wake/internal/notice"
 	"github.com/DilanDoshi/wake/internal/rpc"
 )
 
@@ -57,7 +58,7 @@ func (a App) takeHistoryAsks() (App, tea.Cmd) {
 	}
 	frames := make([]rpc.Frame, 0, len(a.pendingHistory)+len(a.pendingOlder))
 	for _, id := range a.pendingHistory {
-		frames = append(frames, rpc.Frame{Kind: rpc.FrameHistory, SessionID: id})
+		frames = append(frames, a.firstRead(id))
 	}
 	for _, ask := range a.pendingOlder {
 		// The cursor is also the request's id: the daemon echoes it, and the reply
@@ -66,6 +67,15 @@ func (a App) takeHistoryAsks() (App, tea.Cmd) {
 	}
 	a.pendingHistory, a.pendingOlder = nil, nil
 	return a, tea.Batch(a.write(historyFailed, frames...), runs)
+}
+
+// firstRead is the ask a conversation opens with: the newest page, or - for one opened on a
+// search hit - the page around the hit's message, under the message as its request id.
+func (a App) firstRead(id string) rpc.Frame {
+	if b, ok := a.bookmarks[id]; ok && b.landing {
+		return rpc.Frame{Kind: rpc.FrameHistory, SessionID: id, MessageID: b.anchor, RequestID: b.anchor, Around: true}
+	}
+	return rpc.Frame{Kind: rpc.FrameHistory, SessionID: id}
 }
 
 // historyArrived folds the answer into the conversation it names.
@@ -98,7 +108,7 @@ func (a App) historyArrived(f rpc.Frame) App {
 	if !ok {
 		return a.boardHistoryArrived(f)
 	}
-	if f.RequestID != "" {
+	if f.RequestID != "" && !a.isLanding(f) {
 		return a.olderArrived(f, dm)
 	}
 	if dm.win.loading != "" {
@@ -113,6 +123,9 @@ func (a App) historyArrived(f rpc.Frame) App {
 		return a
 	}
 	if len(f.Events) == 0 {
+		if a.isLanding(f) {
+			notice.Report("%s", searchMessageGone)
+		}
 		return a.withoutBookmark(f.SessionID)
 	}
 	// The disk read is authoritative, so the seed is dropped as it folds - in the
@@ -124,7 +137,15 @@ func (a App) historyArrived(f rpc.Frame) App {
 	if b, held := a.bookmarks[f.SessionID]; held {
 		mark = &b
 	}
-	next, found := dm.withoutSeed().restoredFrom(f.Events, f.More, mark)
+	base := dm.withoutSeed()
+	landing := mark != nil && a.isLanding(f)
+	if landing && f.Behind {
+		base = base.detachedHere()
+	}
+	next, found := base.restoredFrom(f.Events, f.More, mark)
+	if landing && found {
+		next.win.landed, next.win.landedAt = true, next.tr.scroll
+	}
 	a = a.withDM(f.SessionID, next)
 	return a.restored(f.SessionID, found).windowScrolled(f.SessionID)
 }
