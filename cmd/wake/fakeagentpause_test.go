@@ -4,12 +4,17 @@ import (
 	"fmt"
 	"os"
 	"strings"
+	"time"
 )
 
 // scriptPauses is the agent /pause is tried against: "hold …" opens a turn that
-// stays open, "ask …" raises a permission request, and a line that arrives while
+// stays open, "ask …" raises a permission request ("late ask …" a moment later), and a line that arrives while
 // a turn is open waits for it to end, as claude queues one.
 const scriptPauses = "pauses"
+
+// lateAskDelay is how long "late ask …" waits before it asks, so a test can leave
+// the window in between: a typed key says the window has the keyboard again.
+const lateAskDelay = 600 * time.Millisecond
 
 // pauseLogEnv names the file every interrupt and take-back is written to, by
 // session, so a test can say who was asked to stop.
@@ -26,6 +31,10 @@ func fakeAgentPauses(sid string) int {
 		case strings.HasPrefix(text, "hold"):
 			open = true
 			sayText(sid, workingMarker+": "+text)
+		case strings.HasPrefix(text, "late ask"):
+			time.Sleep(lateAskDelay)
+			open = true
+			sayAsk("ask-1")
 		case strings.HasPrefix(text, "ask"):
 			open = true
 			sayAsk("ask-1")

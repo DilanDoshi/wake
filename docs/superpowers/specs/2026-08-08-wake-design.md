@@ -657,7 +657,7 @@ built-in slash commands survive stream-json mode. Roughly 80 lines, one day.
 **Out:**
 
 - Pixel sprites (block glyphs stand in)
-- Native notifications, pop-out-to-split
+- Native notifications, pop-out-to-split (a terminal ping, `/ping`, is the owner's 2026-12-23 trial: `decisions.md`)
 - `.app` wrapper
 - SwiftUI frontend
 - Codex / model-agnostic support

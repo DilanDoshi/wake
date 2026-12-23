@@ -8354,3 +8354,33 @@ in the fake. A new such fake takes the same shift.
   the daemon's and core's usage-limit and login-retry tests give `hit` and `now` explicitly.
 - The age formatters (`ago`, `age`) are display-only and no test asserts a fixed date through them.
 - `fakeagentusage_test.go`, `fakeagentusagemenu_test.go` and `demo/agent/claude` build their times from the clock.
+
+## 2026-12-23 — `/ping`: one signal when the fleet first needs you, or an agent's turn ends (the owner's trial)
+
+The owner (2026-12-23, "we can try the ping thing", after worrying about three agents spamming him) asked for a trial whose videos decide whether it
+stays. It lifts spec §17's "native notifications" for this branch only, and `deferred.md`'s 2026-08-28 request is its source. Nothing here is settled
+until the owner says so.
+
+- **The edge is the report's `N need you` going from nothing to something** (agents in `rpc.StateBlocked`, the strip's and `⌃X`'s set), checked per
+  report in `App.pinged`. It is counted on every report, focused, blurred or off, so a block the window saw owes no ping later and a ping needs the
+  count back at nothing first: three agents asking in a row are one ping. The window's first report is a baseline, never news (an ask already there
+  when a window opens is not a ping).
+- **Only while the window is blurred, and a terminal that reports no focus is never pinged on its own.** Unknown is read as focused, which is the
+  2026-11-18 ruling's zero value; the other reading rings in the window being looked at, in every terminal that cannot say. The cost is real:
+  Terminal.app and tmux without `focus-events` get no automatic ping, and `/ping @who` is how they reach one. A typed key heals a missed blur
+  (`Update`), so it cannot ring behind a window that has the keyboard.
+- **One signal per ping, by terminal, from `cmd/wake/ping.go`:** an OSC 9 notification (`wake: iris needs you`) for iTerm2, Ghostty, cmux, WezTerm
+  and Kitty, a bell for everything else, and a bell inside tmux, screen, zellij or an editor's terminal, which keep OSC 9 to themselves (the
+  friend's detection rules, read once from the environment; a Kitty or WezTerm variable that leaked is not enough). OSC 9 because one sequence
+  covers all five from their own documentation (iTerm2's escape codes, Ghostty's OSC 9 page, Kitty's desktop-notifications page, cmux's
+  notifications page, which reads OSC 9, 99 and 777); it has no title, so the text leads with `wake: `. OSC 777 (a title and a body: Ghostty, cmux,
+  WezTerm) and Kitty's own OSC 99 are the richer choices if a terminal shows 9 badly, and one line of `pingSequence` each. **Not measured:** the suite
+  asserts the bytes on a pty; what each terminal draws is `live-testing.md`'s "A ping". cmux's treatment of a plain bell is not in its docs.
+- **`/ping @who` is one ping at the working→idle edge `Fleet.WithStatus` reads for the done line** (`turnInFlight` before, idle now), not at
+  `turnDone`: a loop, a subagent or a shell still running does not hold it, and a turn that ended failed or interrupted still ended. It rings focused
+  or not (the operator asked by name, and it is the one way a terminal with no focus reports is pinged), is armed by session id, refused for an agent
+  not in a turn or with ping off, spent when it rings and forgotten with an agent that parks or ends. One report is one write, so a block and an
+  ending in the same report are one ping with both facts.
+- **On by default, per window, never kept**: a machine file like `friends.json` needs the owner's OK. The words carry the agent's name and nothing
+  else (a name sanitised as a title is, `printable`), never a question's text: a notification leaves Wake's window.
+- **Never a process or a timer**: the write is a command through the terminal writer, as the title's is; no `osascript`, no notifier.

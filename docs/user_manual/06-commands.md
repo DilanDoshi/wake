@@ -176,6 +176,7 @@ command that ships without a line here fails the build; `/wake-help` draws the s
 /fork [@who]                        branch a conversation: a new agent with its history so far; bare is the one with the keys, or in main chat the one the sidebar has picked
 /wake-help [<filter>]               every key and command Wake has, narrowed as you type; read-only (see below)
 /friends [skip|ollie|bo|puff|none]  the friend on the usage bar; bare opens a picker that previews in the corner
+/ping [on|off|@who]                 a ping when the fleet first needs you while this window is away, or when an agent's turn ends
 /groupchat-filter [on|off]          whether a lone @name narrows main chat and team chats by default (bare reports)
 /clear                              in main chat or a team chat only: empty it in this window (agents untouched)
 /reauth                             recover a fleet knocked out by an expired shared login
@@ -217,6 +218,14 @@ the whale, Puff the pufferfish, or none — for this machine: the choice is kept
 and a window opened later starts with it. In Kitty, Ghostty and cmux the friend is a picture, moving while an agent works;
 in other terminals, and under tmux or an editor's terminal, it is a small block drawing in the same cells.
 `WAKE_FRIEND_ART=blocks` asks for the block drawing anywhere.
+
+`/ping` is a trial. While this window is in the background (the terminal says so: it has to report focus), the first
+agent to need you rings your terminal once: a desktop notification in iTerm2, Ghostty, cmux, WezTerm and Kitty, a bell
+in every other terminal. The next ping waits until nothing needs you, so three agents asking in a row are one ping.
+`/ping @who` asks for one ping when that agent's current turn ends, whether or not the window is in front, and is
+forgotten once it rings; `/ping off` switches both off and `/ping on` back, for this window only (nothing is kept).
+A terminal that never says when its window loses focus - Terminal.app, tmux without `focus-events` - is never pinged
+on its own, and `/ping @who` is how to reach it. Bare `/ping` says where it stands.
 
 `/park`, `/pause`, `/quit` and `/resume` take a **team** as well as one agent - see
 [Pausing a turn](04-lifecycle.md#pausing-a-turn) and

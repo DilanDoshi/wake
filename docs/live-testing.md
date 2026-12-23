@@ -1161,3 +1161,18 @@ For anything that fails, this is what makes it fixable:
 
 Anything here that turns out to be checkable by a test **is a bug in this document** — say so and
 it moves into the suite, because a manual check that could have been automatic will rot.
+
+## A ping — what only a real terminal shows
+
+The suite reads the bytes Wake writes (a bell, an OSC 9) off a pty; whether a terminal shows them, and when, is the terminal's to say.
+
+- [ ] **`wake` in cmux, then another app in front.** An agent that asks a question or for a permission while cmux is behind
+      rings once: the pane gets cmux's ring and a banner reads `wake: <name> needs you`. A second agent asking while the first still
+      waits rings nothing; answer both, and the next ask rings again. In front, nothing rings.
+- [ ] **iTerm2, Ghostty, WezTerm, Kitty.** As cmux: a banner. If one shows nothing, say which: it needs `pingFor`'s list changed.
+- [ ] **Terminal.app and Alacritty.** A bell (the dock bounces, or the sound plays) when the window is behind, **if the terminal
+      reports focus**; if it does not, nothing rings on its own, and `/ping @who` does ring when that agent's turn ends.
+- [ ] **Inside tmux with `set -g focus-events on`.** Switching panes rings the window's bell on an ask; `focus-events off` rings nothing
+      on its own.
+- [ ] **`/ping @who` on a working agent**, then something else in front: one ping when its turn ends and no more at its next turn;
+      `/ping off` before it ends and nothing rings.

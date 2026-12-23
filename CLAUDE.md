@@ -91,7 +91,7 @@ screen-scrapes** — all state comes from structured JSON on stdout.
   lone-`@name`/`@team` narrowing · `⌃E` expand folded results / card descriptions.
 - **Wake's slash commands** (`internal/ui/slash.go`): `/resume`, `/new`, `/name`, `/task`, `/color`,
   `/team`, `/quit`, `/park`, `/pause`, `/usage`, `/adopt`, `/mcp`, `/login`, `/reauth`, `/manager`, `/manager-stop`, `/board`,
-  `/workflows`, `/groupchat-filter`, `/status`, `/wake-name`, `/wake-help`, `/jump`, `/fork`, `/chat`, `/friends`, plus bare `/effort`/`/model` menus, and in main chat or a team's chat alone a
+  `/workflows`, `/groupchat-filter`, `/status`, `/wake-name`, `/wake-help`, `/jump`, `/fork`, `/chat`, `/friends`, `/ping`, plus bare `/effort`/`/model` menus, and in main chat or a team's chat alone a
   bare `/clear` (`roomCommands`, `roomclear.go`): it empties that chat in this window and reaches no agent,
   keeps ↑'s prompts and keeps restored history older than it out. **Main chat trims itself too** (owner's
   2026-11-23 ruling, `roomtrim.go`): the moment it holds `roomRetentionEvents` (3,000) messages - lines of its
@@ -168,6 +168,15 @@ screen-scrapes** — all state comes from structured JSON on stdout.
   `TERM` is Kitty's or Ghostty's, or cmux, draws a picture; every other terminal, a multiplexer, an editor's
   terminal and `WAKE_FRIEND_ART=blocks` draw a hand-drawn half-block sprite in the same cells. Original art drawn for Wake. `internal/ui/friends.go`, `friendsmenu.go`, `kittyplace.go`,
   `cmd/wake/friends.go`, `decisions.md` (2026-10-27, 2026-10-29).
+- **`/ping [on|off|@who]`** (the owner's 2026-12-23 trial, `decisions.md`): one signal through the terminal writer, from a command,
+  never in a frame and never a process: **an OSC 9 notification** where the terminal is known to show one (iTerm2, Ghostty, cmux,
+  WezTerm, Kitty), **a bell** everywhere else, inside tmux, screen, zellij or an editor's terminal included (`cmd/wake/ping.go`).
+  It rings **once when the report's `N need you` goes from nothing to something, while the window is blurred** (a terminal that
+  never reports focus reads as focused and is never pinged on its own), counted on every report, even focused or off, so only a
+  count back at nothing rings again; the window's first report is a baseline. **`/ping @who`** arms one ping by session id
+  for the end of that agent's turn (the working→idle edge `Fleet.WithStatus` reads; refused for an agent not in a turn), focused
+  or not, spent when it rings and forgotten with its agent; one report is one write. On by default, per window, never kept.
+  `internal/ui/ping.go`, `cmd/wake/ping.go`.
 - **`/wake-help [filter]`** (owner's 2026-10-27 ask) is a pane view like `/workflows`' that lists every key,
   every command and the addressing forms, and `wake help`'s own text last; it is derived, never copied. A key is
   a `legendEntries` entry (each carries a `help` line), a surface that reads keys before the composer is a
@@ -991,6 +1000,7 @@ yet says so in bold.**
 | Fleet model | `internal/ui/fleet.go` · `fleetquery.go` · `fleettasks.go` · `fleetsubs.go` · `fleetagents.go` · `sections.go` (a section per team; an agent on several once per box) |
 | Input drain, geometry | `internal/ui/inbox.go` · `geometry.go` · `layout.go` · `grid.go` · `panes.go` · `window.go` (the window's margins around the frame) |
 | Mouse, selection, clipboard | `internal/ui/mouse.go` · `agentdrag.go` (a sidebar agent's click, drag, drop zones and Shift-click) · `agentdragdraw.go` (the tag and the outline) · `selection.go` · `copytext.go` · `composersel.go` · `screensel.go` · `multiclick.go` · `edgescroll.go` · `composercursor.go` · `composerdelete.go` · `composerscroll.go` (the wheel over a tall draft) · `composerwordmove.go` (⌥←/⌥B with no word to move to) · `clipboard.go` · `cmd/wake/output.go` · pty tests `cmd/wake/draftwheelscreen_unix_test.go`, `sidebardragscreen_unix_test.go`, `shiftescapescreen_unix_test.go` |
+| Ping | `internal/ui/ping.go` (the edge, the arms, the write) · `cmd/wake/ping.go` (which signal this terminal gets) · tests `internal/ui/ping_test.go`, `cmd/wake/ping_test.go`, pty `cmd/wake/pingscreen_unix_test.go` (the raw bytes; `asTerminal` makes the binary believe it runs in a given terminal) |
 | Terminal title | `internal/ui/title.go` · the stack push and pop around the program in `cmd/wake/attach.go`'s `converseModel`, the emergency exit's in `killswitch.go`'s `restoreTerminal` · pty test `cmd/wake/titlescreen_unix_test.go` |
 | `/mcp` menu | `internal/core/mcpcontrol.go` · `mcpask.go` · `encode.go`'s `EncodeMCP*` · `internal/rpc/mcp.go` · `internal/daemon/mcpask.go` · `internal/ui/mcpmenu.go` · `mcpmenuview.go` · `mcpdetailview.go` (a server's page, its tools, a tool's page) · `mcpauth.go` · `ctrlw.go` (⌃W over a menu) · `internal/daemon/mcplocation.go` (a server's config location) · `cmd/wake/handover.go` · `testdata/stream/mcp-control.jsonl`, `initialize.jsonl`, `mcp-connectors.jsonl`, `mcp-status-2-1-354.jsonl` |
 | Sending | `internal/ui/send.go` · `queue.go` (what claude has queued) · `recall.go` (take back, send now) · `recallchat.go` (`↑` and `⌃]` in a group chat; pty test `cmd/wake/takebackchatscreen_unix_test.go`) · `mention.go` (what a leading `@` means, `blank`: a mention with nothing after it is held, and `mentionedTarget`: a target-command aimed at a name nobody live answers to; pty test `cmd/wake/barementionscreen_unix_test.go`) · `imagedrop.go` · findings `docs/superpowers/notes/2026-10-02-mid-turn-delivery-findings.md` |

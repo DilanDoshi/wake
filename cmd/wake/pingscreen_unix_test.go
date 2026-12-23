@@ -1,0 +1,155 @@
+//go:build unix
+
+// /ping on a real screen: the bytes a window writes to its terminal. The real
+// binary runs in a pty, a terminal that reports its focus (the DECSET 1004
+// reports are written the way a terminal sends them) and agents that ask for a
+// permission. internal/ui holds the rules in process; this is what reaches the tty.
+
+package main
+
+import (
+	"path/filepath"
+	"regexp"
+	"strings"
+	"testing"
+	"time"
+)
+
+// oscSequence is any operating-system command: a title, a clipboard write and a
+// notification all end in a BEL, which is the one thing a bell must not be mistaken for.
+var oscSequence = regexp.MustCompile("\x1b\\][^\x07\x1b]*(\x07|\x1b\\\\)")
+
+// notification is an OSC 9: what a terminal that shows one is written.
+var notification = regexp.MustCompile("\x1b\\]9;([^\x07\x1b]*)\x07")
+
+// notifications are the texts of every OSC 9 the binary has written.
+func (s *screen) notifications() []string {
+	var out []string
+	for _, m := range notification.FindAllStringSubmatch(s.raw.String(), -1) {
+		out = append(out, m[1])
+	}
+	return out
+}
+
+// bells is how many bells the binary has rung, outside any sequence.
+func (s *screen) bells() int {
+	return strings.Count(oscSequence.ReplaceAllString(s.raw.String(), ""), "\a")
+}
+
+// awaitNotifications waits for the binary to have written n notifications, then
+// for the screen to settle and checks no more came with it.
+func (s *screen) awaitNotifications(n int) []string {
+	s.t.Helper()
+	for deadline := time.Now().Add(screenTimeout); time.Now().Before(deadline); time.Sleep(20 * time.Millisecond) {
+		if len(s.notifications()) >= n {
+			break
+		}
+	}
+	s.settle()
+	got := s.notifications()
+	if len(got) != n {
+		s.t.Fatalf("the binary wrote %d notifications %q, want %d.\n%s", len(got), got, n, s.dump())
+	}
+	return got
+}
+
+// awaitBells is awaitNotifications for a terminal that shows none.
+func (s *screen) awaitBells(n int) {
+	s.t.Helper()
+	for deadline := time.Now().Add(screenTimeout); time.Now().Before(deadline); time.Sleep(20 * time.Millisecond) {
+		if s.bells() >= n {
+			break
+		}
+	}
+	s.settle()
+	if got := s.bells(); got != n {
+		s.t.Fatalf("the binary rang %d bells, want %d.\n%s", got, n, s.dump())
+	}
+}
+
+// leaveAfter sends a line and then reports the window lost: the line itself is a
+// key, which says the window has the keyboard, so the report has to come after.
+// The fake agent's ask lands lateAskDelay later, once the window is away.
+func (s *screen) leaveAfter(line string) {
+	s.send(line + "\r")
+	time.Sleep(50 * time.Millisecond)
+	s.send(reportLost)
+}
+
+// startPingFleet is main chat with the agents named, each a fresh agent.
+func startPingFleet(t *testing.T, names ...string) *screen {
+	t.Helper()
+	withScriptedAgent(t, scriptPauses)
+	t.Setenv(pauseLogEnv, filepath.Join(t.TempDir(), "pause.log"))
+	t.Setenv("WAKE_SOCKET", tempSocket(t))
+	s := startWakeInAConversation(t, 130, 36)
+	s.await("ready")
+	s.send("\x17") // ⌃W: close the opened pane, main chat focused
+	s.await("main chat")
+	for _, n := range names {
+		s.send("/new " + n + "\r")
+		s.await("@" + n + " started")
+		s.await("> @" + n)
+		s.send("\x1b")
+		s.settle()
+	}
+	return s
+}
+
+func TestAPingIsOneNotificationWhenTheFleetFirstNeedsYouWhileTheWindowIsAway(t *testing.T) {
+	asTerminal(t, "TERM_PROGRAM=ghostty")
+	s := startPingFleet(t, "w1", "w2", "w3", "w4")
+
+	// An ask the window sees while it has the keyboard rings nothing.
+	s.send("@w1 ask now\r")
+	s.await("1 need you")
+	s.settle()
+	if got := s.notifications(); len(got) != 0 {
+		t.Fatalf("a window with the keyboard was written %q", got)
+	}
+	s.send("/quit @w1\r")
+	s.awaitGone("need you")
+
+	// The first ask while the window is away rings once, naming the agent.
+	s.leaveAfter("@w2 late ask")
+	s.await("1 need you")
+	if got := s.awaitNotifications(1); got[0] != "wake: w2 needs you" {
+		t.Errorf("the first ask was written %q, want %q", got[0], "wake: w2 needs you")
+	}
+
+	// A second ask while one waits rings nothing.
+	s.leaveAfter("@w3 late ask")
+	s.await("2 need you")
+	s.awaitNotifications(1)
+
+	// Once nothing waits, the next ask rings again.
+	s.send("/quit @w2\r")
+	s.send("/quit @w3\r")
+	s.awaitGone("need you")
+	s.leaveAfter("@w4 late ask")
+	s.await("1 need you")
+	if got := s.awaitNotifications(2); got[1] != "wake: w4 needs you" {
+		t.Errorf("the next ask was written %q, want %q", got[1], "wake: w4 needs you")
+	}
+}
+
+// A terminal that shows no notification is rung, and /ping @who rings once when
+// that agent's turn ends - from a window that has the keyboard, which is how a
+// terminal that reports no focus is ever pinged.
+func TestAPingIsABellOnATerminalThatShowsNoNotificationAndAnArmedAgentRingsWhenItsTurnEnds(t *testing.T) {
+	s := startPingFleet(t, "w1", "w2")
+
+	s.leaveAfter("@w1 late ask")
+	s.await("1 need you")
+	s.awaitBells(1)
+	if got := s.notifications(); len(got) != 0 {
+		t.Errorf("a terminal wake cannot tell was written notifications %q", got)
+	}
+
+	s.send("@w2 hold the line\r")
+	s.await("hold the line")
+	s.send("/ping @w2\r")
+	s.await("one ping when @w2's turn ends")
+	s.send("/pause @w2\r")
+	s.awaitBells(2)
+}

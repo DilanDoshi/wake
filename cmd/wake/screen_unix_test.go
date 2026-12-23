@@ -94,6 +94,19 @@ type screen struct {
 	configHome string // the scratch XDG_CONFIG_HOME the binary ran under
 }
 
+// screenTerminalEnv is the terminal a test makes the binary believe it runs in,
+// added after the detection variables startWakeIn strips; empty (a terminal wake
+// cannot tell) for every test but the ones that need one: see asTerminal.
+var screenTerminalEnv []string
+
+// asTerminal runs the next binaries a test starts in a terminal named by env
+// entries such as "TERM_PROGRAM=ghostty".
+func asTerminal(t *testing.T, env ...string) {
+	t.Helper()
+	screenTerminalEnv = env
+	t.Cleanup(func() { screenTerminalEnv = nil })
+}
+
 // screenConfigHomeTold is whether startWakeIn marks the first-run notice seen in
 // the scratch config home. True for every test but the one about the notice itself.
 var screenConfigHomeTold = true
@@ -190,6 +203,7 @@ func startWakeIn(t *testing.T, dir string, cols, rows int, args ...string) *scre
 		}
 	}
 	cmd.Env = append(withoutTerminalDetectionEnv(os.Environ()), "TERM=xterm-256color", "XDG_CONFIG_HOME="+configHome)
+	cmd.Env = append(cmd.Env, screenTerminalEnv...)
 	cmd.Env = append(cmd.Env, screenColourEnv...)
 	cmd.Env = append(cmd.Env, home...)
 	if testParentLeaseRead != nil {

@@ -157,6 +157,10 @@ const usageVerb = SlashPrefix + usageCommand
 const friendsCommand = "friends"
 const friendsVerb = SlashPrefix + friendsCommand
 
+// pingCommand is the trial ping: one signal when the fleet first needs you while this window is away, or when an agent's turn ends. ping.go.
+const pingCommand = "ping"
+const pingVerb = SlashPrefix + pingCommand
+
 // resumeCommand is the first citizen. Named as a constant because two places
 // need it - the router and the sentence the room says about a parked fleet -
 // and a second spelling is how the offer starts naming a command that is not
@@ -373,6 +377,7 @@ var commands = map[string]func(App, string) (App, tea.Cmd){
 	workflowsCommand:       App.openWorkflows,
 	statusCommand:          App.status,
 	friendsCommand:         App.friends,
+	pingCommand:            App.pingCmd,
 	wakeNameCommand:        App.renameFleet,
 	wakeHelpCommand:        App.openHelp,
 	jumpCommand:            App.jump,
