@@ -482,23 +482,36 @@ func (s *server) history(id string, inherited bool, before string, around bool) 
 	if !ok {
 		return historyPageOf(id, before, around)
 	}
+	path, stamp, size, ok := a.transcriptFile(inherited)
+	if !ok {
+		return historyPage{}, nil
+	}
+	return historyAt(path, stamp, size, before, around)
+}
+
+// transcriptFile is where this agent's conversation is read from: the file, the id its
+// events are stamped with, and how many of its bytes are the conversation (-1 for all).
+// Not ok when there is nothing to read: a /clear's gap, a conversation with no file yet,
+// or - unless inherited - a fork before its first turn, which has only its source's.
+func (a *agent) transcriptFile(inherited bool) (path, stamp string, size int64, ok bool) {
 	a.mu.Lock()
 	conv, gap := a.conversationLocked(), a.midClearLocked()
 	a.mu.Unlock()
 	if gap {
-		return historyPage{}, nil
+		return "", "", 0, false
 	}
-	if a.forkFrom == "" || conv != id {
-		return historyPageOf(conv, before, around)
+	if a.forkFrom == "" || conv != a.id {
+		path, ok = transcriptPath(conv)
+		return path, conv, -1, ok
 	}
-	if own, ok := transcriptPath(id); ok {
-		return historyAt(own, id, -1, before, around)
+	if own, ok := transcriptPath(a.id); ok {
+		return own, a.id, -1, true
 	}
 	src, ok := transcriptPath(a.forkFrom)
 	if !inherited || !ok {
-		return historyPage{}, nil
+		return "", "", 0, false
 	}
-	return historyAt(src, a.forkFrom, a.forkBytes, before, around)
+	return src, a.forkFrom, a.forkBytes, true
 }
 
 // inheritedBy is every record a fork's transcript copied from the conversation

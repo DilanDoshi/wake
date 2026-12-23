@@ -215,7 +215,7 @@ func bruteHits(t *testing.T, lines []string, q searchQuery, skip map[string]bool
 func TestThePrefilterNeverLosesAHitTheDecoderWouldFind(t *testing.T) {
 	texts := []string{
 		`She said "hi" to the deploy`, `a back\slash path C:\deploy\x`, "two lines\nof deploy\ttabbed",
-		"CAFÉ au lait, café noir", "東京 deploy 検索", "emoji 🙂 deploy", "<tag> & deploy </tag>", "plain deploy",
+		"CAFÉ au lait, café noir", "ÉCOLE seulement", "東京 deploy 検索", "emoji 🙂 deploy", "<tag> & deploy </tag>", "plain deploy",
 		"ſk Kelvin K and ask", "a\u2028b deploy", "x\u0001y deploy",
 	}
 	var lines []string
@@ -227,7 +227,7 @@ func TestThePrefilterNeverLosesAHitTheDecoderWouldFind(t *testing.T) {
 	}
 	content := strings.Join(lines, "\n") + "\n"
 	needles := []string{
-		`"hi"`, `say "hi`, `back\slash`, `C:\deploy`, "of deploy", "TWO LINES", "café", "CAFÉ", "caf", "東京", "検索",
+		`"hi"`, `say "hi`, `back\slash`, `C:\deploy`, "of deploy", "TWO LINES", "café", "CAFÉ", "caf", "école", "ÉCOLE", "東京", "検索",
 		"🙂", "<tag>", "a<b", "& deploy", "&", "deploy", "DEPLOY", "ask", "KELVIN", "éé", "é", "tabbed", "deploy tabbed",
 	}
 	for _, needle := range needles {
