@@ -1,0 +1,323 @@
+package daemon
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"io"
+	"math/rand"
+	"os"
+	"path/filepath"
+	"slices"
+	"sort"
+	"strconv"
+	"strings"
+	"sync/atomic"
+	"testing"
+
+	"github.com/DilanDoshi/wake/internal/core"
+)
+
+// countingReaderAt counts the bytes a read took off the file.
+type countingReaderAt struct {
+	ra   io.ReaderAt
+	read atomic.Int64
+}
+
+func (c *countingReaderAt) ReadAt(p []byte, off int64) (int, error) {
+	n, err := c.ra.ReadAt(p, off)
+	c.read.Add(int64(n))
+	return n, err
+}
+
+func forwardLines(content string, maxLine int) []string {
+	var out []string
+	for _, l := range strings.Split(content, "\n") {
+		if l != "" && len(l) <= maxLine {
+			out = append(out, l)
+		}
+	}
+	return out
+}
+
+func TestReverseLinesIsTheForwardLinesBackwards(t *testing.T) {
+	rng := rand.New(rand.NewSource(11))
+	const maxLine = 50
+	for trial := range 400 {
+		var b strings.Builder
+		for range rng.Intn(30) {
+			n := rng.Intn(40)
+			if rng.Intn(8) == 0 {
+				n = maxLine + 1 + rng.Intn(80) // a line the reader drops, as history does
+			}
+			for range n {
+				b.WriteByte(byte('a' + rng.Intn(26)))
+			}
+			if rng.Intn(10) != 0 { // sometimes an empty line, sometimes none
+				b.WriteByte('\n')
+			}
+		}
+		content := b.String()
+		want := forwardLines(content, maxLine)
+		slices.Reverse(want)
+
+		var got []string
+		block := 1 + rng.Intn(70)
+		err := reverseLines(context.Background(), bytes.NewReader([]byte(content)), int64(len(content)), block, maxLine, func(line []byte) bool {
+			got = append(got, string(line))
+			return true
+		})
+		if err != nil || strings.Join(got, "\n") != strings.Join(want, "\n") {
+			t.Fatalf("trial %d (block %d): got %q want %q err %v\ncontent %q", trial, block, got, want, err, content)
+		}
+	}
+}
+
+func TestReverseLinesStopsReadingWhenAskedTo(t *testing.T) {
+	content := strings.Repeat("a line of text\n", 5000)
+	ra := &countingReaderAt{ra: bytes.NewReader([]byte(content))}
+	n := 0
+	err := reverseLines(context.Background(), ra, int64(len(content)), 1024, transcriptScanBytes, func([]byte) bool {
+		n++
+		return n < 3
+	})
+	if err != nil || n != 3 || ra.read.Load() > 2048 {
+		t.Errorf("read %d bytes for %d lines (err %v), want it to stop within a block or two of the third", ra.read.Load(), n, err)
+	}
+}
+
+func TestReverseLinesStopsAtACancelledContext(t *testing.T) {
+	content := strings.Repeat("a line of text\n", 5000)
+	ctx, cancel := context.WithCancel(context.Background())
+	ra := &countingReaderAt{ra: bytes.NewReader([]byte(content))}
+	err := reverseLines(ctx, ra, int64(len(content)), 1024, transcriptScanBytes, func([]byte) bool {
+		cancel()
+		return true
+	})
+	if err == nil || ra.read.Load() > 2048 {
+		t.Errorf("a cancelled read returned %v after %d bytes, want the context's error within a block or two", err, ra.read.Load())
+	}
+}
+
+func scanFile(t *testing.T, content string, query string, limit int, skip map[string]bool) ([]string, bool) {
+	t.Helper()
+	q := mustQuery(t, query)
+	hits, capped, err := scanTranscript(context.Background(), bytes.NewReader([]byte(content)), int64(len(content)), q, limit, skip)
+	if err != nil {
+		t.Fatalf("scanTranscript: %v", err)
+	}
+	ids := make([]string, len(hits))
+	for i, h := range hits {
+		ids[i] = h.MessageID
+	}
+	return ids, capped
+}
+
+func TestAScanFindsTheNewestMessagesFirst(t *testing.T) {
+	lines := chainLines(10, func(i int) string {
+		if i%3 == 0 {
+			return "deploy number " + strconv.Itoa(i)
+		}
+		return "other talk " + strconv.Itoa(i)
+	})
+	content := strings.Join(lines, "\n") + "\n"
+
+	got, capped := scanFile(t, content, "DEPLOY", 100, nil)
+
+	if want := "rec-9|rec-6|rec-3|rec-0"; strings.Join(got, "|") != want || capped {
+		t.Errorf("hits %v capped=%v, want %s newest first and uncapped", got, capped, want)
+	}
+}
+
+func TestAScanStopsAtItsLimitAndSaysSoOnlyWhenTheFileHasMore(t *testing.T) {
+	content := strings.Join(chainLines(10, func(i int) string { return "deploy " + strconv.Itoa(i) }), "\n") + "\n"
+
+	if got, capped := scanFile(t, content, "deploy", 3, nil); len(got) != 3 || got[0] != "rec-9" || !capped {
+		t.Errorf("hits %v capped=%v, want the newest three and capped", got, capped)
+	}
+	if got, capped := scanFile(t, content, "deploy", 10, nil); len(got) != 10 || capped {
+		t.Errorf("hits %v capped=%v, want all ten and not capped: the file ended with the limit", got, capped)
+	}
+}
+
+func TestAScanLeavesOutWhatTheSkipSetNames(t *testing.T) {
+	content := strings.Join(chainLines(4, func(i int) string { return "deploy " + strconv.Itoa(i) }), "\n") + "\n"
+
+	got, _ := scanFile(t, content, "deploy", 10, map[string]bool{"rec-1": true, "rec-3": true})
+
+	if strings.Join(got, "|") != "rec-2|rec-0" {
+		t.Errorf("hits %v, want rec-2|rec-0: a fork's inherited records are the source's hits", got)
+	}
+}
+
+func TestAScanIgnoresToolResultsAndShellRecords(t *testing.T) {
+	lines := []string{
+		recordLine("user", "u1", "", "the real deploy talk"),
+		toolResultsLine("t1", "u1"), // "first result", "second result", "third result"
+	}
+	content := strings.Join(lines, "\n") + "\n"
+
+	if got, _ := scanFile(t, content, "result", 10, nil); len(got) != 0 {
+		t.Errorf("hits %v for a word only tool results hold, want none: the search is of what people wrote", got)
+	}
+	if got, _ := scanFile(t, content, "deploy", 10, nil); len(got) != 1 {
+		t.Errorf("hits %v for a word a message holds, want one", got)
+	}
+}
+
+func TestAHitCarriesItsKindTimeSnippetAndSpans(t *testing.T) {
+	content := recordLine("assistant", "a1", "", "Rolled the Staging deploy back") + "\n"
+	q := mustQuery(t, "staging")
+
+	hits, _, err := scanTranscript(context.Background(), bytes.NewReader([]byte(content)), int64(len(content)), q, 10, nil)
+
+	if err != nil || len(hits) != 1 {
+		t.Fatalf("hits %v err %v, want one", hits, err)
+	}
+	h := hits[0]
+	if h.MessageID != "a1" || h.Kind != core.KindAssistantText || h.At.IsZero() || h.Snippet != "Rolled the Staging deploy back" {
+		t.Errorf("hit %+v, want a1, assistant text, a time and the message as the snippet", h)
+	}
+	if len(h.Spans) != 1 || h.Snippet[h.Spans[0][0]:h.Spans[0][1]] != "Staging" {
+		t.Errorf("spans %v do not mark Staging in %q", h.Spans, h.Snippet)
+	}
+}
+
+// escapedLine is a record whose text a JSON writer has escaped: quotes, backslashes,
+// newlines, tabs, non-ASCII, and the characters Go's encoder (and some others) escape.
+func escapedLine(t *testing.T, kind, uuid, parent, text string) string {
+	t.Helper()
+	body, err := json.Marshal(text)
+	if err != nil {
+		t.Fatal(err)
+	}
+	p := `null`
+	if parent != "" {
+		p = `"` + parent + `"`
+	}
+	return `{"type":"` + kind + `","uuid":"` + uuid + `","parentUuid":` + p + `,"isSidechain":false,"timestamp":"2026-09-29T10:00:00Z","message":{"role":"` + kind + `","content":[{"type":"text","text":` + string(body) + `}]}}`
+}
+
+// bruteHits is the slow way a scan must agree with: every line decoded.
+func bruteHits(t *testing.T, lines []string, q searchQuery, skip map[string]bool) []string {
+	t.Helper()
+	var ids []string
+	for _, line := range lines {
+		events, _ := core.DecodeTranscriptLine([]byte(line))
+		if h, ok := q.hitOf(events, skip); ok {
+			ids = append(ids, h.MessageID)
+		}
+	}
+	slices.Reverse(ids)
+	return ids
+}
+
+func TestThePrefilterNeverLosesAHitTheDecoderWouldFind(t *testing.T) {
+	texts := []string{
+		`She said "hi" to the deploy`, `a back\slash path C:\deploy\x`, "two lines\nof deploy\ttabbed",
+		"CAFÉ au lait, café noir", "東京 deploy 検索", "emoji 🙂 deploy", "<tag> & deploy </tag>", "plain deploy",
+		"ſk Kelvin K and ask", "a\u2028b deploy", "x\u0001y deploy",
+	}
+	var lines []string
+	parent := ""
+	for i, text := range texts {
+		id := "e-" + strconv.Itoa(i)
+		lines = append(lines, escapedLine(t, "user", id, parent, text))
+		parent = id
+	}
+	content := strings.Join(lines, "\n") + "\n"
+	needles := []string{
+		`"hi"`, `say "hi`, `back\slash`, `C:\deploy`, "of deploy", "TWO LINES", "café", "CAFÉ", "caf", "東京", "検索",
+		"🙂", "<tag>", "a<b", "& deploy", "&", "deploy", "DEPLOY", "ask", "KELVIN", "éé", "é", "tabbed", "deploy tabbed",
+	}
+	for _, needle := range needles {
+		q, ok := parseSearchQuery(needle)
+		if !ok {
+			continue
+		}
+		want := bruteHits(t, lines, q, nil)
+		hits, _, err := scanTranscript(context.Background(), bytes.NewReader([]byte(content)), int64(len(content)), q, 1000, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		got := make([]string, len(hits))
+		for i, h := range hits {
+			got[i] = h.MessageID
+		}
+		if strings.Join(got, "|") != strings.Join(want, "|") {
+			t.Errorf("needle %q: the scan found %v, decoding every line finds %v: the prefilter %q lost or invented a hit", needle, got, want, q.prefilter())
+		}
+	}
+}
+
+// Every recorded transcript, with needles drawn from what its own messages say.
+func TestTheScanAgreesWithDecodingEveryLineOverTheRecordedTranscripts(t *testing.T) {
+	files, err := filepath.Glob("../../testdata/transcript/*.jsonl")
+	if err != nil || len(files) == 0 {
+		t.Fatalf("no recorded transcripts found: %v", err)
+	}
+	checked := 0
+	for _, file := range files {
+		data, err := os.ReadFile(file)
+		if err != nil {
+			t.Fatal(err)
+		}
+		lines := forwardLines(string(data), transcriptScanBytes)
+		for _, needle := range needlesFrom(lines) {
+			q, ok := parseSearchQuery(needle)
+			if !ok {
+				continue
+			}
+			want := bruteHits(t, lines, q, nil)
+			hits, _, err := scanTranscript(context.Background(), bytes.NewReader(data), int64(len(data)), q, 100000, nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			got := make([]string, len(hits))
+			for i, h := range hits {
+				got[i] = h.MessageID
+			}
+			if strings.Join(got, "|") != strings.Join(want, "|") {
+				t.Errorf("%s, needle %q: the scan found %v, decoding every line finds %v", filepath.Base(file), needle, got, want)
+			}
+			checked++
+		}
+	}
+	if checked < 50 {
+		t.Errorf("only %d needles were checked over %d transcripts: the oracle has stopped looking", checked, len(files))
+	}
+}
+
+// needlesFrom is words and word pairs of the messages in lines, in two spellings.
+func needlesFrom(lines []string) []string {
+	seen := map[string]bool{}
+	var out []string
+	for _, line := range lines {
+		events, _ := core.DecodeTranscriptLine([]byte(line))
+		for _, ev := range events {
+			if !isProse(ev) {
+				continue
+			}
+			words := strings.Fields(ev.Text)
+			for i := 0; i < len(words) && i < 12; i += 3 {
+				for _, n := range []string{words[i], strings.ToUpper(words[i])} {
+					if len([]rune(n)) >= 2 && !seen[n] {
+						seen[n] = true
+						out = append(out, n)
+					}
+				}
+				if i+1 < len(words) {
+					if pair := words[i+1] + " " + words[i]; !seen[pair] {
+						seen[pair] = true
+						out = append(out, pair)
+					}
+				}
+			}
+		}
+	}
+	sort.Strings(out)
+	if len(out) > 40 {
+		out = out[:40]
+	}
+	return out
+}
