@@ -88,8 +88,9 @@ func reverseLines(ctx context.Context, ra io.ReaderAt, size int64, block, maxLin
 
 // scanTranscript is the newest limit messages of the transcript in ra that hold the
 // query, newest first, and whether it stopped at the limit with more of the file unread.
-// A record in skip is not offered: a fork's copy of one its source holds.
-func scanTranscript(ctx context.Context, ra io.ReaderAt, size int64, q searchQuery, limit int, skip map[string]bool) ([]rpc.SearchHit, bool, error) {
+// A record skip names is not offered: a fork's copy of one its source holds. skip is asked
+// only of a message that matches, and may be nil.
+func scanTranscript(ctx context.Context, ra io.ReaderAt, size int64, q searchQuery, limit int, skip func(id string) bool) ([]rpc.SearchHit, bool, error) {
 	pat := q.prefilter()
 	var scratch []byte
 	var hits []rpc.SearchHit
@@ -127,13 +128,14 @@ func scanTranscript(ctx context.Context, ra io.ReaderAt, size int64, q searchQue
 // hitOf is the first message among the events of one record that holds the query. The
 // events are the ones a conversation shows: a probe's, a daemon's own resume and a shell
 // record are no message of anybody's.
-func (q searchQuery) hitOf(events []core.Event, skip map[string]bool) (rpc.SearchHit, bool) {
+func (q searchQuery) hitOf(events []core.Event, skip func(id string) bool) (rpc.SearchHit, bool) {
 	for _, ev := range events {
 		ev = resumedLine(ev)
-		if !isProse(ev) || ev.Notice != "" || ev.MessageID == "" || skip[ev.MessageID] || probeLine(ev) {
+		if !isProse(ev) || ev.Notice != "" || ev.MessageID == "" || probeLine(ev) {
 			continue
 		}
-		if snippet, spans, ok := q.match(ev.Text); ok {
+		snippet, spans, ok := q.match(ev.Text)
+		if ok && (skip == nil || !skip(ev.MessageID)) {
 			return rpc.SearchHit{MessageID: ev.MessageID, Kind: ev.Kind, At: ev.At, Snippet: snippet, Spans: spans}, true
 		}
 	}

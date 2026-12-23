@@ -99,6 +99,10 @@ type client struct {
 
 	closing chan struct{}
 	once    sync.Once
+
+	// search is this client's search in flight, ended by the next, by an empty one and
+	// by the client hanging up. See search.go.
+	search searchHold
 }
 
 func newClient(conn net.Conn) *client {
@@ -247,5 +251,6 @@ func (c *client) close() {
 	c.once.Do(func() {
 		close(c.closing)
 		_ = c.conn.Close()
+		c.endSearch(true)
 	})
 }

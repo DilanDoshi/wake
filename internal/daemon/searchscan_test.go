@@ -101,8 +101,9 @@ func TestReverseLinesStopsAtACancelledContext(t *testing.T) {
 
 func scanFile(t *testing.T, content string, query string, limit int, skip map[string]bool) ([]string, bool) {
 	t.Helper()
+	inSkip := func(id string) bool { return skip[id] }
 	q := mustQuery(t, query)
-	hits, capped, err := scanTranscript(context.Background(), bytes.NewReader([]byte(content)), int64(len(content)), q, limit, skip)
+	hits, capped, err := scanTranscript(context.Background(), bytes.NewReader([]byte(content)), int64(len(content)), q, limit, inSkip)
 	if err != nil {
 		t.Fatalf("scanTranscript: %v", err)
 	}
@@ -199,7 +200,7 @@ func escapedLine(t *testing.T, kind, uuid, parent, text string) string {
 }
 
 // bruteHits is the slow way a scan must agree with: every line decoded.
-func bruteHits(t *testing.T, lines []string, q searchQuery, skip map[string]bool) []string {
+func bruteHits(t *testing.T, lines []string, q searchQuery, skip func(id string) bool) []string {
 	t.Helper()
 	var ids []string
 	for _, line := range lines {

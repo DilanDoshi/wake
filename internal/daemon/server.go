@@ -696,6 +696,8 @@ func (s *server) dispatch(ctx context.Context, c *client, f rpc.Frame) {
 		s.askPeers(ctx, c) // never blocks: joins or starts a run, or answers at once
 	case rpc.FrameUsage:
 		s.askUsage(ctx, c) // askPeers' shape: answers at once, runs off this goroutine
+	case rpc.FrameSearch:
+		s.askSearch(ctx, c, f) // answers off this goroutine: it starts a read and returns
 	case rpc.FrameHistory:
 		// On its own goroutine: dispatch is serial per connection and this
 		// reads a file off disk - measured at 740ms for a 50MB transcript -
