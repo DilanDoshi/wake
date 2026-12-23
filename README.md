@@ -161,6 +161,7 @@ Flags on the verbs that start a session (`new`, `manager`):
   - `/pause @backend` stops the turn of every one that is mid-turn, as `esc` would (one waiting on you is left).
   - `/quit @backend` ends them after a confirm.
   - `/resume backend` wakes the parked ones.
+  - Bare `/resume` opens a picker over the parked sessions and the conversations saved on disk: type to search, `⇥` ticks a row, `⌃A` ticks every row the search shows (again, takes them back) and `↵` brings the ticked ones back, or the cursored one with none ticked. A fleet at its cap gets the ones that fit, and the rest stay in the picker, named.
 - `/wake-name <name>` renames the fleet you are in, so `wake --fleet <name>` and `wake fleets` know it by the new name. The agents already running keep reaching it, and every open window says so. A bare `/wake-name` says what the fleet is called. The unnamed fleet keeps its name.
 - Every window titles its terminal tab with the fleet's name, retitles it on a `/wake-name`, and gives the shell its own title back when you leave.
 - `/status [@who]` shows an agent's own facts — state, ids, model, context, effort, permission mode, team, builds, and what this window holds in memory — without sending it anything, the manager's included.

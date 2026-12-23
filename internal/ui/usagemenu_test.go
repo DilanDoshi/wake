@@ -307,7 +307,7 @@ func TestTheViewSaysWhyThereIsNoReading(t *testing.T) {
 // rewind listing landing late does not open over it.
 func TestALateListingDoesNotStackOverTheUsageView(t *testing.T) {
 	a, _ := usageDM(t, 140, 40)
-	if b := a.openResume(twoRows(), 0, false); b.usageUI.Up {
+	if b := a.openResume(twoRows(), 0); b.usageUI.Up {
 		t.Error("/resume opened over the view")
 	}
 	a = a.applyFrame(rpc.Frame{Kind: rpc.FrameRewindTargetsReply, SessionID: "s1",

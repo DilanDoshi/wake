@@ -160,8 +160,7 @@ func TestTheHelpCarriesTheKeyLinesTheSurfacesDraw(t *testing.T) {
 	for _, level := range []mcpLevel{mcpList, mcpDetail, mcpTools} {
 		check("/mcp", MCPMenu{Level: level}.keyHint())
 	}
-	check("/resume in main chat", ResumePicker{Multi: true}.keyHint())
-	check("/resume in a conversation", ResumePicker{}.keyHint())
+	check("/resume", ResumePicker{}.keyHint())
 
 	view := WorkflowView{}
 	runs := []workflowRunView{{Status: core.TaskRunning}}
@@ -340,7 +339,7 @@ var teaKeyWords = map[string][]string{
 	"KeyTab": {"⇥"}, "KeyEnter": {"↵"}, "KeyEsc": {"esc"}, "KeySpace": {"space"}, "KeyBackspace": {"⌫"},
 	"KeyPgUp": {"PgUp", "⇞"}, "KeyPgDown": {"PgDn", "⇟"}, "KeyHome": {"Home"}, "KeyEnd": {"End"},
 	"KeyDelete": {"⌦"}, "KeyCtrlU": {"⌃U"}, "KeyCtrlK": {"⌃K"}, "KeyCtrlH": {"⌫"}, // ⌃H is the byte a terminal's ⌫ or ⌃⌫ sends
-	"KeyCtrlD": {"⌃D"}, "KeyCtrlY": {"⌃Y"}, "KeyCtrlB": {"⌃B"}, "KeyCtrlN": {"⌃N"}, "KeyCtrlP": {"⌃P"},
+	"KeyCtrlA": {"⌃A"}, "KeyCtrlD": {"⌃D"}, "KeyCtrlY": {"⌃Y"}, "KeyCtrlB": {"⌃B"}, "KeyCtrlN": {"⌃N"}, "KeyCtrlP": {"⌃P"},
 	"KeyCtrlC": {"⌃C"}, "KeyCtrlF": {"⌃F"}, "KeyShiftUp": {"⇧↑", "⇧↑↓"}, "KeyShiftDown": {"⇧↓", "⇧↑↓"},
 }
 

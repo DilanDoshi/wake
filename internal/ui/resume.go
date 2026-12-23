@@ -383,7 +383,7 @@ func (a App) showResume(disk []DiskSession) (App, tea.Cmd) {
 		notice.Report("%s", noResumable)
 		return a, nil
 	}
-	return a.openResume(rows, more, a.inRoom()), nil
+	return a.openResume(rows, more), nil
 }
 
 // resumeRowsFrom merges parked sessions and on-disk conversations into the

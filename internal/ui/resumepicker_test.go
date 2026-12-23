@@ -25,33 +25,8 @@ func twoRows() []resumeRow {
 	}
 }
 
-func openPicker(rows []resumeRow, multi bool) App {
-	return App{resumePicker: ResumePicker{Rows: rows, Multi: multi, Selected: map[string]bool{}}}
-}
-
-// ⇥ toggles the cursored row's checkbox in the room's multi-select picker, keyed
-// by id; in a single-select DM it is a swallowed no-op so it does not leave the
-// picker mid-search. ␣ is a search character now, not a toggle.
-func TestResumePickerTabTogglesOnlyInMulti(t *testing.T) {
-	tab := tea.KeyMsg{Type: tea.KeyTab}
-
-	multi := openPicker(twoRows(), true)
-	got, _, handled := multi.resumePickerKey(tab)
-	if !handled {
-		t.Fatal("the multi-select picker did not handle ⇥")
-	}
-	if !got.resumePicker.Selected[irisID] {
-		t.Error("⇥ did not toggle the cursored row on in the multi-select picker")
-	}
-
-	single := openPicker(twoRows(), false)
-	next, _, handledSingle := single.resumePickerKey(tab)
-	if !handledSingle {
-		t.Error("the single-select picker let ⇥ fall through; it should swallow it mid-search")
-	}
-	if len(next.resumePicker.Selected) != 0 {
-		t.Error("⇥ selected a row in a single-select picker")
-	}
+func openPicker(rows []resumeRow) App {
+	return App{resumePicker: ResumePicker{Rows: rows, Selected: map[string]bool{}}}
 }
 
 // A resume picker open over a blocked pane owns the keys: a search whose
@@ -87,7 +62,7 @@ func TestResumePickerOverACardDoesNotSettleIt(t *testing.T) {
 // press that did nothing would make a natural retry an unmeant emergency exit.
 // Regression for the swallowed-⌃C finding.
 func TestResumePickerCtrlCClosesTheSearchBox(t *testing.T) {
-	a := openPicker(twoRows(), false)
+	a := openPicker(twoRows())
 	next, _, handled := a.resumePickerKey(tea.KeyMsg{Type: tea.KeyCtrlC})
 	if !handled {
 		t.Fatal("⌃C was not handled by the picker; it would fall through invisibly")
@@ -103,9 +78,9 @@ func TestResumePickerCtrlCClosesTheSearchBox(t *testing.T) {
 // claim, so the picker must claim them all). ⎋/↵ leave, and ⌃C parks.
 func TestResumePickerSwallowsUnmappedKeys(t *testing.T) {
 	for _, m := range []tea.KeyMsg{
-		{Type: tea.KeyLeft}, {Type: tea.KeyRight}, {Type: tea.KeyHome}, {Type: tea.KeyCtrlA},
+		{Type: tea.KeyLeft}, {Type: tea.KeyRight}, {Type: tea.KeyHome}, {Type: tea.KeyCtrlG},
 	} {
-		a := openPicker(twoRows(), false)
+		a := openPicker(twoRows())
 		next, _, handled := a.resumePickerKey(m)
 		if !handled {
 			t.Errorf("%v was not handled, so it would fall through and close the search box", m.Type)
@@ -119,7 +94,7 @@ func TestResumePickerSwallowsUnmappedKeys(t *testing.T) {
 // Printable keys and ␣ build the query rather than dismissing the picker, and ⌫
 // edits it - the picker is a search box, so typing is how a row is found.
 func TestResumePickerTypingBuildsTheQuery(t *testing.T) {
-	a := openPicker(twoRows(), false)
+	a := openPicker(twoRows())
 	a, _, _ = a.resumePickerKey(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("ir")})
 	a, _, _ = a.resumePickerKey(tea.KeyMsg{Type: tea.KeySpace})
 	a, _, handled := a.resumePickerKey(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("is")})
@@ -146,7 +121,7 @@ func TestResumePickerQueryEdgesAreTheSharedNormalisers(t *testing.T) {
 		a, _, _ = a.resumePickerKey(m)
 		return a
 	}
-	a := openPicker(twoRows(), false)
+	a := openPicker(twoRows())
 	a = press(press(a, tea.KeyMsg{Type: tea.KeyBackspace}), tea.KeyMsg{Type: tea.KeySpace})
 	if a.resumePicker.Query != "" {
 		t.Errorf("⌫ on nothing and a leading space left %q, want an empty query", a.resumePicker.Query)
@@ -155,7 +130,7 @@ func TestResumePickerQueryEdgesAreTheSharedNormalisers(t *testing.T) {
 	if a.resumePicker.Query != "fix the parser" {
 		t.Errorf("a pasted line came out as %q, want %q", a.resumePicker.Query, "fix the parser")
 	}
-	a = press(openPicker(twoRows(), false), tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune(strings.Repeat("x", 3*queryMax))})
+	a = press(openPicker(twoRows()), tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune(strings.Repeat("x", 3*queryMax))})
 	if got := utf8.RuneCountInString(a.resumePicker.Query); got != queryMax {
 		t.Errorf("a long paste left %d runes, want the %d the filters share", got, queryMax)
 	}
@@ -187,7 +162,7 @@ func TestResumePickerSearchFilters(t *testing.T) {
 // A row checked before a filter is still resumed after it: selection is keyed by
 // id, not by the index the filter would renumber.
 func TestResumePickerSelectionSurvivesFilter(t *testing.T) {
-	p := ResumePicker{Rows: twoRows(), Multi: true, Selected: map[string]bool{irisID: true}, Query: "repos"}
+	p := ResumePicker{Rows: twoRows(), Selected: map[string]bool{irisID: true}, Query: "repos"}
 	// The query hides iris, but it stays chosen.
 	chosen := p.chosen()
 	if len(chosen) != 1 || chosen[0].ID != irisID {
@@ -197,7 +172,7 @@ func TestResumePickerSelectionSurvivesFilter(t *testing.T) {
 
 // The cursor clamps at both ends of the filtered set rather than wrapping.
 func TestResumePickerMoveClamps(t *testing.T) {
-	a := openPicker(twoRows(), false)
+	a := openPicker(twoRows())
 	if up := a.moveResume(-1); up.resumePicker.Cursor != 0 {
 		t.Errorf("cursor went to %d on ↑ from the top; want a clamp at 0", up.resumePicker.Cursor)
 	}
@@ -207,22 +182,18 @@ func TestResumePickerMoveClamps(t *testing.T) {
 	}
 }
 
-// chosen is the cursor match in single-select, the checked set in multi, and the
-// cursor match again when multi has nothing checked.
+// chosen is the ticked rows, in the held order, and the cursor match when
+// nothing is ticked.
 func TestResumePickerChosen(t *testing.T) {
 	rows := []resumeRow{{ID: "a"}, {ID: "b"}, {ID: "c"}}
 
-	single := ResumePicker{Rows: rows, Cursor: 1}
-	if c := single.chosen(); len(c) != 1 || c[0].ID != "b" {
-		t.Errorf("single-select chosen = %+v, want just b (the cursor row)", c)
+	ticked := ResumePicker{Rows: rows, Cursor: 0, Selected: map[string]bool{"a": true, "c": true}}
+	if c := ticked.chosen(); len(c) != 2 || c[0].ID != "a" || c[1].ID != "c" {
+		t.Errorf("chosen = %+v, want a and c in order", c)
 	}
-	multi := ResumePicker{Rows: rows, Multi: true, Cursor: 0, Selected: map[string]bool{"a": true, "c": true}}
-	if c := multi.chosen(); len(c) != 2 || c[0].ID != "a" || c[1].ID != "c" {
-		t.Errorf("multi chosen = %+v, want a and c in order", c)
-	}
-	fallback := ResumePicker{Rows: rows, Multi: true, Cursor: 2, Selected: map[string]bool{}}
-	if c := fallback.chosen(); len(c) != 1 || c[0].ID != "c" {
-		t.Errorf("multi-with-nothing-checked chosen = %+v, want the cursor row c", c)
+	none := ResumePicker{Rows: rows, Cursor: 2, Selected: map[string]bool{}}
+	if c := none.chosen(); len(c) != 1 || c[0].ID != "c" {
+		t.Errorf("chosen with nothing ticked = %+v, want the cursor row c", c)
 	}
 }
 
@@ -243,27 +214,15 @@ func TestResumeFramesByParked(t *testing.T) {
 }
 
 // The view names a parked row by @name and a disk row by short id, shows the
-// no-dir note, draws checkboxes only in multi, carries the count header and the
-// search line, and advertises its own keys - ⇥ for select only in multi.
+// no-dir note, draws the checkboxes, carries the count header and the search
+// line, and advertises its own keys.
 func TestResumePickerView(t *testing.T) {
-	multi := ResumePicker{Rows: twoRows(), Multi: true, Selected: map[string]bool{irisID: true}}
-	v := multi.View(100, 100)
-	for _, want := range []string{"resume session · 1 of 2", "› search…", "@iris", "[x] ", "[ ] ", "bbbbbbbb", "no directory", "⇥ select"} {
+	p := ResumePicker{Rows: twoRows(), Selected: map[string]bool{irisID: true}}
+	v := p.View(110, 100)
+	for _, want := range []string{"resume session · 1 of 2 · 1 ticked", "› search…", "@iris", "[x] ", "[ ] ", "bbbbbbbb", "no directory", "⇥ tick · ⌃A all · ↵ resume"} {
 		if !strings.Contains(v, want) {
-			t.Errorf("the multi view is missing %q:\n%s", want, v)
+			t.Errorf("the view is missing %q:\n%s", want, v)
 		}
-	}
-
-	single := ResumePicker{Rows: twoRows()}
-	sv := single.View(100, 100)
-	if strings.Contains(sv, "[x]") || strings.Contains(sv, "[ ]") {
-		t.Errorf("the single-select view drew checkboxes:\n%s", sv)
-	}
-	if strings.Contains(sv, "⇥ select") {
-		t.Errorf("the single-select view offered ⇥ select:\n%s", sv)
-	}
-	if !strings.Contains(sv, "↑↓ move") {
-		t.Errorf("the single-select view is missing its key hint:\n%s", sv)
 	}
 }
 
@@ -338,7 +297,7 @@ func TestResumePickerFitsTheRowsItIsGiven(t *testing.T) {
 	rows := append(twoRows(), resumeRow{ID: "cccccccc-3333-4333-8333-333333333333", Title: "gmail helper", Resumable: true})
 	for maxRows := 1; maxRows <= 14; maxRows++ {
 		v := stripANSI(ResumePicker{Rows: rows, Cursor: 2}.View(100, maxRows))
-		if !strings.Contains(v, "› gmail helper") {
+		if !strings.Contains(v, "› [ ] gmail helper") {
 			t.Errorf("at %d rows the cursored session is not drawn:\n%s", maxRows, v)
 		}
 		if h := lipgloss.Height(v); h > maxRows {
@@ -356,10 +315,10 @@ func TestResumePickerPagesFourSessionsAtATime(t *testing.T) {
 	}
 	for cursor := range rows {
 		v := stripANSI(ResumePicker{Rows: rows, Cursor: cursor}.View(100, 100))
-		if n := strings.Count(v, "  session ") + strings.Count(v, "› session "); n != resumeWindow {
+		if n := strings.Count(v, "[ ] session "); n != resumeWindow {
 			t.Errorf("cursor %d: drew %d sessions, want %d:\n%s", cursor, n, resumeWindow, v)
 		}
-		if !strings.Contains(v, fmt.Sprintf("› session %d", cursor)) {
+		if !strings.Contains(v, fmt.Sprintf("› [ ] session %d", cursor)) {
 			t.Errorf("cursor %d: the cursored session is not in the window:\n%s", cursor, v)
 		}
 	}

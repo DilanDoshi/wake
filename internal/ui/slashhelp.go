@@ -26,7 +26,7 @@ const (
 type commandHelpLine struct{ args, what string }
 
 var commandHelp = map[string]commandHelpLine{
-	resumeCommand:          {"[<name>|<team>|" + resumeAll + "]", "bring a parked session, or a team's parked ones, back; bare opens a picker"},
+	resumeCommand:          {"[<name>|<team>|" + resumeAll + "]", "bring a parked session, or a team's parked ones, back; bare opens a picker: ⇥ ticks a row, ⌃A every row shown, ↵ brings them back"},
 	newCommand:             {"[<name>] [" + dirKeyword + " <dir>] [flags]", "start an agent without leaving main chat; flags: " + strings.Join(newFlagNames(), " ")},
 	nameCommand:            {"<new-name>", "rename a session"},
 	taskCommand:            {"<what it is on>", "set the label beside a session's name"},

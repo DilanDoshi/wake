@@ -152,7 +152,7 @@ Wake owns a short, closed list of slash commands. A test holds this list to the 
 command that ships without a line here fails the build; `/wake-help` draws the same set inside Wake.
 
 ```
-/resume [<name>|<team>|all]         bring a parked session back, or every parked one of a team
+/resume [<name>|<team>|all]         bring a parked session back, or every parked one of a team; bare opens a picker (⇥ ticks, ⌃A all shown)
 /new [<name>] [in <dir>]            start an agent without leaving main chat; takes the spawn flags too
 /name [@who] <new-name>             rename a session
 /task [@who] <what it is on>        set the label beside its name
