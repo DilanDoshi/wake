@@ -229,7 +229,7 @@ func TestALostMarkCrossesTheSocketAndCostsAnOrdinaryFrameNothing(t *testing.T) {
 // per-token path: a bool of its own after the strings grew it a word and cost a
 // fleet's second 8%. Lost and More sit in the padding after Now, and the pointer
 // behind them stays one word on.
-func TestLostAndMoreSitBesideNowInTheFramesPadding(t *testing.T) {
+func TestLostMoreAroundAndBehindSitBesideNowInTheFramesPadding(t *testing.T) {
 	var f Frame
 	if gap := unsafe.Offsetof(f.Lost) - unsafe.Offsetof(f.Now); gap != 1 {
 		t.Errorf("Lost is %d bytes after Now, want 1: it grew the Frame, which every event copies", gap)
@@ -237,8 +237,14 @@ func TestLostAndMoreSitBesideNowInTheFramesPadding(t *testing.T) {
 	if gap := unsafe.Offsetof(f.More) - unsafe.Offsetof(f.Now); gap != 2 {
 		t.Errorf("More is %d bytes after Now, want 2: it grew the Frame, which every event copies", gap)
 	}
+	if gap := unsafe.Offsetof(f.Around) - unsafe.Offsetof(f.Now); gap != 3 {
+		t.Errorf("Around is %d bytes after Now, want 3: it grew the Frame, which every event copies", gap)
+	}
+	if gap := unsafe.Offsetof(f.Behind) - unsafe.Offsetof(f.Now); gap != 4 {
+		t.Errorf("Behind is %d bytes after Now, want 4: it grew the Frame, which every event copies", gap)
+	}
 	if gap := unsafe.Offsetof(f.Event) - unsafe.Offsetof(f.Now); gap != unsafe.Sizeof(f.Event) {
-		t.Errorf("Event is %d bytes after Now, want one word: the three bools should share it", gap)
+		t.Errorf("Event is %d bytes after Now, want one word: the five bools should share it", gap)
 	}
 }
 

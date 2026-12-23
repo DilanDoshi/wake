@@ -328,6 +328,11 @@ type Frame struct {
 	// More is, on FrameHistoryReply, whether older events remain on disk than the
 	// reply holds. In the padding beside Now and Lost, for Lost's reason.
 	More bool `json:"more,omitempty"`
+	// Around, on FrameHistory, asks for the page that holds the record MessageID names
+	// and a few messages after it, rather than the page before it. Behind, on the reply,
+	// says that page ends before the transcript does. Beside More, for Lost's reason.
+	Around bool `json:"around,omitempty"`
+	Behind bool `json:"behind,omitempty"`
 
 	Event *core.Event `json:"event,omitempty"`
 
@@ -601,6 +606,7 @@ type Frame struct {
 	Workflow *WorkflowFrame `json:"workflow,omitempty"`
 	Peers    *PeersFrame    `json:"peers,omitempty"`      // FramePeersReply's listing; see peers.go
 	Usage    *UsageReport   `json:"plan_usage,omitempty"` // FrameUsageReply's; see usage.go
+	Search   *SearchFrame   `json:"search,omitempty"`     // FrameSearchReply's snapshot; see search.go
 
 	// SelfRenames marks a FrameRename whose keystroke also sends the agent its own
 	// /rename - the UI's mirror - so the daemon waits for the agent's own reply

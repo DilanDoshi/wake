@@ -77,6 +77,8 @@ var frameKinds = map[string]string{
 	"FrameMCPDisable":         FrameMCPDisable,
 	"FramePeers":              FramePeers,
 	"FramePeersReply":         FramePeersReply,
+	"FrameSearch":             FrameSearch,
+	"FrameSearchReply":        FrameSearchReply,
 	"FrameUsage":              FrameUsage,
 	"FrameUsageReply":         FrameUsageReply,
 	"FrameStopRun":            FrameStopRun,

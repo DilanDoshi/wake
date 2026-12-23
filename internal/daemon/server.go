@@ -708,7 +708,7 @@ func (s *server) dispatch(ctx context.Context, c *client, f rpc.Frame) {
 		// Through s.start rather than a bare go, so shutdown's Wait accounts
 		// for it. The Add cannot race a Wait at zero: dispatch itself runs on
 		// a tracked goroutine, so the counter is above zero here.
-		s.start(func() { s.sendHistory(c, f.SessionID, f.MessageID) })
+		s.start(func() { s.sendHistory(c, f.SessionID, f.MessageID, f.Around) })
 	case rpc.FrameRoomHistory:
 		// The room's ask, on its own goroutine for the reason above and
 		// answered under its own kind for rpc.FrameRoomHistory's.

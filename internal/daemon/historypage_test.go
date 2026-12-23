@@ -56,7 +56,7 @@ func pageTexts(p historyPage) []string {
 
 func mustPage(t *testing.T, path, before string) historyPage {
 	t.Helper()
-	p, err := historyAt(path, histID, -1, before)
+	p, err := historyAt(path, histID, -1, before, false)
 	if err != nil {
 		t.Fatalf("historyAt before %q: %v", before, err)
 	}
@@ -306,14 +306,14 @@ func TestAPageOfAForkBeforeItsFirstTurnReadsOnlyTheSourceAsItWasForked(t *testin
 	// The parent goes on after the fork.
 	writeTranscriptLines(t, dir, source, append(chainLines(4, plainText), recordLine("user", "rec-4", "rec-3", "after the fork"))...)
 
-	page, err := s.history(idGamma, true, "rec-3")
+	page, err := s.history(idGamma, true, "rec-3", false)
 	if err != nil {
 		t.Fatalf("history: %v", err)
 	}
 	if got, want := strings.Join(pageTexts(page), "|"), "turn 0|turn 1|turn 2"; got != want {
 		t.Errorf("a fork's page before rec-3 is %q, want %q", got, want)
 	}
-	stale, _ := s.history(idGamma, true, "rec-4")
+	stale, _ := s.history(idGamma, true, "rec-4", false)
 	if len(stale.events) != 0 || stale.more {
 		t.Errorf("a page before a record the fork never inherited is %+v, want none: the snapshot ends at the fork", stale)
 	}
