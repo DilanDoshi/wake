@@ -242,7 +242,7 @@ func TestClosingABoxThatAskedNothingWritesNothing(t *testing.T) {
 }
 
 func TestCtrlCClosesTheBoxAndParksNobody(t *testing.T) {
-	a, _ := searchOpened(t, searchFleet(t), "")
+	a, _ := searchOpened(t, searchFleet(t).openDMWith("s2", "web-blur"), "") // an agent is in front of you
 
 	a, cmd := pressKey(a, kmsg(tea.KeyCtrlC))
 

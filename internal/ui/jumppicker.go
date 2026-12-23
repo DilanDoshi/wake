@@ -275,7 +275,9 @@ func (a App) jumpCompact(found []Agent, total, cur, width, room int) string {
 }
 
 // jumpFilter is the filter line in width cells: the search glyph, what is typed or the hint, a caret.
-func jumpFilter(query string, back, width int) string { return filterLine(query, back, jumpHint, width) }
+func jumpFilter(query string, back, width int) string {
+	return filterLine(query, back, jumpHint, width)
+}
 
 // filterLine is a filter box's query line: the search glyph, what is typed or hint, a caret.
 func filterLine(query string, back int, hint string, width int) string {
