@@ -107,7 +107,9 @@ A line with no `@` typed in it goes to every running member of the team, once ea
 (`group chat · backend › @kit`), `⌃A` widens it back to the team, and `/groupchat-filter` sets the default for
 every chat. When nobody on the team is running, a line without an `@` is refused (`no one on @backend is
 running · /resume backend wakes them`) and your draft is kept; the history stays. An agent you add with
-`/team` shows up in the chat at once, and one on several teams is in each team's chat.
+`/team` shows up in the chat at once, and one on several teams is in each team's chat. `/new kit` typed in a team's chat
+starts the agent on that team, and the `@kit ` it drafts when it arrives lands in that chat's box; typed in main chat, a
+conversation or the `no team` chat, it starts one with no team (`/team` adds it to one after).
 
 ### The agents with no team
 

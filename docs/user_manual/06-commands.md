@@ -153,7 +153,7 @@ command that ships without a line here fails the build; `/wake-help` draws the s
 
 ```
 /resume [<name>|<team>|all]         bring a parked session back, or every parked one of a team
-/new [<name>] [in <dir>]            start an agent without leaving main chat; takes the spawn flags too
+/new [<name>] [in <dir>]            start an agent without leaving this chat; takes the spawn flags too; in a team chat it joins that team
 /name [@who] <new-name>             rename a session
 /task [@who] <what it is on>        set the label beside its name
 /color [@who] <colour>|none         an identity hue — seven named colours, or none to clear

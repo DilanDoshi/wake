@@ -38,6 +38,18 @@ and the 2026-09-29 audit found over forty entries still reading as open that wer
 
 ---
 
+## FOLLOW-UP, 2026-12-23 — `/new` has no `--team`, and a channel is not a team chat
+
+`/new` typed in a team chat starts the agent on that team (`decisions.md`, 2026-12-23); the way out is `/new` in main chat,
+or `/team leave <team>` after. If an explicit opt-out is wanted: a `--team <name|none>` entry in `newFlagTable`, where the
+explicit value replaces the chat's team and `none` starts the agent on none, resolved in the UI so the wire still carries
+only the result. It would also work in main chat, and `/new` would then take a flag `wake new` does not (`--team` is
+`wake status`'s at the shell). A `main chat / <team>` channel is not a team chat, so `/new` there starts on no team; making a
+channel follow the same rule is a separate ruling. And `/new backend` typed in the backend chat names an agent like its team,
+which the daemon still does not refuse (the 2026-11-09 entry below): `@backend` keeps reaching the agent, as before.
+
+---
+
 ## FROM `fix/login-resume-waits-for-login`, 2026-12-21 — what the login-resume wait left out
 
 - **Why the new login took 15-43 s to read is unobserved.** Either the credential is written after the config file names the account,

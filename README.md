@@ -103,7 +103,7 @@ box under `all · N`, which counts the fleet and scrolls with the list; it is a 
 `/fork` now.
 
 A team's header can also be opened as a **chat of its own**, a pane that shows that team and nothing else (`group chat · backend`): drag the header out,
-Shift-click or Ctrl-click it for a new column, or type `/chat backend`. A plain click on the header still picks the channel in main chat.
+Shift-click or Ctrl-click it for a new column, or type `/chat backend`. A plain click on the header still picks the channel in main chat. `/new` typed in a team's chat starts the agent on that team.
 
 A message to a working agent is read at its next tool boundary and pinned `⧗` until then; `↑` takes
 queued messages back, and `⌃]` takes them back and sends them now, with your draft. In main chat or a team's chat they work on the lines you typed there that no agent has read yet. On an idle

@@ -365,8 +365,10 @@ type App struct {
 	// A set rather than one slot because two presses are the feature rather
 	// than a slip, and one slot lost the first fork. Copied on write, like dms;
 	// awaitingStart and startSettled are its only two writers and a
-	// guard derives that. **One set for both verbs** and why: starts.go.
-	pendingStarts map[string]struct{}
+	// guard derives that. **One set for both verbs** and why: starts.go. Each
+	// maps to the pane a `/new` was typed in, or "" for a start that has none to
+	// remember (a fork, an import, the manager): where the arrival's mention goes.
+	pendingStarts map[string]string
 
 	// parking are the sessions this client asked to park and has not yet seen
 	// parked. pendingStarts' shape, for pendingStarts' reason - see parkArrived.
