@@ -213,13 +213,11 @@ func (s *searchSender) flush() {
 	}
 }
 
+// stop ends the snapshots; a timer already armed runs once more and finds it so.
 func (s *searchSender) stop() {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.stopped = true
-	if s.timer != nil {
-		s.timer.Stop()
-	}
 }
 
 // runSearch reads every target and answers c: snapshots as files finish, and a last one

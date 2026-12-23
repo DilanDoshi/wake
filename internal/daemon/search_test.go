@@ -299,10 +299,11 @@ func TestSnapshotsOfAReadGoOutOnceAtOnceAndOnceMoreAfterAPause(t *testing.T) {
 	if got := sent.Load(); got != 2 {
 		t.Errorf("%d snapshots after the pause, want the burst's rest said once more", got)
 	}
-	sender.changed()
+	sender.changed() // the pause was long enough to go out at once
+	sender.changed() // and this one is a snapshot due, on its timer
 	sender.stop()
 	time.Sleep(3 * searchFlush)
-	if got := sent.Load(); got != 2 {
-		t.Errorf("%d snapshots after stop, want none: a finished read says its last itself", got)
+	if got := sent.Load(); got != 3 {
+		t.Errorf("%d snapshots after stop, want 3: a finished read says its last itself, and a timer left behind says nothing", got)
 	}
 }
