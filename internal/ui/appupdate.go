@@ -25,6 +25,8 @@ import (
 // spawn arriving, and cmd/wake building the model - and only two are in a
 // position to return a tea.Cmd. One seam instead of seven signatures.
 func (a App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
+	was := a.presence
+	a = a.noticed(msg)
 	// A typed key proves the window has the keyboard, so it heals a focus report
 	// that never arrived. A paste can land in a window without focus, and so can the
 	// wheel; neither proves it.
@@ -54,6 +56,7 @@ func (a App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	next = next.rosterSettled(a)
 	next = next.left(a.drawnIDs(), next.drawnIDs()).unseenTold()
 	next = next.rewindowed()
+	next = next.awayOffered(msg, was)
 	if ask == nil && roomAsk == nil && blink == nil && linger == nil && upgrade == nil && title == nil {
 		return next, cmd
 	}

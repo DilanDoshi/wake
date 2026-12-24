@@ -230,6 +230,8 @@ func runFakeAgent() int {
 		return fakeAgentStreaming(sid)
 	case scriptChatters:
 		return fakeAgentChatters(sid)
+	case scriptCatchUp:
+		return fakeAgentCatchUp(sid)
 	case scriptAsks:
 		return fakeAgentAsks(sid)
 	case scriptQuestions:

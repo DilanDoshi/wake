@@ -45,7 +45,7 @@ func (r Room) cleared(at time.Time) Room {
 	prompts := r.prompts()
 	n := r.said.len()
 	r.said = chunked[roomLine]{base: n, n: n}
-	r.raw, r.hist, r.reclaimed, r.expanded, r.typedIn, r.lineMoves, r.runs, r.counts, r.notes = nil, 0, false, nil, nil, nil, nil, nil, nil
+	r.raw, r.hist, r.reclaimed, r.expanded, r.typedIn, r.lineMoves, r.runs, r.counts, r.notes, r.rules = nil, 0, false, nil, nil, nil, nil, nil, nil, nil
 	r.clearedAt, r.trimmed, r.earlier = at, 0, prompts[max(len(prompts)-promptWindow, 0):]
 	// No prefix: a room past its cap marks the history it reclaimed, and a
 	// cleared room has reclaimed nothing.

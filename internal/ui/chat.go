@@ -194,6 +194,22 @@ type Room struct {
 	// the box's own last rows after them.
 	chrome int
 	stamps stampStyle // whether a head wears the time, and where its clock is; see stamps.go
+
+	// presence is whether the reader is here, set by the App as lines arrive and at
+	// the draw, and awayAfter how long with no input makes them away (0 is the
+	// default); rules are the "you left off here" rules, newest last, and ruled the
+	// absence the newest was earned for. All in memory, none written. See roomrule.go.
+	presence  presence
+	awayAfter time.Duration
+	rules     []roomRule
+	ruled     time.Time
+
+	// cache is the pointer row's and the banner's last measurement, shared by every
+	// copy of the room; see roomcatchup.go.
+	cache *marksCache
+
+	// sent is where the last jump to a message you sent left the reader (lastsent.go).
+	sent sentCursor
 }
 
 // WithWriting titles the composer for a draft that is an answer rather than a
@@ -254,7 +270,9 @@ type roomLine struct {
 }
 
 // NewRoom returns an empty group conversation with a focused composer.
-func NewRoom() Room { return Room{composer: NewComposer(), narrowDefault: true} }
+func NewRoom() Room {
+	return Room{composer: NewComposer(), narrowDefault: true, cache: &marksCache{key: marksKey{lines: -1}}}
+}
 
 // SetSize re-lays the room for a pane of w by h. Only a width change re-wraps;
 // height moves a window over lines that are already rendered.
@@ -380,14 +398,21 @@ func (r Room) appendLine(line roomLine) Room {
 	following := r.tr.atBottom()
 	r.lineMoves = nil
 
+	if rule, ok := r.earned(line); ok && !hidden {
+		r = r.withRule(rule)
+	}
 	r.nextLineID++
 	line.id = r.nextLineID
 	if hidden {
 		r.said = r.said.append(line)
 	} else {
-		var rows int
-		r.tr, rows = r.tr.addMeasured(b)
-		line.rows = rows
+		var rows, n int
+		if rule, ok := r.rulePending(); ok {
+			r.tr, rows = r.tr.addMeasured(r.ruleBlock(rule))
+			b.joined = true
+		}
+		r.tr, n = r.tr.addMeasured(b)
+		line.rows = rows + n
 		r.said = r.said.append(line)
 	}
 	r.runs = runs
@@ -507,6 +532,7 @@ func (r Room) reclaimOldest(drop int) Room {
 		moves = append(moves, roomLineMove{from: oldFirst, to: cut - 1, rows: 1})
 	}
 	r.said = r.said.trimBefore(r.said.first() + drop)
+	r.rules = r.keptRules()
 	// Before re-derives history from raw, which a trim leaves alone: what went stays
 	// out, as after a clear, or the next restore would bring it back above the tail.
 	if gone := min(drop, r.hist); gone > 0 {
@@ -586,7 +612,7 @@ func (r Room) View(width, height int) string {
 	// Neither is a resize. See Room.chrome.
 	r = r.laidOut(width, height)
 	w := max(width, minComposerWidth)
-	rows := []string{r.tr.view(r.sel)}
+	rows := []string{r.withCatchupRows(r.tr.view(r.sel), w)}
 	// The working line, with a blank row above it so it sits clear of the output
 	// rather than crammed against it - Claude Code's own spacing. Its breathing
 	// room below is the composer gap the idle room already keeps.
@@ -772,6 +798,7 @@ func (r Room) renderAll(lines []roomLine) []block {
 		banner.laidOut = blockLines(banner, true)
 		blocks = append(blocks, banner)
 	}
+	nextRule := 0 // the first rule not yet placed above a line; see ruleAbove
 	for i := range lines {
 		lines[i].rows = 0
 		// A line the current focus hides keeps rows == 0 and contributes no
@@ -782,8 +809,15 @@ func (r Room) renderAll(lines []roomLine) []block {
 		}
 		b := r.drawn(lines[i], r.expandAll || r.expanded[lines[i].id])
 		if b.text != "" {
+			if rule, ok := r.ruleAbove(lines[i].id, &nextRule); ok {
+				mark := r.ruleBlock(rule)
+				mark.laidOut = blockLines(mark, false)
+				lines[i].rows += len(mark.laidOut)
+				blocks = append(blocks, mark)
+				b.joined = true
+			}
 			b.laidOut = blockLines(b, false)
-			lines[i].rows = len(b.laidOut)
+			lines[i].rows += len(b.laidOut)
 			blocks = append(blocks, b)
 		}
 	}

@@ -384,7 +384,15 @@ var commands = map[string]func(App, string) (App, tea.Cmd){
 	chatCommand:            App.openChat,
 	usageCommand:           App.usage,
 	timestampsCommand:      App.timestamps,
+	sinceCommand:           App.since,
+	sentCommand:            App.sent,
+	awayCommand:            App.away,
 }
+
+// sinceCommand goes to where the reader left off in main chat and a team's chat, and back to the
+// newest line from near it (roomcatchup.go). No recorded slash_commands carries it, so it is
+// claimed on the corpus rule.
+const sinceCommand = "since"
 
 // clearCommand is the room's own /clear (roomclear.go). The word is claude's, so
 // it is Wake's only bare and only in the room - in a conversation, and as

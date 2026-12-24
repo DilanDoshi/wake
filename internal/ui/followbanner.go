@@ -104,6 +104,29 @@ func withFollowBanner(rendered string, tr transcript, width int, detached bool) 
 	}
 	lines := strings.Split(rendered, "\n")
 	last := len(lines) - 1
-	lines[last] = HintStyle.Width(width).Render(ansi.Truncate(text, width, ""))
+	lines[last] = bannerRow(text, width)
 	return strings.Join(lines, "\n")
+}
+
+// toNewest returns a pane to its newest line and has it follow again: a click on its
+// banner, and End. A conversation whose window is detached reads its newest page
+// again (dmwindow.go).
+func (a App) toNewest(id string) App {
+	if a.isRoom(id) {
+		return a.withRoomIn(id, a.roomAt(id).JumpToLatest())
+	}
+	dm, ok := a.dms[id]
+	switch {
+	case !ok:
+		return a
+	case dm.win.detached:
+		return a.reloadNewest(id)
+	}
+	return a.withDM(id, dm.JumpToLatest())
+}
+
+// bannerRow is a banner's words as the one row they cover: the conversation's
+// follow banner and main chat's count both.
+func bannerRow(text string, width int) string {
+	return HintStyle.Width(width).Render(ansi.Truncate(text, width, ""))
 }

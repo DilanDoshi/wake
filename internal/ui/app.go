@@ -162,6 +162,12 @@ type App struct {
 	corner   corner      // the friend on the usage bar; see friends.go
 	stamps   stampStyle  // whether a head wears the time, and where its clock is; see stamps.go
 
+	// presence is whether the reader is at the window and awayAfter how long with
+	// no input makes them away (0 is the default); every room is handed both as
+	// lines arrive and at the draw. See presence.go, roomrule.go.
+	presence  presence
+	awayAfter time.Duration
+
 	// stampSave remembers a change of stamps for the next window; nil keeps nothing.
 	stampSave func(on bool, zone string) error
 

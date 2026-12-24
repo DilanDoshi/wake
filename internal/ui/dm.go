@@ -123,6 +123,9 @@ type DM struct {
 	events chunked[core.Event]
 	tr     transcript
 
+	// sent is where the last jump to a message you sent left the reader (lastsent.go).
+	sent sentCursor
+
 	// seed is the room's provisional account of this agent's turns, shown above
 	// the transcript when a DM opens after those turns happened and cleared once
 	// the on-disk read supersedes it. Never in events. See roomseed.go.
