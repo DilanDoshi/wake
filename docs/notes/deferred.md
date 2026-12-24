@@ -7061,3 +7061,16 @@ transcript's start (`decisions.md`, 2026-12-17). Left out on purpose:
   and `key NAME esc esc enter` would exit 0 having delivered part of it. Nothing here can make that path answer: on macOS a write to the
   master of a pty whose client has exited succeeds, so a test for the fix could not go red. *Closes with:* `send` exiting on `ok: false`,
   once a platform or a failure that returns it can be reproduced.
+
+- **`TestACardKeepsItsWallsOnARealScreen`'s preview-panel subtest is load-sensitive** (`cmd/wake/cardwallscreen_unix_test.go`): its
+  20 s `await` of the question's first option timed out once in `make cover`, at a load of 22 to 43 with four packages running together
+  (2026-12-24, the gate of #329), with the card half-drawn on the screen dump. It passed in the same run's `-race` lane and 3 of 3
+  isolated on that tree; nothing in that branch touches cards. *Closes with:* hardening the wait, as the other pty waits were
+  (`decisions.md`, the load-flake rounds).
+- **A `!cmd` can print `failed to reclaim what the command started: operation not permitted` for a command that already finished** (bug
+  candidate; `internal/ui/bang.go`'s `bangCleanupFailed`, from `bangKillGroup`). Seen once, as the output of `echo bang-marker-7` in
+  `TestABangsOutputReachesTheAgentItWasTypedTo` (plain lane, load 15 to 25, 2026-12-24, the gate of #329); 200 of 200 isolated. The
+  note is user-visible: the operator sees a cleanup failure for a command that exited cleanly. `core.KillGroup` maps only `ESRCH` to "already
+  finished" (`killGroupError`), so an `EPERM` from `kill(2)` on a group that has just exited is reported as a failure; macOS answers
+  `EPERM` for a group of zombies, which is the likely cause but not confirmed here. *Closes with:* treating `EPERM` on an empty group as gone
+  (the same answer `ESRCH` gets), once a reproduction shows which groups answer it.
