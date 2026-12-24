@@ -182,6 +182,7 @@ type App struct {
 	searchBox    SearchBox     // /search: words to find in any agent's conversation; see searchbox.go
 	searchAsk    *searchAsk    // what the box queued for Update's next drain
 	searchReqs   uint64        // searches asked, so no two requests share an id
+	searchSeq    uint64        // edits made to any search box, so a pause is never taken for another box's
 
 	// rewindAfterRestore is the session whose both just restored its files, until
 	// its conversation rewind answers. See rewindmenu.go's restoreReported.

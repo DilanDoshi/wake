@@ -2,6 +2,7 @@ package daemon
 
 import (
 	"math/rand"
+	"slices"
 	"strings"
 	"testing"
 	"unicode"
@@ -114,8 +115,8 @@ func TestThePrefilterIsTheLongestRunTheJSONLeavesAlone(t *testing.T) {
 		{`say "hi"`, "say"}, // quotes are escaped in JSON, so they break a run
 		{`a<b>cd`, "cd"},    // angle brackets and ampersands are escaped by some writers
 		{"foo-bar_baz", "foo-bar_baz"},
-		{"café", "caf"}, // é has a case, which a byte search cannot follow
-		{"検索", "検索"},    // a caseless rune is its own bytes
+		{"café", "caf"},           // é has a case, which a byte search cannot follow
+		{"deploy—done", "deploy"}, // an older writer escapes the dash: only ASCII is the same bytes in every writer
 	}
 	for _, c := range cases {
 		if got := prefilterWords(mustQuery(t, c.query)); len(got) != 1 || got[0] != c.want {
@@ -136,11 +137,15 @@ func prefilterWords(q searchQuery) []string {
 // the line must hold one of the spellings of one of its letters: it still turns away the English
 // of nearly every tool result, which is what the prefilter is for.
 func TestATermOfCasedLettersIsFollowedBySpellingsOfOneOfThem(t *testing.T) {
-	if got := prefilterWords(mustQuery(t, "éé")); len(got) != 2 || got[0] != "É" || got[1] != "é" {
-		t.Errorf("prefilter(éé) = %q, want both spellings of é", got)
-	}
-	if got := prefilterWords(mustQuery(t, "привет")); len(got) != 2 || got[0] != "П" || got[1] != "п" {
-		t.Errorf("prefilter(привет) = %q, want both spellings of its first letter", got)
+	for query, want := range map[string][]string{
+		"éé":     {"É", `\u00c9`, "é", `\u00e9`}, // each case, raw and as an older writer escapes it
+		"привет": {"П", `\u041f`, "п", `\u043f`},
+		"東京":     {"東", `\u6771`},       // no case: one letter, in both writings
+		"🙂🙂":     {"🙂", `\ud83d\ude42`}, // outside the BMP an escape is a surrogate pair
+	} {
+		if got := prefilterWords(mustQuery(t, query)); !slices.Equal(got, want) {
+			t.Errorf("prefilter(%s) = %q, want %q", query, got, want)
+		}
 	}
 	if got := mustQuery(t, `"<>`).prefilter(); got != nil {
 		t.Errorf("a term of nothing but what JSON escapes has prefilter %q, want none: every line is decoded", got)

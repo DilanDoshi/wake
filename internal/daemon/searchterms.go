@@ -8,9 +8,11 @@ package daemon
 // text itself. internal/ui/searchbox.go is the other half.
 
 import (
+	"fmt"
 	"slices"
 	"strings"
 	"unicode"
+	"unicode/utf16"
 	"unicode/utf8"
 
 	"github.com/DilanDoshi/wake/internal/rpc"
@@ -187,11 +189,12 @@ func joinSpans(spans [][2]int) [][2]int {
 }
 
 // prefilter is what a line must hold, compared with its ASCII folded, to be worth decoding: any
-// one of the byte strings returned. Usually one - the longest run of a term's runes that JSON
-// writes as they are: a quote or a backslash is escaped, so is a control character, and some
-// writers escape < > and &; a rune with a case outside ASCII cannot be followed by a byte search.
-// A query of nothing but such runes is followed by the spellings of one letter of it, which still
-// turns away every line without the script. nil when a query has neither, and every line is decoded.
+// one of the byte strings returned. Usually one - the longest run of a term's runes that every
+// writer of a transcript writes as they are, which is ASCII but a quote, a backslash, a control
+// character and < > & (some writers escape those; Claude Code 2.1.226 escaped everything that is
+// not ASCII as \uXXXX, and a transcript that old can be resumed). A query of nothing but other runes is
+// followed by the writings of one of them - each case of it, raw and escaped - which still turns
+// away the English of nearly every tool result. nil when a query has neither, and every line is decoded.
 func (q searchQuery) prefilter() [][]byte {
 	var best []byte
 	for _, w := range q.raw {
@@ -201,35 +204,45 @@ func (q searchQuery) prefilter() [][]byte {
 				best, run = longer(best, run), nil
 				continue
 			}
-			run = utf8.AppendRune(run, r)
+			run = append(run, byte(r))
 		}
 		best = longer(best, run)
 	}
 	if len(best) == 0 {
-		return q.spellings()
+		return q.writings()
 	}
 	foldASCII(best, best)
 	return [][]byte{best}
 }
 
-// spellings is every case of the first letter of the query with one outside ASCII, as bytes, in
-// order; nil when it has none.
-func (q searchQuery) spellings() [][]byte {
+// writings is every way a transcript can hold the first letter of the query outside ASCII: each
+// case of it, as the bytes of the rune and as the \u escape (a pair of them outside the BMP) an
+// older writer used, in lower case as a line is read. nil when the query has no such letter.
+func (q searchQuery) writings() [][]byte {
 	for _, w := range q.raw {
 		for _, r := range w {
-			if r < utf8.RuneSelf || unicode.SimpleFold(r) == r {
+			if r < utf8.RuneSelf {
 				continue
 			}
 			var out [][]byte
 			for _, o := range orbit(r) {
 				if o >= utf8.RuneSelf && foldRune(o) == foldRune(r) {
-					out = append(out, utf8.AppendRune(nil, o))
+					out = append(out, utf8.AppendRune(nil, o), jsonEscape(o))
 				}
 			}
 			return out
 		}
 	}
 	return nil
+}
+
+// jsonEscape is how a writer that escapes what is not ASCII writes r.
+func jsonEscape(r rune) []byte {
+	if r > 0xFFFF {
+		hi, lo := utf16.EncodeRune(r)
+		return fmt.Appendf(nil, `\u%04x\u%04x`, hi, lo)
+	}
+	return fmt.Appendf(nil, `\u%04x`, r)
 }
 
 // orbit is a letter in every case, smallest first.
@@ -260,16 +273,11 @@ func longer(best, run []byte) []byte {
 	return best
 }
 
-// plainInJSON is a rune a transcript line holds as itself, in the one case a byte
-// search compares in.
+// plainInJSON is a rune every writer of a transcript line holds as itself, in the one case a byte
+// search compares in: ASCII but a control character, a quote, a backslash and < > &.
 func plainInJSON(r rune) bool {
-	switch {
-	case r == '"' || r == '\\' || r == '<' || r == '>' || r == '&':
-		return false
-	case r < utf8.RuneSelf:
-		return r >= ' ' && r != 0x7f
-	case r == 0x2028 || r == 0x2029 || r == utf8.RuneError:
+	if r == '"' || r == '\\' || r == '<' || r == '>' || r == '&' {
 		return false
 	}
-	return unicode.SimpleFold(r) == r // no case: its bytes are the same in every spelling
+	return r >= ' ' && r < utf8.RuneSelf
 }

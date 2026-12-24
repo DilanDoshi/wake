@@ -195,7 +195,8 @@ func (a App) editSearch(m tea.KeyMsg) (App, tea.Cmd) {
 	if !changed {
 		return a, nil
 	}
-	seq := a.searchBox.Seq + 1
+	a.searchSeq++
+	seq := a.searchSeq
 	a = a.endRead()
 	a.searchBox = SearchBox{up: true, Pane: a.searchBox.Pane, Query: query, Back: back, Seq: seq, Waiting: searchable(query)}
 	if !a.searchBox.Waiting {

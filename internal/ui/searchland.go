@@ -15,7 +15,7 @@ import (
 )
 
 // searchMessageGone is what a landing says when the page around the message does not hold it.
-const searchMessageGone = "that message is no longer in this conversation: a rewind left it on a branch the conversation does not follow"
+const searchMessageGone = "that message is no longer in this conversation: a rewind or a /clear moved it out of it"
 
 // landingArrived folds what the daemon answered a landing's ask with: the page around the message,
 // under the message as its request id. Any other reply is to an ask the window has since replaced -

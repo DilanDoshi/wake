@@ -176,7 +176,7 @@ func containsAny(line []byte, pats [][]byte) bool {
 func (q searchQuery) hitOf(events []core.Event, skip func(id string) bool) (hit rpc.SearchHit, ok, inherited bool) {
 	for _, ev := range events {
 		ev = resumedLine(ev)
-		if !isProse(ev) || ev.Notice != "" || ev.MessageID == "" || probeLine(ev) {
+		if !isProse(ev) || ev.Notice != "" || ev.MessageID == "" || ev.Text == core.ImagePlaceholder || probeLine(ev) {
 			continue
 		}
 		snippet, spans, matched := q.match(ev.Text)

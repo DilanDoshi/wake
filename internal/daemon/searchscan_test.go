@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"fmt"
 	"io"
 	"math/rand"
 	"os"
@@ -14,6 +15,7 @@ import (
 	"strings"
 	"sync/atomic"
 	"testing"
+	"unicode/utf16"
 
 	"github.com/DilanDoshi/wake/internal/core"
 )
@@ -217,6 +219,24 @@ func escapedLine(t *testing.T, kind, uuid, parent, text string) string {
 	return `{"type":"` + kind + `","uuid":"` + uuid + `","parentUuid":` + p + `,"isSidechain":false,"timestamp":"2026-09-29T10:00:00Z","message":{"role":"` + kind + `","content":[{"type":"text","text":` + string(body) + `}]}}`
 }
 
+// asciiOnly is a JSON line as a writer that escapes every non-ASCII character writes it: Claude Code
+// 2.1.226 did, and a transcript that old is still resumable (testdata/transcript/interrupt-spike.jsonl).
+func asciiOnly(line string) string {
+	var b strings.Builder
+	for _, r := range line {
+		switch {
+		case r < 0x80:
+			b.WriteRune(r)
+		case r > 0xFFFF:
+			hi, lo := utf16.EncodeRune(r)
+			fmt.Fprintf(&b, `\u%04x\u%04x`, hi, lo)
+		default:
+			fmt.Fprintf(&b, `\u%04x`, r)
+		}
+	}
+	return b.String()
+}
+
 // bruteHits is the slow way a scan must agree with: every line decoded.
 func bruteHits(t *testing.T, lines []string, q searchQuery, skip func(id string) bool) []string {
 	t.Helper()
@@ -235,7 +255,7 @@ func TestThePrefilterNeverLosesAHitTheDecoderWouldFind(t *testing.T) {
 	texts := []string{
 		`She said "hi" to the deploy`, `a back\slash path C:\deploy\x`, "two lines\nof deploy\ttabbed",
 		"CAFÉ au lait, café noir", "ÉCOLE seulement", "ПРИВЕТ мир", "Привет again", "東京 deploy 検索", "emoji 🙂 deploy", "<tag> & deploy </tag>", "plain deploy",
-		"ſk Kelvin K and ask", "a\u2028b deploy", "x\u0001y deploy",
+		"ſk Kelvin K and ask", "a\u2028b deploy", "x\u0001y deploy", "deploy—done", "x&y deploy", "bad\ufffdbyte deploy",
 	}
 	var lines []string
 	parent := ""
@@ -243,11 +263,15 @@ func TestThePrefilterNeverLosesAHitTheDecoderWouldFind(t *testing.T) {
 		id := "e-" + strconv.Itoa(i)
 		lines = append(lines, escapedLine(t, "user", id, parent, text))
 		parent = id
+		twin := "x-" + strconv.Itoa(i) // the same message from a writer that escapes what is not ASCII
+		lines = append(lines, asciiOnly(escapedLine(t, "assistant", twin, parent, text)))
+		parent = twin
 	}
 	content := strings.Join(lines, "\n") + "\n"
 	needles := []string{
 		`"hi"`, `say "hi`, `back\slash`, `C:\deploy`, "of deploy", "TWO LINES", "café", "CAFÉ", "caf", "école", "ÉCOLE", "привет", "ПРИВЕТ", "Мир", "東京", "検索",
 		"🙂", "<tag>", "a<b", "& deploy", "&", "deploy", "DEPLOY", "ask", "KELVIN", "éé", "é", "tabbed", "deploy tabbed",
+		"deploy—done", "—done", "🙂🙂", "東京東京", "x&y", "bad\ufffdbyte", "x\x01y",
 	}
 	for _, needle := range needles {
 		q, ok := parseSearchQuery(needle)
@@ -356,5 +380,22 @@ func TestAScanStopsAtTheFirstMatchTheSkipRefuses(t *testing.T) {
 	}
 	if asked != 5 {
 		t.Errorf("the skip was asked of %d matches, want 5: the read went on through a copy it had been told was the source's", asked)
+	}
+}
+
+// An image is no words: the decoder gives it a placeholder so a reopened turn draws something, and a
+// search for "image" must not find every picture anybody pasted.
+func TestAnImageIsNotAMessageToFind(t *testing.T) {
+	image := `{"type":"user","uuid":"i1","parentUuid":null,"isSidechain":false,"timestamp":"2026-09-29T10:00:00Z","message":{"role":"user","content":[` +
+		`{"type":"image","source":{"type":"base64","media_type":"image/png","data":"AAAA"}},{"type":"text","text":"look at this image"}]}}`
+	content := image + "\n"
+
+	got, _ := scanFile(t, content, "image", 10, nil)
+
+	if len(got) != 1 {
+		t.Errorf("hits %v for a turn that holds a picture and the words 'look at this image', want that one message and not its placeholder too", got)
+	}
+	if hits, _ := scanFile(t, strings.Replace(content, "look at this image", "look at this", 1), "image", 10, nil); len(hits) != 0 {
+		t.Errorf("hits %v for a picture alone: the placeholder is not a message", hits)
 	}
 }

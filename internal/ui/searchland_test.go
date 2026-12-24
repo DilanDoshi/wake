@@ -6,6 +6,7 @@ package ui
 // the way back is the one every detached window has.
 
 import (
+	"strings"
 	"testing"
 	"time"
 
@@ -100,8 +101,8 @@ func TestALandingNearTheBottomOfItsPageDoesNotBounceToTheNewestPage(t *testing.T
 	if len(a.pendingHistory) != 0 || a.dms["s1"].events.count() == 0 {
 		t.Fatalf("the window reloaded the newest page the moment it landed: pending %v, holding %d events", a.pendingHistory, a.dms["s1"].events.count())
 	}
-	if got := topRecord(t, a); got != "rec-60" && !a.dms["s1"].tr.atBottom() {
-		t.Errorf("the pane is on %s", got)
+	if !strings.Contains(shown(a), "turn 60") {
+		t.Errorf("the message the reader came for is not on the pane:\n%s", shown(a))
 	}
 }
 
