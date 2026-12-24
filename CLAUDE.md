@@ -572,7 +572,7 @@ One line each; the full argument is in the named file or `docs/notes/decisions.m
   (`? Bind the dev…`: `AskUserQuestion` has no argument), though the pane's wizard may be further on. A finished agent (the
   `✔`) has `↗ PR #320` under its name when **the turn that just ended** printed the address of a pull request **in the session's
   own repository** (`rpc.PR.Own`) not seen before: each PR carries the start of the turn it was first seen in (`prSet.arrived`,
-  stamped by the report fold after the turn's clock moves), so it is that turn's news, the last such number, and does not come back
+  stamped by the report fold after the turn's clock moves, and zero for a turn this window did not watch start), so it is that turn's news, the last such number, and does not come back
   at the next turn's end; another repository's PR, an earlier turn's and one found at attach are none. It cannot tell a PR the turn
   opened from one it only read. Each takes the one line an agent's name has under it, after a tool, a goal or a loop, and `rowsFor` counts
   it without reading a card: a question changes what a blocked agent's tool row says, never whether there is one. A working

@@ -69,4 +69,12 @@ func TestTheSidebarSaysWhyAStoppedAgentStopped(t *testing.T) {
 		t.Errorf("the blocked agent's call still wears the running tool's bullet.\n%s", s.dump())
 	}
 	t.Logf("SCREENSHOT the sidebar says why an agent stopped:\n%s", s.dump())
+
+	// The PR was that turn's news: the next turn ends with the agent finished again and the row gone.
+	s.send("@fin " + sidebarPlain + "\r")
+	s.awaitFrame("fin finished a turn that opened nothing", func(rows []string) bool {
+		side := sidebarRows(rows)
+		i := slices.IndexFunc(side, hasMember("fin"))
+		return i >= 0 && strings.Contains(side[i], "✔") && !strings.Contains(strings.Join(side, "\n"), "↗ PR")
+	})
 }

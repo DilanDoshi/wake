@@ -25,7 +25,7 @@ var turnStart = time.Unix(100, 0)
 // doneWith is an agent whose last turn ended well and in which its tools printed these pull
 // requests: the `✔` row. They arrive through withPRs, as a report's do.
 func doneWith(prs ...rpc.PR) Agent {
-	a := Agent{ID: "s1", Name: "sage", State: rpc.StateIdle, startedAt: turnStart, doneAt: turnStart.Add(time.Minute)}
+	a := Agent{ID: "s1", Name: "sage", State: rpc.StateIdle, startedAt: turnStart, watchedStart: true, doneAt: turnStart.Add(time.Minute)}
 	return a.withPRs(prs)
 }
 

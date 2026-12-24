@@ -35,6 +35,18 @@ func prRowOf(t *testing.T, f Fleet) string {
 	return strings.TrimSpace(stripANSI(rows[1]))
 }
 
+// noPRRow fails unless the agent is finished (the ✔) and still draws no PR row: a row that is missing only
+// because the agent is not done proves nothing about the rule under test.
+func noPRRow(t *testing.T, f Fleet, why string) {
+	t.Helper()
+	if !f.done("s1") {
+		t.Fatalf("%s: the agent is not done, so the missing row proves nothing", why)
+	}
+	if got := prRowOf(t, f); strings.Contains(got, "PR") {
+		t.Errorf("%s: the row reads %q", why, got)
+	}
+}
+
 func TestAPullRequestPrintedInTheTurnThatJustFinishedIsNamed(t *testing.T) {
 	f := reportAt(t, NewFleet(), 0, rpc.StateIdle)
 	f = reportAt(t, f, 1, rpc.StateWorking)
@@ -55,9 +67,7 @@ func TestThePullRequestIsNotNamedAgainAtTheNextTurnsEnd(t *testing.T) {
 
 	f = reportAt(t, f, 10, rpc.StateWorking, ownPR(320)) // the next turn: the report still carries it
 	f = reportAt(t, f, 11, rpc.StateIdle, ownPR(320))
-	if got := prRowOf(t, f); strings.Contains(got, "PR") {
-		t.Errorf("a PR a turn ago is named again: %q", got)
-	}
+	noPRRow(t, f, "a PR a turn ago is named again")
 }
 
 // A PR in the report that opens a turn belongs to that turn, not to the one before it.
@@ -76,9 +86,7 @@ func TestPullRequestsFoundAtAttachAreNoNews(t *testing.T) {
 	f := reportAt(t, NewFleet(), 0, rpc.StateIdle, ownPR(320))
 	f = reportAt(t, f, 1, rpc.StateWorking, ownPR(320))
 	f = reportAt(t, f, 2, rpc.StateIdle, ownPR(320))
-	if got := prRowOf(t, f); strings.Contains(got, "PR") {
-		t.Errorf("a PR found at attach is named after the first turn this window watched: %q", got)
-	}
+	noPRRow(t, f, "a PR found at attach is named after the first turn this window watched")
 
 	// Nor one in a turn that was already running at attach: its start was not seen, so it ends with no ✔.
 	g := reportAt(t, NewFleet(), 0, rpc.StateWorking, ownPR(320))
@@ -93,9 +101,7 @@ func TestAnotherRepositorysPullRequestPrintedInTheTurnIsNoNews(t *testing.T) {
 	f = reportAt(t, f, 1, rpc.StateWorking)
 	f = reportAt(t, f, 2, rpc.StateWorking, otherPR(17))
 	f = reportAt(t, f, 3, rpc.StateIdle, otherPR(17))
-	if got := prRowOf(t, f); strings.Contains(got, "PR") {
-		t.Errorf("another repository's #17 is named: %q", got)
-	}
+	noPRRow(t, f, "another repository's #17 is named")
 }
 
 // Several in one turn, across reports: the last own one printed, and a repeat does not restamp.
@@ -152,9 +158,7 @@ func TestAPullRequestKeepsItsTurnWhenItsOwnershipIsReportedAgain(t *testing.T) {
 	f = reportAt(t, f, 10, rpc.StateWorking, rpc.PR{Repo: "acme/widgets", Num: 320, Own: true}) // said to be, a turn on
 	f = reportAt(t, f, 11, rpc.StateIdle, rpc.PR{Repo: "acme/widgets", Num: 320, Own: true})
 
-	if got := prRowOf(t, f); strings.Contains(got, "PR") {
-		t.Errorf("a PR from the turn before was made new by a change in whose it is: %q", got)
-	}
+	noPRRow(t, f, "a PR from the turn before was made new by a change in whose it is")
 }
 
 // A later turn that changes the set (here, another repository's PR joins it) must not make the PRs already in it new:
@@ -171,7 +175,41 @@ func TestAPullRequestAlreadyHeldKeepsItsTurnWhenALaterTurnChangesTheSet(t *testi
 	f = reportAt(t, f, 10, rpc.StateWorking, ownPR(320))
 	f = reportAt(t, f, 11, rpc.StateWorking, ownPR(320), otherPR(17)) // the set changes: #320 is held, #17 is new
 	f = reportAt(t, f, 12, rpc.StateIdle, ownPR(320), otherPR(17))
-	if got := prRowOf(t, f); strings.Contains(got, "PR") {
-		t.Errorf("a later turn printed only another repository's PR and the row names #320 again: %q", got)
+	noPRRow(t, f, "a later turn printed only another repository's PR and the row names #320 again")
+}
+
+// A turn already running at attach was not watched from its start: what it prints is found, not news. The stamp
+// says so, so the row does not rest on the done mark alone.
+func TestAPullRequestInATurnJoinedMidFlightIsStampedWithNoTurn(t *testing.T) {
+	f := reportAt(t, NewFleet(), 0, rpc.StateWorking, ownPR(320))
+	a, _ := f.Agent("s1")
+	if pr, ok := a.prs.newestOwnIn(a.startedAt); ok {
+		t.Errorf("a PR printed in a turn whose start was never seen is that turn's news: %v", pr)
 	}
+}
+
+// One number, two repositories: they are two PRs. Another repository's #17 held must not hide the own #17 that
+// a later turn prints.
+func TestTheSameNumberInTheSessionsOwnRepositoryIsNewWhenAnotherRepositoryHeldIt(t *testing.T) {
+	f := reportAt(t, NewFleet(), 0, rpc.StateIdle)
+	f = reportAt(t, f, 1, rpc.StateWorking)
+	f = reportAt(t, f, 2, rpc.StateWorking, otherPR(17))
+	f = reportAt(t, f, 3, rpc.StateIdle, otherPR(17))
+	f = reportAt(t, f, 10, rpc.StateWorking, otherPR(17))
+	f = reportAt(t, f, 11, rpc.StateWorking, otherPR(17), ownPR(17))
+	f = reportAt(t, f, 12, rpc.StateIdle, otherPR(17), ownPR(17))
+
+	if got, want := prRowOf(t, f), "↗ PR #17"; got != want {
+		t.Errorf("the turn printed the own #17 and the row reads %q, want %q", got, want)
+	}
+}
+
+// A PR found at attach has no turn, and a watched turn that changes the set around it must not give it one.
+func TestAPullRequestFoundAtAttachStaysNoNewsWhenAWatchedTurnChangesTheSet(t *testing.T) {
+	f := reportAt(t, NewFleet(), 0, rpc.StateIdle, ownPR(320))
+	f = reportAt(t, f, 1, rpc.StateWorking, ownPR(320))
+	f = reportAt(t, f, 2, rpc.StateWorking, ownPR(320), otherPR(17))
+	f = reportAt(t, f, 3, rpc.StateIdle, ownPR(320), otherPR(17))
+
+	noPRRow(t, f, "#320 was found at attach and a watched turn named it")
 }

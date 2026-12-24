@@ -10,13 +10,15 @@ import (
 )
 
 // scriptSidebarAsks is told what to do per turn: sidebarBlock waits on a permission to run
-// a command, sidebarQuestion on a question, sidebarPR opens a pull request and finishes.
+// a command, sidebarQuestion on a question, sidebarPR opens a pull request and finishes, sidebarPlain
+// finishes with nothing to show.
 const scriptSidebarAsks = "sidebarasks"
 
 const (
 	sidebarBlock    = "do-block"
 	sidebarQuestion = "do-question"
 	sidebarPR       = "do-pr"
+	sidebarPlain    = "do-plain"
 
 	// The words a test finds the rows by.
 	sidebarCommand   = "make ci"
@@ -46,6 +48,9 @@ func fakeAgentSidebarAsks(sid string) int {
 			saySidebarToolUse(sid, "toolu_pr", "Bash", `{"command":"gh pr create --fill"}`)
 			fmt.Printf(`{"type":"user","session_id":%q,"message":{"role":"user","content":[{"type":"tool_result","tool_use_id":"toolu_pr","content":%q}]}}`+"\n", sid, sidebarPRURL)
 			sayText(sid, "opened the pull request")
+			sayResult(sid)
+		case strings.Contains(text, sidebarPlain):
+			sayText(sid, "nothing to report")
 			sayResult(sid)
 		}
 	}

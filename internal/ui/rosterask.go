@@ -12,7 +12,6 @@ package ui
 // and Agent.prs.
 
 import (
-	"strconv"
 	"strings"
 
 	"github.com/charmbracelet/x/ansi"
@@ -89,19 +88,14 @@ func wordCut(text string, room int) string {
 	return cut + ellipsis
 }
 
-// prRowShown is whether a finished agent draws a pull-request row: its turn is done (the ✔) and this turn
-// printed the address of a PR in the session's own repository, first seen while it ran (prSet.newestOwnIn).
-// So it is the turn's news, drawn at its end and gone with the next turn, not a label the session wears for
-// good, and a PR of another repository or one an earlier turn printed is not named. subRunning is the agent's
-// own running dispatches, which hold the done mark back.
-func prRowShown(a Agent, subRunning bool) bool {
-	_, ok := a.prs.newestOwnIn(a.startedAt)
-	return ok && turnDone(a, subRunning)
-}
-
-// prRow is the PR the row names: the last own one this turn printed. The number alone, since the row is
-// under an agent of that repository. It cannot tell a PR the turn opened from one it only read.
-func prRow(a Agent) string {
-	pr, _ := a.prs.newestOwnIn(a.startedAt)
-	return prMark + strconv.Itoa(pr.Num)
+// finishedPR is the PR a finished agent's row names: its turn is done (the ✔) and this turn printed the address
+// of one in the session's own repository, first seen while it ran (prSet.newestOwnIn) - the last such number. So it
+// is the turn's news, drawn at its end and gone with the next turn, not a label the session wears for good, and a PR
+// of another repository or one an earlier turn printed is not named. It cannot tell a PR the turn opened from one it
+// only read. subRunning is the agent's own running dispatches, which hold the done mark back.
+func finishedPR(a Agent, subRunning bool) (rpc.PR, bool) {
+	if !turnDone(a, subRunning) {
+		return rpc.PR{}, false
+	}
+	return a.prs.newestOwnIn(a.startedAt)
 }

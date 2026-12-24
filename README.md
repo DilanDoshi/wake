@@ -99,10 +99,12 @@ the sidebar and drop it where you want it: on the lower half of a pane it opens 
 else in a new column, with `esc` to cancel; a Shift-click opens below the focused pane where your terminal
 delivers one. The search bar at the top of the sidebar filters the roster in place as you type, and each
 sidebar section is drawn as a box with its team as the top edge; the agents with no team have a `no team`
-box under `all · N`, which counts the fleet and scrolls with the list; it is a group like a team, with a channel and a chat of its own (`/chat none`).
-A blocked agent's tool row opens with an amber `?` (a question shows the question itself, cut to the row), and a finished agent whose
-turn printed the address of a pull request in its own repository has `↗ PR #N` under its name until it speaks again (it does not say whether the agent opened it or only looked). `⌃F` used to fork a conversation; that is
+box under `all · N`, which counts the fleet and scrolls with the list; it is a group like a team, with a channel and a chat of its own (`/chat none`). `⌃F` used to fork a conversation; that is
 `/fork` now.
+
+A blocked agent's tool row opens with an amber `?` (a question shows the question itself, cut to the row), and a finished agent whose
+turn printed the address of a pull request in its own repository, one it had not printed before, has `↗ PR #N` under its name until
+it starts working again (it does not say whether the agent opened the PR or only looked at it).
 
 A team's header can also be opened as a **chat of its own**, a pane that shows that team and nothing else (`group chat · backend`): drag the header out,
 Shift-click or Ctrl-click it for a new column, or type `/chat backend`. A plain click on the header still picks the channel in main chat.

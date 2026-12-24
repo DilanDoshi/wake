@@ -8411,7 +8411,9 @@ columns), the status on the name's own row (B, fits only short names) and a pinn
    agent's `startedAt`, which persists until the next turn opens, and `withPRs` runs after `turnReported` so a report that opens a turn
    and names a PR stamps the new turn). So it is that turn's news: it goes while the agent works, is not named again at the next turn's
    end, and a PR found at attach, in a turn whose start this window did not see, another repository's, or an earlier turn's is none.
-   `N` is the last own PR that turn printed. No daemon timer and no new field on `Agent`; the stamps live in the set behind its pointer.
+   `N` is the last own PR first seen in that turn. A stamp is the turn's start only when this window watched it start
+   (`withPRs` stamps zero otherwise, so the row needs no help from the done mark there), and a report that stops listing a PR
+   (the daemon's 50-PR cap, a woken agent's list starting empty) takes its stamp with it, so one printed again later is named again. No daemon timer and no new field on `Agent`; the stamps live in the set behind its pointer.
    The owner's first version showed the last number any tool had printed, at every finished turn for the life of the session (the
    adversarial review's finding), and he ruled the row waits for a trustworthy PR.
 4. **One line, never two, and `rowsFor` does not read a card.** The question changes what a blocked agent's tool row says, never whether

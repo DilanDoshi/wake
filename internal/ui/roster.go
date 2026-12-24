@@ -230,7 +230,8 @@ func moreRow(text string, width int) string {
 // a window sized for a column somebody else is rendering.
 func rowsFor(a Agent, subs []Task) int {
 	n := 1
-	if a.Tool != "" || idleActivityShown(a) || prRowShown(a, len(subs) > 0) {
+	_, hasPR := finishedPR(a, len(subs) > 0)
+	if a.Tool != "" || idleActivityShown(a) || hasPR {
 		n++
 	}
 	return n + len(subs)
@@ -329,8 +330,8 @@ func (r Roster) rows(a Agent, subs []Task, width int) []string {
 		// The goal and/or the loop where the tool call would sit - indented under
 		// the name, muted like the rest of a glance, and clipped to the column.
 		out = append(out, strings.Repeat(" ", toolIndent)+HintStyle.Render(detail))
-	} else if prRowShown(a, len(subs) > 0) {
-		out = append(out, strings.Repeat(" ", toolIndent)+HintStyle.Render(prRow(a)))
+	} else if pr, ok := finishedPR(a, len(subs) > 0); ok {
+		out = append(out, strings.Repeat(" ", toolIndent)+HintStyle.Render(prMark+strconv.Itoa(pr.Num)))
 	}
 	// Under the tool call rather than above it: the tool is what this agent is
 	// doing itself, and a dispatch is work it handed to somebody else.
