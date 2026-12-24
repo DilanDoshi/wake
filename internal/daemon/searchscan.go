@@ -33,11 +33,7 @@ const (
 // at a time from the end and holds at most a block and a line; a cancelled ctx ends it.
 func reverseLines(ctx context.Context, ra io.ReaderAt, size int64, block, maxLine int, fn func(line []byte) bool) error {
 	buf := make([]byte, block)
-	var pending []byte // the end of a line that began in an earlier block
-	skipping := false  // that line is longer than maxLine
-	emit := func(line []byte) bool {
-		return len(line) == 0 || len(line) > maxLine || fn(line)
-	}
+	carry := backLine{maxLine: maxLine, fn: fn}
 	for end := size; end > 0; {
 		if err := ctx.Err(); err != nil {
 			return err
@@ -48,42 +44,78 @@ func reverseLines(ctx context.Context, ra io.ReaderAt, size int64, block, maxLin
 			return errors.Join(io.ErrUnexpectedEOF, err)
 		}
 		end = start
-		last := bytes.LastIndexByte(d, '\n')
-		if last < 0 { // no line begins here: all of d is the middle of one
-			if !skipping {
-				pending = append(bytes.Clone(d), pending...)
-			}
-			skipping = skipping || len(pending) > maxLine
-			if skipping {
-				pending = nil
-			}
-			continue
-		}
-		if !skipping { // the line that began after d's last newline is whole now
-			line := d[last+1:]
-			if len(pending) > 0 {
-				line = append(bytes.Clone(line), pending...)
-			}
-			if !emit(line) {
-				return nil
-			}
-		}
-		rest := d[:last]
-		for i := bytes.LastIndexByte(rest, '\n'); i >= 0; i = bytes.LastIndexByte(rest, '\n') {
-			if !emit(rest[i+1:]) {
-				return nil
-			}
-			rest = rest[:i]
-		}
-		pending, skipping = bytes.Clone(rest), len(rest) > maxLine
-		if skipping {
-			pending = nil
+		if !carry.block(d) {
+			return nil
 		}
 	}
-	if !skipping && len(pending) > 0 { // the first line of the file
-		emit(pending)
-	}
+	carry.first()
 	return nil
+}
+
+// backLine is a read going back through a file: the end of a line whose start is in a block
+// not yet read, and whether that line is past the longest kept.
+type backLine struct {
+	maxLine  int
+	fn       func([]byte) bool
+	tail     []byte
+	skipping bool
+}
+
+// emit gives fn a line unless it is empty or too long, and says whether to go on.
+func (c *backLine) emit(line []byte) bool {
+	return len(line) == 0 || len(line) > c.maxLine || c.fn(line)
+}
+
+// carried is rest as the end of a line that began earlier, dropped if it is too long to keep.
+func (c *backLine) carried(rest []byte, joined bool) {
+	if joined {
+		rest = append(bytes.Clone(rest), c.tail...)
+	} else {
+		rest = bytes.Clone(rest)
+	}
+	c.skipping = len(rest) > c.maxLine
+	c.tail = rest
+	if c.skipping {
+		c.tail = nil
+	}
+}
+
+// block folds the block d, which comes before every line given so far, and says whether fn
+// asked to go on: the line that began after d's last newline is whole with what was carried,
+// the lines inside d follow, and what is left before d's first newline is carried.
+func (c *backLine) block(d []byte) bool {
+	last := bytes.LastIndexByte(d, '\n')
+	if last < 0 { // no line begins here: all of d is the middle of one
+		if !c.skipping {
+			c.carried(d, true)
+		}
+		return true
+	}
+	if !c.skipping {
+		line := d[last+1:]
+		if len(c.tail) > 0 {
+			line = append(bytes.Clone(line), c.tail...)
+		}
+		if !c.emit(line) {
+			return false
+		}
+	}
+	rest := d[:last]
+	for i := bytes.LastIndexByte(rest, '\n'); i >= 0; i = bytes.LastIndexByte(rest, '\n') {
+		if !c.emit(rest[i+1:]) {
+			return false
+		}
+		rest = rest[:i]
+	}
+	c.carried(rest, false)
+	return true
+}
+
+// first gives the file's first line, which nothing precedes.
+func (c *backLine) first() {
+	if !c.skipping {
+		c.emit(c.tail)
+	}
 }
 
 // scanTranscript is the newest limit messages of the transcript in ra that hold the
