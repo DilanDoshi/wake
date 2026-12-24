@@ -19,11 +19,17 @@ import (
 // sidebarRowWidth is the room inside a section's walls at the default sidebar.
 const sidebarRowWidth = rosterWidth - dividerWidth - 2*boxInset
 
-// doneWith is an agent whose last turn ended well and which opened these pull
-// requests: the `✔` row.
-func doneWith(prs ...int) Agent {
-	return Agent{ID: "s1", Name: "sage", State: rpc.StateIdle, doneAt: time.Unix(1, 0), prs: &prSet{nums: prs}}
+// turnStart is when the turn doneWith's agent finished began.
+var turnStart = time.Unix(100, 0)
+
+// doneWith is an agent whose last turn ended well and in which its tools printed these pull
+// requests: the `✔` row. They arrive through withPRs, as a report's do.
+func doneWith(prs ...rpc.PR) Agent {
+	a := Agent{ID: "s1", Name: "sage", State: rpc.StateIdle, startedAt: turnStart, doneAt: turnStart.Add(time.Minute)}
+	return a.withPRs(prs)
 }
+
+func otherPR(num int) rpc.PR { return rpc.PR{Repo: "acme/wake-landing", Num: num} }
 
 // The mark is the whole change for an agent that already shows its tool: the row
 // said what it wanted and not that it was waiting, which only the colour told.
@@ -68,10 +74,10 @@ func TestOnlyABlockedAgentsToolRowCarriesTheMark(t *testing.T) {
 	}
 }
 
-// A finished agent that opened a pull request says so under its name.
+// A finished agent whose turn printed a pull request of its own repository says so under its name.
 func TestAFinishedAgentWithAPullRequestNamesItUnderItsName(t *testing.T) {
 	forceTrueColour(t)
-	a := doneWith(320)
+	a := doneWith(ownPR(320))
 
 	rows := Roster{}.rows(a, nil, sidebarRowWidth)
 
@@ -89,13 +95,17 @@ func TestAFinishedAgentWithAPullRequestNamesItUnderItsName(t *testing.T) {
 	}
 }
 
-// The row names the last number the agent's tools printed (prs keeps first-seen order),
-// not the highest or the one it opened: a later `gh pr view 12` moves it.
-func TestTheLastPullRequestAToolPrintedIsTheOneNamed(t *testing.T) {
+// The row names the last own-repository PR the turn's tools printed (prs keeps first-seen order), not the
+// highest and not another repository's: a later `gh pr view 12` moves it.
+func TestTheLastOwnPullRequestOfTheTurnIsTheOneNamed(t *testing.T) {
 	for _, c := range []struct {
-		prs  []int
+		prs  []rpc.PR
 		want string
-	}{{[]int{12, 320}, "  ↗ PR #320"}, {[]int{320, 12}, "  ↗ PR #12"}} {
+	}{
+		{[]rpc.PR{ownPR(12), ownPR(320)}, "  ↗ PR #320"},
+		{[]rpc.PR{ownPR(320), ownPR(12)}, "  ↗ PR #12"},
+		{[]rpc.PR{ownPR(320), otherPR(5)}, "  ↗ PR #320"},
+	} {
 		rows := Roster{}.rows(doneWith(c.prs...), nil, sidebarRowWidth)
 		if len(rows) != 2 {
 			t.Fatalf("a finished agent with PRs %v draws %d rows, want its name and one PR: %q", c.prs, len(rows), rows)
@@ -106,23 +116,33 @@ func TestTheLastPullRequestAToolPrintedIsTheOneNamed(t *testing.T) {
 	}
 }
 
-// Only a finished turn names a PR: it is news about a result, and a row that
-// stayed after the agent moved on would be a stale one.
+// Only a finished turn names a PR, and only one of this repository's that this turn printed: a PR of another
+// repository is not the agent's result, and one an earlier turn printed is not this turn's news.
 func TestOnlyAFinishedTurnNamesAPullRequest(t *testing.T) {
+	finished := doneWith(ownPR(320))
+	with := func(edit func(*Agent)) Agent { a := finished; edit(&a); return a }
+
+	// An earlier turn's PR: it arrived under the turn that began at turnStart, and the agent has since
+	// begun another and finished it.
+	earlier := doneWith(ownPR(320))
+	earlier.startedAt, earlier.doneAt = turnStart.Add(time.Hour), turnStart.Add(2*time.Hour)
+
 	for name, c := range map[string]struct {
 		agent Agent
 		subs  []Task
 	}{
-		"idle, never watched finish": {Agent{ID: "s1", Name: "a", State: rpc.StateIdle, prs: &prSet{nums: []int{320}}}, nil},
-		"working again":              {Agent{ID: "s1", Name: "a", State: rpc.StateWorking, doneAt: time.Unix(1, 0), prs: &prSet{nums: []int{320}}}, nil},
-		"parked":                     {Agent{ID: "s1", Name: "a", State: rpc.StateParked, doneAt: time.Unix(1, 0), prs: &prSet{nums: []int{320}}}, nil},
-		"the API failed the turn":    {Agent{ID: "s1", Name: "a", State: rpc.StateIdle, doneAt: time.Unix(1, 0), failed: true, prs: &prSet{nums: []int{320}}}, nil},
-		"a subagent still runs":      {doneWith(320), []Task{running("t1", "Explore", 0)}},
-		"opened none":                {doneWith(), nil},
+		"idle, never watched finish":      {with(func(a *Agent) { a.doneAt = time.Time{} }), nil},
+		"working again":                   {with(func(a *Agent) { a.State = rpc.StateWorking }), nil},
+		"parked":                          {with(func(a *Agent) { a.State = rpc.StateParked }), nil},
+		"the API failed the turn":         {with(func(a *Agent) { a.failed = true }), nil},
+		"a subagent still runs":           {finished, []Task{running("t1", "Explore", 0)}},
+		"opened none":                     {doneWith(), nil},
+		"another repository's":            {doneWith(otherPR(17)), nil},
+		"an earlier turn's, this one not": {earlier, nil},
 	} {
 		rows := Roster{}.rows(c.agent, c.subs, sidebarRowWidth)
 		if strings.Contains(strings.Join(rows, "\n"), "↗") {
-			t.Errorf("%s: a PR is named though the turn is not finished: %q", name, rows)
+			t.Errorf("%s: a PR is named: %q", name, rows)
 		}
 		if got, want := len(rows), rowsFor(c.agent, c.subs); got != want {
 			t.Errorf("%s: %d rows drawn, rowsFor promises %d", name, got, want)
@@ -132,7 +152,7 @@ func TestOnlyAFinishedTurnNamesAPullRequest(t *testing.T) {
 
 // A goal or a loop already owns the line under a name; the PR does not take it.
 func TestAGoalKeepsTheLineAFinishedAgentsPullRequestWouldTake(t *testing.T) {
-	a := doneWith(320)
+	a := doneWith(ownPR(320))
 	a.goal = GoalState{Active: true, Condition: "all tests pass"}
 
 	rows := Roster{}.rows(a, nil, sidebarRowWidth)

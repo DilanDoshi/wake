@@ -1,41 +1,85 @@
 package ui
 
-import "slices"
+import (
+	"slices"
+	"time"
 
-// prSet is the GitHub pull requests a session has opened, held behind a pointer
+	"github.com/DilanDoshi/wake/internal/rpc"
+)
+
+// prSet is the GitHub pull requests a session's tools printed the address of, held behind a pointer
 // for commandSet's reason: Agent stays comparable because Observe decides whether
 // an event moved anything by comparing two Agents with ==, and a slice field
-// would make that a compile error. The daemon scrapes the numbers from a
-// `gh pr create` tool result and carries them on the report; nothing on Claude's
-// wire names a PR, so the report is the only source. Immutable - withPRs replaces
-// the pointer rather than appending.
-type prSet struct{ nums []int }
+// would make that a compile error. The daemon scrapes them from tool results and carries
+// them on the report; nothing on Claude's wire names a PR, so the report is the only source.
+// Each keeps its repository and whether that is the session's own. Immutable - withPRs
+// replaces the pointer rather than appending.
+//
+// arrived[i] is the start of the turn prs[i] was first seen in by this client, zero when it was found at
+// attach or in a turn whose start was not seen: the sidebar names a PR only in the turn that printed it.
+type prSet struct {
+	prs     []rpc.PR
+	arrived []time.Time
+}
 
-// numbers is what to draw, and nil for a session that has opened none.
-func (p *prSet) numbers() []int {
+// list is what to draw, and nil for a session that has printed none.
+func (p *prSet) list() []rpc.PR {
 	if p == nil {
 		return nil
 	}
-	return p.nums
+	return p.prs
 }
 
-// same reports whether this set already holds exactly these numbers, which is
+// same reports whether this set already holds exactly these PRs, which is
 // what keeps an unchanged report from replacing the pointer and re-rendering the
 // status bar every report (BUG-5's rule, one field over from commandSet.same).
-func (p *prSet) same(nums []int) bool {
+func (p *prSet) same(prs []rpc.PR) bool {
 	if p == nil {
-		return len(nums) == 0
+		return len(prs) == 0
 	}
-	return slices.Equal(p.nums, nums)
+	return slices.Equal(p.prs, prs)
 }
 
 // withPRs replaces the set when a report names new PRs and keeps the pointer
-// when the numbers have not changed. Report path only - nothing on the event
+// when they have not changed. Report path only - nothing on the event
 // stream carries a PR - and it only ever grows, so an empty report leaves the
-// set alone the way withCommands does.
-func (a Agent) withPRs(nums []int) Agent {
-	if len(nums) > 0 && !a.prs.same(nums) {
-		a.prs = &prSet{nums: slices.Clone(nums)}
+// set alone the way withCommands does. A PR the set did not hold arrives in the turn now in
+// flight, or in the one that has just ended if no other has begun (startedAt is kept until the
+// next turn opens), so the caller folds it after the turn's clock has moved.
+func (a Agent) withPRs(prs []rpc.PR) Agent {
+	if len(prs) == 0 || a.prs.same(prs) {
+		return a
 	}
+	arrived := make([]time.Time, len(prs))
+	for i, pr := range prs {
+		arrived[i] = a.prs.arrival(pr, a.startedAt)
+	}
+	a.prs = &prSet{prs: slices.Clone(prs), arrived: arrived}
 	return a
+}
+
+// arrival is when pr came into this set, or fallback for one it does not hold.
+func (p *prSet) arrival(pr rpc.PR, fallback time.Time) time.Time {
+	if p != nil {
+		for i, held := range p.prs {
+			if held.Repo == pr.Repo && held.Num == pr.Num {
+				return p.arrived[i]
+			}
+		}
+	}
+	return fallback
+}
+
+// newestOwnIn is the last PR of the session's own repository first seen in the turn that began at start, and
+// false when there is none, or when start is zero (a turn whose start was never seen).
+func (p *prSet) newestOwnIn(start time.Time) (rpc.PR, bool) {
+	if p == nil || start.IsZero() {
+		return rpc.PR{}, false
+	}
+	for i := len(p.prs) - 1; i >= 0; i-- {
+		if p.prs[i].Own && p.arrived[i].Equal(start) {
+			return p.prs[i], true
+		}
+	}
+	return rpc.PR{}, false
 }

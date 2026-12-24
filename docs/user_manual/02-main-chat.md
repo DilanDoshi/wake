@@ -174,9 +174,10 @@ what disappears. The wheel over the sidebar scrolls the rest into view.
 
 A blocked agent's tool row opens with an amber `?` where a working agent's has `⏺`, and one waiting on a
 question shows the question itself, cut to the row at a word boundary (`? Bind the dev…`). An agent that
-has finished its turn, and whose tools printed a pull request's address, has `↗ PR #320` under its name
-whenever it is finished. The number is all Wake has: the last one printed, with no repository, so a PR the
-agent only looked at reads the same as one it opened.
+has finished its turn, and whose turn printed the address of a pull request in its own repository, has
+`↗ PR #320` under its name until it speaks again. It does not say whether the agent opened the PR or only
+looked at it. A pull request of another repository, or one an earlier turn printed, is not shown there; the
+status bar names every one the session's tools printed, by repository.
 
 At the top of the sidebar is a **search bar** (three rows). Click it and type a few letters of a name:
 the sidebar narrows to the agents that match, in the order it already had, and a team with no match drops

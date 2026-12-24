@@ -8355,6 +8355,39 @@ in the fake. A new such fake takes the same shift.
 - The age formatters (`ago`, `age`) are display-only and no test asserts a fixed date through them.
 - `fakeagentusage_test.go`, `fakeagentusagemenu_test.go` and `demo/agent/claude` build their times from the clock.
 
+## 2026-12-23 — a pull request is kept with its repository, and the session's own is known (the owner, via wake-orch, from his report)
+
+The owner saw wake-landing's #16 and #17 in the status bar of a Wake session as `PR #16, #17`. The daemon scraped
+`github.com/<owner>/<repo>/pull/<N>` from every tool result of the agent's own turns and kept `N` alone, so a PR of another
+repository (a `gh pr view`, a file that named one) read as the session's own.
+
+1. **`rpc.PR{Repo, Num, Own}` replaces the list of numbers** (`SessionStatus.PRs`, JSON key `pull_requests`). A key of its own,
+   because the old `prs` was a list of numbers: a build that reads the new shape as the old one (or the reverse) would fail to
+   decode the whole report, where one that ignores a key it does not know draws no PR segment until the daemon is restarted
+   (`staledaemon.go` says when its build differs). `TestAReportKeepsItsPullRequestsUnderTheirOwnKey` pins the key.
+2. **Deduped by (repository, number)**, the repository whatever its case, in first-seen order; the same number in two
+   repositories is two PRs. A session keeps the newest `maxPRs` (50): the report carries them all to every client on every push.
+3. **The repository is GitHub's own characters and lengths** (`prURL`: an owner of letters, digits, `-` and `_` up to 39, a
+   repository of those and `.` up to 100, never `.` or `..`, on `github.com` itself and not a host that ends in it). It reaches the
+   status bar and what a tool prints is the agent's to choose, so an escape or a newline in it is no pull request. The bar flattens
+   it as well (`collapseWhitespaceOneLine`), and BUG-50's classes are planted in it (`prs_test.go`).
+4. **`Own` is the origin remote of the directory the session runs in** (`agent.runningIn`: where it is now), read from the git
+   config by `gitref.Origin`: no subprocess (the prototype shelled out to `git config`; a process per ask costs every agent in a
+   fleet of thirty), when the directory changes (`agent.repo`, `repoDir`; a session that goes back to a directory reads it again),
+   and only when a tool result names a PR (`recordPRs` asks lazily), so ordinary output costs no read. A "no origin" is an answer
+   and is kept. A linked worktree's config is the main repository's, through `commondir`.
+   **The read is of a file an agent can write**, under the agent's own lock (`observe`), so it opens a regular file only (a FIFO
+   left where the config should be blocks an open for good, and one stalled `observe` stops every report: `readUpTo` also
+   serves `HEAD`), is bounded at 64 KiB and drops a line the bound cut, since `.../acme/wid` is a valid name for another
+   repository. It reads the remote as git writes it: https, ssh, git and scp-like, with userinfo, a port, `.git`, a quoted value,
+   a trailing `#` or `;` comment, the key on the section's own line, CRLF; on `github.com`, its port-443 host `ssh.github.com` or an
+   ssh alias `github.com-<alias>`. A remote that names none of these names none, and a session with no origin owns none.
+5. **The bar draws an own PR as `#412` and another's as `<repo>#17`** (the repository's short name): `PR #412, wake-landing#17`.
+
+**What it still cannot tell apart** is a PR the session *opened* from one it only *read*: the call that printed an address lived
+in a tool_use the scrape does not correlate to (`daemon/prs.go`). An own-repository PR a session only viewed reads as its own.
+The gaps are in `deferred.md`.
+
 ## 2026-12-23 — the sidebar says why a stopped agent stopped (the owner, via wake-orch, option C of the status-line mockups)
 
 The owner asked for a one-line status per agent in the sidebar and, before it was built, for mockups of a busy team on the real binary
@@ -8372,10 +8405,15 @@ columns), the status on the name's own row (B, fits only short names) and a pinn
    boundary to the 15 columns left (`wordCut`). A permission names the tool **the card asks about**, not `Agent.Tool`, which is the agent's
    latest call and moves with a second call in the same message or a subagent's ask; a card that names none (an interactive ask carries none,
    a card known only from a report copies the agent's own) leaves the agent's. A question of only blanks says nothing and leaves the tool.
-3. **A finished agent whose tools printed a pull request's address has `↗ PR #N` under its name**, while its turn is done (`turnDone`, the
-   `✔`): drawn at the end of **every** finished turn for as long as the session lives, since `Agent.prs` only grows and nothing resets it,
-   and gone while the agent works, is parked or has a dispatch running. It is a label, not news of a result. `N` is the **last** number the
-   agent's tools printed, not the highest and not the one it opened.
+3. **A finished agent whose turn printed an own-repository pull request has `↗ PR #N` under its name**, while its turn is done
+   (`turnDone`, the `✔`). It shows only a PR of **the session's own repository** (`rpc.PR.Own`, from the fix 2026-12-23 above) that was
+   **first seen during the turn that just ended** (`prSet.arrived`: each PR carries the start of the turn the client first saw it in, the
+   agent's `startedAt`, which persists until the next turn opens, and `withPRs` runs after `turnReported` so a report that opens a turn
+   and names a PR stamps the new turn). So it is that turn's news: it goes while the agent works, is not named again at the next turn's
+   end, and a PR found at attach, in a turn whose start this window did not see, another repository's, or an earlier turn's is none.
+   `N` is the last own PR that turn printed. No daemon timer and no new field on `Agent`; the stamps live in the set behind its pointer.
+   The owner's first version showed the last number any tool had printed, at every finished turn for the life of the session (the
+   adversarial review's finding), and he ruled the row waits for a trustworthy PR.
 4. **One line, never two, and `rowsFor` does not read a card.** The question changes what a blocked agent's tool row says, never whether
    there is one, so the window's heights and a click's row arithmetic do not depend on a lookup they cannot make. A blocked agent with no
    tool row (a report that named none) draws none, as before. A tool, a goal or a loop keeps the line over a PR.
@@ -8384,11 +8422,9 @@ columns), the status on the name's own row (B, fits only short names) and a pinn
    tool ("editing stamp.go") because a tool's name is Claude's vocabulary and only the airlock files spell it.
 6. **A multi-question ask shows its first question** while the pane's wizard is further on; the row does not follow the wizard's step.
 
-**What the PR row cannot say.** `Agent.prs` holds numbers only, and the daemon scrapes every tool result of the agent's own turns, not only
-`gh pr create` (`daemon/prs.go` names this: "PRs this session's tools surfaced"). So the row can show another repository's PR (the owner saw
-wake-landing's #16 and #17 under a Wake session), a PR the agent only read (`gh pr view`, `gh pr list`, a changelog it opened), or a number
-a later read moved it to, and it is drawn at every finished turn: a review agent that only read PRs shows one on its `✔` row, one row per
-finished agent for as long as the `✔` stands. The status bar's PR segment makes the same claim. The fix (carry the repository and whether
-the call created it, and draw only a PR the turn just finished made) is in `deferred.md`; wake-orch ruled it out of this change.
+**What the PR row still cannot say.** A PR the turn *opened* from one it only *read*: the scrape reads every tool result of the agent's own
+turn, and the call that printed an address lived in a tool_use it does not correlate to. So a turn in which a session ran `gh pr view` on a
+PR of its own repository, or opened a file naming one, shows `↗ PR #N` as it would for `gh pr create`. The gap is the daemon's
+(`decisions.md` 2026-12-23 above; `deferred.md`).
 
 `internal/ui/rosterask.go`, `cards.go`, `roster.go`, `internal/render/tool.go`; `rosterask_test.go`, `cmd/wake/sidebarasksscreen_unix_test.go`.

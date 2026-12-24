@@ -233,7 +233,7 @@ func TestRowsDrawsExactlyTheLinesRowsForPromises(t *testing.T) {
 		{Name: "a", State: rpc.StateBlocked, Tool: "Write"},
 		{Name: "a", State: rpc.StateBlocked},
 		{Name: "a"},
-		doneWith(320),
+		doneWith(ownPR(320)),
 		doneWith(),
 	} {
 		if got, want := len(Roster{}.rows(a, nil, rosterWidth)), rowsFor(a, nil); got != want {

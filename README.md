@@ -100,8 +100,8 @@ else in a new column, with `esc` to cancel; a Shift-click opens below the focuse
 delivers one. The search bar at the top of the sidebar filters the roster in place as you type, and each
 sidebar section is drawn as a box with its team as the top edge; the agents with no team have a `no team`
 box under `all · N`, which counts the fleet and scrolls with the list; it is a group like a team, with a channel and a chat of its own (`/chat none`).
-A blocked agent's tool row opens with an amber `?` (a question shows the question itself, cut to the row), and a finished agent whose tools
-printed a pull request's address has `↗ PR #N` under its name: the last number printed, with no repository. `⌃F` used to fork a conversation; that is
+A blocked agent's tool row opens with an amber `?` (a question shows the question itself, cut to the row), and a finished agent whose
+turn printed the address of a pull request in its own repository has `↗ PR #N` under its name until it speaks again (it does not say whether the agent opened it or only looked). `⌃F` used to fork a conversation; that is
 `/fork` now.
 
 A team's header can also be opened as a **chat of its own**, a pane that shows that team and nothing else (`group chat · backend`): drag the header out,

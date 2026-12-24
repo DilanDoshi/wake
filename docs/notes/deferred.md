@@ -7062,16 +7062,33 @@ transcript's start (`decisions.md`, 2026-12-17). Left out on purpose:
   master of a pty whose client has exited succeeds, so a test for the fix could not go red. *Closes with:* `send` exiting on `ok: false`,
   once a platform or a failure that returns it can be reproduced.
 
+## FROM `fix/pr-repo-kept`, 2026-12-23 — what keeping a PR's repository left out
+
+- **A fork's session owns none of the upstream's PRs.** `own` is the `origin` remote only. A contributor whose origin is their fork and who
+  opens a PR to the upstream sees it drawn as `widgets#412`, the upstream's name, not `#412`. *Closes with:* reading the `upstream` remote
+  too, if anyone works that way here.
+- **A remote git rewrites is not read as rewritten.** `url.<base>.insteadOf` (`gh:acme/widgets`), `include` and `includeIf`, `config.worktree`
+  and the global config are not followed: the answer is "no own" and a PR is drawn by its repository, which is the safe side. The ssh
+  aliases read are `github.com-<alias>` and `ssh.github.com`; any other alias of the host names none.
+- **A GitHub Enterprise host is not read**, in the remote or in an address: `prURL` has only ever matched `github.com`, and that includes the
+  data-residency hosts (`*.ghe.com`).
+- **The own repository is read when the session's directory changes, not when its remote changes under it.** A `git remote set-url` in a
+  session's own repository is seen the next time the session's directory changes.
+- **Two other repositories with the same short name and number draw alike**: `a/widgets#7` and `b/widgets#7` are both `widgets#7`. *Closes with:*
+  the owner in the label when two on one bar share a name.
+- **A hung mount under a session's directory stalls the read.** A regular-file check keeps a FIFO out, but `os.Stat` of a path on an
+  unresponsive network mount blocks, and `Origin` runs under the agent's lock. *Closes with:* resolving the origin outside `observe`.
+- **A GitHub username can carry more than the characters read** (an Enterprise Managed User's `handle_SHORTCODE` is read; anything else
+  outside `[A-Za-z0-9_-]` is not): a PR in such an owner is not scraped at all.
+- **Create versus view is still not told.** A PR in the session's own repository that it only read is drawn as `#412`, as one it created.
+
 ## FROM `feat/sidebar-ask-lines`, 2026-12-23 — what the sidebar's status rows left out
 
-- **`↗ PR #N` and the status bar's PR segment name a number, not a repository, and not a PR the agent opened.** The daemon scrapes
-  `github.com/<owner>/<repo>/pull/<N>` from **every** tool result of the agent's own turns and keeps `N` in first-seen order
-  (`daemon/prs.go`'s `recordPRs`, `rpc.SessionStatus.PRs`, `Agent.prs`, which only grows). So: a PR another repository holds reads as the
-  session's own (the owner saw wake-landing's #16 and #17 under a Wake session); a `gh pr view 318` after a `gh pr create` (#320) moves the
-  row to #318; a `gh pr list`, a `Read` of a changelog or a `WebFetch` feeds it too, and the row shows the last number printed; and the row
-  comes back at the end of **every** later finished turn, long after the PR merged. A review agent that only read PRs shows one on its ✔ row.
-  *Proposed fix, a separate change:* carry `owner/repo` and whether the call was a `gh pr create` through the report, draw the number only
-  when it is the session's own repository's and was created in the turn that just finished (or drop the row for a PR the agent merely read).
+- **`↗ PR #N` is the turn's own-repository PR, not necessarily one the turn opened.** The scrape cannot tell `gh pr create` from `gh pr view`
+  or a file that names a PR (`daemon/prs.go`), so a turn that only read an own-repository PR shows it. *Closes with:* the daemon marking an
+  address printed by a `gh pr create` result, which needs the call correlated to its result.
+- **A PR printed in a turn this window did not watch start is never named**: one found at attach, or in a turn already running when this
+  window attached, has no stamp to match (`prSet.arrived` is zero). A window that opens after the turn ended shows no row for it either.
 - **A multi-question ask stays on its first question in the sidebar** while the pane's wizard is on the second or third; the row reads
   `Card.firstQuestion`. A first-unanswered lookup would read `Card.Choice` and `Typed` on every frame for every blocked row.
 - **A blocked agent whose report names no tool draws no `?` row, whatever its card says.** `rowsFor` cannot read a card, so a row that

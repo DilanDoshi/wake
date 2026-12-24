@@ -27,7 +27,8 @@ func TestTheSidebarSaysWhyAStoppedAgentStopped(t *testing.T) {
 	withScriptedAgent(t, scriptSidebarAsks)
 	t.Setenv("WAKE_SOCKET", tempSocket(t))
 
-	s := startWakeInAConversation(t, boxCols, 34)
+	// In a repository whose origin is the one the PR's address names: only its own repository's PR is news.
+	s := startWakeIn(t, repoDirWithOrigin(t, "git@github.com:acme/harbor.git"), boxCols, 34, cmdNew)
 	s.await("ready")
 	s.send("\x17") // ⌃W: the opened pane closes, main chat keeps the keys
 	s.await("main chat")

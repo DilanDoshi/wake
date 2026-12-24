@@ -89,17 +89,19 @@ func wordCut(text string, room int) string {
 	return cut + ellipsis
 }
 
-// prRowShown is whether a finished agent that opened a pull request draws its
-// row: whenever its turn is done (the ✔), for as long as the session lives, since
-// Agent.prs only grows. It goes while the agent works and returns at each turn's end.
-// subRunning is the agent's own running dispatches, which hold the done mark back.
+// prRowShown is whether a finished agent draws a pull-request row: its turn is done (the ✔) and this turn
+// printed the address of a PR in the session's own repository, first seen while it ran (prSet.newestOwnIn).
+// So it is the turn's news, drawn at its end and gone with the next turn, not a label the session wears for
+// good, and a PR of another repository or one an earlier turn printed is not named. subRunning is the agent's
+// own running dispatches, which hold the done mark back.
 func prRowShown(a Agent, subRunning bool) bool {
-	return len(a.prs.numbers()) > 0 && turnDone(a, subRunning)
+	_, ok := a.prs.newestOwnIn(a.startedAt)
+	return ok && turnDone(a, subRunning)
 }
 
-// prRow is the newest pull request the agent's tools surfaced. The number alone:
-// nothing on the wire names the repository.
+// prRow is the PR the row names: the last own one this turn printed. The number alone, since the row is
+// under an agent of that repository. It cannot tell a PR the turn opened from one it only read.
 func prRow(a Agent) string {
-	nums := a.prs.numbers()
-	return prMark + strconv.Itoa(nums[len(nums)-1])
+	pr, _ := a.prs.newestOwnIn(a.startedAt)
+	return prMark + strconv.Itoa(pr.Num)
 }

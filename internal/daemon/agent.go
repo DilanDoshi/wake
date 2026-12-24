@@ -198,11 +198,10 @@ type agent struct {
 	// the report carries the result. See rpc.SessionStatus.Credential.
 	keySource, tokenSource string
 
-	// prs is the GitHub pull requests this session has opened, scraped from the
-	// tool result `gh pr create` prints and carried on the report so a client that
-	// attached after the PR was opened still learns it - Commands' own reason. It
-	// only accumulates; see prs.go and rpc.SessionStatus.PRs.
-	prs []int
+	// prs is the GitHub pull requests this session's tools printed (prs.go), on the report so a
+	// client that attached later learns them. repo is where the session runs, read from repoDir's origin.
+	prs           []rpc.PR
+	repo, repoDir string
 
 	// goalCondition is the native /goal this session has set, "" for none. See goal.go.
 	goalCondition string
@@ -528,7 +527,7 @@ func (a *agent) observe(ev core.Event) (learned bool) {
 	// - the ev.Subagent==nil gate is the tree's own rule for tool activity (fold,
 	// rollup, checklist all keep it). See prs.go.
 	if ev.Kind == core.KindToolResult && ev.Subagent == nil {
-		a.prs = recordPRs(a.prs, ev.Text)
+		a.prs = recordPRs(a.prs, ev.Text, a.ownRepo)
 	}
 	if ev.Kind == core.KindGoal && ev.Goal != nil {
 		a.goalCondition = foldGoal(a.goalCondition, *ev.Goal)
