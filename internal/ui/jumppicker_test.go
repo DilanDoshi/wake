@@ -452,12 +452,16 @@ func TestOpeningItHidesTheCompletionMenuUnderIt(t *testing.T) {
 	}
 }
 
-// One menu at a time: the effort picker and /status give way, as the resume picker's do.
+// One menu at a time: the /effort box and /status give way, as the resume picker's do.
 func TestOpeningItTakesTheOtherMenusDown(t *testing.T) {
 	a := blueFleet(t, 140, 44)
 	a = a.openPicker(effortCommand, []string{"s1"})
 	a.statusUI = StatusView{Pane: a.focus}
-	a = jumpOpened(t, a)
+	// Not by ⌃F: the /effort box is a search box and holds that key itself.
+	a = a.openJump("")
+	if !a.jumpPicker.Open() {
+		t.Fatal("the jump picker did not open")
+	}
 	if a.picker.Open() {
 		t.Error("the /effort picker stayed up under the jump box")
 	}

@@ -355,6 +355,7 @@ var teaKeysNotRead = map[string]bool{"KeyRunes": true}
 var typesInto = map[string][]string{
 	"resumePickerKey": {"KeySpace", "KeyBackspace"},
 	"jumpKey":         {"KeySpace", "KeyBackspace"},
+	"pickerKey":       {"KeySpace", "KeyBackspace"},
 	"barKey":          {"KeySpace", "KeyBackspace"},
 	"workflowKey":     {"KeySpace", "KeyBackspace"},
 	"helpKey":         {"KeySpace"},
@@ -364,7 +365,7 @@ var typesInto = map[string][]string{
 // App.key and App.update call. A surface split across methods lists each.
 var surfaceHandlers = map[string][][2]string{
 	"boardKey":        {{"board.go", "boardKey"}},
-	"pickerKey":       {{"picker.go", "pickerKey"}},
+	"pickerKey":       {{"picker.go", "pickerKey"}, {"choicepicker.go", "choiceKey"}},
 	"rewindKey":       {{"rewind.go", "rewindKey"}},
 	"resumePickerKey": {{"resumepicker.go", "resumePickerKey"}},
 	"jumpKey":         {{"jumppicker.go", "jumpKey"}},
