@@ -73,6 +73,24 @@ func TestReverseLinesIsTheForwardLinesBackwards(t *testing.T) {
 	}
 }
 
+// A line a gigabyte long is dropped, and never held: what is carried between blocks stays within the
+// longest line kept, whatever the file holds.
+func TestAReadGoingBackNeverCarriesMoreThanTheLongestLineItKeeps(t *testing.T) {
+	const maxLine = 50
+	c := backLine{maxLine: maxLine, fn: func([]byte) bool { return true }}
+	middle := bytes.Repeat([]byte("x"), 30) // thirty bytes of one line's middle, forty times over
+	for i := range 40 {
+		c.block(middle)
+		if len(c.tail) > maxLine {
+			t.Fatalf("after %d blocks of one line %d bytes are carried, more than the %d a line may be", i+1, len(c.tail), maxLine)
+		}
+	}
+	c.block([]byte("ab\n")) // the line's start: the whole line is dropped
+	if c.skipping || len(c.tail) > maxLine {
+		t.Errorf("after the long line's start skipping=%v with %d bytes carried", c.skipping, len(c.tail))
+	}
+}
+
 func TestReverseLinesStopsReadingWhenAskedTo(t *testing.T) {
 	content := strings.Repeat("a line of text\n", 5000)
 	ra := &countingReaderAt{ra: bytes.NewReader([]byte(content))}
