@@ -3,9 +3,13 @@
 package main
 
 import (
+	"regexp"
 	"strings"
 	"testing"
 )
+
+// foldPointerLine is the fold's pointer: how many lines it hides, and how to open them.
+var foldPointerLine = regexp.MustCompile(`\+\d+ lines · ⌃E or click to expand`)
 
 // On a real screen: a long reply folds in main chat to its first rows and a
 // pointer that counts lines, not the stub tokens claude wrote on the frame; ⌃E
@@ -28,8 +32,8 @@ func TestALongReplyFoldsToItsFirstRowsAndTheSwitchDrawsItWhole(t *testing.T) {
 	if !strings.Contains(s.text(), longReplyTicket(4)) || strings.Contains(s.text(), longReplyTicket(5)) {
 		t.Fatalf("the reply is not folded to its first six rows:\n%s", s.dump())
 	}
-	if !strings.Contains(s.text(), "+") || strings.Contains(s.text(), "tokens") {
-		t.Fatalf("the pointer counts something other than lines:\n%s", s.dump())
+	if !foldPointerLine.MatchString(s.text()) || strings.Contains(s.text(), "tokens") {
+		t.Fatalf("the pointer does not count lines (or names tokens):\n%s", s.dump())
 	}
 	t.Logf("SCREENSHOT folded:\n%s", s.dump())
 

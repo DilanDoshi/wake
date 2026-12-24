@@ -107,6 +107,9 @@ func (r Room) relaid(old Room, lines []roomLine, changed uint64) Room {
 // opens. No lineMoves: the keystroke that reaches this already cleared the
 // selection (App.cleared), so there is nothing to carry across the re-render.
 func (r Room) toggleExpandAll() Room {
+	if r.foldOff {
+		return r // nothing is folded, so there is nothing to open or fold back
+	}
 	r.expandAll = !r.expandAll
 	if !r.expandAll {
 		r.expanded = nil

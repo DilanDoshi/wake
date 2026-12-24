@@ -41,7 +41,7 @@ and the 2026-09-29 audit found over forty entries still reading as open that wer
 ## FROM `feat/fold-long-replies`, 2026-12-23 — what the fold and its switch left out
 
 - **`/groupchat-fold` is not remembered.** It is this window's, set again after a restart. A kept setting needs a file, and
-  `friends.json` is the friend's by the owner's 2026-10-27 OK and no timestamps file exists on this tree; the owner's word first.
+  `friends.json` is the friend's by the owner's 2026-10-27 OK, so a setting kept there or anywhere else is a state file; the owner's word first.
   *Closes with:* a setting in a file the owner names, read where `friendsFor` reads the friend.
 - **No split between main chat and team chats.** "On in main chat, off in a team chat" (they are quieter) is one more word on the
   command and one `Room` predicate; nothing asks for it yet. *Closes with:* the owner's ask.

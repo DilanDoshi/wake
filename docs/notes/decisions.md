@@ -35,9 +35,10 @@ paragraph and the second the blank row under it; the pointer named only `⌃D`, 
   (`Room.foldOff`; `eachRoom` sets main chat and every open team chat, and a chat opened later is seeded from main chat's), covering an
   agent's reply, a peer's message and a `!cmd`'s output, since they share the machinery. Either way it drops what `⌃E` or a click had opened
   and returns the reader to the newest line, as `⌃E` does; off, a click on a long message opens nothing. The word `groupchat-fold` was free
-  (no claude command, no fixture) and `/groupchat-filter` is its sibling.
-- **Not remembered.** `friends.json` is the friend's, by the owner's 2026-10-27 OK, and no timestamps file exists on this tree; a setting
-  there or a new state file is the owner's call (`deferred.md`).
+  (no claude command, no fixture) and `/groupchat-filter` is its sibling. **With folding off a peer's message wears no `may relay others' content`
+  mark**: the mark is for a fold the reader opened (2026-12-16), and nothing is opened when nothing folds. `⌃E` does nothing then either.
+- **Not remembered.** `friends.json` is the friend's, by the owner's 2026-10-27 OK, so a setting kept
+  there or in a new file is a state file, the owner's call (`deferred.md`).
 - **A possible follow-up, not built:** on for main chat, off for team chats (they are quieter). One more word on the command and one
   `Room` predicate (main chat folds, a channel, a team chat or a narrowed view does not).
 

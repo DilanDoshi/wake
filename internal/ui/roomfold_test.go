@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	tea "github.com/charmbracelet/bubbletea"
+	"github.com/charmbracelet/lipgloss"
 
 	"github.com/DilanDoshi/wake/internal/core"
 	"github.com/DilanDoshi/wake/internal/notice"
@@ -22,22 +23,41 @@ const (
 	foldWords    = "click to expand"
 )
 
+// The three long things a room folds, as events.
+func foldReply() core.Event {
+	return core.Event{Kind: core.KindAssistantText, SessionID: "s1", Text: longRoomReply(foldTail)}
+}
+
+func foldPeer() core.Event {
+	var rows []string
+	for i := 0; i < 10; i++ {
+		rows = append(rows, "peer-row-"+string(rune('0'+i)))
+	}
+	return core.Event{Kind: core.KindCrossSession, SessionID: "s1", FromName: "planner", Text: strings.Join(rows, "\n")}
+}
+
+func foldBang() core.Event {
+	var rows []string
+	for i := 0; i < 6; i++ {
+		rows = append(rows, "bang-row-"+string(rune('0'+i)))
+	}
+	return core.Event{Kind: core.KindUserText, Shell: true, Text: "@sydney !printf rows\n" + strings.Join(rows, "\n")}
+}
+
+var switchSydney = Agent{ID: "s1", Name: "sydney"}
+
+// withFolds appends the three to a room.
+func withFolds(r Room) Room {
+	r = r.Append(foldReply(), switchSydney)
+	r = r.Append(foldPeer(), switchSydney)
+	return r.Append(foldBang(), Agent{})
+}
+
 // foldedRoom is a room holding one long reply, one long peer message and one long
 // bang's output, all folded as a room folds them by default.
 func foldedRoom(t *testing.T) Room {
 	t.Helper()
-	sydney := Agent{ID: "s1", Name: "sydney"}
-	var peer, bang []string
-	for i := 0; i < 10; i++ {
-		peer = append(peer, "peer-row-"+string(rune('0'+i)))
-	}
-	for i := 0; i < 6; i++ {
-		bang = append(bang, "bang-row-"+string(rune('0'+i)))
-	}
-	r := NewRoom().SetSize(80, 300)
-	r = r.Append(core.Event{Kind: core.KindAssistantText, SessionID: "s1", Text: longRoomReply(foldTail)}, sydney)
-	r = r.Append(core.Event{Kind: core.KindCrossSession, SessionID: "s1", FromName: "planner", Text: strings.Join(peer, "\n")}, sydney)
-	r = r.Append(core.Event{Kind: core.KindUserText, Shell: true, Text: "@sydney !printf rows\n" + strings.Join(bang, "\n")}, Agent{})
+	r := withFolds(NewRoom().SetSize(80, 300))
 	if shown := roomShown(r, 80, 300); strings.Count(shown, foldWords) != 3 {
 		t.Fatalf("setup: the room should hold three folds, not %d:\n%s", strings.Count(shown, foldWords), shown)
 	}
@@ -69,6 +89,12 @@ func TestTurningFoldingOnDropsWhatWasOpened(t *testing.T) {
 	if !strings.Contains(roomShown(opened, 80, 300), foldTail) {
 		t.Fatal("setup: ⌃E did not open the reply")
 	}
+	if off := opened.WithFolding(false); off.expandAll || len(off.expanded) != 0 {
+		t.Error("turning folding off left what ⌃E opened set")
+	}
+	if on := opened.WithFolding(true); on.expandAll || len(on.expanded) != 0 {
+		t.Error("turning folding on, while it was on, left what ⌃E opened set")
+	}
 	back := opened.WithFolding(false).WithFolding(true)
 	if shown := roomShown(back, 80, 300); strings.Contains(shown, foldTail) || strings.Count(shown, foldWords) != 3 {
 		t.Errorf("a ⌃E from before survived folding being turned off and on:\n%s", shown)
@@ -85,33 +111,126 @@ func TestTurningFoldingOnDropsWhatWasOpened(t *testing.T) {
 	}
 }
 
-// With nothing folded a click has nothing to open, and must not leave an open
-// behind for the day folding comes back.
+// With nothing folded a click has nothing to open - on a reply, a peer's message or
+// a bang's output alike - and must not leave an open behind for the day folding
+// comes back; ⌃E has nothing to open either and must not move the reader.
 func TestAClickOnAWholeMessageWhileFoldingIsOffOpensNothing(t *testing.T) {
 	r := foldedRoom(t)
-	line, _ := expandableLine(t, r)
-	off := r.WithFolding(false)
-	next, ok := off.toggleLine(line)
-	if ok || len(next.expanded) != 0 {
-		t.Errorf("a click with folding off opened something (ok=%v, opens=%d)", ok, len(next.expanded))
+	spans := r.roomSpans(r.said.slice(r.said.first(), r.said.len()))
+	clicked := 0
+	for _, l := range r.said.slice(r.said.first(), r.said.len()) {
+		if !roomCollapsible(l.ev, r.blockWidth()) {
+			continue
+		}
+		clicked++
+		if _, ok := r.toggleLine(spans[l.id].first); !ok {
+			t.Fatalf("setup: a click on a %v does not open it while folding is on", l.ev.Kind)
+		}
+		next, ok := r.WithFolding(false).toggleLine(spans[l.id].first)
+		if ok || len(next.expanded) != 0 {
+			t.Errorf("a click on a whole %v opened something (ok=%v, opens=%d)", l.ev.Kind, ok, len(next.expanded))
+		}
+	}
+	if clicked != 3 {
+		t.Fatalf("setup: %d clickable lines, want the reply, the peer message and the bang", clicked)
+	}
+}
+
+func TestCtrlEWhileFoldingIsOffChangesNothingAndMovesNobody(t *testing.T) {
+	off := foldedRoom(t).WithFolding(false).ScrollUp(4)
+	got := off.toggleExpandAll()
+	if got.expandAll || got.tr.scroll != off.tr.scroll {
+		t.Errorf("⌃E with nothing folded set expandAll=%v and moved the reader from %d to %d", got.expandAll, off.tr.scroll, got.tr.scroll)
+	}
+}
+
+// A message arriving, or a room redrawn, while folding is off is drawn whole too:
+// the appended line is drawn on its own path, not the rebuild's.
+func TestAMessageArrivingWhileFoldingIsOffDrawsWhole(t *testing.T) {
+	r := withFolds(NewRoom().SetSize(80, 300).WithFolding(false))
+	shown := roomShown(r, 80, 300)
+	for _, tail := range []string{foldTail, foldPeerTail, foldBangTail} {
+		if !strings.Contains(shown, tail) {
+			t.Errorf("a message that arrived with folding off is folded: %q is hidden:\n%s", tail, shown)
+		}
+	}
+	if strings.Contains(shown, foldWords) {
+		t.Errorf("a pointer is drawn with folding off:\n%s", shown)
+	}
+	if again := roomShown(r.SetSize(90, 300), 90, 300); !strings.Contains(again, foldTail) || strings.Contains(again, foldWords) {
+		t.Errorf("a resize folded a message while folding is off:\n%s", again)
+	}
+}
+
+// The mark on a peer's head is for a fold the reader opened (2026-12-16); with
+// nothing folded nothing is opened, so no peer line wears it.
+func TestNoPeerLineWearsTheRelayMarkWhileFoldingIsOff(t *testing.T) {
+	peer := foldPeer()
+	peer.RelaysOthers = true
+	on := NewRoom().SetSize(80, 300).Append(peer, switchSydney)
+	if shown := roomShown(on, 80, 300); strings.Contains(shown, relayMark) {
+		t.Fatalf("setup: a folded peer line wears the mark:\n%s", shown)
+	}
+	if shown := roomShown(on.toggleExpandAll(), 80, 300); !strings.Contains(shown, relayMark) {
+		t.Fatalf("setup: an opened peer line does not wear the mark:\n%s", shown)
+	}
+	off := NewRoom().SetSize(80, 300).WithFolding(false).Append(peer, switchSydney)
+	if shown := roomShown(off, 80, 300); strings.Contains(shown, relayMark) || !strings.Contains(shown, foldPeerTail) {
+		t.Errorf("with folding off the peer line wears the mark or is not whole:\n%s", shown)
+	}
+}
+
+// The DM hint is whole or absent: it stays at exactly the width that holds it and
+// goes one column under.
+func TestTheDMHintGoesAtExactlyTheWidthThatCannotHoldIt(t *testing.T) {
+	const hidden = 24
+	fits := lipgloss.Width(foldPointer(hidden, "", 1000) + replyFoldTail)
+	if got := foldPointer(hidden, replyFoldTail, fits); !strings.HasSuffix(got, openDMHint) {
+		t.Errorf("the hint was dropped at width %d, which holds the whole pointer: %q", fits, got)
+	}
+	if got := foldPointer(hidden, replyFoldTail, fits-1); strings.Contains(got, openDMHint) {
+		t.Errorf("the hint was kept at width %d, one under the whole pointer: %q", fits-1, got)
+	}
+}
+
+// The agent's cap is the one gate ⌃E and a click read: a reply the height of the
+// cap has no fold to open, one row more has.
+func TestAReplyIsCollapsibleExactlyPastTheRowCap(t *testing.T) {
+	const w = 60
+	at := core.Event{Kind: core.KindAssistantText, Text: codeBlockRenderingTo(t, roomInlineRows, w)}
+	past := core.Event{Kind: core.KindAssistantText, Text: codeBlockRenderingTo(t, roomInlineRows+1, w)}
+	if roomCollapsible(at, w) || !roomCollapsible(past, w) {
+		t.Errorf("collapsible at the cap = %v, one past = %v; want false, true", roomCollapsible(at, w), roomCollapsible(past, w))
 	}
 }
 
 func TestGroupchatFoldCommandSetsFolding(t *testing.T) {
 	enter := tea.KeyMsg{Type: tea.KeyEnter}
+	set := SlashPrefix + groupchatFoldCommand
 	for _, c := range []struct {
+		name    string
+		first   string // typed first, to start from a state; "" for the default
 		draft   string
 		wantOff bool
 		notice  string
 	}{
-		{SlashPrefix + groupchatFoldCommand + " off", true, roomFoldOff},
-		{SlashPrefix + groupchatFoldCommand + " on", false, roomFoldOn},
+		{"off from on", "", set + " off", true, roomFoldOff},
+		{"off again", set + " off", set + " off", true, roomFoldOff},
+		{"on from off", set + " off", set + " on", false, roomFoldOn},
+		{"on again", "", set + " on", false, roomFoldOn},
 	} {
-		a := newRoomApp(t).withSize(200, 40)
-		got, _ := pressKey(a.withDraft(c.draft), enter)
-		if got.room.foldOff != c.wantOff || notice.Count(c.notice) != 1 {
-			t.Errorf("%q: foldOff=%v, notice reported %d times; want foldOff=%v and one report", c.draft, got.room.foldOff, notice.Count(c.notice), c.wantOff)
-		}
+		t.Run(c.name, func(t *testing.T) {
+			a := newRoomApp(t).withSize(200, 40)
+			if c.first != "" {
+				a, _ = pressKey(a.withDraft(c.first), enter)
+				a, _ = pressKey(a, tea.KeyMsg{Type: tea.KeyEsc})
+			}
+			notice.Reset()
+			got, _ := pressKey(a.withDraft(c.draft), enter)
+			if got.room.foldOff != c.wantOff || notice.Count(c.notice) != 1 {
+				t.Errorf("%q: foldOff=%v, notice reported %d times; want foldOff=%v and one report", c.draft, got.room.foldOff, notice.Count(c.notice), c.wantOff)
+			}
+		})
 	}
 }
 
@@ -174,7 +293,7 @@ func TestGroupchatFoldHasItsHelpLine(t *testing.T) {
 	if !ok {
 		t.Fatal("/groupchat-fold has no help line")
 	}
-	if h.args != "[on|off]" || h.what != "whether a long reply folds to a few rows in main chat and team chats; bare flips it" {
+	if h.args != "[on|off]" || h.what != "whether long replies, peer messages and command output fold in main chat and team chats; bare flips it" {
 		t.Errorf("/groupchat-fold's help reads %q %q", h.args, h.what)
 	}
 }

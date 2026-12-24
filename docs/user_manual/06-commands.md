@@ -177,7 +177,7 @@ command that ships without a line here fails the build; `/wake-help` draws the s
 /wake-help [<filter>]               every key and command Wake has, narrowed as you type; read-only (see below)
 /friends [skip|ollie|bo|puff|none]  the friend on the usage bar; bare opens a picker that previews in the corner
 /groupchat-filter [on|off]          whether a lone @name narrows main chat and team chats by default (bare reports)
-/groupchat-fold [on|off]            whether a long reply folds to a few rows in main chat and team chats (bare flips it; this window only)
+/groupchat-fold [on|off]            whether long replies, peer messages and command output fold in main chat and team chats (bare flips it; this window only)
 /clear                              in main chat or a team chat only: empty it in this window (agents untouched)
 /reauth                             recover a fleet knocked out by an expired shared login
 /mcp [@who]                         an agent's MCP servers: their pages, sign in and out, reconnect, on/off, tools (see below)

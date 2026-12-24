@@ -99,9 +99,8 @@ const (
 	crossSessionArrow = " → "
 
 	// collapsedFormat is a plan card's pointer: how much there is, and the key
-	// that opens it. collapsedNoCount is the same line without the figure.
-	collapsedFormat  = "⤷ %s · " + openDMHint
-	collapsedNoCount = "⤷ " + openDMHint
+	// that opens it.
+	collapsedFormat = "⤷ %s · " + openDMHint
 
 	// unnamedSpeaker heads a line from an agent this client has no name for
 	// yet. Reachable: fan-out starts before a spawn is confirmed, so an event
@@ -219,8 +218,7 @@ func agentSaid(text string, a Agent, width int, expanded bool) string {
 // the sender's own turn in the room - the receiving session after an arrow in its
 // own colour when it is known (to.Name), then the body in Muted, folded past
 // peerFoldRows (peerfold.go). Dimmer than a reply so an incoming message reads
-// apart from the agent's own words (crossSessionBody); no token count, since a
-// peer message is not this fleet's spend.
+// apart from the agent's own words (crossSessionBody).
 func crossSaid(ev core.Event, a, to Agent, width int, expanded bool) string {
 	name, recipient := crossSessionLead+speaker(a), ""
 	if to.Name != "" {
@@ -267,26 +265,9 @@ func renderedRows(rendered string) int {
 	return strings.Count(r, "\n") + 1
 }
 
-// collapsed is a long piece of writing as a pointer: the opening lines, and
-// how to reach the rest. A plan card is its one caller (cards_blocks.go), keeping
-// cardPlanLines because the reader is being asked to approve the thing rather than
-// to decide whether to look at it.
-//
-// It takes the *rendered* markdown rather than the source, so the caller that
-// measured a block's height reuses that one render instead of paying glamour's
-// mutex a second time. count is how much there is to read, in the reader's unit,
-// and is the caller's to pass because only it still holds the source.
-func collapsed(rendered, count string, width, keep int) string {
-	line := collapsedNoCount
-	if count != "" {
-		line = fmt.Sprintf(collapsedFormat, count)
-	}
-	return foldWithPointer(rendered, line, width, keep)
-}
-
 // foldWithPointer is the first keep lines of a rendered block and a pointer line under
-// them, in the hint colour - what collapsed draws, and a peer's fold with its own
-// pointer (peerfold.go).
+// them, in the hint colour - a reply's and a peer's fold (peerfold.go) and a plan
+// card's (cards_blocks.go).
 func foldWithPointer(rendered, pointer string, width, keep int) string {
 	lines := strings.Split(strings.Trim(rendered, "\n"), "\n")
 	kept := lines[:min(len(lines), max(keep, 1))]

@@ -42,7 +42,7 @@ var commandHelp = map[string]commandHelpLine{
 	boardCommand:           {"", "the fleet as one row per agent; ⇥ tiles it into a live wall"},
 	loginCommand:           {"", "the auth panel: sign in, or check whether this machine is"},
 	groupchatFilterCommand: {"[on|off]", "whether a lone " + agentPrefix + "name narrows main chat and team chats by default; bare reports"},
-	groupchatFoldCommand:   {"[on|off]", "whether a long reply folds to a few rows in main chat and team chats; bare flips it"},
+	groupchatFoldCommand:   {"[on|off]", "whether long replies, peer messages and command output fold in main chat and team chats; bare flips it"},
 	reauthCommand:          {"", "recover sessions an expired shared login knocked out"},
 	workflowsCommand:       {"", "a Workflow run's phases and agents: filter, stop or save one"},
 	statusCommand:          {"", "an agent's own facts: state, ids, model, context, effort, team, builds, and what this window holds; read-only"},
