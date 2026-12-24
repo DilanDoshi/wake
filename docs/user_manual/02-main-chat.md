@@ -172,6 +172,12 @@ with the tool they are waiting on, then working agents stalest-first, then idle.
 short terminal the list gets cut — and it is cut from the *idle* end, so what needs you is never
 what disappears. The wheel over the sidebar scrolls the rest into view.
 
+A blocked agent's tool row opens with an amber `?` where a working agent's has `⏺`, and one waiting on a
+question shows the question itself, cut to the row at a word boundary (`? Bind the dev…`). An agent that
+has finished its turn, and whose tools printed a pull request's address, has `↗ PR #320` under its name
+whenever it is finished. The number is all Wake has: the last one printed, with no repository, so a PR the
+agent only looked at reads the same as one it opened.
+
 At the top of the sidebar is a **search bar** (three rows). Click it and type a few letters of a name:
 the sidebar narrows to the agents that match, in the order it already had, and a team with no match drops
 out. The count beside what you typed says how many matched (`5/41`). `↑↓` or `⇧↑↓` move the cursor over

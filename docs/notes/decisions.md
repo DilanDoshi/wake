@@ -8354,3 +8354,41 @@ in the fake. A new such fake takes the same shift.
   the daemon's and core's usage-limit and login-retry tests give `hit` and `now` explicitly.
 - The age formatters (`ago`, `age`) are display-only and no test asserts a fixed date through them.
 - `fakeagentusage_test.go`, `fakeagentusagemenu_test.go` and `demo/agent/claude` build their times from the clock.
+
+## 2026-12-23 — the sidebar says why a stopped agent stopped (the owner, via wake-orch, option C of the status-line mockups)
+
+The owner asked for a one-line status per agent in the sidebar and, before it was built, for mockups of a busy team on the real binary
+(four options on one capture; the owner's words: "adding that might add too much clutter in the sidebar"). **He picked C: a status only for
+the agents that need him or have news.** Not built: a status row under every agent (A, +5 rows for six agents, mostly prose cut to 17
+columns), the status on the name's own row (B, fits only short names) and a pinned detail block for the cursored agent (D, 4 fixed rows).
+
+1. **A blocked agent's tool row opens with an amber `?`** where a running tool has the `⏺` (`render.Call.Mark`; the parts keep their own
+   dim, since a dim wrapped round the line ends at the mark's reset). Before this a blocked row drew the same bullet as a running one and
+   only the colour of the name said it was waiting.
+2. **What the row says is its oldest card's** (`Cards.For`, as the agent's pane reads it). A pending question takes the tool's place:
+   `AskUserQuestion` has no argument, so the row said only `⏺ AskUserQuestion` and the question lived on a card the roster never sees. The
+   card holds its first question flattened when it is built (`Card.firstQuestion`, `collapseWhitespaceOneLine`), the drawn roster holds the
+   cards (`Roster.WithAsks`, a pointer, as `retrying` is, so the cursor tests can still compare whole rosters) and the row cuts it at a word
+   boundary to the 15 columns left (`wordCut`). A permission names the tool **the card asks about**, not `Agent.Tool`, which is the agent's
+   latest call and moves with a second call in the same message or a subagent's ask; a card that names none (an interactive ask carries none,
+   a card known only from a report copies the agent's own) leaves the agent's. A question of only blanks says nothing and leaves the tool.
+3. **A finished agent whose tools printed a pull request's address has `↗ PR #N` under its name**, while its turn is done (`turnDone`, the
+   `✔`): drawn at the end of **every** finished turn for as long as the session lives, since `Agent.prs` only grows and nothing resets it,
+   and gone while the agent works, is parked or has a dispatch running. It is a label, not news of a result. `N` is the **last** number the
+   agent's tools printed, not the highest and not the one it opened.
+4. **One line, never two, and `rowsFor` does not read a card.** The question changes what a blocked agent's tool row says, never whether
+   there is one, so the window's heights and a click's row arithmetic do not depend on a lookup they cannot make. A blocked agent with no
+   tool row (a report that named none) draws none, as before. A tool, a goal or a loop keeps the line over a PR.
+5. **Nothing for a working or parked agent, nor for an idle one that has not just finished**, and the text is what the fold already held:
+   `Agent.Tool`/`ToolArg`, a card's tool and first question, and `Agent.prs`. No new frame, no daemon change, no model call; no verb for a
+   tool ("editing stamp.go") because a tool's name is Claude's vocabulary and only the airlock files spell it.
+6. **A multi-question ask shows its first question** while the pane's wizard is further on; the row does not follow the wizard's step.
+
+**What the PR row cannot say.** `Agent.prs` holds numbers only, and the daemon scrapes every tool result of the agent's own turns, not only
+`gh pr create` (`daemon/prs.go` names this: "PRs this session's tools surfaced"). So the row can show another repository's PR (the owner saw
+wake-landing's #16 and #17 under a Wake session), a PR the agent only read (`gh pr view`, `gh pr list`, a changelog it opened), or a number
+a later read moved it to, and it is drawn at every finished turn: a review agent that only read PRs shows one on its `✔` row, one row per
+finished agent for as long as the `✔` stands. The status bar's PR segment makes the same claim. The fix (carry the repository and whether
+the call created it, and draw only a PR the turn just finished made) is in `deferred.md`; wake-orch ruled it out of this change.
+
+`internal/ui/rosterask.go`, `cards.go`, `roster.go`, `internal/render/tool.go`; `rosterask_test.go`, `cmd/wake/sidebarasksscreen_unix_test.go`.

@@ -7061,3 +7061,19 @@ transcript's start (`decisions.md`, 2026-12-17). Left out on purpose:
   and `key NAME esc esc enter` would exit 0 having delivered part of it. Nothing here can make that path answer: on macOS a write to the
   master of a pty whose client has exited succeeds, so a test for the fix could not go red. *Closes with:* `send` exiting on `ok: false`,
   once a platform or a failure that returns it can be reproduced.
+
+## FROM `feat/sidebar-ask-lines`, 2026-12-23 — what the sidebar's status rows left out
+
+- **`↗ PR #N` and the status bar's PR segment name a number, not a repository, and not a PR the agent opened.** The daemon scrapes
+  `github.com/<owner>/<repo>/pull/<N>` from **every** tool result of the agent's own turns and keeps `N` in first-seen order
+  (`daemon/prs.go`'s `recordPRs`, `rpc.SessionStatus.PRs`, `Agent.prs`, which only grows). So: a PR another repository holds reads as the
+  session's own (the owner saw wake-landing's #16 and #17 under a Wake session); a `gh pr view 318` after a `gh pr create` (#320) moves the
+  row to #318; a `gh pr list`, a `Read` of a changelog or a `WebFetch` feeds it too, and the row shows the last number printed; and the row
+  comes back at the end of **every** later finished turn, long after the PR merged. A review agent that only read PRs shows one on its ✔ row.
+  *Proposed fix, a separate change:* carry `owner/repo` and whether the call was a `gh pr create` through the report, draw the number only
+  when it is the session's own repository's and was created in the turn that just finished (or drop the row for a PR the agent merely read).
+- **A multi-question ask stays on its first question in the sidebar** while the pane's wizard is on the second or third; the row reads
+  `Card.firstQuestion`. A first-unanswered lookup would read `Card.Choice` and `Typed` on every frame for every blocked row.
+- **A blocked agent whose report names no tool draws no `?` row, whatever its card says.** `rowsFor` cannot read a card, so a row that
+  only a card could make would be counted wrong. Claude emits the tool call before it asks, so this needs an ask whose tool the fold
+  never saw; none has been seen. *Closes with:* the cards in `rosterWindow`'s height count, if one is.
