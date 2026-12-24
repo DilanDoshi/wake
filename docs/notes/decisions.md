@@ -8354,3 +8354,41 @@ in the fake. A new such fake takes the same shift.
   the daemon's and core's usage-limit and login-retry tests give `hit` and `now` explicitly.
 - The age formatters (`ago`, `age`) are display-only and no test asserts a fixed date through them.
 - `fakeagentusage_test.go`, `fakeagentusagemenu_test.go` and `demo/agent/claude` build their times from the clock.
+
+## 2026-12-24 — `/model` and `/effort` draw in the jump box's frame, name models by version, and a typed id is a row (the owner, via wake-orch, after the mockups)
+
+The owner asked that the two menus offer "5.5 or 5.6" and match the look of `⌃F` and the other new menus. Both open the jump box's frame over the composer
+(`querybox.go`, the one drawing `jumpBox` calls too): a head `choose model · @maya · 8 of 8`, a filter line, a rule, fixed-height rows, a key line.
+
+**What a real claude 2.1.358 does** (recorded: `testdata/stream/model-switch-2-1-358.jsonl`, local commands only, `num_turns` 0, `$0`; a logged-out claude
+refuses a switch with "Unable to validate model", so it is recorded under the real login and scrubbed):
+
+- `/model <full id>` switches a headless session to each of `claude-opus-5-6`, `-opus-5-5`, `-sonnet-5-6`, `-sonnet-5-5`, `-haiku-5-5`, `-fable-5-2`, and the
+  next `init` carries the id. Aliases name no version and move (`opus` read Opus 5.6, `default` read the account's default), so **the menu offers full ids**:
+  `core.ModelChoices`, each held to a recorded switch under the name the status bar draws (`TestEveryModelChoiceIsOneTheRecordingSwitchedTo`). A bad id is
+  answered `Model '…' not found`.
+- **No 1M rows.** `[1m]` is accepted for every id and changes nothing: the same reply, the same `init` id, the same window `/context` reads. (A session
+  started on a 5.6 model read 1M, one switched to it at runtime read 400k, and the one reading taken right after a session's first switch read 1M and then
+  400k; unexplained, claude's own.) A row labelled 1M would claim what claude does not confirm. The aliases the old list carried (`opus`, `sonnet`, `haiku`,
+  `fable`, `best`, the three `[1m]` forms) are not rows; **`default` and `opusplan` are**, the two aliases that are not a version moving, and the rest are
+  reachable by typing.
+- `/effort`'s usage line names `low|medium|high|xhigh|max|auto|ultracode`; `core.EffortCommands` follows that order (`auto` before `ultracode`, held to the
+  recording). No model refused a level.
+
+**Typing filters, and the typed text is the last row.** The jump box's matcher over a row's label, its label without spaces and its id; on `/model`, what is
+typed also appears as `as typed`, sending `/model <typed>`, which replaces the old `type one…` row (it handed back a half-typed draft). A model shipped
+tomorrow, or an alias, is one `↵` away with no release; `/effort` is a closed set and has no such row. Like the jump box the menu is a modal search box: it
+owns every key (a stray key is swallowed, never typed into the composer or moving the keys to another pane), `⌃C` closes it and parks, and a pane with no
+row for it refuses to open it (a notice) and one resized to nothing closes it.
+
+**The tick** is the agent's own row, read off the probe's name where it has one (it follows a runtime `/model`; the init id does not until the next turn),
+else the init id's; a name carrying claude's `(default)` is the `default` row, `Opus in plan mode, else Sonnet` the `opusplan` row, and a model the menu does not
+list ticks nothing. The cursor opens on it. Several targets claim none.
+
+**Two fixes beside it, because the menu makes them visible:** the conversation banner reads the confirmed model as the status bar does (`barModel`), where it
+read the init id and said the old model after a switch; and `/effort auto` drops the level an earlier probe confirmed (`noteEffort`), since the `/model`
+reply after it names no level and nothing replaced the old one: the header, the roster and the tick kept saying `xhigh`.
+
+Considered and not done: a window column or a note under the 5.6 rows (claude gives no signal to draw one from); a note on the Fable row (only the alias's
+reply said "Draws from usage credits", the id's did not); a compact form of its own (the box takes the jump box's: the filter line over the cursored row, or
+the row alone).

@@ -6,7 +6,8 @@ package ui
 // `--print --input-format stream-json` and there is no interactive picker on
 // that side - no frame could carry one. So Wake draws it and sends the level
 // the operator chose as ordinary text, down the passthrough that already works
-// and that daemon.noteEffort already watches.
+// and that daemon.noteEffort already watches. `/model` is the same, and `/friends`
+// and a team's `/quit` confirm ride the same type.
 //
 // # Why this is not a Card
 //
@@ -19,27 +20,16 @@ package ui
 //
 // So the lifecycle is the opposite of a card's in every respect: Wake creates
 // it, Wake settles it, and the daemon never hears about it until the command it
-// builds goes out as text. What it shares is the drawing - optionRow and
-// detailRow below are cards_blocks.go's, not a second bordered list, and the
-// team-quit confirm is drawn in the card's own frame (quitconfirm.go).
+// builds goes out as text. Each word draws itself: /model and /effort in the
+// jump box's frame (choicepicker.go), /friends in friendsmenu.go, and the team
+// quit in the card's own frame (quitconfirm.go).
 
 import (
-	"fmt"
-	"strings"
-
 	tea "github.com/charmbracelet/bubbletea"
 
 	"github.com/DilanDoshi/wake/internal/core"
+	"github.com/DilanDoshi/wake/internal/notice"
 )
-
-// typedEscape is the last row of the model picker, and it is claude's own
-// wording for the thing it does: the recorded reply ends its list of models
-// with "or a full model ID".
-//
-// It exists because the list is a snapshot of one binary. A model shipped
-// tomorrow has to be reachable without a Wake release, so the picker may never
-// become the fence that a closed list would make it.
-const typedEscape = "type one…"
 
 // Picker is a choice Wake is putting to the operator about one session's
 // configuration, or about the friend on the usage bar (friendsmenu.go).
@@ -58,12 +48,9 @@ type Picker struct {
 	// session, or none.
 	Names []string
 
-	// Current is the value the one target is already at, shown so a bare command
-	// answers "what is it now" before it changes anything. Empty when there is
-	// more than one target (no single answer) or the value is unknown. For
-	// /effort it is one of Options - the level words - so the matching row is
-	// marked and the cursor opens on it; for /model it is a display name that
-	// does not reverse-map to an alias, so it is a line only. See App.pickerCurrent.
+	// Current is the value the one target is already at: the id of /model's and
+	// /effort's ticked row, the pick of /friends. Empty when there is more than
+	// one target (no single answer) or the value is unknown. See App.pickerCurrent.
 	Current string
 
 	// Team is the team a quit confirm is over (teamverbs.go), "" otherwise, and
@@ -76,6 +63,12 @@ type Picker struct {
 	// ResumePicker.windowBlurred; 0 draws the confirm whole.
 	room int
 
+	// rows is /model's and /effort's whole list, Query and Back the filter line
+	// (queryedit.go), and Options what the filter leaves: each visible row's id.
+	rows  []choiceRow
+	Query string
+	Back  int
+
 	Options []string
 	Cursor  int
 }
@@ -84,23 +77,21 @@ type Picker struct {
 // which is what makes "no picker" the default state of an App.
 func (p Picker) Open() bool { return p.Word != "" }
 
-// pickerOptions is what each command offers.
+// pickerOptions is what each command offers, by id.
 //
 // Keyed on the same words bareOnlyCommands holds, and a word in one and not the
-// other is a build failure - see TestEveryBareOnlyCommandHasOptions. Both lists
-// are core's: the levels because `/effort` prints them in its usage line, the
-// models because the bare `/model` enumerates them in its reply.
+// other is a build failure - see TestEveryBareOnlyCommandHasOptions.
 func pickerOptions(word string) []string {
-	switch word {
-	case effortCommand:
-		return core.EffortCommands
-	case modelCommand:
-		// The escape is appended rather than held in core, because it is a
-		// row in a menu rather than a value anything may send.
-		return append(append([]string{}, core.ModelAliases...), typedEscape)
+	rows := choiceRowsOf(word)
+	ids := make([]string, len(rows))
+	for i, r := range rows {
+		ids[i] = r.ID
 	}
-	return nil
+	return ids
 }
+
+// menuTooShort is what a pane with no row for the menu says, as jumpTooShort does.
+const menuTooShort = "this pane is too short for the %s menu. Make the window taller"
 
 // openPicker puts one up, replacing whatever was there.
 //
@@ -112,19 +103,21 @@ func (a App) openPicker(word string, targets []string) App {
 	for _, id := range targets {
 		names = append(names, a.agentName(id))
 	}
+	a = a.clearDraft()
+	if a.paneRoom() < 1 {
+		notice.Report(menuTooShort, configureVerb(word))
+		return a
+	}
 	current, cursor := a.pickerCurrent(word, targets)
-	a.picker = Picker{Word: word, Targets: targets, Names: names, Options: pickerOptions(word), Current: current, Cursor: cursor}
-	return a.clearDraft()
+	p := Picker{Word: word, Targets: targets, Names: names, rows: choiceRowsOf(word), Current: current}
+	a.picker = p.refiltered(cursor)
+	return a
 }
 
-// pickerCurrent is the value the one target is already at, and where the cursor
-// should open. Empty and zero when there is more than one target - a broadcast
-// has no single current value - or when the target's value is unknown.
-//
-// Effort is a level word, so it is one of the options: the cursor opens on it
-// and View marks the row. A model is a display name that does not reverse-map to
-// an alias (opus, opus[1m] and opusplan all render the same), so it is returned
-// as a line and the cursor stays at the top.
+// pickerCurrent is the id of the row the one target is already on, and where the
+// cursor should open. Empty and zero when there is more than one target - a
+// broadcast has no single current value - or when the target's value is unknown
+// or is none of the rows.
 func (a App) pickerCurrent(word string, targets []string) (current string, cursor int) {
 	if len(targets) != 1 {
 		return "", 0
@@ -133,18 +126,15 @@ func (a App) pickerCurrent(word string, targets []string) (current string, curso
 	if !ok {
 		return "", 0
 	}
-	switch word {
-	case effortCommand:
-		for i, opt := range pickerOptions(word) {
-			if opt == ag.Effort {
-				return ag.Effort, i
-			}
+	rows := choiceRowsOf(word)
+	current = ag.Effort
+	if word == modelCommand {
+		current = currentModelRow(ag, rows)
+	}
+	for i, r := range rows {
+		if r.ID == current {
+			return current, i
 		}
-	case modelCommand:
-		if m := ag.ConfirmedModel; m != "" {
-			return m, 0
-		}
-		return modelName(ag.Model, ag.ContextWindow), 0
 	}
 	return "", 0
 }
@@ -155,13 +145,8 @@ func (a App) closePicker() App {
 	return a
 }
 
-// pickerKeys is what pickerKey reads, which the /effort and /model menus draw no
-// line of: it is /wake-help that tells somebody. The /quit @team confirm draws
-// its own (quitConfirmKeys).
-const pickerKeys = "↑↓ move · ↵ choose · esc cancel · ⌃C close and park"
-
 // pickerKey is ↑↓ to move, ↵ to choose and esc to cancel, and ⌃C closes it and
-// parks.
+// parks. /model and /effort are a search box too (choiceKey).
 //
 // **No digit keys, deliberately.** cardKey's arm-then-confirm exists because a
 // card arrives *unbidden* and the first character of a draft lands in an empty
@@ -174,18 +159,20 @@ const pickerKeys = "↑↓ move · ↵ choose · esc cancel · ⌃C close and pa
 // this adds no legend entry: legendEntries is a bijection with the cases in
 // that switch, and this is an interception above it.
 //
-// A key that is not one of those four goes to the composer, and **the picker is
-// dismissed there rather than here** - see App.update, which does the same for
-// an armed card and for the same reason: a key this function declines is one
-// whose App this function's caller throws away. Typing is somebody who has
-// stopped choosing, and a menu that stayed up through a draft would take the ↵
-// meant to send it, which is how `/model` typed over an open `/effort` picker
-// confirmed the effort and lost the command.
+// For /friends and the team quit, a key that is not one of those four goes to the
+// composer, and **the picker is dismissed there rather than here** - see
+// App.update, which does the same for an armed card and for the same reason: a
+// key this function declines is one whose App this function's caller throws away.
+// Typing is somebody who has stopped choosing, and a menu that stayed up through a
+// draft would take the ↵ meant to send it.
 func (a App) pickerKey(m tea.KeyMsg) (App, tea.Cmd, bool) {
 	if _, carded := a.cardOf(a.focus); !a.picker.Open() || carded {
 		// A card in the pane takes its place and its page (pickerView), and a
 		// picker reads keys only while it is drawn - a team's quit among them.
 		return a, nil, false
+	}
+	if a.picker.choice() {
+		return a.choiceKey(m)
 	}
 	switch m.Type {
 	case tea.KeyCtrlC:
@@ -233,14 +220,6 @@ func (a App) confirmPicker() (App, tea.Cmd) {
 		return a.quitTeam(p.Team, p.Targets)
 	}
 
-	if chosen == typedEscape {
-		// Not a second input mode: the picker hands back a half-typed draft
-		// and gets out of the way. What the operator finishes has an argument,
-		// so the fence no longer claims it and it passes through byte for byte
-		// like any hand-typed command.
-		return a.withComposer(a.composer().WithDraft(configureVerb(p.Word) + " ")), nil
-	}
-
 	text := configureVerb(p.Word) + " " + chosen
 	// Echoed the way a typed message is. A level that changed with nothing in
 	// the transcript is a session whose configuration has no history, and both
@@ -259,46 +238,15 @@ func (a App) confirmPicker() (App, tea.Cmd) {
 	return a, a.write(sendFailed, sendFrames(p.Targets, text, nil)...)
 }
 
-// pickerHeader says what is being configured and who for, which is what makes
-// an unaddressed command safe: the target is on screen before a key is pressed
-// rather than discovered afterwards.
-//
-// One name when there is one and a count when there are more - bringBack's rule
-// and its reason, that "1 agents" is worse than a name.
-func (p Picker) Header() string {
-	switch len(p.Names) {
-	case 0:
-		return p.Word
-	case 1:
-		return fmt.Sprintf("%s for %s%s", p.Word, agentPrefix, p.Names[0])
-	default:
-		return fmt.Sprintf("%s for %d agents", p.Word, len(p.Names))
-	}
-}
-
-// View draws it, through the same rows a card draws.
+// View draws it.
 func (p Picker) View(width int) string {
-	if !p.Open() {
+	switch {
+	case !p.Open():
 		return ""
-	}
-	switch p.Word {
-	case friendsCommand:
+	case p.Word == friendsCommand:
 		return p.friendsView(width)
-	case quitCommand:
+	case p.Word == quitCommand:
 		return p.quitView(width)
 	}
-	rows := make([]string, 0, len(p.Options)+2)
-	rows = append(rows, detailRow(p.Header(), width))
-	// What the one target is already at, so the menu answers "what is it now"
-	// before it changes anything.
-	if p.Current != "" {
-		rows = append(rows, detailRow("current: "+p.Current, width))
-	}
-	for i, option := range p.Options {
-		// chosen marks the current row - true only for /effort, where Current is
-		// one of the options; a /model alias never equals a display name, so its
-		// menu carries the current on the line above and marks nothing.
-		rows = append(rows, optionRow(option, width, i == p.Cursor, option == p.Current, AccentStyle))
-	}
-	return strings.Join(rows, "\n")
+	return p.choiceView(width)
 }

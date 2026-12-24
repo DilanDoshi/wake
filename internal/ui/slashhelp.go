@@ -53,8 +53,8 @@ var commandHelp = map[string]commandHelpLine{
 	forkCommand:            {"", "branch a conversation: a new agent with its history so far, as `wake fork` does; bare is the one with the keys, or in main chat the one the sidebar has picked"},
 	friendsCommand:         {"[" + strings.Join(friendOptions(), "|") + "]", "the friend on the usage bar; bare opens a picker that previews in the corner"},
 	clearCommand:           {"", "empty main chat in this window (a team chat empties itself); no agent is touched"},
-	effortCommand:          {"", "pick a reasoning level"},
-	modelCommand:           {"", "pick a model"},
+	effortCommand:          {"", "pick a reasoning level in a box you can filter"},
+	modelCommand:           {"", "pick a model by version in a box you can filter, or type an id"},
 }
 
 // newFlagNames are the spawn flags /new takes, read off the table its parser
