@@ -78,9 +78,9 @@ func (a App) jumpCursorAgent() (Agent, bool) {
 	return found[jumpIndex(found, a.jumpPicker.Cursor)], true
 }
 
-// jumpRoom is the rows the pane holding the keys has for the box, under a card it
+// boxRoom is the rows the pane holding the keys has for the box, under a card it
 // is drawing. Below one it cannot be drawn, and a box nobody can see must not take ↵.
-func (a App) jumpRoom() int {
+func (a App) boxRoom() int {
 	room := a.paneRoom()
 	if w, _, ok := a.paneSize(a.focus); ok {
 		if card := a.cardBlock(a.focus, w, false); card != "" {
@@ -106,7 +106,7 @@ func (a App) openJump(query string) App {
 	case len(a.fleet.OnRoster()) == 0:
 		notice.Report("%s", noJumpTarget)
 		return a
-	case a.jumpRoom() < 1:
+	case a.boxRoom() < 1:
 		notice.Report("%s", jumpTooShort)
 		return a
 	}
@@ -148,7 +148,7 @@ func (a App) jumpKey(m tea.KeyMsg) (App, tea.Cmd, bool) {
 		model, cmd, _ := a.closeJump().park()
 		return model.(App), cmd, true
 	}
-	if a.focus != a.jumpPicker.Pane || a.jumpRoom() < 1 {
+	if a.focus != a.jumpPicker.Pane || a.boxRoom() < 1 {
 		// withFocus closes the first; a resize can leave no room for the box. Handled,
 		// because a key a surface declines is one whose App its caller throws away.
 		return a.closeJump(), nil, true
@@ -171,8 +171,8 @@ func (a App) jumpKey(m tea.KeyMsg) (App, tea.Cmd, bool) {
 		return a.openJumped(App.openBelow), nil, true
 	case tea.KeyCtrlD:
 		return a.openJumped(App.openDMWith), nil, true
-	case tea.KeyBackspace, tea.KeySpace, tea.KeyRunes, tea.KeyLeft, tea.KeyRight, tea.KeyHome, tea.KeyEnd,
-		tea.KeyDelete, tea.KeyCtrlH, tea.KeyCtrlU, tea.KeyCtrlK:
+	}
+	if editsQuery(m.Type) {
 		return a.editJump(m), nil, true
 	}
 	return a, nil, true

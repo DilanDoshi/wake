@@ -183,7 +183,7 @@ func TestEveryBareOnlyCommandHasOptions(t *testing.T) {
 			len(bareOnlyCommands), bareOnlyCommandCount)
 	}
 	for word := range bareOnlyCommands {
-		if len(pickerOptions(word)) == 0 {
+		if len(choiceRowsOf(word)) == 0 {
 			t.Errorf("%q is claimed and offers nothing, so it opens an empty menu", word)
 		}
 	}
@@ -192,11 +192,18 @@ func TestEveryBareOnlyCommandHasOptions(t *testing.T) {
 // The options are core's own, not a second list beside them, and the model menu has
 // no row for a typed id until one is typed.
 func TestThePickerOffersTheVocabularyCoreHolds(t *testing.T) {
-	if got := pickerOptions(effortCommand); !slices.Equal(got, core.EffortCommands) {
+	ids := func(word string) []string {
+		var out []string
+		for _, r := range choiceRowsOf(word) {
+			out = append(out, r.ID)
+		}
+		return out
+	}
+	if got := ids(effortCommand); !slices.Equal(got, core.EffortCommands) {
 		t.Errorf("the effort picker offers %v, want %v", got, core.EffortCommands)
 	}
 	want := append(slices.Clone(core.ModelChoices), core.ModelMenuAliases...)
-	if got := pickerOptions(modelCommand); !slices.Equal(got, want) {
+	if got := ids(modelCommand); !slices.Equal(got, want) {
 		t.Errorf("the model picker offers %v, want %v", got, want)
 	}
 }

@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"strings"
 
+	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
 	"github.com/charmbracelet/x/ansi"
 )
@@ -20,6 +21,17 @@ func queryInner(width int) int { return max(max(width, minBlockWidth)-cardFrameW
 // querySize is the result rows the box holds: its list's, never the matches', so no
 // keystroke can move the pane above it, bounded by what the pane has room for.
 func querySize(room, listed int) int { return min(room-jumpChrome, jumpRows, listed) }
+
+// editsQuery is whether a key is the filter line's (queryedit.go): the keys the jump box
+// and the /model and /effort boxes hand to editedQuery.
+func editsQuery(t tea.KeyType) bool {
+	switch t {
+	case tea.KeyBackspace, tea.KeySpace, tea.KeyRunes, tea.KeyLeft, tea.KeyRight, tea.KeyHome, tea.KeyEnd,
+		tea.KeyDelete, tea.KeyCtrlH, tea.KeyCtrlU, tea.KeyCtrlK:
+		return true
+	}
+	return false
+}
 
 // queryFilter is the filter line in width cells: the search glyph, what is typed or
 // the hint, a caret.

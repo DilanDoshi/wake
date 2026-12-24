@@ -35,6 +35,10 @@ const (
 
 	// defaultNote is claude's own mark on the name of a session on the default alias.
 	defaultNote = " (default)"
+
+	// opusPlanName is what claude calls a session on opusplan: no version, its own words
+	// (model-switch-2-1-358.jsonl), which is also what the menu says beside the row.
+	opusPlanName = "Opus in plan mode, else Sonnet"
 )
 
 // choiceRow is one line of a menu: what it is called, the id ↵ sends, and a few words
@@ -47,7 +51,7 @@ type choiceRow struct {
 // menuAliases is what the model menu says beside each alias that names no version.
 var menuAliases = map[string]choiceRow{
 	core.ModelDefault:  {Detail: "your configured model"},
-	core.ModelOpusPlan: {Detail: "Opus in plan mode, else Sonnet", Named: "Opus in plan mode, else Sonnet"},
+	core.ModelOpusPlan: {Detail: opusPlanName, Named: opusPlanName},
 }
 
 // effortNotes is a few words per level, Wake's own.
@@ -135,10 +139,18 @@ func (p Picker) visible() []choiceRow {
 	for _, h := range hits {
 		out = append(out, h.row)
 	}
-	if p.Word == modelCommand && p.Query != "" {
-		out = append(out, choiceRow{Label: typedRowLabel, ID: p.Query, Detail: configureVerb(modelCommand) + " " + p.Query, typed: true})
+	if typed := strings.TrimSpace(p.Query); p.Word == modelCommand && typed != "" {
+		out = append(out, choiceRow{Label: typedRowLabel, ID: typed, Detail: configureVerb(modelCommand) + " " + typed, typed: true})
 	}
 	return out
+}
+
+// matched is how many of found the query matched: the typed row is no match.
+func matched(found []choiceRow) int {
+	if n := len(found); n > 0 && found[n-1].typed {
+		return n - 1
+	}
+	return len(found)
 }
 
 // refiltered is the picker with Options and the cursor read off the filter, the
@@ -157,17 +169,25 @@ func (p Picker) refiltered(cursor int) Picker {
 // filter, ↑↓ walk the rows, ↵ sends the cursored one, esc closes it and ⌃C closes it
 // and parks the agent in front of you - above every guard, so its first press stays
 // visible for the ⌃C⌃C kill switch (resumePickerKey's reasoning). It is a search box
-// as the jump box is: every other key is swallowed, since one pressed to mend a typo
-// must not move the keys to another pane under it.
+// as the jump box is, and read above the card for its reason: every other key is
+// swallowed, since one pressed to mend a typo must not move the keys to another pane
+// under it, and a letter typed to filter must not arm the permission ask behind it.
 func (a App) choiceKey(m tea.KeyMsg) (App, tea.Cmd, bool) {
+	if !a.picker.Open() || !a.picker.choice() {
+		return a, nil, false
+	}
 	if m.Type == tea.KeyCtrlC {
 		model, cmd, _ := a.closePicker().park()
 		return model.(App), cmd, true
 	}
-	if a.paneRoom() < 1 {
+	if a.boxRoom() < 1 {
 		// A resize can leave no room for the box: handled, because a key a surface
 		// declines is one whose App its caller throws away.
 		return a.closePicker(), nil, true
+	}
+	if a.boxAway(a.focus) {
+		// The wheel moved a card's page off the box: this key only brings it back.
+		return a.pageHome(a.focus), nil, true
 	}
 	switch m.Type {
 	case tea.KeyEsc: // alt+esc, two fast escapes, is one close
@@ -182,8 +202,8 @@ func (a App) choiceKey(m tea.KeyMsg) (App, tea.Cmd, bool) {
 		}
 		next, cmd := a.confirmPicker()
 		return next, cmd, true
-	case tea.KeyBackspace, tea.KeySpace, tea.KeyRunes, tea.KeyLeft, tea.KeyRight, tea.KeyHome, tea.KeyEnd,
-		tea.KeyDelete, tea.KeyCtrlH, tea.KeyCtrlU, tea.KeyCtrlK:
+	}
+	if editsQuery(m.Type) {
 		return a.editPicker(m), nil, true
 	}
 	return a, nil, true
@@ -228,7 +248,7 @@ func (p Picker) choiceView(width int) string {
 		if len(found) > 0 {
 			row = p.choiceRowDraw(found[clamp(p.Cursor, 0, len(found)-1)], true, width)
 		}
-		return queryCompact(p.Query, len(found), len(p.rows), row, width, room)
+		return queryCompact(p.Query, matched(found), len(p.rows), row, width, room)
 	}
 	inner := queryInner(width)
 	var listed []string
@@ -239,7 +259,7 @@ func (p Picker) choiceView(width int) string {
 	for i := from; i < to; i++ {
 		listed = append(listed, p.choiceRowDraw(found[i], i == p.Cursor, inner))
 	}
-	head := joinedWords(" · ", "choose "+p.Word, p.choiceTarget(), fmt.Sprintf("%d of %d", len(found), len(p.rows)))
+	head := joinedWords(" · ", "choose "+p.Word, p.choiceTarget(), fmt.Sprintf("%d of %d", matched(found), len(p.rows)))
 	foot := joinedWords(" · ", countWords(from, len(found)-to), pickerKeys)
 	hint := choiceHint
 	if p.Word == modelCommand {

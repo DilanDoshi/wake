@@ -26,7 +26,7 @@ func TestTypingNarrowsTheModelMenuOnScreen(t *testing.T) {
 	s.await("as typed")
 	s.settle()
 	got := s.text()
-	for _, want := range []string{"Sonnet 5.6", "Sonnet 5.5", "claude-sonnet-5-6", "3 of 8"} {
+	for _, want := range []string{"Sonnet 5.6", "Sonnet 5.5", "claude-sonnet-5-6", "2 of 8"} {
 		if !strings.Contains(got, want) {
 			t.Errorf("after typing son the screen lacks %q:\n%s", want, s.dump())
 		}

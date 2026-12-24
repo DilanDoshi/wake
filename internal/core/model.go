@@ -19,8 +19,9 @@ package core
 // from a chosen model rather than a model.
 const ModelDefault = "default"
 
-// ModelAliases is what a picker offers, in claude's own order, read off the
-// recorded reply at 2.1.232. Not a validator - see ValidModel.
+// ModelAliases is every alias claude's /model reply lists, in its own order, read off
+// the recorded reply at 2.1.232 (the manager's spawn help names them too; the menu
+// offers ModelChoices and ModelMenuAliases instead). Not a validator - see ValidModel.
 var ModelAliases = []string{
 	"sonnet", "opus", "haiku", "fable", "best",
 	"sonnet[1m]", "opus[1m]", "fable[1m]", ModelOpusPlan, ModelDefault,

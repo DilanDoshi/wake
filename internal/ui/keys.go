@@ -115,6 +115,11 @@ func (a App) key(m tea.KeyMsg) (tea.Model, tea.Cmd, bool) {
 	if next, cmd, handled := a.jumpKey(m); handled {
 		return next, cmd, true
 	}
+	// /model and /effort are search boxes too, read above the card for the same reason: a
+	// letter typed to filter must not arm the ask behind it.
+	if next, cmd, handled := a.choiceKey(m); handled {
+		return next, cmd, true
+	}
 	// The sidebar's search bar, while a click has it. It is no modal: a key it does not
 	// read lets go of it and goes on, so the model is kept even when the key is not taken.
 	next, barTook := a.barKey(m)

@@ -7,6 +7,7 @@ package ui
 import (
 	"encoding/json"
 	"os"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -366,9 +367,22 @@ func TestTheMenuFitsEverySizeAndAlwaysDrawsTheCursorsRow(t *testing.T) {
 						t.Fatalf("%s %dx%d: the frame is %d rows tall", word, w, h, got)
 					}
 					rows := jumpPanes(a)
+					row := a.picker.visible()[a.picker.Cursor]
+					if base.boxRoom() == 1 {
+						// The row alone: it is the one right over the composer, not a name the
+						// banner above happens to share.
+						c := -1
+						for i, r := range rows {
+							if strings.Contains(r, "╭") {
+								c = i
+							}
+						}
+						if c < 1 || !strings.Contains(rows[c-1], row.Label) {
+							t.Fatalf("%s %dx%d: the row over the composer is not the cursor's %q:\n%s", word, w, h, row.Label, strings.Join(rows, "\n"))
+						}
+					}
 					top := max(rowHaving(rows, "⌕"), 0) // the banner above names models too
 					rows = rows[top:]
-					row := a.picker.visible()[a.picker.Cursor]
 					if rowHaving(rows, row.Label) < 0 {
 						t.Fatalf("%s %dx%d at row %d: the cursor's row %q is not drawn:\n%s", word, w, h, step, row.Label, strings.Join(rows, "\n"))
 					}
@@ -477,5 +491,244 @@ func TestTheMenuCanBeAimedFromMainChat(t *testing.T) {
 	}
 	if rowHaving(modelMenuRows(after), "/model claude-fable-5-2") < 0 {
 		t.Errorf("main chat does not show what was sent:\n%s", strings.Join(modelMenuRows(after), "\n"))
+	}
+}
+
+// A permission ask that lands while the box is up is the pane's to answer only once
+// the box is gone: its letters are the box's (the resume picker's rule, and the
+// reason it is read above the card), so `a` types and ↵ chooses a model.
+func TestTheModelMenuOverACardDoesNotSettleIt(t *testing.T) {
+	a := blockedPane(t).openPicker(modelCommand, []string{"s2"})
+	if !a.picker.Open() {
+		t.Fatal("the menu did not open over the pane that holds a card")
+	}
+	a, _ = pressKey(a, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'a'}})
+	if a.picker.Query != "a" {
+		t.Fatalf("the box did not take %q (query %q): the card took it to arm the permission", "a", a.picker.Query)
+	}
+	next, cmd := pressKey(a, kmsg(tea.KeyEnter))
+	f := sentFrame(t, next, cmd)
+	if f.Kind == rpc.FrameAllow || f.Kind == rpc.FrameDeny {
+		t.Fatalf("↵ over the box settled the permission card (%s)", f.Kind)
+	}
+	if f.Kind != rpc.FrameSend || !strings.HasPrefix(f.Text, "/model ") {
+		t.Errorf("↵ wrote %s %q, want a /model send", f.Kind, f.Text)
+	}
+}
+
+// The box is drawn under the card, with the rows the card leaves; a pane the card
+// leaves no row refuses it, and one a card shrinks to nothing closes it - the jump
+// box's rules.
+func TestTheMenuUnderACardFitsEverySize(t *testing.T) {
+	opened, refused := 0, 0
+	for _, w := range []int{100, 200} {
+		for h := 8; h <= 40; h++ {
+			base := blockedPane(t).withSize(w, h)
+			a := base.openPicker(modelCommand, []string{"s2"})
+			room := base.boxRoom()
+			if (room >= 1) != a.picker.Open() {
+				t.Fatalf("%dx%d: %d rows left by the card but the menu is open: %v", w, h, room, a.picker.Open())
+			}
+			if room < 1 {
+				refused++
+				continue
+			}
+			opened++
+			if got := lipgloss.Height(a.View()); got > h {
+				t.Fatalf("%dx%d: the frame is %d rows tall", w, h, got)
+			}
+			if room >= jumpChrome+1 && rowHaving(modelMenuRows(a), "─ choose") < 0 {
+				t.Fatalf("%dx%d: the box is not drawn under the card:\n%s", w, h, strings.Join(modelMenuRows(a), "\n"))
+			}
+			if rowHaving(modelMenuRows(a), "⚠ sydney") < 0 {
+				t.Fatalf("%dx%d: the card is gone:\n%s", w, h, strings.Join(modelMenuRows(a), "\n"))
+			}
+		}
+	}
+	if opened == 0 || refused == 0 {
+		t.Errorf("the sweep opened the menu %d times and refused it %d: both must happen", opened, refused)
+	}
+}
+
+// What was typed is trimmed: a trailing space is not part of the model's name.
+func TestTheTypedRowIsTrimmed(t *testing.T) {
+	a := modelMenuTyped(modelMenuOpened(t, modelMenuApp(t, 140, 44), "s1", modelCommand), "claude-opus-5-7 ")
+	got, cmd := pressKey(a, kmsg(tea.KeyEnter))
+	if f := sentFrame(t, got, cmd); f.Text != "/model claude-opus-5-7" {
+		t.Errorf("↵ wrote %q, want the id without its trailing space", f.Text)
+	}
+	b := modelMenuTyped(modelMenuOpened(t, modelMenuApp(t, 140, 44), "s1", modelCommand), "x")
+	b, _ = pressKey(b, kmsg(tea.KeyBackspace))
+	b = modelMenuTyped(b, " ")
+	if len(b.picker.Options) != 8 {
+		t.Errorf("a filter of nothing but a space left %v, want the 8 rows and no typed row", b.picker.Options)
+	}
+}
+
+// A label wider than its column is cut; the ones the menus offer fit it whole.
+func TestEveryMenuLabelFitsItsColumn(t *testing.T) {
+	for _, word := range []string{modelCommand, effortCommand} {
+		for _, r := range choiceRowsOf(word) {
+			if w := lipgloss.Width(r.Label); w > choiceLabelCol {
+				t.Errorf("%s's label %q is %d cells in a %d-cell column", word, r.Label, w, choiceLabelCol)
+			}
+		}
+	}
+}
+
+// The names claude gives a session on opusplan and on the default alias are the ones the
+// tick reads: the bare /model replies after each, in the recording.
+func TestTheNamesTheTickReadsAreTheOnesClaudeReplied(t *testing.T) {
+	body, err := os.ReadFile("../../testdata/stream/model-switch-2-1-358.jsonl")
+	if err != nil {
+		t.Fatalf("read the recording: %v", err)
+	}
+	if !strings.Contains(string(body), "Current model: `"+opusPlanName+"`") {
+		t.Errorf("the recording has no bare /model reply naming opusplan %q", opusPlanName)
+	}
+	if !regexp.MustCompile("Current model: `[^`]+" + regexp.QuoteMeta(defaultNote) + "`").Match(body) {
+		t.Errorf("the recording has no bare /model reply carrying %q", defaultNote)
+	}
+}
+
+// The head counts what matches, of the list: the typed row is no match, so it cannot
+// push the count past the total ("9 of 8").
+func TestTheHeadCountsMatchesNotTheTypedRow(t *testing.T) {
+	a := modelMenuOpened(t, modelMenuApp(t, 140, 44), "s1", modelCommand)
+	for typed, want := range map[string]string{"a": "choose model · @maya · 8 of 8", "son": "choose model · @maya · 2 of 8", "zzz": "choose model · @maya · 0 of 8"} {
+		got := modelMenuTyped(a, typed)
+		if view := stripANSI(got.picker.View(120)); !strings.Contains(view, want) {
+			t.Errorf("typing %q: the head is not %q:\n%s", typed, want, view)
+		}
+	}
+}
+
+// An agent that has told Wake nothing yet (a fresh spawn before its init) is on no row:
+// an empty name must not match a row that has none of its own.
+func TestAnAgentWithNoModelYetTicksNothing(t *testing.T) {
+	a := clickAgent(t, jumpApp(t, 140, 44, jumpSpec{name: "maya"}), "s1")
+	m, _ := typeAndSubmit(a, SlashPrefix+modelCommand)
+	got := m.(App)
+	if !got.picker.Open() || got.picker.Current != "" || strings.Contains(stripANSI(got.picker.View(120)), "✔") {
+		t.Errorf("a menu for an agent whose model is unknown ticks %q", got.picker.Current)
+	}
+}
+
+// ⌃C parks even in a pane the box has no room in: its first press must visibly do
+// something (resumePickerKey's reasoning), before any check that closes the box.
+func TestCtrlCParksEvenWhenTheWindowLeftNoRoom(t *testing.T) {
+	a := modelMenuOpened(t, modelMenuApp(t, 140, 40), "s1", modelCommand)
+	a = a.withSize(140, 7).resizePanes()
+	if a.boxRoom() >= 1 {
+		t.Fatal("the window still has room for the box")
+	}
+	got, cmd := pressKey(a, kmsg(tea.KeyCtrlC))
+	if f := sentFrame(t, got, cmd); f.Kind != rpc.FramePark || f.SessionID != "s1" {
+		t.Errorf("⌃C wrote %s for %q, want a park of s1", f.Kind, f.SessionID)
+	}
+}
+
+// Every key the jump box's filter line edits with edits this one's, not only ⌃U.
+func TestTheFilterLineTakesEveryEditKey(t *testing.T) {
+	for _, tc := range []struct {
+		name  string
+		keys  []tea.KeyType
+		query string
+		back  int
+	}{
+		{"Home", []tea.KeyType{tea.KeyHome}, "abc", 3},
+		{"End after Home", []tea.KeyType{tea.KeyHome, tea.KeyEnd}, "abc", 0},
+		{"Delete right of the caret", []tea.KeyType{tea.KeyLeft, tea.KeyLeft, tea.KeyDelete}, "ac", 1},
+		{"⌃H as backspace", []tea.KeyType{tea.KeyCtrlH}, "ab", 0},
+		{"⌃K to the end", []tea.KeyType{tea.KeyLeft, tea.KeyLeft, tea.KeyCtrlK}, "a", 0},
+		{"→ back to the end", []tea.KeyType{tea.KeyLeft, tea.KeyRight}, "abc", 0},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			a := modelMenuTyped(modelMenuOpened(t, modelMenuApp(t, 140, 44), "s1", modelCommand), "abc")
+			for _, k := range tc.keys {
+				a, _ = pressKey(a, kmsg(k))
+			}
+			if a.picker.Query != tc.query || a.picker.Back != tc.back {
+				t.Errorf("got %q with the caret %d from the end, want %q and %d", a.picker.Query, a.picker.Back, tc.query, tc.back)
+			}
+		})
+	}
+}
+
+// A box with fewer rows than the list says how many lie either side of its window.
+func TestTheKeyLineCountsWhatTheWindowHides(t *testing.T) {
+	a := modelMenuOpened(t, modelMenuApp(t, 140, 44), "s1", effortCommand)
+	p := a.picker
+	p.room = jumpChrome + 3 // three rows of seven
+	p.Cursor = 0
+	if v := stripANSI(p.View(100)); !strings.Contains(v, "+4 below") || strings.Contains(v, "above") {
+		t.Errorf("at the top the foot should say +4 below only:\n%s", v)
+	}
+	p.Cursor = 3
+	if v := stripANSI(p.View(100)); !strings.Contains(v, "+2 above · +2 below") {
+		t.Errorf("in the middle the foot should say +2 above · +2 below:\n%s", v)
+	}
+	p.Cursor = 6
+	if v := stripANSI(p.View(100)); !strings.Contains(v, "+4 above") || strings.Contains(v, "below") {
+		t.Errorf("at the end the foot should say +4 above only:\n%s", v)
+	}
+}
+
+// Each menu says what its filter line takes: /model alone takes an id nobody listed.
+func TestTheFilterLineHintSaysWhatItTakes(t *testing.T) {
+	const idHint = "or an id to send as typed"
+	if v := stripANSI(modelMenuOpened(t, modelMenuApp(t, 140, 44), "s1", modelCommand).picker.View(100)); !strings.Contains(v, idHint) {
+		t.Errorf("the /model box does not say it takes an id:\n%s", v)
+	}
+	v := stripANSI(modelMenuOpened(t, modelMenuApp(t, 140, 44), "s1", effortCommand).picker.View(100))
+	if !strings.Contains(v, choiceHint) || strings.Contains(v, idHint) {
+		t.Errorf("the /effort box's hint is wrong (it has no typed row):\n%s", v)
+	}
+}
+
+// A row found by its label and again by its id counts as the better of the two: `opus`
+// finds Opus 5.6 by its label's start and its id's middle, and opusplan by both starts,
+// so the versions - listed first - stay ahead of it.
+func TestARowRanksByItsBestMatch(t *testing.T) {
+	a := modelMenuTyped(modelMenuOpened(t, modelMenuApp(t, 140, 44), "s1", modelCommand), "opus")
+	if want := []string{"claude-opus-5-6", "claude-opus-5-5", core.ModelOpusPlan, "opus"}; !slices.Equal(modelMenuOptions(a), want) {
+		t.Errorf("typing opus leaves %v, want %v", modelMenuOptions(a), want)
+	}
+}
+
+// The two-row form: the query and count over the row ↵ sends.
+func TestTheTwoRowFormShowsTheCountOverTheRow(t *testing.T) {
+	for h := 6; h <= 20; h++ {
+		base := modelMenuApp(t, 100, h)
+		if base.boxRoom() != 2 {
+			continue
+		}
+		a := modelMenuTyped(base.openPicker(modelCommand, []string{"s1"}), "son")
+		rows := jumpPanes(a)
+		c := -1
+		for i, r := range rows {
+			if strings.Contains(r, "╭") {
+				c = i
+			}
+		}
+		if c < 2 || !strings.Contains(rows[c-2], "⌕ son · 2 of 8") || !strings.Contains(rows[c-1], "Sonnet 5.6") {
+			t.Fatalf("height %d (room 2): not the count over the row:\n%s", h, strings.Join(rows, "\n"))
+		}
+		return
+	}
+	t.Fatal("no height leaves the box exactly two rows")
+}
+
+// What was sent marks the turn as sent from this pane, so its answer is the pane's.
+func TestEnterMarksTheTurnAsSentFromTheConversation(t *testing.T) {
+	fresh(t)
+	conn, sent := pipeClient(t)
+	a := dmApp(conn, Stream{}, "s1", "alex").withAgents("alex").withSize(100, 30)
+	m, _ := typeAndSubmit(a, SlashPrefix+effortCommand)
+	got, cmd := pressKey(m.(App), kmsg(tea.KeyEnter))
+	go func() { _ = runCmdQuietly(cmd) }()
+	awaitFrame(t, sent)
+	if !got.fleet.inDM("s1") {
+		t.Error("the turn is not marked as sent from alex's conversation")
 	}
 }

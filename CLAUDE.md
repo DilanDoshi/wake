@@ -210,11 +210,12 @@ screen-scrapes** — all state comes from structured JSON on stdout.
   one drawing `⌃F`'s box calls too, compact forms included): a head `choose model · @maya · 8 of 8`, a filter line, a rule, fixed-height rows, a key
   line. `/model` lists the models **by version, as full ids** (`core.ModelChoices`: Opus 5.6, Opus 5.5, Sonnet 5.6, Sonnet 5.5, Haiku 5.5, Fable 5.2, each
   held to a recorded switch under its status-bar name) then the two aliases that name no version, `default` and `opusplan`; the family aliases and the
-  `[1m]` forms are no rows (`[1m]` changes nothing on 2.1.358) and stay typeable. `/effort` lists `core.EffortCommands`, claude's usage line's seven words in
+  `[1m]` forms are no rows (`[1m]` changed nothing on 2.1.358: probed live, no fixture) and stay typeable. `/effort` lists `core.EffortCommands`, claude's usage line's seven words in
   its order. **The agent's own row is ticked and the cursor opens on it**: by the probe's name where it has one, else the init id; `(default)` is the
   `default` row; several targets tick none. **Typing filters** (`findClass` over label and id), and on `/model` the typed text is the last
   row, `as typed`, sent as `/model <typed>` - what `type one…` was, so a model shipped tomorrow needs no release. **It is a modal search box** as the jump
-  box is: every key is its own, `⌃C` closes and parks, a pane too short for it refuses to open it. `↵` sends the same text as before (`/model claude-opus-5-6`),
+  box is, read above the card (a letter typed to filter never arms the ask behind it; the box is drawn under the card, in the rows it leaves): every key is its own
+  (`⌃F`, `⌃W`, `⌃Q` and `⌃X` are dead over it), `⌃C` closes and parks, a pane with no row for it refuses to open it. `↵` sends the same text as before (`/model claude-opus-5-6`),
   echoed, and the daemon's probe confirms. `internal/ui/choicepicker.go`, `picker.go`; `decisions.md` (2026-12-24).
 - **The sidebar's search bar** (owner's 2026-11-20 pick, D1 of the mockups): three rows atop the roster, over its first
   row (`all`), drawn only where the sidebar has room for it and a list under it (`searchBarShown`: seven rows, the bar's three

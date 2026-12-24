@@ -77,19 +77,6 @@ type Picker struct {
 // which is what makes "no picker" the default state of an App.
 func (p Picker) Open() bool { return p.Word != "" }
 
-// pickerOptions is what each command offers, by id.
-//
-// Keyed on the same words bareOnlyCommands holds, and a word in one and not the
-// other is a build failure - see TestEveryBareOnlyCommandHasOptions.
-func pickerOptions(word string) []string {
-	rows := choiceRowsOf(word)
-	ids := make([]string, len(rows))
-	for i, r := range rows {
-		ids[i] = r.ID
-	}
-	return ids
-}
-
 // menuTooShort is what a pane with no row for the menu says, as jumpTooShort does.
 const menuTooShort = "this pane is too short for the %s menu. Make the window taller"
 
@@ -104,10 +91,11 @@ func (a App) openPicker(word string, targets []string) App {
 		names = append(names, a.agentName(id))
 	}
 	a = a.clearDraft()
-	if a.paneRoom() < 1 {
+	if a.boxRoom() < 1 {
 		notice.Report(menuTooShort, configureVerb(word))
 		return a
 	}
+	a = a.pageHome(a.focus) // a card's page the wheel moved has the box off screen
 	current, cursor := a.pickerCurrent(word, targets)
 	p := Picker{Word: word, Targets: targets, Names: names, rows: choiceRowsOf(word), Current: current}
 	a.picker = p.refiltered(cursor)
@@ -145,12 +133,13 @@ func (a App) closePicker() App {
 	return a
 }
 
-// pickerKey is ↑↓ to move, ↵ to choose and esc to cancel, and ⌃C closes it and
-// parks. /model and /effort are a search box too (choiceKey).
+// pickerKey is /friends' and the team quit's: ↑↓ to move, ↵ to choose and esc to
+// cancel, and ⌃C closes it and parks. (/model and /effort are search boxes, and are
+// choiceKey's.)
 //
 // **No digit keys, deliberately.** cardKey's arm-then-confirm exists because a
 // card arrives *unbidden* and the first character of a draft lands in an empty
-// composer, so a stray `a` would grant a tool call. A picker is opened by the
+// composer, so a stray `a` would grant a tool call. These pickers are opened by the
 // operator two keystrokes ago and cannot surprise anybody, so the accident that
 // rule manages does not arise - and taking no runes at all removes the class
 // rather than managing it.
@@ -159,20 +148,16 @@ func (a App) closePicker() App {
 // this adds no legend entry: legendEntries is a bijection with the cases in
 // that switch, and this is an interception above it.
 //
-// For /friends and the team quit, a key that is not one of those four goes to the
-// composer, and **the picker is dismissed there rather than here** - see
-// App.update, which does the same for an armed card and for the same reason: a
-// key this function declines is one whose App this function's caller throws away.
-// Typing is somebody who has stopped choosing, and a menu that stayed up through a
-// draft would take the ↵ meant to send it.
+// A key that is not one of those four goes to the composer, and **the picker is
+// dismissed there rather than here** - see App.update, which does the same for an
+// armed card and for the same reason: a key this function declines is one whose App
+// this function's caller throws away. Typing is somebody who has stopped choosing,
+// and a menu that stayed up through a draft would take the ↵ meant to send it.
 func (a App) pickerKey(m tea.KeyMsg) (App, tea.Cmd, bool) {
 	if _, carded := a.cardOf(a.focus); !a.picker.Open() || carded {
 		// A card in the pane takes its place and its page (pickerView), and a
 		// picker reads keys only while it is drawn - a team's quit among them.
 		return a, nil, false
-	}
-	if a.picker.choice() {
-		return a.choiceKey(m)
 	}
 	switch m.Type {
 	case tea.KeyCtrlC:
@@ -202,7 +187,7 @@ func (a App) movePicker(by int) App {
 	return a
 }
 
-// confirmPicker sends the command the choice built, or hands the draft back.
+// confirmPicker sends the command the choice built.
 func (a App) confirmPicker() (App, tea.Cmd) {
 	p := a.picker
 	if p.Cursor < 0 || p.Cursor >= len(p.Options) {
