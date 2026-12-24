@@ -7117,4 +7117,10 @@ transcript's start (`decisions.md`, 2026-12-17). Left out on purpose:
 - **Two repositories with one short name draw alike in `/prs`** (`a/site#2`, `b/site#2` are both `site#2`), as in the status bar.
 - **A hundred and one PRs are listed and a hundred asked**; the rest say "not asked".
 - **`o` runs the window's opener, not the daemon's**: a window over ssh opens a browser on the remote machine, if it has one.
+- **A `closed` PR that is reopened stays `closed`** until the daemon restarts, `r` included: closed is final by the owner's ruling
+  (`decisions.md` 2026-12-24, 3). *Closes with:* asking a closed PR again on `r` alone.
+- **A window newer than its daemon's build sends a frame the daemon does not know**, which answers with an error frame, and the menu
+  sits at "asking GitHub…" until it is closed. The stale-daemon notice (`staledaemon.go`) says when the builds differ.
+- **A PR printed in an interrupted turn is asked about at the next turn end that ends**, not at the interrupt: only a result frame
+  ends a turn.
 

@@ -528,9 +528,10 @@ func (a *agent) observe(ev core.Event) (learned bool) {
 	// - the ev.Subagent==nil gate is the tree's own rule for tool activity (fold,
 	// rollup, checklist all keep it). See prs.go.
 	if ev.Kind == core.KindToolResult && ev.Subagent == nil {
-		named := a.prs
-		a.prs = recordPRs(a.prs, ev.Text, a.ownRepo)
-		a.freshPRs = noteFresh(a.freshPRs, named, a.prs)
+		var added []rpc.PR
+		a.prs, added = recordPRs(a.prs, ev.Text, a.ownRepo)
+		a.freshPRs = append(a.freshPRs, added...)
+		a.freshPRs = a.freshPRs[max(len(a.freshPRs)-maxPRs, 0):] // a turn can name more than a session keeps
 	}
 	if ev.Kind == core.KindGoal && ev.Goal != nil {
 		a.goalCondition = foldGoal(a.goalCondition, *ev.Goal)

@@ -12,6 +12,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/DilanDoshi/wake/internal/core"
 	"github.com/DilanDoshi/wake/internal/rpc"
 )
 
@@ -142,6 +143,61 @@ func TestAtMostAFewGhRunAtOnce(t *testing.T) {
 	}
 }
 
+// The bound is the daemon's, not an ask's: two windows asking at once share it.
+func TestTheBoundOnGhIsSharedByEveryWindowThatAsks(t *testing.T) {
+	g := fakeGh(t)
+	var first, second []rpc.PR
+	for i := 1; i <= 8; i++ {
+		a, b := rpc.PR{Repo: "acme/widgets", Num: i}, rpc.PR{Repo: "acme/site", Num: i}
+		g.answer(a, ghOpen(), 150)
+		g.answer(b, ghOpen(), 150)
+		first, second = append(first, a), append(second, b)
+	}
+	d := startDaemon(t)
+	one, two := attach(t, d.socket), attach(t, d.socket)
+
+	one.send(rpc.Frame{Kind: rpc.FramePRStatus, RequestID: "r1", PRAsk: first})
+	two.send(rpc.Frame{Kind: rpc.FramePRStatus, RequestID: "r2", PRAsk: second})
+	awaitPRs(one, "r1")
+	awaitPRs(two, "r2")
+
+	if got := g.maxConcurrent(); got > 4 {
+		t.Errorf("%d gh processes ran at once for two windows' asks, want at most 4 for the daemon", got)
+	}
+}
+
+// A gh that prints without end is cut at the cap: its answer is "too large", never held whole.
+func TestAnAnswerPastTheCapIsRefusedAndNeverBufferedWhole(t *testing.T) {
+	g := fakeGh(t)
+	g.write(widgets1, "big", "")
+	d := startDaemon(t)
+	c := attach(t, d.socket)
+
+	answers, last := askPRs(c, "r1", widgets1)
+
+	if last.Problem != "" || len(answers) != 1 || answers[0].Problem != rpc.PRProblemFailed || !strings.Contains(answers[0].Detail, "too large") {
+		t.Errorf("an over-long answer read as %+v, last %+v: want a failure that says it is too large", answers, last)
+	}
+}
+
+func TestACappedBufferKeepsTheFrontAndSaysMoreCame(t *testing.T) {
+	var b cappedBuffer
+	chunk := strings.Repeat("x", prOutputMax/2+1)
+	for range 3 {
+		if n, err := b.Write([]byte(chunk)); n != len(chunk) || err != nil {
+			t.Fatalf("Write = %d, %v: it must take everything offered or the copy ends in a short write", n, err)
+		}
+	}
+	if len(b.Bytes()) != prOutputMax || !b.over {
+		t.Errorf("kept %d bytes, over %v, want %d and true", len(b.Bytes()), b.over, prOutputMax)
+	}
+	var ok cappedBuffer
+	_, _ = ok.Write([]byte("short"))
+	if ok.over || ok.String() != "short" {
+		t.Errorf("a short write was marked over or changed: %q %v", ok.String(), ok.over)
+	}
+}
+
 // Merged and closed are final: replayed from the daemon's book, never asked again. An open one is asked every time.
 func TestAFinalAnswerIsReplayedAndNeverAskedAgain(t *testing.T) {
 	g := fakeGh(t)
@@ -264,8 +320,13 @@ func TestAGhSignedOutIsSaidOnceAndStopsTheAsking(t *testing.T) {
 	if last.Problem != rpc.PRProblemAuth || len(answers) != 0 {
 		t.Errorf("answers %v, last %+v: want no answer and gh_auth", prKeysOf(answers), last)
 	}
-	if n := strings.Count(strings.Join(g.calls(), "\n"), "start "); n > prAsksAtOnce {
-		t.Errorf("gh was started %d times after it said it was signed out; only the %d already running may be", n, prAsksAtOnce)
+	// Four may already be running when the first says so; none after. (A signed-out fake logs its argv and no more.)
+	n := 0
+	for _, pr := range prs {
+		n += g.asked(pr)
+	}
+	if n > 4 || n < 1 {
+		t.Errorf("gh was run %d times for 20 PRs once it said it was signed out; only the up to 4 already running may be", n)
 	}
 }
 
@@ -568,6 +629,33 @@ func TestATurnEndAsksNothingWithGhMissingOrSignedOut(t *testing.T) {
 	t.Setenv("PATH", t.TempDir())
 	printing(t, widgets3)
 	turn(c, idAlpha, "again")
+	time.Sleep(prSettle)
+	if got := g.asked(widgets3); got != 0 {
+		t.Errorf("gh ran %d times with it off the PATH", got)
+	}
+}
+
+// At the cap a session still notes what a turn newly printed: its list shifts in place as it is trimmed.
+func TestATurnAtTheCapStillAsksAboutThePRItNewlyPrints(t *testing.T) {
+	a := agentRunningIn(repoWithOrigin(t, "git@github.com:acme/widgets.git"))
+	named := func(n int) core.Event {
+		return core.Event{Kind: core.KindToolResult, Text: rpc.PR{Repo: "acme/widgets", Num: n}.URL()}
+	}
+	for i := 1; i <= maxPRs+14; i++ {
+		a.observe(named(i))
+	}
+	if got := a.takeFreshOwnPRs(1000); len(got) != maxPRs {
+		t.Fatalf("a long turn left %d fresh PRs, want the newest %d", len(got), maxPRs)
+	}
+
+	a.observe(named(900))
+
+	if got := a.takeFreshOwnPRs(8); len(got) != 1 || got[0].Num != 900 {
+		t.Errorf("a session at its cap printed #900 and has fresh %v: a turn end would ask about nothing", got)
+	}
+	if got := a.takeFreshOwnPRs(8); len(got) != 0 {
+		t.Errorf("taking the fresh PRs left %v", got)
+	}
 }
 
 // Every window draws the daemon's word, a late one included.

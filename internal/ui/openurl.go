@@ -25,8 +25,10 @@ func browserCommands(goos string) []string {
 
 // browserArgv is the command that opens url, from the first of the goos's openers lookPath finds.
 func browserArgv(goos, url string, lookPath func(string) (string, error)) ([]string, error) {
-	if !strings.HasPrefix(url, "https://") { // an opener reads a leading dash as its own flag; nothing here builds one
-		return nil, fmt.Errorf("not an https address: %q", url)
+	// Only a GitHub address, which is all Wake records: an opener reads a leading dash as its own flag and a file:
+	// address as a file.
+	if !strings.HasPrefix(url, "https://github.com/") {
+		return nil, fmt.Errorf("not a github.com address: %q", url)
 	}
 	for _, name := range browserCommands(goos) {
 		if path, err := lookPath(name); err == nil {

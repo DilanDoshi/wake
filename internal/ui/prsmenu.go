@@ -112,11 +112,24 @@ func (a App) takePRsStop() (App, tea.Cmd) {
 	return a, a.write(prsFailed, rpc.Frame{Kind: rpc.FramePRStatusStop, RequestID: req})
 }
 
-// prsArrived folds a reply into the open view; one for any other ask is late.
+// prsArrived folds a reply into the open view; one for any other ask is late. The cursor is pinned to the row it
+// stands on before the reply can move it, so ↵, o and d never act on a row the list has since put first.
 func (a App) prsArrived(f rpc.Frame) App {
-	if v := a.prsUI; v.Up && f.RequestID == v.Req && f.PRAnswer != nil {
-		a.prsUI = v.withAnswer(*f.PRAnswer)
+	v := a.prsUI
+	if !v.Up || f.RequestID != v.Req || f.PRAnswer == nil {
+		return a
 	}
+	if rows := a.prRows(); v.Cursor == "" && len(rows) > 0 {
+		v.Cursor = rows[0].key()
+	}
+	a.prsUI = v.withAnswer(*f.PRAnswer)
+	return a
+}
+
+// prsGapped is what a window that fell behind does to an ask under way: a reply the gap dropped will not come, so
+// rows still being asked are no longer, and `r` asks again.
+func (a App) prsGapped() App {
+	a.prsUI.Asking = false
 	return a
 }
 
@@ -143,7 +156,7 @@ func (a App) prsKey(m tea.KeyMsg) (App, tea.Cmd, bool) {
 		model, cmd, _ := a.closePRs().park()
 		return model.(App), cmd, true
 	case tea.KeyRunes:
-		if m.Paste || len(m.Runes) != 1 {
+		if m.Paste || m.Alt || len(m.Runes) != 1 { // ⌥o is not o: a terminal that sends Option as Meta
 			break
 		}
 		switch m.Runes[0] {
@@ -217,9 +230,13 @@ func (a App) prsOpenBrowser(rows []prRow, at int) tea.Cmd {
 	}
 }
 
-// prsAskAgain is `r`: the same PRs under a new id. Answers already in are kept to be replaced, and the daemon asks
-// every one that is not final again, whatever its age.
+// prsAskAgain is `r`: the same PRs under a new id, every row asking again, and the daemon asks every one that is not
+// final again, whatever its age. The ask it replaces is stopped too: with nothing left to ask (every row dismissed)
+// no new ask would replace it.
 func (a App) prsAskAgain() (App, tea.Cmd, bool) {
+	if a.prsUI.Asking {
+		a.prsStop = a.prsUI.Req
+	}
 	a.prsSeq++
 	a.prsUI.Req = "prs-" + strconv.Itoa(a.prsSeq)
 	a.prsUI.answers, a.prsUI.Problem = nil, ""

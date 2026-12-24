@@ -46,9 +46,11 @@ func TestWithNoOpenerItSaysWhichOnesItLookedFor(t *testing.T) {
 	}
 }
 
-// An opener reads a leading dash as its own flag and a file: address as a file: only an https address is handed over.
-func TestOnlyAnHTTPSAddressIsHandedToTheOpener(t *testing.T) {
-	for _, url := range []string{"", "-a /bin/sh", "--help", "file:///etc/passwd", "http://github.com/acme/widgets/pull/1", "github.com/acme/widgets/pull/1", " https://github.com"} {
+// An opener reads a leading dash as its own flag and a file: address as a file: only a github.com address, the one
+// thing Wake records, is handed over.
+func TestOnlyAGitHubAddressIsHandedToTheOpener(t *testing.T) {
+	for _, url := range []string{"", "-a /bin/sh", "--help", "file:///etc/passwd", "http://github.com/acme/widgets/pull/1", "github.com/acme/widgets/pull/1", " https://github.com/x",
+		"https://evil.example/", "https://github.com.evil.example/x", "https://notgithub.com/x"} {
 		if argv, err := browserArgv("darwin", url, found("open")); err == nil {
 			t.Errorf("%q was handed to the opener as %v", url, argv)
 		}

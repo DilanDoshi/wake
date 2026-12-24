@@ -101,8 +101,8 @@ func TestTheBookIsBounded(t *testing.T) {
 	for i := 1; i <= prBookMax+50; i++ {
 		b.store(prOf("acme/widgets", i), open(rpc.PRReviewRequired), t0.Add(time.Duration(i)*time.Second))
 	}
-	if n := b.size(); n > prBookMax {
-		t.Errorf("the book holds %d answers, past its %d", n, prBookMax)
+	if n := b.size(); n > 500 || prBookMax != 500 { // 500 is the contract: a session keeps 50, a fleet is at most 50 sessions
+		t.Errorf("the book holds %d answers against a bound of %d, want it held to 500", n, prBookMax)
 	}
 	// The oldest went, the newest stayed.
 	prs := b.joined([]rpc.PR{prOf("acme/widgets", 1), prOf("acme/widgets", prBookMax+50)})

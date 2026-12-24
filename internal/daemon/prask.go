@@ -117,6 +117,22 @@ func (s *server) runPRAsk(ctx context.Context, c *client, req string, prs []rpc.
 // askGitHub runs gh for one pull request under the daemon's slots and keeps what it says. asked is false when it
 // was not run at all (cancelled while waiting, or gh already said it is signed out), and then there is nothing to send.
 func (s *server) askGitHub(ctx context.Context, gh string, pr rpc.PR, run *prRun) (ans rpc.PRAnswer, asked bool) {
+	ans, ran := s.viewInSlot(ctx, gh, pr, run)
+	if !ran {
+		return rpc.PRAnswer{}, false
+	}
+	// With the slot already given back: a report is built from every session, and a gh waiting behind it would idle.
+	if ans.Problem == "" && s.prBook.store(pr, ans, time.Now()) {
+		s.pushStatus() // the word the sidebar draws moved
+	}
+	ans.Repo, ans.Num = pr.Repo, pr.Num
+	return ans, true
+}
+
+// viewInSlot is viewPR while holding one of the daemon's prAsksAtOnce slots. ran is false for an ask that never
+// started or that ended with its ask, and a signed-out gh is noted before the slot is given back so the next to
+// take it sees it.
+func (s *server) viewInSlot(ctx context.Context, gh string, pr rpc.PR, run *prRun) (ans rpc.PRAnswer, ran bool) {
 	select {
 	case s.prSlots <- struct{}{}:
 	case <-ctx.Done():
@@ -126,23 +142,17 @@ func (s *server) askGitHub(ctx context.Context, gh string, pr rpc.PR, run *prRun
 	if run.signedOut.Load() || ctx.Err() != nil {
 		return rpc.PRAnswer{}, false
 	}
-	now := time.Now()
-	s.prBook.touch(pr, now)
+	s.prBook.touch(pr, time.Now())
 
 	ans, signedOut, cancelled := viewPR(ctx, gh, pr)
 	switch {
 	case cancelled:
 		return rpc.PRAnswer{}, false
 	case signedOut:
-		// Before the slot is given back (the defer above), so the next to take it sees it.
 		run.signedOut.Store(true)
 		s.prBook.setProblem(rpc.PRProblemAuth)
 		return rpc.PRAnswer{}, false
 	}
-	if ans.Problem == "" && s.prBook.store(pr, ans, now) {
-		s.pushStatus() // the word the sidebar draws moved
-	}
-	ans.Repo, ans.Num = pr.Repo, pr.Num
 	return ans, true
 }
 
@@ -187,20 +197,26 @@ func viewPR(ctx context.Context, gh string, pr rpc.PR) (ans rpc.PRAnswer, signed
 	return ans, false, false
 }
 
-// cappedBuffer keeps the first prOutputMax bytes written to it and notes that more came.
+// cappedBuffer keeps the first prOutputMax bytes written to it and notes that more came. It does not embed a
+// bytes.Buffer: that promotes ReadFrom, which os/exec's copy prefers and which reads without limit, never calling
+// Write. Write takes everything offered and says it did, so the copy runs to the end rather than failing with a
+// short write and closing the pipe under the process.
 type cappedBuffer struct {
-	bytes.Buffer
+	buf  bytes.Buffer
 	over bool
 }
 
 func (b *cappedBuffer) Write(p []byte) (int, error) {
-	if room := prOutputMax - b.Len(); len(p) > room {
+	room := max(prOutputMax-b.buf.Len(), 0)
+	if len(p) > room {
 		b.over = true
-		p = p[:max(room, 0)]
 	}
-	_, _ = b.Buffer.Write(p)
+	_, _ = b.buf.Write(p[:min(len(p), room)])
 	return len(p), nil
 }
+
+func (b *cappedBuffer) Bytes() []byte  { return b.buf.Bytes() }
+func (b *cappedBuffer) String() string { return b.buf.String() }
 
 // prTurnEnded asks GitHub, off the end of an agent's turn, about the pull requests its sidebar row can word: the
 // own-repository ones, not yet final, whose addresses that turn printed - which is the only turn the row names them

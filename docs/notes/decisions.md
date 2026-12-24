@@ -8447,7 +8447,9 @@ answered. Every ruling below was his or wake-orch's on his behalf, and each carr
 2. **Asked once when the menu opens, again on `r`; never on a timer.** `r` asks every PR that is not final again, whatever its
    age, and there is no per-row refresh (the owner). An ask replaces its window's last; a window's ask is stopped when its menu closes.
 3. **Merged and closed are final.** The daemon keeps each answer (in memory, never written: `prBook`, bounded at 500, the oldest
-   going) and replays a final one instead of asking again, in `/prs` and for the sidebar alike.
+   going) and replays a final one instead of asking again, in `/prs` and for the sidebar alike. *For the owner to veto:* GitHub lets a
+   closed PR be reopened (a close and reopen is a common way to rerun CI), and one that is stays `closed` here until the daemon
+   restarts, `r` included; only `merged` is truly terminal. Treating `closed` as asked-again would cost one ask per closed PR per `/prs`.
 4. **↵ opens the agent, `o` opens the browser.** ↵ opens an agent everywhere else in Wake and the next act after reading
    "CI ✘" is a message to that agent. **Wake had no way to open a page** (the sign-in hands the terminal over; nothing opens an
    address), so `o` is new and small: `open` on macOS, `xdg-open` then `wslview` on Linux (WSL2), run by the **window**, because the
@@ -8463,8 +8465,9 @@ answered. Every ruling below was his or wake-orch's on his behalf, and each carr
    window shows it again. Per agent, so hiding what one agent only read does not hide what another opened.
 7. **The sidebar row takes one word** once GitHub has answered for that PR (`rpc.PR.Verdict`, joined by the daemon onto every
    report): `merged`/`closed` (dim, final), `checks ✘` (red), `changes` (amber), `approved` (green), else `review`. Precedence is that
-   order: merged and closed first, then failing checks, then changes requested, then approved. A draft therefore reads `review`, and a
-   conflict reads whatever its review says (the list above is the owner's closed one). The label `PR ` gives way to the word, then
+   order: merged and closed first, then failing checks, then changes requested, then approved. The list is the owner's closed one, so
+   a draft reads by it like any PR (a draft nobody has reviewed reads `review`; one with failing checks, `checks ✘`), and a conflict
+   reads whatever its review says; `/prs` ranks the same draft under drafts. The label `PR ` gives way to the word, then
    the word goes whole before it is cut: `↗ PR #320 merged`, `↗ #320 approved`, `↗ PR #123456` when neither fits. Cold (never asked)
    the row is #327's, unchanged. The row's lifetime is #327's (the ✔ stands, own repository only).
 8. **Re-asked at a turn's end: the own-repository PRs that turn printed, once per PR per five minutes (`prRefreshEvery`).**
@@ -8473,7 +8476,9 @@ answered. Every ruling below was his or wake-orch's on his behalf, and each carr
    turn end would spend the budget below for no visible change. The ask is the event of the turn ending, never a timer. Five
    minutes because a CI run is of that order: a faster look mostly finds the same answer, and it caps one PR at 12 asks an hour.
    Nothing is asked at a turn end while gh is missing or signed out (a person's `/prs` finds that out and tries again), and a person's
-   ask stamps the PR so the turn end after it waits its interval out.
+   ask stamps the PR so the turn end after it waits its interval out. The PRs are those *newly* named since the last turn end
+   (`recordPRs` returns what it added, `agent.freshPRs`): a turn that was interrupted has no turn end, so its PRs are asked at the
+   next one that does end.
 9. **A merge made on GitHub shows at the next `/prs` or `r`, never before** (the help line and the manual say so): nothing polls.
 
 **Cost, measured 2026-12-24 on this machine (gh 2.90.0):** one `gh pr view` with these fields is 0.5 to 0.8 s of wall time, about

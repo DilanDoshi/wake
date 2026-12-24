@@ -297,7 +297,21 @@ func TestRAsksAgainUnderANewIdAndEveryRowIsBeingAskedAgain(t *testing.T) {
 	a, cmd := pressKey(a, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("r")})
 	drainBatch(cmd)
 
-	again := firstAsk(t, rec.taken(t))
+	// The ask under a new id, and a stop for the old one (which the daemon's own replacement makes a no-op, and
+	// which matters when there is nothing left to ask): in either order, since a batch runs its commands together.
+	var asks, stops []rpc.Frame
+	for _, f := range rec.taken(t) {
+		switch f.Kind {
+		case rpc.FramePRStatus:
+			asks = append(asks, f)
+		case rpc.FramePRStatusStop:
+			stops = append(stops, f)
+		}
+	}
+	if len(asks) != 1 || len(stops) > 1 || (len(stops) == 1 && stops[0].RequestID != req) {
+		t.Fatalf("r wrote %d asks and stops %v, want one ask and at most a stop for %s", len(asks), stops, req)
+	}
+	again := asks[0]
 	if again.RequestID == req || len(again.PRAsk) != 4 {
 		t.Errorf("asked again under %q (was %q) for %d PRs", again.RequestID, req, len(again.PRAsk))
 	}
@@ -592,5 +606,207 @@ func TestAViewAimedAtOneAgentNamesItAndDropsItsColumn(t *testing.T) {
 	out := shown(a)
 	if !strings.Contains(out, prsTitle+" · alex") || strings.Contains(prsLineHolding(out, "widgets#1"), "alex") {
 		t.Errorf("the heading or columns are wrong for one agent's view:\n%s", out)
+	}
+}
+
+// prsHostile is /prs listing a PR whose repository, title and gh's detail all carry hostile text. (An agent's name is
+// the daemon's to validate, and the sidebar beside this view draws it as it is; the view's own use of one is held
+// by TestTheViewFiltersAnAgentsNameItself.)
+func prsHostile(t *testing.T, hostile string) App {
+	t.Helper()
+	fresh(t)
+	rec := newRecorder(t)
+	repo := "acme/«" + hostile + "»"
+	st := rpc.Status{Running: true, Sessions: []rpc.SessionStatus{
+		{ID: "s1", Name: "alex", State: rpc.StateIdle, PRs: []rpc.PR{{Repo: repo, Num: 1}, {Repo: "acme/widgets", Num: 2}}},
+	}}
+	a := NewRoomApp(rec, Stream{}, nil).withSize(170, 30).applyFrame(rpc.Frame{Kind: rpc.FrameStatusPush, Status: &st})
+	a, frames := prsTyped(t, a, rec, prsVerb)
+	req := firstAsk(t, frames).RequestID
+	ok := openAnswer(rpc.PR{Repo: repo, Num: 1}, "title «"+hostile+"»")
+	bad := rpc.PRAnswer{Repo: "acme/widgets", Num: 2, Problem: rpc.PRProblemFailed, Detail: "gh said «" + hostile + "»"}
+	return a.applyFrame(prsReply(req, ok)).applyFrame(prsReply(req, bad))
+}
+
+// The columns of a row with the cursor on it are those of a row without: ❯ is three bytes and one cell, and a
+// width taken from len() put the cursor's row two cells left of every other.
+func TestTheCursorsRowIsInTheSameColumnsAsTheOthers(t *testing.T) {
+	a, _, _ := prsOpened(t, 170, 40)
+	out := shown(a)
+	col := func(line, text string) int {
+		i := strings.Index(line, text)
+		if i < 0 {
+			t.Fatalf("%q is not in %q", text, line)
+		}
+		return lipgloss.Width(line[:i])
+	}
+	cursor := prsLineHolding(out, "❯ ")
+	other := prsLineHolding(out, "widgets#3")
+	if cursor == "" || other == "" || cursor == other {
+		t.Fatalf("no cursor row and plain row to compare:\n%s", out)
+	}
+	header := prsLineHolding(out, "title")
+	cursorRef, otherRef := cursor[strings.Index(cursor, "❯"):], other
+	_ = cursorRef
+	if a, b := col(cursor, "Title of"), col(other, "Title of"); a != b {
+		t.Errorf("the title column starts at cell %d on the cursor's row and %d on another's:\n%s\n%s", a, b, cursor, other)
+	}
+	if h, c := col(header, "title"), col(cursor, "Title of"); h != c {
+		t.Errorf("the header's title column is at cell %d and the rows' at %d", h, c)
+	}
+	_ = otherRef
+
+	// The same in a record: its head and the lines under it share a left edge after the marker.
+	n, _, _ := prsOpened(t, 60, 50)
+	rec := shown(n)
+	head, plain := prsLineHolding(rec, "❯ "), prsLineHolding(rec, "widgets#3")
+	if h, p := col(head, "widgets#1"), col(plain, "widgets#3"); h != p {
+		t.Errorf("a record's head starts at cell %d with the cursor and %d without:\n%s\n%s", h, p, head, plain)
+	}
+}
+
+// A row taller than the window shows its head: the marker, the PR and the agent.
+func TestARecordTallerThanTheWindowShowsItsHead(t *testing.T) {
+	for _, rows := range []int{14, 13, 12, 11, 10} {
+		a, _, _ := prsOpened(t, 60, rows)
+		pane, height, _ := a.paneSize("")
+		if room := a.menuRoom("", pane, height) - 2; room >= 1 && room < 3 {
+			if !strings.Contains(shown(a), "❯ widgets#1") {
+				t.Errorf("a pane with room for %d lines shows the cursor's record without its head:\n%s", room, shown(a))
+			}
+		}
+	}
+	// And directly: a span of three lines in a window of two keeps its first line.
+	lines := make([]string, 8)
+	spans := [][2]int{{0, 3}, {3, 6}, {6, 8}}
+	if got := prsTop(lines, spans, 1, 0, 2); got != 3 {
+		t.Errorf("the window starts at line %d, want the head of the cursor's record, line 3", got)
+	}
+}
+
+func TestTheFooterNamesRowsItCouldNotAnswerForWhatTheyAre(t *testing.T) {
+	a, rec := prsRoomApp(t, 170, 40)
+	a, frames := prsTyped(t, a, rec, prsVerb)
+	req := firstAsk(t, frames).RequestID
+	a = a.applyFrame(prsReply(req, openAnswer(widgets1, "ok")))
+	a = a.applyFrame(prsReply(req, rpc.PRAnswer{Repo: site2.Repo, Num: 2, Problem: rpc.PRProblemFailed, Detail: "no such PR"}))
+	a = a.applyFrame(prsEnd(req, ""))
+	out := shown(a)
+	for _, want := range []string{"1 ready", "1 could not be read", "2 with no status"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("the footer lacks %q:\n%s", want, out)
+		}
+	}
+	if strings.Contains(out, "waiting") {
+		t.Errorf("rows nobody could answer are counted as waiting:\n%s", out)
+	}
+}
+
+// Until the cursor is moved it is on the row that was first when the menu opened, whatever the replies then do.
+func TestTheCursorStaysOnTheFirstRowItWasShownOnWhenARepliesReordersTheList(t *testing.T) {
+	a, rec := prsRoomApp(t, 170, 40)
+	a, frames := prsTyped(t, a, rec, prsVerb)
+	req := firstAsk(t, frames).RequestID
+	if got := prRowRef(a.prRows(), a.prsUI.Cursor); got != "widgets#1" {
+		t.Fatalf("the cursor starts on %s", got)
+	}
+	failing := openAnswer(widgets4, "ok")
+	failing.Checks = rpc.PRChecks{Failed: 1, Total: 1}
+	a = a.applyFrame(prsReply(req, failing)) // #4 now sorts above #1
+
+	rows := a.prRows()
+	if rows[0].pr.Num != 4 {
+		t.Fatalf("#4 did not move to the top: %v", rowKeys(rows))
+	}
+	if got := prRowRef(rows, a.prsUI.Cursor); got != "widgets#1" {
+		t.Errorf("the cursor moved to %s with the list: ↵ would open another PR than the one it was on", got)
+	}
+}
+
+func TestRAfterDismissingEveryRowStopsTheAskItReplaces(t *testing.T) {
+	a, rec := prsDM(t, 170, 40)
+	a, frames := prsTyped(t, a, rec, prsVerb)
+	req := firstAsk(t, frames).RequestID
+	for range 2 { // alex holds two
+		a = pressMenu(a, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("d")})
+	}
+	if len(a.prRows()) != 0 {
+		t.Fatal("rows remain")
+	}
+	rec.taken(t)
+	a, cmd := pressKey(a, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("r")})
+	drainBatch(cmd)
+	_, cmd = a.Update(heartbeatMsg{})
+	drainBatch(cmd)
+	var stopped bool
+	for _, f := range rec.taken(t) {
+		stopped = stopped || (f.Kind == rpc.FramePRStatusStop && f.RequestID == req)
+	}
+	if !stopped {
+		t.Error("an `r` with nothing left to ask left the first ask running")
+	}
+}
+
+func TestAnAltedKeyAndAPasteAreNotTheKeysTheyHold(t *testing.T) {
+	for name, key := range map[string]tea.KeyMsg{
+		"⌥d":      {Type: tea.KeyRunes, Runes: []rune("d"), Alt: true},
+		"⌥r":      {Type: tea.KeyRunes, Runes: []rune("r"), Alt: true},
+		"a paste": {Type: tea.KeyRunes, Runes: []rune("d"), Paste: true},
+	} {
+		a, _, _ := prsOpened(t, 160, 40)
+		before := len(a.prRows())
+		a = pressMenu(a, key)
+		if a.prsUI.Up || len(a.prRows()) != before {
+			t.Errorf("%s: view up %v, %d rows (was %d): it should close the view and do nothing else", name, a.prsUI.Up, len(a.prRows()), before)
+		}
+	}
+}
+
+// A window that fell behind will not get the replies it lost: the rows say they were not asked, and `r` asks again.
+func TestAGapEndsTheAsksWaitingForReplies(t *testing.T) {
+	a, rec := prsRoomApp(t, 170, 40)
+	a, _ = prsTyped(t, a, rec, prsVerb)
+	if !a.prsUI.Asking {
+		t.Fatal("not asking")
+	}
+	a = a.applyFrame(rpc.Frame{Kind: rpc.FrameError, Dropped: 3})
+	if a.prsUI.Asking || strings.Contains(shown(a), "asking GitHub") {
+		t.Errorf("a gap left rows asking for ever:\n%s", shown(a))
+	}
+}
+
+// An address the opener is handed is a PR the daemon would ask about; a row with none opens nothing.
+func TestOOnARowWithNoValidAddressOpensNothing(t *testing.T) {
+	var opened []string
+	prev := browserOpen
+	browserOpen = func(url string) error { opened = append(opened, url); return nil }
+	t.Cleanup(func() { browserOpen = prev })
+	fresh(t)
+	rec := newRecorder(t)
+	st := rpc.Status{Running: true, Sessions: []rpc.SessionStatus{{ID: "s1", Name: "alex", State: rpc.StateIdle,
+		PRs: []rpc.PR{{Repo: "acme/wid gets", Num: 1}}}}}
+	a := NewRoomApp(rec, Stream{}, nil).withSize(160, 40).applyFrame(rpc.Frame{Kind: rpc.FrameStatusPush, Status: &st})
+	a, _ = prsTyped(t, a, rec, prsVerb)
+	_ = pressMenu(a, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("o")})
+	if len(opened) != 0 {
+		t.Errorf("the opener was handed %v", opened)
+	}
+}
+
+// The sidebar draws a name as the daemon validated it; this view does not take that on trust.
+func TestTheViewFiltersAnAgentsNameItself(t *testing.T) {
+	for _, class := range hostileClasses {
+		fresh(t)
+		rec := newRecorder(t)
+		st := rpc.Status{Running: true, Sessions: []rpc.SessionStatus{{ID: "s1", Name: "a«" + class + "»", State: rpc.StateIdle, PRs: []rpc.PR{widgets1}}}}
+		a := NewRoomApp(rec, Stream{}, nil).withSize(170, 30).applyFrame(rpc.Frame{Kind: rpc.FrameStatusPush, Status: &st})
+		a, _ = prsTyped(t, a, rec, prsVerb)
+		box := a.prsView("", 120, 30, "")
+		if !strings.Contains(stripANSI(box), "a«") {
+			t.Fatalf("%q: the view draws no name, so this asserts nothing:\n%s", class, stripANSI(box))
+		}
+		if err := frameHoldsNoControlCharacter(box); err != nil {
+			t.Errorf("%q reaches the terminal through the view's agent column: %v", class, err)
+		}
 	}
 }

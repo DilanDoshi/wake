@@ -59,6 +59,14 @@ func runFakeGh() int {
 	}
 	logCall(dir, "end "+key)
 
+	if _, err := os.Stat(base + ".big"); err == nil { // more than any answer is, on both streams
+		chunk := strings.Repeat("x", 64<<10)
+		for range 2 * (prOutputMax >> 16) {
+			fmt.Print(chunk)
+			fmt.Fprint(os.Stderr, chunk)
+		}
+		return 0
+	}
 	if msg, err := os.ReadFile(base + ".stderr"); err == nil {
 		fmt.Fprint(os.Stderr, string(msg))
 		code := 1

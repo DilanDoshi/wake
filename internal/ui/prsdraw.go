@@ -24,6 +24,9 @@ const (
 	prsCursor = "❯ "
 )
 
+// prsMarkerW is the marker column in cells: ❯ is three bytes and one cell, so len() is not the width.
+var prsMarkerW = ansi.StringWidth(prsCursor)
+
 // The cells' words. Their widths are the columns' (below), so a longer word is a wider column, not a cut one.
 const (
 	prsNoChecks      = "– no checks"
@@ -117,8 +120,8 @@ func prsTop(lines []string, spans [][2]int, at, held, room int) int {
 		if at == 0 {
 			start = 0
 		}
-		top = min(top, start)
-		top = max(top, end-room)
+		top = max(top, end-room) // the whole row in view, or
+		top = min(top, start)    // its head when it is taller than the window
 	}
 	return min(max(top, 0), max(len(lines)-room, 0))
 }
@@ -194,16 +197,22 @@ func prsRef(pr rpc.PR) string {
 	return fmt.Sprintf("%s#%d", collapseWhitespaceOneLine(path.Base(pr.Repo)), pr.Num)
 }
 
-// prsFooter counts the listing by the classes it is sorted into, what is not zero.
+// prsFooter counts the listing by the classes it is sorted into, what is not zero. A row that is not answered is
+// counted for what it is: still being asked, gh unable to read it, or no status.
 func prsFooter(rows []prRow) string {
 	var counts [classFinal + 1]int
-	asking := 0
+	var asking, unread, unasked int
 	for _, r := range rows {
-		if r.state == rowAsking {
+		switch r.state {
+		case rowAsking:
 			asking++
-			continue
+		case rowFailed:
+			unread++
+		case rowUnavailable, rowNotAsked:
+			unasked++
+		default:
+			counts[r.class()]++
 		}
-		counts[r.class()]++
 	}
 	var parts []string
 	for _, c := range []struct {
@@ -211,7 +220,8 @@ func prsFooter(rows []prRow) string {
 		what string
 	}{
 		{counts[classNeedsYou], "need you"}, {counts[classReady], "ready"}, {counts[classPending], "waiting"},
-		{counts[classDraft], "draft"}, {counts[classFinal], "merged or closed"}, {asking, "still asking"},
+		{counts[classDraft], "draft"}, {counts[classFinal], "merged or closed"},
+		{asking, "still asking"}, {unread, "could not be read"}, {unasked, "with no status"},
 	} {
 		if c.n > 0 {
 			parts = append(parts, fmt.Sprintf("%d %s", c.n, c.what))
@@ -235,7 +245,7 @@ func (c prsColumns) nameCol() int {
 
 // titleW is what the title column gets after the marker, the name, the ref and the three status cells and their gaps.
 func (c prsColumns) titleW() int {
-	return c.w - (len(prsCursor) + c.nameCol() + c.refW + 2 + 2 + prsCICol + 2 + prsReviewCol + 2 + prsMergeCol)
+	return c.w - (prsMarkerW + c.nameCol() + c.refW + 2 + 2 + prsCICol + 2 + prsReviewCol + 2 + prsMergeCol)
 }
 
 func prsCell(s string, w int) string {
@@ -248,7 +258,7 @@ func (c prsColumns) header() string {
 	if !c.single {
 		name = prsCell("agent", c.nameW) + "  "
 	}
-	return HintStyle.Render(strings.Repeat(" ", len(prsCursor)) + name + prsCell("PR", c.refW) + "  " + prsCell("title", c.titleW()) +
+	return HintStyle.Render(strings.Repeat(" ", prsMarkerW) + name + prsCell("PR", c.refW) + "  " + prsCell("title", c.titleW()) +
 		"  " + prsCell("CI", prsCICol) + "  " + prsCell("review", prsReviewCol) + "  " + prsCell("merge", prsMergeCol))
 }
 
@@ -264,7 +274,7 @@ func prsMarker(cursor bool) (marker string, ref lipgloss.Style) {
 	if cursor {
 		return AccentStyle.Render(prsCursor), AccentStyle.Bold(true)
 	}
-	return strings.Repeat(" ", len(prsCursor)), TextStyle
+	return strings.Repeat(" ", prsMarkerW), TextStyle
 }
 
 // line is one row in the wide layout.
@@ -294,7 +304,7 @@ func (c prsColumns) record(r prRow, cursor bool) []string {
 	if merge != "" {
 		head = spread(head, mergeStyle.Render(merge), c.w)
 	}
-	indent := strings.Repeat(" ", len(prsCursor))
+	indent := strings.Repeat(" ", prsMarkerW)
 	out := []string{head}
 	var facts []string
 	if ci, st := ciCell(r); ci != "" {
@@ -307,7 +317,7 @@ func (c prsColumns) record(r prRow, cursor bool) []string {
 		out = append(out, indent+strings.Join(facts, HintStyle.Render(" · ")))
 	}
 	title, titleStyle := c.title(r)
-	return append(out, indent+titleStyle.Render(ansi.Truncate(title, max(c.w-len(prsCursor), 1), ellipsis)))
+	return append(out, indent+titleStyle.Render(ansi.Truncate(title, max(c.w-prsMarkerW, 1), ellipsis)))
 }
 
 // title is what a row says in its title column: GitHub's own words once answered, and where it stands before.
