@@ -116,17 +116,21 @@ func TestTurningFoldingOnDropsWhatWasOpened(t *testing.T) {
 // comes back; ⌃E has nothing to open either and must not move the reader.
 func TestAClickOnAWholeMessageWhileFoldingIsOffOpensNothing(t *testing.T) {
 	r := foldedRoom(t)
-	spans := r.roomSpans(r.said.slice(r.said.first(), r.said.len()))
+	off := r.WithFolding(false)
+	// Each room's own lines: a line carries the rows it was drawn in, and they differ
+	// between the folded room and the whole one.
+	onLines, offLines := r.said.slice(r.said.first(), r.said.len()), off.said.slice(off.said.first(), off.said.len())
+	onSpans, offSpans := r.roomSpans(onLines), off.roomSpans(offLines)
 	clicked := 0
-	for _, l := range r.said.slice(r.said.first(), r.said.len()) {
+	for _, l := range onLines {
 		if !roomCollapsible(l.ev, r.blockWidth()) {
 			continue
 		}
 		clicked++
-		if _, ok := r.toggleLine(spans[l.id].first); !ok {
+		if _, ok := r.toggleLine(onSpans[l.id].first); !ok {
 			t.Fatalf("setup: a click on a %v does not open it while folding is on", l.ev.Kind)
 		}
-		next, ok := r.WithFolding(false).toggleLine(spans[l.id].first)
+		next, ok := off.toggleLine(offSpans[l.id].first)
 		if ok || len(next.expanded) != 0 {
 			t.Errorf("a click on a whole %v opened something (ok=%v, opens=%d)", l.ev.Kind, ok, len(next.expanded))
 		}
