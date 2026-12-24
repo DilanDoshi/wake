@@ -38,6 +38,23 @@ and the 2026-09-29 audit found over forty entries still reading as open that wer
 
 ---
 
+## FROM `feat/search-conversations`, 2026-12-23 — what `/search` left out
+
+Each is a small change with its seam named; none is owed until the owner asks.
+
+- **Tool input and output.** A kind set in one place (`isProse`): tool input would be the one-line argument (a command, a path), never a result (megabytes
+  of stdout). The decode cost of a tool line is the reason it is out.
+- **One agent.** `/search @who words`: a target filter in `searchTargets`, one word in the box.
+- **A conversation from before a `/clear`, and sessions parked in an earlier run.** The first is no pane's to show; both are `/resume`'s.
+- **Newer pages from a landed window.** A reader at the bottom of a landed page is taken to the newest page, whatever lies between; a `FrameHistory` that pages *after* a record would
+  close it.
+- **Hits on a rewound branch** are found and cannot be opened: the scan does not read the tree (`activeBranchOf` is 740 ms for 50 MB by `server.dispatch`'s own measure: about 19 s for the largest transcript on the owner's machine). Dropping them would
+  be a tree pass per file with hits, cached by (file, size, mtime).
+- **A landing is one history read of its file** (two passes: the tree, then the page), which is what a reopen and a scroll to the top already cost - slow on a transcript of a gigabyte.
+  A read from the hit's byte offset would skip both, and has to know the tree.
+- **Subagent and workflow files**, and the manager's relays of `@"session"` text.
+- *Closes with:* the owner asking for any of them.
+
 ## FROM `fix/login-resume-waits-for-login`, 2026-12-21 — what the login-resume wait left out
 
 - **Why the new login took 15-43 s to read is unobserved.** Either the credential is written after the config file names the account,
@@ -153,6 +170,7 @@ typing `payments` finds nobody unless a name says so - and a session parked in a
 is `/resume`'s, not offered. It is also not read in a `/workflows` or `/wake-help` view, which take every key in
 their pane until closed. *Closes with:* the owner asking for the first two, and a `⌃F` read above those views if
 the third bites.
+**2026-12-23:** what an agent said is `/search`'s (above), not this box's.
 
 ## FOLLOW-UP, 2026-11-18 — the room draws one "↻ resumed" line per resume, and an agent can have many
 
