@@ -1,9 +1,9 @@
 package ui
 
-// /ping (the owner's 2026-12-23 trial): one signal through the terminal writer
-// when the fleet first needs you while this window is in the background, and
-// one when an agent named by `/ping @who` ends its turn. Never per frame, never
-// a process, and a terminal that reports no focus is never pinged on its own.
+// /ping (the owner's 2026-12-23 trial): one signal through the terminal writer when
+// an agent starts waiting on you while this window is in the background (at most one
+// a minute), and one when an agent named by `/ping @who` ends its turn. Never per
+// frame, never a process, and a terminal that reports no focus is never pinged on its own.
 
 import (
 	"regexp"
@@ -55,7 +55,7 @@ func idleFleet() []rpc.SessionStatus {
 	return []rpc.SessionStatus{session("s1", "iris", rpc.StateIdle), session("s2", "kai", rpc.StateIdle)}
 }
 
-// The first agent to need you pings once, naming it, while the window is away.
+// An agent that starts waiting pings, naming it, while the window is away.
 //
 // Mutation check: dropping the windowBlurred test fails the focused window's test
 // below; dropping the baseline fails the window-opens test.
@@ -125,12 +125,9 @@ func TestNothingRingsLaterOnAClock(t *testing.T) {
 	pingClockAt(time.Second)
 	a = reported(t, a, session("s1", "iris", rpc.StateBlocked), session("s2", "kai", rpc.StateBlocked))
 	pingClockAt(10 * pingCooldown)
-	a = reported(t, a, session("s1", "iris", rpc.StateBlocked), session("s2", "kai", rpc.StateBlocked))
+	reported(t, a, session("s1", "iris", rpc.StateBlocked), session("s2", "kai", rpc.StateBlocked))
 	if got, want := pingsOf(out), osc9("iris needs you"); got != want {
 		t.Errorf("the terminal was written %q, want only %q", got, want)
-	}
-	if _, cmd := a.duePing(); cmd != nil {
-		t.Error("a ping was left due with no block to ring for")
 	}
 }
 
@@ -461,5 +458,69 @@ func TestAMentionedPingIsTheTypedFormAndNotATextToTheAgent(t *testing.T) {
 	}
 	if n, _ := notice.Latest(); !strings.Contains(n.Text, "sydney") {
 		t.Errorf("@sydney /ping said %q, want the typed form's answer naming sydney", n.Text)
+	}
+}
+
+// An agent that arrives already waiting (first named by a report) started waiting, and
+// one that unblocks and blocks again inside the cooldown is dropped like any other.
+func TestAnAgentArrivingBlockedRingsAndAReBlockInsideTheCooldownDoesNot(t *testing.T) {
+	holdClock(t, pingEpoch)
+	a, out := pingWindow(t, true)
+	a = reported(t, a, session("s1", "iris", rpc.StateIdle))
+	a, _ = windowBlur(a)
+	a = reported(t, a, session("s1", "iris", rpc.StateIdle), session("s2", "kai", rpc.StateBlocked))
+	if got, want := pingsOf(out), osc9("kai needs you"); got != want {
+		t.Fatalf("an agent arriving blocked was written %q, want %q", got, want)
+	}
+	pingClockAt(time.Second)
+	a = reported(t, a, session("s1", "iris", rpc.StateIdle), session("s2", "kai", rpc.StateIdle))
+	pingClockAt(2 * time.Second)
+	a = reported(t, a, session("s1", "iris", rpc.StateIdle), session("s2", "kai", rpc.StateBlocked))
+	pingClockAt(2 * pingCooldown)
+	reported(t, a, session("s1", "iris", rpc.StateIdle), session("s2", "kai", rpc.StateBlocked))
+	if got, want := pingsOf(out), osc9("kai needs you"); got != want {
+		t.Errorf("a re-block inside the cooldown, still waiting after it, was written %q, want only %q", got, want)
+	}
+}
+
+// A `/ping @who` ring is no block's: it is not held to the cooldown and does not start
+// one, so a block right after it still rings.
+func TestAnArmedPingIsNeitherHeldToTheCooldownNorStartsOne(t *testing.T) {
+	holdClock(t, pingEpoch)
+	a, out := pingWindow(t, true)
+	a = reported(t, a, session("s1", "iris", rpc.StateIdle), session("s2", "kai", rpc.StateIdle), session("s3", "lee", rpc.StateWorking))
+	a, _ = windowBlur(a)
+	a = reported(t, a, session("s1", "iris", rpc.StateBlocked), session("s2", "kai", rpc.StateIdle), session("s3", "lee", rpc.StateWorking))
+	a, _ = a.pingCmd("@lee")
+	pingClockAt(time.Second)
+	a = reported(t, a, session("s1", "iris", rpc.StateBlocked), session("s2", "kai", rpc.StateIdle), session("s3", "lee", rpc.StateIdle))
+	if got, want := pingsOf(out), osc9("iris needs you")+osc9("lee finished its turn"); got != want {
+		t.Fatalf("an armed turn ending inside the cooldown wrote %q, want %q", got, want)
+	}
+
+	// And with no block ringing before it, an armed ping leaves the cooldown unstarted.
+	a, out = pingWindow(t, true)
+	a = reported(t, a, session("s1", "iris", rpc.StateIdle), session("s2", "kai", rpc.StateWorking))
+	a, _ = a.pingCmd("@kai")
+	a, _ = windowBlur(a)
+	a = reported(t, a, session("s1", "iris", rpc.StateIdle), session("s2", "kai", rpc.StateIdle))
+	reported(t, a, session("s1", "iris", rpc.StateBlocked), session("s2", "kai", rpc.StateIdle))
+	if got, want := pingsOf(out), osc9("kai finished its turn")+osc9("iris needs you"); got != want {
+		t.Errorf("a block after an armed ping wrote %q, want %q", got, want)
+	}
+}
+
+// Two starts in reports folded before one seam are two facts and one cooldown: the
+// first rings, the second is inside it.
+func TestTwoStartsFoldedBeforeTheSeamAreOnePing(t *testing.T) {
+	holdClock(t, pingEpoch)
+	a, out := pingWindow(t, true)
+	a = reported(t, a, idleFleet()...)
+	a, _ = windowBlur(a)
+	a = a.applyStatus(&rpc.Status{Running: true, Sessions: []rpc.SessionStatus{session("s1", "iris", rpc.StateBlocked), session("s2", "kai", rpc.StateIdle)}})
+	a = a.applyStatus(&rpc.Status{Running: true, Sessions: []rpc.SessionStatus{session("s1", "iris", rpc.StateBlocked), session("s2", "kai", rpc.StateBlocked)}})
+	nudged(t, a)
+	if got, want := pingsOf(out), osc9("iris needs you"); got != want {
+		t.Errorf("two starts in one batch wrote %q, want %q", got, want)
 	}
 }

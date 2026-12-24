@@ -252,8 +252,8 @@ type App struct {
 	// reports say; false until told. See windowfocus.go.
 	windowBlurred bool
 
-	// pinger is /ping's: whether it is on, the count it rings from, the agents
-	// waited on. See ping.go.
+	// pinger is /ping's: whether it is on, when it last rang, the agents waited
+	// on. See ping.go.
 	pinger pinger
 
 	// sessionID is the session this client attached to: the one a hang-up

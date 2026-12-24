@@ -176,7 +176,7 @@ command that ships without a line here fails the build; `/wake-help` draws the s
 /fork [@who]                        branch a conversation: a new agent with its history so far; bare is the one with the keys, or in main chat the one the sidebar has picked
 /wake-help [<filter>]               every key and command Wake has, narrowed as you type; read-only (see below)
 /friends [skip|ollie|bo|puff|none]  the friend on the usage bar; bare opens a picker that previews in the corner
-/ping [on|off|@who]                 a ping when the fleet first needs you while this window is away, or when an agent's turn ends
+/ping [on|off|@who]                 a ping when an agent starts waiting on you while this window is away, or when an agent's turn ends
 /groupchat-filter [on|off]          whether a lone @name narrows main chat and team chats by default (bare reports)
 /clear                              in main chat or a team chat only: empty it in this window (agents untouched)
 /reauth                             recover a fleet knocked out by an expired shared login
@@ -219,8 +219,8 @@ and a window opened later starts with it. In Kitty, Ghostty and cmux the friend 
 in other terminals, and under tmux or an editor's terminal, it is a small block drawing in the same cells.
 `WAKE_FRIEND_ART=blocks` asks for the block drawing anywhere.
 
-`/ping` is a trial. While this window is in the background (the terminal says so: it has to report focus), the first
-agent to start waiting on you rings your terminal: a desktop notification in iTerm2, Ghostty, cmux, WezTerm and Kitty, a bell
+`/ping` is a trial. While this window is in the background (the terminal says so: it has to report focus), an
+agent that starts waiting on you rings your terminal: a desktop notification in iTerm2, Ghostty, cmux, WezTerm and Kitty, a bell
 in every other terminal, naming the agent and counting everyone waiting. It rings at most once a minute, so three agents asking in
 a row are one ping, and an agent still waiting never silences the next. `/ping @who` asks for one ping when that agent's
 current turn ends, whether or not the window is in front, and is

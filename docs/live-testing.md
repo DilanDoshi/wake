@@ -1168,7 +1168,7 @@ The suite reads the bytes Wake writes (a bell, an OSC 9) off a pty; whether a te
 
 - [ ] **`wake` in cmux, then another app in front.** An agent that asks a question or for a permission while cmux is behind
       rings: the pane gets cmux's ring and a banner reads `wake: <name> needs you`. A second agent asking within a minute rings
-      nothing; one that starts waiting after that rings again (`wake: <name> and 1 more need you`), even with the first still waiting.
+      nothing; one that starts waiting after that rings again, counting the others still waiting (`wake: <name> and 2 more need you`).
       In front, nothing rings.
 - [ ] **iTerm2, Ghostty, WezTerm, Kitty.** As cmux: a banner. If one shows nothing, say which: it needs `pingFor`'s list changed.
       Kitty is told by `TERM=xterm-kitty`: with another `term` it gets a bell.
