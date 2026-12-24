@@ -74,10 +74,10 @@ func TestTheFirstLineAfterAnAbsenceIsDrawnUnderARuleWithTheTimeTheReaderLeft(t *
 	if len(rules) != 1 || !strings.HasPrefix(rules[0], "── "+lastReadLabel+" · 12:00pm ") {
 		t.Fatalf("rules = %q, want one reading %q", rules, lastReadLabel+" · 12:00pm")
 	}
-	if rule, body := rowIndex(t, rows, lastReadLabel), rowIndex(t, rows, "while you were out"); !(rule < body) || strings.TrimSpace(rows[rule+1]) == "" {
+	if rule, body := rowIndex(t, rows, lastReadLabel), rowIndex(t, rows, "while you were out"); rule >= body || strings.TrimSpace(rows[rule+1]) == "" {
 		t.Fatalf("the rule is not directly above the head of the line it stands over:\n%s", strings.Join(rows, "\n"))
 	}
-	if !(rowIndex(t, rows, "seen before") < rowIndex(t, rows, lastReadLabel)) {
+	if rowIndex(t, rows, "seen before") >= rowIndex(t, rows, lastReadLabel) {
 		t.Fatalf("what was read is under the rule:\n%s", strings.Join(rows, "\n"))
 	}
 }
@@ -132,7 +132,7 @@ func TestARuleSurvivesAReWrapBetweenTheSameTwoLines(t *testing.T) {
 	for _, w := range []int{70, 40, 90, 31} {
 		rows := ruleLines(r.SetSize(w, 40))
 		rule, before, after := rowIndex(t, rows, lastReadLabel), rowIndex(t, rows, "before"), rowIndex(t, rows, "after the gap")
-		if !(before < rule && rule < after) {
+		if before >= rule || rule >= after {
 			t.Fatalf("at %d columns the rule is not between the two lines:\n%s", w, strings.Join(rows, "\n"))
 		}
 	}
@@ -218,7 +218,7 @@ func TestAHistoryMergeLeavesTheRuleAboveTheLineItWasEarnedFor(t *testing.T) {
 	r = r.Before(restoredBroadcast("restored old words", base))
 	rows := ruleLines(r)
 	rule := rowIndex(t, rows, lastReadLabel)
-	if !(rowIndex(t, rows, "restored old words") < rule && rule < rowIndex(t, rows, "while you were out")) {
+	if restored, live := rowIndex(t, rows, "restored old words"), rowIndex(t, rows, "while you were out"); restored >= rule || rule >= live {
 		t.Fatalf("the rule left its line:\n%s", strings.Join(rows, "\n"))
 	}
 	lines, _, ok := r.sinceLines()
