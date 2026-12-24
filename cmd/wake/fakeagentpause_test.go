@@ -12,9 +12,18 @@ import (
 // a turn is open waits for it to end, as claude queues one.
 const scriptPauses = "pauses"
 
-// lateAskDelay is how long "late ask …" waits before it asks, so a test can leave
-// the window in between: a typed key says the window has the keyboard again.
-const lateAskDelay = 600 * time.Millisecond
+// askGateEnv names the file "late ask …" waits for before it asks, so a test can
+// leave the window first: a typed key says the window has the keyboard again.
+const askGateEnv = "WAKE_E2E_ASK_GATE"
+
+// waitForGate returns once the gate file exists, or after a minute.
+func waitForGate() {
+	for deadline := time.Now().Add(time.Minute); time.Now().Before(deadline); time.Sleep(20 * time.Millisecond) {
+		if _, err := os.Stat(os.Getenv(askGateEnv)); err == nil {
+			return
+		}
+	}
+}
 
 // pauseLogEnv names the file every interrupt and take-back is written to, by
 // session, so a test can say who was asked to stop.
@@ -32,7 +41,7 @@ func fakeAgentPauses(sid string) int {
 			open = true
 			sayText(sid, workingMarker+": "+text)
 		case strings.HasPrefix(text, "late ask"):
-			time.Sleep(lateAskDelay)
+			waitForGate()
 			open = true
 			sayAsk("ask-1")
 		case strings.HasPrefix(text, "ask"):

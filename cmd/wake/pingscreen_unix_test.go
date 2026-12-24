@@ -8,11 +8,15 @@
 package main
 
 import (
+	"os"
 	"path/filepath"
 	"regexp"
 	"strings"
 	"testing"
 	"time"
+	"unicode/utf8"
+
+	"github.com/hinshun/vt10x"
 )
 
 // oscSequence is any operating-system command: a title, a clipboard write and a
@@ -67,20 +71,50 @@ func (s *screen) awaitBells(n int) {
 	}
 }
 
-// leaveAfter sends a line and then reports the window lost: the line itself is a
-// key, which says the window has the keyboard, so the report has to come after.
-// The fake agent's ask lands lateAskDelay later, once the window is away.
-func (s *screen) leaveAfter(line string) {
-	s.send(line + "\r")
-	time.Sleep(50 * time.Millisecond)
-	s.send(reportLost)
+// boxBorder is the colour of the query box's top edge: the accent while the window
+// has the keyboard, plain once it reports being away.
+func (s *screen) boxBorder() vt10x.Color {
+	s.t.Helper()
+	for row, line := range s.lines() {
+		if at := strings.Index(line, "╭"); at >= 0 && strings.Contains(line, "main chat") {
+			s.term.Lock()
+			defer s.term.Unlock()
+			return s.term.Cell(utf8.RuneCountInString(line[:at]), row).FG
+		}
+	}
+	s.t.Fatalf("no query box under main chat.\n%s", s.dump())
+	return 0
 }
+
+// leaveAfter sends a line, reports the window lost once the line has gone, waits for
+// the box to be drawn plain, and only then lets the fake agent ask (gate): the line
+// itself is a key, which says the window has the keyboard, so the report has to come
+// after it, and the ask after the report.
+func (s *screen) leaveAfter(line string) {
+	s.t.Helper()
+	_ = os.Remove(askGate(s.t))
+	s.send(line + "\r")
+	accent := s.boxBorder()
+	s.send(reportLost)
+	for deadline := time.Now().Add(screenTimeout); s.boxBorder() == accent; time.Sleep(20 * time.Millisecond) {
+		if time.Now().After(deadline) {
+			s.t.Fatalf("the query box never went plain after the window was reported away.\n%s", s.dump())
+		}
+	}
+	if err := os.WriteFile(askGate(s.t), nil, 0o600); err != nil {
+		s.t.Fatal(err)
+	}
+}
+
+// askGate is the file the fake agent's late ask waits for.
+func askGate(t *testing.T) string { return os.Getenv(askGateEnv) }
 
 // startPingFleet is main chat with the agents named, each a fresh agent.
 func startPingFleet(t *testing.T, names ...string) *screen {
 	t.Helper()
 	withScriptedAgent(t, scriptPauses)
 	t.Setenv(pauseLogEnv, filepath.Join(t.TempDir(), "pause.log"))
+	t.Setenv(askGateEnv, filepath.Join(t.TempDir(), "ask.gate"))
 	t.Setenv("WAKE_SOCKET", tempSocket(t))
 	s := startWakeInAConversation(t, 130, 36)
 	s.await("ready")
@@ -150,6 +184,10 @@ func TestAPingIsABellOnATerminalThatShowsNoNotificationAndAnArmedAgentRingsWhenI
 	s.await("hold the line")
 	s.send("/ping @w2\r")
 	s.await("one ping when @w2's turn ends")
+	s.settle()
+	if got := s.bells(); got != 1 {
+		t.Fatalf("arming rang %d bells in all, want the one the ask rang", got)
+	}
 	s.send("/pause @w2\r")
 	s.awaitBells(2)
 }

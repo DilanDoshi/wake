@@ -51,7 +51,7 @@ var commandHelp = map[string]commandHelpLine{
 	jumpCommand:            {"[<filter>]", "find an agent by a few letters of its name and open it in a new pane; ⌃F is the same"},
 	chatCommand:            {"<team|none>", "open that team's group chat in a new column, or none for the agents with no team; a plain line typed in it goes to the whole group"},
 	forkCommand:            {"", "branch a conversation: a new agent with its history so far, as `wake fork` does; bare is the one with the keys, or in main chat the one the sidebar has picked"},
-	pingCommand:            {"[on|off|" + agentPrefix + "who]", "a ping when the fleet first needs you while this window is in the background, or when an agent's turn ends; bare says its state"},
+	pingCommand:            {"[on|off]", "a ping when the fleet first needs you while this window is in the background, or, aimed at an agent, when its turn ends; bare says its state"},
 	friendsCommand:         {"[" + strings.Join(friendOptions(), "|") + "]", "the friend on the usage bar; bare opens a picker that previews in the corner"},
 	clearCommand:           {"", "empty main chat in this window (a team chat empties itself); no agent is touched"},
 	effortCommand:          {"", "pick a reasoning level"},

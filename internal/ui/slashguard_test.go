@@ -281,7 +281,7 @@ func TestRoomTargetCommandsAreASubsetOfCommands(t *testing.T) {
 			t.Errorf("teamTargetCommands has %q and roomTargetCommands does not, so `@team /%s` folds into nothing", word, word)
 		}
 	}
-	const roomTargetCommandCount = 12
+	const roomTargetCommandCount = 13
 	if len(roomTargetCommands) != roomTargetCommandCount {
 		t.Errorf("roomTargetCommands has %d entries, want %d: a change to the set of @who commands has to be "+
 			"looked at, not slipped in", len(roomTargetCommands), roomTargetCommandCount)

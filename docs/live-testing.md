@@ -1170,6 +1170,7 @@ The suite reads the bytes Wake writes (a bell, an OSC 9) off a pty; whether a te
       rings once: the pane gets cmux's ring and a banner reads `wake: <name> needs you`. A second agent asking while the first still
       waits rings nothing; answer both, and the next ask rings again. In front, nothing rings.
 - [ ] **iTerm2, Ghostty, WezTerm, Kitty.** As cmux: a banner. If one shows nothing, say which: it needs `pingFor`'s list changed.
+      Kitty is told by `TERM=xterm-kitty`: with another `term` it gets a bell.
 - [ ] **Terminal.app and Alacritty.** A bell (the dock bounces, or the sound plays) when the window is behind, **if the terminal
       reports focus**; if it does not, nothing rings on its own, and `/ping @who` does ring when that agent's turn ends.
 - [ ] **Inside tmux with `set -g focus-events on`.** Switching panes rings the window's bell on an ask; `focus-events off` rings nothing

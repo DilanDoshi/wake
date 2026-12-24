@@ -8361,6 +8361,7 @@ The owner (2026-12-23, "we can try the ping thing", after worrying about three a
 stays. It lifts spec §17's "native notifications" for this branch only, and `deferred.md`'s 2026-08-28 request is its source. Nothing here is settled
 until the owner says so.
 
+- **A window's first report is its baseline, and a seed is that report** (`NewRoomApp`): a window opened on a fleet with nobody waiting rings for the first block after it; an ask the seed already held is not news.
 - **The edge is the report's `N need you` going from nothing to something** (agents in `rpc.StateBlocked`, the strip's and `⌃X`'s set), checked per
   report in `App.pinged`. It is counted on every report, focused, blurred or off, so a block the window saw owes no ping later and a ping needs the
   count back at nothing first: three agents asking in a row are one ping. The window's first report is a baseline, never news (an ask already there
@@ -8371,7 +8372,7 @@ until the owner says so.
   (`Update`), so it cannot ring behind a window that has the keyboard.
 - **One signal per ping, by terminal, from `cmd/wake/ping.go`:** an OSC 9 notification (`wake: iris needs you`) for iTerm2, Ghostty, cmux, WezTerm
   and Kitty, a bell for everything else, and a bell inside tmux, screen, zellij or an editor's terminal, which keep OSC 9 to themselves (the
-  friend's detection rules, read once from the environment; a Kitty or WezTerm variable that leaked is not enough). OSC 9 because one sequence
+  friend's rules, shared as `underAnotherTerminal`, read once from the environment; a Kitty variable that leaked is not enough, nor a `TERM_PROGRAM` that leaked past another terminal's own marker - `ALACRITTY_*`, `VTE_VERSION`, `KONSOLE_VERSION`, `TERMINAL_EMULATOR` get a bell; Kitty is told by `TERM=xterm-kitty`). OSC 9 because one sequence
   covers all five from their own documentation (iTerm2's escape codes, Ghostty's OSC 9 page, Kitty's desktop-notifications page, cmux's
   notifications page, which reads OSC 9, 99 and 777); it has no title, so the text leads with `wake: `. OSC 777 (a title and a body: Ghostty, cmux,
   WezTerm) and Kitty's own OSC 99 are the richer choices if a terminal shows 9 badly, and one line of `pingSequence` each. **Not measured:** the suite
@@ -8379,7 +8380,7 @@ until the owner says so.
 - **`/ping @who` is one ping at the working→idle edge `Fleet.WithStatus` reads for the done line** (`turnInFlight` before, idle now), not at
   `turnDone`: a loop, a subagent or a shell still running does not hold it, and a turn that ended failed or interrupted still ended. It rings focused
   or not (the operator asked by name, and it is the one way a terminal with no focus reports is pinged), is armed by session id, refused for an agent
-  not in a turn or with ping off, spent when it rings and forgotten with an agent that parks or ends. One report is one write, so a block and an
+  not in a turn or with ping off, spent when it rings and forgotten with an agent that parks or ends, and by `/ping off` and a confirmed `⌃Q`, whose interrupts end every turn; `@who /ping` aims it, as `@who /status` does. One report is one write, so a block and an
   ending in the same report are one ping with both facts.
 - **On by default, per window, never kept**: a machine file like `friends.json` needs the owner's OK. The words carry the agent's name and nothing
   else (a name sanitised as a title is, `printable`), never a question's text: a notification leaves Wake's window.

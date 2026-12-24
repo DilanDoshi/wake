@@ -157,7 +157,7 @@ const usageVerb = SlashPrefix + usageCommand
 const friendsCommand = "friends"
 const friendsVerb = SlashPrefix + friendsCommand
 
-// pingCommand is the trial ping: one signal when the fleet first needs you while this window is away, or when an agent's turn ends. ping.go.
+// pingCommand is the trial ping (ping.go).
 const pingCommand = "ping"
 const pingVerb = SlashPrefix + pingCommand
 
@@ -432,6 +432,7 @@ var roomTargetCommands = map[string]struct{}{
 	statusCommand:    {},
 	forkCommand:      {},
 	usageCommand:     {},
+	pingCommand:      {},
 }
 
 // teamTargetCommands are the roomTargetCommands whose `@who` may be a team, so

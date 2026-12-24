@@ -1,11 +1,9 @@
 package ui
 
-// A ping (the owner's 2026-12-23 trial): one signal through the terminal writer
-// when the fleet first needs you while this window is in the background, and one
-// when an agent named by `/ping @who` ends its turn. A terminal that shows
-// notifications gets an OSC 9; every other gets a bell (cmd/wake/ping.go chooses).
-// Decided where a report is folded and written between frames from a command, as
-// the title is: never in a frame, no process, no timer.
+// /ping (the owner's 2026-12-23 trial): one signal when the fleet first needs you
+// while this window is away, or when an agent named by `/ping @who` ends its turn.
+// Decided where a report is folded, written from a command like the title: never in
+// a frame, no process, no timer.
 
 import (
 	"fmt"
@@ -45,11 +43,10 @@ func (a App) WithPing(p Ping) App {
 	return a
 }
 
-// pinger is what /ping holds, per window and never written. The zero value is on.
-// need is how many agents waited as of the last report, kept even while off or
-// focused so only a count back at nothing can ring; seen is false until the
-// first report, whose count is a baseline and no news. armed are the sessions
-// `/ping @who` waits on, by id - a name is never an address - and due is the
+// pinger is /ping's state, per window and never kept; the zero value is on. need is
+// the blocked count of the last report, kept even focused or off, so only a count
+// back at nothing rings; seen is false until a first report or seed sets that
+// baseline. armed are the sessions `/ping @who` waits on, by id, and due is the
 // words the seam writes next.
 type pinger struct {
 	notify bool
@@ -99,7 +96,7 @@ func (p pinger) turnsEnded(prev, now Fleet) (pinger, []string) {
 		switch {
 		case cur.State == rpc.StateParked || cur.State == rpc.StateEnded:
 		case cur.State == rpc.StateIdle && had && turnInFlight(before.State):
-			said = append(said, printable(cur.Name)+" finished its turn")
+			said = append(said, pingName(cur.Name)+" finished its turn")
 		default:
 			armed[id] = struct{}{}
 		}
@@ -120,8 +117,16 @@ func (f Fleet) needYou() []Agent {
 	return out
 }
 
+// pingName is a name as ping words: nothing a terminal acts on, and never nothing.
+func pingName(name string) string {
+	if n := printable(name); n != "" {
+		return n
+	}
+	return "an agent"
+}
+
 func needYouWords(waiting []Agent) string {
-	name := printable(waiting[0].Name)
+	name := pingName(waiting[0].Name)
 	if len(waiting) == 1 {
 		return name + " needs you"
 	}
@@ -161,10 +166,9 @@ func writePing(out io.Writer, seq string) tea.Cmd {
 	}
 }
 
-// pingCmd is /ping: bare says its state, on and off switch it, and `@who` arms
-// one ping for the end of that agent's current turn - focused or not, since
-// naming the agent is the ask, and the one way a terminal that reports no focus
-// is ever pinged. Off forgets every arm.
+// pingCmd is /ping: bare says its state, on and off switch it (off forgets every
+// arm), and `@who` arms one ping for the end of that agent's turn, focused or not:
+// the one way a terminal that reports no focus is ever pinged.
 func (a App) pingCmd(arg string) (App, tea.Cmd) {
 	a = a.clearDraft()
 	p := a.pinger

@@ -175,7 +175,8 @@ screen-scrapes** — all state comes from structured JSON on stdout.
   never reports focus reads as focused and is never pinged on its own), counted on every report, even focused or off, so only a
   count back at nothing rings again; the window's first report is a baseline. **`/ping @who`** arms one ping by session id
   for the end of that agent's turn (the working→idle edge `Fleet.WithStatus` reads; refused for an agent not in a turn), focused
-  or not, spent when it rings and forgotten with its agent; one report is one write. On by default, per window, never kept.
+  or not, spent when it rings and forgotten with its agent, `/ping off` and a confirmed `⌃Q`; `@who /ping` aims it; one report is one write.
+  On by default, per window, never kept. A seed is the window's first report (its baseline).
   `internal/ui/ping.go`, `cmd/wake/ping.go`.
 - **`/wake-help [filter]`** (owner's 2026-10-27 ask) is a pane view like `/workflows`' that lists every key,
   every command and the addressing forms, and `wake help`'s own text last; it is derived, never copied. A key is

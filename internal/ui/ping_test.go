@@ -215,7 +215,7 @@ func TestPingArmsOnlyAnAgentWithATurnToWaitFor(t *testing.T) {
 		if len(a.pinger.armed) != 0 {
 			t.Errorf("%s was armed", tc.why)
 		}
-		reported(t, a, session("s1", "iris", rpc.StateWorking))
+		a = reported(t, a, session("s1", "iris", rpc.StateWorking))
 		reported(t, a, session("s1", "iris", rpc.StateIdle))
 		if got := pingsOf(out); got != "" {
 			t.Errorf("%s wrote %q", tc.why, got)
@@ -281,5 +281,123 @@ func TestPingBareSaysItsStateAndOnOffSwitch(t *testing.T) {
 func TestPingIsOneOfWakesCommands(t *testing.T) {
 	if _, ok := commands[pingCommand]; !ok {
 		t.Errorf("%s is not in Wake's closed set of slash commands", pingVerb)
+	}
+}
+
+// A window opened on a seed takes the seed as its first report: the first block
+// after it rings, and a block the seed already held does not.
+func TestAWindowOpenedOnASeedTakesTheSeedAsItsBaseline(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		seed []rpc.SessionStatus
+		want string
+	}{
+		{"nobody waiting in the seed", idleFleet(), osc9("iris needs you")},
+		{"iris already waiting in the seed", []rpc.SessionStatus{session("s1", "iris", rpc.StateBlocked), session("s2", "kai", rpc.StateIdle)}, ""},
+	} {
+		fresh(t)
+		out := &syncBuffer{}
+		a := NewRoomApp(newRecorder(t), Stream{}, &rpc.Status{Running: true, Sessions: tc.seed}).WithOutput(out).WithPing(Ping{Notify: true})
+		a, _ = windowBlur(nudged(t, a))
+		reported(t, a, session("s1", "iris", rpc.StateBlocked), session("s2", "kai", rpc.StateIdle))
+		if got := pingsOf(out); got != tc.want {
+			t.Errorf("%s: the terminal was written %q, want %q", tc.name, got, tc.want)
+		}
+	}
+}
+
+// Reports folded in one Update before the seam are one write that carries each
+// one's facts, none lost to the next.
+func TestReportsFoldedBeforeTheSeamAreOneWriteWithEveryFact(t *testing.T) {
+	a, out := pingWindow(t, true)
+	a = reported(t, a, session("s1", "iris", rpc.StateIdle), session("s2", "kai", rpc.StateWorking))
+	a, _ = a.pingCmd("@kai")
+	a, _ = windowBlur(a)
+	a = a.applyStatus(&rpc.Status{Running: true, Sessions: []rpc.SessionStatus{session("s1", "iris", rpc.StateBlocked), session("s2", "kai", rpc.StateWorking)}})
+	a = a.applyStatus(&rpc.Status{Running: true, Sessions: []rpc.SessionStatus{session("s1", "iris", rpc.StateBlocked), session("s2", "kai", rpc.StateIdle)}})
+	nudged(t, a)
+	if got, want := pingsOf(out), osc9("iris needs you · kai finished its turn"); got != want {
+		t.Errorf("the terminal was written %q, want %q", got, want)
+	}
+}
+
+// An arm is the session's id, not its name: a rename mid-turn still rings, under
+// the new name, and a name reissued to another session inherits nothing.
+func TestAnArmFollowsTheSessionAndNotItsName(t *testing.T) {
+	a, out := pingWindow(t, true)
+	a = reported(t, a, session("s1", "iris", rpc.StateWorking))
+	a, _ = a.pingCmd("@iris")
+	a = reported(t, a, session("s1", "nova", rpc.StateWorking))
+	reported(t, a, session("s1", "nova", rpc.StateIdle))
+	if got, want := pingsOf(out), osc9("nova finished its turn"); got != want {
+		t.Fatalf("after a rename the terminal was written %q, want %q", got, want)
+	}
+
+	a, out = pingWindow(t, true)
+	a = reported(t, a, session("s1", "iris", rpc.StateWorking))
+	a, _ = a.pingCmd("@iris")
+	a = reported(t, a, session("s1", "iris", rpc.StateEnded), session("s2", "iris", rpc.StateWorking))
+	reported(t, a, session("s1", "iris", rpc.StateEnded), session("s2", "iris", rpc.StateIdle))
+	if got := pingsOf(out); got != "" {
+		t.Errorf("a name reissued to another session inherited the arm: %q", got)
+	}
+}
+
+// Off forgets what was armed, so on again does not bring it back.
+func TestPingOffForgetsWhatWasArmed(t *testing.T) {
+	a, out := pingWindow(t, true)
+	a = reported(t, a, session("s1", "iris", rpc.StateWorking))
+	a, _ = a.pingCmd("@iris")
+	a, _ = a.pingCmd("off")
+	a, _ = a.pingCmd("on")
+	reported(t, a, session("s1", "iris", rpc.StateIdle))
+	if got := pingsOf(out); got != "" {
+		t.Errorf("an arm made before ping went off rang after it came back: %q", got)
+	}
+}
+
+// A name carries nothing a terminal acts on on the turn-ended words too, and an
+// agent whose name is nothing but controls is still named.
+func TestEveryPingNamesItsAgentWithNothingATerminalActsOn(t *testing.T) {
+	a, out := pingWindow(t, true)
+	a = reported(t, a, session("s1", "ir\x1b]0;x\x07is", rpc.StateWorking))
+	a, _ = a.pingCmd("@ir\x1b]0;x\x07is")
+	reported(t, a, session("s1", "ir\x1b]0;x\x07is", rpc.StateIdle))
+	if got, want := pingsOf(out), osc9("ir]0;xis finished its turn"); got != want {
+		t.Errorf("the turn-ended words were written %q, want %q", got, want)
+	}
+	if got, want := needYouWords([]Agent{{Name: "\x1b\x07"}}), "an agent needs you"; got != want {
+		t.Errorf("an agent whose name is only controls was worded %q, want %q", got, want)
+	}
+}
+
+// ⌃Q interrupts every agent, which ends every turn: that rings nothing.
+func TestAQuitForgetsWhatWasArmed(t *testing.T) {
+	fresh(t)
+	conn, _ := pipeClient(t)
+	out := &syncBuffer{}
+	a := dmApp(conn, Stream{}, "s1", "alex").withAgents("alex").withSize(160, 30).WithOutput(out).WithPing(Ping{Notify: true})
+	a = reported(t, a, session("s1", "alex", rpc.StateWorking))
+	a, _ = a.pingCmd("@alex")
+	if len(a.pinger.armed) != 1 {
+		t.Fatalf("/ping @alex armed %d agents, want 1", len(a.pinger.armed))
+	}
+	m, _, _ := a.key(ctrlQ)
+	m, _, _ = m.(App).key(ctrlQ)
+	if left := len(m.(App).pinger.armed); left != 0 {
+		t.Errorf("a confirmed ⌃Q left %d agents armed", left)
+	}
+}
+
+// `@who /ping` aims the command at that agent, as `@who /status` does, and is
+// never sent to the agent as text.
+func TestAMentionedPingIsTheTypedFormAndNotATextToTheAgent(t *testing.T) {
+	a := pauseRoom(t)
+	frames := submittedFrames(t, a, "@sydney /ping")
+	if got := sendsOf(frames); len(got) != 0 {
+		t.Fatalf("@sydney /ping sent %s: a Wake command went to claude as text", brief(got))
+	}
+	if n, _ := notice.Latest(); !strings.Contains(n.Text, "sydney") {
+		t.Errorf("@sydney /ping said %q, want the typed form's answer naming sydney", n.Text)
 	}
 }

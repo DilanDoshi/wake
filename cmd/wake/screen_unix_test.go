@@ -337,6 +337,7 @@ var terminalDetectionVars = []string{
 	"TERM_PROGRAM", "WEZTERM_PANE", "KITTY_WINDOW_ID",
 	"ALACRITTY_WINDOW_ID", "ALACRITTY_SOCKET", "ALACRITTY_LOG",
 	"TMUX", "STY",
+	"ZELLIJ", "NVIM", "VIM_TERMINAL", // cmd/wake's own reads (friends.go's embeddedTerminals)
 }
 
 // hostClipboardVars name the host's display, which picks the Linux clipboard tool

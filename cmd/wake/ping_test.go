@@ -28,6 +28,9 @@ func TestPingIsANotificationOnlyWhereTheTerminalShowsOne(t *testing.T) {
 		{"screen inside iTerm2", map[string]string{"TERM_PROGRAM": "iTerm.app", "STY": "1.pts"}, false},
 		{"zellij inside Kitty", map[string]string{"TERM": "xterm-kitty", "ZELLIJ": "0"}, false},
 		{"an editor's terminal inside Ghostty", map[string]string{"TERM_PROGRAM": "ghostty", "NVIM": "/tmp/nvim"}, false},
+		{"Alacritty started from a Ghostty shell", map[string]string{"TERM_PROGRAM": "ghostty", "ALACRITTY_WINDOW_ID": "1"}, false},
+		{"a GNOME terminal started from an iTerm2 shell", map[string]string{"TERM_PROGRAM": "iTerm.app", "VTE_VERSION": "7600"}, false},
+		{"a JetBrains terminal started from a Ghostty shell", map[string]string{"TERM_PROGRAM": "ghostty", "TERMINAL_EMULATOR": "JetBrains-JediTerm"}, false},
 		{"nothing known", map[string]string{}, false},
 	} {
 		if got := pingFor(tc.env); got != (ui.Ping{Notify: tc.want}) {

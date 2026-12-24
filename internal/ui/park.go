@@ -353,6 +353,7 @@ func (a App) parkFleet() (tea.Model, tea.Cmd, bool) {
 	// caller and returns on a.quit.pressed before it reaches here, so a second
 	// ⌃Q never re-asks and never schedules a second deadline racing the first.
 	// beginQuit's first verb wins at the daemon regardless.
+	a.pinger.armed = nil // the interrupts end every turn: that is no ping to ring
 	queue := QueueAtQuit{Messages: a.queuedNow(), Cancelled: a.daemon.build == version.Build()}
 	a.quit = parkAll{asked: a.carriedForward(), already: a.alreadyParked(), pressed: true, queue: queue}
 	said := fmt.Sprintf(parkingFleet, ParkingWords(a.quit.asked, a.quit.already), WayBack(a.daemon.fleet, queue.Cancelled))

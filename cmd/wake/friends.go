@@ -56,23 +56,30 @@ var embeddedTerminals = []string{"ZELLIJ", "NVIM", "VIM_TERMINAL"}
 // Ghostty and keeps TERM at xterm-256color. A Kitty or Ghostty variable alone is
 // not enough: it leaks into every program and terminal started from that shell.
 func drawsKittyImages(env map[string]string) bool {
-	if env[friendArtEnv] == friendArtBlocks {
+	if env[friendArtEnv] == friendArtBlocks || underAnotherTerminal(env) {
 		return false
-	}
-	mux, inMux := termsetup.DetectMultiplexer(env)
-	if inMux && mux != termsetup.Cmux {
-		return false
-	}
-	for _, k := range embeddedTerminals {
-		if env[k] != "" {
-			return false
-		}
 	}
 	switch env["TERM"] {
 	case "xterm-kitty", "xterm-ghostty":
 		return true
 	}
+	mux, _ := termsetup.DetectMultiplexer(env)
 	return mux == termsetup.Cmux && termsetup.Detect(env) == termsetup.Ghostty
+}
+
+// underAnotherTerminal is whether Wake runs inside tmux or screen (cmux aside, which draws
+// through Ghostty), zellij or an editor's terminal: whatever terminal they were started
+// from, its escapes are theirs and its variables only leaked in.
+func underAnotherTerminal(env map[string]string) bool {
+	if mux, inMux := termsetup.DetectMultiplexer(env); inMux && mux != termsetup.Cmux {
+		return true
+	}
+	for _, k := range embeddedTerminals {
+		if env[k] != "" {
+			return true
+		}
+	}
+	return false
 }
 
 func friendsPath(env map[string]string) (string, error) {
