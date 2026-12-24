@@ -637,6 +637,40 @@ func TestATurnEndWaitsOutAPersonsAskStillWaitingForASlot(t *testing.T) {
 	}
 }
 
+// An ask the menu's closing cut off before gh got a slot leaves no stamp: the turn end that then prints the PR asks.
+func TestATurnEndAsksAPRWhoseAskWasCancelledBeforeGhRan(t *testing.T) {
+	fakeClaudeOnPath(t, "prs")
+	g := fakeGh(t)
+	g.answer(widgets1, ghBody("OPEN", "CHANGES_REQUESTED", "BLOCKED", false, "SUCCESS"), 0)
+	busy := make([]rpc.PR, prAsksAtOnce)
+	for i := range busy {
+		busy[i] = rpc.PR{Repo: "acme/gadgets", Num: i + 1}
+		g.answer(busy[i], ghOpen(), 1500)
+	}
+	printing(t, widgets1)
+	d := startDaemon(t)
+	c := attach(t, d.socket)
+	attach(t, d.socket).send(rpc.Frame{Kind: rpc.FramePRStatus, RequestID: "busy", PRAsk: busy})
+	prEventually(t, "every slot taken", func() bool {
+		for _, pr := range busy {
+			if g.started(pr) != 1 {
+				return false
+			}
+		}
+		return true
+	})
+	c.send(rpc.Frame{Kind: rpc.FramePRStatus, RequestID: "r1", PRAsk: []rpc.PR{widgets1}}) // waits for a slot
+	c.send(rpc.Frame{Kind: rpc.FramePRStatusStop, RequestID: "r1"})                        // the menu closed
+	prAgent(t, c, idAlpha, "alex")                                                          // its turns print widgets1
+
+	prEventually(t, "the verdict a turn end's ask brings", func() bool {
+		return verdictsOf(c, idAlpha)[widgets1.Key()] == rpc.PRVerdictChanges
+	})
+	if got := g.started(widgets1); got != 1 {
+		t.Errorf("gh ran %d times for widgets1, want the one turn end's", got)
+	}
+}
+
 func TestATurnEndAsksNothingWithGhMissingOrSignedOut(t *testing.T) {
 	fakeClaudeOnPath(t, "prs")
 	g := fakeGh(t)

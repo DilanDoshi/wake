@@ -145,10 +145,7 @@ func (a App) prsLines(w int) (lines []string, spans [][2]int) {
 	if wide {
 		lines = append(lines, columns.header())
 	}
-	cursor := a.prsUI.Cursor
-	if cursor == "" || rowIndex(rows, cursor) < 0 {
-		cursor = rows[0].key()
-	}
+	cursor := rows[prCursorIndex(rows, a.prsUI.Cursor)].key()
 	for _, r := range rows {
 		start := len(lines)
 		if wide {

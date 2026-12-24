@@ -96,6 +96,51 @@ func TestAnExplicitAskStampsSoABackgroundOneWaits(t *testing.T) {
 	}
 }
 
+// An ask that ended before gh ran takes its stamp back, so a PR nobody asked about is not held off for the interval.
+func TestAReleasedStampLeavesThePRAsItWas(t *testing.T) {
+	pr := prOf("acme/widgets", 1)
+
+	var fresh prBook
+	fresh.touch(pr, t0)()
+	if fresh.size() != 0 || !fresh.claim(pr, t0.Add(time.Second), 5*time.Minute) {
+		t.Errorf("a PR never answered is held off after its ask was released: %d entries", fresh.size())
+	}
+
+	var answered prBook
+	answered.store(pr, open(rpc.PRReviewRequired), t0)
+	answered.touch(pr, t0.Add(10*time.Minute))()
+	if !answered.claim(pr, t0.Add(10*time.Minute+time.Second), 5*time.Minute) {
+		t.Error("a released stamp left an answer ten minutes old looking fresh")
+	}
+	if prs := answered.joined([]rpc.PR{pr}); prs[0].Verdict == "" {
+		t.Error("a released stamp took the answer with it")
+	}
+
+	var restamped prBook
+	release := restamped.touch(pr, t0)
+	restamped.touch(pr, t0.Add(time.Minute)) // another ask took it since
+	release()
+	if restamped.claim(pr, t0.Add(2*time.Minute), 5*time.Minute) {
+		t.Error("a stale release took back a newer ask's stamp")
+	}
+}
+
+// A stamp is no answer: a flood of asks for PRs nobody answered must not push a kept answer out of the book.
+func TestStampsAreEvictedBeforeAnswersAre(t *testing.T) {
+	var b prBook
+	merged := prOf("acme/widgets", 1)
+	b.store(merged, rpc.PRAnswer{State: rpc.PRMerged}, t0)
+	for i := 1; i <= 2*prBookMax; i++ {
+		b.touch(prOf("flood/repo", i), t0.Add(time.Duration(i)*time.Second))
+	}
+	if _, ok := b.final(merged); !ok {
+		t.Errorf("a flood of %d stamps evicted a final answer", 2*prBookMax)
+	}
+	if n := b.size(); n > prBookMax {
+		t.Errorf("the book holds %d entries against a bound of %d", n, prBookMax)
+	}
+}
+
 func TestTheBookIsBounded(t *testing.T) {
 	var b prBook
 	for i := 1; i <= prBookMax+50; i++ {

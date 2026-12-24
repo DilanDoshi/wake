@@ -8476,7 +8476,7 @@ answered. Every ruling below was his or wake-orch's on his behalf, and each carr
    turn end would spend the budget below for no visible change. The ask is the event of the turn ending, never a timer. Five
    minutes because a CI run is of that order: a faster look mostly finds the same answer, and it caps one PR at 12 asks an hour.
    Nothing is asked at a turn end while gh is missing or signed out (a person's `/prs` finds that out and tries again), and a person's
-   ask stamps the PR as the daemon accepts it (not when gh gets a slot, which can wait behind other asks), so the turn end after it waits its interval out. The PRs are those *newly* named since the last turn end
+   ask stamps the PR as the daemon accepts it (not when gh gets a slot, which can wait behind other asks), so the turn end after it waits its interval out; an ask that ends before gh ran for a PR (the menu closed, a window left, `r` replacing it) takes that stamp back, and a stamp with no answer is evicted before an answer is. The PRs are those *newly* named since the last turn end
    (`recordPRs` returns what it added, `agent.freshPRs`): a turn that was interrupted has no turn end, so its PRs are asked at the
    next one that does end.
 9. **A merge made on GitHub shows at the next `/prs` or `r`, never before** (the help line and the manual say so): nothing polls.
@@ -8484,7 +8484,9 @@ answered. Every ruling below was his or wake-orch's on his behalf, and each carr
    cursor had been pinned to the row first answered, so a list that settled left it on the third row). `PRsView.Cursor` is `""` while
    the cursor follows the top, so what needs you is under it as answers sort the list; ↑↓ pin it to a row's key (agent and PR), as the
    jump box pins by id, so a reply that reorders the list cannot move ↵, `o` or `d` off the row the reader chose. `d` on a cursor that
-   was never moved leaves it following the top.
+   was never moved leaves it following the top, and so does a key that moves nothing (↑ on the top row). *The cost, accepted:* while it
+   follows the top, ↵, `o` and `d` act on whatever sorts first at the keypress, and the answers are still arriving for the first second or
+   two; a reader who is about to press one moves the cursor first.
 
 **Cost, measured 2026-12-24 on this machine (gh 2.90.0):** one `gh pr view` with these fields is 0.5 to 0.8 s of wall time, about
 45 MB while it runs, and one GraphQL point (`rateLimit.cost` = 1) of the account's 5,000 an hour. The daemon runs four at once, so

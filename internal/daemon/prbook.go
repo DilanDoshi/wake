@@ -43,18 +43,37 @@ func (b *prBook) store(pr rpc.PR, ans rpc.PRAnswer, now time.Time) bool {
 	return moved
 }
 
-// touch stamps a PR as asked about now, without an answer. A person's ask does this, so a background one
-// waits its interval out behind it.
-func (b *prBook) touch(pr rpc.PR, now time.Time) {
+// touch stamps a PR as asked about now, without an answer, so a background ask waits its interval out behind a
+// person's. It returns what takes the stamp back: an ask that ends before gh ran for the PR calls it, so a PR nobody
+// asked about is not held off. A final answer is never stamped (nothing will ask it again), and a stamp another ask
+// has since replaced is left alone.
+func (b *prBook) touch(pr rpc.PR, now time.Time) (release func()) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	if b.m == nil {
 		b.m = map[string]prEntry{}
 	}
-	e := b.m[pr.Key()]
-	e.at = now
-	b.m[pr.Key()] = e
+	k := pr.Key()
+	prev, had := b.m[k]
+	if had && prev.ans.Final() {
+		return func() {}
+	}
+	stamped := prev
+	stamped.at = now
+	b.m[k] = stamped
 	b.evictLocked()
+	return func() {
+		b.mu.Lock()
+		defer b.mu.Unlock()
+		if cur, ok := b.m[k]; ok && cur.at.Equal(now) {
+			if had {
+				cur.at = prev.at
+				b.m[k] = cur
+			} else {
+				delete(b.m, k)
+			}
+		}
+	}
 }
 
 // claim is whether a background ask may start for pr now: not final, and not asked within every. It stamps the
@@ -120,14 +139,17 @@ func (b *prBook) size() int {
 	return len(b.m)
 }
 
-// evictLocked drops the oldest entries past prBookMax. One pass finds each, and the book is a few hundred at most.
+// evictLocked drops entries past prBookMax: the oldest stamp with no answer first, so a burst of asks cannot push a
+// kept answer out, and only then the oldest answer. One pass finds each, and the book is a few hundred at most.
 func (b *prBook) evictLocked() {
 	for len(b.m) > prBookMax {
 		var oldest string
 		var at time.Time
+		var answered bool
 		for k, e := range b.m {
-			if oldest == "" || e.at.Before(at) {
-				oldest, at = k, e.at
+			has := e.ans.State != ""
+			if oldest == "" || (answered && !has) || (answered == has && e.at.Before(at)) {
+				oldest, at, answered = k, e.at, has
 			}
 		}
 		delete(b.m, oldest)

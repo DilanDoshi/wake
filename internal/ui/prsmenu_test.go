@@ -778,6 +778,46 @@ func TestDOnTheTopRowLeavesTheCursorFollowingTheTop(t *testing.T) {
 	}
 }
 
+// ↑ on the top row and ↓ on the last move nothing, so the reader has not moved the cursor: it still follows the top.
+func TestAKeyThatMovesNothingDoesNotPinTheCursor(t *testing.T) {
+	a, rec := prsRoomApp(t, 170, 40)
+	a, frames := prsTyped(t, a, rec, prsVerb)
+	req := firstAsk(t, frames).RequestID
+	a = a.applyFrame(prsReply(req, openAnswer(widgets1, "ok")))
+	a = pressMenu(a, keyUp)
+	if a.prsUI.Cursor != "" {
+		t.Fatalf("↑ at the top pinned the cursor to %q", a.prsUI.Cursor)
+	}
+	failing := openAnswer(widgets4, "ok")
+	failing.Checks = rpc.PRChecks{Failed: 1, Total: 1}
+	a = a.applyFrame(prsReply(req, failing))
+	rows := a.prRows()
+	if got := prRowRef(rows, a.prsUI.Cursor); got != prsRef(rows[0].pr) {
+		t.Errorf("the cursor is on %s, want the top row %s", got, prsRef(rows[0].pr))
+	}
+
+	b, rec2 := prsRoomApp(t, 170, 40)
+	b, _ = prsTyped(t, b, rec2, prsVerb)
+	for range len(b.prRows()) + 1 {
+		b = pressMenu(b, keyDown) // the last of these reaches the end and has nowhere to go
+	}
+	last := b.prsUI.Cursor
+	b = pressMenu(b, keyDown)
+	if b.prsUI.Cursor != last {
+		t.Errorf("↓ at the last row changed the cursor from %q to %q", last, b.prsUI.Cursor)
+	}
+}
+
+// A pin to a row that has gone draws and acts on the top row; d there returns the cursor to following the top.
+func TestDAfterAPinnedRowHasGoneLeavesTheCursorFollowingTheTop(t *testing.T) {
+	a, _, _ := prsOpened(t, 170, 40)
+	a.prsUI.Cursor = "gone|acme/nothing#1"
+	a = pressMenu(a, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("d")})
+	if a.prsUI.Cursor != "" {
+		t.Errorf("d re-pinned the cursor to %q instead of following the top", a.prsUI.Cursor)
+	}
+}
+
 func TestRAfterDismissingEveryRowStopsTheAskItReplaces(t *testing.T) {
 	a, rec := prsDM(t, 170, 40)
 	a, frames := prsTyped(t, a, rec, prsVerb)

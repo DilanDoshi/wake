@@ -183,12 +183,17 @@ func rowIndex(rows []prRow, key string) int {
 	return -1
 }
 
-// prsMoved walks the cursor without wrapping, and brings it into view.
+// prsMoved walks the cursor without wrapping, and brings it into view. A key that moves nothing (↑ on the top row)
+// is no move: a cursor that follows the top keeps following it.
 func (a App) prsMoved(rows []prRow, to int) App {
 	if len(rows) == 0 {
 		return a
 	}
-	a.prsUI.Cursor = rows[clamp(to, 0, len(rows)-1)].key()
+	to = clamp(to, 0, len(rows)-1)
+	if to == prCursorIndex(rows, a.prsUI.Cursor) {
+		return a
+	}
+	a.prsUI.Cursor = rows[to].key()
 	return a.prsScrolled()
 }
 
@@ -243,18 +248,18 @@ func (a App) prsAskAgain() (App, tea.Cmd, bool) {
 }
 
 // prsDismissed is `d`: the cursored PR is hidden from this window for the rest of its life - the list, the
-// sidebar's row and the status bar - for a PR an agent only read. The cursor moves to the row after it.
+// sidebar's row and the status bar - for a PR an agent only read. A cursor the reader had moved goes to the row after
+// it; one following the top (or pinned to a row that has gone) keeps following it.
 func (a App) prsDismissed(rows []prRow, at int) App {
 	if len(rows) == 0 {
 		return a
 	}
+	pinned := rowIndex(rows, a.prsUI.Cursor) >= 0
 	a.fleet = a.fleet.WithPRHidden(rows[at].agent.ID, rows[at].pr)
 	left := a.prRows()
-	if a.prsUI.Cursor != "" { // one that follows the top has no row to move on from
-		a.prsUI.Cursor = ""
-		if len(left) > 0 {
-			a.prsUI.Cursor = left[min(at, len(left)-1)].key()
-		}
+	a.prsUI.Cursor = ""
+	if pinned && len(left) > 0 {
+		a.prsUI.Cursor = left[min(at, len(left)-1)].key()
 	}
 	return a.prsScrolled()
 }

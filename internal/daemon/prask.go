@@ -48,13 +48,6 @@ const prRefreshEvery = 5 * time.Minute
 // daemon's goroutines read it.
 var prRefreshShorter atomic.Int64
 
-func prRefreshInterval() time.Duration {
-	if d := time.Duration(prRefreshShorter.Load()); d > 0 {
-		return d
-	}
-	return prRefreshEvery
-}
-
 // askablePRs is what an ask may name: valid, once each whatever the case of the repository, the first rpc.MaxPRAsk.
 func askablePRs(in []rpc.PR) []rpc.PR {
 	seen := make(map[string]struct{}, len(in))
@@ -78,21 +71,23 @@ func (s *server) askPRStatus(c *client, f rpc.Frame) {
 	// Stamped here, on the connection's own goroutine, not when gh gets a slot: a turn end that follows this frame
 	// on the same connection must find the PR asked about, however long the slots keep this ask waiting.
 	now := time.Now()
-	for _, pr := range prs {
-		s.prBook.touch(pr, now)
+	stamps := make([]func(), len(prs))
+	for i, pr := range prs {
+		stamps[i] = s.prBook.touch(pr, now)
 	}
 	ctx, cancel := context.WithCancel(s.life)
 	c.beginPRRun(f.RequestID, cancel)
 	s.start(func() {
 		defer cancel()
-		s.runPRAsk(ctx, c, f.RequestID, prs)
+		s.runPRAsk(ctx, c, f.RequestID, prs, stamps)
 	})
 }
 
 // prRun is what the asks of one run share: whether gh said it is signed out, after which no more are started.
 type prRun struct{ signedOut atomic.Bool }
 
-func (s *server) runPRAsk(ctx context.Context, c *client, req string, prs []rpc.PR) {
+// runPRAsk asks about prs, whose stamps (askPRStatus's, one each) it gives back for every PR gh was not run for.
+func (s *server) runPRAsk(ctx context.Context, c *client, req string, prs []rpc.PR, stamps []func()) {
 	reply := func(a rpc.PRAnswer) {
 		if ctx.Err() == nil {
 			c.enqueue(rpc.Frame{Kind: rpc.FramePRStatusReply, RequestID: req, PRAnswer: &a})
@@ -100,6 +95,9 @@ func (s *server) runPRAsk(ctx context.Context, c *client, req string, prs []rpc.
 	}
 	gh, err := exec.LookPath("gh")
 	if err != nil {
+		for _, release := range stamps {
+			release()
+		}
 		reply(rpc.PRAnswer{Last: true, Problem: rpc.PRProblemMissing})
 		return
 	}
@@ -107,7 +105,7 @@ func (s *server) runPRAsk(ctx context.Context, c *client, req string, prs []rpc.
 
 	run := &prRun{}
 	var wg sync.WaitGroup
-	for _, pr := range prs {
+	for i, pr := range prs {
 		if final, ok := s.prBook.final(pr); ok {
 			final.Repo, final.Num = pr.Repo, pr.Num
 			reply(final)
@@ -118,6 +116,8 @@ func (s *server) runPRAsk(ctx context.Context, c *client, req string, prs []rpc.
 			defer wg.Done()
 			if ans, asked := s.askGitHub(ctx, gh, pr, run); asked {
 				reply(ans)
+			} else {
+				stamps[i]()
 			}
 		})
 	}
@@ -247,8 +247,12 @@ func (s *server) prTurnEnded(a *agent) {
 	}
 	now := time.Now()
 	var due []rpc.PR
+	every := prRefreshEvery
+	if d := time.Duration(prRefreshShorter.Load()); d > 0 {
+		every = d
+	}
 	for _, pr := range prs {
-		if s.prBook.claim(pr, now, prRefreshInterval()) {
+		if s.prBook.claim(pr, now, every) {
 			due = append(due, pr)
 		}
 	}
