@@ -77,7 +77,7 @@ func TestASearchAnswersWithTheNewestHitsOfEveryAgentAndEndsDone(t *testing.T) {
 	}
 }
 
-func TestASearchReadsAParkedAgentAndALiveOneAlike(t *testing.T) {
+func TestASearchReadsAParkedAgent(t *testing.T) {
 	fakeClaudeOnPath(t, "")
 	dir := searchProjects(t)
 	d := startDaemon(t)

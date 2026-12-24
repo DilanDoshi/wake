@@ -292,7 +292,7 @@ parked in an earlier run is still `/resume`'s.
 box's shape: a filter line, a rule, and up to eight hits under it, each with the agent in its colour, how long
 ago, and a window of the message with the words that matched marked (`›` begins something you said). Type
 words and pause: the words are asked about a quarter of a second after the last key, not on every key, and
-**every word must be in one message**, in any order and in any case. One letter asks nothing. The box fills
+**every word must be in one message** (the first eight count), in any order and in any case. One letter asks nothing. The box fills
 in as the conversations are read (`reading 7/31` in its top edge) and starts with the newest message of
 every agent; it keeps an agent's newest twenty hits and says `newest of each agent` when it left some out.
 
@@ -312,7 +312,8 @@ daemon reads the transcript around it, the message and the ones that follow. A c
 following the newest message, and says so in the line under it: `… newer messages not loaded - scroll down or
 click here to jump to the newest`. Scroll down to its bottom, or click that line, and the pane reads the newest
 page again - draft kept - and follows as ever; scroll up and older pages read in as ever. A message on a branch a
-rewind abandoned is not in its conversation, and the box says so rather than land somewhere else.
+rewind abandoned is not in its conversation: the pane opens on the newest page, as a plain open does, and says the message is
+no longer in it.
 
 `/fork` is what `⌃F` was before it became the finder. It branches the conversation you are in, `/fork @alex` branches
 that agent's from anywhere, and `@alex /fork` is the same aimed from main chat; see [chapter 5](05-forking.md).

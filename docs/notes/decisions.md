@@ -18,7 +18,9 @@ proposed (`feat/search-conversations`).
   (`isProse`), in **every agent on the roster's current conversation** - live, blocked, parked in this run, the manager.
   Not thinking, tool calls or what they printed, a subagent's or workflow's own file, a conversation from before a `/clear`
   (the pane cannot show it; `/resume` reaches it) or a session parked in an earlier run. A fork's copy of its source's
-  records is the source's hit, once (`inheritedBy`, asked only when a fork has a match). `agent.transcriptFile` is the one place that
+  records is the source's hit, once - when the source's own search covers it (`inheritedBy`, asked only when a fork has a match;
+  the copy of a source that is ended or `/clear`ed is the fork's, since nothing else holds it) - and a newest-first read stops
+  at the first of them, as the copy is the head of the fork's file. `agent.transcriptFile` is the one place that
   says which file an agent's conversation is read from, for `server.history` and for this.
 - **What a query is.** Whitespace-separated terms, **every one in one message**, any order, any case; at least one term of
   `rpc.SearchMinRunes` (2) runes. Case is folded by the smallest rune of a letter's case orbit, and a rune outside ASCII
@@ -27,8 +29,10 @@ proposed (`feat/search-conversations`).
 - **Cost, from numbers measured on the owner's machine** (sizes only; nothing read): about 12 GB across 1,170 transcripts, 127
   over 10 MB, 20 over 50 MB, the largest 1.3 GB. `core.DecodeTranscriptLine` costs 14-19 ms a MB, and only 4-5% of a transcript's
   lines (about 2% of its bytes) hold anything a person wrote; a byte search runs at about 1.2 GB/s a core. So a transcript is read **newest
-  line first, in 1 MiB blocks** (`reverseLines`), a line is decoded only if it holds the query's longest run that JSON writes as itself
-  (`searchQuery.prefilter`: not a quote, backslash, `<>&`, control or a rune with a case outside ASCII; ASCII folded), and the read
+  line first, in 1 MiB blocks** (`reverseLines`), a line is decoded only if it holds the query's longest run of ASCII that every writer holds as itself
+  (`searchQuery.prefilter`: not a quote, backslash or `<>&`; folded - and not a non-ASCII rune, since Claude Code 2.1.226 wrote every one as `\uXXXX`,
+  `testdata/transcript/interrupt-spike.jsonl`; a query with no such run is followed by each case of one letter of it, raw and escaped, and
+  one of nothing but those characters decodes every line), and the read
   **stops at an agent's newest 20 matches** (`searchPerAgent`), so a common word costs its newest few and a rare one costs a byte search.
   The prefilter cannot lose a hit the decoder would find: `TestTheScanAgreesWithDecodingEveryLineOverTheRecordedTranscripts` and
   `TestThePrefilterNeverLosesAHitTheDecoderWouldFind` hold it, and the mutations of each rule go red. **No tree pass at scan time**
@@ -39,7 +43,7 @@ proposed (`feat/search-conversations`).
   ignored by its sequence), stops the read at the *first* edit, and asks nothing on a query with no term of two runes. **No index, no cache, no
   watcher** (an index costs one read to build, holds the prose of every transcript in memory and is stale as agents write; refining
   from the last answer is unsound under the 20-hit cap); the operating system's page cache is the only memory. Four files are read at once;
-  a worker holds a block and a line. The answer is a **snapshot** (the newest 200 across agents, how many agents are read), not a delta,
+  a worker holds a few MiB (a block, a line and the copies of the one carried), and a query counts at most eight terms. The answer is a **snapshot** (the newest 200 across agents, how many agents are read), not a delta,
   because `client.enqueue` never blocks and a window can lose a frame; snapshots go out at once and then at most one in
   `searchFlush` (120 ms) on a one-shot timer, and a gap ends the box's search as `may be short` (`searchGapped`).
 - **The box** is the jump box's shape (`searchbox.go`, `searchboxdraw.go`): `/search [words]`, no key (`⌃F` is the jump box; ⌃G, ⌃L and ⌃S
@@ -49,10 +53,11 @@ proposed (`feat/search-conversations`).
 - **Landing.** A closed conversation's place is looked for page by page from the newest and given up at the window's bound
   (`dmRetentionEvents`), which a hit from last week in a long transcript is past. So `↵` opens through `openedBy` unchanged and then
   **sets a landing**: a bookmark whose first read is `FrameHistory` with `Around` - the page that holds the record and the next
-  `historyAroundProse` (20) messages (`liveHistory`'s `anchor`), its reply saying `Behind` when that is not the transcript's end.
+  `historyAroundProse` (20) messages (`liveHistory`'s `anchor`), its reply saying `Behind` when that is not the transcript's end;
+  the page stops short of the ring's 400 events or 4 MiB rather than let its own record be the first to go. An image's placeholder (`[Image]`) is no message.
   The window is then **detached** (`detachedHere`, shared with the retention cut), the reader is put on the message, and **a page that lacks it
-  is not paged back for** - a record on a branch a rewind left is in the file and not in the conversation - but says so
-  (`searchMessageGone`). A conversation the window already holds is only scrolled if it holds the record, and read again around it if not, its
+  is not paged back for** - a record on a branch a rewind left is in the file and not in the conversation, and the daemon's page is then
+  the newest - but says so (`searchMessageGone`). A conversation the window already holds is only scrolled if it holds the record, and read again around it if not, its
   draft kept. The page arriving is not the reader moving down (`dmWindow.landed`), so a short page does not bounce to the newest one.
   **The way back** is every detached window's: the `… newer messages not loaded` line under the pane (click it), or a scroll to its bottom,
   reads the newest page and follows again; scrolling up reads older pages. (The owner, 2026-12-23: a reader loses their place in fast chats

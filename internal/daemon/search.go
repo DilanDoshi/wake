@@ -259,8 +259,10 @@ func (s *server) runSearch(ctx context.Context, c *client, id string, q searchQu
 	for _, t := range targets {
 		select {
 		case jobs <- t:
+			continue
 		case <-ctx.Done():
 		}
+		break
 	}
 	close(jobs)
 	wg.Wait()
