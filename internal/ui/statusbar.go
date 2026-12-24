@@ -39,6 +39,7 @@ package ui
 
 import (
 	"fmt"
+	"path"
 	"path/filepath"
 	"strings"
 	"unicode"
@@ -48,6 +49,7 @@ import (
 
 	"github.com/DilanDoshi/wake/internal/core"
 	"github.com/DilanDoshi/wake/internal/gitref"
+	"github.com/DilanDoshi/wake/internal/rpc"
 )
 
 const (
@@ -400,20 +402,30 @@ func effortSegment(level string) string {
 	return effortLabel + level
 }
 
-// prSegment names the pull requests this session has opened - `PR #29` for one,
-// `PR #29, #30` for several - and "" when it has opened none, dropped like every
-// other segment. The daemon scrapes the numbers from a `gh pr create` tool
-// result; nothing on Claude's wire names a PR. See prSet.
+// prSegment names the pull requests this session's tools printed - `PR #29` for one in
+// its own repository, `PR #29, #30` for several, `PR widgets#17` for another repository's - and ""
+// when there are none, dropped like every other segment. The daemon scrapes them from
+// tool results; nothing on Claude's wire names a PR. See prSet.
 func prSegment(p *prSet) string {
-	nums := p.numbers()
-	if len(nums) == 0 {
+	prs := p.list()
+	if len(prs) == 0 {
 		return ""
 	}
-	parts := make([]string, len(nums))
-	for i, n := range nums {
-		parts[i] = fmt.Sprintf("#%d", n)
+	parts := make([]string, len(prs))
+	for i, pr := range prs {
+		parts[i] = prLabel(pr)
 	}
 	return "PR " + strings.Join(parts, ", ")
+}
+
+// prLabel is `#29` for a PR in the session's own repository and the repository's short name before the
+// number for any other, so the one that is not this project's is never read as its own. The name is
+// what a tool printed, flattened to one line however it came.
+func prLabel(p rpc.PR) string {
+	if p.Own {
+		return fmt.Sprintf("#%d", p.Num)
+	}
+	return fmt.Sprintf("%s#%d", collapseWhitespaceOneLine(path.Base(p.Repo)), p.Num)
 }
 
 // goalSegment is the native /goal this session has active - `◆ <condition>` - and

@@ -1,5 +1,6 @@
-// Package gitref answers one question about a directory: which commit is
-// checked out there, and does it have a branch name.
+// Package gitref answers two questions about a directory: which commit is
+// checked out there, and does it have a branch name; and which GitHub repository
+// its origin remote names (origin.go).
 //
 // It is a leaf package with no Wake dependencies because two callers need the
 // answer and neither may import the other - internal/daemon derives a session's
@@ -17,6 +18,7 @@
 package gitref
 
 import (
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
@@ -116,18 +118,22 @@ func gitDirFromFile(path, base string) string {
 }
 
 // readBounded reads the front of a file, or nothing at all.
-func readBounded(path string) string {
+func readBounded(path string) string { return readUpTo(path, maxHeadBytes) }
+
+// readUpTo is readBounded with the bound a caller chooses. Only a regular file is opened: a FIFO an agent
+// left where a HEAD or a config should be blocks an open for good, and the daemon reads these under a lock.
+func readUpTo(path string, bound int) string {
+	if info, err := os.Stat(path); err != nil || !info.Mode().IsRegular() {
+		return ""
+	}
 	f, err := os.Open(path)
 	if err != nil {
 		return ""
 	}
 	defer func() { _ = f.Close() }()
 
-	buf := make([]byte, maxHeadBytes)
-	n, err := f.Read(buf)
-	if n <= 0 || (err != nil && n == 0) {
-		return ""
-	}
+	buf := make([]byte, bound)
+	n, _ := io.ReadFull(f, buf) // a short file is the ordinary case; what was read is what there is
 	return string(buf[:n])
 }
 

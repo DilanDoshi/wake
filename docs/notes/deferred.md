@@ -7061,3 +7061,23 @@ transcript's start (`decisions.md`, 2026-12-17). Left out on purpose:
   and `key NAME esc esc enter` would exit 0 having delivered part of it. Nothing here can make that path answer: on macOS a write to the
   master of a pty whose client has exited succeeds, so a test for the fix could not go red. *Closes with:* `send` exiting on `ok: false`,
   once a platform or a failure that returns it can be reproduced.
+
+## FROM `fix/pr-repo-kept`, 2026-12-23 — what keeping a PR's repository left out
+
+- **A fork's session owns none of the upstream's PRs.** `own` is the `origin` remote only. A contributor whose origin is their fork and who
+  opens a PR to the upstream sees it drawn as `widgets#412`, the upstream's name, not `#412`. *Closes with:* reading the `upstream` remote
+  too, if anyone works that way here.
+- **A remote git rewrites is not read as rewritten.** `url.<base>.insteadOf` (`gh:acme/widgets`), `include` and `includeIf`, `config.worktree`
+  and the global config are not followed: the answer is "no own" and a PR is drawn by its repository, which is the safe side. The ssh
+  aliases read are `github.com-<alias>` and `ssh.github.com`; any other alias of the host names none.
+- **A GitHub Enterprise host is not read**, in the remote or in an address: `prURL` has only ever matched `github.com`, and that includes the
+  data-residency hosts (`*.ghe.com`).
+- **The own repository is read when the session's directory changes, not when its remote changes under it.** A `git remote set-url` in a
+  session's own repository is seen the next time the session's directory changes.
+- **Two other repositories with the same short name and number draw alike**: `a/widgets#7` and `b/widgets#7` are both `widgets#7`. *Closes with:*
+  the owner in the label when two on one bar share a name.
+- **A hung mount under a session's directory stalls the read.** A regular-file check keeps a FIFO out, but `os.Stat` of a path on an
+  unresponsive network mount blocks, and `Origin` runs under the agent's lock. *Closes with:* resolving the origin outside `observe`.
+- **A GitHub username can carry more than the characters read** (an Enterprise Managed User's `handle_SHORTCODE` is read; anything else
+  outside `[A-Za-z0-9_-]` is not): a PR in such an owner is not scraped at all.
+- **Create versus view is still not told.** A PR in the session's own repository that it only read is drawn as `#412`, as one it created.

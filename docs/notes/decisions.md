@@ -8354,3 +8354,36 @@ in the fake. A new such fake takes the same shift.
   the daemon's and core's usage-limit and login-retry tests give `hit` and `now` explicitly.
 - The age formatters (`ago`, `age`) are display-only and no test asserts a fixed date through them.
 - `fakeagentusage_test.go`, `fakeagentusagemenu_test.go` and `demo/agent/claude` build their times from the clock.
+
+## 2026-12-23 — a pull request is kept with its repository, and the session's own is known (the owner, via wake-orch, from his report)
+
+The owner saw wake-landing's #16 and #17 in the status bar of a Wake session as `PR #16, #17`. The daemon scraped
+`github.com/<owner>/<repo>/pull/<N>` from every tool result of the agent's own turns and kept `N` alone, so a PR of another
+repository (a `gh pr view`, a file that named one) read as the session's own.
+
+1. **`rpc.PR{Repo, Num, Own}` replaces the list of numbers** (`SessionStatus.PRs`, JSON key `pull_requests`). A key of its own,
+   because the old `prs` was a list of numbers: a build that reads the new shape as the old one (or the reverse) would fail to
+   decode the whole report, where one that ignores a key it does not know draws no PR segment until the daemon is restarted
+   (`staledaemon.go` says when its build differs). `TestAReportKeepsItsPullRequestsUnderTheirOwnKey` pins the key.
+2. **Deduped by (repository, number)**, the repository whatever its case, in first-seen order; the same number in two
+   repositories is two PRs. A session keeps the newest `maxPRs` (50): the report carries them all to every client on every push.
+3. **The repository is GitHub's own characters and lengths** (`prURL`: an owner of letters, digits, `-` and `_` up to 39, a
+   repository of those and `.` up to 100, never `.` or `..`, on `github.com` itself and not a host that ends in it). It reaches the
+   status bar and what a tool prints is the agent's to choose, so an escape or a newline in it is no pull request. The bar flattens
+   it as well (`collapseWhitespaceOneLine`), and BUG-50's classes are planted in it (`prs_test.go`).
+4. **`Own` is the origin remote of the directory the session runs in** (`agent.runningIn`: where it is now), read from the git
+   config by `gitref.Origin`: no subprocess (the prototype shelled out to `git config`; a process per ask costs every agent in a
+   fleet of thirty), when the directory changes (`agent.repo`, `repoDir`; a session that goes back to a directory reads it again),
+   and only when a tool result names a PR (`recordPRs` asks lazily), so ordinary output costs no read. A "no origin" is an answer
+   and is kept. A linked worktree's config is the main repository's, through `commondir`.
+   **The read is of a file an agent can write**, under the agent's own lock (`observe`), so it opens a regular file only (a FIFO
+   left where the config should be blocks an open for good, and one stalled `observe` stops every report: `readUpTo` also
+   serves `HEAD`), is bounded at 64 KiB and drops a line the bound cut, since `.../acme/wid` is a valid name for another
+   repository. It reads the remote as git writes it: https, ssh, git and scp-like, with userinfo, a port, `.git`, a quoted value,
+   a trailing `#` or `;` comment, the key on the section's own line, CRLF; on `github.com`, its port-443 host `ssh.github.com` or an
+   ssh alias `github.com-<alias>`. A remote that names none of these names none, and a session with no origin owns none.
+5. **The bar draws an own PR as `#412` and another's as `<repo>#17`** (the repository's short name): `PR #412, wake-landing#17`.
+
+**What it still cannot tell apart** is a PR the session *opened* from one it only *read*: the call that printed an address lived
+in a tool_use the scrape does not correlate to (`daemon/prs.go`). An own-repository PR a session only viewed reads as its own.
+The gaps are in `deferred.md`.
