@@ -106,11 +106,10 @@ func currentModelRow(ag Agent, rows []choiceRow) string {
 	return ""
 }
 
-// choiceClass is how well query finds a row by its label, its label without spaces
-// or its id.
+// choiceClass is how well query finds a row by its label or its id.
 func choiceClass(query string, r choiceRow) (int, bool) {
 	best, found := 3, false
-	for _, name := range []string{r.Label, strings.ReplaceAll(r.Label, " ", ""), r.ID} {
+	for _, name := range []string{r.Label, r.ID} {
 		if class, ok := findClass(query, name); ok && class < best {
 			best, found = class, true
 		}

@@ -8375,7 +8375,7 @@ refuses a switch with "Unable to validate model", so it is recorded under the re
 - `/effort`'s usage line names `low|medium|high|xhigh|max|auto|ultracode`; `core.EffortCommands` follows that order (`auto` before `ultracode`, held to the
   recording). No model refused a level.
 
-**Typing filters, and the typed text is the last row.** The jump box's matcher over a row's label, its label without spaces and its id; on `/model`, what is
+**Typing filters, and the typed text is the last row.** The jump box's matcher over a row's label and its id; on `/model`, what is
 typed also appears as `as typed`, sending `/model <typed>`, which replaces the old `type one…` row (it handed back a half-typed draft). A model shipped
 tomorrow, or an alias, is one `↵` away with no release; `/effort` is a closed set and has no such row. Like the jump box the menu is a modal search box: it
 owns every key (a stray key is swallowed, never typed into the composer or moving the keys to another pane), `⌃C` closes it and parks, and a pane with no

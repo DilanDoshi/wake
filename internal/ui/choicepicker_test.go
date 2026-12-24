@@ -171,7 +171,7 @@ func TestSeveralTargetsClaimNoCurrentAndTheHeadCountsThem(t *testing.T) {
 	}
 }
 
-func TestTypingFiltersByLabelSpacelessLabelAndId(t *testing.T) {
+func TestTypingFiltersByLabelAndId(t *testing.T) {
 	for _, tc := range []struct {
 		word, typed string
 		want        []string
@@ -231,7 +231,7 @@ func TestTheFilterLineTakesTheJumpBoxsEditKeys(t *testing.T) {
 	}
 }
 
-func TestEnterSendsTheRowsIdAsOrdinaryTextAndEchoesIt(t *testing.T) {
+func TestEnterSendsTheRowsIdAsOrdinaryText(t *testing.T) {
 	for _, tc := range []struct {
 		word  string
 		downs int
@@ -252,9 +252,24 @@ func TestEnterSendsTheRowsIdAsOrdinaryTextAndEchoesIt(t *testing.T) {
 		if f.Kind != rpc.FrameSend || f.SessionID != "s1" || f.Text != tc.want {
 			t.Errorf("%s: ↵ wrote %+v, want a send of %q to s1", tc.word, f, tc.want)
 		}
-		if rowHaving(modelMenuRows(got), tc.want) < 0 {
-			t.Errorf("%s: the conversation does not show %q", tc.word, tc.want)
-		}
+	}
+}
+
+// What was sent is echoed in the conversation, as a typed line is: a level changed
+// with nothing in the transcript is a session whose configuration has no history.
+// A conversation alone in the window, so main chat is not on screen to show it instead.
+func TestEnterEchoesWhatItSentInTheConversation(t *testing.T) {
+	fresh(t)
+	conn, sent := pipeClient(t)
+	a := dmApp(conn, Stream{}, "s1", "alex").withAgents("alex").withSize(100, 30)
+	m, _ := typeAndSubmit(a, SlashPrefix+modelCommand)
+	got, cmd := pressKey(m.(App), kmsg(tea.KeyEnter))
+	go func() { _ = runCmdQuietly(cmd) }()
+	if f := awaitFrame(t, sent); f.Text != "/model claude-opus-5-6" {
+		t.Fatalf("↵ wrote %q, want the first row's id", f.Text)
+	}
+	if view := stripANSI(got.View()); !strings.Contains(view, "/model claude-opus-5-6") {
+		t.Errorf("the conversation does not show what was sent:\n%s", view)
 	}
 }
 

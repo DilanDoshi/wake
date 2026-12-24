@@ -212,7 +212,7 @@ screen-scrapes** — all state comes from structured JSON on stdout.
   held to a recorded switch under its status-bar name) then the two aliases that name no version, `default` and `opusplan`; the family aliases and the
   `[1m]` forms are no rows (`[1m]` changes nothing on 2.1.358) and stay typeable. `/effort` lists `core.EffortCommands`, claude's usage line's seven words in
   its order. **The agent's own row is ticked and the cursor opens on it**: by the probe's name where it has one, else the init id; `(default)` is the
-  `default` row; several targets tick none. **Typing filters** (`findClass` over label, spaceless label and id), and on `/model` the typed text is the last
+  `default` row; several targets tick none. **Typing filters** (`findClass` over label and id), and on `/model` the typed text is the last
   row, `as typed`, sent as `/model <typed>` - what `type one…` was, so a model shipped tomorrow needs no release. **It is a modal search box** as the jump
   box is: every key is its own, `⌃C` closes and parks, a pane too short for it refuses to open it. `↵` sends the same text as before (`/model claude-opus-5-6`),
   echoed, and the daemon's probe confirms. `internal/ui/choicepicker.go`, `picker.go`; `decisions.md` (2026-12-24).
