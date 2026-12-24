@@ -204,3 +204,75 @@ func TestACloseDConversationKeepsItsDraftThroughALanding(t *testing.T) {
 		t.Errorf("bookmark %+v, want a landing on rec-60 that keeps the draft", b)
 	}
 }
+
+// The page around a message is not the newest page, so what the agent said while it was being read
+// is not under it: it would sit after the page with nothing to say a stretch is missing between.
+func TestWhatCameLiveWhileTheAroundPageWasReadIsNotLeftUnderIt(t *testing.T) {
+	a, _ := pressKey(foundApp(t), kmsg(tea.KeyEnter))
+	a = a.apply(rpc.Frame{Kind: rpc.FrameEvent, SessionID: "s1", Event: &core.Event{
+		Kind: core.KindAssistantText, SessionID: "s1", MessageID: "live-1", Text: "said while the page was read",
+	}})
+
+	a = a.apply(landingReply("s1", "rec-60", true, true, eventsBetween(0, 100)...))
+
+	if _, held := a.dms["s1"].indexOfRecord("live-1"); held {
+		t.Error("the window holds a message from after the page it landed on, with a gap between them and no word of it")
+	}
+}
+
+// A conversation already open has its own first read in flight; a search that asks again around a message
+// must not take that older answer for its own.
+func TestAFirstReadStillInFlightIsNotTakenForTheLandingsAnswer(t *testing.T) {
+	fresh(t)
+	a := newRoomApp(t).withSize(200, 40).withAgents("sydney").openDMWith("s1", "sydney")
+	a, cmd := a.takeHistoryAsks()
+	writtenFrames(t, a, cmd) // the newest page is asked for and not yet answered
+	a = a.openSearch("turn")
+	a = a.applyFrame(rpc.Frame{Kind: rpc.FrameSearchReply, RequestID: a.searchBox.Asked, Search: &rpc.SearchFrame{
+		Hits: []rpc.SearchHit{searchHit("s1", "rec-9000", "turn 9000", time.Hour)}, Done: true,
+	}})
+	a, _ = pressKey(a, kmsg(tea.KeyEnter))
+
+	a = a.apply(historyReply("s1", false, eventsBetween(200, 260)...)) // the newest page, answered late
+
+	if b, pending := a.bookmarks["s1"]; !pending || !b.landing {
+		t.Fatalf("the landing was spent on an answer to another ask: %+v", b)
+	}
+	if n, ok := notice.Latest(); ok && n.Text == searchMessageGone {
+		t.Error("the message is said to be gone because the wrong page was looked in")
+	}
+	a = a.apply(landingReply("s1", "rec-9000", true, true, eventsBetween(8980, 9040)...))
+	if got := topRecord(t, a); got != "rec-9000" {
+		t.Errorf("the pane is on %s after the real answer, want rec-9000", got)
+	}
+}
+
+// Whether the reader has moved is told by which way they scrolled, not by where the page happens to end:
+// a page that fits its pane cannot move, and the wheel down on it is the way back to the newest page.
+func TestOnALandedPageThatFitsWheelDownIsTheWayBackAndWheelUpIsNot(t *testing.T) {
+	a, _ := pressKey(foundApp(t), kmsg(tea.KeyEnter))
+	a = a.apply(landingReply("s1", "rec-60", true, true, eventsBetween(55, 64)...))
+
+	up := a.scrollPane("s1", 5)
+	if len(up.pendingHistory) != 0 && up.pendingHistory[0] == "s1" {
+		t.Error("a wheel up on the landed page read the newest page: that is the way down")
+	}
+	down := a.scrollPane("s1", -5)
+	if len(down.pendingHistory) != 1 {
+		t.Errorf("pending %v after a wheel down on a page that fits: the reader asked for what comes after it", down.pendingHistory)
+	}
+}
+
+// A read the daemon refuses must not leave the pane blank, waiting for a page that will not come.
+func TestARefusedLandingReadFallsBackToTheNewestPage(t *testing.T) {
+	a, _ := pressKey(foundApp(t), kmsg(tea.KeyEnter))
+
+	a = a.apply(rpc.Frame{Kind: rpc.FrameError, SessionID: "s1", Text: "could not read that conversation's transcript: no such file"})
+
+	if _, left := a.bookmarks["s1"]; left {
+		t.Error("the landing is still waiting for a page that was refused")
+	}
+	if len(a.pendingHistory) != 1 || a.pendingHistory[0] != "s1" {
+		t.Errorf("pending %v, want the newest page asked for in its place", a.pendingHistory)
+	}
+}

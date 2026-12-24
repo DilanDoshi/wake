@@ -389,3 +389,41 @@ func TestNoAgentOnTheRosterIsRefusedWithANotice(t *testing.T) {
 		t.Error("the box opened with nobody to search")
 	}
 }
+
+func TestAHitOfAnAgentThatLeftTheFleetDrawsNoSessionIdAndRefusesToOpen(t *testing.T) {
+	a, _ := searchOpened(t, searchFleet(t), "deploy")
+	a = searchAnswered(a, true, searchHit("a0000000-0000-4000-8000-000000000009", "m", "a deploy", time.Hour))
+
+	if view := ansi.Strip(a.searchBoxView(100, 20)); strings.Contains(view, "a0000000") || !strings.Contains(view, searchGoneName) {
+		t.Errorf("the row names the agent by its id, or not at all:\n%s", view)
+	}
+	a, _ = pressKey(a, kmsg(tea.KeyEnter))
+	if !a.searchBox.Open() {
+		t.Error("↵ closed the box on an agent that is not there to open")
+	}
+}
+
+func TestADaemonThatCannotSearchEndsTheBoxSayingSo(t *testing.T) {
+	a, _ := searchOpened(t, searchFleet(t), "deploy")
+
+	a = a.applyFrame(rpc.Frame{Kind: rpc.FrameError, Text: `unknown frame kind "search"`})
+
+	if !a.searchBox.Done || !a.searchBox.Refused {
+		t.Errorf("done=%v refused=%v: a box that was asked of an older daemon would read for ever", a.searchBox.Done, a.searchBox.Refused)
+	}
+	if view := ansi.Strip(a.searchBoxView(100, 20)); !strings.Contains(view, searchRefusedWords) {
+		t.Errorf("the box does not say why it found nothing:\n%s", view)
+	}
+}
+
+func TestAnErrorAboutSomethingElseLeavesTheSearchReading(t *testing.T) {
+	a, _ := searchOpened(t, searchFleet(t), "deploy")
+	a = searchAnswered(a, false, searchHit("s1", "m", "a deploy", time.Hour))
+
+	a = a.applyFrame(rpc.Frame{Kind: rpc.FrameError, SessionID: "s2", Text: "spawn refused"})
+	a = a.applyFrame(rpc.Frame{Kind: rpc.FrameError, Text: "something with no session"})
+
+	if a.searchBox.Done || a.searchBox.Refused {
+		t.Error("an error that is not the daemon refusing to search ended the search")
+	}
+}

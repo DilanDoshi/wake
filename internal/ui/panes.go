@@ -639,7 +639,7 @@ func (a App) scrollFocused(lines int) App {
 	if next, moved := a.scrollPage(a.focus, lines); moved {
 		return next
 	}
-	return a.withDM(a.focus, a.dm().ScrollUp(lines)).windowScrolled(a.focus)
+	return a.withDM(a.focus, a.dm().ScrollUp(lines)).windowScrolled(a.focus, lines < 0)
 }
 
 // endedAgent reports whether there is anything at the other end for this

@@ -15,7 +15,6 @@ package ui
 import (
 	tea "github.com/charmbracelet/bubbletea"
 
-	"github.com/DilanDoshi/wake/internal/notice"
 	"github.com/DilanDoshi/wake/internal/rpc"
 )
 
@@ -108,7 +107,10 @@ func (a App) historyArrived(f rpc.Frame) App {
 	if !ok {
 		return a.boardHistoryArrived(f)
 	}
-	if f.RequestID != "" && !a.isLanding(f) {
+	if b, landing := a.bookmarks[f.SessionID]; landing && b.landing {
+		return a.landingArrived(f, dm, b) // a read this window no longer waits on is nobody's
+	}
+	if f.RequestID != "" {
 		return a.olderArrived(f, dm)
 	}
 	if dm.win.loading != "" {
@@ -123,9 +125,6 @@ func (a App) historyArrived(f rpc.Frame) App {
 		return a
 	}
 	if len(f.Events) == 0 {
-		if a.isLanding(f) {
-			notice.Report("%s", searchMessageGone)
-		}
 		return a.withoutBookmark(f.SessionID)
 	}
 	// The disk read is authoritative, so the seed is dropped as it folds - in the
@@ -137,17 +136,9 @@ func (a App) historyArrived(f rpc.Frame) App {
 	if b, held := a.bookmarks[f.SessionID]; held {
 		mark = &b
 	}
-	base := dm.withoutSeed()
-	landing := mark != nil && a.isLanding(f)
-	if landing && f.Behind {
-		base = base.detachedHere()
-	}
-	next, found := base.restoredFrom(f.Events, f.More, mark)
-	if landing && found {
-		next.win.landed, next.win.landedAt = true, next.tr.scroll
-	}
+	next, found := dm.withoutSeed().restoredFrom(f.Events, f.More, mark)
 	a = a.withDM(f.SessionID, next)
-	return a.restored(f.SessionID, found).windowScrolled(f.SessionID)
+	return a.restored(f.SessionID, found).windowScrolled(f.SessionID, false)
 }
 
 // withHistoryAsked records that this session's transcript has been asked for.

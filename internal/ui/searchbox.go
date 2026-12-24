@@ -26,8 +26,11 @@ const (
 
 	noSearchTarget = "no agent to search yet. " + newVerb + " starts one"
 	searchTooShort = "this pane is too short for the search box. Make the window taller"
-	searchGone     = "%s is gone from the fleet, so there is nothing to open"
+	searchGone     = "that agent has left the fleet, so there is nothing to open"
 	searchFailed   = "asking the daemon to search"
+
+	// searchGoneName stands for an agent a hit names that is no longer on the roster.
+	searchGoneName = "(left the fleet)"
 )
 
 // searchSettle is how long the typing must pause before a query is asked; a var only so
@@ -52,6 +55,7 @@ type SearchBox struct {
 	Capped     bool   // a cap left matches out
 	Done       bool   // the read ran to its end
 	Incomplete bool   // a gap lost frames, so the answer may be short
+	Refused    bool   // the daemon does not know the frame: it is from before search
 
 	Seq     uint64 // edits made: a pause is matched to the last one by it
 	Waiting bool   // an edit is waiting on its pause
@@ -230,6 +234,18 @@ func (a App) searchGapped() App {
 	return a
 }
 
+// searchRefused ends a box whose daemon answered its ask with an error that names no session: one
+// from before search does not know the frame, and would leave the box reading for ever. An error
+// after a snapshot has come is some other matter, and leaves the read alone.
+func (a App) searchRefused(f rpc.Frame) App {
+	b := a.searchBox
+	if !b.Open() || f.SessionID != "" || f.Dropped > 0 || b.Asked == "" || b.Done || b.Of > 0 {
+		return a
+	}
+	a.searchBox.Done, a.searchBox.Refused = true, true
+	return a
+}
+
 // pinnedHit is the cursor after a snapshot: where it was if that hit is still there, else
 // the first hit, and "" for none.
 func pinnedHit(hits []rpc.SearchHit, cursor string) string {
@@ -274,7 +290,7 @@ func (a App) openFound(place func(App, string, string) App) App {
 	h := a.searchBox.Hits[a.searchBox.hitIndex()]
 	ag, ok := a.fleet.Agent(h.SessionID)
 	if !ok {
-		notice.Report(searchGone, h.SessionID)
+		notice.Report("%s", searchGone)
 		return a
 	}
 	held := a.dms[ag.ID] != nil

@@ -10,16 +10,46 @@ package ui
 import (
 	"slices"
 
+	"github.com/DilanDoshi/wake/internal/notice"
 	"github.com/DilanDoshi/wake/internal/rpc"
 )
 
 // searchMessageGone is what a landing says when the page around the message does not hold it.
 const searchMessageGone = "that message is no longer in this conversation: a rewind left it on a branch the conversation does not follow"
 
-// isLanding says a history reply is the page around a hit's message, which the window asked for.
-func (a App) isLanding(f rpc.Frame) bool {
-	b, ok := a.bookmarks[f.SessionID]
-	return ok && b.landing && f.RequestID != "" && f.RequestID == b.anchor
+// landingArrived folds what the daemon answered a landing's ask with: the page around the message,
+// under the message as its request id. Any other reply is to an ask the window has since replaced -
+// the newest page it opened with, say - and is nobody's. The page is not the newest, so what came
+// live while it was read is not under it; one that lacks the message is the newest page the daemon
+// fell back to, and says so.
+func (a App) landingArrived(f rpc.Frame, dm *DM, b bookmark) App {
+	id := f.SessionID
+	if _, asked := a.askedHistory[id]; !asked || f.RequestID != b.anchor {
+		return a
+	}
+	if len(f.Events) == 0 {
+		notice.Report("%s", searchMessageGone)
+		return a.withoutBookmark(id)
+	}
+	base := dm.emptied()
+	if f.Behind {
+		base = base.detachedHere()
+	}
+	next, found := base.restoredFrom(f.Events, f.More, &b)
+	if !found {
+		notice.Report("%s", searchMessageGone)
+	}
+	return a.renumbered(id).withDM(id, next).withoutBookmark(id)
+}
+
+// landingAbandoned lets go of a landing whose answer will not come - the daemon refused the read, or a
+// gap dropped it - and reads the newest page in its place, as a first open does: a pane emptied for a
+// page must not stay blank.
+func (a App) landingAbandoned(id string) App {
+	if b, ok := a.bookmarks[id]; !ok || !b.landing {
+		return a
+	}
+	return a.withoutBookmark(id).forgetHistoryAsk(id).askHistory(id)
 }
 
 // withLandingBookmark makes id's next first read the page around rec, keeping what a closed
@@ -40,7 +70,7 @@ func (a App) landedOn(id, rec string, held bool) App {
 		return a.withLandingBookmark(id, rec)
 	}
 	if at, ok := dm.indexOfRecord(rec); ok {
-		return a.withDM(id, dm.landedAtEvent(at))
+		return a.withDM(id, dm.scrolledToEvent(at, 0))
 	}
 	a.pendingOlder = slices.DeleteFunc(slices.Clone(a.pendingOlder), func(k historyAsk) bool { return k.id == id })
 	return a.withLandingBookmark(id, rec).resetDM(id).forgetHistoryAsk(id).askHistory(id)

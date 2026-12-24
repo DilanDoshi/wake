@@ -398,7 +398,7 @@ func (a App) notedGap(n int) App {
 	a = a.forgotModes().unsyncedAll().forgetRetries()
 	a.fleet = a.fleet.ForgetTurns()
 	for id := range a.dms { // a reply the gap dropped will not come
-		a = a.olderAbandoned(id)
+		a = a.olderAbandoned(id).landingAbandoned(id)
 	}
 	return a.searchGapped()
 }

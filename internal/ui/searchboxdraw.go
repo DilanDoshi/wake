@@ -25,13 +25,14 @@ const (
 	searchNameCol = 18
 	searchAgeCol  = 8
 
-	searchBoxHint    = "type words to find in any agent's conversation"
-	searchHintRow    = "two letters or more; every word must be in the message"
-	searchReading    = "reading the conversations…"
-	searchBoxNoMatch = "no message holds %q - ⌫ to widen"
-	searchTitle      = "search conversations"
-	searchYouMark    = "› "
-	searchOtherMark  = "  "
+	searchBoxHint      = "type words to find in any agent's conversation"
+	searchHintRow      = "two letters or more; every word must be in the message"
+	searchReading      = "reading the conversations…"
+	searchRefusedWords = "this fleet's daemon cannot search: ⌃Q⌃Q, then reopen the fleet"
+	searchBoxNoMatch   = "no message holds %q - ⌫ to widen"
+	searchTitle        = "search conversations"
+	searchYouMark      = "› "
+	searchOtherMark    = "  "
 
 	// searchLead is the cells of a long message shown before its first match.
 	searchLead = 14
@@ -79,6 +80,8 @@ func (b SearchBox) emptyWords() string {
 	switch {
 	case !searchable(b.Query):
 		return searchHintRow
+	case b.Refused:
+		return searchRefusedWords
 	case b.Done:
 		return fmt.Sprintf(searchBoxNoMatch, b.Query)
 	}
@@ -123,7 +126,7 @@ func (a App) searchRow(h rpc.SearchHit, cursored bool, width int) string {
 	if cursored {
 		lead = cardCursor
 	}
-	name, style := h.SessionID, HintStyle
+	name, style := searchGoneName, HintStyle
 	if ag, ok := a.fleet.Agent(h.SessionID); ok {
 		name, style = ag.Name, identityRowStyle(ag, cursored)
 	}

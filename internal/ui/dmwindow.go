@@ -50,12 +50,6 @@ type dmWindow struct {
 	// asking before the same record again would read the same page for ever.
 	edge string
 
-	// landed is a window opened on a search hit, and landedAt the scroll it landed at: the
-	// reader has not moved while the scroll is still there, so the bottom being in view is
-	// the page's doing and not a way back to the newest page.
-	landed   bool
-	landedAt int
-
 	// seek is a closed conversation's place being looked for: the pages read for
 	// it are held unrendered in seek.pages until it is found or the window's bound
 	// says it is further back than this window can hold.
@@ -203,12 +197,11 @@ func (d DM) detachedHere() DM {
 	return d
 }
 
-// landedAtEvent puts the reader on an event of a window that already holds it, as a search
-// hit does: the top row, and the reader's own next move is what asks for anything.
-func (d DM) landedAtEvent(event int) DM {
-	d = d.scrolledToEvent(event, 0)
-	d.win.landed, d.win.landedAt = true, d.tr.scroll
-	return d
+// emptied is a conversation with nothing held, to read again: its draft and its place in the grid
+// are kept, its events, marks and window are not.
+func (d DM) emptied() DM {
+	d.events, d.marks, d.checklist, d.win = chunked[core.Event]{}, nil, checklist{}, dmWindow{more: d.win.more}
+	return d.withoutSeed().withToolStateOfWhatIsKept().redrawn()
 }
 
 // prepended puts events, already filed and filtered, above everything held and

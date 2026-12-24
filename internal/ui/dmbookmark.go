@@ -182,12 +182,6 @@ func (a App) restored(id string, found bool) App {
 		return a
 	}
 	dm := a.dms[id]
-	if b.landing {
-		if !found {
-			notice.Report("%s", searchMessageGone)
-		}
-		return a.withoutBookmark(id)
-	}
 	if b.anchor == "" || found || !dm.win.more {
 		if b.anchor != "" && !found {
 			notice.Report("%s", couldNotReturnGone)
