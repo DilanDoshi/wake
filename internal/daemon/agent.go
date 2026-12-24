@@ -41,7 +41,8 @@
 // so the daemon makes the distinction visible and leaves the verb to the
 // operator. It stays conservative in one direction - a self-started turn
 // (--brief lets one) not yet in a tool reads idle while it works, which is
-// harmless where being wrongly silent would invite a kill nobody meant.
+// harmless where being wrongly silent would invite a kill nobody meant. A claude
+// that sends its own state frames closes that gap (claudestate.go).
 
 package daemon
 
@@ -250,6 +251,9 @@ type agent struct {
 	// as lastEvent, so a send after a long idle gap is not silent before claude's
 	// first event (stateLocked).
 	owedAt time.Time
+	// claudeSaid is claude's last word on what the session is doing, empty until a
+	// state frame arrives (claudestate.go). Per process: a wake makes a new agent.
+	claudeSaid core.SessionState
 	// claudeID is the session id claude is currently writing this conversation
 	// under, which is the one its transcript is named after. Equal to the
 	// agent's own id until a /clear mints a new one. See observe.
@@ -608,6 +612,8 @@ func (a *agent) observe(ev core.Event) (learned bool) {
 			delete(a.unstarted, ev.MessageID) // started, or will never run
 		}
 		a.loop = foldWakeup(a.loop, ev, core.LoopKeepsAlive())
+	case core.KindSessionState:
+		a.noteClaudeStateLocked(ev)
 	case core.KindToolUse:
 		// The sidebar's "what is this agent on", and what stateLocked reads as a
 		// tool in flight. ev.Subagent==nil: a subagent's forwarded tool_use is not
@@ -749,6 +755,15 @@ func (a *agent) stateLocked(now time.Time) string {
 		// too; a real death still lands via failed-write and OS-probe.
 		return rpc.StateWorking
 	case !a.owed:
+		// Nothing Wake wrote is owed, but claude can be busy all the same: a turn it
+		// started itself, or a background subagent's tail. Its own word says so, and
+		// requires_action counts, since it arrives just before the ask it announces
+		// and the agent must not read idle for that moment. Working and never silent:
+		// silence is a message Wake wrote and claude did not answer, and a subagent can
+		// be quiet past the limit while it works.
+		if a.claudeSaid == core.SessionRunning || a.claudeSaid == core.SessionRequiresAction {
+			return rpc.StateWorking
+		}
 		return rpc.StateIdle
 	case now.Sub(a.lastEvent) >= silenceLimit && now.Sub(a.owedAt) >= silenceLimit:
 		return rpc.StateSilent

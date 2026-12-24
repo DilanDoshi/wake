@@ -170,6 +170,11 @@ const (
 	// still arrives as a state rather than degrading to KindUnknown.
 	KindMessageState EventKind = "message_state"
 
+	// KindSessionState is claude's own word on whether the session is running, idle
+	// or waiting on an ask (ClaudeState), sent only when agentEnv asks for it. The
+	// daemon reads it into the agent's state and never draws it.
+	KindSessionState EventKind = "session_state"
+
 	// KindRateLimit reports quota status. Text is the status string.
 	KindRateLimit EventKind = "rate_limit"
 

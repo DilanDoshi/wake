@@ -72,8 +72,9 @@ func (d DM) showsLoopWait() bool {
 // showsDone is whether the idle agent has a finished turn to summarise. Gated to
 // idle: a parked or ended agent's standing is in the title, and a blocked one is
 // still owed a turn. And gated to a quiet pane: a live streaming preview is a new
-// turn in flight (one the daemon reports idle, so State never returns to working
-// - see notDone), and the summary must not draw over the sentence being written.
+// turn in flight (one a daemon without claude's state frames reports idle, so
+// State never returns to working - see notDone), and the summary must not draw
+// over the sentence being written.
 // And gated to no running subagent: fold keeps a subagent's frames from clearing
 // the parent's doneAt (they are not the parent's turn), so a background subagent
 // left the parent showing `✻ … done` while it worked on - subRunning, set by
