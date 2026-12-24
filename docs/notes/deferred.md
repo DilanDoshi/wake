@@ -38,6 +38,16 @@ and the 2026-09-29 audit found over forty entries still reading as open that wer
 
 ---
 
+## FROM `feat/fold-long-replies`, 2026-12-23 — what the fold and its switch left out
+
+- **`/groupchat-fold` is not remembered.** It is this window's, set again after a restart. A kept setting needs a file, and
+  `friends.json` is the friend's by the owner's 2026-10-27 OK and no timestamps file exists on this tree; the owner's word first.
+  *Closes with:* a setting in a file the owner names, read where `friendsFor` reads the friend.
+- **No split between main chat and team chats.** "On in main chat, off in a team chat" (they are quieter) is one more word on the
+  command and one `Room` predicate; nothing asks for it yet. *Closes with:* the owner's ask.
+- **The plan card still counts words and keeps `cardPlanLines`** (`collapsed`): it is a decision to approve, not a reply to skim, and
+  was not part of the ask. *Closes with:* a report that a plan's pointer reads too short.
+
 ## FROM `fix/login-resume-waits-for-login`, 2026-12-21 — what the login-resume wait left out
 
 - **Why the new login took 15-43 s to read is unobserved.** Either the credential is written after the config file names the account,

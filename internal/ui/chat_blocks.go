@@ -55,10 +55,6 @@ const (
 	// byte-versus-character trap is gone rather than guarded.
 	roomInlineRows = 24
 
-	// roomCollapseLines is how much of a collapsed reply is kept: enough to
-	// judge whether to open it, not enough to read it here.
-	roomCollapseLines = 2
-
 	// openDMHint is the affordance on a collapsed reply. ⌃D is spec §10's
 	// "split right", which is exactly what opening a DM beside the room is.
 	//
@@ -102,10 +98,8 @@ const (
 	// own room turn. Dropped when the receiver is unknown (no name).
 	crossSessionArrow = " → "
 
-	// collapsedFormat is the pointer's last line: how much there is, and the
-	// key that opens it. collapsedNoCount is the same line without the figure,
-	// for a response that carried no token count - the figure is dropped rather
-	// than shown as a zero.
+	// collapsedFormat is a plan card's pointer: how much there is, and the key
+	// that opens it. collapsedNoCount is the same line without the figure.
 	collapsedFormat  = "⤷ %s · " + openDMHint
 	collapsedNoCount = "⤷ " + openDMHint
 
@@ -160,7 +154,7 @@ func roomBlock(ev core.Event, a, to Agent, width int, expanded bool) block {
 	}
 	switch ev.Kind {
 	case core.KindAssistantText:
-		return block{text: agentSaid(ev.Text, ev.OutputTokens, a, w, expanded), copied: markdownRows, src: strings.TrimSpace(ev.Text)}
+		return block{text: agentSaid(ev.Text, a, w, expanded), copied: markdownRows, src: strings.TrimSpace(ev.Text)}
 	case core.KindCrossSession:
 		return block{text: crossSaid(ev, a, to, w, expanded)}
 	case core.KindUserText:
@@ -204,19 +198,20 @@ func roomBlock(ev core.Event, a, to Agent, width int, expanded bool) block {
 }
 
 // agentSaid is one agent's message: who, and what - whole if it renders short,
-// a pointer if it is taller than the room shows inline.
+// folded to replyFoldRows if it is taller than the room shows inline.
 //
 // Rendered once, at this pane's width, and that one render is what both the
-// height decision and the collapsed preview are taken from: a long message is
-// exactly the case glamour's process-global mutex makes expensive, so it is
-// never put through it twice.
-func agentSaid(text string, count int, a Agent, width int, expanded bool) string {
+// height decision and the fold are taken from: a long message is exactly the case
+// glamour's process-global mutex makes expensive, so it is never put through it
+// twice.
+func agentSaid(text string, a Agent, width int, expanded bool) string {
 	head := speakerStyle(a).MaxWidth(width).Render(speaker(a))
 	body := renderMarkdown(strings.TrimSpace(text), width)
-	if expanded || renderedRows(body) <= roomInlineRows {
+	rows := renderedRows(body)
+	if expanded || rows <= roomInlineRows {
 		return joinBlock(head, body)
 	}
-	return joinBlock(head, collapsed(body, tokenLabel(count), width, roomCollapseLines))
+	return joinBlock(head, foldWithPointer(body, foldPointer(rows-replyFoldRows, replyFoldTail, width), width, replyFoldRows))
 }
 
 // crossSaid draws a peer's cross-session message: the sender's name-tag with a
@@ -273,24 +268,14 @@ func renderedRows(rendered string) int {
 }
 
 // collapsed is a long piece of writing as a pointer: the opening lines, and
-// how to reach the rest.
+// how to reach the rest. A plan card is its one caller (cards_blocks.go), keeping
+// cardPlanLines because the reader is being asked to approve the thing rather than
+// to decide whether to look at it.
 //
 // It takes the *rendered* markdown rather than the source, so the caller that
 // measured a block's height reuses that one render instead of paying glamour's
-// process-global mutex a second time for the same long message. Showing the
-// rendered opening is also what the reader wants - the first thing they would
-// have seen, not the first thing the model typed - a reply opening with a
-// fenced block shows the fence, which is itself the signal that this belongs in
-// a DM.
-//
-// count is how much there is to read, in the reader's unit, and is the caller's
-// to pass because only it still holds the source the render came from. keep is
-// how many lines survive: a reply keeps two, because the room already told you
-// who is talking and the question is only whether to go and read it; a plan
-// card keeps more, because the reader is being asked to approve the thing rather
-// than to decide whether to look at it. One function either way - a second copy
-// of this in cards.go would be the parallel implementation this project forbids,
-// and the pointer's wording is exactly what must not drift.
+// mutex a second time. count is how much there is to read, in the reader's unit,
+// and is the caller's to pass because only it still holds the source.
 func collapsed(rendered, count string, width, keep int) string {
 	line := collapsedNoCount
 	if count != "" {
@@ -309,22 +294,8 @@ func foldWithPointer(rendered, pointer string, width, keep int) string {
 	return strings.Join(append(kept, HintStyle.MaxWidth(width).Render(tail)), "\n")
 }
 
-// tokenLabel is how much a response ran to, in Claude's own output-token count -
-// the unit the rest of Wake measures in. Empty for a response with no count, so
-// the pointer drops the figure rather than showing a zero it cannot stand by.
-func tokenLabel(n int) string {
-	if n <= 0 {
-		return ""
-	}
-	if n == 1 {
-		return "1 token"
-	}
-	return fmt.Sprintf("%s tokens", thousands(n))
-}
-
-// words is how much there is to read, in the unit a person judges length in.
-// The plan card still measures in words - a plan is not an assistant message
-// and carries no token count of its own.
+// words is how much there is to read, in the unit a person judges length in:
+// the plan card's pointer counts in words.
 func words(text string) string {
 	n := len(strings.Fields(text))
 	if n == 1 {

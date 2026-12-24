@@ -101,15 +101,15 @@ func repliesIn(t *testing.T, path string) []string {
 }
 
 // The cap's whole purpose is that one reply cannot take the room over. Past it,
-// the cost of a reply stops depending on its height: a header, two lines of
-// preview and the key that opens it, whatever the agent wrote.
+// the cost of a reply stops depending on its height: a header, replyFoldRows rows
+// and the pointer that opens them, whatever the agent wrote.
 //
 // The corpus contains a block that renders to hundreds of rows (a /context
 // dump), so this is not a hypothetical bound - without the collapse that one
 // event is hundreds of rows in a pane that is twenty.
 func TestNoRecordedReplyCostsMoreThanThePointerAllows(t *testing.T) {
 	replies := corpusReplies(t)
-	const wantRows = 1 + roomCollapseLines + 1
+	const wantRows = 1 + replyFoldRows + 1
 
 	for _, w := range []int{narrowRoom, wideRoom} {
 		var past, tallest int

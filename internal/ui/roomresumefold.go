@@ -207,7 +207,7 @@ func (r Room) drawnAs(l roomLine, note resumeNote, told, expanded bool) block {
 	if n := r.counts[l.id]; n > 1 || told {
 		return block{text: repeatedResume(l.ev, l.by, max(n, 1), note, r.blockWidth())}
 	}
-	return renderRoomBlock(l.ev, l.by, l.recipient, r.blockWidth(), expanded)
+	return renderRoomBlock(l.ev, l.by, l.recipient, r.blockWidth(), expanded || r.foldOff)
 }
 
 // repeatedResume is the resume line as it is told, with its count after the

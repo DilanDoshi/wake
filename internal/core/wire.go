@@ -451,14 +451,6 @@ type wireMessage struct {
 	// user frames, and a bare string on compaction summaries and
 	// <local-command-stdout> frames.
 	Content json.RawMessage `json:"content"`
-
-	// Usage is the message's own token accounting on an assistant frame, kept
-	// raw and decoded separately (messageUsage). A malformed usage must never
-	// cost the prose beside it: decoding it into the struct here would fail the
-	// whole message and collapse it to a content-free KindUnknown - the
-	// all-or-nothing hazard messageEvents decodes content block-by-block to
-	// avoid, and a RawMessage never fails to capture whatever bytes are there.
-	Usage json.RawMessage `json:"usage"`
 }
 
 // wireBlock is one content block. Thinking blocks also carry "signature"
@@ -532,21 +524,6 @@ func apiErrorText(msg json.RawMessage) string {
 		return ""
 	}
 	return messageText(m.Content)
-}
-
-// messageUsage decodes an assistant message's own usage tolerantly: a malformed
-// one yields no usage rather than an error, so it can never cost the prose the
-// message carried beside it. Here beside the shapes it reads, protocol.go being
-// at its size cap. See wireMessage.Usage for the hazard.
-func messageUsage(raw json.RawMessage) *wireUsage {
-	if len(raw) == 0 {
-		return nil
-	}
-	var u wireUsage
-	if err := json.Unmarshal(raw, &u); err != nil {
-		return nil
-	}
-	return &u
 }
 
 // Goal lifecycle markers. Claude Code's /goal is a genuine headless command: it

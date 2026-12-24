@@ -677,22 +677,14 @@ func messageEvents(f wireFrame, raw json.RawMessage) []Event {
 		base.Kind, base.Text = KindUnknown, f.Type
 		return one(base)
 	}
-	return blockEvents(f, raws, raw, messageUsage(m.Usage), m.Model == syntheticModel)
+	return blockEvents(f, raws, raw, m.Model == syntheticModel)
 }
 
-func blockEvents(f wireFrame, raws []json.RawMessage, raw json.RawMessage, usage *wireUsage, synthetic bool) []Event {
+func blockEvents(f wireFrame, raws []json.RawMessage, raw json.RawMessage, synthetic bool) []Event {
 	evs := make([]Event, 0, len(raws))
-	// The message's output-token count belongs to the message, not to each of
-	// its blocks, so it is attached to the first text block and to that one
-	// alone: two text blocks must never each claim the whole message's tokens.
-	tokensLeft := usage != nil && usage.OutputTokens > 0
 	for _, rb := range raws {
 		ev := blockEvent(f, rb, raw)
 		ev.LocalCommand = synthetic // Claude's own reply to a local command, which ran no inference
-		if tokensLeft && ev.Kind == KindAssistantText {
-			ev.OutputTokens = usage.OutputTokens
-			tokensLeft = false
-		}
 		evs = append(evs, ev)
 	}
 	return evs

@@ -255,11 +255,19 @@ message works. No respawn.
 ## Reading long replies
 
 Main chat is for what is addressed to you. A long answer belongs in the conversation, so a reply
-that would fill more than about two dozen rows of main chat collapses to a pointer and you open the
-DM to read it. The measure is how tall the reply renders *at main chat's current width*, so the same
-message shows in full when main chat has the whole terminal and folds to a pointer when it is a
-narrow column beside a conversation — main chat shows more when it has the space and defers to the
-DM when it does not.
+that would fill more than about two dozen rows of main chat **folds**: its first six rows stay, and
+a line under them says what is hidden and how to open it, `⤷ +34 lines · ⌃E or click to expand ·
+⌃D open DM`. The measure is how tall the reply renders *at main chat's current width*, so the same
+message shows in full when main chat has the whole terminal and folds when it is a narrow column
+beside a conversation — main chat shows more when it has the space and defers to the DM when it
+does not.
+
+`⌃E` opens every fold in the pane and a second `⌃E` closes them again; a click on a fold opens that
+one where it stands, and a click on it once open folds it back. A peer's message and what a `!cmd`
+printed fold the same way (three rows, rather than six), and so do team chats. `/groupchat-fold off`
+turns folding off in this window, main chat and every team chat, so a long message always draws
+whole; `/groupchat-fold on` brings it back and a bare `/groupchat-fold` flips it. Either one drops
+whatever `⌃E` or a click had opened, and neither is remembered after the window closes.
 
 Inside a conversation, **the last-read marker** remembers where you stopped. Leave mid-way through
 a 400-line answer, deal with another agent, come back — a rule sits where you left off, labelled

@@ -94,6 +94,7 @@ type Room struct {
 	// that re-derives ids may drop an entry, which re-collapses that one line -
 	// rare, and never wrong, the way the DM's per-item opens are transient.
 	expanded map[uint64]bool
+	foldOff  bool // /groupchat-fold off: nothing folds; false is the default (roomfold.go)
 
 	// typedIn is the channel the operator typed each of their own lines in, by
 	// roomLine.id, for those typed in one; see appendUser (roomchannel.go).
