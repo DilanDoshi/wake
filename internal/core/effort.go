@@ -50,13 +50,14 @@ const (
 	EffortAuto      = "auto"
 )
 
-// EffortCommands is every level `/effort` takes.
+// EffortCommands is every level `/effort` takes, in the order its usage line names
+// them (model-switch-2-1-358.jsonl).
 //
 // Wider than EffortLevels because the flag and the command are different
 // surfaces that happen to share a name - a line of text on stdin against an
 // argv word. Keeping one set would put "ultracode" on a command line claude
 // refuses; see daemon.bookEffort, which drops one on the way back from a park.
-var EffortCommands = append(append([]string{}, EffortLevels...), EffortUltracode, EffortAuto)
+var EffortCommands = append(append([]string{}, EffortLevels...), EffortAuto, EffortUltracode)
 
 // ValidEffortCommand reports whether a level may be typed at a session.
 // ValidEffort is the argv predicate; callers may not swap them.
