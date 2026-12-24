@@ -27,6 +27,8 @@ absent — and is not drawn from the bindings.
 | `⌃]` | **Send now** to a working agent: takes your queued messages back and sends them with the draft as one message, which moves a running Bash command to the background and is read in the same turn. In main chat or a team's chat, with an empty box, it hurries the agents holding a line you typed there |
 | `⎋⎋` | Clear a conversation's draft — the first `⎋` interrupts *and* arms, the second clears. On an **idle conversation with no draft**, that second `⎋` opens a rewind picker to an earlier prompt instead — restore the conversation, the code, or both; restoring code previews the files first and takes `↵` twice |
 | `⇞` `⇟` | Scroll the pane with the keys |
+| `End` | Jump to the pane's newest line and follow it again — on an **empty box**; with a draft it moves the caret to the end of the line |
+| `Home` | Jump to the last message **you sent** in this pane (main chat, a team's chat or a conversation); again, to the one before it — on an empty box; with a draft it moves the caret to the start of the line. `/sent` is the same jump as a command |
 | `⌃E` | Expand what the pane folded — a conversation's tool results, or main chat's folded responses — and collapse it again |
 
 A long tool result is cut to its first ten lines with a `… +N lines` footer, so an agent that read a

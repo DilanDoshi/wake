@@ -83,12 +83,20 @@ come back.
 | `⌃D` open DM | `⌃Y` open right | `⌃B` open below | `⌃W` close pane |
 | `⌃R` activity | `⇞⇟` scroll | `⌃E` expand | `⌃F` jump to an agent |
 | `⌃T` mention mode | `⌃A` show all | `⌥↵`/`⌃J` newline | `⌃]` send now |
+| `End` newest line | `Home` last message you sent | | |
 
 `↑↓` recall your previous prompts into the query bar (Claude Code's own history keys); `⇧↑↓` walk the
 roster instead — including a conversation's running subagents in the right sidebar, a subagent's own nested under it — and `↵` or `⌃D`
 opens the one the cursor is on. The roster's team headers are channels: `↵` or a click on one shows
 only that team's thread in main chat, and `all`, the list's first row, shows everyone again. `⌃O` arms the detach and `↵` finishes it; a second `⌃O` cancels.
 While a completion menu is up, `⌃N`/`⌃P` walk it and `⇥` or `↵` completes. `⇥` does nothing else in main chat or a conversation; `⇧←→` alone move between panes.
+
+Come back to main chat after a few minutes and it says where you left off: a purple `you left off here · 3:25pm` rule above the first
+line that came while you were away, and a row at the top while that rule is above the view, `↑ 32 new since 3:25pm · /since jumps there`.
+`/since` takes you to the rule and, from there, back to the newest line; `/away` lists who said what since, blocked agents first, and
+opens by itself when the window comes back after three minutes out. Scrolled back, a banner under the last row counts what is below:
+`↓ 12 new below · 9 agents · scroll down, End or click here`. `End` on an empty box is the newest line; `Home` is the last message you sent
+in the pane and, again, the one before (`/sent` is the same). All of it is this window's, kept in memory.
 
 To get an agent on screen without walking the roster: `⌃F` (or `/jump [filter]`) opens a box where a few
 letters of a name narrow the fleet, blocked agents first, and `↵` opens the agent in a new column (`⌃B`
@@ -150,7 +158,7 @@ Flags on the verbs that start a session (`new`, `manager`):
 **Slash commands**
 
 - `/new` takes `--worktree`, `--add-dir`, `--debug-file` and `--debug` too.
-- The other slash commands are `/resume`, `/park`, `/pause`, `/name`, `/task`, `/color`, `/team`, `/quit`, `/adopt`, `/mcp`, `/login`, `/reauth`, `/manager`, `/manager-stop`, `/board`, `/workflows`, `/status`, `/usage`, `/groupchat-filter`, `/timestamps`, `/wake-name`, `/wake-help`, `/jump`, `/fork`, `/chat` and `/friends`.
+- The other slash commands are `/resume`, `/park`, `/pause`, `/name`, `/task`, `/color`, `/team`, `/quit`, `/adopt`, `/mcp`, `/login`, `/reauth`, `/manager`, `/manager-stop`, `/board`, `/workflows`, `/status`, `/usage`, `/groupchat-filter`, `/timestamps`, `/since`, `/away`, `/sent`, `/wake-name`, `/wake-help`, `/jump`, `/fork`, `/chat` and `/friends`.
 - `/effort` and `/model` configure the session they are addressed to.
 - `/jump [filter]` is `⌃F`.
 - `/chat <team|none>` opens that team's chat, or the one for the agents with no team, in a new column (in a window under 120 columns, in place of the pane on screen); `⌃W` closes it, and a team with nobody on the roster has no chat to open.

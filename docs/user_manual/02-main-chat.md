@@ -252,6 +252,25 @@ model nobody answered, on a turn that otherwise looks successful.
 `⎋` interrupts a blocked agent safely — the session survives, the ask is withdrawn, and the next
 message works. No respawn.
 
+## Catching up
+
+At thirty agents, main chat moves faster than you read it. Three things keep your place.
+
+**A count under the last row when you are scrolled back.** `↓ 12 new below · 9 agents · scroll down, End or click here` — the same
+banner a conversation draws, with how much is below and from how many agents. A click on it, or `End` on an empty box, returns you
+to the newest line and following; a team's chat draws it too.
+
+**Where you left off.** Come back after a few minutes — the window blurred, or three minutes with no key or click — and the first
+line to arrive is drawn under a purple `you left off here · 3:25pm` rule, the conversation's own marker with the time you left, in
+the window's clock (`/timestamps`). It stays where it was drawn; the newest three are kept. While it is above the view and you have not
+pressed anything since, the first row of the chat says `↑ 32 new since 3:25pm · /since jumps there`. A narrowed chat (`@name`, a channel)
+draws the rule above the first line it still shows. It is all this window's, in memory: nothing is written.
+
+**What happened.** `/away` — and, when the window returns after three minutes out, on its own — lists one row per agent that spoke since
+the rule, with its last words, blocked agents first. See chapter 6.
+
+`Home` on an empty box is for your own place: the last message you sent in this pane, and again the one before.
+
 ## Reading long replies
 
 Main chat is for what is addressed to you. A long answer belongs in the conversation, so a reply

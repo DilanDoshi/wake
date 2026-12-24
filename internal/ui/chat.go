@@ -195,21 +195,10 @@ type Room struct {
 	chrome int
 	stamps stampStyle // whether a head wears the time, and where its clock is; see stamps.go
 
-	// presence is whether the reader is here, set by the App as lines arrive and at
-	// the draw, and awayAfter how long with no input makes them away (0 is the
-	// default); rules are the "you left off here" rules, newest last, and ruled the
-	// absence the newest was earned for. All in memory, none written. See roomrule.go.
-	presence  presence
-	awayAfter time.Duration
-	rules     []roomRule
-	ruled     time.Time
-
-	// cache is the pointer row's and the banner's last measurement, shared by every
-	// copy of the room; see roomcatchup.go.
-	cache *marksCache
-
-	// sent is where the last jump to a message you sent left the reader (lastsent.go).
-	sent sentCursor
+	// catchup is what main chat keeps to catch its reader up: where the reader is, the
+	// "you left off here" rules, the count's cache and the jump to what you sent. All
+	// in memory, none written. See roomrule.go.
+	catchup catchup
 }
 
 // WithWriting titles the composer for a draft that is an answer rather than a
@@ -271,7 +260,7 @@ type roomLine struct {
 
 // NewRoom returns an empty group conversation with a focused composer.
 func NewRoom() Room {
-	return Room{composer: NewComposer(), narrowDefault: true, cache: &marksCache{key: marksKey{lines: -1}}}
+	return Room{composer: NewComposer(), narrowDefault: true, catchup: catchup{cache: &marksCache{key: marksKey{lines: -1}}}}
 }
 
 // SetSize re-lays the room for a pane of w by h. Only a width change re-wraps;
@@ -398,21 +387,15 @@ func (r Room) appendLine(line roomLine) Room {
 	following := r.tr.atBottom()
 	r.lineMoves = nil
 
-	if rule, ok := r.earned(line); ok && !hidden {
-		r = r.withRule(rule)
-	}
+	r = r.earning(line, hidden)
 	r.nextLineID++
 	line.id = r.nextLineID
 	if hidden {
 		r.said = r.said.append(line)
 	} else {
-		var rows, n int
-		if rule, ok := r.rulePending(); ok {
-			r.tr, rows = r.tr.addMeasured(r.ruleBlock(rule))
-			b.joined = true
-		}
-		r.tr, n = r.tr.addMeasured(b)
-		line.rows = rows + n
+		var rows int
+		r, rows = r.laidDown(b)
+		line.rows = rows
 		r.said = r.said.append(line)
 	}
 	r.runs = runs
@@ -508,46 +491,6 @@ func (r Room) Before(earlier []roomLine) Room {
 	} else {
 		r.tr.scroll = r.tr.first()
 	}
-	return r
-}
-
-// reclaimOldest removes whole event blocks from both representations. The
-// first reclamation replaces the opening banner with the fixed boundary; later
-// ones advance the two chunked fronts without rebuilding retained content.
-func (r Room) reclaimOldest(drop int) Room {
-	drop = min(max(drop, 0), r.said.count())
-	if drop == 0 {
-		return r
-	}
-	oldFirst := r.tr.first()
-	evicted := r.said.slice(r.said.first(), r.said.first()+drop)
-	r.expanded, r.typedIn, r.counts, r.notes = forgotten(r.expanded, evicted), forgotten(r.typedIn, evicted), forgotten(r.counts, evicted), forgotten(r.notes, evicted)
-	cut := r.tr.lines.first() + roomRenderedLines(evicted) + r.bannerRows()
-	// App.withRoom must distinguish the marker newly placed at cut-1 from the
-	// evicted content row that previously occupied that absolute index. Retained
-	// content keeps its indices; only an already-existing marker moves to the new
-	// boundary.
-	moves := roomLineMoves{{from: cut, to: cut, rows: r.tr.lines.len() - cut}}
-	if r.reclaimed {
-		moves = append(moves, roomLineMove{from: oldFirst, to: cut - 1, rows: 1})
-	}
-	r.said = r.said.trimBefore(r.said.first() + drop)
-	r.rules = r.keptRules()
-	// Before re-derives history from raw, which a trim leaves alone: what went stays
-	// out, as after a clear, or the next restore would bring it back above the tail.
-	if gone := min(drop, r.hist); gone > 0 {
-		if at := evicted[gone-1].ev.At; at.After(r.clearedAt) {
-			r.clearedAt = at
-		}
-	}
-	r.hist = max(r.hist-drop, 0)
-	if !r.reclaimed {
-		r.reclaimed = true
-		r.tr.prefix = HintStyle.Render(roomReclaimedHistory)
-	}
-	r.tr = r.tr.trimBefore(cut)
-	r.tr.scroll = max(r.tr.scroll, r.tr.first())
-	r.lineMoves = moves
 	return r
 }
 
@@ -809,16 +752,7 @@ func (r Room) renderAll(lines []roomLine) []block {
 		}
 		b := r.drawn(lines[i], r.expandAll || r.expanded[lines[i].id])
 		if b.text != "" {
-			if rule, ok := r.ruleAbove(lines[i].id, &nextRule); ok {
-				mark := r.ruleBlock(rule)
-				mark.laidOut = blockLines(mark, false)
-				lines[i].rows += len(mark.laidOut)
-				blocks = append(blocks, mark)
-				b.joined = true
-			}
-			b.laidOut = blockLines(b, false)
-			lines[i].rows += len(b.laidOut)
-			blocks = append(blocks, b)
+			blocks, lines[i].rows = r.renderedWithRule(blocks, b, lines[i].id, &nextRule)
 		}
 	}
 	return blocks

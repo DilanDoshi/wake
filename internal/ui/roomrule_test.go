@@ -188,7 +188,7 @@ func TestATrimTakesTheRuleWithItsLine(t *testing.T) {
 	for i := range roomRetentionEvents {
 		r = r.Append(ruleSaid(fmt.Sprintf("filler %d", i), "maya-id"), ruleMaya)
 	}
-	if got := len(r.rules); got != 0 {
+	if got := len(r.catchup.rules); got != 0 {
 		t.Fatalf("%d rules held after the trim dropped the line they stood over", got)
 	}
 }

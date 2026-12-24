@@ -72,12 +72,12 @@ func (r Room) sentJump() (Room, string) {
 		}
 		at += l.rows
 	}
-	i, why := sentTarget(ids, r.sent, r.tr.scroll)
+	i, why := sentTarget(ids, r.catchup.sent, r.tr.scroll)
 	if why != "" {
 		return r, why
 	}
 	r.tr.scroll = min(max(rows[i]-1, r.tr.first()), r.tr.bottom())
-	r.sent = sentCursor{at: ids[i], scroll: r.tr.scroll, set: true}
+	r.catchup.sent = sentCursor{at: ids[i], scroll: r.tr.scroll, set: true}
 	return r, ""
 }
 

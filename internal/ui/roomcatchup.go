@@ -46,6 +46,10 @@ var roomPointerForms = [...]string{
 	"↑ %s new · /since",
 }
 
+// sinceCommand goes to where the reader left off in main chat and a team's chat, and back to the
+// newest line from near it. No recorded slash_commands carries it, so it is claimed on the corpus rule.
+const sinceCommand = "since"
+
 const (
 	sinceNothing  = "nothing new since you left"
 	sinceChatOnly = "/since is for main chat and a team's chat"
@@ -79,21 +83,21 @@ func (r Room) marks() roomMarks {
 	t := r.tr
 	top := min(max(t.scroll, t.first()), t.bottom())
 	key := marksKey{r.said.len(), r.said.first(), t.lines.len(), top, t.height, r.newestRuleID(), r.focus, r.channelKey, r.narrowed}
-	if r.cache != nil && r.cache.key == key {
-		return r.cache.marks
+	if r.catchup.cache != nil && r.catchup.cache.key == key {
+		return r.catchup.cache.marks
 	}
 	m := r.measure(top)
-	if r.cache != nil {
-		r.cache.key, r.cache.marks = key, m
+	if r.catchup.cache != nil {
+		r.catchup.cache.key, r.catchup.cache.marks = key, m
 	}
 	return m
 }
 
 func (r Room) newestRuleID() uint64 {
-	if len(r.rules) == 0 {
+	if len(r.catchup.rules) == 0 {
 		return 0
 	}
-	return r.rules[len(r.rules)-1].id
+	return r.catchup.rules[len(r.catchup.rules)-1].id
 }
 
 // measure walks the drawn lines once: where the newest rule's line starts and how
@@ -129,7 +133,7 @@ func (r Room) measure(top int) roomMarks {
 // over its last, as the conversation's banner covers its last.
 func (r Room) withCatchupRows(rendered string, width int) string {
 	t := r.tr
-	if t.atBottom() && len(r.rules) == 0 {
+	if t.atBottom() && len(r.catchup.rules) == 0 {
 		return rendered
 	}
 	rows := strings.Split(rendered, "\n")
@@ -140,7 +144,7 @@ func (r Room) withCatchupRows(rendered string, width int) string {
 	top := min(max(t.scroll, t.first()), t.bottom())
 	ruleInView := m.ruleRow >= top && m.ruleRow < top+t.height
 	if r.pointsAtRule(m, top) {
-		rule := r.rules[len(r.rules)-1]
+		rule := r.catchup.rules[len(r.catchup.rules)-1]
 		when := stampTime(rule.left, clock(), r.stamps.zone.location())
 		rows[0] = lastReadStyle.Width(width).Render(ansi.Truncate(roomForm(roomPointerForms[:], width, plural0(m.sinceRule), when), width, ""))
 	}
@@ -157,10 +161,10 @@ func (r Room) withCatchupRows(rendered string, width int) string {
 // pointsAtRule says whether the pointer row draws: the newest rule is above the
 // view and no key or click has come since it was drawn.
 func (r Room) pointsAtRule(m roomMarks, top int) bool {
-	if len(r.rules) == 0 || m.ruleRow < 0 || m.ruleRow >= top {
+	if len(r.catchup.rules) == 0 || m.ruleRow < 0 || m.ruleRow >= top {
 		return false
 	}
-	return !r.presence.lastInput.After(r.rules[len(r.rules)-1].drawn)
+	return !r.catchup.presence.lastInput.After(r.catchup.rules[len(r.catchup.rules)-1].drawn)
 }
 
 // plural0 is the figure alone, which the banner's forms put a noun after.
@@ -207,10 +211,10 @@ func (r Room) atRule() (Room, bool) {
 
 // sinceLines are the lines drawn from the newest rule's on, and that rule.
 func (r Room) sinceLines() ([]roomLine, roomRule, bool) {
-	if len(r.rules) == 0 {
+	if len(r.catchup.rules) == 0 {
 		return nil, roomRule{}, false
 	}
-	rule := r.rules[len(r.rules)-1]
+	rule := r.catchup.rules[len(r.catchup.rules)-1]
 	var lines []roomLine
 	for _, l := range r.said.slice(r.said.first(), r.said.len()) {
 		if l.rows > 0 && l.id >= rule.id {

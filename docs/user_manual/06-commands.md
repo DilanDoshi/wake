@@ -171,6 +171,9 @@ command that ships without a line here fails the build; `/wake-help` draws the s
 /usage [@who]                       the plan's session and weekly limits, each agent's turns, tokens and context, and tokens by model; @who highlights that agent; read-only (see below)
 /workflows [@who]                   a Workflow run's phases and agents: filter them, stop the run, or save its script as a command
 /wake-name [<name>]                 rename this fleet; bare says its name
+/since                              main chat or a team's chat: jump to the "you left off here" rule, and again to come back to the newest line (see below)
+/away                               main chat or a team's chat: who said what since you left, blocked agents first (see below)
+/sent                               jump to the last message you sent in this pane, and again to the one before; Home does the same
 /jump [<filter>]                    find an agent by a few letters of its name and open it in a new pane; ⌃F is the same (see below)
 /chat <team|none>                   open that team's group chat in a new column (in place of the pane on screen under 120 columns), or `none` for the agents with no team; a plain line in it goes to the whole group (chapter 2)
 /fork [@who]                        branch a conversation: a new agent with its history so far; bare is the one with the keys, or in main chat the one the sidebar has picked
@@ -243,6 +246,24 @@ flips it, `/timestamps on` and `/timestamps off` say which, and a zone — `PT`,
 such as `Europe/London` — sets the clock and turns it on: `timestamps on · PT`. The zone is the window's one clock,
 so the done line, a loop's next run and the usage bar's reset read in it too, and turning the times off leaves it be.
 One setting for every pane in the window; the machine keeps it in `~/.wake/timestamps.json` for the next window.
+
+## `/since`, `/away` and `/sent` — catching up
+
+`/since` is for main chat and a team's chat, after you have been away: it scrolls to the purple `you left off here · 3:25pm` rule
+(main chat draws one above the first line that comes while you are away — the window blurred, or three minutes without a key or
+click) with two rows of what you had read above it, and a second `/since` from near the rule returns to the newest line. While
+the rule is above the view and you have pressed nothing since it was drawn, the transcript's first row says so: `↑ 32 new since
+3:25pm · /since jumps there`. Nothing new since you left: it says so and moves nothing.
+
+`/away` opens a box over the composer: one row per agent that spoke since the rule, with its own last words, an agent waiting on
+you first (`⚠ rhea  waiting on you`), and the agents' talk among themselves as one row (`↪ 8 peer messages (luca→nora, …)`).
+`↑↓` move, `↵` opens that agent, `l` goes to the rule, `esc` closes. It opens by itself when the window gets focus back after
+being blurred three minutes or more, in main chat or a team's chat with nothing typed and nothing else open over it — never over
+a draft. A terminal that sends no focus reports never gets that; the pointer row and `/away` still work. `WAKE_AWAY_AFTER` (a Go
+duration such as `20s`) changes the three minutes.
+
+`/sent` jumps to the last message you sent in the pane in front of you and, pressed again from where it left you, to the one before:
+how you find your own last instruction in a pane the fleet has talked over since. Home is the same on an empty box.
 
 ## `/mcp` — an agent's MCP servers
 
