@@ -8476,7 +8476,7 @@ answered. Every ruling below was his or wake-orch's on his behalf, and each carr
    turn end would spend the budget below for no visible change. The ask is the event of the turn ending, never a timer. Five
    minutes because a CI run is of that order: a faster look mostly finds the same answer, and it caps one PR at 12 asks an hour.
    Nothing is asked at a turn end while gh is missing or signed out (a person's `/prs` finds that out and tries again), and a person's
-   ask stamps the PR so the turn end after it waits its interval out. The PRs are those *newly* named since the last turn end
+   ask stamps the PR as the daemon accepts it (not when gh gets a slot, which can wait behind other asks), so the turn end after it waits its interval out. The PRs are those *newly* named since the last turn end
    (`recordPRs` returns what it added, `agent.freshPRs`): a turn that was interrupted has no turn end, so its PRs are asked at the
    next one that does end.
 9. **A merge made on GitHub shows at the next `/prs` or `r`, never before** (the help line and the manual say so): nothing polls.

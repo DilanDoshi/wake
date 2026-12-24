@@ -35,16 +35,25 @@ const (
 	prOutputMax = 1 << 20
 )
 
-var (
-	// prAskTimeout bounds one gh. A var so tests can compress it.
-	prAskTimeout = 20 * time.Second
+// prAskTimeout bounds one gh. A var so tests can compress it.
+var prAskTimeout = 20 * time.Second
 
-	// prRefreshEvery is the least time between a turn end's asks about one pull request. Five minutes: a CI run
-	// is of that order, so a faster look mostly finds the same answer, and it holds the load at 12 asks an hour
-	// per PR, whatever the fleet's turns are doing (docs/notes/decisions.md, 2026-12-24). A person's own ask
-	// (/prs, r) is not held to it.
-	prRefreshEvery = 5 * time.Minute
-)
+// prRefreshEvery is the least time between a turn end's asks about one pull request. Five minutes: a CI run is of
+// that order, so a faster look mostly finds the same answer, and it holds the load at 12 asks an hour per PR,
+// whatever the fleet's turns are doing (docs/notes/decisions.md, 2026-12-24). A person's own ask (/prs, r) is not
+// held to it.
+const prRefreshEvery = 5 * time.Minute
+
+// prRefreshShorter, once set, stands for prRefreshEvery: a test's interval, atomic because it is changed while a
+// daemon's goroutines read it.
+var prRefreshShorter atomic.Int64
+
+func prRefreshInterval() time.Duration {
+	if d := time.Duration(prRefreshShorter.Load()); d > 0 {
+		return d
+	}
+	return prRefreshEvery
+}
 
 // askablePRs is what an ask may name: valid, once each whatever the case of the repository, the first rpc.MaxPRAsk.
 func askablePRs(in []rpc.PR) []rpc.PR {
@@ -66,6 +75,12 @@ func askablePRs(in []rpc.PR) []rpc.PR {
 // last (the menu's `r`), killing what that one still had running.
 func (s *server) askPRStatus(c *client, f rpc.Frame) {
 	prs := askablePRs(f.PRAsk)
+	// Stamped here, on the connection's own goroutine, not when gh gets a slot: a turn end that follows this frame
+	// on the same connection must find the PR asked about, however long the slots keep this ask waiting.
+	now := time.Now()
+	for _, pr := range prs {
+		s.prBook.touch(pr, now)
+	}
 	ctx, cancel := context.WithCancel(s.life)
 	c.beginPRRun(f.RequestID, cancel)
 	s.start(func() {
@@ -142,8 +157,6 @@ func (s *server) viewInSlot(ctx context.Context, gh string, pr rpc.PR, run *prRu
 	if run.signedOut.Load() || ctx.Err() != nil {
 		return rpc.PRAnswer{}, false
 	}
-	s.prBook.touch(pr, time.Now())
-
 	ans, signedOut, cancelled := viewPR(ctx, gh, pr)
 	switch {
 	case cancelled:
@@ -235,7 +248,7 @@ func (s *server) prTurnEnded(a *agent) {
 	now := time.Now()
 	var due []rpc.PR
 	for _, pr := range prs {
-		if s.prBook.claim(pr, now, prRefreshEvery) {
+		if s.prBook.claim(pr, now, prRefreshInterval()) {
 			due = append(due, pr)
 		}
 	}

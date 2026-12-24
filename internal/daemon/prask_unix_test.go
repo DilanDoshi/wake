@@ -45,10 +45,20 @@ func askPRs(c *testClient, req string, prs ...rpc.PR) (answers []rpc.PRAnswer, l
 
 func awaitPRs(c *testClient, req string) (answers []rpc.PRAnswer, last rpc.PRAnswer) {
 	c.t.Helper()
+	return awaitPRsWithin(c, req, testTimeout)
+}
+
+// awaitPRsWithin is awaitPRs for an ask of many gh runs, which a loaded machine under -race takes longer to run
+// than any one wait should.
+func awaitPRsWithin(c *testClient, req string, d time.Duration) (answers []rpc.PRAnswer, last rpc.PRAnswer) {
+	c.t.Helper()
 	isLast := func(f rpc.Frame) bool {
 		return f.Kind == rpc.FramePRStatusReply && f.RequestID == req && f.PRAnswer != nil && f.PRAnswer.Last
 	}
-	end := c.await("the end of the ask "+req, isLast)
+	end, ok := c.awaitWithin(d, "the end of the ask "+req, isLast)
+	if !ok {
+		c.t.Fatalf("waited %v for the end of the ask %s and it never arrived", d, req)
+	}
 	for _, f := range c.seen {
 		if f.Kind == rpc.FramePRStatusReply && f.RequestID == req && f.PRAnswer != nil && !f.PRAnswer.Last {
 			answers = append(answers, *f.PRAnswer)
@@ -370,7 +380,8 @@ func TestAnAskIsValidatedDedupedAndBounded(t *testing.T) {
 	d := startDaemon(t)
 	c := attach(t, d.socket)
 
-	answers, _ := askPRs(c, "r1", prs...)
+	c.send(rpc.Frame{Kind: rpc.FramePRStatus, RequestID: "r1", PRAsk: prs})
+	answers, _ := awaitPRsWithin(c, "r1", 4*testTimeout) // a hundred gh runs, four at a time
 
 	if len(answers) != rpc.MaxPRAsk {
 		t.Errorf("%d answers, want the first %d valid and distinct", len(answers), rpc.MaxPRAsk)
@@ -430,6 +441,13 @@ func TestAStopForAnAskThatIsNotRunningIsHarmless(t *testing.T) {
 
 // prSettle is how long a test waits to see something not happen: gh is started on a goroutine behind the event.
 const prSettle = 400 * time.Millisecond
+
+// shortenPRRefresh makes a turn end's interval a millisecond for the rest of the test.
+func shortenPRRefresh(t *testing.T) {
+	t.Helper()
+	prRefreshShorter.Store(int64(time.Millisecond))
+	t.Cleanup(func() { prRefreshShorter.Store(0) })
+}
 
 func prEventually(t *testing.T, what string, cond func() bool) {
 	t.Helper()
@@ -529,9 +547,7 @@ func TestATurnEndAsksOnlyAboutWhatTheTurnNewlyPrinted(t *testing.T) {
 	turn(c, idAlpha, "one")
 	prEventually(t, "the first ask", func() bool { return g.started(widgets1) == 1 })
 
-	prev := prRefreshEvery
-	prRefreshEvery = time.Millisecond
-	t.Cleanup(func() { prRefreshEvery = prev })
+	shortenPRRefresh(t)
 	time.Sleep(5 * time.Millisecond)
 	turn(c, idAlpha, "two") // the same address again, long after the interval: not news
 	time.Sleep(prSettle)
@@ -562,7 +578,10 @@ func TestATurnEndAsksAPRAtMostOncePerIntervalWhoeverPrintsItAndAFinalOneNever(t 
 	prAgent(t, c, idBeta, "robin")
 
 	turn(c, idAlpha, "one")
-	prEventually(t, "the first asks", func() bool { return g.started(widgets1) == 1 && g.started(widgets2) == 1 })
+	prEventually(t, "the first answers kept", func() bool {
+		v := verdictsOf(c, idAlpha)
+		return v[widgets1.Key()] != "" && v[widgets2.Key()] == rpc.PRVerdictMerged
+	})
 
 	turn(c, idBeta, "two") // inside the interval, and the same two addresses
 	time.Sleep(prSettle)
@@ -571,9 +590,7 @@ func TestATurnEndAsksAPRAtMostOncePerIntervalWhoeverPrintsItAndAFinalOneNever(t 
 	}
 
 	// Past the interval a third agent's news is asked again if it is open, never if it is final.
-	prev := prRefreshEvery
-	prRefreshEvery = time.Millisecond
-	t.Cleanup(func() { prRefreshEvery = prev })
+	shortenPRRefresh(t)
 	time.Sleep(5 * time.Millisecond)
 	prAgent(t, c, idGamma, "kit")
 	turn(c, idGamma, "three")
@@ -584,22 +601,39 @@ func TestATurnEndAsksAPRAtMostOncePerIntervalWhoeverPrintsItAndAFinalOneNever(t 
 	}
 }
 
-// A person's ask stamps the PR, so the turn end that follows it does not ask again.
-func TestATurnEndWaitsOutAPersonsAsk(t *testing.T) {
+// A person's ask stamps the PR when the daemon accepts it, not when gh gets a slot: with every slot busy it waits,
+// and the turn ends of an agent started behind it on the same connection - its opening ones print the PR too - must
+// not ask beside it.
+func TestATurnEndWaitsOutAPersonsAskStillWaitingForASlot(t *testing.T) {
 	fakeClaudeOnPath(t, "prs")
 	g := fakeGh(t)
 	g.answer(widgets1, ghBody("OPEN", "REVIEW_REQUIRED", "BLOCKED", false, "SUCCESS"), 0)
+	busy := make([]rpc.PR, prAsksAtOnce)
+	for i := range busy {
+		busy[i] = rpc.PR{Repo: "acme/gadgets", Num: i + 1}
+		g.answer(busy[i], ghOpen(), 2000)
+	}
 	printing(t, widgets1)
 	d := startDaemon(t)
 	c := attach(t, d.socket)
-	prAgent(t, c, idAlpha, "alex")
-	askPRs(c, "r1", widgets1)
+	attach(t, d.socket).send(rpc.Frame{Kind: rpc.FramePRStatus, RequestID: "busy", PRAsk: busy})
+	prEventually(t, "every slot taken", func() bool {
+		for _, pr := range busy {
+			if g.started(pr) != 1 {
+				return false
+			}
+		}
+		return true
+	})
 
+	c.send(rpc.Frame{Kind: rpc.FramePRStatus, RequestID: "r1", PRAsk: []rpc.PR{widgets1}}) // waits for a slot
+	prAgent(t, c, idAlpha, "alex")                                                         // dispatched after it
 	turn(c, idAlpha, "go")
+	awaitPRs(c, "r1")
 	time.Sleep(prSettle)
 
 	if got := g.started(widgets1); got != 1 {
-		t.Errorf("gh ran %d times: the turn end re-asked a PR a person had just asked about", got)
+		t.Errorf("gh ran %d times: a turn end re-asked a PR a person had just asked about", got)
 	}
 }
 
