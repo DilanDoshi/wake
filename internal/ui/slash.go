@@ -153,6 +153,10 @@ const statusVerb = SlashPrefix + statusCommand
 const usageCommand = "usage"
 const usageVerb = SlashPrefix + usageCommand
 
+// prsCommand lists the fleet's pull requests and what GitHub says of each; no recorded init advertises it. prsmenu.go.
+const prsCommand = "prs"
+const prsVerb = SlashPrefix + prsCommand
+
 // friendsCommand picks the friend on the usage bar; no recorded init advertises it. friendsmenu.go.
 const friendsCommand = "friends"
 const friendsVerb = SlashPrefix + friendsCommand
@@ -379,6 +383,7 @@ var commands = map[string]func(App, string) (App, tea.Cmd){
 	forkCommand:            App.forkAgent,
 	chatCommand:            App.openChat,
 	usageCommand:           App.usage,
+	prsCommand:             App.prs,
 }
 
 // clearCommand is the room's own /clear (roomclear.go). The word is claude's, so
@@ -427,6 +432,7 @@ var roomTargetCommands = map[string]struct{}{
 	statusCommand:    {},
 	forkCommand:      {},
 	usageCommand:     {},
+	prsCommand:       {},
 }
 
 // teamTargetCommands are the roomTargetCommands whose `@who` may be a team, so

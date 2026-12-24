@@ -29,6 +29,7 @@ package daemon
 
 import (
 	"bytes"
+	"context"
 	"fmt"
 	"net"
 	"sync"
@@ -99,6 +100,11 @@ type client struct {
 
 	closing chan struct{}
 	once    sync.Once
+
+	// prCancel ends this client's /prs ask (prReq is its id); one at a time. See prask.go.
+	prMu     sync.Mutex
+	prReq    string
+	prCancel context.CancelFunc
 }
 
 func newClient(conn net.Conn) *client {
@@ -244,6 +250,7 @@ func (c *client) send(f rpc.Frame) error {
 // close retires the writer and hangs up. Idempotent: the reader goroutine,
 // the writer and shutdown all reach it, and only the first does anything.
 func (c *client) close() {
+	c.stopPRRun("") // its gh processes have nobody to answer
 	c.once.Do(func() {
 		close(c.closing)
 		_ = c.conn.Close()

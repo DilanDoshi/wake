@@ -60,6 +60,7 @@ func (a App) usage(arg string) (App, tea.Cmd) {
 		aimed = agent.ID
 	}
 	a.statusUI = StatusView{} // one menu at a time
+	a = a.closePRs()
 	a.usageUI = UsageView{Up: true, Pane: a.focus, Aimed: aimed, named: named}
 	return a, a.write(usageFailed, rpc.Frame{Kind: rpc.FrameUsage})
 }

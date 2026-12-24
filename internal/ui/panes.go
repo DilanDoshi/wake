@@ -565,6 +565,9 @@ func (a App) closeModalsExcept(f string) App {
 	if a.usageUI.Up && a.usageUI.Pane != f {
 		a = a.closeUsage() // and /usage's
 	}
+	if a.prsUI.Up && a.prsUI.Pane != f {
+		a = a.closePRs() // and /prs's, whose ask is stopped with it
+	}
 	return a
 }
 

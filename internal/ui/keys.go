@@ -126,6 +126,12 @@ func (a App) key(m tea.KeyMsg) (tea.Model, tea.Cmd, bool) {
 	if next, cmd, handled := a.mcpMenuKey(m); handled {
 		return next, cmd, true
 	}
+	// /prs takes its keys the same way, and its ask is stopped when it closes.
+	next, prsCmd, prsTook := a.prsKey(m)
+	if prsTook {
+		return next, prsCmd, true
+	}
+	a = next
 	// /usage takes its keys the same way, and keeps its close when it passes one on.
 	next, usageCmd, usageTook := a.usageKey(m)
 	if usageTook {

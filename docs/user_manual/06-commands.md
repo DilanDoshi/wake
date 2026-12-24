@@ -169,6 +169,7 @@ command that ships without a line here fails the build; `/wake-help` draws the s
 /board                              the fleet as one row per agent; ⇥ tiles it into a live wall; a fleet bigger than the screen scrolls
 /status [@who]                      an agent's own facts — state, ids, model, context, effort, permission mode, team, builds, what this window holds in memory; read-only
 /usage [@who]                       the plan's session and weekly limits, each agent's turns, tokens and context, and tokens by model; @who highlights that agent; read-only (see below)
+/prs [@who]                         the fleet's pull requests, each with what GitHub says of it, asked once when the box opens; @who aims it; read-only (see below)
 /workflows [@who]                   a Workflow run's phases and agents: filter them, stop the run, or save its script as a command
 /wake-name [<name>]                 rename this fleet; bare says its name
 /jump [<filter>]                    find an agent by a few letters of its name and open it in a new pane; ⌃F is the same (see below)
@@ -255,6 +256,31 @@ context left, turns or name, and any other key closes it (`⌃C` also parks). Op
 Tokens are claude's own totals for each agent's conversations (a fork counts from its branch point); turns are counted
 since the fleet's daemon started. An agent's row shows `—` until it has finished a turn. A login with no plan (an API
 key, or signed out) shows the tables and says it has no limits.
+
+## `/prs` — the fleet's pull requests and what GitHub says of them
+
+A read-only box over the composer. In main chat it lists every agent's pull requests, in a conversation that agent's, and
+`/prs @who` aims it at one. Wake knows a pull request from what an agent's own tools printed (a `gh pr create` result, for
+one), so the list holds a PR an agent only read as well as one it opened; `d` hides a row of that kind.
+
+Opening the box asks the fleet's daemon, once, to run `gh pr view` for each pull request. Rows fill in as the answers arrive:
+the title, CI as passed over total (`✔ 5/5`, `✘ 4/5` when one failed, `◌ 2/6` while some run), the review (approved, changes
+requested, review required), and whether it merges (`mergeable`, `blocked`, `conflicts`, `draft`, `merged`, `closed`). What
+needs you comes first (checks failing, changes requested, a conflict), then approved and mergeable, then the rest waiting,
+then drafts, and merged and closed ones last and dim. A pane under about a hundred columns draws each pull request as a
+short record instead of a row. Nothing polls: `r` asks again, and a pull request merged or closed is never asked about again.
+
+- **Keys.** `↑↓` move, `↵` opens the agent in a new column as a click on its sidebar row does, `o` opens the pull request
+  in your browser (`open`, or `xdg-open` and then `wslview` on Linux), `r` asks again, `d` hides the row from this window
+  (the list, the sidebar's row and the status bar; it comes back when the window is reopened, and nothing is written), `⌃C`
+  closes it and parks the agent in front of you, and any other key closes it.
+- **`gh`.** The daemon runs it, with your login, from the `PATH` the fleet started with. With it missing or signed out the box
+  says so and lists what the agents printed; run `gh auth login` and press `r`. A fleet started before `gh` was installed
+  needs `⌃Q` and a new `wake` to find it.
+- **The sidebar.** A finished agent's `↗ PR #412` row takes one word once GitHub has answered for that pull request:
+  `merged` or `closed` (dim), `checks ✘`, `changes`, `approved`, or else `review`. The daemon asks again at the end of the turn
+  that printed the address (at most once per pull request in five minutes) and on every `/prs` and `r`; a merge made on
+  GitHub afterwards shows at the next of those, never before.
 
 ## `/jump` — find an agent by name
 

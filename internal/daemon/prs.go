@@ -58,7 +58,7 @@ func recordPRs(prs []rpc.PR, text string, own func() string) []rpc.PR {
 	for _, m := range matches {
 		n, err := strconv.Atoi(m[3])
 		repo := m[1] + "/" + m[2]
-		if err != nil || strings.Trim(m[2], ".") == "" || // `.` and `..` are no repository's name
+		if err != nil || n < 1 || n > rpc.MaxPRNumber || strings.Trim(m[2], ".") == "" || // `.` and `..` are no repository's name
 			slices.ContainsFunc(prs, func(p rpc.PR) bool { return p.Num == n && strings.EqualFold(p.Repo, repo) }) {
 			continue
 		}
@@ -78,4 +78,15 @@ func (a *agent) ownRepo() string {
 		a.repo, a.repoDir = gitref.Origin(dir), dir
 	}
 	return a.repo
+}
+
+// noteFresh adds to fresh the PRs now holds that was had not, keeping the newest maxPRs: a turn can name more than a
+// session keeps.
+func noteFresh(fresh, was, now []rpc.PR) []rpc.PR {
+	for _, pr := range now {
+		if !slices.ContainsFunc(was, func(held rpc.PR) bool { return held.Key() == pr.Key() }) {
+			fresh = append(fresh, pr)
+		}
+	}
+	return fresh[max(len(fresh)-maxPRs, 0):]
 }

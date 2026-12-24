@@ -109,6 +109,7 @@ func (s *server) fanOut(a *agent) {
 		// this turn, never from inside it, which holds a.mu.
 		if ev.Kind == core.KindTurnEnd {
 			a.probeIfWanted()
+			s.prTurnEnded(a) // the sidebar's word for its pull request, asked of GitHub: an event, not a timer
 		}
 	}
 }

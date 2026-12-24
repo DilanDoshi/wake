@@ -33,6 +33,9 @@ func (a App) closedUnderCtrlW(m tea.KeyMsg) App {
 	if v := a.usageUI; v.Up && v.Pane == a.focus {
 		a = a.closeUsage()
 	}
+	if v := a.prsUI; v.Up && v.Pane == a.focus {
+		a = a.closePRs()
+	}
 	if v := a.workflow.view; v.Open() && v.Pane == a.focus && v.Save == nil {
 		a = a.closeWorkflow()
 	}

@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -223,5 +224,24 @@ func TestAnAbsentOriginIsNotReadAgainForEveryResult(t *testing.T) {
 
 	if a.prs[1].Own {
 		t.Errorf("the config was read again for the second result: %v", a.prs)
+	}
+}
+
+// What the scrape keeps is what /prs may ask GitHub about, and the reverse: the two read the same characters,
+// lengths and numbers, so a PR on the status bar is one the menu can answer for.
+func TestTheScrapeKeepsExactlyWhatARequestMayName(t *testing.T) {
+	for _, repo := range []string{
+		"acme/widgets", "Acme-Corp/wake.landing_x", "a/b", "a/.hidden", "a/..", "a/.", "a/...", "-acme/widgets", "acme/wid gets",
+		strings.Repeat("a", 39) + "/" + strings.Repeat("w", 100), strings.Repeat("a", 40) + "/widgets", "acme/" + strings.Repeat("w", 101),
+		"acme/wid\x1bgets", "ac_me/widgets", "9/9", "acme/wid.gets-2",
+	} {
+		for _, num := range []string{"1", "412", "9999999", "10000000", "0", "00", "007", "99999999999999999999"} {
+			got := recordPRs(nil, "https://github.com/"+repo+"/pull/"+num, ownRepo(""))
+			n, _ := strconv.Atoi(num)
+			want := rpc.PR{Repo: repo, Num: n}.Valid()
+			if kept := len(got) == 1; kept != want {
+				t.Errorf("repo %q number %s: the scrape kept %v, a request may name it: %v", repo, num, got, want)
+			}
+		}
 	}
 }
