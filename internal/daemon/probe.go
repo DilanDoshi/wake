@@ -257,6 +257,10 @@ func (a *agent) confirmModelLocked(ev core.Event) bool {
 	model, named := core.ModelFromModelReply(ev.Text)
 	if effort {
 		a.confirmedEffort = lvl
+	} else if a.effort == core.EffortAuto {
+		// The reply that follows /effort auto names no level, and an earlier probe's
+		// late one may have put one back (noteEffort drops it at the send).
+		a.confirmedEffort = ""
 	}
 	if named {
 		a.confirmedModel = model
