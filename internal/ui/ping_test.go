@@ -493,7 +493,7 @@ func TestAnArmedPingIsNeitherHeldToTheCooldownNorStartsOne(t *testing.T) {
 	a = reported(t, a, session("s1", "iris", rpc.StateBlocked), session("s2", "kai", rpc.StateIdle), session("s3", "lee", rpc.StateWorking))
 	a, _ = a.pingCmd("@lee")
 	pingClockAt(time.Second)
-	a = reported(t, a, session("s1", "iris", rpc.StateBlocked), session("s2", "kai", rpc.StateIdle), session("s3", "lee", rpc.StateIdle))
+	reported(t, a, session("s1", "iris", rpc.StateBlocked), session("s2", "kai", rpc.StateIdle), session("s3", "lee", rpc.StateIdle))
 	if got, want := pingsOf(out), osc9("iris needs you")+osc9("lee finished its turn"); got != want {
 		t.Fatalf("an armed turn ending inside the cooldown wrote %q, want %q", got, want)
 	}
