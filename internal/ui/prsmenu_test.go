@@ -706,14 +706,16 @@ func TestTheFooterNamesRowsItCouldNotAnswerForWhatTheyAre(t *testing.T) {
 	}
 }
 
-// Until the cursor is moved it is on the row that was first when the menu opened, whatever the replies then do.
-func TestTheCursorStaysOnTheFirstRowItWasShownOnWhenARepliesReordersTheList(t *testing.T) {
+// The cursor is on the top row until the reader moves it, whatever the replies do to the order; after a move it is on
+// that PR. A list that settles under a cursor that has drifted to its third row would read as a bug.
+func TestTheCursorIsOnTheTopRowUntilTheReaderMovesItThenOnThatPR(t *testing.T) {
 	a, rec := prsRoomApp(t, 170, 40)
 	a, frames := prsTyped(t, a, rec, prsVerb)
 	req := firstAsk(t, frames).RequestID
 	if got := prRowRef(a.prRows(), a.prsUI.Cursor); got != "widgets#1" {
 		t.Fatalf("the cursor starts on %s", got)
 	}
+	a = a.applyFrame(prsReply(req, openAnswer(widgets1, "ok")))
 	failing := openAnswer(widgets4, "ok")
 	failing.Checks = rpc.PRChecks{Failed: 1, Total: 1}
 	a = a.applyFrame(prsReply(req, failing)) // #4 now sorts above #1
@@ -722,8 +724,57 @@ func TestTheCursorStaysOnTheFirstRowItWasShownOnWhenARepliesReordersTheList(t *t
 	if rows[0].pr.Num != 4 {
 		t.Fatalf("#4 did not move to the top: %v", rowKeys(rows))
 	}
-	if got := prRowRef(rows, a.prsUI.Cursor); got != "widgets#1" {
-		t.Errorf("the cursor moved to %s with the list: ↵ would open another PR than the one it was on", got)
+	if got := prRowRef(rows, a.prsUI.Cursor); got != "widgets#4" {
+		t.Errorf("the cursor is on %s, want the top row, widgets#4: it drifted down the list as the answers sorted", got)
+	}
+	if line := prsLineHolding(shown(a), "widgets#4"); !strings.Contains(line, prsCursor) {
+		t.Errorf("the drawn cursor is not on the top row: %q", line)
+	}
+
+	a = pressMenu(a, keyDown) // the reader moves it: from here it is that PR's
+	moved := prRowRef(a.prRows(), a.prsUI.Cursor)
+	worse := openAnswer(widgets3, "ok")
+	worse.Checks = rpc.PRChecks{Failed: 2, Total: 2}
+	worse.Merge = rpc.PRMergeConflicts
+	a = a.applyFrame(prsReply(req, worse)) // another row now sorts above it
+	if got := prRowRef(a.prRows(), a.prsUI.Cursor); got != moved {
+		t.Errorf("after a move the cursor went from %s to %s with the list: ↵ would open another PR than the one it was on", moved, got)
+	}
+}
+
+// ↵, o and d act on the top row while the reader has not moved: what is drawn under the cursor, never a row the list
+// has since put somewhere else.
+func TestEnterActsOnTheTopRowWhileTheCursorHasNotBeenMoved(t *testing.T) {
+	a, rec := prsRoomApp(t, 170, 40)
+	a, frames := prsTyped(t, a, rec, prsVerb)
+	req := firstAsk(t, frames).RequestID
+	failing := openAnswer(widgets4, "ok")
+	failing.Checks = rpc.PRChecks{Failed: 1, Total: 1}
+	a = a.applyFrame(prsReply(req, failing))
+	top := a.prRows()[0]
+	if top.pr.Num != 4 {
+		t.Fatalf("#4 is not on top: %v", rowKeys(a.prRows()))
+	}
+	a = pressMenu(a, keyEnter)
+	if !a.grid.Has(top.agent.ID) || a.prsUI.Up {
+		t.Errorf("↵ did not open the top row's agent %q (view up %v)", top.agent.ID, a.prsUI.Up)
+	}
+}
+
+// A cursor that has not been moved has no row to move on from: after d it is still the top row's, so a reply that
+// reorders the list puts it on the new top.
+func TestDOnTheTopRowLeavesTheCursorFollowingTheTop(t *testing.T) {
+	a, _, req := prsOpened(t, 170, 40)
+	a = pressMenu(a, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("d")})
+	if a.prsUI.Cursor != "" {
+		t.Fatalf("d on the top row pinned the cursor to %q", a.prsUI.Cursor)
+	}
+	failing := openAnswer(widgets4, "ok")
+	failing.Checks = rpc.PRChecks{Failed: 1, Total: 1}
+	a = a.applyFrame(prsReply(req, failing))
+	rows := a.prRows()
+	if got := prRowRef(rows, a.prsUI.Cursor); got != prsRef(rows[0].pr) || rows[0].pr.Num != 4 {
+		t.Errorf("the cursor is on %s, want the top row, %s", got, prsRef(rows[0].pr))
 	}
 }
 

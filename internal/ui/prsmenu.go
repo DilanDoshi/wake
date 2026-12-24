@@ -33,7 +33,7 @@ type PRsView struct {
 	Agent  string
 	Req    string
 	Asking bool   // the daemon's last reply to Req has not come
-	Cursor string // a row's key, pinned
+	Cursor string // the row's key once the reader has moved it; "" follows the top row
 	Top    int    // the first line drawn
 
 	// Problem is why GitHub cannot be asked at all (rpc.PRProblemMissing or PRProblemAuth), "" for none.
@@ -112,15 +112,13 @@ func (a App) takePRsStop() (App, tea.Cmd) {
 	return a, a.write(prsFailed, rpc.Frame{Kind: rpc.FramePRStatusStop, RequestID: req})
 }
 
-// prsArrived folds a reply into the open view; one for any other ask is late. The cursor is pinned to the row it
-// stands on before the reply can move it, so ↵, o and d never act on a row the list has since put first.
+// prsArrived folds a reply into the open view; one for any other ask is late. The cursor is not touched: it follows
+// the top row until the reader moves it, and from then on it is that PR's, so what ↵, o and d act on is always the
+// row drawn under it.
 func (a App) prsArrived(f rpc.Frame) App {
 	v := a.prsUI
 	if !v.Up || f.RequestID != v.Req || f.PRAnswer == nil {
 		return a
-	}
-	if rows := a.prRows(); v.Cursor == "" && len(rows) > 0 {
-		v.Cursor = rows[0].key()
 	}
 	a.prsUI = v.withAnswer(*f.PRAnswer)
 	return a
@@ -252,9 +250,11 @@ func (a App) prsDismissed(rows []prRow, at int) App {
 	}
 	a.fleet = a.fleet.WithPRHidden(rows[at].agent.ID, rows[at].pr)
 	left := a.prRows()
-	a.prsUI.Cursor = ""
-	if len(left) > 0 {
-		a.prsUI.Cursor = left[min(at, len(left)-1)].key()
+	if a.prsUI.Cursor != "" { // one that follows the top has no row to move on from
+		a.prsUI.Cursor = ""
+		if len(left) > 0 {
+			a.prsUI.Cursor = left[min(at, len(left)-1)].key()
+		}
 	}
 	return a.prsScrolled()
 }

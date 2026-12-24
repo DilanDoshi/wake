@@ -274,6 +274,8 @@ short record instead of a row. Nothing polls: `r` asks again, and a pull request
   in your browser (`open`, or `xdg-open` and then `wslview` on Linux), `r` asks again, `d` hides the row from this window
   (the list, the sidebar's row and the status bar; it comes back when the window is reopened, and nothing is written), `⌃C`
   closes it and parks the agent in front of you, and any other key closes it.
+- **The cursor** is on the top row until you move it, so it stays on what needs you first while the answers sort the list; once
+  you have moved it, it stays on the pull request you chose, wherever the list puts it.
 - **`gh`.** The daemon runs it, with your login, from the `PATH` the fleet started with. With it missing or signed out the box
   says so and lists what the agents printed; run `gh auth login` and press `r`. A fleet started before `gh` was installed
   needs `⌃Q` and a new `wake` to find it.
