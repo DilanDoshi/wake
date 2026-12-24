@@ -18,8 +18,9 @@ const (
 	prsTitle = "Pull requests"
 
 	// prsTitleMin is the least a title column is given in the wide layout; a pane that cannot give it draws records.
-	prsTitleMin = 24
-	prsNameMax  = 14 // an agent's name is cut past this in the list
+	prsTitleMin  = 24
+	prsNameMax   = 14 // an agent's name is cut past this in the list
+	prsAgentHead = "agent"
 
 	prsCursor = "❯ "
 )
@@ -133,7 +134,7 @@ func (a App) prsLines(w int) (lines []string, spans [][2]int) {
 		return []string{HintStyle.Render(ansi.Truncate(a.prsNoneWords(), w, ellipsis))}, nil
 	}
 	lines = a.prsBanner(w)
-	nameW, refW := 0, 0
+	nameW, refW := ansi.StringWidth(prsAgentHead), 0 // never narrower than its own heading
 	single := a.prsUI.Agent != ""
 	for _, r := range rows {
 		nameW = max(nameW, min(ansi.StringWidth(collapseWhitespaceOneLine(r.agent.Name)), prsNameMax))
@@ -256,7 +257,7 @@ func prsCell(s string, w int) string {
 func (c prsColumns) header() string {
 	name := ""
 	if !c.single {
-		name = prsCell("agent", c.nameW) + "  "
+		name = prsCell(prsAgentHead, c.nameW) + "  "
 	}
 	return HintStyle.Render(strings.Repeat(" ", prsMarkerW) + name + prsCell("PR", c.refW) + "  " + prsCell("title", c.titleW()) +
 		"  " + prsCell("CI", prsCICol) + "  " + prsCell("review", prsReviewCol) + "  " + prsCell("merge", prsMergeCol))

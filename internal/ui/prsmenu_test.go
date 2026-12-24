@@ -496,6 +496,10 @@ func TestTheWideListDrawsEachRowsCellsAndTheMergedOnesDimAtTheBottom(t *testing.
 			t.Errorf("the view lacks %q:\n%s", w, out)
 		}
 	}
+	// Every name here is four cells or fewer: the column still holds its own heading whole.
+	if h := prsLineHolding(out, "title"); !strings.Contains(h, "agent ") {
+		t.Errorf("the header cuts its agent column's name: %q", h)
+	}
 }
 
 func TestANarrowPaneDrawsEachPRAsAShortRecord(t *testing.T) {
