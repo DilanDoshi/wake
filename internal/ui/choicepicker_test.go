@@ -198,6 +198,15 @@ func TestTypingFiltersByLabelSpacelessLabelAndId(t *testing.T) {
 	}
 }
 
+// What was typed is never ticked, even when it is the id the agent is on: that
+// would be the same model twice.
+func TestTheTypedRowIsNeverTicked(t *testing.T) {
+	a := modelMenuTyped(modelMenuOpened(t, modelMenuApp(t, 140, 44), "s1", modelCommand), "claude-opus-5-5")
+	if ticks := strings.Count(stripANSI(a.picker.View(120)), "✔"); ticks != 1 {
+		t.Errorf("%d rows are ticked, want the one listed row:\n%s", ticks, stripANSI(a.picker.View(120)))
+	}
+}
+
 func TestBackspaceWidensTheFilterAndAnEmptyOneHasNoTypedRow(t *testing.T) {
 	a := modelMenuTyped(modelMenuOpened(t, modelMenuApp(t, 140, 44), "s1", modelCommand), "so")
 	narrow := len(a.picker.Options)
