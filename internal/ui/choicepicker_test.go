@@ -454,3 +454,28 @@ func recordedModelSwitches(t *testing.T) map[string]string {
 	}
 	return out
 }
+
+// `@who /model` in main chat aims the menu at that agent: the head names it, its own
+// row is ticked, and what ↵ sends goes to it and is echoed in main chat.
+func TestTheMenuCanBeAimedFromMainChat(t *testing.T) {
+	a := modelMenuApp(t, 140, 44)
+	m, _ := typeAndSubmit(a, "@quinn "+SlashPrefix+modelCommand)
+	got := m.(App)
+	if !got.picker.Open() || !slices.Equal(got.picker.Targets, []string{"s2"}) {
+		t.Fatalf("the menu is not aimed at quinn: open %v, targets %v", got.picker.Open(), got.picker.Targets)
+	}
+	if got.picker.Current != core.ModelDefault {
+		t.Errorf("quinn is on the default alias (%q) and the menu ticks %q", "Sonnet 5.6 (default)", got.picker.Current)
+	}
+	if rowHaving(jumpPanes(got), "choose model · @quinn · 8 of 8") < 0 {
+		t.Errorf("the head does not name quinn:\n%s", strings.Join(jumpPanes(got), "\n"))
+	}
+	got, _ = pressKey(got, kmsg(tea.KeyUp)) // from default to Fable 5.2
+	after, cmd := pressKey(got, kmsg(tea.KeyEnter))
+	if f := sentFrame(t, after, cmd); f.SessionID != "s2" || f.Text != "/model claude-fable-5-2" {
+		t.Errorf("↵ wrote %q to %q, want /model claude-fable-5-2 to s2", f.Text, f.SessionID)
+	}
+	if rowHaving(modelMenuRows(after), "/model claude-fable-5-2") < 0 {
+		t.Errorf("main chat does not show what was sent:\n%s", strings.Join(modelMenuRows(after), "\n"))
+	}
+}
