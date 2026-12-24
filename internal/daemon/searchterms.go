@@ -274,10 +274,11 @@ func longer(best, run []byte) []byte {
 }
 
 // plainInJSON is a rune every writer of a transcript line holds as itself, in the one case a byte
-// search compares in: ASCII but a control character, a quote, a backslash and < > &.
+// search compares in: ASCII but a quote, a backslash and < > &. (A control character is escaped,
+// but core decodes one to a space, so no term holding one can match and none needs a rule.)
 func plainInJSON(r rune) bool {
 	if r == '"' || r == '\\' || r == '<' || r == '>' || r == '&' {
 		return false
 	}
-	return r >= ' ' && r < utf8.RuneSelf
+	return r < utf8.RuneSelf
 }
