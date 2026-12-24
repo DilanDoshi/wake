@@ -123,6 +123,11 @@ func (a App) refreshedAgents() App {
 		// report later. At the width it was last sized to, which is the width
 		// the draw will ask for; a later SetSize re-renders if that moves.
 		stored := nd.withBar(max(nd.width, minComposerWidth))
+		if d.hasBanner() && sessionLine(d.Agent) != sessionLine(agent) {
+			// The banner is laid out with the transcript: a row that moved (the model once
+			// an init named it, a runtime /model) is laid out again. No line moves.
+			stored.tr = stored.rewrapped()
+		}
 		next[id] = &stored
 	}
 	if next != nil {
