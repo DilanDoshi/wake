@@ -501,7 +501,7 @@ func NewRoomApp(conn net.Conn, stream Stream, seed *rpc.Status) App {
 	a.cards = a.cards.Reconcile(seed)
 	a.daemon = a.daemon.with(seed)
 	if seed != nil { // the seed is this window's first report: what it holds is no news to ping
-		a.pinger.seen, a.pinger.need = true, len(a.fleet.needYou())
+		a.pinger.seen = true
 	}
 	// The room over a fleet that has been talking since before this window
 	// existed opens with nothing in it. This is where it asks; see

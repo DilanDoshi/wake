@@ -220,9 +220,10 @@ in other terminals, and under tmux or an editor's terminal, it is a small block 
 `WAKE_FRIEND_ART=blocks` asks for the block drawing anywhere.
 
 `/ping` is a trial. While this window is in the background (the terminal says so: it has to report focus), the first
-agent to need you rings your terminal once: a desktop notification in iTerm2, Ghostty, cmux, WezTerm and Kitty, a bell
-in every other terminal. The next ping waits until nothing needs you, so three agents asking in a row are one ping.
-`/ping @who` asks for one ping when that agent's current turn ends, whether or not the window is in front, and is
+agent to start waiting on you rings your terminal: a desktop notification in iTerm2, Ghostty, cmux, WezTerm and Kitty, a bell
+in every other terminal, naming the agent and counting everyone waiting. It rings at most once a minute, so three agents asking in
+a row are one ping, and an agent still waiting never silences the next. `/ping @who` asks for one ping when that agent's
+current turn ends, whether or not the window is in front, and is
 forgotten once it rings; `/ping off` switches both off and `/ping on` back, for this window only (nothing is kept).
 A terminal that never says when its window loses focus - Terminal.app, tmux without `focus-events` - is never pinged
 on its own, and `/ping @who` is how to reach it. Bare `/ping` says where it stands.

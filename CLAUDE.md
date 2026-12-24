@@ -171,9 +171,10 @@ screen-scrapes** — all state comes from structured JSON on stdout.
 - **`/ping [on|off|@who]`** (the owner's 2026-12-23 trial, `decisions.md`): one signal through the terminal writer, from a command,
   never in a frame and never a process: **an OSC 9 notification** where the terminal is known to show one (iTerm2, Ghostty, cmux,
   WezTerm, Kitty), **a bell** everywhere else, inside tmux, screen, zellij or an editor's terminal included (`cmd/wake/ping.go`).
-  It rings **once when the report's `N need you` goes from nothing to something, while the window is blurred** (a terminal that
-  never reports focus reads as focused and is never pinged on its own), counted on every report, even focused or off, so only a
-  count back at nothing rings again; the window's first report is a baseline. **`/ping @who`** arms one ping by session id
+  It rings **when an agent starts waiting (blocked now, not on the last report), while the window is blurred**, naming it and counting
+  everyone waiting, **at most once a minute** (`pingCooldown`, measured at the event; a block inside it is never rung for later, no
+  timer; a terminal that never reports focus reads as focused and is never pinged on its own); a block seen focused is never owed later;
+  the window's first report or seed is a baseline. **`/ping @who`** arms one ping by session id
   for the end of that agent's turn (the working→idle edge `Fleet.WithStatus` reads; refused for an agent not in a turn), focused
   or not, spent when it rings and forgotten with its agent, `/ping off` and a confirmed `⌃Q`; `@who /ping` aims it; one report is one write.
   On by default, per window, never kept. A seed is the window's first report (its baseline).

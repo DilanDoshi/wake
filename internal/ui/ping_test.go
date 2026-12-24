@@ -9,6 +9,7 @@ import (
 	"regexp"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/charmbracelet/x/ansi"
 
@@ -45,6 +46,11 @@ func reported(t *testing.T, a App, sessions ...rpc.SessionStatus) App {
 	return nudged(t, a.applyStatus(&rpc.Status{Running: true, Sessions: sessions}))
 }
 
+// pingEpoch is the pinned clock the cooldown tests count from; pingClockAt moves it.
+var pingEpoch = time.Date(2026, 12, 23, 12, 0, 0, 0, time.UTC)
+
+func pingClockAt(after time.Duration) { clock = func() time.Time { return pingEpoch.Add(after) } }
+
 func idleFleet() []rpc.SessionStatus {
 	return []rpc.SessionStatus{session("s1", "iris", rpc.StateIdle), session("s2", "kai", rpc.StateIdle)}
 }
@@ -64,29 +70,82 @@ func TestTheFirstAgentToNeedYouPingsOnceWhileTheWindowIsAway(t *testing.T) {
 	}
 }
 
-// A second block while something already waits is not a ping, and neither is a
-// third; the count has to come back to nothing first.
-func TestAnotherBlockWhileOneWaitsDoesNotPingButTheNextAfterNothingWaitsDoes(t *testing.T) {
+// An agent that starts waiting rings, whatever else already waits; a start inside the
+// cooldown of the last ping rings nothing and is never rung for later; the first start
+// after it rings and counts everyone still waiting. The boundary is the cooldown itself.
+func TestABlockInsideTheCooldownRingsNothingAndTheFirstAfterItCountsEveryoneWaiting(t *testing.T) {
+	holdClock(t, pingEpoch)
+	a, out := pingWindow(t, true)
+	four := func(iris, kai, lee, mia string) []rpc.SessionStatus {
+		return []rpc.SessionStatus{session("s1", "iris", iris), session("s2", "kai", kai), session("s3", "lee", lee), session("s4", "mia", mia)}
+	}
+	idle, blocked := rpc.StateIdle, rpc.StateBlocked
+	a = reported(t, a, four(idle, idle, idle, idle)...)
+	a, _ = windowBlur(a)
+
+	a = reported(t, a, four(blocked, idle, idle, idle)...)
+	pingClockAt(pingCooldown / 2)
+	a = reported(t, a, four(blocked, blocked, idle, idle)...)
+	pingClockAt(pingCooldown - time.Nanosecond)
+	a = reported(t, a, four(blocked, blocked, blocked, idle)...)
+	if got, want := pingsOf(out), osc9("iris needs you"); got != want {
+		t.Fatalf("inside the cooldown the terminal was written %q, want only %q", got, want)
+	}
+
+	pingClockAt(pingCooldown)
+	reported(t, a, four(blocked, blocked, blocked, blocked)...)
+	if got, want := pingsOf(out), osc9("iris needs you")+osc9("mia and 3 more need you"); got != want {
+		t.Errorf("at the cooldown the terminal was written %q, want %q", got, want)
+	}
+}
+
+// One agent left waiting never silences the next: that is what the cooldown replaced
+// "the count back at nothing" for.
+func TestAnAgentStillWaitingNeverSilencesTheNextOne(t *testing.T) {
+	holdClock(t, pingEpoch)
 	a, out := pingWindow(t, true)
 	a = reported(t, a, idleFleet()...)
 	a, _ = windowBlur(a)
 	a = reported(t, a, session("s1", "iris", rpc.StateBlocked), session("s2", "kai", rpc.StateIdle))
-	a = reported(t, a, session("s1", "iris", rpc.StateBlocked), session("s2", "kai", rpc.StateBlocked))
-	a = reported(t, a, session("s1", "iris", rpc.StateIdle), session("s2", "kai", rpc.StateBlocked))
-	if got, want := pingsOf(out), osc9("iris needs you"); got != want {
-		t.Fatalf("one at a time, the terminal was written %q, want only %q", got, want)
-	}
-
-	a = reported(t, a, idleFleet()...)
-	reported(t, a, session("s1", "iris", rpc.StateIdle), session("s2", "kai", rpc.StateBlocked))
-	if got, want := pingsOf(out), osc9("iris needs you")+osc9("kai needs you"); got != want {
-		t.Errorf("after nothing waited, the terminal was written %q, want %q", got, want)
+	pingClockAt(time.Hour)
+	reported(t, a, session("s1", "iris", rpc.StateBlocked), session("s2", "kai", rpc.StateBlocked))
+	if got, want := pingsOf(out), osc9("iris needs you")+osc9("kai and 1 more need you"); got != want {
+		t.Errorf("an hour on, the terminal was written %q, want %q", got, want)
 	}
 }
 
-// A window with the keyboard is looked at; a terminal that never reports focus
-// reads as one. A block seen while focused owes nothing later: the window goes
-// away with it still waiting, and only a count that returns to nothing rings.
+// Nothing rings later on a clock: a block inside the cooldown is dropped, and time
+// passing with no new block writes nothing and schedules nothing.
+func TestNothingRingsLaterOnAClock(t *testing.T) {
+	holdClock(t, pingEpoch)
+	a, out := pingWindow(t, true)
+	a = reported(t, a, idleFleet()...)
+	a, _ = windowBlur(a)
+	a = reported(t, a, session("s1", "iris", rpc.StateBlocked), session("s2", "kai", rpc.StateIdle))
+	pingClockAt(time.Second)
+	a = reported(t, a, session("s1", "iris", rpc.StateBlocked), session("s2", "kai", rpc.StateBlocked))
+	pingClockAt(10 * pingCooldown)
+	a = reported(t, a, session("s1", "iris", rpc.StateBlocked), session("s2", "kai", rpc.StateBlocked))
+	if got, want := pingsOf(out), osc9("iris needs you"); got != want {
+		t.Errorf("the terminal was written %q, want only %q", got, want)
+	}
+	if _, cmd := a.duePing(); cmd != nil {
+		t.Error("a ping was left due with no block to ring for")
+	}
+}
+
+// The cooldown is a minute, pinned because it is a choice: a person away that long
+// has had their ping, a burst of agents reaching one wall is one, and a block hours
+// later is never inside it.
+func TestThePingCooldownIsAMinute(t *testing.T) {
+	if pingCooldown != time.Minute {
+		t.Errorf("pingCooldown is %v: a change to it has to be looked at, with decisions.md's reasoning", pingCooldown)
+	}
+}
+
+// A window with the keyboard is looked at; a terminal that never reports focus reads
+// as one. A block seen while focused is not owed later: leaving with it still waiting
+// rings nothing, and only an agent that starts waiting after does.
 func TestAFocusedWindowIsNeverPingedAndABlockItSawIsNotOwedLater(t *testing.T) {
 	a, out := pingWindow(t, true)
 	a = reported(t, a, idleFleet()...)
@@ -96,9 +155,32 @@ func TestAFocusedWindowIsNeverPingedAndABlockItSawIsNotOwedLater(t *testing.T) {
 	}
 
 	a, _ = windowBlur(a)
-	reported(t, a, session("s1", "iris", rpc.StateBlocked), session("s2", "kai", rpc.StateBlocked))
+	a = reported(t, a, session("s1", "iris", rpc.StateBlocked), session("s2", "kai", rpc.StateIdle))
 	if got := pingsOf(out); got != "" {
-		t.Errorf("a block that arrived behind one this window saw was written %q", got)
+		t.Fatalf("leaving with a block it had seen was written %q", got)
+	}
+	reported(t, a, session("s1", "iris", rpc.StateBlocked), session("s2", "kai", rpc.StateBlocked))
+	if got, want := pingsOf(out), osc9("kai and 1 more need you"); got != want {
+		t.Errorf("a block that started while away was written %q, want %q", got, want)
+	}
+}
+
+// Off is silent but keeps watching: turning it on while something waits is no ping,
+// and the next agent to start waiting is.
+func TestPingOffSilencesAndAnAgentWaitingWhenItComesBackIsNoRing(t *testing.T) {
+	a, out := pingWindow(t, true)
+	a = reported(t, a, idleFleet()...)
+	a, _ = windowBlur(a)
+	a, _ = a.pingCmd("off")
+	a = reported(t, a, session("s1", "iris", rpc.StateBlocked), session("s2", "kai", rpc.StateIdle))
+	a, _ = a.pingCmd("on")
+	a = reported(t, a, session("s1", "iris", rpc.StateBlocked), session("s2", "kai", rpc.StateIdle))
+	if got := pingsOf(out); got != "" {
+		t.Fatalf("a window with ping off, then on behind a waiting agent, was written %q", got)
+	}
+	reported(t, a, session("s1", "iris", rpc.StateBlocked), session("s2", "kai", rpc.StateBlocked))
+	if got, want := pingsOf(out), osc9("kai and 1 more need you"); got != want {
+		t.Errorf("after ping came back on, the terminal was written %q, want %q", got, want)
 	}
 }
 
@@ -120,26 +202,6 @@ func TestSeveralAgentsBlockingTogetherArePingedOnce(t *testing.T) {
 	reported(t, a, session("s1", "iris", rpc.StateBlocked), session("s2", "kai", rpc.StateBlocked), session("s3", "lee", rpc.StateBlocked))
 	if got, want := pingsOf(out), osc9("iris and 2 more need you"); got != want {
 		t.Errorf("the terminal was written %q, want %q", got, want)
-	}
-}
-
-// Off is silent but keeps counting, so turning it on while something waits is
-// not a ping and the next block after nothing waits is.
-func TestPingOffSilencesAndKeepsCounting(t *testing.T) {
-	a, out := pingWindow(t, true)
-	a = reported(t, a, idleFleet()...)
-	a, _ = windowBlur(a)
-	a, _ = a.pingCmd("off")
-	a = reported(t, a, session("s1", "iris", rpc.StateBlocked), session("s2", "kai", rpc.StateIdle))
-	a, _ = a.pingCmd("on")
-	a = reported(t, a, session("s1", "iris", rpc.StateBlocked), session("s2", "kai", rpc.StateBlocked))
-	if got := pingsOf(out); got != "" {
-		t.Fatalf("a window with ping off, then on behind a waiting agent, was written %q", got)
-	}
-	a = reported(t, a, idleFleet()...)
-	reported(t, a, session("s1", "iris", rpc.StateIdle), session("s2", "kai", rpc.StateBlocked))
-	if got, want := pingsOf(out), osc9("kai needs you"); got != want {
-		t.Errorf("after ping came back on, the terminal was written %q, want %q", got, want)
 	}
 }
 
@@ -366,8 +428,8 @@ func TestEveryPingNamesItsAgentWithNothingATerminalActsOn(t *testing.T) {
 	if got, want := pingsOf(out), osc9("ir]0;xis finished its turn"); got != want {
 		t.Errorf("the turn-ended words were written %q, want %q", got, want)
 	}
-	if got, want := needYouWords([]Agent{{Name: "\x1b\x07"}}), "an agent needs you"; got != want {
-		t.Errorf("an agent whose name is only controls was worded %q, want %q", got, want)
+	if got, want := pingName("\x1b\x07"), "an agent"; got != want {
+		t.Errorf("an agent whose name is only controls was named %q, want %q", got, want)
 	}
 }
 

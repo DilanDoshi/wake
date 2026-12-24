@@ -8355,17 +8355,23 @@ in the fake. A new such fake takes the same shift.
 - The age formatters (`ago`, `age`) are display-only and no test asserts a fixed date through them.
 - `fakeagentusage_test.go`, `fakeagentusagemenu_test.go` and `demo/agent/claude` build their times from the clock.
 
-## 2026-12-23 — `/ping`: one signal when the fleet first needs you, or an agent's turn ends (the owner's trial)
+## 2026-12-23 — `/ping`: one signal when an agent starts waiting on you, or an agent's turn ends (the owner's trial)
 
 The owner (2026-12-23, "we can try the ping thing", after worrying about three agents spamming him) asked for a trial whose videos decide whether it
 stays. It lifts spec §17's "native notifications" for this branch only, and `deferred.md`'s 2026-08-28 request is its source. Nothing here is settled
 until the owner says so.
 
 - **A window's first report is its baseline, and a seed is that report** (`NewRoomApp`): a window opened on a fleet with nobody waiting rings for the first block after it; an ask the seed already held is not news.
-- **The edge is the report's `N need you` going from nothing to something** (agents in `rpc.StateBlocked`, the strip's and `⌃X`'s set), checked per
-  report in `App.pinged`. It is counted on every report, focused, blurred or off, so a block the window saw owes no ping later and a ping needs the
-  count back at nothing first: three agents asking in a row are one ping. The window's first report is a baseline, never news (an ask already there
-  when a window opens is not a ping).
+- **The edge is an agent joining the waiting set, at most one ping a minute** (the owner's 2026-12-23 revision of "the count back at nothing"): an agent
+  in `rpc.StateBlocked` on this report that was not on the last (`App.pinged`, `pinger.needYouWords`, the strip's and `⌃X`'s set) rings, naming it and
+  counting everyone waiting: `iris needs you`, `kai and 2 more need you`. **The cooldown is `pingCooldown`, 60 s, measured at the event**: one that
+  would ring less than that after the last ping for a block rings nothing and is **never rung for later** - no timer, no queue; the first agent to
+  start waiting after it rings and counts whoever is still waiting, so a block inside the minute is told by the next ping if one comes. A minute
+  because a burst of agents reaching one wall (a team's asks land within seconds) must be one ping, a person away that long has had their ping, and
+  a block an hour on must never be inside it. The first rule, "the count back at nothing", failed at fleet size: one agent left waiting silences
+  every ping after it, and with 30 agents something always waits, so the feature would read as dead. A block this window saw while focused is in the
+  last report's set, so it is never owed later; ping off keeps watching, so turning it on over a waiting agent rings nothing. The window's first
+  report (or seed) is the baseline: nothing in it started waiting. `/ping @who`'s ping is not a block and is not held to the cooldown.
 - **Only while the window is blurred, and a terminal that reports no focus is never pinged on its own.** Unknown is read as focused, which is the
   2026-11-18 ruling's zero value; the other reading rings in the window being looked at, in every terminal that cannot say. The cost is real:
   Terminal.app and tmux without `focus-events` get no automatic ping, and `/ping @who` is how they reach one. A typed key heals a missed blur

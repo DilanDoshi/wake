@@ -71,6 +71,13 @@ func (s *screen) awaitBells(n int) {
 	}
 }
 
+// pingFleet is main chat with agents in it, and the colour the query box's top edge
+// is drawn in while the window has the keyboard.
+type pingFleet struct {
+	*screen
+	accent vt10x.Color
+}
+
 // boxBorder is the colour of the query box's top edge: the accent while the window
 // has the keyboard, plain once it reports being away.
 func (s *screen) boxBorder() vt10x.Color {
@@ -86,21 +93,28 @@ func (s *screen) boxBorder() vt10x.Color {
 	return 0
 }
 
-// leaveAfter sends a line, reports the window lost once the line has gone, waits for
-// the box to be drawn plain, and only then lets the fake agent ask (gate): the line
-// itself is a key, which says the window has the keyboard, so the report has to come
-// after it, and the ask after the report.
-func (s *screen) leaveAfter(line string) {
+// awaitBox waits for the query box to be drawn in the accent (the window has the
+// keyboard) or plain (it does not).
+func (s *pingFleet) awaitBox(accented bool) {
+	s.t.Helper()
+	for deadline := time.Now().Add(screenTimeout); (s.boxBorder() == s.accent) != accented; time.Sleep(20 * time.Millisecond) {
+		if time.Now().After(deadline) {
+			s.t.Fatalf("the query box never went accented=%v.\n%s", accented, s.dump())
+		}
+	}
+}
+
+// leaveAfter sends a line and reports the window lost once it has had the line,
+// each waited for on the screen, and only then lets the fake agent ask (gate). The
+// line is a key, which says the window has the keyboard, so the report has to come
+// after it, and the ask after the report; a sleep orders none of them.
+func (s *pingFleet) leaveAfter(line string) {
 	s.t.Helper()
 	_ = os.Remove(askGate(s.t))
 	s.send(line + "\r")
-	accent := s.boxBorder()
+	s.awaitBox(true)
 	s.send(reportLost)
-	for deadline := time.Now().Add(screenTimeout); s.boxBorder() == accent; time.Sleep(20 * time.Millisecond) {
-		if time.Now().After(deadline) {
-			s.t.Fatalf("the query box never went plain after the window was reported away.\n%s", s.dump())
-		}
-	}
+	s.awaitBox(false)
 	if err := os.WriteFile(askGate(s.t), nil, 0o600); err != nil {
 		s.t.Fatal(err)
 	}
@@ -110,7 +124,7 @@ func (s *screen) leaveAfter(line string) {
 func askGate(t *testing.T) string { return os.Getenv(askGateEnv) }
 
 // startPingFleet is main chat with the agents named, each a fresh agent.
-func startPingFleet(t *testing.T, names ...string) *screen {
+func startPingFleet(t *testing.T, names ...string) *pingFleet {
 	t.Helper()
 	withScriptedAgent(t, scriptPauses)
 	t.Setenv(pauseLogEnv, filepath.Join(t.TempDir(), "pause.log"))
@@ -127,12 +141,12 @@ func startPingFleet(t *testing.T, names ...string) *screen {
 		s.send("\x1b")
 		s.settle()
 	}
-	return s
+	return &pingFleet{screen: s, accent: s.boxBorder()}
 }
 
-func TestAPingIsOneNotificationWhenTheFleetFirstNeedsYouWhileTheWindowIsAway(t *testing.T) {
+func TestAPingIsOneNotificationAndAskSecondsLaterRingsNothingWhileTheWindowIsAway(t *testing.T) {
 	asTerminal(t, "TERM_PROGRAM=ghostty")
-	s := startPingFleet(t, "w1", "w2", "w3", "w4")
+	s := startPingFleet(t, "w1", "w2", "w3")
 
 	// An ask the window sees while it has the keyboard rings nothing.
 	s.send("@w1 ask now\r")
@@ -141,30 +155,19 @@ func TestAPingIsOneNotificationWhenTheFleetFirstNeedsYouWhileTheWindowIsAway(t *
 	if got := s.notifications(); len(got) != 0 {
 		t.Fatalf("a window with the keyboard was written %q", got)
 	}
-	s.send("/quit @w1\r")
-	s.awaitGone("need you")
 
-	// The first ask while the window is away rings once, naming the agent.
+	// An agent that starts waiting while the window is away rings once, naming it.
 	s.leaveAfter("@w2 late ask")
-	s.await("1 need you")
-	if got := s.awaitNotifications(1); got[0] != "wake: w2 needs you" {
-		t.Errorf("the first ask was written %q, want %q", got[0], "wake: w2 needs you")
-	}
-
-	// A second ask while one waits rings nothing.
-	s.leaveAfter("@w3 late ask")
 	s.await("2 need you")
-	s.awaitNotifications(1)
-
-	// Once nothing waits, the next ask rings again.
-	s.send("/quit @w2\r")
-	s.send("/quit @w3\r")
-	s.awaitGone("need you")
-	s.leaveAfter("@w4 late ask")
-	s.await("1 need you")
-	if got := s.awaitNotifications(2); got[1] != "wake: w4 needs you" {
-		t.Errorf("the next ask was written %q, want %q", got[1], "wake: w4 needs you")
+	if got := s.awaitNotifications(1); got[0] != "wake: w2 and 1 more need you" {
+		t.Errorf("the first ask while away was written %q, want %q", got[0], "wake: w2 and 1 more need you")
 	}
+
+	// Another seconds later is inside the cooldown, so it rings nothing. (That one a
+	// cooldown later rings is pinned with a clock in internal/ui, not waited for here.)
+	s.leaveAfter("@w3 late ask")
+	s.await("3 need you")
+	s.awaitNotifications(1)
 }
 
 // A terminal that shows no notification is rung, and /ping @who rings once when

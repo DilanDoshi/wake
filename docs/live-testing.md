@@ -1167,8 +1167,9 @@ it moves into the suite, because a manual check that could have been automatic w
 The suite reads the bytes Wake writes (a bell, an OSC 9) off a pty; whether a terminal shows them, and when, is the terminal's to say.
 
 - [ ] **`wake` in cmux, then another app in front.** An agent that asks a question or for a permission while cmux is behind
-      rings once: the pane gets cmux's ring and a banner reads `wake: <name> needs you`. A second agent asking while the first still
-      waits rings nothing; answer both, and the next ask rings again. In front, nothing rings.
+      rings: the pane gets cmux's ring and a banner reads `wake: <name> needs you`. A second agent asking within a minute rings
+      nothing; one that starts waiting after that rings again (`wake: <name> and 1 more need you`), even with the first still waiting.
+      In front, nothing rings.
 - [ ] **iTerm2, Ghostty, WezTerm, Kitty.** As cmux: a banner. If one shows nothing, say which: it needs `pingFor`'s list changed.
       Kitty is told by `TERM=xterm-kitty`: with another `term` it gets a bell.
 - [ ] **Terminal.app and Alacritty.** A bell (the dock bounces, or the sound plays) when the window is behind, **if the terminal

@@ -1,15 +1,17 @@
 package ui
 
-// /ping (the owner's 2026-12-23 trial): one signal when the fleet first needs you
-// while this window is away, or when an agent named by `/ping @who` ends its turn.
-// Decided where a report is folded, written from a command like the title: never in
-// a frame, no process, no timer.
+// /ping (the owner's 2026-12-23 trial): one signal when an agent starts waiting on you
+// while this window is away (at most one a minute), or when an agent named by
+// `/ping @who` ends its turn. Decided where a report is folded, written from a command
+// like the title: never in a frame, no process, no timer.
 
 import (
 	"fmt"
 	"io"
 	"maps"
+	"slices"
 	"strings"
+	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/x/ansi"
@@ -25,7 +27,12 @@ const (
 	pingBell = "\a"
 	pingJoin = " · "
 
-	pingIsOn   = "ping is on: one ping when an agent first needs you while this window is in the background"
+	// pingCooldown is the least time between two pings for an agent that started waiting,
+	// measured at the event: a burst of agents reaching the same wall is one ping, and an
+	// agent still waiting an hour on never silences the next one (decisions.md).
+	pingCooldown = 60 * time.Second
+
+	pingIsOn   = "ping is on: a ping when an agent starts waiting on you while this window is in the background, at most one a minute"
 	pingIsOff  = "ping is off"
 	pingUsage  = pingVerb + " [on|off], or " + pingVerb + " " + agentPrefix + "<who> for one ping when that agent's turn ends"
 	pingArmed  = "one ping when %s's turn ends"
@@ -43,31 +50,31 @@ func (a App) WithPing(p Ping) App {
 	return a
 }
 
-// pinger is /ping's state, per window and never kept; the zero value is on. need is
-// the blocked count of the last report, kept even focused or off, so only a count
-// back at nothing rings; seen is false until a first report or seed sets that
-// baseline. armed are the sessions `/ping @who` waits on, by id, and due is the
-// words the seam writes next.
+// pinger is /ping's state, per window and never kept; the zero value is on. seen is
+// false until a first report or seed, which is a baseline and no news; rang is when a
+// ping for a block last went out; armed are the sessions `/ping @who` waits on, by id,
+// and due is the words the seam writes next.
 type pinger struct {
 	notify bool
 	off    bool
 	seen   bool
-	need   int
+	rang   time.Time
 	armed  map[string]struct{}
 	due    string
 }
 
-// pinged folds one report into the ping due: the fleet going from nothing
-// waiting to something, while the window is away and ping is on, and each armed
-// agent whose turn ended on this report. One report is one ping.
+// pinged folds one report into the ping due: an agent that started waiting on this
+// report, while the window is away, ping is on and the last such ping is over a
+// cooldown old, and each armed agent whose turn ended. One report is one ping.
 func (a App) pinged(prev Fleet) App {
 	p := a.pinger
-	waiting := a.fleet.needYou()
 	var said []string
-	if p.seen && p.need == 0 && len(waiting) > 0 && !p.off && a.windowBlurred {
-		said = append(said, needYouWords(waiting))
+	if p.seen && !p.off && a.windowBlurred {
+		if words := p.needYouWords(a.fleet, prev); words != "" {
+			said, p.rang = append(said, words), clock()
+		}
 	}
-	p.seen, p.need = true, len(waiting)
+	p.seen = true
 	p, ended := p.turnsEnded(prev, a.fleet)
 	said = append(said, ended...)
 	if p.due != "" {
@@ -125,8 +132,20 @@ func pingName(name string) string {
 	return "an agent"
 }
 
-func needYouWords(waiting []Agent) string {
-	name := pingName(waiting[0].Name)
+// needYouWords is the ping for the first agent that started waiting on this report,
+// counting everyone waiting now; "" when none did or the last ping is inside the
+// cooldown. A block that arrives inside it is not rung for later, only counted by the
+// first ping after it.
+func (p pinger) needYouWords(now, prev Fleet) string {
+	waiting := now.needYou()
+	started := slices.IndexFunc(waiting, func(a Agent) bool {
+		before, ok := prev.Agent(a.ID)
+		return !ok || before.State != rpc.StateBlocked
+	})
+	if started < 0 || (!p.rang.IsZero() && clock().Sub(p.rang) < pingCooldown) {
+		return ""
+	}
+	name := pingName(waiting[started].Name)
 	if len(waiting) == 1 {
 		return name + " needs you"
 	}
