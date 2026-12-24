@@ -196,3 +196,128 @@ func TestSentIsTheCommandForTheSameJumpInEveryPane(t *testing.T) {
 		t.Fatalf("the draft was not cleared: %q", a.composer().Value())
 	}
 }
+
+// The newest message you sent is usually in the last screenful, so the jump clamps to the
+// bottom; moving away by hand and coming back to the same offset must not make the next
+// Home skip it.
+func TestHomeAfterEndStartsAtTheNewestMessageNotTheOneBefore(t *testing.T) {
+	r := chatter(t, 4, 12, 28)
+	r, _ = r.sentJump() // 28, clamped to the bottom
+	r = r.ScrollUp(15)
+	r = r.JumpToLatest() // End: the same scroll as the jump left
+	r, _ = r.sentJump()
+	if !shows(r, "you said 28") {
+		t.Fatalf("Home after End skipped the newest message you sent:\n%s", strings.Join(catchupRows(r), "\n"))
+	}
+}
+
+func TestAWheelBackAndBeforeHomeStartsAtTheNewestMessageToo(t *testing.T) {
+	r := chatter(t, 4, 12, 20)
+	r, _ = r.sentJump()
+	r, _ = r.sentJump() // at 12
+	r = r.ScrollUp(2).ScrollUp(-2)
+	r, _ = r.sentJump()
+	if !shows(r, "you said 20") {
+		t.Fatalf("a scroll by hand did not reset the jump:\n%s", strings.Join(catchupRows(r), "\n"))
+	}
+}
+
+// A `!cmd` row is the one echo you typed; a whitespace-only line is nothing you sent.
+func TestABangYouTypedCountsAsSentAndBlankTextDoesNot(t *testing.T) {
+	for name, tc := range map[string]struct {
+		ev   core.Event
+		want bool
+	}{
+		"typed text":       {core.Event{Kind: core.KindUserText, Text: "hello"}, true},
+		"a bang row":       {core.Event{Kind: core.KindUserText, Echoed: true, Shell: true, Text: "ls"}, true},
+		"an echo":          {core.Event{Kind: core.KindUserText, Echoed: true, Text: "a listing"}, false},
+		"an interrupt":     {core.Event{Kind: core.KindUserText, Notice: core.NoticeTurnInterrupted, Text: "x"}, false},
+		"a subagent":       {core.Event{Kind: core.KindUserText, Text: "do it", Subagent: &core.Subagent{}}, false},
+		"only whitespace":  {core.Event{Kind: core.KindUserText, Text: "  \n"}, false},
+		"an agent's words": {core.Event{Kind: core.KindAssistantText, Text: "hi"}, false},
+	} {
+		if got := isSent(tc.ev); got != tc.want {
+			t.Errorf("isSent(%s) = %v, want %v", name, got, tc.want)
+		}
+	}
+}
+
+// A message you sent that this chat does not draw is not one to jump to: the jump skips it
+// and lands on the last one the chat does draw.
+func TestAMessageTheChatHidesIsNotJumpedTo(t *testing.T) {
+	r := ruleRoom(t).SetSize(70, 20)
+	for i := range 10 {
+		r = r.Append(ruleSaid(fmt.Sprintf("maya said %02d", i), "maya-id"), ruleMaya)
+	}
+	r = r.Append(core.Event{Kind: core.KindUserText, Text: "a message the chat draws"}, Agent{})
+	for i := 10; i < 30; i++ {
+		r = r.Append(ruleSaid(fmt.Sprintf("maya said %02d", i), "maya-id"), ruleMaya)
+	}
+	r = r.WithFocus(ruleMaya.ID, "maya")
+	r = r.appendUser(core.Event{Kind: core.KindUserText, Text: "to quinn, hidden from maya's thread"}, ruleQuin.ID, "")
+	if shows(r, "a message the chat draws") {
+		t.Fatal("setup: the message to land on is already on screen")
+	}
+	r, _ = r.sentJump()
+	if !shows(r, "a message the chat draws") {
+		t.Fatalf("the jump did not land on the last message the chat draws:\n%s", strings.Join(catchupRows(r), "\n"))
+	}
+}
+
+// End straight after a jump that clamped to the bottom leaves the reader exactly where the
+// jump put them: the cursor must still be forgotten, or the next Home skips the newest message.
+func TestEndRightAfterAClampedJumpForgetsIt(t *testing.T) {
+	r := chatter(t, 4, 12, 28)
+	r, _ = r.sentJump() // 28: in the last screenful, so the scroll is the bottom
+	r = r.JumpToLatest()
+	r, _ = r.sentJump()
+	if !shows(r, "you said 28") {
+		t.Fatalf("Home after End did not go back to the newest message:\n%s", strings.Join(catchupRows(r), "\n"))
+	}
+}
+
+// A /clear forgets the jump along with the lines it pointed at.
+func TestClearingTheChatForgetsTheJump(t *testing.T) {
+	r := chatter(t, 4, 12)
+	r, _ = r.sentJump()
+	if r.catchup.sent == (sentCursor{}) {
+		t.Fatal("setup: no cursor")
+	}
+	if r.cleared(clock()).catchup.sent != (sentCursor{}) {
+		t.Fatal("the cursor survived a /clear")
+	}
+}
+
+// A whitespace draft is a draft: Home and End are the caret's, not the jumps.
+func TestADraftOfASpaceKeepsHomeAndEnd(t *testing.T) {
+	for _, k := range []tea.KeyType{tea.KeyHome, tea.KeyEnd} {
+		a := awayApp(t).withDraft(" ")
+		if _, _, handled := a.key(tea.KeyMsg{Type: k}); handled {
+			t.Errorf("%v was taken over a draft of a space", k)
+		}
+	}
+}
+
+// With a menu open Home and End are not Wake's: the menu closes on any key it does not read.
+func TestHomeAndEndLeaveAnOpenPickerToItsOwnClosing(t *testing.T) {
+	a := awayApp(t)
+	a.picker = Picker{Word: effortCommand, Options: []string{"low", "high"}}
+	for _, k := range []tea.KeyType{tea.KeyHome, tea.KeyEnd} {
+		if _, _, handled := a.key(tea.KeyMsg{Type: k}); handled {
+			t.Errorf("%v scrolled the pane under an open picker", k)
+		}
+	}
+}
+
+// A subagent's own view is not the conversation: Home there moves nothing and says nothing.
+func TestHomeInASubagentsViewDoesNothing(t *testing.T) {
+	d := NewDM("s1", "alex").SetSize(60, 12)
+	for i := range 20 {
+		d = d.Append(core.Event{Kind: core.KindUserText, SessionID: "s1", Text: fmt.Sprintf("prompt %02d", i)})
+	}
+	d.viewing = "task-1"
+	scroll := d.tr.scroll
+	if next, why := d.sentJump(); why != "" || next.tr.scroll != scroll || next.sent != (sentCursor{}) {
+		t.Fatalf("why=%q scroll %d -> %d cursor %+v", why, scroll, next.tr.scroll, next.sent)
+	}
+}

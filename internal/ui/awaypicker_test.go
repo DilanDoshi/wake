@@ -207,3 +207,119 @@ func TestAMissedFocusReportIsNotARefocus(t *testing.T) {
 		t.Fatal("a typed key opened the picker; it must be the focus report alone")
 	}
 }
+
+// absentBlurred is a window blurred at the first minute and refocused offer-length after,
+// with alex speaking while it was out: everything an offer needs, ready for one more
+// condition to be broken.
+func absentBlurred(t *testing.T, break_ func(App) App) App {
+	t.Helper()
+	a := awayApp(t)
+	holdClock(t, awayStart.Add(time.Minute))
+	m, _ := a.Update(tea.BlurMsg{})
+	a = said(m.(App), "s1", "alex speaks while the window is out")
+	a = break_(a)
+	holdClock(t, awayStart.Add(time.Minute+awayAfter))
+	m, _ = a.Update(tea.FocusMsg{})
+	return m.(App)
+}
+
+// Anything drawn over the pane, or holding the keys, keeps the offer from opening over it.
+func TestTheRefocusOfferNeverOpensOverWhatHoldsTheKeys(t *testing.T) {
+	for name, hold := range map[string]func(App) App{
+		"a picker":      func(a App) App { a.picker = Picker{Word: effortCommand, Options: []string{"low"}}; return a },
+		"the jump box":  func(a App) App { a.jumpPicker.up = true; return a },
+		"the resume":    func(a App) App { a.resumePicker.Rows = []resumeRow{{}}; return a },
+		"a rewind":      func(a App) App { a.rewind.Session = "s1"; return a },
+		"the workflows": func(a App) App { a.workflow.view.Up = true; return a },
+		"the help":      func(a App) App { a.help.view.Up = true; return a },
+		"the mcp menu":  func(a App) App { a.mcpUI.menu.Session = "s1"; return a },
+		"the status":    func(a App) App { a.statusUI.Session = "s1"; return a },
+		"the usage":     func(a App) App { a.usageUI.Up = true; return a },
+		"the board":     func(a App) App { a.board.Up = true; return a },
+		"the search":    func(a App) App { a.sideSearch.Focus = true; return a.withSize(160, 40) },
+		"a space typed": func(a App) App { return a.withDraft(" ") },
+	} {
+		t.Run(name, func(t *testing.T) {
+			got := absentBlurred(t, hold)
+			if got.picker.Word == awayCommand {
+				t.Fatalf("the away picker opened over %s", name)
+			}
+		})
+	}
+	if got := absentBlurred(t, func(a App) App { return a }); got.picker.Word != awayCommand {
+		t.Fatal("control: with nothing in the way the offer should open")
+	}
+}
+
+// The newest rule must belong to this absence: one from an earlier absence, read and
+// acknowledged, is not news.
+func TestARefocusAfterABlurWithNothingNewDoesNotOfferAnEarlierAbsence(t *testing.T) {
+	a := absentBlurred(t, func(a App) App { return a }) // the first absence: a rule, an offer
+	a, _ = pressKey(a, tea.KeyMsg{Type: tea.KeyEsc})
+	holdClock(t, awayStart.Add(time.Hour))
+	m, _ := a.Update(tea.BlurMsg{})
+	holdClock(t, awayStart.Add(time.Hour+awayAfter))
+	m, _ = m.(App).Update(tea.FocusMsg{})
+	if m.(App).picker.Open() {
+		t.Fatal("a second blur with no new line offered the first absence again")
+	}
+}
+
+// Only the away picker reads l; any other picker closes on it and the l is typed.
+func TestLIsOnlyTheAwayPickersKey(t *testing.T) {
+	a := awayApp(t)
+	a.picker = Picker{Word: effortCommand, Options: []string{"low", "high"}}
+	if _, took := a.awayKey(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'l'}}); took {
+		t.Fatal("l was taken while the /effort picker was open")
+	}
+	a = absent(t, awayApp(t), awayAfter)
+	a = said(a, "s1", "alex speaks")
+	b, _ := a.away("")
+	for name, k := range map[string]tea.KeyMsg{
+		"alt+l":   {Type: tea.KeyRunes, Runes: []rune{'l'}, Alt: true},
+		"a paste": {Type: tea.KeyRunes, Runes: []rune{'l'}, Paste: true},
+		"L":       {Type: tea.KeyRunes, Runes: []rune{'L'}},
+	} {
+		if _, took := b.awayKey(k); took {
+			t.Errorf("%s was taken as the away picker's l", name)
+		}
+	}
+}
+
+// A shorter window for a take: WithAwayAfter moves the offer's floor as it moves the rule's.
+func TestTheOfferFollowsTheWaitTheWindowWasGiven(t *testing.T) {
+	a := awayApp(t).WithAwayAfter(10 * time.Second)
+	holdClock(t, awayStart.Add(time.Minute))
+	m, _ := a.Update(tea.BlurMsg{})
+	a = said(m.(App), "s1", "alex speaks")
+	holdClock(t, awayStart.Add(time.Minute+11*time.Second))
+	m, _ = a.Update(tea.FocusMsg{})
+	if !m.(App).picker.Open() {
+		t.Fatal("no offer after a blur longer than the wait the window was given")
+	}
+}
+
+// A refocus with no blur before it (a window that has not lost focus, or one that sent no
+// report) is no absence to offer anything for.
+func TestAFocusReportWithNoBlurBeforeItOffersNothing(t *testing.T) {
+	a := absent(t, awayApp(t), awayAfter)
+	a = said(a, "s1", "alex speaks") // a rule, earned by idleness
+	m, _ := a.Update(tea.FocusMsg{})
+	if m.(App).picker.Open() {
+		t.Fatal("a focus report with no blur offered the picker")
+	}
+}
+
+// What lies under a rule but names no agent has nothing to put in the box.
+func TestAwayWithOnlyAgentlessLinesOpensNothing(t *testing.T) {
+	a := absent(t, awayApp(t), awayAfter)
+	a = a.eachRoom(func(r Room) Room {
+		return r.Append(core.Event{Kind: core.KindSystem, Text: "a notice with no speaker"}, Agent{})
+	})
+	if a.room.catchup.rules == nil {
+		t.Skip("setup: the notice earned no rule")
+	}
+	if _, ok := a.awayPicker(); ok {
+		t.Fatal("an empty box was offered")
+	}
+}

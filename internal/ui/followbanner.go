@@ -39,12 +39,16 @@ import (
 func (d DM) ScrollUp(lines int) DM {
 	d = d.drawnLayout()
 	d.tr = d.tr.scrolledUp(lines)
+	d.sent = sentCursor{} // moved by hand: the next Home starts at the newest message
 	return d
 }
 
 // JumpToLatest returns to the newest line and resumes following - what a
 // click on the follow banner means.
-func (d DM) JumpToLatest() DM { return d.followed() }
+func (d DM) JumpToLatest() DM {
+	d.sent = sentCursor{}
+	return d.followed()
+}
 
 // followed returns the reader to the newest row. Every return outside SetSize
 // and Append goes through it.
@@ -86,8 +90,7 @@ func (t transcript) followLine() int {
 	if t.atBottom() {
 		return -1
 	}
-	top := min(max(t.scroll, t.first()), t.bottom())
-	return top + t.height - 1
+	return t.viewTop() + t.height - 1
 }
 
 // withFollowBanner overlays the banner on a rendered transcript when tr is not

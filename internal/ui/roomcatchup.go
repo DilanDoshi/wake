@@ -46,10 +46,6 @@ var roomPointerForms = [...]string{
 	"↑ %s new · /since",
 }
 
-// sinceCommand goes to where the reader left off in main chat and a team's chat, and back to the
-// newest line from near it. No recorded slash_commands carries it, so it is claimed on the corpus rule.
-const sinceCommand = "since"
-
 const (
 	sinceNothing  = "nothing new since you left"
 	sinceChatOnly = "/since is for main chat and a team's chat"
@@ -78,10 +74,13 @@ type marksKey struct {
 	narrowed                        bool
 }
 
+// newMarksCache is an empty cache: its key matches no room.
+func newMarksCache() *marksCache { return &marksCache{key: marksKey{lines: -1}} }
+
 // marks is the room's roomMarks for the window it is scrolled to.
 func (r Room) marks() roomMarks {
 	t := r.tr
-	top := min(max(t.scroll, t.first()), t.bottom())
+	top := t.viewTop()
 	key := marksKey{r.said.len(), r.said.first(), t.lines.len(), top, t.height, r.newestRuleID(), r.focus, r.channelKey, r.narrowed}
 	if r.catchup.cache != nil && r.catchup.cache.key == key {
 		return r.catchup.cache.marks
@@ -100,25 +99,29 @@ func (r Room) newestRuleID() uint64 {
 	return r.catchup.rules[len(r.catchup.rules)-1].id
 }
 
-// measure walks the drawn lines once: where the newest rule's line starts and how
-// many follow it, and how many start below the view and whose they are.
+// measure walks the drawn lines once: where the newest rule's line starts and how many
+// follow it, and how many lines reach below the view - those the banner covers or hides
+// past - and whose they are. The rule's line is found by its id; what comes after it is
+// what comes after it in the room, whatever ids a history merge gave the lines before it.
 func (r Room) measure(top int) roomMarks {
-	end := top + r.tr.height
+	covered := top + r.tr.height - 1 // the row the banner is drawn over
 	m := roomMarks{ruleRow: -1}
 	rule := r.newestRuleID()
+	started := false
 	agents := map[string]bool{}
 	at := r.tr.lines.first() + r.bannerRows()
 	for _, l := range r.said.slice(r.said.first(), r.said.len()) {
+		started = started || (rule != 0 && l.id == rule)
 		if l.rows == 0 {
 			continue
 		}
-		if rule != 0 && l.id >= rule && m.ruleRow < 0 {
+		if started && m.ruleRow < 0 {
 			m.ruleRow = at
 		}
 		if m.ruleRow >= 0 {
 			m.sinceRule++
 		}
-		if at >= end {
+		if at+l.rows > covered {
 			m.below++
 			agents[l.by.ID] = l.by.ID != ""
 		}
@@ -136,21 +139,21 @@ func (r Room) withCatchupRows(rendered string, width int) string {
 	if t.atBottom() && len(r.catchup.rules) == 0 {
 		return rendered
 	}
+	m := r.marks()
+	top := t.viewTop()
+	pointer, banner := r.pointsAtRule(m, top), !t.atBottom()
 	rows := strings.Split(rendered, "\n")
-	if len(rows) < 3 {
+	if (!pointer && !banner) || len(rows) < 3 {
 		return rendered
 	}
-	m := r.marks()
-	top := min(max(t.scroll, t.first()), t.bottom())
-	ruleInView := m.ruleRow >= top && m.ruleRow < top+t.height
-	if r.pointsAtRule(m, top) {
+	if pointer {
 		rule := r.catchup.rules[len(r.catchup.rules)-1]
 		when := stampTime(rule.left, clock(), r.stamps.zone.location())
 		rows[0] = lastReadStyle.Width(width).Render(ansi.Truncate(roomForm(roomPointerForms[:], width, plural0(m.sinceRule), when), width, ""))
 	}
-	if !t.atBottom() {
+	if banner {
 		forms, args := roomBannerForms[:], []any{plural0(m.below), plural(m.belowAgents, "agent")}
-		if ruleInView {
+		if m.ruleRow >= top && m.ruleRow < top+t.height { // the rule is on screen
 			forms, args = roomMoreForms[:], []any{plural0(m.below)}
 		}
 		rows[len(rows)-1] = bannerRow(roomForm(forms, width, args...), width)
@@ -191,33 +194,37 @@ func (r Room) sinceRule() (Room, bool) {
 		return r, false
 	}
 	t := r.tr
-	top := min(max(t.scroll, t.first()), t.bottom())
-	if !t.atBottom() && m.ruleRow >= top && m.ruleRow < top+t.height {
+	if top := t.viewTop(); !t.atBottom() && m.ruleRow >= top && m.ruleRow < top+t.height {
 		return r.JumpToLatest(), true
 	}
 	return r.atRule()
 }
 
-// atRule scrolls to the newest rule, two rows above it so what was read stays in
-// view. false when no rule is drawn.
+// ruleContextRows is how many rows of what was read stay above the rule when /since lands on it.
+const ruleContextRows = 2
+
+// atRule scrolls to the newest rule, with ruleContextRows above it. false when no rule is drawn.
 func (r Room) atRule() (Room, bool) {
 	m := r.marks()
 	if m.ruleRow < 0 {
 		return r, false
 	}
-	r.tr.scroll = min(max(m.ruleRow-2, r.tr.first()), r.tr.bottom())
+	r.tr.scroll = min(max(m.ruleRow-ruleContextRows, r.tr.first()), r.tr.bottom())
+	r.catchup.sent = sentCursor{}
 	return r, true
 }
 
-// sinceLines are the lines drawn from the newest rule's on, and that rule.
+// sinceLines are the lines drawn from the newest rule's line on, and that rule.
 func (r Room) sinceLines() ([]roomLine, roomRule, bool) {
 	if len(r.catchup.rules) == 0 {
 		return nil, roomRule{}, false
 	}
 	rule := r.catchup.rules[len(r.catchup.rules)-1]
 	var lines []roomLine
+	started := false
 	for _, l := range r.said.slice(r.said.first(), r.said.len()) {
-		if l.rows > 0 && l.id >= rule.id {
+		started = started || l.id == rule.id
+		if started && l.rows > 0 {
 			lines = append(lines, l)
 		}
 	}
@@ -228,6 +235,7 @@ func (r Room) sinceLines() ([]roomLine, roomRule, bool) {
 // banner, End, and /since from near the rule.
 func (r Room) JumpToLatest() Room {
 	r.tr = r.tr.toBottom()
+	r.catchup.sent = sentCursor{}
 	return r
 }
 

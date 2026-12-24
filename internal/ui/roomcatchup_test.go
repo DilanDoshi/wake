@@ -44,19 +44,33 @@ func TestAScrolledBackChatSaysHowMuchIsBelowAndFromHowManyAgents(t *testing.T) {
 	}
 }
 
-func TestTheBannerCountsTheMessagesBelowTheViewAndNothingAbove(t *testing.T) {
+func TestTheBannerCountsTheMessagesThatReachBelowTheViewAndNothingAbove(t *testing.T) {
 	r := scrolledRoom(t, 30, 8)
-	// Every message is a head, a body and a blank row: three rows. Below a window
-	// scrolled back 8 rows there are the lines that begin at or past its end.
+	// A message reaches below the view when any of its rows is on or past the row the
+	// banner covers; read here off the rows, the long way.
+	covered := r.tr.scroll + r.tr.height - 1
 	want := 0
-	m := r.marks()
-	for _, s := range r.drawnStarts() {
-		if s >= r.tr.scroll+r.tr.height {
+	for _, s := range r.drawnSpans() {
+		if s.first+s.rows > covered {
 			want++
 		}
 	}
-	if m.below != want || want == 0 {
-		t.Fatalf("below = %d, want %d", m.below, want)
+	if got := r.marks().below; got != want || want == 0 {
+		t.Fatalf("below = %d, want %d", got, want)
+	}
+}
+
+// A reader scrolled back by a few rows inside a tall last message has something below
+// them; the banner must not say there is nothing.
+func TestTheBannerNeverSaysNothingIsBelowWhileTheReaderIsOffTheBottom(t *testing.T) {
+	r := ruleRoom(t).SetSize(70, 12)
+	r = r.Append(ruleSaid(strings.Repeat("a long paragraph of words ", 40), "maya-id"), ruleMaya)
+	r = r.ScrollUp(1)
+	if r.tr.atBottom() {
+		t.Skip("setup: one row back is still the bottom")
+	}
+	if got := r.marks().below; got < 1 {
+		t.Fatalf("below = %d with the reader off the bottom", got)
 	}
 }
 
@@ -190,17 +204,20 @@ func TestTheNewestLineIsOneCallAway(t *testing.T) {
 	}
 }
 
-// drawnStarts is the first row of every drawn line, read the long way so the
-// test does not lean on what it checks.
-func (r Room) drawnStarts() (starts []int) {
+// drawnSpan is where a drawn line sits: the absolute row it starts on and its rows.
+type drawnSpan struct{ first, rows int }
+
+// drawnSpans is every drawn line's span, read the long way so the tests do not lean on
+// what they check.
+func (r Room) drawnSpans() (spans []drawnSpan) {
 	at := r.tr.lines.first() + r.bannerRows()
 	for _, l := range r.said.slice(r.said.first(), r.said.len()) {
 		if l.rows > 0 {
-			starts = append(starts, at)
+			spans = append(spans, drawnSpan{at, l.rows})
 		}
 		at += l.rows
 	}
-	return starts
+	return spans
 }
 
 // A click on the count banner is a click on the DM's banner: the reader is returned
@@ -232,5 +249,82 @@ func TestClickingMainChatsBannerReturnsToTheNewestLine(t *testing.T) {
 	a, _ = a.mouse(tea.MouseMsg{Action: tea.MouseActionRelease, X: x, Y: bannerRow})
 	if !a.room.tr.atBottom() {
 		t.Errorf("clicking the banner at its drawn row %d left main chat scrolled back", bannerRow)
+	}
+}
+
+// The count is measured once per change; it must still follow every input it depends on.
+func TestTheCachedCountFollowsTheScrollAndTheSize(t *testing.T) {
+	r := scrolledRoom(t, 40, 6)
+	for _, step := range []struct {
+		name string
+		to   func(Room) Room
+	}{
+		{"scroll further back", func(r Room) Room { return r.ScrollUp(9) }},
+		{"scroll forward", func(r Room) Room { return r.ScrollUp(-4) }},
+		{"a taller pane", func(r Room) Room { return r.SetSize(70, 30).ScrollUp(5) }},
+		{"a narrower pane", func(r Room) Room { return r.SetSize(33, 30).ScrollUp(5) }},
+	} {
+		r = step.to(r)
+		top := r.tr.viewTop()
+		if got, want := r.marks(), r.measure(top); got != want {
+			t.Fatalf("after %q the cached marks are %+v, a fresh measure says %+v", step.name, got, want)
+		}
+	}
+}
+
+// Two chats never share one measurement: a team chat seeded from main chat has its own.
+func TestATeamChatIsSeededWithItsOwnMeasureNotMainChats(t *testing.T) {
+	a := newRoomApp(t).withAgents("alex")
+	chat := a.seededChat("backend", "k")
+	if chat.catchup.cache == nil || chat.catchup.cache == a.room.catchup.cache {
+		t.Fatal("the team chat shares main chat's marks cache: each frame of the pair would measure twice")
+	}
+}
+
+// At the newest line, with a rule held, there is no banner to draw and no row is touched.
+func TestAChatAtItsNewestLineDrawsNoBannerEvenWithARule(t *testing.T) {
+	r := ruleRoom(t).Append(ruleSaid("before", "maya-id"), ruleMaya)
+	r = later(t, r, ruleNoon.Add(awayAfter), presence{}.typed(ruleNoon))
+	for i := range 20 {
+		r = r.Append(ruleSaid(fmt.Sprintf("after %02d", i), "maya-id"), ruleMaya)
+	}
+	r = r.SetSize(70, 20)
+	for _, row := range catchupRows(r) {
+		if strings.Contains(row, "below") {
+			t.Fatalf("a banner at the newest line: %q", row)
+		}
+	}
+}
+
+// From the newest line with the rule in view, /since goes to the rule; it does not
+// "return" to where the reader already is.
+func TestSinceFromTheNewestLineWithTheRuleInViewGoesToTheRule(t *testing.T) {
+	r := ruleRoom(t)
+	for i := range 30 {
+		r = r.Append(ruleSaid(fmt.Sprintf("before %02d", i), "maya-id"), ruleMaya)
+	}
+	r = later(t, r, ruleNoon.Add(awayAfter), presence{}.typed(ruleNoon))
+	for i := range 5 {
+		r = r.Append(ruleSaid(fmt.Sprintf("after %02d", i), "maya-id"), ruleMaya)
+	}
+	r = r.SetSize(70, 20)
+	m := r.marks()
+	if !r.tr.atBottom() || m.ruleRow < r.tr.viewTop() || m.ruleRow-ruleContextRows >= r.tr.bottom() {
+		t.Fatalf("setup: the rule must be on screen at the newest line, in the view's top rows (marks %+v, top %d, bottom %d)", m, r.tr.viewTop(), r.tr.bottom())
+	}
+	moved, ok := r.sinceRule()
+	if !ok || moved.tr.atBottom() || moved.tr.scroll >= r.tr.scroll {
+		t.Fatalf("/since did not go to the rule (ok=%v, scroll %d -> %d)", ok, r.tr.scroll, moved.tr.scroll)
+	}
+}
+
+// The count is for the height the pane has now: a taller pane draws more and has less below.
+func TestTheCachedCountFollowsAPaneThatChangesHeightAloneAtTheTop(t *testing.T) {
+	r := scrolledRoom(t, 40, 0).ScrollUp(1 << 20) // the very top
+	short := r.SetSize(70, 12)
+	before := short.marks().below
+	tall := short.SetSize(70, 30)
+	if got, want := tall.marks(), tall.measure(tall.tr.viewTop()); got != want || got.below >= before {
+		t.Fatalf("after a taller pane the cached marks are %+v (a fresh measure: %+v), were %d below", got, want, before)
 	}
 }

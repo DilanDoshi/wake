@@ -8379,7 +8379,7 @@ merge never read a live line's `At`, which the audit of every reader of `.At` in
 lines by session (`linesFor`), roomprovenance reads message ids, and nothing sends the copy back to the daemon. A new reader of `Room.said`'s `ev.At` has to check
 that it means "restored" only for a line it got from `r.raw`.
 
-**Accepted edges.** A head's day form is decided when it is drawn, so a window open past midnight reads the evening before as `9:02pm` until the next redraw. An ask
+**Accepted edges.** A rule already drawn over a later line (a narrowed chat) stays in that line's rows after a trim has dropped its anchor, until the next re-wrap, as the conversation's surplus rules do (`lastread.go`: the cap is on the anchors, and a re-wrap restores the transcript to it). A click on a rule's row toggles the collapsible reply under it.  A head's day form is decided when it is drawn, so a window open past midnight reads the evening before as `9:02pm` until the next redraw. An ask
 outstanding when a window opens is replayed as a live event and reads the open time. A flip redraws every held line through glamour once (about a second for a full
 room on a loaded machine). Board tiles keep no stamps (a cell is too narrow for one; they are built outside `withDM`). A queued turn is drawn, and stamped, when claude
 takes it up.
@@ -8405,14 +8405,18 @@ optional time and is still the one rule; `bannerRow` is the one banner row; `App
 - **Away is a blur, or `awayAfter` (3 min) with no key or click, judged when a line arrives.** No timer: a reader who comes back to nothing new has no rule (the
   conversation's BUG-69 rule). `WAKE_AWAY_AFTER` (a Go duration) exists because the pty test and a take cannot wait three minutes; an unreadable value keeps the default,
   silently, as stderr is the screen. A refocus is not an input (it restarts the idle count and leaves `lastInput` alone).
-- **The rule is anchored by line id and drawn above the first line the chat draws at or after it.** A hidden line (a narrowed chat, a channel) earns nothing, so a
-  rule is never left over a line nobody sees, and a focus change moves it to the first line still drawn after the anchor. A rule's rows count in the rows of the line
+- **The rule is anchored by a line and drawn above the first line the chat draws at or after that line's place.** *Place*, not id order: a history merge (`Room.Before`) mints
+  the restored lines ids above every live line and puts them first, which an id comparison moved the rule to the top of the chat for (found in review; `TestAHistoryMerge…`).
+  Any line that lands after the reader left earns it, a hidden one too - the narrowed chat draws it above the first line it shows, and widening the chat puts it back above the line
+  that really came first - so a rule is never left over a line nobody sees. A rule's rows count in the rows of the line
   it stands over (`roomLine.rows`), so every consumer of `rows` (spans, moves, reclaim) stays right; the line's own block is `joined` so the head sits directly under it.
   At most `maxLastReadRules` kept, a trim or a `/clear` takes the rules whose line went. The label and colour are the conversation's, plus the time in the window's zone
   (`stampTime`, #323) - the time the reader *left*, not the line's.
-- **The pointer row stands until a key or click comes after the rule was drawn.** It would otherwise outlast the reader's acknowledgement for the rest of the session,
+- **The pointer row stands until a key press or a click comes after the rule was drawn.** A wheel notch, a drag or a paste is *activity* (`presence.touched`): it keeps the reader
+  from being idle, but proves neither that the window has the keyboard (a terminal delivers a wheel over a window without focus) nor that they have seen the rule.
+  Ending it on a key keeps it from outlasting the reader's acknowledgement for the rest of the session,
   since a following reader leaves the rule above the view for good. Closing the away picker with `esc` is a key, so it ends it. `/since` stays available.
-- **B's automatic offer needs a blur of `awayAfter` or more**, not any blur: a rule is cheap and a picker that appears on every five-second alt-tab is not. It opens only
+- **B's automatic offer needs a blur of `awayAfter` or more**, and a rule drawn during *that* blur (an earlier absence's is not news), not any blur: a rule is cheap and a picker that appears on every five-second alt-tab is not. It opens only
   over a free pane and never takes a draft (`paneFree`). A terminal that reports no focus gets the pointer row and `/away`. `l` is the picker's one rune
   (read ahead of the picker's keys so it is not typed into the box).
 - **`End` and `Home` claim only an empty box**, as `←→` do on an empty composer: with a draft they are the caret's, so nothing the box did is lost. Every ⌃ letter is

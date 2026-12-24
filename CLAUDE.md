@@ -827,17 +827,18 @@ One line each; the full argument is in the named file or `docs/notes/decisions.m
   by a room's copies) and clicked or `End`ed back through the one `App.toNewest`. **A:** lastread.go's rule (`lastReadLine`, now taking
   an optional time; one rule, not two) earned by the first line to land after the reader was away - `presence.left`: the window blurred, or
   `awayAfter` (3 min, `WAKE_AWAY_AFTER` for a take or a test) with no key or click - judged **when a line arrives, never on a timer**; the reader's own
-  line never earns one. Anchored by line id (`roomRule`, at most `maxLastReadRules`, window-only, never written), drawn above the first line
-  the chat *draws* at or after the anchor (`ruleAbove`, which renderAll and the incremental append share), so a narrowed chat or a channel holds no
-  orphan rule, and a trim, a `/clear` or a re-wrap re-derives it. The time is `stampTime` in the window's zone (#323). `↑ N new since 3:25pm ·
+  line never earns one. Anchored by a line (`roomRule`, at most `maxLastReadRules`, window-only, never written) and drawn above the first line
+  the chat *draws* at or after that line's *place* - not its id, since a history merge gives restored lines the highest ids and puts them first
+  (`ruleAbove`, which renderAll and the incremental append share) - so a narrowed chat or a channel holds no orphan rule, and a trim, a
+  `/clear`, a merge or a re-wrap re-derives it. The time is `stampTime` in the window's zone (#323). `↑ N new since 3:25pm ·
   /since jumps there` stands on the transcript's first row while the rule is above the view **and no key or click has come since it was drawn**
-  (a refocus is no input); `/since` goes to the rule and, from near it, back to the newest line; both rows cover a transcript row and add none.
+  (a refocus is no input, and nor is a wheel notch, a drag or a paste: they only keep the reader from being idle); `/since` goes to the rule and, from near it, back to the newest line; both rows cover a transcript row and add none.
   **B:** the away picker, a `Picker` over the composer - a row per agent since the rule (its last words, `⚠ … waiting on you` first, the peers' talk
   in one row), ↵ opens the agent through `openedBy`, `l` goes to the rule - opened by `/away`, or by a `FocusMsg` after a blur of `awayAfter` or more
-  over a free pane (`paneFree`: main chat or a team's chat, an empty box, no card and none of `closeModalsExcept`'s menus), never over a draft; a typed
-  key that healed a missed report is not a refocus. **`End` and `Home` on an empty box** are `App.toNewest` and `App.jumpSent` (`/sent` too): the last
+  over a free pane (`paneFree`: main chat or a team's chat, a box with nothing in it, no card, none of `closeModalsExcept`'s menus, neither the board nor the
+  sidebar's search bar) and only when the newest rule was drawn during that blur, never over a draft; a typed key that healed a missed report is not a refocus. **`End` and `Home` on an empty box** are `App.toNewest` and `App.jumpSent` (`/sent` too): the last
   message the operator sent in the pane in front of them (`isSent`: typed, not an echo or a notice) and, from where that left them (`sentCursor`,
-  trusted only while the scroll is unchanged), the one before; with a draft both keys stay the composer's. `decisions.md` (2026-12-24).
+  trusted only while the scroll is unchanged), the one before; with a draft (a space too) or any `Picker` open both keys stay the composer's. `decisions.md` (2026-12-24).
 - **Peer cross-session messages** show in the room as `↪ sender → recipient`
   (`--replay-user-messages`; `core.KindCrossSession`). The envelope is recognised only on *string*
   content, so pasted text can't forge one. A sender's Claude Code appends a relays-others paragraph to a peer's message once it
@@ -1313,7 +1314,7 @@ corpus captured at 2.1.226–2.1.329. A fixture's `init` names its version. Find
 - **Nothing parallel. No dead code.** A guard's domain is what can *arrive*.
 - **Immutable by default**, especially `attention` and `router`.
 - **Small files: 200–400 typical, 800 hard max.** The two largest non-test files are
-  `internal/core/protocol.go` at 798 and `internal/core/vocabulary.go` at 798 — derived by
+  `internal/ui/slash.go` at 800 and `internal/core/protocol.go` at 798 — derived by
   `TestCLAUDEmdNamesTheTwoLargestNonTestFiles`. Split by subject, never by line count.
 - **Functions under 50 lines. Nesting under 4 levels.**
 - **Handle every error explicitly.** A malformed JSON line logs and skips. Under a TUI, failures go

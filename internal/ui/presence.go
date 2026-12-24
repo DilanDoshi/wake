@@ -6,6 +6,7 @@ package ui
 // holds in memory and never writes: the last key or click, and the blur.
 
 import (
+	"slices"
 	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
@@ -16,15 +17,23 @@ import (
 // (App.WithAwayAfter).
 const awayAfter = 3 * time.Minute
 
-// presence is when the reader last touched the window, when it lost focus and when
-// it got it back. The zero value is a window nobody has touched yet, which is never
-// away.
-type presence struct{ lastInput, blurredAt, refocusedAt time.Time }
+// presence is when the reader last pressed a key or clicked, when they last did anything else
+// to the window (a wheel notch, a drag, a paste), and when it lost focus and got it back.
+// The zero value is a window nobody has touched yet, which is never away.
+type presence struct{ lastInput, touchedAt, blurredAt, refocusedAt time.Time }
 
 // typed is a key or a click at now: the reader is here, whatever a missed focus
 // report said (App.Update's rule for a typed key).
 func (p presence) typed(now time.Time) presence {
 	p.lastInput, p.blurredAt = now, time.Time{}
+	return p
+}
+
+// touched is activity that is no key or click: a wheel notch, a drag, a paste. It keeps the
+// reader from being idle, but proves neither that the window has the keyboard (a terminal
+// delivers a wheel over a window without focus) nor that they have seen a rule drawn.
+func (p presence) touched(now time.Time) presence {
+	p.touchedAt = now
 	return p
 }
 
@@ -49,24 +58,31 @@ func (p presence) left(now time.Time, after time.Duration) (time.Time, bool) {
 	if !p.blurredAt.IsZero() {
 		return p.blurredAt, true
 	}
-	since := p.lastInput
-	if p.refocusedAt.After(since) {
-		since = p.refocusedAt
-	}
+	since := slices.MaxFunc([]time.Time{p.lastInput, p.touchedAt, p.refocusedAt}, time.Time.Compare)
 	if !since.IsZero() && now.Sub(since) >= after {
 		return since, true
 	}
 	return time.Time{}, false
 }
 
-// noticed folds a message into where the reader is: a key or a click is them being
-// here, a focus report is the window's. The window's own first message starts the
+// noticed folds a message into where the reader is: a key press or a click is them being
+// here, a wheel notch, a drag or a paste only that they are active, a focus report is the window's. The window's own first message starts the
 // idle count, so a window nobody has touched is not away from its opening.
 func (a App) noticed(msg tea.Msg) App {
 	now := clock()
-	switch msg.(type) {
-	case tea.KeyMsg, tea.MouseMsg:
-		a.presence = a.presence.typed(now)
+	switch m := msg.(type) {
+	case tea.KeyMsg:
+		if m.Paste {
+			a.presence = a.presence.touched(now)
+		} else {
+			a.presence = a.presence.typed(now)
+		}
+	case tea.MouseMsg:
+		if m.Action == tea.MouseActionPress && !tea.MouseEvent(m).IsWheel() {
+			a.presence = a.presence.typed(now)
+		} else {
+			a.presence = a.presence.touched(now)
+		}
 	case tea.BlurMsg:
 		a.presence = a.presence.blurred(now)
 	case tea.FocusMsg:

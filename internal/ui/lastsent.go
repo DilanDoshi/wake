@@ -22,9 +22,8 @@ import (
 )
 
 const (
-	sentCommand = "sent"
-	sentNone    = "you have not sent anything in this pane yet"
-	sentOldest  = "that is the first message you sent in this pane"
+	sentNone   = "you have not sent anything in this pane yet"
+	sentOldest = "that is the first message you sent in this pane"
 )
 
 // sentCursor is the message a jump went to (a line id in a chat, an event number in
@@ -35,10 +34,14 @@ type sentCursor struct {
 }
 
 // isSent is whether an event is something the operator typed and sent here: not an
-// echo the app wrote, not Claude's own interrupt notice, not a subagent's prompt.
+// echo the app wrote (a `!cmd` row is the one echo they typed), not Claude's own
+// interrupt notice, not a subagent's prompt.
 func isSent(ev core.Event) bool {
-	return ev.Kind == core.KindUserText && !ev.Echoed && ev.Notice == "" && ev.Subagent == nil
+	return ev.Kind == core.KindUserText && (!ev.Echoed || ev.Shell) && ev.Notice == "" && ev.Subagent == nil && !blank(ev.Text)
 }
+
+// sentContextRows is how many rows above a message a jump to it leaves in view.
+const sentContextRows = 1
 
 // sentTarget is the message a jump goes to among those the pane holds, oldest first:
 // the one before the cursor when the reader is still where it left them, else the
@@ -76,13 +79,16 @@ func (r Room) sentJump() (Room, string) {
 	if why != "" {
 		return r, why
 	}
-	r.tr.scroll = min(max(rows[i]-1, r.tr.first()), r.tr.bottom())
+	r.tr.scroll = min(max(rows[i]-sentContextRows, r.tr.first()), r.tr.bottom())
 	r.catchup.sent = sentCursor{at: ids[i], scroll: r.tr.scroll, set: true}
 	return r, ""
 }
 
 // sentJump is the same for a conversation, by the events it holds.
 func (d DM) sentJump() (DM, string) {
+	if d.viewing != "" {
+		return d, "" // a subagent's own view is not the conversation: nothing here is yours
+	}
 	var held []int
 	for i := d.events.first(); i < d.events.len(); i++ {
 		if isSent(d.events.at(i)) {
@@ -93,7 +99,7 @@ func (d DM) sentJump() (DM, string) {
 	if why != "" {
 		return d, why
 	}
-	d = d.scrolledToEvent(held[i], -1)
+	d = d.scrolledToEvent(held[i], -sentContextRows)
 	d.sent = sentCursor{at: held[i], scroll: d.tr.scroll, set: true}
 	return d, ""
 }
@@ -125,7 +131,7 @@ func (a App) sent(string) (App, tea.Cmd) {
 // emptyBoxJump is Home and End when the focused box holds nothing: the jumps above.
 // false for a draft, which keeps both as the caret's.
 func (a App) emptyBoxJump(m tea.KeyMsg) (App, bool) {
-	if !a.composerEmpty() {
+	if a.composer().Value() != "" || a.picker.Open() { // a draft's caret keys; an open menu closes on any key but its own
 		return a, false
 	}
 	if m.Type == tea.KeyHome {

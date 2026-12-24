@@ -1,8 +1,13 @@
 package ui
 
 import (
+	"fmt"
+	"strings"
 	"testing"
 	"time"
+
+	tea "github.com/charmbracelet/bubbletea"
+	"github.com/charmbracelet/x/ansi"
 )
 
 var presenceAt = time.Date(2026, 12, 24, 15, 0, 0, 0, time.UTC)
@@ -67,5 +72,76 @@ func TestRefocusingIsNoInput(t *testing.T) {
 	p := presence{}.typed(presenceAt).blurred(presenceAt.Add(time.Minute)).refocused(presenceAt.Add(2 * time.Minute))
 	if !p.lastInput.Equal(presenceAt) {
 		t.Fatalf("lastInput = %v after a refocus, want the last key's %v", p.lastInput, presenceAt)
+	}
+}
+
+func notedAt(t *testing.T, a App, at time.Time, msg tea.Msg) App {
+	t.Helper()
+	holdClock(t, at)
+	return a.noticed(msg)
+}
+
+// A key press or a click is the reader being here; a wheel notch, a drag or a paste is the
+// reader being busy with the window - which the terminal delivers over a window without
+// focus - so it neither clears a blur nor acknowledges a rule drawn while they were out.
+func TestOnlyAKeyOrAClickIsInputAndAWheelOrAPasteIsOnlyActivity(t *testing.T) {
+	for name, tc := range map[string]struct {
+		msg   tea.Msg
+		typed bool
+	}{
+		"a key":     {tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'x'}}, true},
+		"a click":   {tea.MouseMsg{Action: tea.MouseActionPress, Button: tea.MouseButtonLeft}, true},
+		"a paste":   {tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'x'}, Paste: true}, false},
+		"a wheel":   {tea.MouseMsg{Action: tea.MouseActionPress, Button: tea.MouseButtonWheelUp}, false},
+		"a drag":    {tea.MouseMsg{Action: tea.MouseActionMotion, Button: tea.MouseButtonLeft}, false},
+		"a release": {tea.MouseMsg{Action: tea.MouseActionRelease, Button: tea.MouseButtonLeft}, false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			a := App{presence: presence{}.typed(presenceAt).blurred(presenceAt.Add(time.Second))}
+			a = notedAt(t, a, presenceAt.Add(time.Minute), tc.msg)
+			gotTyped := a.presence.lastInput.Equal(presenceAt.Add(time.Minute))
+			healed := a.presence.blurredAt.IsZero()
+			if gotTyped != tc.typed || healed != tc.typed {
+				t.Fatalf("typed=%v healed-the-blur=%v, want both %v", gotTyped, healed, tc.typed)
+			}
+			if got := a.presence.touchedAt.Equal(presenceAt.Add(time.Minute)); got == tc.typed && !tc.typed {
+				t.Fatalf("activity not recorded")
+			}
+		})
+	}
+}
+
+// Activity keeps the reader from being idle, so a long read with the wheel is not an absence.
+func TestAWheelKeepsTheReaderFromBeingIdle(t *testing.T) {
+	p := presence{}.typed(presenceAt).touched(presenceAt.Add(awayAfter - time.Second))
+	if _, away := p.left(presenceAt.Add(awayAfter+time.Second), awayAfter); away {
+		t.Fatal("a reader turning the wheel a second ago is away")
+	}
+}
+
+// The window's first message starts the idle count; a window nobody touched is not away from its opening.
+func TestTheFirstMessageSeedsTheIdleCount(t *testing.T) {
+	a := notedAt(t, App{}, presenceAt, tea.WindowSizeMsg{Width: 80, Height: 24})
+	if !a.presence.lastInput.Equal(presenceAt) {
+		t.Fatalf("lastInput = %v after the first message, want %v", a.presence.lastInput, presenceAt)
+	}
+}
+
+// What the pointer row reads is what the App last heard: a key after the rule was drawn ends it,
+// through the pane's own draw.
+func TestAKeyAfterTheRuleEndsThePointerThroughTheAppsDraw(t *testing.T) {
+	a := awayApp(t).withSize(160, 24)
+	a = absent(t, a, awayAfter)
+	for i := range 30 {
+		a = said(a, "s1", fmt.Sprintf("line %02d", i))
+	}
+	draw := func() string { return ansi.Strip(a.roomPane("", 120, 20)) }
+	if !strings.Contains(draw(), "/since jumps there") {
+		t.Fatalf("setup: no pointer row:\n%s", draw())
+	}
+	holdClock(t, awayStart.Add(awayAfter+time.Second))
+	a = a.noticed(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'x'}})
+	if strings.Contains(draw(), "/since jumps there") {
+		t.Fatalf("the pointer outlived a key:\n%s", draw())
 	}
 }

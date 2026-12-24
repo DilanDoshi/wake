@@ -20,14 +20,12 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
-	"github.com/charmbracelet/x/ansi"
 
 	"github.com/DilanDoshi/wake/internal/core"
 	"github.com/DilanDoshi/wake/internal/notice"
 )
 
 const (
-	awayCommand      = "away"
 	awayChatOnly     = "/away is for main chat and a team's chat"
 	awayTitle        = "while you were away · since %s · %s · %s"
 	awayHint         = "↑↓ move · ↵ open that agent · l to where you left off · esc close"
@@ -35,9 +33,9 @@ const (
 	awayAskedWords   = "asked you"
 	awayQuietWords   = "turn ended, nothing said"
 	awayPeersRow     = "↪ %s (%s)"
-	awayPairs        = 3  // how many senders → recipients the peers row names
-	awayNameWidth    = 14 // the widest a name takes in a row
-	awayChrome       = 2  // the box's own two edge rows
+	awayNameSep      = " · " // between a name and its words: option rows collapse runs of spaces
+	awayPairs        = 3     // how many senders → recipients the peers row names
+	awayChrome       = 2     // the box's own two edge rows
 )
 
 // awayTally is what one agent said since the rule.
@@ -51,7 +49,7 @@ type awayTally struct {
 type awayRow struct{ id, text string }
 
 // awayPicker opens the box over the lines since the newest rule; false when there is
-// no rule or nothing was drawn under it.
+// no rule or nothing in the box.
 func (a App) awayPicker() (App, bool) {
 	r := a.roomAt(a.focus)
 	lines, rule, ok := r.sinceLines()
@@ -59,6 +57,9 @@ func (a App) awayPicker() (App, bool) {
 		return a, false
 	}
 	rows, agents := a.awayRows(lines)
+	if len(rows) == 0 {
+		return a, false
+	}
 	title := fmt.Sprintf(awayTitle, stampTime(rule.left, clock(), a.stamps.zone.location()), plural(len(lines), "line"), plural(agents, "agent"))
 	options, targets := make([]string, len(rows)), make([]string, len(rows))
 	for i, row := range rows {
@@ -68,13 +69,10 @@ func (a App) awayPicker() (App, bool) {
 	return a, true
 }
 
-// awayRows are the box's rows - blocked agents first, then the newest speaker first,
-// the peers row last - and how many agents spoke.
-func (a App) awayRows(lines []roomLine) ([]awayRow, int) {
-	var order []*awayTally
+// awayTallies is each agent that spoke in lines, in the order it first did, with its last
+// words, and the peers' messages as how many and between whom.
+func awayTallies(lines []roomLine) (order []*awayTally, peers int, pairs []string) {
 	by := map[string]*awayTally{}
-	peers := 0
-	var pairs []string
 	for i, l := range lines {
 		if l.ev.Kind == core.KindCrossSession {
 			peers++
@@ -101,6 +99,13 @@ func (a App) awayRows(lines []roomLine) ([]awayRow, int) {
 			t.words = awayQuietWords
 		}
 	}
+	return order, peers, pairs
+}
+
+// awayRows are the box's rows - blocked agents first, then the newest speaker first,
+// the peers row last - and how many agents spoke.
+func (a App) awayRows(lines []roomLine) ([]awayRow, int) {
+	order, peers, pairs := awayTallies(lines)
 	slices.SortStableFunc(order, func(x, y *awayTally) int {
 		if bx, by := a.blocked(x.by.ID), a.blocked(y.by.ID); bx != by {
 			if bx {
@@ -110,17 +115,13 @@ func (a App) awayRows(lines []roomLine) ([]awayRow, int) {
 		}
 		return cmp.Compare(y.last, x.last)
 	})
-	width := 0
-	for _, t := range order {
-		width = min(max(width, ansi.StringWidth(t.by.Name)), awayNameWidth)
-	}
 	rows := make([]awayRow, 0, len(order)+1)
 	for _, t := range order {
-		glyph, words := a.awayGlyph(t.by.ID), t.words
+		words := t.words
 		if a.blocked(t.by.ID) {
 			words = awayBlockedWords
 		}
-		rows = append(rows, awayRow{t.by.ID, glyph + " " + ansi.Truncate(t.by.Name, width, "…") + strings.Repeat(" ", max(width-ansi.StringWidth(t.by.Name), 0)) + "  " + words})
+		rows = append(rows, awayRow{t.by.ID, a.awayGlyph(t.by.ID) + " " + t.by.Name + awayNameSep + words})
 	}
 	if peers > 0 {
 		if len(pairs) > awayPairs {
@@ -179,6 +180,10 @@ func (a App) awayOffered(msg tea.Msg, was presence) App {
 	if clock().Sub(was.blurredAt) < cmp.Or(a.awayAfter, awayAfter) {
 		return a
 	}
+	rules := a.roomAt(a.focus).catchup.rules
+	if len(rules) == 0 || rules[len(rules)-1].drawn.Before(was.blurredAt) {
+		return a // nothing landed during this absence: the newest rule is an earlier one's
+	}
 	if next, ok := a.awayPicker(); ok {
 		return next
 	}
@@ -186,13 +191,14 @@ func (a App) awayOffered(msg tea.Msg, was presence) App {
 }
 
 // paneFree is whether nothing is drawn over the keys' pane and nothing is half typed
-// in it: the room or a team chat, an empty box, no card, and none of the menus and
-// views closeModalsExcept names.
+// in it: the room or a team chat, an empty box (not even a space), no card, none of the
+// menus and views closeModalsExcept names, and neither the board nor the sidebar's
+// search bar, which take the keys.
 func (a App) paneFree() bool {
 	_, carded := a.cardOf(a.focus)
-	return a.inRoom() && a.composerEmpty() && !carded && !a.picker.Open() && !a.jumpPicker.Open() &&
+	return a.inRoom() && a.composer().Value() == "" && !carded && !a.picker.Open() && !a.jumpPicker.Open() &&
 		!a.resumePicker.Open() && a.rewind.Session == "" && !a.workflow.view.Open() && !a.help.view.Open() &&
-		!a.mcpUI.menu.Open() && !a.statusUI.Open() && !a.usageUI.Up
+		!a.mcpUI.menu.Open() && !a.statusUI.Open() && !a.usageUI.Up && !a.board.Up && !a.barFocused()
 }
 
 // awayView is the box: a titled frame over the composer, a row per agent through a
@@ -230,7 +236,7 @@ func (a App) confirmAway(p Picker) App {
 // awayKey is l in the box: to the rule, and the box is closed. Read ahead of the
 // picker's own keys because a rune would otherwise close it and land in the draft.
 func (a App) awayKey(m tea.KeyMsg) (App, bool) {
-	if a.picker.Word != awayCommand || m.Type != tea.KeyRunes || string(m.Runes) != "l" {
+	if a.picker.Word != awayCommand || m.Type != tea.KeyRunes || m.Alt || m.Paste || string(m.Runes) != "l" {
 		return a, false
 	}
 	a = a.closePicker()

@@ -389,6 +389,10 @@ var commands = map[string]func(App, string) (App, tea.Cmd){
 	awayCommand:            App.away,
 }
 
+const sinceCommand = "since" // since, away and sent catch the reader up (roomcatchup.go, awaypicker.go, lastsent.go);
+const awayCommand = "away"   // none is in a recorded slash_commands, so each is claimed on the corpus rule
+const sentCommand = "sent"
+
 // clearCommand is the room's own /clear (roomclear.go). The word is claude's, so
 // it is Wake's only bare and only in the room - in a conversation, and as
 // `@who /clear`, it still reaches the agent (owner's 2026-10-19 ruling).

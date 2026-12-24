@@ -260,7 +260,7 @@ type roomLine struct {
 
 // NewRoom returns an empty group conversation with a focused composer.
 func NewRoom() Room {
-	return Room{composer: NewComposer(), narrowDefault: true, catchup: catchup{cache: &marksCache{key: marksKey{lines: -1}}}}
+	return Room{composer: NewComposer(), narrowDefault: true, catchup: catchup{cache: newMarksCache()}}
 }
 
 // SetSize re-lays the room for a pane of w by h. Only a width change re-wraps;
@@ -387,7 +387,9 @@ func (r Room) appendLine(line roomLine) Room {
 	following := r.tr.atBottom()
 	r.lineMoves = nil
 
-	r = r.earning(line, hidden)
+	if rule, ok := r.earned(line); ok {
+		r = r.withRule(rule)
+	}
 	r.nextLineID++
 	line.id = r.nextLineID
 	if hidden {
@@ -613,6 +615,7 @@ func (r Room) title() string {
 // ScrollUp moves the reader lines back, or forward for a negative count.
 func (r Room) ScrollUp(lines int) Room {
 	r.tr = r.tr.scrolledUp(lines)
+	r.catchup.sent = sentCursor{} // moved by hand: the next Home starts at the newest message
 	return r
 }
 
@@ -741,7 +744,7 @@ func (r Room) renderAll(lines []roomLine) []block {
 		banner.laidOut = blockLines(banner, true)
 		blocks = append(blocks, banner)
 	}
-	nextRule := 0 // the first rule not yet placed above a line; see ruleAbove
+	rules, nextRule := r.catchup.anchored(lines), 0 // where each rule's line is, and the first not yet placed; see ruleAbove
 	for i := range lines {
 		lines[i].rows = 0
 		// A line the current focus hides keeps rows == 0 and contributes no
@@ -752,7 +755,7 @@ func (r Room) renderAll(lines []roomLine) []block {
 		}
 		b := r.drawn(lines[i], r.expandAll || r.expanded[lines[i].id])
 		if b.text != "" {
-			blocks, lines[i].rows = r.renderedWithRule(blocks, b, lines[i].id, &nextRule)
+			blocks, lines[i].rows = r.renderedWithRule(blocks, b, i, rules, &nextRule)
 		}
 	}
 	return blocks

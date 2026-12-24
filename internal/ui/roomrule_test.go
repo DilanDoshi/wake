@@ -208,3 +208,78 @@ func TestARuleIsCountedInTheRowsOfTheLineItStandsOver(t *testing.T) {
 		t.Fatalf("a full render claims %d rows, the incremental path %d", got, want)
 	}
 }
+
+// A history merge gives the lines it restores ids above every live line and puts them
+// before them, so the rule - anchored by a line, drawn by its place - must stay above the
+// live line it was earned for, and everything counted from it must count live lines only.
+func TestAHistoryMergeLeavesTheRuleAboveTheLineItWasEarnedFor(t *testing.T) {
+	r := ruleRoom(t).Append(ruleSaid("seen before", "maya-id"), ruleMaya)
+	r = later(t, r, ruleNoon.Add(awayAfter), presence{}.typed(ruleNoon)).Append(ruleSaid("while you were out", "maya-id"), ruleMaya)
+	r = r.Before(restoredBroadcast("restored old words", base))
+	rows := ruleLines(r)
+	rule := rowIndex(t, rows, lastReadLabel)
+	if !(rowIndex(t, rows, "restored old words") < rule && rule < rowIndex(t, rows, "while you were out")) {
+		t.Fatalf("the rule left its line:\n%s", strings.Join(rows, "\n"))
+	}
+	lines, _, ok := r.sinceLines()
+	if !ok || len(lines) != 1 || !strings.Contains(lines[0].ev.Text, "while you were out") {
+		t.Fatalf("what came since the rule is %d lines (%v), want the one live line", len(lines), ok)
+	}
+	if got := r.marks().sinceRule; got != 1 {
+		t.Fatalf("the pointer would say %d new, want 1: restored history is not new", got)
+	}
+}
+
+// The room's own trim after a merge keeps the rule while its line is held, whatever id the
+// line at the front of the room carries.
+func TestATrimAfterAMergeKeepsTheRuleWhileItsLineIsHeld(t *testing.T) {
+	r := ruleRoom(t)
+	r = later(t, r, ruleNoon.Add(awayAfter), presence{}.typed(ruleNoon)).Append(ruleSaid("the anchor", "maya-id"), ruleMaya)
+	r = r.Before(restoredBroadcast("restored", base))
+	for i := range 40 {
+		r = r.Append(ruleSaid(fmt.Sprintf("filler %d", i), "maya-id"), ruleMaya)
+	}
+	r = r.reclaimOldest(1) // the restored line goes; the anchor and the rule stay
+	if len(r.catchup.rules) != 1 {
+		t.Fatalf("%d rules after a trim that left the rule's line, want 1", len(r.catchup.rules))
+	}
+}
+
+// A hidden line is the first thing after you left too: the rule stands where that line is, so
+// widening the chat later shows it there, and the narrowed chat draws it above its first line.
+func TestAHiddenLineEarnsTheRuleAtItsOwnPlace(t *testing.T) {
+	r := ruleRoom(t).WithFocus(ruleMaya.ID, "maya")
+	r = later(t, r, ruleNoon.Add(time.Hour), presence{}.typed(ruleNoon)).Append(ruleSaid("quinn first", "quinn-id"), ruleQuin)
+	if len(r.catchup.rules) != 1 {
+		t.Fatalf("%d rules after the first line of an absence was hidden, want 1", len(r.catchup.rules))
+	}
+	r = r.Append(ruleSaid("maya next", "maya-id"), ruleMaya)
+	if got := ruleRows(r); len(got) != 1 {
+		t.Fatalf("narrowed: %d rule rows, want 1", len(got))
+	}
+	rows := ruleLines(r.WithFocus("", ""))
+	if rowIndex(t, rows, lastReadLabel) > rowIndex(t, rows, "quinn first") {
+		t.Fatalf("widened: the rule is not above the line that came first:\n%s", strings.Join(rows, "\n"))
+	}
+}
+
+// The pointer, /since and the picker read a rule whose line the chat hides the way the
+// drawn rule does: from the first line drawn after it.
+func TestAHiddenAnchorStillGivesThePointerAndSinceTheirRule(t *testing.T) {
+	r := ruleRoom(t).WithFocus(ruleMaya.ID, "maya")
+	r = later(t, r, ruleNoon.Add(time.Hour), presence{}.typed(ruleNoon)).Append(ruleSaid("quinn hidden", "quinn-id"), ruleQuin)
+	for i := range 20 {
+		r = r.Append(ruleSaid(fmt.Sprintf("maya %02d", i), "maya-id"), ruleMaya)
+	}
+	r = r.SetSize(70, 20)
+	if m := r.marks(); m.ruleRow < 0 || m.sinceRule != 20 {
+		t.Fatalf("marks = %+v, want the rule drawn over maya's first line and 20 lines since", m)
+	}
+	moved, ok := r.sinceRule()
+	if !ok || moved.tr.scroll == r.tr.scroll {
+		t.Fatalf("/since did not go to the rule (ok=%v)", ok)
+	}
+	if lines, _, found := r.sinceLines(); !found || len(lines) != 20 {
+		t.Fatalf("sinceLines = %d lines (%v), want maya's 20", len(lines), found)
+	}
+}
