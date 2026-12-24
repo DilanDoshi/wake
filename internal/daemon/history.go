@@ -18,6 +18,7 @@ package daemon
 
 import (
 	"bufio"
+	"context"
 	"errors"
 	"io"
 	"os"
@@ -296,11 +297,23 @@ func (h *historyRing) foldLine(line []byte, active map[string]bool, before strin
 		// A resume (usagelimit.go) is kept, marked as Wake's.
 		if !probeLine(ev) {
 			kept := resumedLine(ev)
+			if h.pushesOutAnchor(kept) {
+				return true // the page ends here: past this its own record would be the ring's first to go
+			}
 			h.keep(kept)
 			h.pastAnchor(kept)
 		}
 	}
 	return h.anchored && h.after >= historyAroundProse
+}
+
+// pushesOutAnchor says keeping ev would trim the around page's own record off the front of the
+// ring: twenty messages of an agent working with tools can be more than the ring holds.
+func (h *historyRing) pushesOutAnchor(ev core.Event) bool {
+	if !h.anchored || len(h.events) == 0 || h.events[0].MessageID != h.anchor {
+		return false
+	}
+	return len(h.events) >= historyEvents || h.bytes+len(ev.Text) > historyBytes
 }
 
 // pastAnchor counts the messages kept after the around page's record, whose own
@@ -452,7 +465,7 @@ func (s *server) sendRoomHistory(c *client, id string) {
 func (s *server) answerHistory(c *client, id, reply string, room bool, before string, around bool) {
 	var drop map[string]bool
 	if room {
-		drop = s.inheritedBy(id)
+		drop = s.inheritedBy(context.Background(), id)
 	}
 	page, err := s.history(id, !room, before, around)
 	if err != nil {
@@ -518,7 +531,7 @@ func (a *agent) transcriptFile(inherited bool) (path, stamp string, size int64, 
 // it was taken from - under the same uuids (testdata/transcript/fork-child.jsonl)
 // - read from that transcript whole, since a copy can sit past the source's
 // 400-event tail. nil for a session that is no fork, or whose source is gone.
-func (s *server) inheritedBy(id string) map[string]bool {
+func (s *server) inheritedBy(ctx context.Context, id string) map[string]bool {
 	s.mu.Lock()
 	a, ok := s.agents[id]
 	s.mu.Unlock()
@@ -535,12 +548,27 @@ func (s *server) inheritedBy(id string) map[string]bool {
 		return nil
 	}
 	defer func() { _ = f.Close() }()
-	uuids, err := recordUUIDs(f)
+	uuids, err := recordUUIDs(ctxReader{ctx, f})
 	if err != nil {
-		logf("wake: fork %s: could not read the conversation it was copied from: %v", id, err)
+		if ctx.Err() == nil {
+			logf("wake: fork %s: could not read the conversation it was copied from: %v", id, err)
+		}
 		return nil
 	}
 	return uuids
+}
+
+// ctxReader is a reader that ends with its context's error, so a long read can be stopped.
+type ctxReader struct {
+	ctx context.Context
+	r   io.Reader
+}
+
+func (c ctxReader) Read(p []byte) (int, error) {
+	if err := c.ctx.Err(); err != nil {
+		return 0, err
+	}
+	return c.r.Read(p)
 }
 
 // transcriptID is the id claude is writing this conversation under, which is

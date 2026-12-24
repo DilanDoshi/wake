@@ -118,12 +118,32 @@ func TestThePrefilterIsTheLongestRunTheJSONLeavesAlone(t *testing.T) {
 		{"検索", "検索"},    // a caseless rune is its own bytes
 	}
 	for _, c := range cases {
-		if got := string(mustQuery(t, c.query).prefilter()); got != c.want {
+		if got := prefilterWords(mustQuery(t, c.query)); len(got) != 1 || got[0] != c.want {
 			t.Errorf("prefilter(%q) = %q, want %q", c.query, got, c.want)
 		}
 	}
-	if got := mustQuery(t, "éé").prefilter(); got != nil {
-		t.Errorf("a query with no run a byte search can follow has prefilter %q, want none (every line is decoded)", got)
+}
+
+func prefilterWords(q searchQuery) []string {
+	var out []string
+	for _, p := range q.prefilter() {
+		out = append(out, string(p))
+	}
+	return out
+}
+
+// A term of letters that all have a case outside ASCII has no run a byte search can follow, so
+// the line must hold one of the spellings of one of its letters: it still turns away the English
+// of nearly every tool result, which is what the prefilter is for.
+func TestATermOfCasedLettersIsFollowedBySpellingsOfOneOfThem(t *testing.T) {
+	if got := prefilterWords(mustQuery(t, "éé")); len(got) != 2 || got[0] != "É" || got[1] != "é" {
+		t.Errorf("prefilter(éé) = %q, want both spellings of é", got)
+	}
+	if got := prefilterWords(mustQuery(t, "привет")); len(got) != 2 || got[0] != "П" || got[1] != "п" {
+		t.Errorf("prefilter(привет) = %q, want both spellings of its first letter", got)
+	}
+	if got := mustQuery(t, `"<>`).prefilter(); got != nil {
+		t.Errorf("a term of nothing but what JSON escapes has prefilter %q, want none: every line is decoded", got)
 	}
 }
 

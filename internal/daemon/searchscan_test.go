@@ -162,10 +162,10 @@ func TestAScanStopsAtItsLimitAndSaysSoOnlyWhenTheFileHasMore(t *testing.T) {
 func TestAScanLeavesOutWhatTheSkipSetNames(t *testing.T) {
 	content := strings.Join(chainLines(4, func(i int) string { return "deploy " + strconv.Itoa(i) }), "\n") + "\n"
 
-	got, _ := scanFile(t, content, "deploy", 10, map[string]bool{"rec-1": true, "rec-3": true})
+	got, _ := scanFile(t, content, "deploy", 10, map[string]bool{"rec-0": true, "rec-1": true}) // a fork's copy opens its file
 
-	if strings.Join(got, "|") != "rec-2|rec-0" {
-		t.Errorf("hits %v, want rec-2|rec-0: a fork's inherited records are the source's hits", got)
+	if strings.Join(got, "|") != "rec-3|rec-2" {
+		t.Errorf("hits %v, want rec-3|rec-2: a fork's inherited records are the source's hits", got)
 	}
 }
 
@@ -223,7 +223,7 @@ func bruteHits(t *testing.T, lines []string, q searchQuery, skip func(id string)
 	var ids []string
 	for _, line := range lines {
 		events, _ := core.DecodeTranscriptLine([]byte(line))
-		if h, ok := q.hitOf(events, skip); ok {
+		if h, ok, _ := q.hitOf(events, skip); ok {
 			ids = append(ids, h.MessageID)
 		}
 	}
@@ -234,7 +234,7 @@ func bruteHits(t *testing.T, lines []string, q searchQuery, skip func(id string)
 func TestThePrefilterNeverLosesAHitTheDecoderWouldFind(t *testing.T) {
 	texts := []string{
 		`She said "hi" to the deploy`, `a back\slash path C:\deploy\x`, "two lines\nof deploy\ttabbed",
-		"CAFÉ au lait, café noir", "ÉCOLE seulement", "東京 deploy 検索", "emoji 🙂 deploy", "<tag> & deploy </tag>", "plain deploy",
+		"CAFÉ au lait, café noir", "ÉCOLE seulement", "ПРИВЕТ мир", "Привет again", "東京 deploy 検索", "emoji 🙂 deploy", "<tag> & deploy </tag>", "plain deploy",
 		"ſk Kelvin K and ask", "a\u2028b deploy", "x\u0001y deploy",
 	}
 	var lines []string
@@ -246,7 +246,7 @@ func TestThePrefilterNeverLosesAHitTheDecoderWouldFind(t *testing.T) {
 	}
 	content := strings.Join(lines, "\n") + "\n"
 	needles := []string{
-		`"hi"`, `say "hi`, `back\slash`, `C:\deploy`, "of deploy", "TWO LINES", "café", "CAFÉ", "caf", "école", "ÉCOLE", "東京", "検索",
+		`"hi"`, `say "hi`, `back\slash`, `C:\deploy`, "of deploy", "TWO LINES", "café", "CAFÉ", "caf", "école", "ÉCOLE", "привет", "ПРИВЕТ", "Мир", "東京", "検索",
 		"🙂", "<tag>", "a<b", "& deploy", "&", "deploy", "DEPLOY", "ask", "KELVIN", "éé", "é", "tabbed", "deploy tabbed",
 	}
 	for _, needle := range needles {
@@ -339,4 +339,22 @@ func needlesFrom(lines []string) []string {
 		out = out[:40]
 	}
 	return out
+}
+
+// A fork's inherited copy is the head of its file, so in a newest-first read the first record the
+// skip names is the start of it: nothing older is the fork's own, and none of it is read.
+func TestAScanStopsAtTheFirstMatchTheSkipRefuses(t *testing.T) {
+	content := strings.Join(chainLines(10, func(i int) string { return "deploy " + strconv.Itoa(i) }), "\n") + "\n"
+	asked := 0
+	inherited := map[string]bool{"rec-0": true, "rec-1": true, "rec-2": true, "rec-3": true, "rec-4": true, "rec-5": true}
+	skip := func(id string) bool { asked++; return inherited[id] }
+
+	hits, _, err := scanTranscript(context.Background(), bytes.NewReader([]byte(content)), int64(len(content)), mustQuery(t, "deploy"), 100, skip)
+
+	if err != nil || len(hits) != 4 || hits[3].MessageID != "rec-6" {
+		t.Fatalf("hits %v err %v, want the fork's own four", hits, err)
+	}
+	if asked != 5 {
+		t.Errorf("the skip was asked of %d matches, want 5: the read went on through a copy it had been told was the source's", asked)
+	}
 }

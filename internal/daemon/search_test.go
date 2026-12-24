@@ -307,3 +307,31 @@ func TestSnapshotsOfAReadGoOutOnceAtOnceAndOnceMoreAfterAPause(t *testing.T) {
 		t.Errorf("%d snapshots after stop, want 3: a finished read says its last itself, and a timer left behind says nothing", got)
 	}
 }
+
+// A fork's pane shows what it inherited, and a search is of what a pane shows: when the source is
+// not itself searched - it was ended - the fork's copy is the only one there is.
+func TestAForkOfAnEndedSourceKeepsWhatItInherited(t *testing.T) {
+	fakeClaudeOnPath(t, "")
+	dir := searchProjects(t)
+	d := startDaemon(t)
+	c := attach(t, d.socket)
+	spawnFor(c, idAlpha, "alex", t.TempDir())
+	c.pollState(idAlpha, rpc.StateIdle)
+	forkOf(c, idAlpha, idGamma, "")
+	c.pollState(idGamma, rpc.StateIdle)
+	inherited := []string{
+		at(recordLine("user", "u-1", "", "deploy was asked"), "2026-09-29T10:00:00Z"),
+		at(recordLine("assistant", "u-2", "u-1", "deploy was answered"), "2026-09-29T10:01:00Z"),
+	}
+	writeTranscriptLines(t, dir, idAlpha, inherited...)
+	writeTranscriptLines(t, dir, idGamma, append(inherited, at(recordLine("user", "u-3", "u-2", "deploy again, as the fork"), "2026-09-29T10:02:00Z"))...)
+	c.send(rpc.Frame{Kind: rpc.FrameStop, SessionID: idAlpha})
+	c.awaitState(idAlpha, rpc.StateEnded)
+
+	c.send(rpc.Frame{Kind: rpc.FrameSearch, Text: "deploy", RequestID: "q1"})
+	got := searchAnswer(c, "q1")
+
+	if want := "c33c:u-3|c33c:u-2|c33c:u-1"; strings.Join(hitKeys(got), "|") != want {
+		t.Errorf("hits %v, want %s: nothing else holds the copy, so the fork's pane's messages are the fork's hits", hitKeys(got), want)
+	}
+}

@@ -123,7 +123,7 @@ func (c *backLine) first() {
 // A record skip names is not offered: a fork's copy of one its source holds. skip is asked
 // only of a message that matches, and may be nil.
 func scanTranscript(ctx context.Context, ra io.ReaderAt, size int64, q searchQuery, limit int, skip func(id string) bool) ([]rpc.SearchHit, bool, error) {
-	pat := q.prefilter()
+	pats := q.prefilter()
 	var scratch []byte
 	var hits []rpc.SearchHit
 	capped, undecodable := false, 0
@@ -132,13 +132,13 @@ func scanTranscript(ctx context.Context, ra io.ReaderAt, size int64, q searchQue
 			capped = true
 			return false
 		}
-		if pat != nil {
+		if pats != nil {
 			if cap(scratch) < len(line) {
 				scratch = make([]byte, len(line))
 			}
 			folded := scratch[:len(line)]
 			foldASCII(folded, line)
-			if !bytes.Contains(folded, pat) {
+			if !containsAny(folded, pats) {
 				return true
 			}
 		}
@@ -146,30 +146,47 @@ func scanTranscript(ctx context.Context, ra io.ReaderAt, size int64, q searchQue
 		if err != nil {
 			undecodable++
 		}
-		if hit, ok := q.hitOf(events, skip); ok {
+		hit, ok, inherited := q.hitOf(events, skip)
+		if inherited {
+			return false // a fork's own records come after the copy it opens with: nothing older is its own
+		}
+		if ok {
 			hits = append(hits, hit)
 		}
 		return true
 	})
-	if undecodable > 0 {
+	if undecodable > 1 { // the newest line may be mid-write
 		logf("wake: a search skipped %d transcript lines it could not decode", undecodable)
 	}
 	return hits, capped, err
 }
 
-// hitOf is the first message among the events of one record that holds the query. The
-// events are the ones a conversation shows: a probe's, a daemon's own resume and a shell
-// record are no message of anybody's.
-func (q searchQuery) hitOf(events []core.Event, skip func(id string) bool) (rpc.SearchHit, bool) {
+func containsAny(line []byte, pats [][]byte) bool {
+	for _, p := range pats {
+		if bytes.Contains(line, p) {
+			return true
+		}
+	}
+	return false
+}
+
+// hitOf is the first message among the events of one record that holds the query, and
+// whether it is one skip refuses (inherited). The events are the ones a conversation shows: a
+// probe's, a daemon's own resume and a shell record are no message of anybody's.
+func (q searchQuery) hitOf(events []core.Event, skip func(id string) bool) (hit rpc.SearchHit, ok, inherited bool) {
 	for _, ev := range events {
 		ev = resumedLine(ev)
 		if !isProse(ev) || ev.Notice != "" || ev.MessageID == "" || probeLine(ev) {
 			continue
 		}
-		snippet, spans, ok := q.match(ev.Text)
-		if ok && (skip == nil || !skip(ev.MessageID)) {
-			return rpc.SearchHit{MessageID: ev.MessageID, Kind: ev.Kind, At: ev.At, Snippet: snippet, Spans: spans}, true
+		snippet, spans, matched := q.match(ev.Text)
+		switch {
+		case !matched:
+		case skip != nil && skip(ev.MessageID):
+			return rpc.SearchHit{}, false, true
+		default:
+			return rpc.SearchHit{MessageID: ev.MessageID, Kind: ev.Kind, At: ev.At, Snippet: snippet, Spans: spans}, true, false
 		}
 	}
-	return rpc.SearchHit{}, false
+	return rpc.SearchHit{}, false, false
 }

@@ -8,6 +8,7 @@ package daemon
 // text itself. internal/ui/searchbox.go is the other half.
 
 import (
+	"slices"
 	"strings"
 	"unicode"
 	"unicode/utf8"
@@ -185,12 +186,13 @@ func joinSpans(spans [][2]int) [][2]int {
 	return out
 }
 
-// prefilter is the bytes a line must hold, compared with its ASCII folded, to be worth
-// decoding: the longest run of a term's runes that JSON writes as they are. A quote or a
-// backslash is escaped, so is a control character, and some writers escape < > and &;
-// a rune with a case outside ASCII cannot be followed by a byte search. nil when no term
-// has a run left, and every line is then decoded.
-func (q searchQuery) prefilter() []byte {
+// prefilter is what a line must hold, compared with its ASCII folded, to be worth decoding: any
+// one of the byte strings returned. Usually one - the longest run of a term's runes that JSON
+// writes as they are: a quote or a backslash is escaped, so is a control character, and some
+// writers escape < > and &; a rune with a case outside ASCII cannot be followed by a byte search.
+// A query of nothing but such runes is followed by the spellings of one letter of it, which still
+// turns away every line without the script. nil when a query has neither, and every line is decoded.
+func (q searchQuery) prefilter() [][]byte {
 	var best []byte
 	for _, w := range q.raw {
 		var run []byte
@@ -204,10 +206,40 @@ func (q searchQuery) prefilter() []byte {
 		best = longer(best, run)
 	}
 	if len(best) == 0 {
-		return nil
+		return q.spellings()
 	}
 	foldASCII(best, best)
-	return best
+	return [][]byte{best}
+}
+
+// spellings is every case of the first letter of the query with one outside ASCII, as bytes, in
+// order; nil when it has none.
+func (q searchQuery) spellings() [][]byte {
+	for _, w := range q.raw {
+		for _, r := range w {
+			if r < utf8.RuneSelf || unicode.SimpleFold(r) == r {
+				continue
+			}
+			var out [][]byte
+			for _, o := range orbit(r) {
+				if o >= utf8.RuneSelf && foldRune(o) == foldRune(r) {
+					out = append(out, utf8.AppendRune(nil, o))
+				}
+			}
+			return out
+		}
+	}
+	return nil
+}
+
+// orbit is a letter in every case, smallest first.
+func orbit(r rune) []rune {
+	out := []rune{r}
+	for o := unicode.SimpleFold(r); o != r; o = unicode.SimpleFold(o) {
+		out = append(out, o)
+	}
+	slices.Sort(out)
+	return out
 }
 
 // foldASCII lowers the ASCII letters of src into dst - which may be src - and touches

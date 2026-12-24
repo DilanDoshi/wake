@@ -106,3 +106,30 @@ func TestTheDaemonAnswersAnAroundAskAndEchoesItsCursor(t *testing.T) {
 		t.Errorf("the reply is request %q behind=%v ending %q, want the cursor echoed, behind, and %q last", f.RequestID, f.Behind, f.Events[len(f.Events)-1].Text, plainText(30+historyAroundProse))
 	}
 }
+
+// Twenty messages can take more than the ring's 400 events when an agent works with tools: the
+// page then ends before its record would be pushed out of it, so the record is always on it.
+func TestAnAroundPageNeverLosesItsRecordToTheRing(t *testing.T) {
+	lines := chainLines(31, plainText) // rec-0 .. rec-30
+	parent := "rec-30"
+	for i := range 160 { // 480 events of tool results between the record and the messages after it
+		id := "tool-" + strconv.Itoa(i)
+		lines = append(lines, toolResultsLine(id, parent))
+		parent = id
+	}
+	for i := range 5 {
+		id := "after-" + strconv.Itoa(i)
+		lines = append(lines, recordLine("assistant", id, parent, "after "+strconv.Itoa(i)))
+		parent = id
+	}
+	path := plantTranscript(t, histID, lines...)
+
+	p := mustAround(t, path, "rec-30")
+
+	if !strings.Contains(strings.Join(pageTexts(p), "|"), plainText(30)) {
+		t.Error("the page does not hold the record it was asked around: the ring pushed it out, and the reader is told it was rewound away")
+	}
+	if !p.behind {
+		t.Error("a page cut short of the transcript's end must say it is behind it")
+	}
+}

@@ -96,16 +96,17 @@ func searchReply(id string, snap rpc.SearchFrame) rpc.Frame {
 
 // searchTarget is one conversation to read.
 type searchTarget struct {
-	id   string // the agent, by the id every client knows it under
-	path string
-	size int64
-	mod  time.Time
-	skip func(id string) bool
+	id    string // the agent, by the id every client knows it under
+	stamp string // the conversation its file holds
+	path  string
+	size  int64
+	mod   time.Time
+	skip  func(id string) bool
 }
 
 // searchTargets is every agent's current conversation that has a transcript to read, the
 // most recently written first.
-func (s *server) searchTargets() []searchTarget {
+func (s *server) searchTargets(ctx context.Context) []searchTarget {
 	s.mu.Lock()
 	agents := make([]*agent, 0, len(s.agents))
 	for _, a := range s.agents {
@@ -114,6 +115,7 @@ func (s *server) searchTargets() []searchTarget {
 	s.mu.Unlock()
 
 	var out []searchTarget
+	forks := map[string]*agent{} // by target id: the forks whose own file is read
 	for _, a := range agents {
 		path, stamp, _, ok := a.transcriptFile(false)
 		if !ok {
@@ -123,23 +125,33 @@ func (s *server) searchTargets() []searchTarget {
 		if !ok {
 			continue
 		}
-		t := searchTarget{id: a.id, path: path, size: info.Size(), mod: info.ModTime()}
+		out = append(out, searchTarget{id: a.id, stamp: stamp, path: path, size: info.Size(), mod: info.ModTime()})
 		if a.forkFrom != "" && stamp == a.id {
-			t.skip = s.lazyInherited(a.id)
+			forks[a.id] = a
 		}
-		out = append(out, t)
+	}
+	for i, t := range out {
+		if a, fork := forks[t.id]; fork && searchReads(out, a.forkFrom) {
+			out[i].skip = s.lazyInherited(ctx, a.id)
+		}
 	}
 	slices.SortFunc(out, func(a, b searchTarget) int { return b.mod.Compare(a.mod) })
 	return out
 }
 
+// searchReads says some target is a conversation by that id: what a fork copied from it is
+// found there, as the source's own, and not in the fork.
+func searchReads(targets []searchTarget, stamp string) bool {
+	return slices.ContainsFunc(targets, func(t searchTarget) bool { return t.stamp == stamp })
+}
+
 // lazyInherited is a fork's copies of its source's records, read on the first ask: most
 // forks never match, and the set costs a decode of the source's whole transcript.
-func (s *server) lazyInherited(id string) func(string) bool {
+func (s *server) lazyInherited(ctx context.Context, id string) func(string) bool {
 	var once sync.Once
 	var set map[string]bool
 	return func(rec string) bool {
-		once.Do(func() { set = s.inheritedBy(id) })
+		once.Do(func() { set = s.inheritedBy(ctx, id) })
 		return set[rec]
 	}
 }
@@ -223,7 +235,7 @@ func (s *searchSender) stop() {
 // runSearch reads every target and answers c: snapshots as files finish, and a last one
 // saying Done - unless ctx ended first, when it says nothing more.
 func (s *server) runSearch(ctx context.Context, c *client, id string, q searchQuery) {
-	targets := s.searchTargets()
+	targets := s.searchTargets(ctx)
 	run := &searchRun{of: len(targets)}
 	say := func(done bool) {
 		if ctx.Err() == nil {
