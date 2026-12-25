@@ -8,6 +8,42 @@ that" and the answer is not in a commit message.
 
 ---
 
+## 2026-12-23 — a long reply folds to six rows under the peer fold's pointer, counts lines, and `/groupchat-fold` is the window's switch (the owner's "long messages are truncated too short and easily missed", via wake-orch)
+
+What was seen: a reply past the cap drew **one line** and `⤷ 8 tokens · ⌃D open DM`. The fold kept two rows, the first a one-line
+paragraph and the second the blank row under it; the pointer named only `⌃D`, though `⌃E` and a click already opened a reply in place
+(`roomCollapsible` covered it); and `8 tokens` stood for a reply of fifty rows.
+
+- **Six rows, `replyFoldRows`** (`peerfold.go`, held by `TestAReplyFoldKeepsSixRows`). A judgement, not a measurement: it holds a short
+  paragraph and the list under it, or a heading and its first points, which is what tells a reader whether a reply is for them, and the
+  block (header, six rows, pointer) is eight rows, a third of a 24-row pane. A peer's three show an agent's reply no more than its first
+  sentence. A fold that ends on a blank row keeps it; trimming would make `peerFoldRows`'s fold shorter too.
+- **The cap stays: `roomInlineRows` = 24, measured at the pane's width.** The complaint was how much stays, not when a reply folds;
+  lowering the cap would hide what now draws whole, and at 24 a fold always hides at least 19 rows, so the pointer never costs a reader a
+  line to save one (a peer's, at three, can hide one). The width measure stays too: the same reply is whole in a wide pane and folded
+  in a narrow one. `TestTheDecisionFlipsAtExactlyTheRowCap` is unchanged.
+- **One pointer, one machinery.** An agent's fold is `foldWithPointer` under `foldPointer`, the line a peer's and a bang's already used,
+  with `⌃D open DM` after it for a reply, kept whole or dropped whole when the pane is too narrow (a hint cut to `⌃…` reads worse than
+  none). The plan card keeps `collapsed` and its word count.
+- **Lines, never tokens.** `Event.OutputTokens` was `usage.output_tokens` off the `assistant` frame, which claude writes when the
+  message *starts*: 2 on the frame where the same message's `message_delta` and the turn's `result` say 788 (`partial-turn.jsonl`), 3 beside a
+  3,257-character reply (`midturn-text-next.jsonl`). It could not be right for any reply long enough to fold. The real figure is on
+  `message_delta` (`Session.TurnOutputTokens`, which the working line uses), but a fold counts what it hides in the reader's unit and the
+  peer fold counts lines, so the pointer does too. With its one reader gone the field, `messageUsage` and the first-text-block rule in
+  `blockEvents` went with it (a wire change only in that `tokens` is no longer sent; an older client ignores it, an older daemon's is ignored).
+- **`/groupchat-fold on|off`, bare flips, default on** (the owner's pick via wake-orch). One flag on every `Room` of the window
+  (`Room.foldOff`; `eachRoom` sets main chat and every open team chat, and a chat opened later is seeded from main chat's), covering an
+  agent's reply, a peer's message and a `!cmd`'s output, since they share the machinery. Either way it drops what `⌃E` or a click had opened
+  and returns the reader to the newest line, as `⌃E` does; off, a click on a long message opens nothing. The word `groupchat-fold` was free
+  (no claude command, no fixture) and `/groupchat-filter` is its sibling. **With folding off a peer's message wears no `may relay others' content`
+  mark**: the mark is for a fold the reader opened (2026-12-16), and nothing is opened when nothing folds. `⌃E` does nothing then either.
+- **Not remembered.** `friends.json` is the friend's, by the owner's 2026-10-27 OK, so a setting kept
+  there or in a new file is a state file, the owner's call (`deferred.md`).
+- **A possible follow-up, not built:** on for main chat, off for team chats (they are quieter). One more word on the command and one
+  `Room` predicate (main chat folds, a channel, a team chat or a narrowed view does not).
+
+---
+
 ## 2026-12-23 — `/new` typed in a team's chat starts the agent on that team (the owner, via wake-orch)
 
 The ask: "if you are in a team chat, and you do /new <agent> in that chat it should spawn that agent in that team".

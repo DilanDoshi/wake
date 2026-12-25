@@ -162,7 +162,7 @@ Flags on the verbs that start a session (`new`, `manager`):
 **Slash commands**
 
 - `/new` takes `--worktree`, `--add-dir`, `--debug-file` and `--debug` too.
-- The other slash commands are `/resume`, `/park`, `/pause`, `/name`, `/task`, `/color`, `/team`, `/quit`, `/adopt`, `/mcp`, `/login`, `/reauth`, `/manager`, `/manager-stop`, `/board`, `/workflows`, `/status`, `/usage`, `/prs`, `/groupchat-filter`, `/timestamps`, `/since`, `/away`, `/sent`, `/wake-name`, `/wake-help`, `/jump`, `/fork`, `/chat` and `/friends`.
+- The other slash commands are `/resume`, `/park`, `/pause`, `/name`, `/task`, `/color`, `/team`, `/quit`, `/adopt`, `/mcp`, `/login`, `/reauth`, `/manager`, `/manager-stop`, `/board`, `/workflows`, `/status`, `/usage`, `/prs`, `/groupchat-filter`, `/groupchat-fold`, `/timestamps`, `/since`, `/away`, `/sent`, `/wake-name`, `/wake-help`, `/jump`, `/fork`, `/chat` and `/friends`.
 - `/effort` and `/model` configure the session they are addressed to.
 - `/jump [filter]` is `⌃F`.
 - `/chat <team|none>` opens that team's chat, or the one for the agents with no team, in a new column (in a window under 120 columns, in place of the pane on screen); `⌃W` closes it, and a team with nobody on the roster has no chat to open.
@@ -205,6 +205,7 @@ Flags on the verbs that start a session (`new`, `manager`):
 **What you see**
 
 - `/board` scrolls a fleet bigger than the screen (wheel, `PgUp`/`PgDn`, `Home`/`End`), three tiles across.
+- A long reply from an agent (more than about two dozen rows) folds to six rows in main chat and in team chats, under `⤷ +34 lines · ⌃E or click to expand · ⌃D open DM`; `⌃E` or a click opens it where it stands, and `/groupchat-fold off` turns every fold in main chat and team chats off in that window, so a long reply, peer message or command output draws whole (bare flips it).
 - A long message one Claude session sends another (`↪ sender → recipient`) folds at three rows in main chat and in a conversation; `⌃E` or a click opens it. A conversation draws its own agent's sends the same way. The paragraph a sender's Claude Code appends once it has handled content others wrote is taken off the message; a muted `· may relay others' content` follows the line's head where the message is drawn whole (in main chat, a fold you have opened; in a conversation, any message short enough not to fold).
 - `⌃W` closes a conversation and lets it go, and closes a `/mcp`, `/status`, `/usage`, `/prs` or workflows view that is over it in the same press (a box with a query being typed in it, such as the jump box or the resume and help search, keeps the key and closes nothing). Opening it again reads its transcript back and puts you on the record you were on, with the draft you had not sent; scrolling to the top reads an older page. A window holds about 3,000 events of one conversation (the oldest go 256 at a time), and a `… newer messages not loaded` banner offers a jump to the newest. A closed conversation is remembered by the window that closed it, for as long as that window stays open.
 - A question that takes several answers draws `[ ]` boxes you tick with `↵`, the option's digit or space, and Next or Submit walks on.

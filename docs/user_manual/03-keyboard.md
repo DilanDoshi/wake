@@ -36,7 +36,7 @@ A long tool result is cut to its first ten lines with a `… +N lines` footer, s
 and a second press puts them back. It acts on the **pane with the keys** rather than the roster's
 pick, because expanding is about what you are reading.
 
-**In main chat** `⌃E` does the same for the responses main chat folds into a `⤷ … ⌃D open DM` pointer:
+**In main chat** `⌃E` does the same for the responses main chat folds under a `⤷ +N lines · ⌃E or click to expand` pointer:
 it opens every folded response at once, and a second press folds them back. A long response is a
 summary in main chat by design — main chat is a hub, not a place for deep reading — so the
 default stays folded and `⌃E` is the way to see them all in full without leaving main chat. To open

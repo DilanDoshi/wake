@@ -641,12 +641,6 @@ type Event struct {
 	Text string    `json:"text,omitempty"`
 	Tool *ToolCall `json:"tool,omitempty"`
 
-	// OutputTokens is how many tokens the message this event's block belonged
-	// to produced, read from the assistant frame's usage - the real figure a
-	// surface reports as "how much a response ran to". The whole message's
-	// count, attached to one text block of it and 0 on every other kind.
-	OutputTokens int `json:"tokens,omitempty"`
-
 	// Ask says what a KindPermissionRequest wants from the operator, and is
 	// AskPermission - the zero value, and absent from the JSON - on every
 	// other kind. See AskKind: it is the difference between an allow that is

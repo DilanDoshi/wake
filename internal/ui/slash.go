@@ -277,6 +277,10 @@ const boardCommand = "board"
 // not a session. See roomfilter.go.
 const groupchatFilterCommand = "groupchat-filter"
 
+// groupchatFoldCommand is whether main chat and the team chats fold a long message
+// or draw it whole: this window's view, like /groupchat-filter. See roomfold.go.
+const groupchatFoldCommand = "groupchat-fold"
+
 // boardVerb is `/board` as somebody types it, for managerVerb's reason.
 const boardVerb = SlashPrefix + boardCommand
 
@@ -377,6 +381,7 @@ var commands = map[string]func(App, string) (App, tea.Cmd){
 	boardCommand:           App.openBoard,
 	loginCommand:           App.login,
 	groupchatFilterCommand: App.groupchatFilter,
+	groupchatFoldCommand:   App.groupchatFold,
 	reauthCommand:          App.reauth,
 	workflowsCommand:       App.openWorkflows,
 	statusCommand:          App.status,

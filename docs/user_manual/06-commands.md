@@ -181,6 +181,7 @@ command that ships without a line here fails the build; `/wake-help` draws the s
 /wake-help [<filter>]               every key and command Wake has, narrowed as you type; read-only (see below)
 /friends [skip|ollie|bo|puff|none]  the friend on the usage bar; bare opens a picker that previews in the corner
 /groupchat-filter [on|off]          whether a lone @name narrows main chat and team chats by default (bare reports)
+/groupchat-fold [on|off]            whether long replies, peer messages and command output fold in main chat and team chats (bare flips it; this window only)
 /timestamps [on|off|<zone>]         the time on each message's head; a zone sets the clock and turns it on (see below)
 /clear                              in main chat or a team chat only: empty it in this window (agents untouched)
 /reauth                             recover a fleet knocked out by an expired shared login
