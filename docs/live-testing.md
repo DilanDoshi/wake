@@ -832,20 +832,13 @@ The pty tests draw these into a `vt10x` and read the characters back, so *"is it
 covered. What is not is whether it looks and feels like Claude Code's own menu, which is a judgement
 and not an assertion.
 
-- [ ] **`/effort` in main chat, then `/model`.** Both should read as Claude Code's menus rather than
-      as Wake furniture — the palette is the same, so any difference is layout.
-- [ ] **Where the menu sits.** It draws where a permission card draws: the **top** of the main chat pane,
-      which is further from the composer than Claude Code puts its own. That was chosen for
-      consistency with the card rather than measured against the real thing. If it reads wrong, say
-      so — moving it means moving the card too, and that is a decision rather than a fix.
+- [ ] **`/effort` in main chat, then `/model`.** Both should read as the same family as `⌃F`'s box: the
+      frame, the filter line, the rule, the key line. The palette is the same, so any difference is layout.
+- [ ] **Where the menu sits.** Over the composer, as `⌃F`'s box does, in the pane that holds the keys.
 - [ ] **`/effort max` typed by hand, with no menu.** It must reach the agent unchanged. This is the
       whole fence, and it is the thing a regression here would take away silently.
 - [ ] **`@all /effort` with several agents up.** The header should say *how many*, and confirming
       should retune all of them. Watch the cost of doing it at 15–30.
-- [ ] **`/model`, then the last row (`type one…`).** The composer should be left holding `/model `
-      with the cursor after the space, ready to finish. Nothing should have been sent.
-- [ ] **A menu, then start typing.** The menu should get out of the way, and `↵` should send what you
-      typed rather than confirming the menu.
 - [ ] **`wake manager --effort max --model opus`**, then look at the manager's status bar. It should
       report opus. Then `⌃C` and `/resume manager`: it should come back on opus, because the park
       book carries it.

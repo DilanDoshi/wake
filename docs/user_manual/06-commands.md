@@ -152,8 +152,8 @@ Wake owns a short, closed list of slash commands. A test holds this list to the 
 command that ships without a line here fails the build; `/wake-help` draws the same set inside Wake.
 
 ```
-/resume [<name>|<team>|all]         bring a parked session back, or every parked one of a team
-/new [<name>] [in <dir>]            start an agent without leaving main chat; takes the spawn flags too
+/resume [<name>|<team>|all]         bring a parked session back, or every parked one of a team; bare opens a picker (⇥ ticks, ⌃A all shown)
+/new [<name>] [in <dir>]            start an agent without leaving this chat; takes the spawn flags too; in a team chat it joins that team
 /name [@who] <new-name>             rename a session
 /task [@who] <what it is on>        set the label beside its name
 /color [@who] <colour>|none         an identity hue — seven named colours, or none to clear
@@ -168,9 +168,13 @@ command that ships without a line here fails the build; `/wake-help` draws the s
 /manager-stop                       end the manager for good (a fresh /manager starts a new one)
 /board                              the fleet as one row per agent; ⇥ tiles it into a live wall; a fleet bigger than the screen scrolls
 /status [@who]                      an agent's own facts — state, ids, model, context, effort, permission mode, team, builds, what this window holds in memory; read-only
-/usage [@who]                       the plan's session and weekly limits, each agent's turns, tokens and context, and tokens by model; @who highlights that agent; read-only (see below)
-/workflows [@who]                   a Workflow run's phases and agents: filter them, stop the run, or save its script as a command
+/usage [@who]                       the plan's session and weekly limits, each agent's turns, tokens and context, and tokens by model; @who lists that agent's models; read-only (see below)
+/prs [@who]                         the fleet's pull requests, each with what GitHub says of it, asked once when the box opens; @who aims it; read-only (see below)
+/workflows [@who]                   a Workflow run's phases and agents: filter them, stop the run, ask its agent to relaunch a stopped or failed one (`p`), or save its script as a command
 /wake-name [<name>]                 rename this fleet; bare says its name
+/since                              main chat or a team's chat: jump to the "you left off here" rule, and again to come back to the newest line (see below)
+/away                               main chat or a team's chat: who said what since you left, blocked agents first (see below)
+/sent                               jump to the last message you sent in this pane, and again to the one before; Home does the same
 /jump [<filter>]                    find an agent by a few letters of its name and open it in a new pane; ⌃F is the same (see below)
 /search [<words>]                   find words in any agent's conversation, newest first, and open the message in a new pane (see below)
 /chat <team|none>                   open that team's group chat in a new column (in place of the pane on screen under 120 columns), or `none` for the agents with no team; a plain line in it goes to the whole group (chapter 2)
@@ -178,6 +182,8 @@ command that ships without a line here fails the build; `/wake-help` draws the s
 /wake-help [<filter>]               every key and command Wake has, narrowed as you type; read-only (see below)
 /friends [skip|ollie|bo|puff|none]  the friend on the usage bar; bare opens a picker that previews in the corner
 /groupchat-filter [on|off]          whether a lone @name narrows main chat and team chats by default (bare reports)
+/groupchat-fold [on|off]            whether long replies, peer messages and command output fold in main chat and team chats (bare flips it; this window only)
+/timestamps [on|off|<zone>]         the time on each message's head; a zone sets the clock and turns it on (see below)
 /clear                              in main chat or a team chat only: empty it in this window (agents untouched)
 /reauth                             recover a fleet knocked out by an expired shared login
 /mcp [@who]                         an agent's MCP servers: their pages, sign in and out, reconnect, on/off, tools (see below)
@@ -234,6 +240,34 @@ One consequence: if you have your own `.claude/commands/resume.md`, Wake's `/res
 Note `/clear` **changes the session id**, which Wake tracks — the conversation continues under a new
 id and the roster follows it.
 
+`/timestamps` puts the time after an agent's name in main chat and a team's chat — `maya <> api · 2:14pm` — and
+after `› you` on your own turn in a conversation, muted, and only where the head has width to spare: a head is
+never cut for its time. Your own lines in main chat, the turn-ended markers, tool rows and notices carry none. A
+message from another day reads `Tue 9:02pm`, and from a week or more back `Dec 16 9:02pm`. Bare `/timestamps`
+flips it, `/timestamps on` and `/timestamps off` say which, and a zone — `PT`, `MT`, `CT`, `ET` (or `PST`, `PDT`,
+`EST` and the rest of the family, whatever the season), `UTC`, `GMT`, `local` for the machine's own, or an IANA name
+such as `Europe/London` — sets the clock and turns it on: `timestamps on · PT`. The zone is the window's one clock,
+so the done line, a loop's next run and the usage bar's reset read in it too, and turning the times off leaves it be.
+One setting for every pane in the window; the machine keeps it in `~/.wake/timestamps.json` for the next window.
+
+## `/since`, `/away` and `/sent` — catching up
+
+`/since` is for main chat and a team's chat, after you have been away: it scrolls to the purple `you left off here · 3:25pm` rule
+(main chat draws one above the first line that comes while you are away — the window blurred, or three minutes without a key or
+click) with two rows of what you had read above it, and a second `/since` from near the rule returns to the newest line. While
+the rule is above the view and you have pressed nothing since it was drawn, the transcript's first row says so: `↑ 32 new since
+3:25pm · /since jumps there`. Nothing new since you left: it says so and moves nothing.
+
+`/away` opens a box over the composer: one row per agent that spoke since the rule, with its own last words, an agent waiting on
+you first (`⚠ rhea  waiting on you`), and the agents' talk among themselves as one row (`↪ 8 peer messages (luca→nora, …)`).
+`↑↓` move, `↵` opens that agent, `l` goes to the rule, `esc` closes. It opens by itself when the window gets focus back after
+being blurred three minutes or more, in main chat or a team's chat with nothing typed and nothing else open over it — never over
+a draft. A terminal that sends no focus reports never gets that; the pointer row and `/away` still work. `WAKE_AWAY_AFTER` (a Go
+duration such as `20s`) changes the three minutes.
+
+`/sent` jumps to the last message you sent in the pane in front of you and, pressed again from where it left you, to the one before:
+how you find your own last instruction in a pane the fleet has talked over since. Home is the same on an empty box.
+
 ## `/mcp` — an agent's MCP servers
 
 Wake draws Claude Code's own MCP pages for one agent, read from its running session (matched against Claude Code 2.1.354, maintained by hand). `/mcp` opens them for the conversation you are in, or in main chat for the agent the roster has picked; `/mcp @who` and `@who /mcp` name another. A parked or ended agent has no servers running, and Wake says to `/resume` it first.
@@ -253,9 +287,48 @@ model, turns, tokens and context left, a fleet total, and tokens by model. `↑�
 context left, turns or name, and any other key closes it (`⌃C` also parks). Opening it asks your own `claude` for its
 `/usage` once, which costs nothing and takes a few seconds; nothing is written to any agent.
 
-Tokens are claude's own totals for each agent's conversations (a fork counts from its branch point); turns are counted
-since the fleet's daemon started. An agent's row shows `—` until it has finished a turn. A login with no plan (an API
-key, or signed out) shows the tables and says it has no limits.
+Tokens are claude's own totals for each agent's conversations (a fork counts from its branch point), as of that agent's
+last finished turn, so a long turn in flight is not in its row yet; turns are counted since the fleet's daemon started. An
+agent's row shows `—` until it has finished a turn, and the fleet total says how many it leaves out (`13 not counted`).
+A row's tokens add input, output, cache read and cache write, as the Stats tab of claude's own `/usage` adds them for its
+`Total tokens`, and the table under it splits them by model. Cache reads are usually most of an active agent's figure,
+because every request re-reads its cached context, so the split is worth a look before a large figure is read as work
+done. The letters are claude's, lowercase: `1.2k`, `44.0m`, `402.5b`.
+
+`/usage @alex`, and a bare `/usage` typed in a conversation, highlights that agent's row and lists its models under it
+the way claude's own `/usage` lists a session's, each model's counts apart with no total, e.g. `claude-sonnet-5-5: 2
+input, 4 output, 19.3k cache read, 99.2k cache write`. Wake draws no dollar figure, because it does not read claude's.
+A parked agent is not in the table, and `/usage @dee` says so while the sidebar still lists it. The
+Session row says `no five-hour limit listed` when claude's `/usage` named none; claude leaves a limit out at times, so
+that is what that reading listed and not a claim about the account. A login with no plan (an API key, or signed out)
+shows the tables and says it has no limits.
+
+## `/prs` — the fleet's pull requests and what GitHub says of them
+
+A read-only box over the composer. In main chat it lists every agent's pull requests, in a conversation that agent's, and
+`/prs @who` aims it at one. Wake knows a pull request from what an agent's own tools printed (a `gh pr create` result, for
+one), so the list holds a PR an agent only read as well as one it opened; `d` hides a row of that kind.
+
+Opening the box asks the fleet's daemon, once, to run `gh pr view` for each pull request. Rows fill in as the answers arrive:
+the title, CI as passed over total (`✔ 5/5`, `✘ 4/5` when one failed, `◌ 2/6` while some run), the review (approved, changes
+requested, review required), and whether it merges (`mergeable`, `blocked`, `conflicts`, `draft`, `merged`, `closed`). What
+needs you comes first (checks failing, changes requested, a conflict), then approved and mergeable, then the rest waiting,
+then drafts, and merged and closed ones last and dim. A pane under about a hundred columns draws each pull request as a
+short record instead of a row. Nothing polls: `r` asks again, and a pull request merged or closed is never asked about again.
+
+- **Keys.** `↑↓` move, `↵` opens the agent in a new column as a click on its sidebar row does, `o` opens the pull request
+  in your browser (`open`, or `xdg-open` and then `wslview` on Linux), `r` asks again, `d` hides the row from this window
+  (the list, the sidebar's row and the status bar; it comes back when the window is reopened, and nothing is written), `⌃C`
+  closes it and parks the agent in front of you, and any other key closes it.
+- **The cursor** is on the top row until you move it, so it stays on what needs you first while the answers sort the list; once
+  you have moved it, it stays on the pull request you chose, wherever the list puts it.
+- **`gh`.** The daemon runs it, with your login, from the `PATH` the fleet started with. With it missing or signed out the box
+  says so and lists what the agents printed; run `gh auth login` and press `r`. A fleet started before `gh` was installed
+  needs `⌃Q` and a new `wake` to find it.
+- **The sidebar.** A finished agent's `↗ PR #412` row takes one word once GitHub has answered for that pull request:
+  `merged` or `closed` (dim), `checks ✘`, `changes`, `approved`, or else `review`. The daemon asks again at the end of the turn
+  that printed the address (at most once per pull request in five minutes) and on every `/prs` and `r`; a merge made on
+  GitHub afterwards shows at the next of those, never before.
 
 ## `/jump` — find an agent by name
 
@@ -383,15 +456,17 @@ reaches the rest). The names appear at once and the
 paths a moment later, because the directory is read off the goroutine that draws: a file share that
 has stopped answering costs you the file list and never the window.
 
-**In main chat the agent you messaged last comes first.** Start a message with `@` and the agent you last
-sent something to is at the top with the highlight on it, so `↵` or `⇥` addresses it again. It counts when
+**In main chat the agents you messaged come first, the newest first.** Start a message with `@` and the agents you
+have sent something to are at the top, the one you messaged last first with the highlight on it, so `↵` or `⇥`
+addresses it again. A team's group chat does the same. It counts when
 you named it in main chat (`@cg-orch …`), when you sent anything in its own conversation, and when a `!cmd` was
 delivered to it; a message to a team, to `@all`, or one with no `@name` (which goes to the manager) does not
-count, and neither does a message that reached the whole fleet in open mention mode. With a few letters typed it
-moves up only if it matches them (`@cg` puts `cg-merge-agent` above `cg-orch` if that was the last one), a
-name you typed out in full still goes first so `↵` sends it, and an agent that is parked or ended keeps its usual
-place. Each window remembers for itself while it is open; a new window starts in the usual order, and nothing is
-saved. A conversation's `@` menu and an `@` in the middle of a sentence are unchanged.
+count, and neither does a message that reached the whole fleet in open mention mode. With a few letters typed,
+every agent you have messaged that matches them moves up, the newest first, and the others follow in their usual
+order (`@cg` puts `cg-merge-agent` above `cg-orch` if you messaged `cg-orch` and then `cg-merge-agent`, and
+a message to `alex` in between changes nothing). A name you typed out in full still goes first so `↵` sends it, and an
+agent that is parked keeps its usual place and never moves up: the next one you messaged leads. Each window remembers
+for itself while it is open; a new window starts in the usual order, and nothing is saved. A conversation's `@` menu and an `@` in the middle of a sentence are unchanged.
 
 ## `!…` — a shell line
 

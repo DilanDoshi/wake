@@ -343,11 +343,16 @@ func (a App) startSelection(id string, col, top, height, x, y int, r Regions, re
 	return a
 }
 
-// bannerShowing reports whether a DM's follow banner draws on its own last
+// bannerShowing reports whether a pane's follow banner draws on its own last
 // transcript row at rows - the height transcriptRows just measured for this
 // press, rather than the DM's own possibly-stale stored one. See
 // followbanner.go.
 func (a App) bannerShowing(id string, rows int) bool {
+	if a.isRoom(id) { // main chat's and a team chat's count banner: roomcatchup.go
+		tr := a.roomAt(id).tr
+		tr.height = rows
+		return tr.followLine() >= 0
+	}
 	dm, ok := a.dms[id]
 	if !ok {
 		return false
@@ -470,6 +475,9 @@ func (a App) clickedTool() App {
 	// line to a collapsed reply and toggles that one - the per-line half of the
 	// ask, where ⌃E is the expand-all half.
 	if pane := a.sel.pane; a.isRoom(pane) {
+		if a.sel.bannerHit {
+			return a.toNewest(pane)
+		}
 		if next, hit := a.roomAt(pane).toggleLine(a.sel.anchor.line); hit {
 			return a.withRoomIn(pane, next)
 		}
@@ -486,10 +494,7 @@ func (a App) clickedTool() App {
 	// stale whenever chrome has moved since the last resize. See
 	// followbanner.go.
 	if a.sel.bannerHit {
-		if dm.win.detached {
-			return a.reloadNewest(a.sel.pane) // its newest end is not held: read it again
-		}
-		return a.withDM(a.sel.pane, dm.JumpToLatest())
+		return a.toNewest(a.sel.pane)
 	}
 	if next, hit := dm.openRun(a.sel.anchor.line); hit {
 		return a.withDM(a.sel.pane, next)

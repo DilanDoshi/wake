@@ -118,7 +118,7 @@ func (a App) rewindTargetsArrived(f rpc.Frame) App {
 	if _, held := a.dms[f.SessionID]; !held {
 		return a
 	}
-	if f.SessionID != a.focus || !a.rewindArmable() || a.picker.Open() || a.statusUI.Open() || a.usageUI.Up || a.filterBoxUp() {
+	if f.SessionID != a.focus || !a.rewindArmable() || a.picker.Open() || a.statusUI.Open() || a.usageUI.Up || a.prsUI.Up || a.filterBoxUp() {
 		return a
 	}
 	if len(f.RewindTargets) == 0 {

@@ -293,6 +293,9 @@ func (t transcript) rows(from, to int) []string {
 	return out
 }
 
+// viewTop is the absolute row at the top of the window: the scroll, held inside the rows there are.
+func (t transcript) viewTop() int { return min(max(t.scroll, t.first()), t.bottom()) }
+
 // atBottom reports whether the newest line is on screen - which is to say,
 // whether the reader is following the conversation rather than reading back.
 func (t transcript) atBottom() bool { return t.scroll >= t.bottom() }
@@ -330,7 +333,7 @@ func (t transcript) scrolledUp(n int) transcript {
 // this transcript by the caller - App decides which pane owns it - so nothing
 // here knows about panes or ids.
 func (t transcript) view(m marked) string {
-	top := min(max(t.scroll, t.first()), t.bottom())
+	top := t.viewTop()
 	first := top
 	lines := make([]string, 0, t.height)
 	if t.prefix != "" && top == t.lines.first()-1 {

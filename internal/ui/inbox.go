@@ -400,5 +400,6 @@ func (a App) notedGap(n int) App {
 	for id := range a.dms { // a reply the gap dropped will not come
 		a = a.olderAbandoned(id).landingAbandoned(id)
 	}
+	a = a.prsGapped() // nor will /prs's
 	return a.searchGapped()
 }

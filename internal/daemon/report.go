@@ -62,6 +62,10 @@ func (s *server) fleet() rpc.Status {
 		st.Sessions = append(st.Sessions, a.snapshot())
 		held[a.conversation()] = true
 	}
+	// What GitHub last said of each pull request, the word a window draws; the remembered endings too.
+	for i := range st.Sessions {
+		st.Sessions[i].PRs = s.prBook.joined(st.Sessions[i].PRs)
+	}
 	// From the agents just listed, not a second snapshot: the name then comes
 	// from the fleet this report lists, and no agent lock is taken before the
 	// listing is.

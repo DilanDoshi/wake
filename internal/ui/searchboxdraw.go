@@ -69,7 +69,7 @@ func (a App) searchBoxView(width, room int) string {
 	for i := from; i < to; i++ {
 		listed = append(listed, a.searchRow(b.Hits[i], i == cur, inner))
 	}
-	rows := append([]string{filterLine(b.Query, b.Back, searchBoxHint, inner), HintStyle.Render(strings.Repeat("─", max(inner-1, 1)))}, filledTo(listed, size)...)
+	rows := append([]string{queryFilter(b.Query, b.Back, searchBoxHint, inner), HintStyle.Render(strings.Repeat("─", max(inner-1, 1)))}, filledTo(listed, size)...)
 	foot := joinedWords(" · ", countWords(from, len(b.Hits)-to), searchKeys)
 	body := lipgloss.NewStyle().PaddingLeft(1).Render(strings.Join(rows, "\n"))
 	return titledBox(body, w, BoxStyle.Padding(0), b.head(), foot, AccentStyle, HintStyle)

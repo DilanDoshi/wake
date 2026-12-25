@@ -207,7 +207,11 @@ func (r Room) drawnAs(l roomLine, note resumeNote, told, expanded bool) block {
 	if n := r.counts[l.id]; n > 1 || told {
 		return block{text: repeatedResume(l.ev, l.by, max(n, 1), note, r.blockWidth())}
 	}
-	return renderRoomBlock(l.ev, l.by, l.recipient, r.blockWidth(), expanded)
+	ev := l.ev
+	if r.foldOff {
+		ev.RelaysOthers = false // drawn whole, never opened: the mark is for a fold the reader opened
+	}
+	return r.stamped(renderRoomBlock(ev, l.by, l.recipient, r.blockWidth(), expanded || r.foldOff), l)
 }
 
 // repeatedResume is the resume line as it is told, with its count after the

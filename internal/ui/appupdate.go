@@ -25,6 +25,8 @@ import (
 // spawn arriving, and cmd/wake building the model - and only two are in a
 // position to return a tea.Cmd. One seam instead of seven signatures.
 func (a App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
+	was := a.presence
+	a = a.noticed(msg)
 	// A typed key proves the window has the keyboard, so it heals a focus report
 	// that never arrived. A paste can land in a window without focus, and so can the
 	// wheel; neither proves it.
@@ -49,16 +51,18 @@ func (a App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	next, searchAsk := next.takeSearchAsk()
 	next, blink := next.refocusBlink(a.focus)
 	next, linger := next.armNoticeLinger()
+	next, prsStop := next.takePRsStop()
 	next, upgrade := next.dueUpdateCheck(msg)
 	next, title := next.dueTitle()
 	next = next.helpLaidOut()
 	next = next.rosterSettled(a)
 	next = next.left(a.drawnIDs(), next.drawnIDs()).unseenTold()
 	next = next.rewindowed()
-	if ask == nil && roomAsk == nil && searchAsk == nil && blink == nil && linger == nil && upgrade == nil && title == nil {
+	next = next.awayOffered(msg, was)
+	if ask == nil && roomAsk == nil && searchAsk == nil && blink == nil && linger == nil && upgrade == nil && title == nil && prsStop == nil {
 		return next, cmd
 	}
-	return next, tea.Batch(cmd, ask, roomAsk, searchAsk, blink, linger, upgrade, title)
+	return next, tea.Batch(cmd, ask, roomAsk, searchAsk, blink, linger, upgrade, title, prsStop)
 }
 
 func (a App) update(msg tea.Msg) (tea.Model, tea.Cmd) {

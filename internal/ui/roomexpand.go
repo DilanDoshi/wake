@@ -41,7 +41,7 @@ func (r Room) blockAt(line int) (roomLine, bool) {
 // newest line.
 func (r Room) toggleLine(line int) (Room, bool) {
 	l, ok := r.blockAt(line)
-	if !ok || !roomCollapsible(l.ev, r.blockWidth()) {
+	if !ok || r.foldOff || !roomCollapsible(l.ev, r.blockWidth()) {
 		return r, false
 	}
 	// Copied on write: Room is handed around by value, so flipping in place
@@ -107,10 +107,20 @@ func (r Room) relaid(old Room, lines []roomLine, changed uint64) Room {
 // opens. No lineMoves: the keystroke that reaches this already cleared the
 // selection (App.cleared), so there is nothing to carry across the re-render.
 func (r Room) toggleExpandAll() Room {
+	if r.foldOff {
+		return r // nothing is folded, so there is nothing to open or fold back
+	}
 	r.expandAll = !r.expandAll
 	if !r.expandAll {
 		r.expanded = nil
 	}
+	return r.rerendered()
+}
+
+// rerendered draws every held line again and returns the reader to the newest
+// line: what ⌃E and /groupchat-fold both do to the whole room. No lineMoves, for
+// toggleExpandAll's reason: the key that reaches either already cleared the selection.
+func (r Room) rerendered() Room {
 	r.lineMoves = nil
 	lines := r.said.slice(r.said.first(), r.said.len())
 	first := r.said.first()

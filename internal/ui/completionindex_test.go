@@ -67,7 +67,7 @@ func indexed(names ...string) []indexedPath { return parseIndex("", lsOutput(nam
 func convOver(t *testing.T, dir string) App {
 	t.Helper()
 	fresh(t)
-	return dmApp(nil, Stream{}, "s1", "alex").withSize(200, 40).withRoster(
+	return dmApp(nil, Stream{}, "s1", "alex").withSize(200, completionPaneRows).withRoster(
 		rpc.SessionStatus{ID: "s1", Name: "alex", Dir: dir, State: rpc.StateIdle},
 	)
 }

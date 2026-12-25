@@ -191,7 +191,7 @@ func TestTheMenuIsBoundedHoweverManyMatch(t *testing.T) {
 			for i := range n {
 				many = append(many, fmt.Sprintf("c%04d", i))
 			}
-			a := dmApp(nil, Stream{}, "s1", "alex").withAgents("alex").withSize(200, 40)
+			a := dmApp(nil, Stream{}, "s1", "alex").withAgents("alex").withSize(200, completionPaneRows)
 			a = a.advertising("s1", many...).withDraft("/")
 
 			matched := n + len(wakeVerbs())
@@ -526,3 +526,8 @@ func (a App) advertising(sessionID string, names ...string) App {
 		Session:   &core.SessionFacts{Model: "claude-opus-4-6", SlashCommands: names},
 	})
 }
+
+// completionPaneRows is a pane tall enough to draw every one of Wake's own commands at
+// once (completionRows, with the key line and the composer's chrome): a command added to
+// Wake's set grows it, and a test that reads the window's size needs the room for it.
+const completionPaneRows = 48

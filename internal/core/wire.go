@@ -345,14 +345,17 @@ const (
 
 // wireRateLimit is rate_limit_info. Status is Claude's verdict on the window
 // Type names; Windows carries each window's figure from 2.1.246 on, raw so no
-// window's shape loses the frame (account.go). The rest - the named window's
-// own reset and figure, a warning's threshold, the overage fields - Wake leaves.
+// window's shape loses the frame (account.go). Used and Resets are the named
+// window's own figure and reset, raw for the same reason; a warning's threshold
+// and the overage fields Wake leaves.
 //
 // Cadence: once on a process's first API response, then again whenever a
 // figure changes - a whole percent, or a window resetting - never per turn.
 type wireRateLimit struct {
 	Status  string          `json:"status"`
 	Type    string          `json:"rateLimitType"`
+	Used    json.RawMessage `json:"utilization"`
+	Resets  json.RawMessage `json:"resetsAt"`
 	Windows json.RawMessage `json:"unifiedWindows"`
 }
 
@@ -427,6 +430,7 @@ type wireTaskPatch struct {
 // own JS runtime writes (contrast task_progress's workflow_progress, the
 // stream's snake_case wrapper key).
 type wireWorkflowRun struct {
+	RunID            string             `json:"runId"`
 	TaskID           string             `json:"taskId"`
 	WorkflowName     string             `json:"workflowName"`
 	Summary          string             `json:"summary"`
@@ -451,14 +455,6 @@ type wireMessage struct {
 	// user frames, and a bare string on compaction summaries and
 	// <local-command-stdout> frames.
 	Content json.RawMessage `json:"content"`
-
-	// Usage is the message's own token accounting on an assistant frame, kept
-	// raw and decoded separately (messageUsage). A malformed usage must never
-	// cost the prose beside it: decoding it into the struct here would fail the
-	// whole message and collapse it to a content-free KindUnknown - the
-	// all-or-nothing hazard messageEvents decodes content block-by-block to
-	// avoid, and a RawMessage never fails to capture whatever bytes are there.
-	Usage json.RawMessage `json:"usage"`
 }
 
 // wireBlock is one content block. Thinking blocks also carry "signature"
@@ -532,21 +528,6 @@ func apiErrorText(msg json.RawMessage) string {
 		return ""
 	}
 	return messageText(m.Content)
-}
-
-// messageUsage decodes an assistant message's own usage tolerantly: a malformed
-// one yields no usage rather than an error, so it can never cost the prose the
-// message carried beside it. Here beside the shapes it reads, protocol.go being
-// at its size cap. See wireMessage.Usage for the hazard.
-func messageUsage(raw json.RawMessage) *wireUsage {
-	if len(raw) == 0 {
-		return nil
-	}
-	var u wireUsage
-	if err := json.Unmarshal(raw, &u); err != nil {
-		return nil
-	}
-	return &u
 }
 
 // Goal lifecycle markers. Claude Code's /goal is a genuine headless command: it

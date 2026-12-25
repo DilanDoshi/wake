@@ -83,12 +83,20 @@ come back.
 | `⌃D` open DM | `⌃Y` open right | `⌃B` open below | `⌃W` close pane |
 | `⌃R` activity | `⇞⇟` scroll | `⌃E` expand | `⌃F` jump to an agent |
 | `⌃T` mention mode | `⌃A` show all | `⌥↵`/`⌃J` newline | `⌃]` send now |
+| `End` newest line | `Home` last message you sent | | |
 
 `↑↓` recall your previous prompts into the query bar (Claude Code's own history keys); `⇧↑↓` walk the
 roster instead — including a conversation's running subagents in the right sidebar, a subagent's own nested under it — and `↵` or `⌃D`
 opens the one the cursor is on. The roster's team headers are channels: `↵` or a click on one shows
 only that team's thread in main chat, and `all`, the list's first row, shows everyone again. `⌃O` arms the detach and `↵` finishes it; a second `⌃O` cancels.
 While a completion menu is up, `⌃N`/`⌃P` walk it and `⇥` or `↵` completes. `⇥` does nothing else in main chat or a conversation; `⇧←→` alone move between panes.
+
+Come back to main chat after a few minutes and it says where you left off: a purple `you left off here · 3:25pm` rule above the first
+line that came while you were away, and a row at the top while that rule is above the view, `↑ 32 new since 3:25pm · /since jumps there`.
+`/since` takes you to the rule and, from there, back to the newest line; `/away` lists who said what since, blocked agents first, and
+opens by itself when the window comes back after three minutes out. Scrolled back, a banner under the last row counts what is below:
+`↓ 12 new below · 9 agents · scroll down, End or click here`. `End` on an empty box is the newest line; `Home` is the last message you sent
+in the pane and, again, the one before (`/sent` is the same). All of it is this window's, kept in memory.
 
 To get an agent on screen without walking the roster: `⌃F` (or `/jump [filter]`) opens a box where a few
 letters of a name narrow the fleet, blocked agents first, and `↵` opens the agent in a new column (`⌃B`
@@ -102,8 +110,12 @@ sidebar section is drawn as a box with its team as the top edge; the agents with
 box under `all · N`, which counts the fleet and scrolls with the list; it is a group like a team, with a channel and a chat of its own (`/chat none`). `⌃F` used to fork a conversation; that is
 `/fork` now.
 
+A blocked agent's tool row opens with an amber `?` (a question shows the question itself, cut to the row), and a finished agent whose
+turn printed the address of a pull request in its own repository, one it had not printed before, has `↗ PR #N` under its name until
+it starts working again (it does not say whether the agent opened the PR or only looked at it).
+
 A team's header can also be opened as a **chat of its own**, a pane that shows that team and nothing else (`group chat · backend`): drag the header out,
-Shift-click or Ctrl-click it for a new column, or type `/chat backend`. A plain click on the header still picks the channel in main chat.
+Shift-click or Ctrl-click it for a new column, or type `/chat backend`. A plain click on the header still picks the channel in main chat. `/new` typed in a team's chat starts the agent on that team.
 
 A message to a working agent is read at its next tool boundary and pinned `⧗` until then; `↑` takes
 queued messages back, and `⌃]` takes them back and sends them now, with your draft. In main chat or a team's chat they work on the lines you typed there that no agent has read yet. On an idle
@@ -150,7 +162,7 @@ Flags on the verbs that start a session (`new`, `manager`):
 **Slash commands**
 
 - `/new` takes `--worktree`, `--add-dir`, `--debug-file` and `--debug` too.
-- The other slash commands are `/resume`, `/park`, `/pause`, `/name`, `/task`, `/color`, `/team`, `/quit`, `/adopt`, `/mcp`, `/login`, `/reauth`, `/manager`, `/manager-stop`, `/board`, `/workflows`, `/status`, `/usage`, `/groupchat-filter`, `/wake-name`, `/wake-help`, `/jump`, `/search`, `/fork`, `/chat` and `/friends`.
+- The other slash commands are `/resume`, `/park`, `/pause`, `/name`, `/task`, `/color`, `/team`, `/quit`, `/adopt`, `/mcp`, `/login`, `/reauth`, `/manager`, `/manager-stop`, `/board`, `/workflows`, `/status`, `/usage`, `/prs`, `/groupchat-filter`, `/groupchat-fold`, `/timestamps`, `/since`, `/away`, `/sent`, `/wake-name`, `/wake-help`, `/jump`, `/search`, `/fork`, `/chat` and `/friends`.
 - `/effort` and `/model` configure the session they are addressed to.
 - `/jump [filter]` is `⌃F`.
 - `/search [words]` finds words in any agent's current conversation, newest message first, in a box like the jump box: every word must be in one message, `↵` opens the agent in a new column on the message (`⌃B` below, `⌃D` here), and `⎋` stops the reading. The pane it opens is not following the newest message and says so in a `… newer messages not loaded` line; scrolling to its bottom or clicking that line goes back to the newest page.
@@ -162,10 +174,12 @@ Flags on the verbs that start a session (`new`, `manager`):
   - `/pause @backend` stops the turn of every one that is mid-turn, as `esc` would (one waiting on you is left).
   - `/quit @backend` ends them after a confirm.
   - `/resume backend` wakes the parked ones.
+  - Bare `/resume` opens a picker over the parked sessions and the conversations saved on disk: type to search, `⇥` ticks a row, `⌃A` ticks every row the search shows (again, takes them back) and `↵` brings the ticked ones back, or the cursored one with none ticked. A fleet at its cap gets the ones that fit, and the rest stay in the picker, named.
 - `/wake-name <name>` renames the fleet you are in, so `wake --fleet <name>` and `wake fleets` know it by the new name. The agents already running keep reaching it, and every open window says so. A bare `/wake-name` says what the fleet is called. The unnamed fleet keeps its name.
 - Every window titles its terminal tab with the fleet's name, retitles it on a `/wake-name`, and gives the shell its own title back when you leave.
 - `/status [@who]` shows an agent's own facts — state, ids, model, context, effort, permission mode, team, builds, and what this window holds in memory — without sending it anything, the manager's included.
-- `/usage [@who]` is Wake's own read-only menu over the message box: the account's five-hour and weekly limits and when each resets, every live agent's model, turns, tokens and context left with a fleet total (`s` sorts), and tokens by model. `@who` highlights that agent's row. Nothing is sent to any agent, and `/cost` still reaches one.
+- `/prs [@who]` lists every agent's pull requests (a conversation's agent's, or `@who`'s), each with what GitHub says of it: CI as passed over total, the review, whether it merges. Your fleet's daemon asks once when it opens, by running `gh pr view` for each (so `gh` must be on the `PATH` the fleet started with and signed in), and `r` asks again; nothing polls. What needs you is first, merged and closed last. `↵` opens the agent, `o` the pull request in your browser, `d` hides one from this window. The sidebar's `↗ PR #412` row takes one word once GitHub has answered (`merged`, `closed`, `checks ✘`, `changes`, `approved`, or `review`); a merge made on GitHub shows at the next `/prs` or `r`.
+- `/usage [@who]` is Wake's own read-only menu over the message box: the account's five-hour and weekly limits and when each resets, every live agent's model, turns, tokens and context left with a fleet total (`s` sorts), and tokens by model, in claude's own letters (`k`, `m`, `b`). `@who`, or a bare `/usage` in a conversation, highlights that agent's row and lists its models under it the way claude's own `/usage` does (input, output, cache read and cache write apart, without a dollar figure). Nothing is sent to any agent, and `/cost` still reaches one.
 - `/mcp [@who]` draws Claude Code's own pages for one agent's MCP servers, read from its running session: a list grouped by where each server is configured, a server's page (its status, any error, the command it runs or its URL, its config location, how many tools it has), its tools, and each tool. A page offers what fits the server's state, in Claude Code's order: `View tools` (connected, with tools), `Re-authenticate` and `Clear authentication` (a connected or failed remote server, one reached by a URL, with no static headers), `Reconnect`, `Disable in this project` and `Back`. A server that needs sign-in offers `Authenticate` (it hands your terminal to `claude mcp login`), `Disable in this project` and `Back` instead; a claude.ai connector, signed in on claude.ai, offers `Reconnect` instead of `Authenticate`; a disabled server offers `Enable` and `Back`. `Reconnect` closes the menu on `Reconnected to X.`, and a failure stays on the page and says why. `⌃C` closes the menu and parks the agent in front of you (in main chat, the roster's pick). A fleet started on an older daemon shows no config location until `⌃Q⌃Q` and a reopen.
 - `@who /park`, `@who /quit` and every other command that takes an `@who` is done or refused whoever `who` is (a parked or ended agent, `@all`, a team at rest, a name nobody has), never sent to an agent as text; `@manager /cmd` is still a message to the manager, except `/pause`.
 - A bare `/clear` typed in main chat or a team's chat is Wake's own: it empties that chat in this window and reaches no agent (conversations and `↑` history are kept). `@name /clear`, and `/clear` in a conversation, still clear that agent.
@@ -178,7 +192,7 @@ Flags on the verbs that start a session (`new`, `manager`):
 - In main chat and a team's chat, a draft that is only a mention (`@name`, `@team`, `@all`, `@manager`, an outside session's name) is held in the box, not sent, until words, an image, a `/command` or a `!cmd` follow it.
 - A lone `@name` narrows main chat to that agent's thread, and a lone `@team` to its members'. `⌃A` widens it back to everyone while still addressing them, and `/groupchat-filter off` flips that default.
 - A leading `@"session name"` that names no agent in your fleet is relayed by the manager to that Claude session.
-- When a message in main chat starts with `@`, the menu opens on the agent you messaged last, with the highlight on it, so `↵` or `⇥` addresses it again.
+- When a message in main chat or a team's chat starts with `@`, the menu opens on the agents you have messaged, the newest first with the highlight on it, so `↵` or `⇥` addresses it again; the letters you type keep every one that matches above the rest.
 - `/team <name>` adds an agent to an operator-named team — heading a roster/board section, addressed as `@team` — and keeps its other teams; `/team leave <name>` takes it off one and `/team none` off all. An agent on several teams is drawn in each team's box, and the manager can fan a message out to one with its own tool.
 - An agent can see its team too: `wake status` prints each agent's `team <name>` (`--team <name>` lists everyone on one team), and every ordinary agent starts with a short note on how to ask.
 - Claude sessions know each fleet's manager as `manager-<fleet>`, so managers of several fleets are told apart in Claude's own peer list (`@manager /rename ops` makes it `manager-ops`).
@@ -192,8 +206,9 @@ Flags on the verbs that start a session (`new`, `manager`):
 **What you see**
 
 - `/board` scrolls a fleet bigger than the screen (wheel, `PgUp`/`PgDn`, `Home`/`End`), three tiles across.
+- A long reply from an agent (more than about two dozen rows) folds to six rows in main chat and in team chats, under `⤷ +34 lines · ⌃E or click to expand · ⌃D open DM`; `⌃E` or a click opens it where it stands, and `/groupchat-fold off` turns every fold in main chat and team chats off in that window, so a long reply, peer message or command output draws whole (bare flips it).
 - A long message one Claude session sends another (`↪ sender → recipient`) folds at three rows in main chat and in a conversation; `⌃E` or a click opens it. A conversation draws its own agent's sends the same way. The paragraph a sender's Claude Code appends once it has handled content others wrote is taken off the message; a muted `· may relay others' content` follows the line's head where the message is drawn whole (in main chat, a fold you have opened; in a conversation, any message short enough not to fold).
-- `⌃W` closes a conversation and lets it go, and closes a `/mcp`, `/status`, `/usage` or workflows view that is over it in the same press (a box with a query being typed in it, such as the jump and search boxes or the resume and help search, keeps the key and closes nothing). Opening it again reads its transcript back and puts you on the record you were on, with the draft you had not sent; scrolling to the top reads an older page. A window holds about 3,000 events of one conversation (the oldest go 256 at a time), and a `… newer messages not loaded` banner offers a jump to the newest. A closed conversation is remembered by the window that closed it, for as long as that window stays open.
+- `⌃W` closes a conversation and lets it go, and closes a `/mcp`, `/status`, `/usage`, `/prs` or workflows view that is over it in the same press (a box with a query being typed in it, such as the jump and search boxes or the resume and help search, keeps the key and closes nothing). Opening it again reads its transcript back and puts you on the record you were on, with the draft you had not sent; scrolling to the top reads an older page. A window holds about 3,000 events of one conversation (the oldest go 256 at a time), and a `… newer messages not loaded` banner offers a jump to the newest. A closed conversation is remembered by the window that closed it, for as long as that window stays open.
 - A question that takes several answers draws `[ ]` boxes you tick with `↵`, the option's digit or space, and Next or Submit walks on.
 - A table too narrow for its pane is drawn as records, `Header: value` a line, as Claude Code draws one.
 - A conversation showing a question card scrolls as one page under the wheel. The wheel over the right sidebar scrolls a roster taller than its column, and over a query box a draft taller than the box.

@@ -186,7 +186,7 @@ type Agent struct {
 	// differ, so re-advertising the same 133 commands each turn compares equal.
 	advertised    *commandSet
 	subagentTypes *agentSet // init.agents, pointer-held for advertised's reason. See fleetagents.go.
-	prs           *prSet    // GitHub PRs opened, off the report, pointer-held for advertised's reason. See prSet, statusbar.go.
+	prs           *prSet    // GitHub PRs a session's tools printed, off the report, pointer-held for advertised's reason. See prSet, statusbar.go.
 
 	// goal is the native /goal this agent has active, folded from the live
 	// KindGoal event and from the report. A value struct so Agent stays
@@ -382,9 +382,9 @@ func (f Fleet) WithStatus(st *rpc.Status) Fleet {
 		if s.ContextTokens > 0 {
 			a.ContextTokens = s.ContextTokens
 		}
-		// The report is the only route to these - and to PRs - for a client that
+		// The report is the only route to these for a client that
 		// attached after they were set. See rpc.SessionStatus.Commands.
-		a = a.withCommands(s.Commands).withAgents(s.Agents).withPRs(s.PRs).withCredential(s.Credential)
+		a = a.withCommands(s.Commands).withAgents(s.Agents).withCredential(s.Credential)
 		// The goal both sets and clears from the report (unlike Commands): the
 		// daemon holds it authoritatively, so its snapshot is never spuriously
 		// empty. The live KindGoal fold is the fresher source for a watching client.
@@ -395,6 +395,9 @@ func (f Fleet) WithStatus(st *rpc.Status) Fleet {
 		// captured for the done line (turnclock.go). Before a.State takes the report: it
 		// reads the state this one follows.
 		a = a.turnReported(s.State)
+		// After the clock, and a route of the report's alone like the above: a PR in the report that
+		// opens a turn belongs to that turn (withPRs).
+		a = a.withPRs(s.PRs)
 		// A park or an end forgets it: a wake starts fresh and reports idle directly
 		// (no working report between), so the pre-park summary must not reappear.
 		// inDM goes too - a woken session's first turn must not inherit a stale one.

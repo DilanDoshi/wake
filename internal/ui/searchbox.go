@@ -96,7 +96,7 @@ func (a App) openSearch(query string) App {
 	case len(a.fleet.OnRoster()) == 0:
 		notice.Report("%s", noSearchTarget)
 		return a
-	case a.jumpRoom() < 1:
+	case a.boxRoom() < 1:
 		notice.Report("%s", searchTooShort)
 		return a
 	}
@@ -156,7 +156,7 @@ func (a App) searchKey(m tea.KeyMsg) (App, tea.Cmd, bool) {
 	if m.Type == tea.KeyCtrlC {
 		return a.closeSearch(), nil, true
 	}
-	if a.focus != a.searchBox.Pane || a.jumpRoom() < 1 {
+	if a.focus != a.searchBox.Pane || a.boxRoom() < 1 {
 		// withFocus closes the first; a resize can leave no room for the box. Handled,
 		// because a key a surface declines is one whose App its caller throws away.
 		return a.closeSearch(), nil, true

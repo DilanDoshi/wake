@@ -22,6 +22,9 @@ import (
 // reason Fleet copies. It is the one write path into dms, so there is one place
 // for that to be true.
 func (a App) withDM(id string, dm DM) App {
+	if !dm.stamps.same(a.stamps) { // a conversation opened later is born with the window's setting
+		dm = dm.withStamps(a.stamps)
+	}
 	was, held := a.dms[id]
 	next := make(map[string]*DM, len(a.dms)+1)
 	maps.Copy(next, a.dms)
@@ -567,6 +570,9 @@ func (a App) closeModalsExcept(f string) App {
 	}
 	if a.usageUI.Up && a.usageUI.Pane != f {
 		a = a.closeUsage() // and /usage's
+	}
+	if a.prsUI.Up && a.prsUI.Pane != f {
+		a = a.closePRs() // and /prs's, whose ask is stopped with it
 	}
 	return a
 }

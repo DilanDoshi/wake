@@ -393,14 +393,14 @@ func TestTheBoxFitsEverySizeAndAlwaysDrawsTheCursorsRow(t *testing.T) {
 		for h := 6; h <= 46; h++ {
 			base := blueFleet(t, w, h)
 			a, _ := pressKey(base, kmsg(tea.KeyCtrlF))
-			if base.jumpRoom() < 1 {
+			if base.boxRoom() < 1 {
 				refused++
 				if a.jumpPicker.Open() {
 					t.Fatalf("%dx%d: the box opened in a pane with no row for it", w, h)
 				}
 				continue
 			}
-			if base.jumpRoom() < jumpChrome+1 {
+			if base.boxRoom() < jumpChrome+1 {
 				compact++
 			}
 			a = jumpTyped(a, "blu")
@@ -413,7 +413,7 @@ func TestTheBoxFitsEverySizeAndAlwaysDrawsTheCursorsRow(t *testing.T) {
 				if rowHaving(rows[top:], jumpCursorName(t, a)) < 0 {
 					t.Fatalf("%dx%d at row %d: the cursor's row %q is not drawn:\n%s", w, h, step, jumpCursorName(t, a), strings.Join(rows, "\n"))
 				}
-				if base.jumpRoom() >= jumpChrome+1 && rowHaving(rows[top:], "↑↓") < 0 {
+				if base.boxRoom() >= jumpChrome+1 && rowHaving(rows[top:], "↑↓") < 0 {
 					t.Fatalf("%dx%d at row %d: the box's foot is clipped:\n%s", w, h, step, strings.Join(rows, "\n"))
 				}
 				a, _ = pressKey(a, kmsg(tea.KeyDown))
@@ -452,12 +452,16 @@ func TestOpeningItHidesTheCompletionMenuUnderIt(t *testing.T) {
 	}
 }
 
-// One menu at a time: the effort picker and /status give way, as the resume picker's do.
+// One menu at a time: the /effort box and /status give way, as the resume picker's do.
 func TestOpeningItTakesTheOtherMenusDown(t *testing.T) {
 	a := blueFleet(t, 140, 44)
 	a = a.openPicker(effortCommand, []string{"s1"})
 	a.statusUI = StatusView{Pane: a.focus}
-	a = jumpOpened(t, a)
+	// Not by ⌃F: the /effort box is a search box and holds that key itself.
+	a = a.openJump("")
+	if !a.jumpPicker.Open() {
+		t.Fatal("the jump picker did not open")
+	}
 	if a.picker.Open() {
 		t.Error("the /effort picker stayed up under the jump box")
 	}
