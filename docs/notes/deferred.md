@@ -481,7 +481,8 @@ off `rate_limit_event`. Consciously left out:
   week's is the top-level one draws uncoloured.
 - **Usage outside Wake.** The figure is as of the fleet's last API response; the operator's own `claude`, or
   another machine on the account, moves it with no event, and an idle fleet hears nothing.
-- **The status at the limit itself** is unrecorded; anything past `allowed_warning` draws as the limit.
+- **The status at the limit itself** is unrecorded; anything past `allowed_warning` draws as the limit, and the strip's
+  warning line says `usage limit reached` for it (2026-12-22).
 - **A switch to an account whose window resets at the same instant** with less used keeps the higher figure
   until the new one passes it or the window resets: a lower figure for the same reset is read as a reading
   that arrived late (`daemon/usage.go`'s `older`).
@@ -7080,3 +7081,55 @@ transcript's start (`decisions.md`, 2026-12-17). Left out on purpose:
   and `key NAME esc esc enter` would exit 0 having delivered part of it. Nothing here can make that path answer: on macOS a write to the
   master of a pty whose client has exited succeeds, so a test for the fix could not go red. *Closes with:* `send` exiting on `ok: false`,
   once a platform or a failure that returns it can be reproduced.
+
+- **`TestACardKeepsItsWallsOnARealScreen`'s preview-panel subtest is load-sensitive** (`cmd/wake/cardwallscreen_unix_test.go`): its
+  20 s `await` of the question's first option timed out once in `make cover`, at a load of 22 to 43 with four packages running together
+  (2026-12-24, the gate of #329), with the card half-drawn on the screen dump. It passed in the same run's `-race` lane and 3 of 3
+  isolated on that tree; nothing in that branch touches cards. *Closes with:* hardening the wait, as the other pty waits were
+  (`decisions.md`, the load-flake rounds).
+- **A `!cmd` can print `failed to reclaim what the command started: operation not permitted` for a command that already finished** (bug
+  candidate; `internal/ui/bang.go`'s `bangCleanupFailed`, from `bangKillGroup`). Seen once, as the output of `echo bang-marker-7` in
+  `TestABangsOutputReachesTheAgentItWasTypedTo` (plain lane, load 15 to 25, 2026-12-24, the gate of #329); 200 of 200 isolated. The
+  note is user-visible: the operator sees a cleanup failure for a command that exited cleanly. `core.KillGroup` maps only `ESRCH` to "already
+  finished" (`killGroupError`), so an `EPERM` from `kill(2)` on a group that has just exited is reported as a failure; macOS answers
+  `EPERM` for a group of zombies, which is the likely cause but not confirmed here. *Closes with:* treating `EPERM` on an empty group as gone
+  (the same answer `ESRCH` gets), once a reproduction shows which groups answer it.
+
+## FROM `fix/pr-repo-kept`, 2026-12-23 — what keeping a PR's repository left out
+
+- **A fork's session owns none of the upstream's PRs.** `own` is the `origin` remote only. A contributor whose origin is their fork and who
+  opens a PR to the upstream sees it drawn as `widgets#412`, the upstream's name, not `#412`. *Closes with:* reading the `upstream` remote
+  too, if anyone works that way here.
+- **A remote git rewrites is not read as rewritten.** `url.<base>.insteadOf` (`gh:acme/widgets`), `include` and `includeIf`, `config.worktree`
+  and the global config are not followed: the answer is "no own" and a PR is drawn by its repository, which is the safe side. The ssh
+  aliases read are `github.com-<alias>` and `ssh.github.com`; any other alias of the host names none.
+- **A GitHub Enterprise host is not read**, in the remote or in an address: `prURL` has only ever matched `github.com`, and that includes the
+  data-residency hosts (`*.ghe.com`).
+- **The own repository is read when the session's directory changes, not when its remote changes under it.** A `git remote set-url` in a
+  session's own repository is seen the next time the session's directory changes.
+- **Two other repositories with the same short name and number draw alike**: `a/widgets#7` and `b/widgets#7` are both `widgets#7`. *Closes with:*
+  the owner in the label when two on one bar share a name.
+- **A hung mount under a session's directory stalls the read.** A regular-file check keeps a FIFO out, but `os.Stat` of a path on an
+  unresponsive network mount blocks, and `Origin` runs under the agent's lock. *Closes with:* resolving the origin outside `observe`.
+- **A GitHub username can carry more than the characters read** (an Enterprise Managed User's `handle_SHORTCODE` is read; anything else
+  outside `[A-Za-z0-9_-]` is not): a PR in such an owner is not scraped at all.
+- **Create versus view is still not told.** A PR in the session's own repository that it only read is drawn as `#412`, as one it created.
+
+## FROM `feat/sidebar-ask-lines`, 2026-12-23 — what the sidebar's status rows left out
+
+- **`↗ PR #N` is the turn's own-repository PR, not necessarily one the turn opened.** The scrape cannot tell `gh pr create` from `gh pr view`
+  or a file that names a PR (`daemon/prs.go`), so a turn that only read an own-repository PR shows it. *Closes with:* the daemon marking an
+  address printed by a `gh pr create` result, which needs the call correlated to its result.
+- **A PR printed in a turn this window did not watch start is never named**: one found at attach, or in a turn already running when this
+  window attached, has no stamp to match (`prSet.arrived` is zero). A window that opens after the turn ended shows no row for it either.
+  A manager-spawned agent's first turn is one: no window watched its start, so a PR it opens there shows no row. *Closes with:* the daemon
+  naming a turn's PRs on the report, not the window inferring them.
+- **A report that stops listing a PR makes it forget its stamp**: the 50-PR cap, or a woken agent whose daemon-side list starts empty,
+  replaces the window's set. A later turn that prints that PR again names it, which is the create-versus-view gap above and no new one.
+- **A turn that opens on a blocked report can miss a PR that report names**: `openBlockedTurns` opens the clock after the fold that stamps,
+  so the stamp is the turn before's and never matches. The row is missing, never wrong.
+- **A multi-question ask stays on its first question in the sidebar** while the pane's wizard is on the second or third; the row reads
+  `Card.firstQuestion`. A first-unanswered lookup would read `Card.Choice` and `Typed` on every frame for every blocked row.
+- **A blocked agent whose report names no tool draws no `?` row, whatever its card says.** `rowsFor` cannot read a card, so a row that
+  only a card could make would be counted wrong. Claude emits the tool call before it asks, so this needs an ask whose tool the fold
+  never saw; none has been seen. *Closes with:* the cards in `rosterWindow`'s height count, if one is.

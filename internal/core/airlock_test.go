@@ -383,7 +383,7 @@ var claudeWireVocabulary = wordSet([]string{
 	// The plan's usage windows on rate_limit_info, which the session bar reads
 	// (account.go's sessionUsage).
 	"rateLimitType", "unifiedWindows", "five_hour", "seven_day", "utilization", "resetsAt",
-	"allowed_warning",
+	"allowed_warning", "seven_day_overage_included",
 
 	// How full the window is. Every one of these is unmistakably Claude's
 	// accounting: nothing above the airlock computes a context percentage from
@@ -918,9 +918,11 @@ var notNamedByTheAirlock = map[string]string{
 // 283 → 285: "apiKeySource" and "tokenSource", where a session's login came from,
 // read off init and an initialize receipt's account. api-error-env-key.jsonl,
 // api-error-env-token.jsonl.
-// 285 → 287: "session_state_changed" and "requires_action", claude's own word on
+// 285 → 286: "seven_day_overage_included", the weekly window older claudes name in a
+// warning, which the warning line names as the week. partial-turn.jsonl.
+// 286 → 288: "session_state_changed" and "requires_action", claude's own word on
 // what a session is doing, read in state.go (session-state-*.jsonl, 2026-12-23).
-const policedWordCount = 287
+const policedWordCount = 288
 
 // notWireVocabulary is every remaining string the airlock names: Wake's own
 // error text and the formatting constants. Import paths are skipped

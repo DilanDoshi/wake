@@ -214,18 +214,71 @@ type wireUsageWindow struct {
 // as a key of unifiedWindows.
 const rateLimitSevenDay = "seven_day"
 
+// rateLimitSevenDayOverage is the weekly window that counts overage, a
+// rateLimitType older claudes name (partial-turn.jsonl).
+const rateLimitSevenDayOverage = "seven_day_overage_included"
+
 // planUsage is the five-hour window a rate_limit_info reports, its Week the
-// seven-day one; nil for neither.
+// seven-day one and its Named the window a warning is about; nil for none.
 func planUsage(r *wireRateLimit) *SessionUsage {
-	session, week := planWindow(r, rateLimitFiveHour), planWindow(r, rateLimitSevenDay)
-	if week == nil {
+	session, week, named := planWindow(r, rateLimitFiveHour), planWindow(r, rateLimitSevenDay), namedWindow(r)
+	if week == nil && named == nil {
 		return session
 	}
 	if session == nil {
 		session = &SessionUsage{}
 	}
-	session.Week = &WeekUsage{Used: week.Used, Resets: week.Resets, Warned: week.Warned, Limited: week.Limited}
+	if week != nil {
+		session.Week = &WeekUsage{Used: week.Used, Resets: week.Resets, Warned: week.Warned, Limited: week.Limited}
+	}
+	session.Named = named
 	return session
+}
+
+// namedWindow is the window a warning or a limit is about, off the top level of
+// rate_limit_info; nil for a benign status. A figure or a reset of an unexpected
+// shape costs itself, never the frame.
+func namedWindow(r *wireRateLimit) *NamedWindow {
+	if r == nil || rateLimitNotice(r.Status) == "" {
+		return nil
+	}
+	n := &NamedWindow{Warned: r.Status == rateLimitWarning}
+	switch r.Type {
+	case rateLimitFiveHour:
+		n.Which = LimitSession
+	case rateLimitSevenDay, rateLimitSevenDayOverage:
+		n.Which = LimitWeek
+	}
+	var used *float64
+	if json.Unmarshal(r.Used, &used) == nil && used != nil && *used >= 0 && *used <= maxUsedShare {
+		n.Used = used
+	}
+	var resets *int64
+	if json.Unmarshal(r.Resets, &resets) == nil && resets != nil {
+		n.Resets, _ = resetTime(*resets)
+	}
+	return n
+}
+
+// maxUsedShare bounds a window's share used (1 is the limit): past it, or below
+// zero, a figure is a malformed frame's, and would print as a garbage percent.
+const maxUsedShare = 100
+
+// The Unix times a reset may hold, which are the calendar's years 1 to 9999.
+var (
+	firstReset = time.Date(1, 1, 1, 0, 0, 0, 0, time.UTC).Unix()
+	lastReset  = time.Date(9999, 12, 31, 23, 59, 59, 0, time.UTC).Unix()
+)
+
+// resetTime is a window's reset off a Unix time, false for none: zero, or one no
+// calendar holds. Time.MarshalJSON refuses a year past 9999 (claude's
+// milliseconds read as seconds), and a frame the daemon cannot marshal drops
+// every window it is sent to.
+func resetTime(sec int64) (time.Time, bool) {
+	if sec == 0 || sec < firstReset || sec > lastReset {
+		return time.Time{}, false
+	}
+	return time.Unix(sec, 0), true
 }
 
 // planWindow is one of unifiedWindows, nil when the frame names no figure for
@@ -238,10 +291,14 @@ func planWindow(r *wireRateLimit, name string) *SessionUsage {
 		return nil
 	}
 	var w wireUsageWindow
-	if json.Unmarshal(windows[name], &w) != nil || w.Used == nil || w.Resets == 0 {
+	if json.Unmarshal(windows[name], &w) != nil || w.Used == nil {
 		return nil
 	}
-	u := &SessionUsage{Used: *w.Used, Resets: time.Unix(w.Resets, 0)}
+	resets, ok := resetTime(w.Resets)
+	if !ok {
+		return nil
+	}
+	u := &SessionUsage{Used: *w.Used, Resets: resets}
 	if r.Type == name {
 		u.Warned = r.Status == rateLimitWarning
 		u.Limited = r.Status != "" && r.Status != rateLimitAllowed && !u.Warned
