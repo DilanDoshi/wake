@@ -38,6 +38,25 @@ and the 2026-09-29 audit found over forty entries still reading as open that wer
 
 ---
 
+## FROM `feat/session-state-events`, 2026-12-23 — what claude's state frames left out
+
+- **The states claude sends in an API retry, a usage limit, a compaction, a loop wakeup and a stop mid-turn are unobserved**, as are
+  whether a `rewind_*` request or the handshake's `mcp_reconnect`/`mcp_toggle` send one; the probe could not provoke them (no connector). A claude that never sends `idle` after one would leave the agent reading working, with no silence timer on
+  claude's word to say so. *Closes with:* a recording of each, or the first report of an agent stuck working.
+- **A background subagent's tail reads working, so it blocks the rewind picker (`esc esc` interrupts again), a file restore and a fork,
+  and `/pause` interrupts it**, which a probe saw stop the subagent and its shell (no `result`, `idle` 50 ms later; not recorded). Right by the
+  reading, but a way to lose background work with `/pause`. *Closes with:* the owner's call whether `/pause` should spare an agent whose
+  only activity is a background subagent, and a recording of a rewind picker during a tail.
+- **`requires_action` with no ask Wake holds** (a dialog request, `initialize`'s `pending_user_dialog_requests`) reads working, not
+  blocked: nothing can answer it from here. *Closes with:* a recording of one.
+- **A message written during a tail and then cancelled by an interrupt leaves `owed` set**: the interrupt ends the session `idle` with
+  no `result`, and `idle` clears nothing, so the agent reads working and then silent while claude is idle. A reachable sequence of the
+  class below, not recorded. *Closes with:* a recording of it, and the `cancelled` lifecycle settling it if claude sends one.
+- **A stuck probe counter degrades that agent to the old reading without a log line** (`absorbProbe` admits a reply it never matches can
+  leave one standing). *Closes with:* a log when a counter is above zero across an `idle`, if it is ever seen.
+- **`idle` does not settle a turn Wake thinks it is still owed.** A lost `result` would leave the agent working until the silence
+  limit; claude's `idle` could end that early, but it can arrive after Wake wrote the next message. Nothing was seen stuck.
+
 ## FROM `fix/login-resume-waits-for-login`, 2026-12-21 — what the login-resume wait left out
 
 - **Why the new login took 15-43 s to read is unobserved.** Either the credential is written after the config file names the account,

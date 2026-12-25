@@ -8542,3 +8542,53 @@ PR of its own repository, or opened a file naming one, shows `↗ PR #N` as it w
 (`decisions.md` 2026-12-23 above; `deferred.md`).
 
 `internal/ui/rosterask.go`, `cards.go`, `roster.go`, `internal/render/tool.go`; `rosterask_test.go`, `cmd/wake/sidebarasksscreen_unix_test.go`.
+
+---
+
+## 2026-12-23 — claude's own state frames correct the daemon's reading of a session, in one direction (the owner, via wake-orch: "ok yea do the proposal for the states thing. ok 9th airlock is ok")
+
+Wake infers whether an agent is working, idle or silent from what it is owed (`agent.stateLocked`), and the stream is
+blind in two places: a turn claude starts itself (a background shell's ending wakes it) has no message Wake wrote and no
+lifecycle frame, and a background subagent keeps claude running past the turn's `result`. Both read **idle** while claude
+works, which `agent.go`'s header had conceded since the start. Claude 2.1.357 sends `system/session_state_changed`
+(`running`, `idle`, `requires_action`) when `CLAUDE_CODE_EMIT_SESSION_STATE_EVENTS=1`. Probed live first
+(`docs/superpowers/notes/2026-12-23-session-state-findings.md`), then built:
+
+- **Weighed: claude alone, a correction, a new `rpc` state.** Claude alone cannot say silent, parked, ended or unreachable,
+  says nothing when it hangs, is absent from any claude that does not send it, and its `idle` can arrive after Wake wrote the
+  next message. A new `rpc` state maps one to one onto blocked/working/idle, so it would be a parallel vocabulary and would
+  trip the rank and park totality guards. **Chosen: a correction.** One word is read, `running`: a turn claude is busy in
+  that Wake wrote nothing for reads working. Nothing else moves: `idle` clears nothing Wake owes, `blocked` stays the
+  pending asks' (`requires_action` only keeps the agent from reading idle for the moment before its ask arrives), and
+  **it is never silent on claude's word alone**, since silent is a message Wake wrote and claude did not answer and a
+  background subagent can be quiet past the limit while it works (the dangerous direction: a wrong silent invites a kill).
+- **A probe's `running` is no turn.** Wake's `/model` and `/rename` probes are turns claude runs for Wake and Wake
+  swallows; their `running` arrives while `pendingProbes` is nonzero and is not taken, or every agent would flash working
+  after its first `/model` and the window would draw a done line for a turn nobody had.
+- **Per process, never per version.** The belief lives on the agent and a wake makes a new one; a claude that sends no
+  frame leaves it empty and every reading as before. Nothing keys on a version number.
+- **The frames reach no client.** `fanOut` reads them into the report and stops: the report is what a window follows, and a
+  frame per turn edge per window is traffic for nothing drawn. **No UI change was needed**: the turn clock opens on any
+  working report and the done line is taken at the working-to-idle edge, so a subagent's tail now draws the working line
+  through the result and one done line at idle that counts all of it (it was hidden while the subagent ran and counted the
+  turn alone), and a self-started turn draws a working line and a done line of its own (it drew nothing).
+  `internal/ui/claudestatedone_test.go` pins both, and the readings of a daemon without the frames.
+- **The ninth airlock file, `internal/core/state.go`** (the owner's ruling, the fifth since the first split): the decode
+  hooks `protocol.go`'s one `system` line (`withSessionState`, no line added to a file at the cap) and the frame's words
+  are policed (`session_state_changed`, `requires_action`; `running` and `idle` are plain words, in `deliberatelyGeneric`).
+- **`CLAUDE_CODE_BG_TASKS_REPORT_RUNNING` stays unset.** At 2.1.357 it changed nothing in the background-shell run
+  (`idle` still came at the result with the shell alive); what it is for is not documented anywhere that was found.
+- **A tail now reads working, and what acts on that is Wake's existing rule, not new code** (the code review's find):
+  `esc esc` does not open the rewind picker (`rewindArmable` wants no turn in flight, so the second press interrupts
+  again), a file restore is refused ("this session is working", `restoreRefusal`), a fork is refused as mid-turn
+  (`spawn.go`; the specific background-subagent refusal is now reached only by a claude without the frames), and
+  `/pause` interrupts it. An interrupt there was probed (not recorded) to stop the subagent and its shell and end `idle` with no
+  result; an `esc` already sent one whatever the state, so the change is the picker, restore, fork and `/pause`. It is
+  the right reading (claude is running) and is written down so nobody finds it by surprise. **A `⌃Q` over a tail or a
+  self-started turn marks the agent `leftWorking`** (`reopen.go`), so the reopen sends it one `continue`: a model turn that
+  used to be none, for work the quit's interrupt had stopped. **A probe counter that sticks** (`absorbProbe` admits one
+  can) leaves every later `running` ignored, which is the old reading for that agent: not a regression and not logged.
+- **Not done, deliberately:** `idle` settling a stuck `owed` (a race with the next write, and nothing was seen stuck);
+  `requires_action` with no ask Wake can answer (a dialog request) reads working, not blocked, since there is nothing to
+  answer. *Open:* the states claude sends in an API retry, a usage limit, a compaction and a loop wakeup, none observed.
+  `deferred.md`.
