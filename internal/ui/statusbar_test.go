@@ -162,22 +162,33 @@ func TestTheBarPrefersTheConfirmedModel(t *testing.T) {
 	}
 }
 
-// The PRs this session has opened, named as Claude Code would - one or several -
-// and dropped rather than guessed when it has opened none.
-func TestTheBarShowsThePRsThisSessionOpened(t *testing.T) {
-	one := stripANSI(statusBar(Agent{Cwd: "/tmp/repo", Model: "claude-opus-5", prs: &prSet{nums: []int{29}}}, "", 200, 2))
-	if !strings.Contains(one, "PR #29") {
-		t.Errorf("bar %q has no PR segment", one)
+// prsOf is a set of pull requests as a report carries them.
+func prsOf(prs ...rpc.PR) *prSet { return Agent{}.withPRs(prs).prs }
+
+func ownPR(num int) rpc.PR { return rpc.PR{Repo: "acme/widgets", Num: num, Own: true} }
+
+// The PRs this session's tools printed, named as Claude Code would for the session's own repository -
+// one or several - and by repository for any other, and dropped rather than guessed when there are none.
+func TestTheBarShowsThePRsThisSessionPrinted(t *testing.T) {
+	bar := func(prs *prSet) string {
+		return stripANSI(statusBar(Agent{Cwd: "/tmp/repo", Model: "claude-opus-5", prs: prs}, "", 200, 2))
 	}
 
-	many := stripANSI(statusBar(Agent{Cwd: "/tmp/repo", Model: "claude-opus-5", prs: &prSet{nums: []int{29, 30}}}, "", 200, 2))
-	if !strings.Contains(many, "PR #29, #30") {
-		t.Errorf("bar %q did not list both PRs", many)
+	if got := bar(prsOf(ownPR(29))); !strings.Contains(got, "PR #29") {
+		t.Errorf("bar %q has no PR segment", got)
 	}
-
-	none := stripANSI(statusBar(Agent{Cwd: "/tmp/repo", Model: "claude-opus-5"}, "", 200, 2))
-	if strings.Contains(none, "PR #") {
-		t.Errorf("bar %q drew a PR segment for a session that opened none", none)
+	if got := bar(prsOf(ownPR(29), ownPR(30))); !strings.Contains(got, "PR #29, #30") {
+		t.Errorf("bar %q did not list both PRs", got)
+	}
+	// The owner's report: another repository's #16 and #17 read as this session's own.
+	if got := bar(prsOf(rpc.PR{Repo: "DilanDoshi/wake-landing", Num: 16}, rpc.PR{Repo: "DilanDoshi/wake-landing", Num: 17})); !strings.Contains(got, "PR wake-landing#16, wake-landing#17") {
+		t.Errorf("bar %q drew another repository's PRs as this session's", got)
+	}
+	if got := bar(prsOf(ownPR(412), rpc.PR{Repo: "DilanDoshi/wake-landing", Num: 17})); !strings.Contains(got, "PR #412, wake-landing#17") {
+		t.Errorf("bar %q did not tell its own PR from another repository's", got)
+	}
+	if got := bar(nil); strings.Contains(got, "PR ") {
+		t.Errorf("bar %q drew a PR segment for a session that printed none", got)
 	}
 }
 
@@ -186,7 +197,7 @@ func TestTheBarShowsThePRsThisSessionOpened(t *testing.T) {
 // draws - the same late-attach path Commands and Effort take.
 func TestAReportCarriesThePRsOntoTheBar(t *testing.T) {
 	f := NewFleet().WithStatus(&rpc.Status{Sessions: []rpc.SessionStatus{
-		{ID: "s1", Name: "alex", State: rpc.StateWorking, Cwd: "/tmp/repo", PRs: []int{29, 30}},
+		{ID: "s1", Name: "alex", State: rpc.StateWorking, Cwd: "/tmp/repo", PRs: []rpc.PR{ownPR(29), ownPR(30)}},
 	}})
 	a, ok := f.Agent("s1")
 	if !ok {
@@ -346,7 +357,7 @@ func TestTheStatusBarIsRedrawnWhenItsFactsMove(t *testing.T) {
 		{"the effort changed", func(d DM) DM { d.Agent.Effort = "low"; return d }},
 		// A PR is scraped mid-turn with no other bar fact moving, so barKey has to
 		// carry it or the segment never appears until something else redraws.
-		{"a PR was opened", func(d DM) DM { d.Agent.prs = &prSet{nums: []int{29}}; return d }},
+		{"a PR was opened", func(d DM) DM { d.Agent.prs = prsOf(ownPR(29)); return d }},
 		{"the pane got narrower", func(d DM) DM { return d }},
 		// A turn boundary is what re-reads the branch, so an operator who
 		// checks out another one sees it without anything polling.

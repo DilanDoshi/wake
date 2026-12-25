@@ -107,7 +107,9 @@ A line with no `@` typed in it goes to every running member of the team, once ea
 (`group chat · backend › @kit`), `⌃A` widens it back to the team, and `/groupchat-filter` sets the default for
 every chat. When nobody on the team is running, a line without an `@` is refused (`no one on @backend is
 running · /resume backend wakes them`) and your draft is kept; the history stays. An agent you add with
-`/team` shows up in the chat at once, and one on several teams is in each team's chat.
+`/team` shows up in the chat at once, and one on several teams is in each team's chat. `/new kit` typed in a team's chat
+starts the agent on that team, and the `@kit ` it drafts when it arrives lands in that chat's box; typed in main chat, a
+conversation or the `no team` chat, it starts one with no team (`/team` adds it to one after).
 
 ### The agents with no team
 
@@ -171,6 +173,14 @@ of the conversation you are in.
 with the tool they are waiting on, then working agents stalest-first, then idle. At 30 agents in a
 short terminal the list gets cut — and it is cut from the *idle* end, so what needs you is never
 what disappears. The wheel over the sidebar scrolls the rest into view.
+
+A blocked agent's tool row opens with an amber `?` where a working agent's has `⏺`, and one waiting on a
+question shows the question itself, cut to the row at a word boundary (`? Bind the dev…`). An agent that
+has finished its turn, and whose turn printed the address of a pull request in its own repository that it
+had not printed before, has `↗ PR #320` under its name until it starts working again. It does not say
+whether the agent opened the PR or only looked at it. A pull request of another repository, or one an
+earlier turn printed, is not shown there; the status bar names every one the session's tools printed,
+`#320` for the session's own repository and `wake-landing#17` for another's.
 
 At the top of the sidebar is a **search bar** (three rows). Click it and type a few letters of a name:
 the sidebar narrows to the agents that match, in the order it already had, and a team with no match drops

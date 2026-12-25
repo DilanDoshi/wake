@@ -1,0 +1,122 @@
+<!doctype html>
+<!--
+  The page every Wake design mockup is delivered on. Copy it to /tmp/wake-mockups/<feature>.html and fill it in;
+  docs/mockups.md has the rules. It stays one self-contained file: the CSS and the click-to-zoom script are
+  below, and each frame is a PNG inlined as base64 (replace a <div class="placeholder"> with
+  <img src="data:image/png;base64,..." alt="...">). Nothing here loads from the network.
+
+  Order, top to bottom: title, what is being decided, each option (frames, then a one-line trade-off),
+  the recommendation, the numbered open questions, what is staged, how the frames were made.
+  Delete every comment and every placeholder before handing the page over.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>FEATURE mock-up</title>
+<style>
+:root{color-scheme:dark}
+body{background:#121212;color:#d8d8d8;font:16px/1.55 -apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif;margin:0}
+main{max-width:1240px;margin:0 auto;padding:32px 24px 96px}
+h1{font-size:28px;margin:0 0 4px;color:#fff}
+h2{font-size:21px;margin:48px 0 8px;color:#fff;border-top:1px solid #2c2c2c;padding-top:24px}
+h3{font-size:16px;margin:22px 0 6px;color:#e8e8e8}
+.sub{color:#9a9a9a;margin:0 0 20px}
+code,.k{font:13.5px ui-monospace,SFMono-Regular,Menlo,monospace;background:#1f1f1f;border:1px solid #2d2d2d;border-radius:4px;padding:1px 5px;color:#e6c9bd}
+td code{white-space:nowrap}
+.box{background:#171717;border:1px solid #2d2d2d;border-left:3px solid #d77757;border-radius:6px;padding:14px 18px;margin:18px 0}
+.box p{margin:6px 0}
+.tradeoff{border-left:3px solid #2c2c2c;padding-left:12px;margin:10px 0}
+figure{margin:18px 0 8px}
+figure img{width:100%;height:auto;border:1px solid #2a2a2a;border-radius:6px;display:block;background:#171717;cursor:zoom-in}
+figure.full img{width:2000px;max-width:none;cursor:zoom-out}
+figure.scroll{overflow-x:auto}
+figcaption{color:#a8a8a8;font-size:14px;margin-top:6px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+.grid2 figure,.grid3 figure{margin:6px 0}
+.grid3 img{cursor:default}
+.tag{display:inline-block;font:600 12px/1 ui-monospace,Menlo,monospace;letter-spacing:.04em;text-transform:uppercase;padding:4px 7px;border-radius:4px;margin-right:6px}
+.today{background:#2b2b2b;color:#b9b9b9}
+.new{background:#3b2218;color:#f0a98a}
+.placeholder{aspect-ratio:3/2;display:flex;align-items:center;justify-content:center;background:#171717;border:1px dashed #3a3a3a;border-radius:6px;color:#6f6f6f;font:13px ui-monospace,Menlo,monospace;text-align:center;padding:12px}
+ul,ol{padding-left:22px}
+li{margin:5px 0}
+.q li{margin:10px 0}
+.pick{color:#4eba65;font-weight:600}
+.warn{color:#ffc107}
+small,.note{color:#8d8d8d;font-size:13.5px}
+table{border-collapse:collapse;margin:10px 0;font-size:14px}
+td,th{border:1px solid #2c2c2c;padding:5px 10px;text-align:left;vertical-align:top}
+th{background:#1b1b1b}
+a{color:#b1b9f9}
+</style>
+</head>
+<body>
+<main>
+
+<!-- TITLE: the feature in the owner's words, the command in <code>. Under it, one line that says what the frames are. -->
+<h1>FEATURE: <code>/command</code> in one phrase</h1>
+<p class="sub">Design mock-up, YYYY-MM-DD. Nothing pushed, no PR. Every frame is the real <code>wake</code> binary (<code>BASE</code> at <code>SHA</code>, plus a throwaway prototype) on a scratch socket, driving scripted agents. Paths read <code>/tmp/...</code>; no real session, name or usage figure is on screen.</p>
+
+<!-- WHAT IS BEING DECIDED: the question, in a few lines, and the options by name. -->
+<div class="box"><p><b>What is being decided.</b></p><ul>
+<li>The question, in one line.</li>
+<li>Option A: its name, in one line. Option B: its name, in one line.</li>
+</ul></div>
+
+<!-- EACH OPTION: a numbered h2, the frames, then the one-line trade-off. Today and proposed sit side by side in a
+     .grid2 with the .today and .new tags; a frame that stands alone is a full-width <figure>. Show wide, then narrow
+     (about 80 columns), then short (about 15 rows) where the layout changes. Crop a frame to the part that matters
+     when the rest is chrome; a click zooms the whole figure. -->
+<h2>1. Option A: its name</h2>
+<div class="grid2">
+<figure><div class="placeholder">frame: wide, today</div><figcaption><span class="tag today">today</span> What the frame shows, in a sentence.</figcaption></figure>
+<figure><div class="placeholder">frame: wide, proposed</div><figcaption><span class="tag new">new</span> What the frame shows, in a sentence.</figcaption></figure>
+</div>
+<div class="grid2">
+<figure><div class="placeholder">frame: narrow, today</div><figcaption><span class="tag today">today</span> Narrow window.</figcaption></figure>
+<figure><div class="placeholder">frame: narrow, proposed</div><figcaption><span class="tag new">new</span> Narrow window.</figcaption></figure>
+</div>
+<p class="tradeoff"><b>Trade-off.</b> One line: what this option buys and what it costs.</p>
+
+<h2>2. Option B: its name</h2>
+<div class="grid3">
+<figure><div class="placeholder">frame 1</div><figcaption>A step in the flow.</figcaption></figure>
+<figure><div class="placeholder">frame 2</div><figcaption>The next step.</figcaption></figure>
+<figure><div class="placeholder">frame 3</div><figcaption>The result.</figcaption></figure>
+</div>
+<p class="tradeoff"><b>Trade-off.</b> One line.</p>
+
+<!-- RECOMMENDATION: a pick, said plainly, with the reason. -->
+<h2>Recommendation</h2>
+<ol>
+<li><span class="pick">Option A</span>, because ...</li>
+<li>A detail of the pick that is not obvious.</li>
+</ol>
+
+<!-- OPEN QUESTIONS: numbered, each answerable in a word. -->
+<h2>Open questions for you</h2>
+<ol class="q">
+<li><b>The question in bold:</b> the options and what each costs, so it can be answered with a word.</li>
+<li><b>Another question:</b> ...</li>
+</ol>
+
+<!-- WHAT IS STAGED: everything the frames fake, said plainly. A reader must never take a scripted reply for a real one. -->
+<h2>What is staged</h2>
+<ul>
+<li>The agents are scripted (<code>demo/agent/claude</code>); what they say is authored, not a model's.</li>
+<li>Any faked outside tool, any prototype-only command, any state flipped from inside the tape.</li>
+<li><span class="warn">What the prototype gets wrong</span>, if anything (say where a frame is worse than the real build would be).</li>
+</ul>
+
+<!-- HOW THESE WERE MADE: the base, the prototype's size and where its diff is kept (never committed or pushed), the
+     window sizes, the checks run on the frames. -->
+<h2>How these were made</h2>
+<p class="note">Detached worktree at <code>SHA</code>; the prototype is N files, +A / -D, kept beside this page as <code>FEATURE-prototype.diff</code> and never committed or pushed. Each take: a fresh scratch socket and scratch <code>HOME</code>, VHS at 16 pt, wide W&times;H (about C columns), narrow W&times;H (about 80), short W&times;H. Frames were checked by eye and by an OCR sweep for home paths, account names and usage figures: none.</p>
+
+</main>
+<script>
+document.addEventListener('click',function(e){var f=e.target.closest('figure');if(f&&e.target.tagName==='IMG'&&!f.closest('.grid3')){f.classList.toggle('full');f.classList.toggle('scroll')}})
+</script>
+</body>
+</html>

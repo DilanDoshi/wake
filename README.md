@@ -102,8 +102,12 @@ sidebar section is drawn as a box with its team as the top edge; the agents with
 box under `all · N`, which counts the fleet and scrolls with the list; it is a group like a team, with a channel and a chat of its own (`/chat none`). `⌃F` used to fork a conversation; that is
 `/fork` now.
 
+A blocked agent's tool row opens with an amber `?` (a question shows the question itself, cut to the row), and a finished agent whose
+turn printed the address of a pull request in its own repository, one it had not printed before, has `↗ PR #N` under its name until
+it starts working again (it does not say whether the agent opened the PR or only looked at it).
+
 A team's header can also be opened as a **chat of its own**, a pane that shows that team and nothing else (`group chat · backend`): drag the header out,
-Shift-click or Ctrl-click it for a new column, or type `/chat backend`. A plain click on the header still picks the channel in main chat.
+Shift-click or Ctrl-click it for a new column, or type `/chat backend`. A plain click on the header still picks the channel in main chat. `/new` typed in a team's chat starts the agent on that team.
 
 A message to a working agent is read at its next tool boundary and pinned `⧗` until then; `↑` takes
 queued messages back, and `⌃]` takes them back and sends them now, with your draft. In main chat or a team's chat they work on the lines you typed there that no agent has read yet. On an idle
@@ -150,7 +154,7 @@ Flags on the verbs that start a session (`new`, `manager`):
 **Slash commands**
 
 - `/new` takes `--worktree`, `--add-dir`, `--debug-file` and `--debug` too.
-- The other slash commands are `/resume`, `/park`, `/pause`, `/name`, `/task`, `/color`, `/team`, `/quit`, `/adopt`, `/mcp`, `/login`, `/reauth`, `/manager`, `/manager-stop`, `/board`, `/workflows`, `/status`, `/usage`, `/groupchat-filter`, `/wake-name`, `/wake-help`, `/jump`, `/fork`, `/chat` and `/friends`.
+- The other slash commands are `/resume`, `/park`, `/pause`, `/name`, `/task`, `/color`, `/team`, `/quit`, `/adopt`, `/mcp`, `/login`, `/reauth`, `/manager`, `/manager-stop`, `/board`, `/workflows`, `/status`, `/usage`, `/groupchat-filter`, `/timestamps`, `/wake-name`, `/wake-help`, `/jump`, `/fork`, `/chat` and `/friends`.
 - `/effort` and `/model` configure the session they are addressed to.
 - `/jump [filter]` is `⌃F`.
 - `/chat <team|none>` opens that team's chat, or the one for the agents with no team, in a new column (in a window under 120 columns, in place of the pane on screen); `⌃W` closes it, and a team with nobody on the roster has no chat to open.
@@ -161,10 +165,11 @@ Flags on the verbs that start a session (`new`, `manager`):
   - `/pause @backend` stops the turn of every one that is mid-turn, as `esc` would (one waiting on you is left).
   - `/quit @backend` ends them after a confirm.
   - `/resume backend` wakes the parked ones.
+  - Bare `/resume` opens a picker over the parked sessions and the conversations saved on disk: type to search, `⇥` ticks a row, `⌃A` ticks every row the search shows (again, takes them back) and `↵` brings the ticked ones back, or the cursored one with none ticked. A fleet at its cap gets the ones that fit, and the rest stay in the picker, named.
 - `/wake-name <name>` renames the fleet you are in, so `wake --fleet <name>` and `wake fleets` know it by the new name. The agents already running keep reaching it, and every open window says so. A bare `/wake-name` says what the fleet is called. The unnamed fleet keeps its name.
 - Every window titles its terminal tab with the fleet's name, retitles it on a `/wake-name`, and gives the shell its own title back when you leave.
 - `/status [@who]` shows an agent's own facts — state, ids, model, context, effort, permission mode, team, builds, and what this window holds in memory — without sending it anything, the manager's included.
-- `/usage [@who]` is Wake's own read-only menu over the message box: the account's five-hour and weekly limits and when each resets, every live agent's model, turns, tokens and context left with a fleet total (`s` sorts), and tokens by model. `@who` highlights that agent's row. Nothing is sent to any agent, and `/cost` still reaches one.
+- `/usage [@who]` is Wake's own read-only menu over the message box: the account's five-hour and weekly limits and when each resets, every live agent's model, turns, tokens and context left with a fleet total (`s` sorts), and tokens by model, in claude's own letters (`k`, `m`, `b`). `@who`, or a bare `/usage` in a conversation, highlights that agent's row and lists its models under it the way claude's own `/usage` does (input, output, cache read and cache write apart, without a dollar figure). Nothing is sent to any agent, and `/cost` still reaches one.
 - `/mcp [@who]` draws Claude Code's own pages for one agent's MCP servers, read from its running session: a list grouped by where each server is configured, a server's page (its status, any error, the command it runs or its URL, its config location, how many tools it has), its tools, and each tool. A page offers what fits the server's state, in Claude Code's order: `View tools` (connected, with tools), `Re-authenticate` and `Clear authentication` (a connected or failed remote server, one reached by a URL, with no static headers), `Reconnect`, `Disable in this project` and `Back`. A server that needs sign-in offers `Authenticate` (it hands your terminal to `claude mcp login`), `Disable in this project` and `Back` instead; a claude.ai connector, signed in on claude.ai, offers `Reconnect` instead of `Authenticate`; a disabled server offers `Enable` and `Back`. `Reconnect` closes the menu on `Reconnected to X.`, and a failure stays on the page and says why. `⌃C` closes the menu and parks the agent in front of you (in main chat, the roster's pick). A fleet started on an older daemon shows no config location until `⌃Q⌃Q` and a reopen.
 - `@who /park`, `@who /quit` and every other command that takes an `@who` is done or refused whoever `who` is (a parked or ended agent, `@all`, a team at rest, a name nobody has), never sent to an agent as text; `@manager /cmd` is still a message to the manager, except `/pause`.
 - A bare `/clear` typed in main chat or a team's chat is Wake's own: it empties that chat in this window and reaches no agent (conversations and `↑` history are kept). `@name /clear`, and `/clear` in a conversation, still clear that agent.
@@ -177,7 +182,7 @@ Flags on the verbs that start a session (`new`, `manager`):
 - In main chat and a team's chat, a draft that is only a mention (`@name`, `@team`, `@all`, `@manager`, an outside session's name) is held in the box, not sent, until words, an image, a `/command` or a `!cmd` follow it.
 - A lone `@name` narrows main chat to that agent's thread, and a lone `@team` to its members'. `⌃A` widens it back to everyone while still addressing them, and `/groupchat-filter off` flips that default.
 - A leading `@"session name"` that names no agent in your fleet is relayed by the manager to that Claude session.
-- When a message in main chat starts with `@`, the menu opens on the agent you messaged last, with the highlight on it, so `↵` or `⇥` addresses it again.
+- When a message in main chat or a team's chat starts with `@`, the menu opens on the agents you have messaged, the newest first with the highlight on it, so `↵` or `⇥` addresses it again; the letters you type keep every one that matches above the rest.
 - `/team <name>` adds an agent to an operator-named team — heading a roster/board section, addressed as `@team` — and keeps its other teams; `/team leave <name>` takes it off one and `/team none` off all. An agent on several teams is drawn in each team's box, and the manager can fan a message out to one with its own tool.
 - An agent can see its team too: `wake status` prints each agent's `team <name>` (`--team <name>` lists everyone on one team), and every ordinary agent starts with a short note on how to ask.
 - Claude sessions know each fleet's manager as `manager-<fleet>`, so managers of several fleets are told apart in Claude's own peer list (`@manager /rename ops` makes it `manager-ops`).

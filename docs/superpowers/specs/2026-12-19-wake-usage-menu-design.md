@@ -24,21 +24,22 @@ Figures are made up.
  │ from claude's /usage · 4s ago                                          │││ ○ juno              │
  │                                                                        │││ ○ tern              │
  │ agent                              model        turns tokens▾ ctx left │││ ○ wren              │
- │ orin                               Opus 5.5        41   12.4M      38% │││ ○ lark              │
- │ manager                            Opus 5.5        17    6.1M      61% ││╰─────────────────────╯
- │ rhea                               Sonnet 5.5      26    4.8M      52% ││
- │ juno                               Sonnet 5.5      19    3.9M      74% ││
- │ tern                               Sonnet 5.5      12    2.2M      81% ││
+ │ orin                               Opus 5.5        41   12.4m      38% │││ ○ lark              │
+ │ manager                            Opus 5.5        17    6.1m      61% ││╰─────────────────────╯
+ │ rhea                               Sonnet 5.5      26    4.8m      52% ││
+ │ juno                               Sonnet 5.5      19    3.9m      74% ││
+ │ tern                               Sonnet 5.5      12    2.2m      81% ││
  │ wren                               Haiku 5.5        9    640k      88% ││
  │ lark                               Sonnet 5.5       —       —        — ││
- │ fleet · 7 agents (6 reported)                     124   30.0M          ││
+ │ fleet · 7 agents (1 not counted)                  124   30.0m          ││
  │                                                                        ││
  │ by model            input     output   cache wr   cache rd      total  ││
- │ Opus 5.5              58k       212k       1.4M      16.8M      18.5M  ││
- │ Sonnet 5.5            31k       164k       980k       9.7M      10.9M  ││
+ │ Opus 5.5              58k       212k       1.4m      16.8m      18.5m  ││
+ │ Sonnet 5.5            31k       164k       980k       9.7m      10.9m  ││
  │ Haiku 5.5              9k        22k       110k       499k       640k  ││
  │                                                                        ││
- │ tokens: claude's totals per conversation · turns: since Wake started   ││
+ │ tokens: claude's totals per conversation, as of each agent's last      ││
+ │ finished turn (— means none yet) · turns: since Wake started           ││
  ╰─ ↑↓ scroll · s sorts: tokens · any other key closes ───────────────────╯│
  ╭────────────────────────────────────────────────────────────────────────╮│───────────────────────
  │ >                                                                      ││███████░░░░░░░░░░░  34%
@@ -55,21 +56,22 @@ Figures are made up.
  │ from claude's /usage · 4s ago                                              │
  │                                                                            │
  │ agent                                  model        turns tokens▾ ctx left │
- │ orin                                   Opus 5.5        41   12.4M      38% │
- │ manager                                Opus 5.5        17    6.1M      61% │
- │ rhea                                   Sonnet 5.5      26    4.8M      52% │
- │ juno                                   Sonnet 5.5      19    3.9M      74% │
- │ tern                                   Sonnet 5.5      12    2.2M      81% │
+ │ orin                                   Opus 5.5        41   12.4m      38% │
+ │ manager                                Opus 5.5        17    6.1m      61% │
+ │ rhea                                   Sonnet 5.5      26    4.8m      52% │
+ │ juno                                   Sonnet 5.5      19    3.9m      74% │
+ │ tern                                   Sonnet 5.5      12    2.2m      81% │
  │ wren                                   Haiku 5.5        9    640k      88% │
  │ lark                                   Sonnet 5.5       —       —        — │
- │ fleet · 7 agents (6 reported)                         124   30.0M          │
+ │ fleet · 7 agents (1 not counted)                      124   30.0m          │
  │                                                                            │
  │ by model             input      output    cache wr    cache rd       total │
- │ Opus 5.5               58k        212k        1.4M       16.8M       18.5M │
- │ Sonnet 5.5             31k        164k        980k        9.7M       10.9M │
+ │ Opus 5.5               58k        212k        1.4m       16.8m       18.5m │
+ │ Sonnet 5.5             31k        164k        980k        9.7m       10.9m │
  │ Haiku 5.5               9k         22k        110k        499k        640k │
  │                                                                            │
- │ tokens: claude's totals per conversation · turns: since Wake started       │
+ │ tokens: claude's totals per conversation, as of each agent's last finished │
+ │ turn (— means none yet) · turns: since Wake started                        │
  ╰─ ↑↓ scroll · s sorts: tokens · any other key closes ───────────────────────╯
  ╭────────────────────────────────────────────────────────────────────────────╮
  │ >                                                                          │
@@ -89,8 +91,9 @@ Week       — no plan limits for this login (API key, or signed out)
 
 `↑↓` scroll · `s` cycles the sort (tokens, context left, turns, name) · any other key, esc included, closes
 and is swallowed, as `/status` does · `⌃C` closes and parks. Opens in main chat, a team chat and a DM.
-`/usage @who` (or `@who /usage`) highlights and scrolls to that agent's row; in a DM a bare `/usage`
-highlights its own agent. A team target is refused. `/cost` still goes to the agent.
+`/usage @who` (or `@who /usage`) highlights and scrolls to that agent's row and lists its models under it, in claude's
+own words (`<model>: N input, N output, N cache read, N cache write`, no total, no dollar figure; 2026-12-22); in a DM a
+bare `/usage` does the same for its own agent. A parked agent is not in the table, and `@who` says so. A team target is refused. `/cost` still goes to the agent.
 
 ## Where each number comes from
 

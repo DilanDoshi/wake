@@ -55,9 +55,8 @@ func TestResumeRowsMergeAndDedup(t *testing.T) {
 	}
 }
 
-// Bare /resume in the room walks the disk and opens a multi-select picker over
-// both sources.
-func TestBareResumeOpensMultiInRoom(t *testing.T) {
+// Bare /resume in the room walks the disk and opens a picker over both sources.
+func TestBareResumeOpensInRoom(t *testing.T) {
 	a := parkedFleetApp(t, DiskSession{ID: "stranger1", Dir: "/s", Modified: time.Now()})
 	next, cmd := a.resume("")
 	if cmd == nil {
@@ -68,16 +67,13 @@ func TestBareResumeOpensMultiInRoom(t *testing.T) {
 	if !got.resumePicker.Open() {
 		t.Fatal("the picker did not open after the walk returned")
 	}
-	if !got.resumePicker.Multi {
-		t.Error("the room's picker is not multi-select")
-	}
 	if len(got.resumePicker.Rows) != 2 {
 		t.Errorf("the picker holds %d rows, want the parked session and the stranger", len(got.resumePicker.Rows))
 	}
 }
 
-// Bare /resume inside a DM opens a single-select picker.
-func TestBareResumeOpensSingleInDM(t *testing.T) {
+// Bare /resume inside a DM opens the same picker, ticks and all.
+func TestBareResumeOpensInDM(t *testing.T) {
 	a := parkedFleetApp(t, DiskSession{ID: "stranger1", Dir: "/s", Modified: time.Now()}).openDMWith("live1", "alex")
 	next, cmd := a.resume("")
 	if cmd == nil {
@@ -88,8 +84,8 @@ func TestBareResumeOpensSingleInDM(t *testing.T) {
 	if !got.resumePicker.Open() {
 		t.Fatal("the picker did not open in the DM")
 	}
-	if got.resumePicker.Multi {
-		t.Error("a DM's picker is multi-select; it should be single")
+	if got.resumePicker.Selected == nil {
+		t.Error("a DM's picker cannot tick: it opened with no ticks to hold")
 	}
 }
 

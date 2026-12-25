@@ -1,7 +1,7 @@
 // The frames Wake writes back to a session - part of the airlock; see
 // protocol.go.
 //
-// The airlock is these eight files and nothing else in Wake knows Claude
+// The airlock is these nine files and nothing else in Wake knows Claude
 // Code's stream-json format:
 //
 //	protocol.go    decoding - one wire line in, core.Events out
@@ -12,6 +12,7 @@
 //	control.go     control requests Wake writes, and their receipts
 //	ask.go         an interactive ask's kind and payload, resolved
 //	account.go     the signed-in account, and when a usage limit resets
+//	state.go       claude's own word on whether a session is running, idle or asking
 //
 // internal/core/airlock_test.go enforces that over the whole tree and reads
 // the same list. protocol.go's header carries the full rule.
@@ -501,7 +502,7 @@ func DecodeWorkflowRun(raw []byte) (WorkflowRun, error) {
 	if !ok {
 		status = TaskStatusUnknown
 	}
-	return containedRun(WorkflowRun{TaskID: w.TaskID, Name: w.WorkflowName, Summary: w.Summary, Status: status,
+	return containedRun(WorkflowRun{TaskID: w.TaskID, RunID: runIDOf(w.RunID), Name: w.WorkflowName, Summary: w.Summary, Status: status,
 		Error: w.Error, Started: time.UnixMilli(w.StartTime), Duration: time.Duration(w.DurationMs) * time.Millisecond,
 		Script: w.Script, Progress: workflowSnapshotOf(w.WorkflowProgress)}), nil
 }

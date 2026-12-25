@@ -50,4 +50,29 @@ type SessionUsage struct {
 	// response naming the week alone leaves Resets zero. Here rather than on
 	// Event, which every retained room line copies.
 	Week *WeekUsage `json:"week,omitempty"`
+
+	// Named is the window a warning or a limit is about, nil for a benign
+	// response. A response carrying it alone leaves Resets zero and Week nil.
+	Named *NamedWindow `json:"named,omitempty"`
+}
+
+// LimitWindow is the plan window a verdict is about, by Wake's name for it;
+// empty for one Wake has no name for.
+type LimitWindow string
+
+const (
+	LimitSession LimitWindow = "session"
+	LimitWeek    LimitWindow = "week"
+)
+
+// NamedWindow is the window a rate_limit_event's verdict is about, with that
+// window's own figure and reset: the top-level ones, which every recorded
+// warning carries and unifiedWindows does not. Warned is claude's warning; any
+// other non-benign status is the limit itself. A figure missing is nil, a reset
+// missing is zero.
+type NamedWindow struct {
+	Which  LimitWindow `json:"which,omitempty"`
+	Used   *float64    `json:"used,omitempty"`
+	Resets time.Time   `json:"resets,omitempty"`
+	Warned bool        `json:"warned,omitempty"`
 }

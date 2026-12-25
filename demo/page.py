@@ -438,9 +438,9 @@ def built_section() -> str:
     }{
         note(
             "One place reads Claude's output",
-            "Only eight files in Wake are allowed to read Claude Code's JSON. Everything built on "
+            "Only nine files in Wake are allowed to read Claude Code's JSON. Everything built on "
             "top of them sees Wake's own event type, and a test pins the list of those files so a "
-            "ninth cannot be added quietly.",
+            "tenth cannot be added quietly.",
         )
     }{
         note(

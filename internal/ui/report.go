@@ -71,6 +71,8 @@ type daemonFacts struct {
 	title string // what the fleet's name titles the terminal; see title.go
 	usage *rpc.SessionUsage
 	rows  []string
+
+	maxAgents int // the fleet's cap, zero from a daemon that never said it; see resumeticks.go
 }
 
 // with takes what a seed or a report names; a nil seed - wait for the first
@@ -79,7 +81,7 @@ func (d daemonFacts) with(st *rpc.Status) daemonFacts {
 	if st == nil {
 		return d
 	}
-	d.build, d.usage = st.Build, st.SessionUsage
+	d.build, d.usage, d.maxAgents = st.Build, st.SessionUsage, st.MaxAgents
 	return d
 }
 

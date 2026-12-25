@@ -24,8 +24,12 @@ const (
 	usageTitle    = "Usage"
 	usageChecking = "checking…"
 	usageOtherRun = "(the daemon is another build: restart the fleet if nothing comes)"
-	usageFootnote = "tokens: claude's totals per conversation · turns: since Wake started"
 	usageNone     = "—"
+	usageNoLimit  = "no five-hour limit listed"
+
+	// What the figures count; the turns clause only where the table draws turns.
+	usageTokensNote = "tokens: claude's totals per conversation, as of each agent's last finished turn (" + usageNone + " means none yet)"
+	usageTurnsNote  = "turns: since Wake started"
 
 	planLabelMax   = 14
 	planResetCells = 14 // "resets 12:40am", "resets Mon 3pm"
@@ -115,7 +119,7 @@ func (a App) usageLines(width int) ([]string, int) {
 	if models := modelTable(rows, width); len(models) > 0 {
 		lines = append(append(lines, ""), models...)
 	}
-	lines = append(lines, "", HintStyle.Render(usageFootnote))
+	lines = append(append(lines, ""), footnote(width)...)
 	for i, line := range lines {
 		lines[i] = ansi.Truncate(line, width, ellipsis) // one row each, so the scroll counts what is drawn
 	}
@@ -152,11 +156,7 @@ func (a App) planLines(width int) []string {
 func (a App) planRow(label string, u *rpc.SessionUsage, weekly bool, width int) []string {
 	head := HintStyle.Render(label) + " "
 	if u == nil {
-		missing := usageNone
-		if !a.usageUI.heard || a.usageUI.report.Plan.Checking {
-			missing = usageChecking
-		}
-		return []string{head + HintStyle.Render(missing)}
+		return []string{head + HintStyle.Render(a.missingWindow(!weekly))}
 	}
 	cells := min(width-lipgloss.Width(label)-1-1-usageFigureCells-2-planResetCells, planBarMax)
 	if cells < planBarMin {
@@ -166,16 +166,30 @@ func (a App) planRow(label string, u *rpc.SessionUsage, weekly bool, width int) 
 	if cells > 0 {
 		bar += " "
 	}
-	row, reset := head+bar+figure, HintStyle.Render(resetText(*u, weekly))
+	row, reset := head+bar+figure, HintStyle.Render(resetText(*u, weekly, a.stamps.zone.location()))
 	if lipgloss.Width(row)+2+lipgloss.Width(reset) > width {
 		return []string{row, "  " + reset}
 	}
 	return []string{row + "  " + reset}
 }
 
+// missingWindow is what stands where a window has no figure. It claims only what
+// the reading listed: claude leaves a window out at times (core's plan_test.go).
+func (a App) missingWindow(session bool) string {
+	v := a.usageUI
+	p := v.report.Plan
+	switch {
+	case !v.heard || p.Checking:
+		return usageChecking
+	case session && !p.ReadAt.IsZero() && p.Problem == "":
+		return usageNoLimit
+	}
+	return usageNone
+}
+
 // resetText is when a window resets, or that it has.
-func resetText(u rpc.SessionUsage, weekly bool) string {
-	at := u.Resets.Local()
+func resetText(u rpc.SessionUsage, weekly bool, loc *time.Location) string {
+	at := u.Resets.In(loc)
 	clock := at.Format(usageClock)
 	if weekly {
 		clock = at.Format("Mon ") + strings.Replace(clock, ":00", "", 1)
@@ -192,7 +206,7 @@ func (a App) usageSource() string {
 	p := v.report.Plan
 	last := ""
 	if !p.ReadAt.IsZero() {
-		last = " · last read " + clockText(p.ReadAt)
+		last = " · last read " + clockText(p.ReadAt, a.stamps.zone.location())
 	}
 	switch {
 	case !v.heard && a.daemon.build != version.Build():
@@ -202,12 +216,12 @@ func (a App) usageSource() string {
 	case p.Problem != "":
 		return p.Problem + last
 	case !p.ReadAt.IsZero():
-		return "from claude's /usage · read " + clockText(p.ReadAt)
+		return "from claude's /usage · read " + clockText(p.ReadAt, a.stamps.zone.location())
 	}
 	return ""
 }
 
-func clockText(t time.Time) string { return t.Local().Format(usageClock) }
+func clockText(t time.Time, loc *time.Location) string { return t.In(loc).Format(usageClock) }
 
 // usageAgents is each agent the fleet runs, with what the daemon reported.
 func (a App) usageAgents() []usageAgent {
@@ -295,20 +309,35 @@ func agentTable(rows []usageAgent, width int, by usageSort, aimed string) ([]str
 		if r.knowsContext {
 			leftText = fmt.Sprintf("%d%%", r.contextLeft)
 		}
-		style := TextStyle
-		if r.id == aimed {
-			style, at = AccentStyle, len(out)
+		row := cols.line(r.name, r.model, turnsText, tokensText, leftText)
+		if r.id != aimed {
+			out = append(out, TextStyle.Render(row))
+			continue
 		}
-		out = append(out, style.Render(cols.line(r.name, r.model, turnsText, tokensText, leftText)))
+		at = len(out)
+		out = append(append(out, AccentStyle.Render(row)), modelDetail(r.spend, width)...)
 	}
 	total := "fleet · " + plural(len(rows), "agent")
 	if reported < len(rows) {
-		total += fmt.Sprintf(" (%d reported)", reported)
+		total += fmt.Sprintf(" (%d not counted)", len(rows)-reported)
 	}
 	if cols.model > 0 {
 		cols.name, cols.model = cols.name+1+cols.model, 0
 	}
 	return append(out, TextStyle.Bold(true).Render(cols.line(total, "", fmt.Sprint(turns), humanTokens(tokens), ""))), at
+}
+
+// footnote is what the figures count, wrapped to width rather than cut.
+func footnote(width int) []string {
+	note := usageTokensNote
+	if tableColumns(width).turns > 0 {
+		note += " · " + usageTurnsNote
+	}
+	rows := strings.Split(ansi.Wordwrap(note, width, ""), "\n")
+	for i, row := range rows {
+		rows[i] = HintStyle.Render(row)
+	}
+	return rows
 }
 
 // usageColumns are the table's widths, 0 for a column the pane has no room for.
@@ -363,20 +392,17 @@ func rightAligned(s string, width int) string {
 	return strings.Repeat(" ", max(width-lipgloss.Width(s), 0)) + s
 }
 
-// modelTable is the listed agents' tokens by model, the biggest first; nil for
-// none.
-func modelTable(rows []usageAgent, width int) []string {
+// spendByModel is the spends summed by model, one entry however claude spells an
+// id, the biggest first.
+func spendByModel(spends ...[]core.ModelSpend) []core.ModelSpend {
 	byModel := map[string]core.ModelSpend{}
-	for _, r := range rows {
-		for _, m := range r.spend {
+	for _, spend := range spends {
+		for _, m := range spend {
 			key := modelKey(m.Model)
 			t := byModel[key]
 			byModel[key] = core.ModelSpend{Model: key, Input: t.Input + m.Input, Output: t.Output + m.Output,
 				CacheWrite: t.CacheWrite + m.CacheWrite, CacheRead: t.CacheRead + m.CacheRead}
 		}
-	}
-	if len(byModel) == 0 {
-		return nil
 	}
 	models := make([]core.ModelSpend, 0, len(byModel))
 	for _, m := range byModel {
@@ -385,6 +411,47 @@ func modelTable(rows []usageAgent, width int) []string {
 	slices.SortFunc(models, func(x, y core.ModelSpend) int {
 		return cmp.Or(cmp.Compare(spendTotal(y), spendTotal(x)), cmp.Compare(x.Model, y.Model))
 	})
+	return models
+}
+
+// The aimed agent's listing sits two cells in under its row and hangs a wrapped
+// line two cells further. It wraps one cell short of the room, since a hyphen
+// is written past the limit.
+const (
+	detailIndent = "  "
+	detailMargin = 5
+)
+
+// modelDetail is claude's own listing of an agent's models, as its /usage draws a
+// session's: each model's four counts apart, never a total, and no dollar figure
+// (Wake reads none of claude's). Nothing for an agent with no figure.
+func modelDetail(spend []core.ModelSpend, width int) []string {
+	var out []string
+	for _, m := range spendByModel(spend) {
+		text := fmt.Sprintf("%s: %s input, %s output, %s cache read, %s cache write",
+			m.Model, humanTokens(m.Input), humanTokens(m.Output), humanTokens(m.CacheRead), humanTokens(m.CacheWrite))
+		for i, row := range strings.Split(ansi.Wordwrap(text, width-detailMargin, ""), "\n") {
+			indent := detailIndent
+			if i > 0 {
+				indent += detailIndent
+			}
+			out = append(out, TextStyle.Render(indent+row))
+		}
+	}
+	return out
+}
+
+// modelTable is the listed agents' tokens by model, the biggest first; nil for
+// none.
+func modelTable(rows []usageAgent, width int) []string {
+	spends := make([][]core.ModelSpend, len(rows))
+	for i, r := range rows {
+		spends[i] = r.spend
+	}
+	models := spendByModel(spends...)
+	if len(models) == 0 {
+		return nil
+	}
 	heads := []string{"input", "output", "cache wr", "cache rd", "total"}
 	cells := func(m core.ModelSpend) []string {
 		return []string{humanTokens(m.Input), humanTokens(m.Output), humanTokens(m.CacheWrite), humanTokens(m.CacheRead), humanTokens(spendTotal(m))}

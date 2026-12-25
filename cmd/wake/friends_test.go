@@ -62,10 +62,10 @@ func TestAKeptFriendSurvivesARestartAndAnythingElseReadsAsNone(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if perm := info.Mode().Perm(); perm != friendsFilePerm {
-		t.Errorf("the file is %v, want %v", perm, os.FileMode(friendsFilePerm))
+	if perm := info.Mode().Perm(); perm != stateFilePerm {
+		t.Errorf("the file is %v, want %v", perm, os.FileMode(stateFilePerm))
 	}
-	if err := os.WriteFile(path, []byte("{not json"), friendsFilePerm); err != nil {
+	if err := os.WriteFile(path, []byte("{not json"), stateFilePerm); err != nil {
 		t.Fatal(err)
 	}
 	if got := loadFriend(path); got != "" {

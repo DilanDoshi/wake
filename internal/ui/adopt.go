@@ -297,7 +297,7 @@ func (a App) adoptAll(sources []string) (App, tea.Cmd) {
 			SessionID: minted,
 			ParentID:  source,
 		})
-		a = a.awaitingStart(minted)
+		a = a.awaitingStart(minted, "")
 	}
 	notice.Report("%s %s", adoptingLine(sources), adoptCopies)
 	return a, a.write(adoptFailed, frames...)
