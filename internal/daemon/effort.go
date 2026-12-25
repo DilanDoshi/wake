@@ -86,6 +86,11 @@ func (a *agent) noteEffort(text string) bool {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	a.effort = level
+	if level == core.EffortAuto {
+		// The reply that follows names no level, so nothing would replace one an
+		// earlier probe confirmed.
+		a.confirmedEffort = ""
+	}
 	return true
 }
 

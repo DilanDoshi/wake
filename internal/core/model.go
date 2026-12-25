@@ -19,12 +19,31 @@ package core
 // from a chosen model rather than a model.
 const ModelDefault = "default"
 
-// ModelAliases is what a picker offers, in claude's own order, read off the
-// recorded reply at 2.1.232. Not a validator - see ValidModel.
+// ModelAliases is every alias claude's /model reply lists, in its own order, read off
+// the recorded reply at 2.1.232 (the manager's spawn help names them too; the menu
+// offers ModelChoices and ModelMenuAliases instead). Not a validator - see ValidModel.
 var ModelAliases = []string{
 	"sonnet", "opus", "haiku", "fable", "best",
-	"sonnet[1m]", "opus[1m]", "fable[1m]", "opusplan", ModelDefault,
+	"sonnet[1m]", "opus[1m]", "fable[1m]", ModelOpusPlan, ModelDefault,
 }
+
+// ModelOpusPlan is the alias that plans on Opus and builds on Sonnet: the one
+// alias besides ModelDefault that names no version, so the menu keeps it.
+const ModelOpusPlan = "opusplan"
+
+// ModelChoices is the models the menu offers by version, as full ids: each is
+// one a recorded /model <id> switched a real claude to (model-switch-2-1-358.jsonl,
+// held by ui's TestEveryModelChoiceIsOneTheRecordingSwitchedTo). An alias such as
+// opus moves with releases and never says which, so the menu names these instead;
+// a model not listed is one typed id away.
+var ModelChoices = []string{
+	"claude-opus-5-6", "claude-opus-5-5",
+	"claude-sonnet-5-6", "claude-sonnet-5-5",
+	"claude-haiku-5-5", "claude-fable-5-2",
+}
+
+// ModelMenuAliases is the aliases the menu lists below ModelChoices.
+var ModelMenuAliases = []string{ModelDefault, ModelOpusPlan}
 
 // ValidModel reports whether a name may reach a command line.
 //

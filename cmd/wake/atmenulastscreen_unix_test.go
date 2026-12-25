@@ -2,7 +2,7 @@
 
 package main
 
-// The room's leading @ menu puts the agent this window last messaged first
+// The room's leading @ menu puts the agent this window messaged first
 // (the owner's 2026-12-02 ask; internal/ui/lastmessaged.go), on the real binary.
 // The unit tests decide what counts as messaging and what the menu does with it;
 // this puts the keys, the daemon's round trip and the drawn rows through a pty,
@@ -271,7 +271,7 @@ func TestAtMenuKeepsAWordTypedInFullFirst(t *testing.T) {
 	tellAgent(s, "@"+lastMerge+" ping", "ping")
 
 	if got, cursor := offersAfter(t, s, "@c"); got[0] != "@"+lastMerge || cursor != 0 {
-		t.Fatalf("@c offers %v, want the agent last messaged first: the staging proves nothing otherwise.\n%s", got, s.dump())
+		t.Fatalf("@c offers %v, want the agent messaged first: the staging proves nothing otherwise.\n%s", got, s.dump())
 	}
 	got, cursor := offersAfter(t, s, "@cg")
 	if want := []string{"@cg", "@" + lastMerge}; !slices.Equal(got, want) || cursor != 0 {
@@ -281,6 +281,6 @@ func TestAtMenuKeepsAWordTypedInFullFirst(t *testing.T) {
 	s.send("@cg\t")
 	s.await("> @cg ")
 	if rows := s.rowsWith("> @" + lastMerge); len(rows) != 0 {
-		t.Fatalf("⇥ replaced the word typed in full with the agent last messaged.\n%s", s.dump())
+		t.Fatalf("⇥ replaced the word typed in full with the agent messaged.\n%s", s.dump())
 	}
 }

@@ -42,7 +42,7 @@ func (b *usageBook) note(ev core.Event, now time.Time) bool {
 		b.week, _ = b.week.take(eventReading(core.SessionUsage{Used: w.Used, Resets: w.Resets, Warned: w.Warned, Limited: w.Limited}, now), now)
 	}
 	if u.Resets.IsZero() {
-		return false // the week alone
+		return false // no session window: the week or the named one alone
 	}
 	var changed bool
 	b.session, changed = b.session.take(eventReading(*u, now), now)

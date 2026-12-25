@@ -199,7 +199,7 @@ list for the owner, the usage the run consumed, **and confirmation of cleanup**:
   directory that holds its files;
 - the matching transcript directories under `~/.claude/projects` (the slug of `/private/tmp/wake-qa/…`) and
   `~/.claude/session-env/<id>` removed by literal path, `~/.claude.json` checked for a key naming `$QA_ROOT`,
-  and `~/.wake/friends.json` byte-identical to before (`/friends` previews without writing; `esc` cancels);
+  and `~/.wake/friends.json` and `~/.wake/timestamps.json` byte-identical to before (`/friends` previews without writing and `esc` cancels; `/timestamps` writes, so a run that tries it names `WAKE_TIMESTAMPS_FILE` under `$QA_ROOT`, as it would `WAKE_FRIENDS_FILE`);
 - the worktree kept until the orchestrator says.
 
 ## The pass bar

@@ -272,7 +272,7 @@ func TestResumeRefusesASessionThatIsNotParkedAndSaysWhatIs(t *testing.T) {
 	}
 }
 
-// A bare /resume in the room opens the picker over both sources, multi-select,
+// A bare /resume in the room opens the picker over both sources
 // rather than picking one or refusing (owner's 2026-09-20 ruling: always the
 // picker). With no disk seam wired the picker holds the parked half alone.
 func TestABareResumeInTheRoomOpensThePicker(t *testing.T) {
@@ -291,9 +291,6 @@ func TestABareResumeInTheRoomOpensThePicker(t *testing.T) {
 	if !next.resumePicker.Open() {
 		t.Fatal("a bare /resume did not open the picker")
 	}
-	if !next.resumePicker.Multi {
-		t.Error("the room's picker is not multi-select")
-	}
 	names := map[string]bool{}
 	for _, r := range next.resumePicker.Rows {
 		names[r.Name] = true
@@ -303,9 +300,9 @@ func TestABareResumeInTheRoomOpensThePicker(t *testing.T) {
 	}
 }
 
-// A bare /resume inside a conversation opens the single-select picker too - the
+// A bare /resume inside a conversation opens the same picker, ticks and all - the
 // old one-keypress "resume this pane's parked session" fast path is gone.
-func TestABareResumeInAConversationOpensSingleSelect(t *testing.T) {
+func TestABareResumeInAConversationOpensThePicker(t *testing.T) {
 	a := newRoomApp(t).WithOpenDM("s1", "alex").withSize(160, 30).withRoster(
 		rpc.SessionStatus{ID: "s1", Name: "alex", State: rpc.StateParked},
 		rpc.SessionStatus{ID: "s2", Name: "sydney", State: rpc.StateParked},
@@ -321,8 +318,8 @@ func TestABareResumeInAConversationOpensSingleSelect(t *testing.T) {
 	if !next.resumePicker.Open() {
 		t.Fatal("a bare /resume in a conversation did not open the picker")
 	}
-	if next.resumePicker.Multi {
-		t.Error("a conversation's picker is multi-select; it should be single")
+	if ticked, _, _ := next.resumePickerKey(keyTab); len(ticked.resumePicker.ticked()) != 1 {
+		t.Error("⇥ ticked nothing in a conversation's picker")
 	}
 }
 

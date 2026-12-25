@@ -170,6 +170,11 @@ const (
 	// still arrives as a state rather than degrading to KindUnknown.
 	KindMessageState EventKind = "message_state"
 
+	// KindSessionState is claude's own word on whether the session is running, idle
+	// or waiting on an ask (ClaudeState), sent only when agentEnv asks for it. The
+	// daemon reads it into the agent's state and never draws it.
+	KindSessionState EventKind = "session_state"
+
 	// KindRateLimit reports quota status. Text is the status string.
 	KindRateLimit EventKind = "rate_limit"
 
@@ -717,12 +722,15 @@ type Event struct {
 	// restoring it means interleaving several transcripts, and interleaving
 	// needs a clock.
 	//
-	// **The zero value is load-bearing rather than a gap.** A live event has no
-	// time and never gets one, which is exactly what lets the room's merge
-	// re-order its history without touching a line that arrived while somebody
-	// was reading. A line whose timestamp is missing or unparseable reads as
-	// zero too: a transcript is a file somebody else writes, and losing a turn
-	// over a field the conversation does not depend on is the wrong trade.
+	// **The zero value is not a gap.** An event off the stream has no time, and
+	// nothing in core or the daemon gives it one. A line whose timestamp is missing
+	// or unparseable reads as zero too: a transcript is a file somebody else writes,
+	// and losing a turn over a field the conversation does not depend on is the
+	// wrong trade.
+	//
+	// A window stamps the arrival time on its own copy of a live event, for the time a
+	// head wears (internal/ui/stamps.go). The room places live lines by position, never
+	// by At, so nothing reads that copy as restored, and nothing sends it back.
 	At time.Time `json:"at,omitempty"`
 
 	// Session is what the session itself is running as, when a frame says so.
@@ -730,8 +738,9 @@ type Event struct {
 	// system/init, result and the initialize receipt (its commands) carry any of it.
 	Session *SessionFacts `json:"session,omitempty"`
 
-	// SessionUsage is a KindRateLimit's five-hour window, nil when the frame
-	// names no figure for it (claude before 2.1.246). See account.go.
+	// SessionUsage is a KindRateLimit's plan windows: the five-hour one, its Week
+	// and the window a warning is about (Named); nil when the frame names none.
+	// Non-nil is not a bar reading (claude before 2.1.246). See account.go.
 	SessionUsage *SessionUsage `json:"session_usage,omitempty"`
 }
 

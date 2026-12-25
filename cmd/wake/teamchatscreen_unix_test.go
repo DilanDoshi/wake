@@ -209,9 +209,13 @@ func TestAHeaderClickNeverChangesAChatAndATeamMemberAddedIsInIt(t *testing.T) {
 			n, strings.Contains(s.text(), chatTitle), s.dump())
 	}
 
-	// A new agent put on the team is in the chat and is written to by it.
+	// A new agent put on the team is in the chat and is written to by it. It is started from
+	// main chat, so it starts with no team (newinchatscreen_unix_test.go has the chat's own
+	// /new), and /team puts it on backend from the chat.
+	s.send("\x1b[1;2D") // ⇧←: the keys to main chat
 	s.send("/new w4\r")
 	s.await("@w4 started")
+	s.send("\x1b[1;2C") // ⇧→: back to the chat
 	s.send("@w4 /team backend\r")
 	s.await("assigning")
 	s.settle()

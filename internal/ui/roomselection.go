@@ -55,9 +55,9 @@ func (a App) eachRoomKept(change func(Room) Room) App {
 // a line of yours belongs to each of them, and each decides whether it draws it
 // (admits), so a line a chat hides is an append and no render.
 func (a App) eachRoom(change func(Room) Room) App {
-	a = a.withRoom(change(a.room))
+	a = a.withRoom(change(a.room.withPresence(a.presence, a.awayAfter)))
 	for id, chat := range a.teamChats {
-		a = a.withRoomIn(id, change(chat))
+		a = a.withRoomIn(id, change(chat.withPresence(a.presence, a.awayAfter)))
 	}
 	return a
 }

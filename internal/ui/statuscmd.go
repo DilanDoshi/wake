@@ -43,7 +43,7 @@ type StatusView struct {
 func (v StatusView) Open() bool { return v.Session != "" }
 
 func (a App) status(arg string) (App, tea.Cmd) {
-	a = a.clearDraft()
+	a = a.clearDraft().closePRs() // one menu at a time
 	if agent, ok := a.commandTarget(arg, statusUsage, statusNoTarget); ok {
 		a.statusUI = StatusView{Session: agent.ID, Pane: a.focus, Cwd: agent.Cwd, Branch: gitref.Of(agent.Cwd).Name(), Window: a.windowMemory()}
 	}
