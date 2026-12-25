@@ -21,7 +21,7 @@ func TestSlashUsageDrawsTheFleetsUsageOnAScreen(t *testing.T) {
 			s.await(heardPrefix + "ship it")
 			s.send(usageVerbTyped + "\r")
 			s.await("from claude's /usage")
-			for _, want := range []string{"Usage", "Session", "Week", "Week·Fable", "32%", "Sonnet 5.5", "1.5M",
+			for _, want := range []string{"Usage", "Session", "Week", "Week·Fable", "32%", "Sonnet 5.5", "1.5m",
 				"by model", "fleet · ", "ctx left"} {
 				if !strings.Contains(s.text(), want) {
 					t.Errorf("%d columns: the menu does not show %q:\n%s", cols, want, s.dump())

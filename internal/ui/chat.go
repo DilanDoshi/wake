@@ -193,6 +193,7 @@ type Room struct {
 	// the bottom of the frame - the awareness strip and the notice row first,
 	// the box's own last rows after them.
 	chrome int
+	stamps stampStyle // whether a head wears the time, and where its clock is; see stamps.go
 }
 
 // WithWriting titles the composer for a draft that is an answer rather than a
@@ -359,7 +360,7 @@ func (r Room) appendLine(line roomLine) Room {
 	// is skipped, not done and dropped. A shown line renders as before; the
 	// empty-block guard stays on that path (fold pre-drops blanks, so it is
 	// defensive) and runs before an id is spent.
-	line = withFailedStamp(line)
+	line = withFailedStamp(line).arrived()
 	runs, step := r.runs.step(line, r.said.len(), r.said.first())
 	if step.hides() {
 		return r.folded(runs, step, line.ev)
@@ -406,8 +407,9 @@ func (r Room) appendLine(line roomLine) Room {
 // A **merge** rather than a prepend, because the batches do not all arrive at
 // once: the seed asks about every live session and a resume asks about one more
 // an hour later. The new lines are merged into the leading `hist` lines by
-// time; everything after that is live and is never re-ordered, which is what
-// core.Event.At's zero value is for.
+// time; everything after that is live and is never re-ordered: live lines are
+// placed by position (held[r.hist:]), and the time a live line carries is only the
+// one this window stamped on it (stamps.go).
 //
 // The reader is returned to the newest line only if they were already there -
 // Append's rule, and for Append's reason: somebody who has scrolled back is
@@ -539,14 +541,6 @@ func (r Room) bannerRows() int {
 		return 0
 	}
 	return len(blockLines(roomBanner(r.blockWidth()), true))
-}
-
-func roomRenderedLines(lines []roomLine) int {
-	n := 0
-	for _, line := range lines {
-		n += line.rows
-	}
-	return n
 }
 
 // mergeByTime interleaves two time-ordered runs of restored lines. Stable on a

@@ -2,7 +2,7 @@ package ui
 
 // A room draft with nothing after its mention says nothing, so it is not sent
 // (mention.go's roomRoute.blank, asked in sendRoom). Held as typed: no frame, no
-// echo, no notice, the memory of who was last messaged untouched.
+// echo, no notice, the list of who was messaged untouched.
 
 import (
 	"testing"
@@ -44,8 +44,8 @@ func holdsTheDraft(t *testing.T, mode MentionMode, draft string, key tea.KeyMsg)
 	if got := noticesNow(); got != notices {
 		t.Errorf("%s %q said something: %d notices before, %d after", mode, draft, notices, got)
 	}
-	if a.lastMessaged != someoneElse {
-		t.Errorf("%s %q moved the memory to %q", mode, draft, a.lastMessaged)
+	if newestMessaged(a) != someoneElse {
+		t.Errorf("%s %q moved the memory to %q", mode, draft, newestMessaged(a))
 	}
 }
 
