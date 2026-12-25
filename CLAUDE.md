@@ -1014,6 +1014,7 @@ yet says so in bold.**
 | Release QA | `docs/release-qa.md` (the brief) · `.claude/skills/release-qa/SKILL.md` (`/release-qa <sha>`) · the screen driver `scripts/qa-term.py`, `qa-start.sh`, `qa-wake.sh`, `qa-guard.sh` (tests `scripts/test_qa_term.py`, not in `make ci`) · the scenarios `cmd/wake/livegate_*_unix_test.go` · the scenarios' prompts and what holds them `cmd/wake/liveprompts_unix_test.go` (not live-tagged, so `make ci` runs it) |
 | Demo film, landing site | `demo/` (Python stand-in agent, VHS tapes) · the site generator `demo/page.py` (`--pages-only`: every page and icon, no clips), its words `demo/pagecopy.py`, its CSS and JS `demo/sitestyle.py`, its filming tools `demo/film.sh`, `takecheck.py` and `sweep.py`, its features cards `demo/cardcopy.py`, the keys page `demo/keyspage.py`, its words `demo/keycopy.py`, the keys it lists `demo/keys.py` (read from `internal/ui/legend.go`) → the wake-landing repo · the site's icon `demo/favicon.py`, read from `internal/ui/banner.go` and `theme.go` and held to a golden by `demo/test_favicon.py` · tests `demo/test_*.py` (run `python3 -m unittest discover -s demo`; not part of `make ci`) |
 | Fixture scrubber | `scripts/scrub-fixtures.py` · guard `internal/core/corpus_test.go` |
+| Design mockups | `docs/mockups.md` (the rules: real renders, the page, its look, privacy, the tape's traps) · `docs/mockups/template.html` (the page skeleton and its CSS; no images) |
 
 ## Toolchain
 
@@ -1377,6 +1378,9 @@ first, and read it.
 - `docs/notes/deferred.md` — consciously put off. **Read it before starting a task.**
 - `docs/notes/decisions.md` — rulings not obvious from the code, and recurring failure modes.
 - `docs/notes/bugs.md` — defects somebody watched go wrong.
+- `docs/mockups.md` — **a design question goes to the owner as mockups first**: real renders of a throwaway
+  prototype on one HTML page, in colour, wide, narrow and short, today beside proposed. `docs/mockups/template.html`
+  is the page to copy.
 
 ## Scope discipline
 
