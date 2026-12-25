@@ -55,10 +55,10 @@ import (
 // Copied on write, like dms: Bubble Tea
 // hands models around by value, and a shared map makes a discarded App's wait
 // keep growing.
-func (a App) awaitingStart(id string) App {
-	next := make(map[string]struct{}, len(a.pendingStarts)+1)
+func (a App) awaitingStart(id, pane string) App {
+	next := make(map[string]string, len(a.pendingStarts)+1)
 	maps.Copy(next, a.pendingStarts)
-	next[id] = struct{}{}
+	next[id] = pane
 	a.pendingStarts = next
 	return a
 }
@@ -76,7 +76,7 @@ func (a App) startSettled(id string) App {
 	if _, waiting := a.pendingStarts[id]; !waiting {
 		return a
 	}
-	next := make(map[string]struct{}, len(a.pendingStarts))
+	next := make(map[string]string, len(a.pendingStarts))
 	maps.Copy(next, a.pendingStarts)
 	delete(next, id)
 	a.pendingStarts = next
@@ -105,6 +105,7 @@ func (a App) startArrived(st *rpc.Status) App {
 		if !isTheAwaitedStart(s, a.pendingStarts) {
 			continue
 		}
+		pane := a.pendingStarts[s.ID]
 		a = a.startSettled(s.ID)
 		notice.Report("%s", a.startedNotice(s))
 		switch {
@@ -122,7 +123,7 @@ func (a App) startArrived(st *rpc.Status) App {
 			// operator was on for one that has said nothing yet (owner's
 			// ruling). /fork and `/adopt` always carry a ParentID and take the
 			// arm below.
-			a = a.draftMention(s.Name)
+			a = a.draftMention(pane, s)
 		default:
 			a = a.openDMWith(s.ID, s.Name)
 		}
@@ -148,12 +149,22 @@ func (a App) startArrived(st *rpc.Status) App {
 // types the mention themselves. The same gate decides two rapid `/new`s: the
 // second arrival finds the first's mention still sitting in the box and
 // leaves it rather than clobbering it, so the first spawn keeps the draft.
-func (a App) draftMention(name string) App {
-	if strings.TrimSpace(a.room.Composer().Value()) != "" {
+//
+// pane is where `/new` was typed: a team chat that is still open takes the
+// mention in its own box (owner's 2026-12-23 ask) when the report puts the agent
+// in it, and main chat takes every other - a conversation's box would message the
+// agent it is with, and a chat the agent is not in (a daemon that read no team)
+// would narrow to nothing.
+func (a App) draftMention(pane string, s rpc.SessionStatus) App {
+	if team, chat := teamChatTeam(pane); !chat || !a.isRoom(pane) || !(core.Addressee{Teams: s.TeamList()}).OnTeam(team) {
+		pane = ""
+	}
+	room := a.roomAt(pane)
+	if strings.TrimSpace(room.Composer().Value()) != "" {
 		return a
 	}
-	a.room = a.room.WithComposer(a.room.Composer().WithDraft(agentPrefix + name + " "))
-	return a.retarget()
+	room = room.WithComposer(room.Composer().WithDraft(agentPrefix + s.Name + " "))
+	return a.withRoomAt(pane, room).retarget()
 }
 
 // startedNotice is what a session this client asked for says when it arrives.
@@ -173,7 +184,7 @@ func (a App) startedNotice(s rpc.SessionStatus) string {
 	if s.ParentID != "" {
 		return SnapshotNotice(a.fleet.shown(s.Name), a.parentName(s.ID))
 	}
-	return startedLine(a.fleet.shown(s.Name), s.Label)
+	return startedLine(a.fleet.shown(s.Name), s.Label, s.TeamList())
 }
 
 // isTheAwaitedStart says whether one row of a fleet report is a session this
@@ -212,7 +223,7 @@ func (a App) startedNotice(s rpc.SessionStatus) string {
 // answer depends on the id and the state alone - is a static property of
 // something, which is the only way to close a narrowing on a *value*. See
 // TestTheDecisionThatAStartHasArrivedReadsNothingButTheIdAndTheState.
-func isTheAwaitedStart(s rpc.SessionStatus, pending map[string]struct{}) bool {
+func isTheAwaitedStart(s rpc.SessionStatus, pending map[string]string) bool {
 	_, waiting := pending[s.ID]
 	return waiting && s.State != rpc.StateEnded && s.State != rpc.StateParked
 }

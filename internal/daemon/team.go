@@ -47,24 +47,49 @@ func (a *agent) setTeam(requested string) error {
 		a.teams = nil
 		return nil
 	}
-	// A team is addressed as `@team`, so it may not wear a word the router spends
-	// on something else: `@all` broadcasts and `@manager` reaches the service, and
-	// a team of either name would be a section nothing could address. reservedNames
-	// is the router's own set, so this cannot drift from what routing actually
-	// claims. (A team that collides with a live *agent* name is refused too, but
-	// that check needs the fleet registry and lands with teamOrder - see deferred.md.)
-	if reservedNames[team] {
-		return fmt.Errorf("%q is a reserved routing word, not a team name", team)
-	}
-	// Nor the manager's drawn name: the room offers @manager-<part> as the
-	// manager, and teams route first, so a team of that name would take its mail.
-	if strings.HasPrefix(team, core.ManagerPrefix) {
-		return fmt.Errorf("%q is how a fleet's manager is named, not a team name", team)
+	if err := joinable(team); err != nil {
+		return err
 	}
 	if !slices.Contains(a.teams, team) {
 		a.teams = append(slices.Clone(a.teams), team)
 	}
 	return nil
+}
+
+// joinable is why a canonical team name may not be worn, or nil.
+//
+// A team is addressed as `@team`, so it may not wear a word the router spends on
+// something else: `@all` broadcasts and `@manager` reaches the service, and a team
+// of either name would be a section nothing could address. reservedNames is the
+// router's own set, so this cannot drift from what routing actually claims. (A team
+// that collides with a live *agent* name is refused too, but that check needs the
+// fleet registry and lands with teamOrder - see deferred.md.) Nor the manager's
+// drawn name: main chat offers @manager-<part> as the manager, and teams route
+// first, so a team of that name would take its mail.
+func joinable(team string) error {
+	if reservedNames[team] {
+		return fmt.Errorf("%q is a reserved routing word, not a team name", team)
+	}
+	if strings.HasPrefix(team, core.ManagerPrefix) {
+		return fmt.Errorf("%q is how a fleet's manager is named, not a team name", team)
+	}
+	return nil
+}
+
+// fencedTeam is the canonical team a spawn asks to start on, or why it cannot: the
+// fence /team applies, minus the words that clear, which a start has no use for.
+func fencedTeam(requested string) (string, error) {
+	team, err := rpc.NormalizeTeam(requested)
+	if err != nil {
+		return "", err
+	}
+	if team == "" {
+		return "", fmt.Errorf("%q names no team: leave it out to start on none", requested)
+	}
+	if err := joinable(team); err != nil {
+		return "", err
+	}
+	return team, nil
 }
 
 // leaveTeam takes one session off one team and keeps its others. A team it is not

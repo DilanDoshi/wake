@@ -8,6 +8,33 @@ that" and the answer is not in a commit message.
 
 ---
 
+## 2026-12-23 — `/new` typed in a team's chat starts the agent on that team (the owner, via wake-orch)
+
+The ask: "if you are in a team chat, and you do /new <agent> in that chat it should spawn that agent in that team".
+
+- **The team is set at spawn, not after the arrival.** `rpc.Frame.Team` (one team, spawn only) becomes `Config.Teams`, which
+  `launch` already put on the agent before it was published, so the agent's first report carries the team, its fleet note names
+  the team and its live teammates from launch, and a refusal costs no name and no process. The alternative, a `FrameTeam` once
+  the arrival is seen, needed a second wait beside `pendingStarts`, showed the agent in the `no team` box first, left the note
+  without the team and could half-fail (an agent with its team refused). 2026-10-10's "no spawn flag has one" described the
+  only way a team was set then, not a rule against one.
+- **One fence.** `fencedTeam` is `rpc.NormalizeTeam` plus `joinable`, the reserved routing words and the `manager-` prefix
+  that `setTeam` applies too, so the two cannot drift. It refuses the words that clear (`none`, empty): a start has no use for
+  them. It runs in `configRefusal`, before a name is claimed.
+- **Whose team.** The pane id: `team:<team>` names it, and main chat, a conversation, the no-team chat (`team:none`) and a
+  `main chat / <team>` channel (no chat) name none. The reserved word is never sent. A team nobody runs on still gets the
+  agent: the chat holds its team, not its members, and `/new` is read before `teamLineOf`'s empty-team refusal.
+- **The mention goes where `/new` was typed.** `pendingStarts` maps the id a start waits on to the pane that asked, so a team
+  chat's own box gets the arrival's `@name ` (and narrows to it, as typing it does). A conversation's box would message that
+  agent, and a chat closed meanwhile has none, so both keep main chat's box; so does a chat the report does not put the
+  agent in (a daemon from before the field), which would narrow to nothing.
+- **The started notice says what the report says**: ` · joined @backend` from `TeamList()`, never from what was asked, so a
+  daemon from before the field (which reads it as nothing) starts the agent team-less and the notice does not claim a join.
+- **Not built:** a `--team` flag (the owner asked for the chat's team only; `deferred.md`), a team on `wake new`, and the
+  manager's `spawn_agent`, which is a separate tool and is untouched.
+
+---
+
 ## 2026-12-22 — the `/resume` picker ticks everywhere, ⌃A ticks what the filter shows, and a tick the cap has no slot for stays (the owner, via wake-orch)
 
 The owner's problem: after a `wake stop` (final: the park book is forgotten) every agent comes back by its own `/resume`.
