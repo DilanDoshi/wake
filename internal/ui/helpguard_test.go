@@ -161,8 +161,7 @@ func TestTheHelpCarriesTheKeyLinesTheSurfacesDraw(t *testing.T) {
 	for _, level := range []mcpLevel{mcpList, mcpDetail, mcpTools} {
 		check("/mcp", MCPMenu{Level: level}.keyHint())
 	}
-	check("/resume in main chat", ResumePicker{Multi: true}.keyHint())
-	check("/resume in a conversation", ResumePicker{}.keyHint())
+	check("/resume", ResumePicker{}.keyHint())
 
 	view := WorkflowView{}
 	runs := []workflowRunView{{Status: core.TaskRunning}}
@@ -341,7 +340,7 @@ var teaKeyWords = map[string][]string{
 	"KeyTab": {"⇥"}, "KeyEnter": {"↵"}, "KeyEsc": {"esc"}, "KeySpace": {"space"}, "KeyBackspace": {"⌫"},
 	"KeyPgUp": {"PgUp", "⇞"}, "KeyPgDown": {"PgDn", "⇟"}, "KeyHome": {"Home"}, "KeyEnd": {"End"},
 	"KeyDelete": {"⌦"}, "KeyCtrlU": {"⌃U"}, "KeyCtrlK": {"⌃K"}, "KeyCtrlH": {"⌫"}, // ⌃H is the byte a terminal's ⌫ or ⌃⌫ sends
-	"KeyCtrlD": {"⌃D"}, "KeyCtrlY": {"⌃Y"}, "KeyCtrlB": {"⌃B"}, "KeyCtrlN": {"⌃N"}, "KeyCtrlP": {"⌃P"},
+	"KeyCtrlA": {"⌃A"}, "KeyCtrlD": {"⌃D"}, "KeyCtrlY": {"⌃Y"}, "KeyCtrlB": {"⌃B"}, "KeyCtrlN": {"⌃N"}, "KeyCtrlP": {"⌃P"},
 	"KeyCtrlC": {"⌃C"}, "KeyCtrlF": {"⌃F"}, "KeyShiftUp": {"⇧↑", "⇧↑↓"}, "KeyShiftDown": {"⇧↓", "⇧↑↓"},
 }
 
@@ -356,6 +355,7 @@ var teaKeysNotRead = map[string]bool{"KeyRunes": true}
 var typesInto = map[string][]string{
 	"resumePickerKey": {"KeySpace", "KeyBackspace"},
 	"jumpKey":         {"KeySpace", "KeyBackspace"},
+	"choiceKey":       {"KeySpace", "KeyBackspace"},
 	"barKey":          {"KeySpace", "KeyBackspace"},
 	"workflowKey":     {"KeySpace", "KeyBackspace"},
 	"helpKey":         {"KeySpace"},
@@ -366,6 +366,7 @@ var typesInto = map[string][]string{
 var surfaceHandlers = map[string][][2]string{
 	"boardKey":        {{"board.go", "boardKey"}},
 	"pickerKey":       {{"picker.go", "pickerKey"}},
+	"choiceKey":       {{"choicepicker.go", "choiceKey"}},
 	"rewindKey":       {{"rewind.go", "rewindKey"}},
 	"resumePickerKey": {{"resumepicker.go", "resumePickerKey"}},
 	"jumpKey":         {{"jumppicker.go", "jumpKey"}},

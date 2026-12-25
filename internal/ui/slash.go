@@ -153,6 +153,10 @@ const statusVerb = SlashPrefix + statusCommand
 const usageCommand = "usage"
 const usageVerb = SlashPrefix + usageCommand
 
+// timestampsCommand sets the time on a message head and its zone; no recorded init
+// advertises it. stampscmd.go.
+const timestampsCommand = "timestamps"
+
 // prsCommand lists the fleet's pull requests and what GitHub says of each; no recorded init advertises it. prsmenu.go.
 const prsCommand = "prs"
 const prsVerb = SlashPrefix + prsCommand
@@ -384,6 +388,7 @@ var commands = map[string]func(App, string) (App, tea.Cmd){
 	chatCommand:            App.openChat,
 	usageCommand:           App.usage,
 	prsCommand:             App.prs,
+	timestampsCommand:      App.timestamps,
 }
 
 // clearCommand is the room's own /clear (roomclear.go). The word is claude's, so

@@ -6,8 +6,8 @@ package ui
 // They are closed first, as they are when the pane goes anyway
 // (closeModalsExcept), and the key goes on to close the pane.
 //
-// What is left as it was: a surface with a query being typed - the jump box and
-// the resume and help search boxes, and the workflows' save dialog - swallows ⌃W as
+// What is left as it was: a surface with a query being typed - the jump box, the
+// /model and /effort boxes, the resume and help search boxes, and the workflows' save dialog - swallows ⌃W as
 // a dead key, so a reflex that means delete-a-word elsewhere does not close a pane;
 // the sidebar's bar lets go of the keys and the key then closes the pane, as it
 // always did; and in main chat, which no key closes, nothing is closed by this

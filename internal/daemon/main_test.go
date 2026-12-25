@@ -285,6 +285,8 @@ func runFakeClaude() int {
 		return fakeAsk(sid)
 	case "twoasks":
 		return fakeTwoAsks(sid)
+	case "statefeed":
+		return fakeStateFeed(sid)
 	case "mute":
 		return fakeMute()
 	case memoryScript:
@@ -348,7 +350,9 @@ func runFakeClaude() int {
 	case "credentialenv":
 		return fakeCredentialEnv(sid) // see noapikey_test.go
 	case "probe":
-		return fakeModelProbe(sid)
+		return fakeModelProbe(sid, false)
+	case "probestates":
+		return fakeModelProbe(sid, true) // as "probe", but saying what it is doing: claudestate_e2e_test.go
 	case "renamesync":
 		return fakeRenameSync(sid, false) // see renamesync_test.go
 	case "renamesynclate":
@@ -1230,10 +1234,23 @@ func emitInit(sid string) {
 // at all (session.go). Emitting it before any input used to let the daemon's
 // startup probe fire with no real turn ever in flight to race, which is not
 // the timing this fake exists to exercise.
-func fakeModelProbe(sid string) int {
+func fakeModelProbe(sid string, states bool) int {
 	effort, model := "max", "Opus 5 (1M context)"
 	initSent := false
 	for line := range stdinLines() {
+		// A turn, not a control request: claude sends a state frame for the first
+		// only, and answers the second with a control_response.
+		says := states && isUserLine(line)
+		if states && !says {
+			continue
+		}
+		if says {
+			emitState(sid, "running")
+		}
+		if says && strings.Contains(line, `"text":"/model"`) {
+			touchStateFile("probe-running") // the probe is in flight: held there until the test lets it go
+			waitForStateFile("probe-release")
+		}
 		if !initSent {
 			emitInit(sid)
 			initSent = true
@@ -1254,6 +1271,9 @@ func fakeModelProbe(sid string) int {
 		default:
 			emitText(sid, "echo: "+line)
 			emitResult(sid)
+		}
+		if says {
+			emitState(sid, "idle")
 		}
 	}
 	return 0

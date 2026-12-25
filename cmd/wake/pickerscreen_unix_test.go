@@ -33,7 +33,7 @@ func TestABareEffortDrawsAMenuOnScreen(t *testing.T) {
 	// Claude's own seven levels, two of which --effort does not take. The last
 	// one is the one a five-level list would be missing.
 	s.await("ultracode")
-	if got := s.text(); !strings.Contains(got, "effort for") {
+	if got := s.text(); !strings.Contains(got, "choose effort") {
 		t.Errorf("the menu does not say what it will configure:\n%s", s.dump())
 	}
 }
@@ -127,7 +127,7 @@ func TestThePickerLeavesTheComposerOnScreen(t *testing.T) {
 	withScriptedAgent(t, "")
 	t.Setenv("WAKE_SOCKET", tempSocket(t))
 
-	// Deliberately short: ten options in a thirty-row terminal prove nothing,
+	// Deliberately short: eight rows in a thirty-row terminal prove nothing,
 	// and the overflow is what breaks.
 	s := startWakeInAConversation(t, 100, 16)
 	s.await("ready")
@@ -146,5 +146,10 @@ func TestThePickerLeavesTheComposerOnScreen(t *testing.T) {
 	// is the first thing lost to a block that overflows.
 	if !strings.Contains(s.text(), ">") {
 		t.Errorf("the composer is not on screen under the menu:\n%s", s.dump())
+	}
+	// The menu itself is up, down to the key line: a box taller than its pane is
+	// clipped from the bottom, which takes that line first.
+	if !strings.Contains(s.text(), "↵ choose") {
+		t.Errorf("the menu's key line is not on screen:\n%s", s.dump())
 	}
 }

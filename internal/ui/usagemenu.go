@@ -10,11 +10,12 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 
+	"github.com/DilanDoshi/wake/internal/notice"
 	"github.com/DilanDoshi/wake/internal/rpc"
 )
 
 const (
-	usageUsage  = usageVerb + " shows the fleet's usage, or " + usageVerb + " " + agentPrefix + "<who> highlights that agent's"
+	usageUsage  = usageVerb + " shows the fleet's usage, or " + usageVerb + " " + agentPrefix + "<who> adds that agent's models"
 	usageFailed = "could not ask the daemon for usage"
 	// usageKeys is the view's key line, and the help's (helpcontent.go).
 	usageKeys = "↑↓ ⇞⇟ scroll · s sorts · any other key closes"
@@ -56,6 +57,9 @@ func (a App) usage(arg string) (App, tea.Cmd) {
 			return a, nil
 		}
 		aimed, named = agent.ID, true
+		if agent.State == rpc.StateParked {
+			notice.Report("%s is not running, so /usage does not list it", agent.Name)
+		}
 	} else if agent, ok := a.conversationAgent(); ok {
 		aimed = agent.ID
 	}

@@ -437,3 +437,63 @@ func TestAgentProseWithAQuotedNameConfirmsNothing(t *testing.T) {
 		t.Fatalf("agent prose confirmed model=%q effort=%q, want neither", a.confirmedModel, a.confirmedEffort)
 	}
 }
+
+// /effort auto hands the level back to the model, and the /model reply after it
+// carries no effort clause (model-switch-2-1-358.jsonl), so nothing would ever
+// replace the level an earlier probe confirmed: the roster, the header and the
+// menu's tick kept saying xhigh. Wake records auto when it sees it go by, and a
+// confirmation from before it must not outrank that.
+func TestEffortAutoDropsTheLevelAnEarlierProbeConfirmed(t *testing.T) {
+	a := effortAgent(t)
+	a.effort = core.EffortHigh
+	a.confirmedEffort = core.EffortXHigh
+
+	if !a.noteEffort("/effort auto") {
+		t.Fatal("/effort auto was not recorded")
+	}
+	if got := a.snapshot().Effort; got != core.EffortAuto {
+		t.Fatalf("after /effort auto the agent reports %q, want %q", got, core.EffortAuto)
+	}
+
+	// The clause-less reply that follows it confirms the model and leaves the level.
+	a.incProbe(modelProbe)
+	a.absorbProbe(core.Event{Kind: core.KindAssistantText, Text: "Current model: `Sonnet 5.6 (default)`\nUsage: /model <name>.", LocalCommand: true})
+	if got := a.snapshot().Effort; got != core.EffortAuto {
+		t.Fatalf("the clause-less reply put %q back; want %q", got, core.EffortAuto)
+	}
+
+	// A level chosen afterwards is confirmed as before.
+	a.noteEffort("/effort high")
+	a.incProbe(modelProbe)
+	a.absorbProbe(core.Event{Kind: core.KindAssistantText, Text: "Current model: `Sonnet 5.6 (default)` (effort: high)\nUsage: /model <name>.", LocalCommand: true})
+	if got := a.snapshot().Effort; got != core.EffortHigh {
+		t.Fatalf("a level chosen after auto reports %q, want %q", got, core.EffortHigh)
+	}
+}
+
+// A busy agent runs its commands after the turn, so the probe sent for `/effort xhigh` can
+// answer after `/effort auto` was recorded. That late reply names xhigh, and the clause-less
+// one that follows (the probe for auto) is what has to put the agent back to auto.
+func TestALateProbeReplyDoesNotStrandTheLevelAutoReplaced(t *testing.T) {
+	a := effortAgent(t)
+	a.noteEffort("/effort xhigh")
+	a.noteEffort("/effort auto")
+	a.incProbe(modelProbe)
+	a.absorbProbe(core.Event{Kind: core.KindAssistantText, Text: "Current model: `Opus 5.6` (effort: xhigh)\nUsage: /model <name>.", LocalCommand: true})
+	a.incProbe(modelProbe)
+	a.absorbProbe(core.Event{Kind: core.KindAssistantText, Text: "Current model: `Opus 5.6`\nUsage: /model <name>.", LocalCommand: true})
+	if got := a.snapshot().Effort; got != core.EffortAuto {
+		t.Fatalf("the agent reports %q after auto's own reply, want %q", got, core.EffortAuto)
+	}
+}
+
+// Only auto drops a confirmation: any other level keeps the confirmed one until the probe
+// that follows it answers (the snapshot's rule, TestSnapshotPrefersConfirmedEffort).
+func TestALevelOtherThanAutoKeepsTheConfirmedOneUntilTheProbeAnswers(t *testing.T) {
+	a := effortAgent(t)
+	a.confirmedEffort = core.EffortXHigh
+	a.noteEffort("/effort high")
+	if got := a.snapshot().Effort; got != core.EffortXHigh {
+		t.Fatalf("/effort high dropped the confirmed level: the agent reports %q", got)
+	}
+}

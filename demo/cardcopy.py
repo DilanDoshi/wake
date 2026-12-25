@@ -179,7 +179,8 @@ CARD_GROUPS = [
                 "account's five-hour and weekly limits and when each resets, every live "
                 "agent's model, turns, tokens and context left with a fleet total (press "
                 "<code>s</code> to sort), and tokens by model. <code>/usage @omar</code> "
-                "opens it with omar's row highlighted. It is read-only, and nothing is sent "
+                "opens it with omar's row highlighted and its models listed under it, the way "
+                "Claude's own usage page lists them, without a dollar figure. It is read-only, and nothing is sent "
                 "to any agent.",
             ),
             card(

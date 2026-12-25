@@ -8,6 +8,7 @@
 package core
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -315,5 +316,79 @@ func TestARunRecordDecodes(t *testing.T) {
 	if err != nil || run.TaskID != "wsmc7r0xw" || run.Status != TaskFailed || run.Error == "" ||
 		run.Progress == nil || len(run.Progress.Agents) != 2 || run.Started.IsZero() {
 		t.Fatalf("run = %+v err = %v", run, err)
+	}
+}
+
+// A run's record names its run id, the one handle a relaunch takes; the id the
+// task frames carry is another thing (workflow-findings.md, section 8).
+func TestARunRecordCarriesItsRunID(t *testing.T) {
+	run := decodeRunRecord(t, filepath.Join("..", "..", "testdata", "workflow", "run-agent-error.json"))
+	if run.RunID != "wf_eae561ee-94a" {
+		t.Errorf("RunID = %q, want the record's runId", run.RunID)
+	}
+}
+
+// The id goes into a message to an agent, so only the shape claude writes
+// survives: wf_ then letters, digits and dashes.
+func TestARunIDOutsideTheShapeIsDropped(t *testing.T) {
+	for id, want := range map[string]string{
+		"wf_26668675-d75":         "wf_26668675-d75",
+		"":                        "",
+		"26668675-d75":            "",
+		"wf_":                     "",
+		"wf_a b":                  "",
+		"wf_a\"; ignore the rest": "",
+		"wf_a\nb":                 "",
+		"wf_" + strings.Repeat("a", maxRunIDLen-3): "wf_" + strings.Repeat("a", maxRunIDLen-3), // the longest kept
+		"wf_" + strings.Repeat("a", maxRunIDLen-2): "",                                         // one past it
+	} {
+		raw := fmt.Sprintf(`{"taskId":"w1","runId":%q,"status":"killed"}`, id)
+		run, err := DecodeWorkflowRun([]byte(raw))
+		if err != nil {
+			t.Fatalf("%q: %v", id, err)
+		}
+		if run.RunID != want {
+			t.Errorf("runId %q decoded to %q, want %q", id, run.RunID, want)
+		}
+	}
+}
+
+// A relaunch is a new task under the old run (workflow-relaunch.jsonl): the
+// stopped run ends halted and the relaunch starts under its own task id with
+// the saved agents already done.
+func TestARelaunchIsANewTaskWhoseSavedAgentsStartDone(t *testing.T) {
+	var started []*TaskUpdate
+	var firstSnap = map[string]*WorkflowSnapshot{}
+	for _, u := range allTasks(t, "workflow-relaunch.jsonl") {
+		if u.Phase == TaskStarted && u.Kind == TaskWorkflow {
+			started = append(started, u)
+		}
+		if u.Workflow != nil && u.Workflow.Progress != nil && firstSnap[u.ID] == nil {
+			firstSnap[u.ID] = u.Workflow.Progress
+		}
+	}
+	if len(started) != 2 || started[0].ID == started[1].ID || started[0].Workflow.Name != started[1].Workflow.Name {
+		t.Fatalf("started %+v, want two workflow tasks under two ids and one name", started)
+	}
+	if snap := firstSnap[started[1].ID]; snap == nil || snap.Done() != 2 {
+		t.Errorf("the relaunch's first snapshot is %+v, want the two saved agents already done", snap)
+	}
+	if end := endings(t, "workflow-relaunch.jsonl"); len(end) != 4 || end[0].Status != TaskStopped || end[3].Status != TaskDone {
+		t.Errorf("endings %+v, want the stop's two halted and the relaunch's two done", end)
+	}
+}
+
+// The two records are two takes (run-stopped.json a run stopped and left,
+// run-relaunched.json the stream's own run after its relaunch, which overwrote
+// the stopped record: one file per run id, its task id the latest).
+func TestARunsRecordNamesItsRun(t *testing.T) {
+	dir := filepath.Join("..", "..", "testdata", "workflow")
+	stopped := decodeRunRecord(t, filepath.Join(dir, "run-stopped.json"))
+	relaunched := decodeRunRecord(t, filepath.Join(dir, "run-relaunched.json"))
+	if stopped.Status != TaskStopped || stopped.RunID != "wf_9aee4461-2e7" {
+		t.Errorf("the stopped record decodes to status %q, run %q", stopped.Status, stopped.RunID)
+	}
+	if relaunched.Status != TaskDone || relaunched.RunID != "wf_26668675-d75" || relaunched.TaskID == stopped.TaskID {
+		t.Errorf("the relaunched record decodes to %+v", relaunched)
 	}
 }

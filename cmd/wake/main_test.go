@@ -122,6 +122,13 @@ func TestMain(m *testing.M) {
 		fmt.Fprintln(os.Stderr, "test friends file:", err)
 		os.Exit(1)
 	}
+	// Nor the owner's times (~/.wake/timestamps.json), which default to on: every
+	// wake here keeps them off, so no head carries a time unless its test asks.
+	timestampsKept := filepath.Join(configHome, timestampsFile)
+	if err := keepTimestamps(timestampsKept, false, ""); err != nil || os.Setenv(timestampsFileEnv, timestampsKept) != nil {
+		fmt.Fprintln(os.Stderr, "test timestamps file:", err)
+		os.Exit(1)
+	}
 	code := m.Run()
 	_ = leaseW.Close()
 	_ = leaseR.Close()

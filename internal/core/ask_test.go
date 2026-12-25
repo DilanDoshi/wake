@@ -151,9 +151,11 @@ func TestEveryRecordedAskIsClassifiedFromItsOwnWireFields(t *testing.T) {
 		// I7's ⇧⇥ needs nothing from the airlock. The mode-set pair is the
 		// sharpest: its first Write asks and its second, after the mode change,
 		// does not appear here at all because no ask was raised for it.
-		{AskPermission, 14, "ordinary permission asks, none of which carries requires_user_interaction"},
-		// 7 since question-multiselect.jsonl, the one multi-select ask.
-		{AskChoice, 7, "AskUserQuestion asks, each carrying questions"},
+		// 14 → 19 with the five the session-state recordings hold.
+		{AskPermission, 19, "ordinary permission asks, none of which carries requires_user_interaction"},
+		// 7 since question-multiselect.jsonl, the one multi-select ask; 8 with
+		// session-state-ask.jsonl's question.
+		{AskChoice, 8, "AskUserQuestion asks, each carrying questions"},
 		// 3 since the permission-mode spike, which added exactly one:
 		// mode-cycle's ExitPlanMode, raised by a session put into plan mode by
 		// a set_permission_mode control request rather than by

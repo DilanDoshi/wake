@@ -1318,7 +1318,7 @@ func TestAgentEnvTurnsOnFileCheckpointingUnlessTheOperatorNamedIt(t *testing.T) 
 	}
 
 	optedOut := []string{"PATH=/usr/bin", fileCheckpointingEnv + "=false"}
-	if got := agentEnv(optedOut, false); !slices.Equal(got, optedOut) {
+	if got := agentEnv(optedOut, false); !slices.Contains(got, fileCheckpointingEnv+"=false") || slices.Contains(got, fileCheckpointingEnv+"=true") {
 		t.Errorf("agentEnv(%q) = %q, want the operator's own value left alone", optedOut, got)
 	}
 }

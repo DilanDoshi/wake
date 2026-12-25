@@ -133,7 +133,7 @@ func resumePressed(t testing.TB, a App, keys ...tea.KeyMsg) App {
 }
 
 func TestTheResumeSearchEditsAtItsCaret(t *testing.T) {
-	a := openPicker(twoRows(), false)
+	a := openPicker(twoRows())
 	a = resumePressed(t, a, runeKey("a"), runeKey("b"), runeKey("c"), kmsg(tea.KeyLeft), runeKey("x"))
 	if q, back := a.resumePicker.Query, a.resumePicker.Back; showCaret(q, back) != "abx|c" {
 		t.Fatalf("a b c ← x gave %s, want abx|c", showCaret(q, back))
@@ -161,7 +161,7 @@ func TestTheResumeSearchEditsAtItsCaret(t *testing.T) {
 }
 
 func TestMovingTheResumeCaretKeepsItsCursorAndEditingHomesIt(t *testing.T) {
-	a := openPicker(twoRows(), false)
+	a := openPicker(twoRows())
 	a.resumePicker.Cursor = 1
 	a = resumePressed(t, a, kmsg(tea.KeyLeft), kmsg(tea.KeyHome))
 	if a.resumePicker.Cursor != 1 {
@@ -188,8 +188,8 @@ func TestTheResumeSearchDrawsItsCaretUnlessTheWindowIsBlurred(t *testing.T) {
 }
 
 func TestTheKeysWakeClaimsStaySwallowedInTheResumeSearch(t *testing.T) {
-	for _, k := range []tea.KeyType{tea.KeyCtrlW, tea.KeyCtrlA, tea.KeyCtrlE, tea.KeyCtrlV, tea.KeyCtrlT, tea.KeyCtrlD} {
-		a := resumePressed(t, openPicker(twoRows(), false), runeKey("a"), runeKey("b"), kmsg(tea.KeyLeft))
+	for _, k := range []tea.KeyType{tea.KeyCtrlW, tea.KeyCtrlE, tea.KeyCtrlV, tea.KeyCtrlT, tea.KeyCtrlD} {
+		a := resumePressed(t, openPicker(twoRows()), runeKey("a"), runeKey("b"), kmsg(tea.KeyLeft))
 		after := resumePressed(t, a, kmsg(k))
 		if after.resumePicker.Query != "ab" || after.resumePicker.Back != 1 {
 			t.Errorf("%s changed the search: %s", tea.Key{Type: k}.String(), showCaret(after.resumePicker.Query, after.resumePicker.Back))

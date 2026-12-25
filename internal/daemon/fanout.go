@@ -45,6 +45,14 @@ func (s *server) fanOut(a *agent) {
 		if a.observe(ev) {
 			s.noteReady(a)
 		}
+		// Claude's own word on what the session is doing is read into the state and
+		// drawn nowhere, so it reaches no client: only the report it may change does.
+		if ev.Kind == core.KindSessionState {
+			if a.changed() {
+				s.pushStatus()
+			}
+			continue
+		}
 		s.noteWorldEvent(a, ev)
 		s.spend.note(a.id, ev)
 		// Before the broadcast, so the resume is armed by the time a client

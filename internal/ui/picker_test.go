@@ -4,7 +4,7 @@ package ui
 // it sends.
 
 import (
-	"strings"
+	"slices"
 	"testing"
 
 	tea "github.com/charmbracelet/bubbletea"
@@ -120,46 +120,6 @@ func TestEscapeClosesThePickerAndSendsNothing(t *testing.T) {
 	}
 }
 
-// The typed escape hands back a half-written command rather than opening a
-// second input mode. What the operator finishes has an argument, so the fence
-// no longer claims it.
-func TestTheTypedEscapeLeavesADraftRatherThanOpeningAnInput(t *testing.T) {
-	fresh(t)
-	conn, sent := pipeClient(t)
-	a := dmApp(conn, Stream{}, "s1", "alex").withAgents("alex").withSize(160, 30)
-
-	m, _ := typeAndSubmit(a, SlashPrefix+modelCommand)
-	got := m.(App)
-	at := -1
-	for i, option := range got.picker.Options {
-		if option == typedEscape {
-			at = i
-		}
-	}
-	if at < 0 {
-		t.Fatalf("the model picker offers no typed escape: %v", got.picker.Options)
-	}
-	for range at {
-		got, _ = pressKey(got, tea.KeyMsg{Type: tea.KeyDown})
-	}
-	after, cmd := pressKey(got, tea.KeyMsg{Type: tea.KeyEnter})
-
-	if after.picker.Open() {
-		t.Error("the typed escape left the picker up")
-	}
-	if want := SlashPrefix + modelCommand + " "; after.composer().Value() != want {
-		t.Errorf("the composer holds %q, want %q", after.composer().Value(), want)
-	}
-	if cmd != nil {
-		go func() { _ = runCmdQuietly(cmd) }()
-	}
-	select {
-	case f := <-sent:
-		t.Errorf("the typed escape wrote %+v; it sends nothing", f)
-	default:
-	}
-}
-
 // The direct regression for the finding that made Picker its own type.
 //
 // Cards.Reconcile rebuilds the open set from every fleet report and drops what
@@ -183,86 +143,17 @@ func TestAPickerSurvivesAStatusPush(t *testing.T) {
 	}
 }
 
-// A second command replaces the first rather than stacking: it is somebody
-// changing their mind, not a second question.
-func TestASecondCommandReplacesThePicker(t *testing.T) {
+// A second picker replaces the first rather than stacking: it is somebody
+// changing their mind, not a second question. (The /model and /effort menus are
+// search boxes that hold every key, so the second is opened by a Wake path, not typed.)
+func TestASecondPickerReplacesTheFirst(t *testing.T) {
 	fresh(t)
 	conn, _ := pipeClient(t)
 	a := dmApp(conn, Stream{}, "s1", "alex").withAgents("alex").withSize(160, 30)
 
-	m, _ := typeAndSubmit(a, SlashPrefix+effortCommand)
-	m, _ = typeAndSubmit(m.(App), SlashPrefix+modelCommand)
-	if got := m.(App).picker.Word; got != modelCommand {
-		t.Errorf("the picker answers %q after a second command, want %q", got, modelCommand)
-	}
-}
-
-// The header names the target, which is what makes an unaddressed command safe:
-// the target is on screen before a key is pressed rather than after.
-func TestThePickerHeaderNamesWhatItWillConfigure(t *testing.T) {
-	one := Picker{Word: effortCommand, Names: []string{"alex"}}
-	if got := one.Header(); !strings.Contains(got, "alex") || !strings.Contains(got, effortCommand) {
-		t.Errorf("a one-agent header is %q; it names neither the command nor the agent", got)
-	}
-	many := Picker{Word: effortCommand, Names: []string{"alex", "sydney", "jo"}}
-	if got := many.Header(); !strings.Contains(got, "3") {
-		t.Errorf("a three-agent header is %q; it does not say how many", got)
-	}
-	if strings.Contains(many.Header(), "alex") {
-		t.Errorf("a three-agent header names one of them: %q", many.Header())
-	}
-}
-
-// The effort menu opens on the level the session is already at and marks it, so
-// a bare /effort answers "what is it now" before it changes anything - the
-// owner's request. The options are the effort words themselves, so the current
-// level is one of them and can be both the cursor's start and a marked row.
-func TestTheEffortMenuOpensOnAndMarksTheCurrentLevel(t *testing.T) {
-	fresh(t)
-	conn, _ := pipeClient(t)
-	a := dmApp(conn, Stream{}, "s1", "alex").withSize(160, 30)
-	a = a.applyFrame(rpc.Frame{Kind: rpc.FrameStatusPush, Status: &rpc.Status{Running: true, Sessions: []rpc.SessionStatus{
-		{ID: "s1", Name: "alex", State: rpc.StateIdle, Effort: "xhigh"},
-	}}})
-	a = a.openPicker(effortCommand, []string{"s1"})
-
-	if a.picker.Current != "xhigh" {
-		t.Errorf("the effort menu's current level is %q, want xhigh", a.picker.Current)
-	}
-	if got := a.picker.Options[a.picker.Cursor]; got != "xhigh" {
-		t.Errorf("the effort menu opened on %q, want the current level xhigh", got)
-	}
-	view := stripANSI(a.picker.View(160))
-	if !strings.Contains(view, "current: xhigh") {
-		t.Errorf("the effort menu does not list the current level: %q", view)
-	}
-	if !strings.Contains(view, cardChosen+"xhigh") {
-		t.Errorf("the current level is not marked in the list: %q", view)
-	}
-}
-
-// The model menu lists the current model too, but as a line rather than a mark:
-// a model id/display name does not reverse-map to one of the aliases the menu
-// offers (opus vs opus[1m] vs opusplan all render the same name), so guessing
-// which row is current would be a mark that is wrong as often as right.
-func TestTheModelMenuListsTheCurrentModelAsALine(t *testing.T) {
-	fresh(t)
-	conn, _ := pipeClient(t)
-	a := dmApp(conn, Stream{}, "s1", "alex").withSize(160, 30)
-	a = a.applyFrame(rpc.Frame{Kind: rpc.FrameStatusPush, Status: &rpc.Status{Running: true, Sessions: []rpc.SessionStatus{
-		{ID: "s1", Name: "alex", State: rpc.StateIdle, ConfirmedModel: "Opus 5 (1M context)"},
-	}}})
-	a = a.openPicker(modelCommand, []string{"s1"})
-
-	if a.picker.Current != "Opus 5 (1M context)" {
-		t.Errorf("the model menu's current is %q, want the confirmed display name", a.picker.Current)
-	}
-	view := stripANSI(a.picker.View(160))
-	if !strings.Contains(view, "current: Opus 5 (1M context)") {
-		t.Errorf("the model menu does not list the current model: %q", view)
-	}
-	if strings.Contains(view, cardChosen) {
-		t.Errorf("the model menu marked a row as current though no alias matched: %q", view)
+	a = a.openPicker(effortCommand, []string{"s1"}).openPicker(modelCommand, []string{"s1"})
+	if got := a.picker.Word; got != modelCommand {
+		t.Errorf("the picker answers %q after a second one, want %q", got, modelCommand)
 	}
 }
 
@@ -292,29 +183,43 @@ func TestEveryBareOnlyCommandHasOptions(t *testing.T) {
 			len(bareOnlyCommands), bareOnlyCommandCount)
 	}
 	for word := range bareOnlyCommands {
-		if len(pickerOptions(word)) == 0 {
+		if len(choiceRowsOf(word)) == 0 {
 			t.Errorf("%q is claimed and offers nothing, so it opens an empty menu", word)
 		}
 	}
 }
 
-// The options are core's own, not a second list beside them.
+// The options are core's own, not a second list beside them, and the model menu has
+// no row for a typed id until one is typed.
 func TestThePickerOffersTheVocabularyCoreHolds(t *testing.T) {
+	ids := func(word string) []string {
+		var out []string
+		for _, r := range choiceRowsOf(word) {
+			out = append(out, r.ID)
+		}
+		return out
+	}
+	if got := ids(effortCommand); !slices.Equal(got, core.EffortCommands) {
+		t.Errorf("the effort picker offers %v, want %v", got, core.EffortCommands)
+	}
+	want := append(slices.Clone(core.ModelChoices), core.ModelMenuAliases...)
+	if got := ids(modelCommand); !slices.Equal(got, want) {
+		t.Errorf("the model picker offers %v, want %v", got, want)
+	}
+}
+
+// Every alias the menu lists has a note and every effort word has one: a row with
+// nothing beside it is a row somebody forgot.
+func TestEveryMenuRowHasWordsBesideIt(t *testing.T) {
+	for _, alias := range core.ModelMenuAliases {
+		if menuAliases[alias].Detail == "" {
+			t.Errorf("the menu alias %q has no note", alias)
+		}
+	}
 	for _, level := range core.EffortCommands {
-		if !contains(pickerOptions(effortCommand), level) {
-			t.Errorf("the effort picker does not offer %q, which /effort takes", level)
+		if effortNotes[level] == "" {
+			t.Errorf("the effort word %q has no note", level)
 		}
-	}
-	for _, alias := range core.ModelAliases {
-		if !contains(pickerOptions(modelCommand), alias) {
-			t.Errorf("the model picker does not offer %q, which the recorded reply names", alias)
-		}
-	}
-	if !contains(pickerOptions(modelCommand), typedEscape) {
-		t.Error("the model picker has no typed escape, so a model shipped tomorrow is unreachable")
-	}
-	if contains(pickerOptions(effortCommand), typedEscape) {
-		t.Error("the effort picker offers a typed escape; its set is closed and printed in the usage line")
 	}
 }
 

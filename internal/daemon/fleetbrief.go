@@ -10,7 +10,8 @@ package daemon
 // by the first change - spec §12's own objection to a roster pasted into a
 // prompt. The note therefore teaches `wake status` and `wake status --team`,
 // which are live, and carries teams only as a launch-time line, labelled so,
-// for the one agent that has any at launch: a woken one, on every team it was on.
+// for an agent that has any at launch: a woken one, on every team it was on, and
+// one a /new typed in a team's chat started on it.
 //
 // **It holds only an id and fenced tokens**: the session id (a canonical UUID,
 // or the agent starts with no note), names that went through normalizeName and a

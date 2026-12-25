@@ -78,6 +78,10 @@ func roomCases() []roomCase {
 		// receipt's non-decision. A refusal is a notice (observedStop).
 		{"a workflow stop's receipt", core.Event{Kind: core.KindStopReceipt}, false},
 		{"the fate of a message Wake sent", core.Event{Kind: core.KindMessageState, MessageID: "m1"}, false},
+		// Claude's own word on whether the session is running: the daemon reads it
+		// into the agent's state and sends no client the frame, so the room is
+		// never offered one. See core.KindSessionState.
+		{"claude's word on what the session is doing", core.Event{Kind: core.KindSessionState, Text: "running"}, false},
 		{"a quota report", core.Event{Kind: core.KindRateLimit, Text: "fine"}, false},
 		// A turn that failed on the API is infrastructure, not conversation:
 		// App.observe routes it to a pop-up and a /reauth mark before the fold
