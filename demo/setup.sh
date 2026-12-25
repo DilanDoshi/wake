@@ -85,7 +85,7 @@ EOF
 # manager, manager-harbor. No update check here, so no take shows an upgrade cue
 # (28-update-marker wants one).
 read -r -d '' prologue <<'EOT' || true
-Type "source ./.work/env.sh && take=$(mktemp -d /tmp/wake-take.XXXXXX) && mkdir $take/harbor && export WAKE_SOCKET=$take/harbor/wake.sock WAKE_FRIENDS_FILE=$take/friends.json WAKE_NO_UPDATE_CHECK=1 && echo $WAKE_SOCKET > ./.work/take-socket && cd $HARBOR/api && clear || exit 1"
+Type "source ./.work/env.sh && take=$(mktemp -d /tmp/wake-take.XXXXXX) && mkdir $take/harbor && export WAKE_SOCKET=$take/harbor/wake.sock WAKE_FRIENDS_FILE=$take/friends.json WAKE_TIMESTAMPS_FILE=$take/timestamps.json WAKE_NO_UPDATE_CHECK=1 && echo $WAKE_SOCKET > ./.work/take-socket && cd $HARBOR/api && clear || exit 1"
 Enter
 Sleep 2s
 EOT

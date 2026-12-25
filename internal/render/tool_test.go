@@ -111,6 +111,23 @@ func TestToolCallTruncatesLongArgument(t *testing.T) {
 	}
 }
 
+// A call can wear another mark than the bullet - the sidebar's blocked row asks
+// with a `?` - and the line is still bounded by its width, mark included.
+func TestToolCallMarkStandsInForTheBullet(t *testing.T) {
+	out := ToolCall(Call{Name: "Bash", Display: "make ci", Mark: "? "}, marks(), 60)
+	if want := "<b>? <n>Bash<a>(make ci)"; out != want {
+		t.Errorf("ToolCall = %q, want %q", out, want)
+	}
+	if strings.Contains(out, "⏺") {
+		t.Errorf("the bullet is drawn beside the mark: %q", out)
+	}
+	for _, width := range []int{4, 10, 17, 40} {
+		if got := ansi.StringWidth(ToolCall(Call{Name: "Bash", Display: strings.Repeat("x", 200), Mark: "? "}, ToolStyle{}, width)); got > width {
+			t.Errorf("width %d: a marked call is %d cells wide", width, got)
+		}
+	}
+}
+
 // The reserve has to come from the tool's actual name, and the assembled line
 // has to be bounded on the no-argument branch too: MCP tool names run past
 // twenty columns, and one overlong line shoves a neighbouring pane out of

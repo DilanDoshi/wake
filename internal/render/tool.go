@@ -1,6 +1,7 @@
 package render
 
 import (
+	"cmp"
 	"fmt"
 	"strings"
 
@@ -46,6 +47,10 @@ type Call struct {
 
 	// Display is the one argument worth showing beside the name.
 	Display string
+
+	// Mark stands in for the ⏺ that opens the line, with its own trailing
+	// space. Empty draws the bullet.
+	Mark string
 }
 
 // Result is one tool result, ready to draw.
@@ -93,7 +98,7 @@ func ToolCall(c Call, st ToolStyle, width int) string {
 	if c.Title != "" {
 		head, arg = c.Title, ""
 	}
-	return callHeader(head, arg, st, width)
+	return callHeader(cmp.Or(c.Mark, toolBullet), head, arg, st, width)
 }
 
 // ToolCommand renders the `$ …` line under a call that carries a command,
@@ -149,13 +154,14 @@ func ToolResult(r Result, st ToolStyle, width int) string {
 	return withGutter(rows, lead, style)
 }
 
-// callHeader is the ⏺ line: the bullet, the name or title, and the argument in
-// parentheses. Each part carries its own complete style, because a style
-// applied around the whole line would end at the first inner reset.
-func callHeader(head, arg string, st ToolStyle, width int) string {
-	bullet := ansi.StringWidth(toolBullet)
+// callHeader is the ⏺ line: the mark (the bullet unless the call chose its own),
+// the name or title, and the argument in parentheses. Each part carries its own
+// complete style, because a style applied around the whole line would end at the
+// first inner reset.
+func callHeader(mark, head, arg string, st ToolStyle, width int) string {
+	bullet := ansi.StringWidth(mark)
 	head = ansi.Truncate(collapseWhitespace(head), max(width-bullet, 0), ellipsis)
-	line := st.Bullet.Render(toolBullet) + st.Name.Render(head)
+	line := st.Bullet.Render(mark) + st.Name.Render(head)
 	used := bullet + ansi.StringWidth(head)
 	// Two columns for the parentheses themselves, so an argument is drawn only
 	// when there is room for it to say something.

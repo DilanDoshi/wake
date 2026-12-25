@@ -15,6 +15,7 @@ import (
 	"math"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/DilanDoshi/wake/internal/core"
 	"github.com/DilanDoshi/wake/internal/notice"
@@ -36,7 +37,7 @@ func (a App) rateLimited(ev core.Event) App {
 	if ev.Notice != core.NoticeRateLimited {
 		return a
 	}
-	notice.Report("%s", rateLimitText(ev.SessionUsage))
+	notice.Report("%s", rateLimitText(ev.SessionUsage, a.stamps.zone.location()))
 	return a
 }
 
@@ -44,8 +45,8 @@ func (a App) rateLimited(ev core.Event) App {
 // full it is and when it resets, each only when the event carried it. Claude's
 // status word is never printed; core reads it into Warned. A window core has no
 // name for gets no name, and the weekday on its reset, which no window's reset
-// is wrong for.
-func rateLimitText(u *core.SessionUsage) string {
+// is wrong for. The reset reads in the window's zone, as every time does.
+func rateLimitText(u *core.SessionUsage, loc *time.Location) string {
 	if u == nil || u.Named == nil {
 		return rateLimitApproaching
 	}
@@ -63,7 +64,7 @@ func rateLimitText(u *core.SessionUsage) string {
 		parts = append(parts, figure)
 	}
 	if !n.Resets.IsZero() {
-		parts = append(parts, resetText(rpc.SessionUsage{Resets: n.Resets}, n.Which != core.LimitSession))
+		parts = append(parts, resetText(rpc.SessionUsage{Resets: n.Resets}, n.Which != core.LimitSession, loc))
 	}
 	return strings.Join(parts, metaSep)
 }

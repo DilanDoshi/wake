@@ -723,12 +723,15 @@ type Event struct {
 	// restoring it means interleaving several transcripts, and interleaving
 	// needs a clock.
 	//
-	// **The zero value is load-bearing rather than a gap.** A live event has no
-	// time and never gets one, which is exactly what lets the room's merge
-	// re-order its history without touching a line that arrived while somebody
-	// was reading. A line whose timestamp is missing or unparseable reads as
-	// zero too: a transcript is a file somebody else writes, and losing a turn
-	// over a field the conversation does not depend on is the wrong trade.
+	// **The zero value is not a gap.** An event off the stream has no time, and
+	// nothing in core or the daemon gives it one. A line whose timestamp is missing
+	// or unparseable reads as zero too: a transcript is a file somebody else writes,
+	// and losing a turn over a field the conversation does not depend on is the
+	// wrong trade.
+	//
+	// A window stamps the arrival time on its own copy of a live event, for the time a
+	// head wears (internal/ui/stamps.go). The room places live lines by position, never
+	// by At, so nothing reads that copy as restored, and nothing sends it back.
 	At time.Time `json:"at,omitempty"`
 
 	// Session is what the session itself is running as, when a frame says so.

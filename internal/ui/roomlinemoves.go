@@ -53,3 +53,12 @@ func lineMovesBetween(old Room, oldSpans map[uint64]roomSpan, next Room, nextSpa
 	}
 	return moves
 }
+
+// roomRenderedLines is how many rows lines take in all.
+func roomRenderedLines(lines []roomLine) int {
+	n := 0
+	for _, line := range lines {
+		n += line.rows
+	}
+	return n
+}

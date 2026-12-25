@@ -3,7 +3,7 @@ package ui
 // A mention with nothing after it is held in a team chat as it is in the room
 // (mention.go's roomRoute.blank, asked in sendRoom after the chat's team prefix
 // has left a mention alone): no frame, no line in any room, no notice, the
-// memory of who was last messaged untouched.
+// list of who was messaged untouched.
 
 import (
 	"slices"
@@ -26,7 +26,7 @@ func holdsTheChatDraft(t *testing.T, mode MentionMode, draft string, key tea.Key
 	t.Helper()
 	a := backendChat(t)
 	a.mention = mode
-	a.lastMessaged = "s3"
+	a.messaged = []string{"s3"}
 	a = a.withDraft(draft)
 	typed := a.composer().Value() // the composer expands a tab as it is typed
 	recorderOf(t, a).taken(t)
@@ -48,8 +48,8 @@ func holdsTheChatDraft(t *testing.T, mode MentionMode, draft string, key tea.Key
 	if got := noticesNow(); got != notices {
 		t.Errorf("%s %q in the chat said something: %d notices before, %d after", mode, draft, notices, got)
 	}
-	if a.lastMessaged != "s3" {
-		t.Errorf("%s %q in the chat moved the memory to %q", mode, draft, a.lastMessaged)
+	if newestMessaged(a) != "s3" {
+		t.Errorf("%s %q in the chat moved the memory to %q", mode, draft, newestMessaged(a))
 	}
 }
 
