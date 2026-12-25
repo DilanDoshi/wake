@@ -15,6 +15,7 @@ import (
 	"context"
 	"fmt"
 	"maps"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -194,8 +195,8 @@ func (a App) rekeyed(st *rpc.Status) App {
 		if a.sessionID == ag.ID {
 			a.sessionID = conv // what a hang-up reattaches to, and whose ending closes this window
 		}
-		if a.lastMessaged == ag.ID {
-			a.lastMessaged = conv
+		if slices.Contains(a.messaged, ag.ID) {
+			a.messaged = rekeyedMessaged(a.messaged, ag.ID, conv)
 		}
 		if _, asked := a.waking[ag.ID]; asked {
 			a = a.awaitingWake(conv)
@@ -383,7 +384,7 @@ func (a App) showResume(disk []DiskSession) (App, tea.Cmd) {
 		notice.Report("%s", noResumable)
 		return a, nil
 	}
-	return a.openResume(rows, more, a.inRoom()), nil
+	return a.openResume(rows, more), nil
 }
 
 // resumeRowsFrom merges parked sessions and on-disk conversations into the

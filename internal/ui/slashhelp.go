@@ -26,8 +26,8 @@ const (
 type commandHelpLine struct{ args, what string }
 
 var commandHelp = map[string]commandHelpLine{
-	resumeCommand:          {"[<name>|<team>|" + resumeAll + "]", "bring a parked session, or a team's parked ones, back; bare opens a picker"},
-	newCommand:             {"[<name>] [" + dirKeyword + " <dir>] [flags]", "start an agent without leaving main chat; flags: " + strings.Join(newFlagNames(), " ")},
+	resumeCommand:          {"[<name>|<team>|" + resumeAll + "]", "bring a parked session, or a team's parked ones, back; bare opens a picker: ⇥ ticks a row, ⌃A every row shown, ↵ brings them back"},
+	newCommand:             {"[<name>] [" + dirKeyword + " <dir>] [flags]", "start an agent without leaving this chat (in a team chat it joins that team); flags: " + strings.Join(newFlagNames(), " ")},
 	nameCommand:            {"<new-name>", "rename a session"},
 	taskCommand:            {"<what it is on>", "set the label beside a session's name"},
 	colorCommand:           {"<colour>", "an identity hue (" + strings.Join(rpc.ColorNames, " ") + "), or " + rpc.ColorNone + " to clear"},
@@ -43,9 +43,10 @@ var commandHelp = map[string]commandHelpLine{
 	loginCommand:           {"", "the auth panel: sign in, or check whether this machine is"},
 	groupchatFilterCommand: {"[on|off]", "whether a lone " + agentPrefix + "name narrows main chat and team chats by default; bare reports"},
 	reauthCommand:          {"", "recover sessions an expired shared login knocked out"},
-	workflowsCommand:       {"", "a Workflow run's phases and agents: filter, stop or save one"},
+	workflowsCommand:       {"", "a Workflow run's phases and agents: filter, stop, relaunch or save one"},
 	statusCommand:          {"", "an agent's own facts: state, ids, model, context, effort, team, builds, and what this window holds; read-only"},
-	usageCommand:           {"", "the plan's limits and each agent's turns, tokens and context, with tokens by model; read-only"},
+	prsCommand:             {"", "the fleet's pull requests with what GitHub says of each, asked once when it opens; ↵ opens the agent, o the browser, r asks again, d dismisses one; a merge made on GitHub shows at the next /prs or r, never before"},
+	usageCommand:           {"", "the plan's limits and each agent's turns, tokens and context, with tokens by model; @who lists that agent's models; read-only"},
 	wakeNameCommand:        {"[<name>]", "rename this fleet; bare says its name"},
 	wakeHelpCommand:        {"[<filter>]", "every key and command Wake has, narrowed as you type"},
 	jumpCommand:            {"[<filter>]", "find an agent by a few letters of its name and open it in a new pane; ⌃F is the same"},
@@ -57,8 +58,8 @@ var commandHelp = map[string]commandHelpLine{
 	sentCommand:            {"", "jump to the last message you sent in this pane - main chat, a team chat or a conversation - and again to the one before; Home does the same on an empty box"},
 	awayCommand:            {"", "what happened while you were away: a row per agent with its last words, blocked ones first; offered on its own when the window comes back after " + awayAfter.String() + " out; l goes to the rule (" + helpRoomOnly + ")"},
 	clearCommand:           {"", "empty main chat in this window (a team chat empties itself); no agent is touched"},
-	effortCommand:          {"", "pick a reasoning level"},
-	modelCommand:           {"", "pick a model"},
+	effortCommand:          {"", "pick a reasoning level in a box you can filter"},
+	modelCommand:           {"", "pick a model by version in a box you can filter, or type an id"},
 }
 
 // newFlagNames are the spawn flags /new takes, read off the table its parser

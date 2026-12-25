@@ -40,6 +40,14 @@ var testParentLeaseRead *os.File
 // surfaces as "the daemon never started listening" with no explanation
 // anywhere.
 func TestMain(m *testing.M) {
+	// gh and the browser opener, by the name this binary is invoked under: the daemon starts them off PATH, and
+	// they inherit whatever marker it holds, so argv[0] is the one thing that cannot be mistaken (fakegh_test.go).
+	switch filepath.Base(os.Args[0]) {
+	case "gh":
+		os.Exit(runFakeGh())
+	case "open", "xdg-open":
+		os.Exit(runFakeOpen())
+	}
 	// And `wake mcp`, which an in-process daemon's manager self-test runs this
 	// binary as. Not when run as the fake claude, whose `claude mcp login` is
 	// fakeClaudeMCP's; core execs claude with Args[0] "claude", never inherited.

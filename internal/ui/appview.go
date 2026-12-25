@@ -81,7 +81,7 @@ func (a App) assembleFrame() string {
 		}
 	}
 	if r.Roster > 0 {
-		listed, roster := a.rosterOf(agents), a.rosterDrawn().WithRetrying(a.retrying)
+		listed, roster := a.rosterOf(agents), a.rosterDrawn().WithRetrying(a.retrying).WithAsks(a.cards)
 		if len(listed) == 0 && a.activeQuery() != "" {
 			roster.none = searchNoMatch
 		}
@@ -433,12 +433,13 @@ func (a App) menuBlock(id string, width, height int) string {
 
 // menuAround is the menu block with card at its head.
 func (a App) menuAround(card, id string, width, height int) string {
-	stack := above(above(card, a.pickerView(width, height, id)), a.rewindView(width, id))
+	stack := above(above(card, a.pickerView(width, height, id, card)), a.rewindView(width, id))
 	stack = above(stack, a.resumeView(id, width, height, stack))
 	stack = above(stack, a.jumpView(id, width, height, stack))
 	stack = above(stack, a.mcpView(id, width, height, stack))
 	stack = above(stack, a.statusView(id, width, height, stack))
 	stack = above(stack, a.usageView(id, width, height, stack))
+	stack = above(stack, a.prsView(id, width, height, stack))
 	return above(stack, a.completionView(width, id))
 }
 
@@ -466,16 +467,23 @@ func (a App) resumeView(id string, width, height int, over string) string {
 //
 // It is drawn over the composer that opened it, which is the pane holding the
 // keys - so a picker opened in a DM does not appear in the room, where its ↵
-// would go somewhere else.
-func (a App) pickerView(width, height int, id string) string {
-	if _, carded := a.cardOf(id); !a.picker.Open() || a.focus != id || carded {
-		return "" // a card is the pane's to answer first; the picker returns after it
+// would go somewhere else. A card is the pane's to answer first, so /friends and the
+// team quit return after it; the /model and /effort boxes are search boxes that hold
+// the keys, so they are drawn under it, in the rows it leaves (card is its block).
+func (a App) pickerView(width, height int, id, card string) string {
+	_, carded := a.cardOf(id)
+	if !a.picker.Open() || a.focus != id || (carded && !a.picker.choice()) {
+		return ""
 	}
 	p := a.picker
-	if p.Word == quitCommand || p.Word == awayCommand {
+	if p.Word == quitCommand || p.Word == awayCommand || p.choice() {
 		// Told the rows the pane has, as resumeView is: the pane clips a menu from the
 		// bottom, which would take the quit row and the key line first.
-		p.room = max(a.menuRoom(id, width, height), 1)
+		room := a.menuRoom(id, width, height)
+		if card != "" && p.choice() {
+			room -= lipgloss.Height(card)
+		}
+		p.room = max(room, 1)
 	}
 	return p.View(width)
 }

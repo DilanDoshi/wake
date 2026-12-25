@@ -21,6 +21,7 @@ const wfID = "66666666-7777-8888-9999-000000000000"
 // wsmc7r0xw) - copied rather than imported, since a _test.go const is not
 // visible outside its own package.
 const runRecordA = `{
+	"runId": "wf_a1b2c3d4-e5f",
 	"taskId": "wsmc7r0xw",
 	"workflowName": "wide-then-fail",
 	"summary": "Six parallel echo agents, one reducer, then a deliberate failure",
@@ -221,6 +222,10 @@ func TestTheDaemonAnswersAWorkflowsFrame(t *testing.T) {
 	})
 	if f.Workflow == nil || len(f.Workflow.Runs) != 1 || f.Workflow.Runs[0].TaskID != "wsmc7r0xw" {
 		t.Fatalf("workflows reply = %+v, want one run (wsmc7r0xw)", f.Workflow)
+	}
+	// The record's run id rides the reply: it is what the view's p names.
+	if got := f.Workflow.Runs[0].RunID; got != "wf_a1b2c3d4-e5f" {
+		t.Errorf("the reply's run id is %q, want the record's", got)
 	}
 	// The save dialog's personal-scope hint is the daemon's own directory, not
 	// one a client derives from an environment that may not be the daemon's.

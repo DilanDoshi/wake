@@ -159,8 +159,11 @@ type App struct {
 	daemon   daemonFacts // the last report's daemon and account facts; see report.go
 	statusUI StatusView  // /status's view; see statuscmd.go
 	usageUI  UsageView   // /usage's view; see usagemenu.go
-	corner   corner      // the friend on the usage bar; see friends.go
-	stamps   stampStyle  // whether a head wears the time, and where its clock is; see stamps.go
+	prsUI    PRsView     // /prs's view, and the ask ids it has used; see prsmenu.go
+	prsSeq   int
+	prsStop  string     // the ask a close left running, stopped at Update's seam (takePRsStop)
+	corner   corner     // the friend on the usage bar; see friends.go
+	stamps   stampStyle // whether a head wears the time, and where its clock is; see stamps.go
 
 	// presence is whether the reader is at the window and awayAfter how long with
 	// no input makes them away (0 is the default); every room is handed both as
@@ -375,8 +378,10 @@ type App struct {
 	// A set rather than one slot because two presses are the feature rather
 	// than a slip, and one slot lost the first fork. Copied on write, like dms;
 	// awaitingStart and startSettled are its only two writers and a
-	// guard derives that. **One set for both verbs** and why: starts.go.
-	pendingStarts map[string]struct{}
+	// guard derives that. **One set for both verbs** and why: starts.go. Each
+	// maps to the pane a `/new` was typed in, or "" for a start that has none to
+	// remember (a fork, an import, the manager): where the arrival's mention goes.
+	pendingStarts map[string]string
 
 	// parking are the sessions this client asked to park and has not yet seen
 	// parked. pendingStarts' shape, for pendingStarts' reason - see parkArrived.
@@ -447,9 +452,9 @@ type App struct {
 	// touch; nothing about it belongs in this file's line count.
 	mention MentionMode
 
-	// lastMessaged is the session id of the agent this window last messaged, or ""
-	// before the first: set by withMessaged and rekeyed, read by addressees.
-	lastMessaged string
+	// messaged is the session ids of the agents this window has messaged, newest
+	// first and each once: set by withMessaged and rekeyed, read by addressees.
+	messaged []string
 
 	// detachArmed is a ⌃O pressed once and not yet confirmed. detach.go is why
 	// leaving takes two, and App.disarmed takes this back with the card's arm.
@@ -604,6 +609,8 @@ func (a App) apply(f rpc.Frame) App {
 		return a.peersArrived(f)
 	case rpc.FrameUsageReply:
 		return a.usageArrived(f)
+	case rpc.FramePRStatusReply:
+		return a.prsArrived(f)
 	case rpc.FrameSubagentReply:
 		return a.subagentArrived(f)
 	case rpc.FrameWorkflowsReply, rpc.FrameWorkflowAgentReply, rpc.FrameWorkflowSaved:
@@ -636,7 +643,7 @@ func (a App) apply(f rpc.Frame) App {
 		//
 		// The text says when it could be forked instead; that is the daemon's
 		// sentence and it is reported below unchanged.
-		a = a.startSettled(f.SessionID).mcpRefused(f.SessionID, f.Text).wakeRefused(f.SessionID).rewindRefused(f.SessionID)
+		a = a.startSettled(f.SessionID).mcpRefused(f.SessionID, f.Text).wakeRefused(f.SessionID).resumeRefused(f.SessionID).rewindRefused(f.SessionID)
 		notice.Report("%s", a.errorText(f))
 		return a
 

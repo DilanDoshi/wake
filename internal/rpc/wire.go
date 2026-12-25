@@ -410,6 +410,11 @@ type Frame struct {
 	Debug     string `json:"debug,omitempty"`
 	DebugFile string `json:"debug_file,omitempty"`
 
+	// Team is the one team a spawn starts on, fenced by the daemon before a name
+	// is claimed. Spawn only; absent means no team, and a daemon from before it
+	// reads the field as nothing.
+	Team string `json:"team,omitempty"`
+
 	// ParentID is the session a FrameFork branches from, and it is not
 	// interchangeable with SessionID: SessionID is the id the *new* agent will
 	// run under, ParentID is the conversation it inherits. Fork only.
@@ -601,6 +606,10 @@ type Frame struct {
 	Workflow *WorkflowFrame `json:"workflow,omitempty"`
 	Peers    *PeersFrame    `json:"peers,omitempty"`      // FramePeersReply's listing; see peers.go
 	Usage    *UsageReport   `json:"plan_usage,omitempty"` // FrameUsageReply's; see usage.go
+
+	// PRAsk is the pull requests a FramePRStatus asks about, and PRAnswer one of its replies; see pr.go.
+	PRAsk    []PR      `json:"pr_ask,omitempty"`
+	PRAnswer *PRAnswer `json:"pr_answer,omitempty"`
 
 	// SelfRenames marks a FrameRename whose keystroke also sends the agent its own
 	// /rename - the UI's mirror - so the daemon waits for the agent's own reply

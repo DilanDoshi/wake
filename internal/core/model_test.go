@@ -63,7 +63,7 @@ func TestTheHelpExamplesAreAllOffered(t *testing.T) {
 	}
 }
 
-// The typed escape is why an incomplete list is safe: a model shipped tomorrow
+// The menu's as-typed row is why an incomplete list is safe: a model shipped tomorrow
 // must be reachable without a Wake release. A predicate that refused an unknown
 // name would turn the sample into a fence.
 func TestAnyNonEmptyModelIsAllowedThrough(t *testing.T) {

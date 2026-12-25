@@ -57,6 +57,29 @@ func TestTheBookReportsNothingUntilAReading(t *testing.T) {
 	}
 }
 
+// A warning names the window it is about for the strip's line, which is not a
+// bar reading: a carrier holding that alone moves neither window, and one beside
+// a reading changes the report exactly as the reading does.
+func TestAWarningNamingAWindowAloneMovesNoBar(t *testing.T) {
+	var b usageBook
+	now := time.Date(2026, 12, 22, 12, 0, 0, 0, time.UTC)
+	used := 0.9
+	named := &core.NamedWindow{Which: core.LimitWeek, Used: &used, Resets: now.Add(48 * time.Hour), Warned: true}
+	if b.note(core.Event{Kind: core.KindRateLimit, SessionUsage: &core.SessionUsage{Named: named}}, now) {
+		t.Error("a named window alone changed the report")
+	}
+	if b.report() != nil || b.weekly(now) != nil {
+		t.Errorf("a named window alone left readings: session %+v, week %+v", b.report(), b.weekly(now))
+	}
+	beside := &core.SessionUsage{Used: 0.4, Resets: now.Add(time.Hour), Named: named}
+	if !b.note(core.Event{Kind: core.KindRateLimit, SessionUsage: beside}, now) {
+		t.Fatal("a reading with a named window beside it did not change the report")
+	}
+	if got := b.report(); got == nil || got.Percent != 40 || got.Warned {
+		t.Errorf("report = %+v, want the session's 40%% unwarned: the warning was the week's", got)
+	}
+}
+
 // The newest reading wins, rounded to a whole percent, and a reading that says
 // what the report already says changes nothing - thirty agents at 47% push once.
 func TestANoteChangesTheReportOnlyWhenTheReadingMoves(t *testing.T) {

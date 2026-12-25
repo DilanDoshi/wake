@@ -96,6 +96,11 @@ func (s *server) configRefusal(f rpc.Frame) string {
 	if f.Debug != "" && !core.ValidDebugFilter(f.Debug) {
 		return fmt.Sprintf("%q is not a debug filter: it takes categories separated by commas, each optionally negated with !, as in api,hooks or !1p,!file", f.Debug)
 	}
+	if f.Team != "" {
+		if _, err := fencedTeam(f.Team); err != nil {
+			return err.Error()
+		}
+	}
 	return debugPairing(f.Debug, f.DebugFile)
 }
 
@@ -174,6 +179,16 @@ func (s *server) launchRefusal(cfg core.Config) string {
 // creation. A spawn that could not place its log is a refusal rather than a
 // session that logs nowhere.
 func (s *server) configFor(f rpc.Frame) (core.Config, error) {
+	// configRefusal has fenced it; this is its canonical form, taken before any
+	// claim below so a refusal here could not leave one held.
+	var teams []string
+	if f.Team != "" {
+		team, err := fencedTeam(f.Team)
+		if err != nil {
+			return core.Config{}, err
+		}
+		teams = []string{team}
+	}
 	debugFile, err := debugFilePath(s.socket, f.DebugFile)
 	if err != nil {
 		return core.Config{}, err
@@ -189,5 +204,6 @@ func (s *server) configFor(f rpc.Frame) (core.Config, error) {
 		AddDir:        f.AddDir,
 		Debug:         f.Debug,
 		DebugFile:     debugFile,
+		Teams:         teams,
 	}, nil
 }

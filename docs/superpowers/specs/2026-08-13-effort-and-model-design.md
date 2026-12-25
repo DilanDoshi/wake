@@ -176,6 +176,8 @@ second drawing path — one implementation of "a bordered list with a cursor", t
 
 ### 7.1 The typed escape
 
+*Superseded 2026-12-24: the model menu is the jump box's frame and the typed text is its last row, `as typed`, sent as `/model <typed>` at once; see `docs/notes/decisions.md`.*
+
 The model picker's last row is `type one…`. Selecting it closes the picker and puts `/model ` in the
 composer with the cursor after the space — it does **not** open a second input. The operator finishes
 the line and presses `↵`, at which point the draft has an argument and §5's carve-out no longer
