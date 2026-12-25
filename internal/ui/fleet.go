@@ -186,7 +186,7 @@ type Agent struct {
 	// differ, so re-advertising the same 133 commands each turn compares equal.
 	advertised    *commandSet
 	subagentTypes *agentSet // init.agents, pointer-held for advertised's reason. See fleetagents.go.
-	prs           *prSet    // GitHub PRs opened, off the report, pointer-held for advertised's reason. See prSet, statusbar.go.
+	prs           *prSet    // GitHub PRs a session's tools printed, off the report, pointer-held for advertised's reason. See prSet, statusbar.go.
 
 	// goal is the native /goal this agent has active, folded from the live
 	// KindGoal event and from the report. A value struct so Agent stays
