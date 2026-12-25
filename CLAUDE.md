@@ -74,7 +74,7 @@ screen-scrapes** — all state comes from structured JSON on stdout.
   claude.ai login; an agent whose credential came from the environment is named once in main chat, its `/status`
   Login row says so, and a rejected one gets a hint to restart the fleet without it. `cmd/wake/noapikey.go`,
   `internal/ui/envcredential.go`.
-- **Spawn flags** (`new`, `manager`, `/new`): `--effort`, `--model`, `--max-budget-usd`,
+- **Spawn flags** (`new`, `manager`; `/new` takes all but `--effort` and `--model`, which `/effort` and `/model` set after the spawn): `--effort`, `--model`, `--max-budget-usd`,
   `--fallback-model` (all four survive a park), `--worktree <name>` (Wake runs `git worktree add`; never
   passes claude's `--worktree`), `--add-dir` (repeatable), `--debug-file <name>` / `--debug`
   (the daemon owns the directory; `--debug` without a file is refused; a name already ending in `.log` is the
