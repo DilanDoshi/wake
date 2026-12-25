@@ -10,6 +10,7 @@ package ui
 import (
 	"fmt"
 	"strings"
+	"time"
 
 	"github.com/charmbracelet/lipgloss"
 
@@ -36,14 +37,14 @@ var (
 // figure, and when the window resets. The used cells and the figure wear
 // Claude's verdict; a lapsed reading is all track - the window reset. None with
 // no reading or no width.
-func usageRows(u *rpc.SessionUsage, width int) []string {
+func usageRows(u *rpc.SessionUsage, width int, loc *time.Location) []string {
 	if u == nil || width <= 0 {
 		return nil
 	}
 	bar, shown := usageBar(u, max(width-usageFigureCells-1, 0))
-	caption := "session · ↻ " + u.Resets.Local().Format(usageClock)
+	caption := "session · ↻ " + u.Resets.In(loc).Format(usageClock)
 	if u.Lapsed {
-		caption = "session · reset " + u.Resets.Local().Format(usageClock)
+		caption = "session · reset " + u.Resets.In(loc).Format(usageClock)
 	}
 	return []string{
 		fitRow(usageRuleStyle.Render(strings.Repeat(sectionRule, width)), width),
@@ -75,7 +76,7 @@ func usageBar(u *rpc.SessionUsage, cells int) (bar, figure string) {
 // a report, and in resizePanes, which every change to that width goes through.
 func (a App) withUsageRows() App {
 	width := max(a.regions().Roster-dividerWidth, 0)
-	a.daemon.rows = usageRows(a.daemon.usage, width)
+	a.daemon.rows = usageRows(a.daemon.usage, width, a.stamps.zone.location())
 	a.corner = a.corner.at(a.daemon.rows, width)
 	return a
 }

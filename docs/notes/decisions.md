@@ -8396,3 +8396,36 @@ in the fake. A new such fake takes the same shift.
   the daemon's and core's usage-limit and login-retry tests give `hit` and `now` explicitly.
 - The age formatters (`ago`, `age`) are display-only and no test asserts a fixed date through them.
 - `fakeagentusage_test.go`, `fakeagentusagemenu_test.go` and `demo/agent/claude` build their times from the clock.
+
+## 2026-12-23 — the time on a message head, `/timestamps`, and one clock for the window (the owner, via wake-orch)
+
+**The rulings.** Option A of the mockups, muted: `maya <> api · 2:14pm` on an agent's head in main chat and a team's chat, `› you · 2:14pm` on your own turn
+in a conversation, and the ⚠ ask line. Another day reads `Tue 9:02pm`; a week or more back `Dec 16 9:02pm` (the year too once it is not this one's). Not
+stamped: your own lines in main chat ("it takes column space"), the turn-ended marker, tool rows, notices, `↪` peer heads, a subagent's `› prompt`. **A head is
+never cut for its stamp; one that does not fit is not drawn.** `/timestamps` flips, `on|off` say which, and a zone turns it on in that zone. Default on, every
+pane of the window at once, no key (every free ⌃ letter is Claude Code's or Wake's already). The machine keeps the setting in `~/.wake/timestamps.json`
+(`WAKE_TIMESTAMPS_FILE` overrides, as `WAKE_FRIENDS_FILE` does); the "owns almost no state" row of CLAUDE.md names it at merge, on the owner's OK.
+
+**Zones.** `PST`/`PDT`/`PT` → America/Los_Angeles, `MST`/`MDT`/`MT` → America/Denver, `CST`/`CDT`/`CT` → America/Chicago, `EST`/`EDT`/`ET` →
+America/New_York, so DST is the date's, never the abbreviation's; `UTC`, `GMT`, `local`, or a literal IANA name that loads. Case-blind; anything else is refused
+with the accepted forms and the setting untouched. The notice names the family, `timestamps on · PT`. `MST` is Denver as ruled: Arizona keeps no DST, so it
+types `/timestamps America/Phoenix`. **`time/tzdata` is embedded** (+413 KB darwin/arm64, +459 KB linux/arm64 of a 23 MB `-s -w` CGO-off build): proven in an
+image holding only the static `internal/ui` test binary, no libc and no zoneinfo, where every zone name failed to load without it and `PT` would have read as UTC.
+**The zone is the window's one clock**: the done line, a loop's next fire, the usage bar's reset and `/usage` read in it too, and turning times off keeps it.
+
+**The contract change worth knowing.** `core.Event.At` was "zero on every event off the stream, and load-bearing for it". The window now stamps `ev.At = clock()`
+on **its own copy** of a live event: `Room.appendLine` (`roomLine.arrived`) and `DM.Append`. A per-line field was tried first and refused by a guard:
+`TestRoomBeforeMetadataAllocationStaysBoundedAtTheCap` held `Before` to 6,144 bytes an event and a `time.Time` on `roomLine`, copied four times a merge, made it 6,243. The
+merge never read a live line's `At`, which the audit of every reader of `.At` in `internal/ui` found and a test now holds: `Before` places live lines by position
+(`held[r.hist:]`), `mergeByTime`, `sinceClear`, `trimRoomRaw`, `collapseBroadcasts` and `forkCopies` see only `r.raw` (restored lines), the "session spoke since the ask" rule counts
+lines by session (`linesFor`), roomprovenance reads message ids, and nothing sends the copy back to the daemon. A new reader of `Room.said`'s `ev.At` has to check
+that it means "restored" only for a line it got from `r.raw`.
+
+**Accepted edges.** A head's day form is decided when it is drawn, so a window open past midnight reads the evening before as `9:02pm` until the next redraw. An ask
+outstanding when a window opens is replayed as a live event and reads the open time. A flip redraws every held line through glamour once (about a second for a full
+room on a loaded machine). Board tiles keep no stamps (a cell is too narrow for one; they are built outside `withDM`). A queued turn is drawn, and stamped, when claude
+takes it up.
+
+**A recurring trap, for tests of a zone:** one that picks a window zone equal to the machine's passes whatever the code does with `time.Local`. Pin the machine's own zone to
+one no test uses (`stampClock`, `internal/ui/stamps_test.go`). The adversarial review found four such blind sites after nine hand mutations had gone red: a mutation battery on a
+Pacific machine cannot tell `PT` from the machine's clock.

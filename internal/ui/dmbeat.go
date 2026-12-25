@@ -53,10 +53,12 @@ func (d DM) heartbeat() string {
 	// A loop between iterations reads "still looping", not "done": the agent is
 	// idle only because it is waiting for its next wakeup. Wins over the done line.
 	if d.showsLoopWait() {
-		return loopWaitLine(d.Agent.loop, d.blockWidth())
+		loop := d.Agent.loop
+		loop.NextFire = loop.NextFire.In(d.stamps.zone.location()) // the window's clock (stamps.go)
+		return loopWaitLine(loop, d.blockWidth())
 	}
 	if d.showsDone() {
-		return doneLine(d.SessionID, d.Agent.startedAt, d.Agent.doneAt, d.Agent.turnDur, d.blockWidth())
+		return doneLine(d.SessionID, d.Agent.startedAt, d.Agent.doneAt.In(d.stamps.zone.location()), d.Agent.turnDur, d.blockWidth())
 	}
 	return ""
 }

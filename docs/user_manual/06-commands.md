@@ -177,6 +177,7 @@ command that ships without a line here fails the build; `/wake-help` draws the s
 /wake-help [<filter>]               every key and command Wake has, narrowed as you type; read-only (see below)
 /friends [skip|ollie|bo|puff|none]  the friend on the usage bar; bare opens a picker that previews in the corner
 /groupchat-filter [on|off]          whether a lone @name narrows main chat and team chats by default (bare reports)
+/timestamps [on|off|<zone>]         the time on each message's head; a zone sets the clock and turns it on (see below)
 /clear                              in main chat or a team chat only: empty it in this window (agents untouched)
 /reauth                             recover a fleet knocked out by an expired shared login
 /mcp [@who]                         an agent's MCP servers: their pages, sign in and out, reconnect, on/off, tools (see below)
@@ -232,6 +233,16 @@ One consequence: if you have your own `.claude/commands/resume.md`, Wake's `/res
 
 Note `/clear` **changes the session id**, which Wake tracks — the conversation continues under a new
 id and the roster follows it.
+
+`/timestamps` puts the time after an agent's name in main chat and a team's chat — `maya <> api · 2:14pm` — and
+after `› you` on your own turn in a conversation, muted, and only where the head has width to spare: a head is
+never cut for its time. Your own lines in main chat, the turn-ended markers, tool rows and notices carry none. A
+message from another day reads `Tue 9:02pm`, and from a week or more back `Dec 16 9:02pm`. Bare `/timestamps`
+flips it, `/timestamps on` and `/timestamps off` say which, and a zone — `PT`, `MT`, `CT`, `ET` (or `PST`, `PDT`,
+`EST` and the rest of the family, whatever the season), `UTC`, `GMT`, `local` for the machine's own, or an IANA name
+such as `Europe/London` — sets the clock and turns it on: `timestamps on · PT`. The zone is the window's one clock,
+so the done line, a loop's next run and the usage bar's reset read in it too, and turning the times off leaves it be.
+One setting for every pane in the window; the machine keeps it in `~/.wake/timestamps.json` for the next window.
 
 ## `/mcp` — an agent's MCP servers
 
