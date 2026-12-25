@@ -154,7 +154,8 @@ func (p ResumePicker) filtered() []resumeRow {
 func (a App) openResume(rows []resumeRow, more int) App {
 	a.resumePicker = ResumePicker{Rows: rows, More: more, Selected: map[string]bool{}}
 	a.statusUI, a.usageUI = StatusView{}, UsageView{} // one menu at a time: a disk walk can land late
-	return a.closeJump().clearDraft()                 // or after ⌃F
+	a = a.closePRs()
+	return a.closeJump().clearDraft() // or after ⌃F
 }
 
 // closeResume takes it down with nothing sent, and ends the reads behind it.

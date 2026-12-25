@@ -143,6 +143,8 @@ func helpSurfaces() []helpSurface {
 		{"mcpMenuKey", mcpVerb + " also", mcpAliasKeys},
 		{"usageKey", usageVerb, usageKeys},
 		{"usageKey", usageVerb + " also", helpParkKey},
+		{"prsKey", prsVerb, prsKeys},
+		{"prsKey", prsVerb + " also", helpParkKey},
 		{"statusKey", statusVerb, statusHint},
 		{"statusKey", statusVerb + " also", helpParkKey},
 		{"cardKey", "permission ask", asks(cardAllowKeys)},

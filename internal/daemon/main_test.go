@@ -124,6 +124,8 @@ func TestMain(m *testing.M) {
 	switch {
 	case filepath.Base(os.Args[0]) == "ps":
 		os.Exit(runFakePs())
+	case filepath.Base(os.Args[0]) == "gh": // argv[0] for ps's reason: it inherits whatever marker the daemon holds
+		os.Exit(runFakeGh())
 	// The manager's self-test runs os.Executable as `wake mcp`; on argv for the
 	// same reason as ps, since it inherits whatever marker the daemon holds.
 	case len(os.Args) > 1 && os.Args[1] == mcpSubcommand:
@@ -360,6 +362,8 @@ func runFakeClaude() int {
 		return fakeAdvertises(sid)
 	case "tool":
 		return fakeTool(sid)
+	case "prs":
+		return fakePRs(sid)
 	case "name":
 		return fakeName(sid)
 	case "send":

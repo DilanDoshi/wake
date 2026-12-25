@@ -8730,3 +8730,73 @@ reply after it names no level and nothing replaced the old one: the header, the 
 Considered and not done: a window column or a note under the 5.6 rows (claude gives no signal to draw one from); a note on the Fable row (only the alias's
 reply said "Draws from usage credits", the id's did not); a compact form of its own (the box takes the jump box's: the filter line over the cursored row, or
 the row alone).
+
+## 2026-12-24 — `/prs`: the fleet's pull requests and what GitHub says of each (the owner, via wake-orch, from the mockups of 2026-12-23)
+
+The owner's asks: a `/prs` menu in the shape of `/usage`, and the sidebar's PR row saying how the PR stands once GitHub has
+answered. Every ruling below was his or wake-orch's on his behalf, and each carries its reason so he can veto any one.
+
+1. **The daemon asks GitHub, not the window.** `FramePRStatus` carries the PRs a window lists (validated, deduped, the first
+   `rpc.MaxPRAsk` = 100); the daemon runs one `gh pr view <url> --json state,isDraft,reviewDecision,statusCheckRollup,mergeable,
+   mergeStateStatus,title` per PR, answers each as it returns (`FramePRStatusReply`) and ends the ask with a reply marked `Last`.
+   *Why the daemon:* one bound on processes for the whole fleet however many windows ask (`prAsksAtOnce` = 4, shared by every ask);
+   the answers live where every window can read them, so the sidebar word survives a window restart and a late window draws what an
+   early one saw; and a window's menu closing kills the processes (`FramePRStatusStop`, or the window going: the ask is cancelled and
+   gh's whole process group is killed, as `worktreeKillGroup` kills git's). *The cost:* gh is found on the **daemon's** `PATH`, read
+   once when the fleet started. A fleet started before gh was installed needs `⌃Q` and a new `wake`; the menu says so.
+2. **Asked once when the menu opens, again on `r`; never on a timer.** `r` asks every PR that is not final again, whatever its
+   age, and there is no per-row refresh (the owner). An ask replaces its window's last; a window's ask is stopped when its menu closes.
+3. **Merged and closed are final.** The daemon keeps each answer (in memory, never written: `prBook`, bounded at 500, the oldest
+   going) and replays a final one instead of asking again, in `/prs` and for the sidebar alike. *For the owner to veto:* GitHub lets a
+   closed PR be reopened (a close and reopen is a common way to rerun CI), and one that is stays `closed` here until the daemon
+   restarts, `r` included; only `merged` is truly terminal. Treating `closed` as asked-again would cost one ask per closed PR per `/prs`.
+4. **↵ opens the agent, `o` opens the browser.** ↵ opens an agent everywhere else in Wake and the next act after reading
+   "CI ✘" is a message to that agent. **Wake had no way to open a page** (the sign-in hands the terminal over; nothing opens an
+   address), so `o` is new and small: `open` on macOS, `xdg-open` then `wslview` on Linux (WSL2), run by the **window**, because the
+   browser belongs to the desktop session the window is in and the daemon may not be; the address is built from a validated PR
+   (`rpc.PR.URL`), never from text, and must be `https://`. With none of the openers installed it says so in a notice.
+5. **The order is the owner's:** what needs you first, then approved and mergeable, then the rest waiting, then drafts, then merged
+   and closed, dim, still listed for the session. *A row not yet answered sits with "waiting"*, so a slow GitHub never ranks a
+   PR above one that failed. **One addition, flagged for veto:** a merge **conflict** is in the first class beside failing checks and
+   changes requested, since nothing can merge until somebody acts. A draft's failing CI is not yours yet, so a draft is a draft.
+6. **`d` dismisses a PR from this window** (the list, the sidebar's row and the status bar), for the PR an agent only read: the scrape
+   cannot tell `gh pr create` from `gh pr view` (decisions 2026-12-23), so this is the answer to that gap, not a fix of it. It is window
+   memory (`prSet.hidden`, per agent and PR; the report keeps naming it and none is let back in) and nothing is written, so a new
+   window shows it again. Per agent, so hiding what one agent only read does not hide what another opened.
+7. **The sidebar row takes one word** once GitHub has answered for that PR (`rpc.PR.Verdict`, joined by the daemon onto every
+   report): `merged`/`closed` (dim, final), `checks ✘` (red), `changes` (amber), `approved` (green), else `review`. Precedence is that
+   order: merged and closed first, then failing checks, then changes requested, then approved. The list is the owner's closed one, so
+   a draft reads by it like any PR (a draft nobody has reviewed reads `review`; one with failing checks, `checks ✘`), and a conflict
+   reads whatever its review says; `/prs` ranks the same draft under drafts. The label `PR ` gives way to the word, then
+   the word goes whole before it is cut: `↗ PR #320 merged`, `↗ #320 approved`, `↗ PR #123456` when neither fits. Cold (never asked)
+   the row is #327's, unchanged. The row's lifetime is #327's (the ✔ stands, own repository only).
+8. **Re-asked at a turn's end: the own-repository PRs that turn printed, once per PR per five minutes (`prRefreshEvery`).**
+   *Narrower than "that agent's PRs", for a measured reason.* The row names a PR only in the turn that printed it
+   (`finishedPR`), so at any later turn's end there is nothing on show for an ask to refresh; asking about every held PR at every
+   turn end would spend the budget below for no visible change. The ask is the event of the turn ending, never a timer. Five
+   minutes because a CI run is of that order: a faster look mostly finds the same answer, and it caps one PR at 12 asks an hour.
+   Nothing is asked at a turn end while gh is missing or signed out (a person's `/prs` finds that out and tries again), and a person's
+   ask stamps the PR as the daemon accepts it (not when gh gets a slot, which can wait behind other asks), so the turn end after it waits its interval out; an ask that ends before gh ran for a PR (the menu closed, a window left, `r` replacing it) takes that stamp back, and a stamp with no answer is evicted before an answer is. The PRs are those *newly* named since the last turn end
+   (`recordPRs` returns what it added, `agent.freshPRs`): a turn that was interrupted has no turn end, so its PRs are asked at the
+   next one that does end.
+9. **A merge made on GitHub shows at the next `/prs` or `r`, never before** (the help line and the manual say so): nothing polls.
+10. **The cursor is on the top row until the reader moves it, then on that PR** (wake-orch, for the owner, after the first clips: the
+   cursor had been pinned to the row first answered, so a list that settled left it on the third row). `PRsView.Cursor` is `""` while
+   the cursor follows the top, so what needs you is under it as answers sort the list; ↑↓ pin it to a row's key (agent and PR), as the
+   jump box pins by id, so a reply that reorders the list cannot move ↵, `o` or `d` off the row the reader chose. `d` on a cursor that
+   was never moved leaves it following the top, and so does a key that moves nothing (↑ on the top row). *The cost, accepted:* while it
+   follows the top, ↵, `o` and `d` act on whatever sorts first at the keypress, and the answers are still arriving for the first second or
+   two; a reader who is about to press one moves the cursor first.
+
+**Cost, measured 2026-12-24 on this machine (gh 2.90.0):** one `gh pr view` with these fields is 0.5 to 0.8 s of wall time, about
+45 MB while it runs, and one GraphQL point (`rateLimit.cost` = 1) of the account's 5,000 an hour. The daemon runs four at once, so
+at most about 180 MB and four points at a moment. *Per turn end:* one ask per own PR the turn printed, so a fleet of thirty costs the
+PRs it opens: tens an hour. *If instead every held PR were asked at every turn end* (the wider reading): 30 agents with 3 own open PRs
+each, each PR once per five minutes, is 90 asks per five minutes, 1,080 points an hour (22%); with 8 each, 2,880 (58%). *A person*:
+a `/prs` over 30 PRs is 30 points. **The budget is shared:** other sessions on this machine were using gh at about 1,000 points an
+hour when this was measured, which is why the narrower rule was taken.
+
+**What it cannot do.** It still cannot tell a PR an agent opened from one it read (6); gh is the daemon's `PATH`'s (1); GitHub
+Enterprise hosts are not read (the scrape's, `deferred.md`); and a `statusCheckRollup` of more than a hundred checks is
+counted from what gh returns. The airlock's `status` word is avoided on purpose: a check run with no conclusion has not
+finished, so the daemon never reads GitHub's own `status` field (`prview.go`).

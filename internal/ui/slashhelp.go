@@ -45,6 +45,7 @@ var commandHelp = map[string]commandHelpLine{
 	reauthCommand:          {"", "recover sessions an expired shared login knocked out"},
 	workflowsCommand:       {"", "a Workflow run's phases and agents: filter, stop, relaunch or save one"},
 	statusCommand:          {"", "an agent's own facts: state, ids, model, context, effort, team, builds, and what this window holds; read-only"},
+	prsCommand:             {"", "the fleet's pull requests with what GitHub says of each, asked once when it opens; ↵ opens the agent, o the browser, r asks again, d dismisses one; a merge made on GitHub shows at the next /prs or r, never before"},
 	usageCommand:           {"", "the plan's limits and each agent's turns, tokens and context, with tokens by model; @who lists that agent's models; read-only"},
 	wakeNameCommand:        {"[<name>]", "rename this fleet; bare says its name"},
 	wakeHelpCommand:        {"[<filter>]", "every key and command Wake has, narrowed as you type"},

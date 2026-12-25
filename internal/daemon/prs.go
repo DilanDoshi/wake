@@ -46,28 +46,29 @@ const maxPRs = 50
 var prURL = regexp.MustCompile(`(?:^|[^A-Za-z0-9.-])github\.com/([A-Za-z0-9][A-Za-z0-9_-]{0,38})/([A-Za-z0-9._-]{1,100})/pull/(\d+)`)
 
 // recordPRs returns prs with every new pull request named in text appended, deduped by repository (whatever
-// its case) and number, in first-seen order, and the newest maxPRs of them. own is the repository the
-// session runs in, asked for at most once and only when the text names a pull request, so ordinary tool
-// output costs no read.
-func recordPRs(prs []rpc.PR, text string, own func() string) []rpc.PR {
+// its case) and number, in first-seen order, and the newest maxPRs of them, and separately the ones this call
+// added: a copy of its own, since trimming shifts prs in place. own is the repository the session runs in, asked
+// for at most once and only when the text names a pull request, so ordinary tool output costs no read.
+func recordPRs(prs []rpc.PR, text string, own func() string) (kept, added []rpc.PR) {
 	matches := prURL.FindAllStringSubmatch(text, -1)
 	if len(matches) == 0 {
-		return prs
+		return prs, nil
 	}
 	mine := own()
 	for _, m := range matches {
 		n, err := strconv.Atoi(m[3])
 		repo := m[1] + "/" + m[2]
-		if err != nil || strings.Trim(m[2], ".") == "" || // `.` and `..` are no repository's name
+		if err != nil || n < 1 || n > rpc.MaxPRNumber || strings.Trim(m[2], ".") == "" || // `.` and `..` are no repository's name
 			slices.ContainsFunc(prs, func(p rpc.PR) bool { return p.Num == n && strings.EqualFold(p.Repo, repo) }) {
 			continue
 		}
-		prs = append(prs, rpc.PR{Repo: repo, Num: n, Own: mine != "" && strings.EqualFold(repo, mine)})
+		pr := rpc.PR{Repo: repo, Num: n, Own: mine != "" && strings.EqualFold(repo, mine)}
+		prs, added = append(prs, pr), append(added, pr)
 	}
 	if len(prs) > maxPRs {
 		prs = slices.Delete(prs, 0, len(prs)-maxPRs)
 	}
-	return prs
+	return prs, added
 }
 
 // ownRepo is the repository this session runs in, "owner/repo", or "" when its directory

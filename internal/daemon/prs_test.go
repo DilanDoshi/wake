@@ -5,6 +5,8 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -64,7 +66,7 @@ func TestRecordPRsKeepsTheRepositoryAndDedupesByRepositoryAndNumber(t *testing.T
 		{"a host that only ends in github.com", "https://notgithub.com/acme/widgets/pull/9", nil, "", nil},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			got := recordPRs(tc.seed, tc.text, ownRepo(tc.own))
+			got, _ := recordPRs(tc.seed, tc.text, ownRepo(tc.own))
 			if !reflect.DeepEqual(got, tc.want) {
 				t.Errorf("recordPRs(%v, %q, own %q) = %v, want %v", tc.seed, tc.text, tc.own, got, tc.want)
 			}
@@ -205,7 +207,7 @@ func TestASessionKeepsTheNewestPullRequestsAndNoMore(t *testing.T) {
 	for n := 1; n <= maxPRs+10; n++ {
 		fmt.Fprintf(&text, "https://github.com/acme/widgets/pull/%d\n", n)
 	}
-	got := recordPRs(nil, text.String(), ownRepo("acme/widgets"))
+	got, _ := recordPRs(nil, text.String(), ownRepo("acme/widgets"))
 	if len(got) != maxPRs || got[0].Num != 11 || got[len(got)-1].Num != maxPRs+10 {
 		t.Errorf("kept %d PRs, first #%d, last #%d; want the newest %d, #11 to #%d", len(got), got[0].Num, got[len(got)-1].Num, maxPRs, maxPRs+10)
 	}
@@ -223,5 +225,46 @@ func TestAnAbsentOriginIsNotReadAgainForEveryResult(t *testing.T) {
 
 	if a.prs[1].Own {
 		t.Errorf("the config was read again for the second result: %v", a.prs)
+	}
+}
+
+// What the scrape keeps is what /prs may ask GitHub about, and the reverse: the two read the same characters,
+// lengths and numbers, so a PR on the status bar is one the menu can answer for.
+func TestTheScrapeKeepsExactlyWhatARequestMayName(t *testing.T) {
+	for _, repo := range []string{
+		"acme/widgets", "Acme-Corp/wake.landing_x", "a/b", "a/.hidden", "a/..", "a/.", "a/...", "-acme/widgets", "acme/wid gets",
+		strings.Repeat("a", 39) + "/" + strings.Repeat("w", 100), strings.Repeat("a", 40) + "/widgets", "acme/" + strings.Repeat("w", 101),
+		"acme/wid\x1bgets", "ac_me/widgets", "9/9", "acme/wid.gets-2",
+	} {
+		for _, num := range []string{"1", "412", "9999999", "10000000", "0", "00", "007", "99999999999999999999"} {
+			got, _ := recordPRs(nil, "https://github.com/"+repo+"/pull/"+num, ownRepo(""))
+			n, _ := strconv.Atoi(num)
+			want := rpc.PR{Repo: repo, Num: n}.Valid()
+			if kept := len(got) == 1; kept != want {
+				t.Errorf("repo %q number %s: the scrape kept %v, a request may name it: %v", repo, num, got, want)
+			}
+		}
+	}
+}
+
+// What a call added is what it appended, and it stays what it appended however the session's own list is then
+// trimmed: at the 50-PR cap the list shifts in place, and a view of it taken before the call would read the same.
+func TestRecordPRsSaysWhatItAddedEvenAtTheCap(t *testing.T) {
+	var held []rpc.PR
+	for i := 1; i <= maxPRs; i++ {
+		held = append(held, rpc.PR{Repo: "acme/widgets", Num: i, Own: true})
+	}
+	held = slices.Grow(held, 14) // room to append in place, as a session that has grown past its cap has
+
+	kept, added := recordPRs(held, "https://github.com/acme/widgets/pull/900\nhttps://github.com/acme/widgets/pull/1", ownRepo("acme/widgets"))
+
+	if len(added) != 1 || added[0].Num != 900 {
+		t.Errorf("added %v, want only #900: #1 was held already", added)
+	}
+	if len(kept) != maxPRs || kept[len(kept)-1].Num != 900 || kept[0].Num != 2 {
+		t.Errorf("kept %d PRs from #%d to #%d, want the newest %d, #2 to #900", len(kept), kept[0].Num, kept[len(kept)-1].Num, maxPRs)
+	}
+	if _, none := recordPRs(kept, "nothing to see", ownRepo("")); none != nil {
+		t.Errorf("a result that names no PR added %v", none)
 	}
 }

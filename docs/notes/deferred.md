@@ -7171,3 +7171,26 @@ transcript's start (`decisions.md`, 2026-12-17). Left out on purpose:
 - **Only a stopped run was recorded live.** A failed one is relaunched by the same message on claude's documented route (stopped, paused or failed
   runs resume alike) and `p` is offered for it; no recording shows it. *Closes with:* a failed workflow's relaunch in the next live QA.
 
+## FROM `feat/prs-menu`, 2026-12-24 — what `/prs` left out
+
+- **A PR the agent only read is listed until `d` hides it, in each window, every time.** The dismissal is window memory (the owner's
+  ruling); nothing remembers it across a restart. *Closes with:* the daemon marking an address printed by a `gh pr create` result.
+- **gh is the daemon's `PATH`'s.** A fleet started before `gh` was installed, or from a terminal whose `PATH` lacked it, never finds it;
+  the menu says to `⌃Q` and start a new `wake`. *Closes with:* the window sending its own `PATH` with the ask, which hands whoever
+  can write a frame to the socket the choice of which `gh` runs, so it is not done.
+- **A fork's upstream is not asked about.** A PR in the upstream repository of a fork clone is `Own`-less and listed, but the sidebar
+  asks only own-repository PRs at a turn end; `/prs` asks it.
+- **The sidebar's word is the last answer, however old.** A PR merged on GitHub reads `review` until a `/prs` or `r`; this is the
+  owner's ruling (nothing polls) and the help line says so.
+- **A window whose queue overflowed can miss an answer** (`client.enqueue` drops a frame it cannot hold): the row then reads
+  "not asked" once the ask ends, and `r` asks again.
+- **Two repositories with one short name draw alike in `/prs`** (`a/site#2`, `b/site#2` are both `site#2`), as in the status bar.
+- **A hundred and one PRs are listed and a hundred asked**; the rest say "not asked".
+- **`o` runs the window's opener, not the daemon's**: a window over ssh opens a browser on the remote machine, if it has one.
+- **A `closed` PR that is reopened stays `closed`** until the daemon restarts, `r` included: closed is final by the owner's ruling
+  (`decisions.md` 2026-12-24, 3). *Closes with:* asking a closed PR again on `r` alone.
+- **A window newer than its daemon's build sends a frame the daemon does not know**, which answers with an error frame, and the menu
+  sits at "asking GitHub…" until it is closed. The stale-daemon notice (`staledaemon.go`) says when the builds differ.
+- **A PR printed in an interrupted turn is asked about at the next turn end that ends**, not at the interrupt: only a result frame
+  ends a turn.
+

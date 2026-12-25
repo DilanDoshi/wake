@@ -202,6 +202,7 @@ type agent struct {
 	// prs is the GitHub pull requests this session's tools printed (prs.go), on the report so a
 	// client that attached later learns them. repo is where the session runs, read from repoDir's origin.
 	prs           []rpc.PR
+	freshPRs      []rpc.PR // those named since the last turn end: what prTurnEnded asks GitHub about
 	repo, repoDir string
 
 	// goalCondition is the native /goal this session has set, "" for none. See goal.go.
@@ -531,7 +532,10 @@ func (a *agent) observe(ev core.Event) (learned bool) {
 	// - the ev.Subagent==nil gate is the tree's own rule for tool activity (fold,
 	// rollup, checklist all keep it). See prs.go.
 	if ev.Kind == core.KindToolResult && ev.Subagent == nil {
-		a.prs = recordPRs(a.prs, ev.Text, a.ownRepo)
+		var added []rpc.PR
+		a.prs, added = recordPRs(a.prs, ev.Text, a.ownRepo)
+		a.freshPRs = append(a.freshPRs, added...)
+		a.freshPRs = a.freshPRs[max(len(a.freshPRs)-maxPRs, 0):] // a turn can name more than a session keeps
 	}
 	if ev.Kind == core.KindGoal && ev.Goal != nil {
 		a.goalCondition = foldGoal(a.goalCondition, *ev.Goal)

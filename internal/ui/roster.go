@@ -331,7 +331,7 @@ func (r Roster) rows(a Agent, subs []Task, width int) []string {
 		// the name, muted like the rest of a glance, and clipped to the column.
 		out = append(out, strings.Repeat(" ", toolIndent)+HintStyle.Render(detail))
 	} else if pr, ok := finishedPR(a, len(subs) > 0); ok {
-		out = append(out, strings.Repeat(" ", toolIndent)+HintStyle.Render(prMark+strconv.Itoa(pr.Num)))
+		out = append(out, strings.Repeat(" ", toolIndent)+prRowText(pr, width-toolIndent))
 	}
 	// Under the tool call rather than above it: the tool is what this agent is
 	// doing itself, and a dispatch is work it handed to somebody else.

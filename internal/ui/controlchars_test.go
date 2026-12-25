@@ -172,6 +172,7 @@ func surfaces(t *testing.T, hostile string) map[string]string {
 			"name": "broken", "status": "failed", "error": hostile, "scope": "project",
 			"config": map[string]any{"type": "stdio", "command": "/usr/local/bin/broken"}}}}}})[0])
 	out["an MCP server's error"] = openDetail(t, mcp, 0).View()
+	out["a pull request's row"] = prsHostile(t, hostile).View()
 	return out
 }
 

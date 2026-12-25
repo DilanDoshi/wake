@@ -159,8 +159,11 @@ type App struct {
 	daemon   daemonFacts // the last report's daemon and account facts; see report.go
 	statusUI StatusView  // /status's view; see statuscmd.go
 	usageUI  UsageView   // /usage's view; see usagemenu.go
-	corner   corner      // the friend on the usage bar; see friends.go
-	stamps   stampStyle  // whether a head wears the time, and where its clock is; see stamps.go
+	prsUI    PRsView     // /prs's view, and the ask ids it has used; see prsmenu.go
+	prsSeq   int
+	prsStop  string     // the ask a close left running, stopped at Update's seam (takePRsStop)
+	corner   corner     // the friend on the usage bar; see friends.go
+	stamps   stampStyle // whether a head wears the time, and where its clock is; see stamps.go
 
 	// stampSave remembers a change of stamps for the next window; nil keeps nothing.
 	stampSave func(on bool, zone string) error
@@ -600,6 +603,8 @@ func (a App) apply(f rpc.Frame) App {
 		return a.peersArrived(f)
 	case rpc.FrameUsageReply:
 		return a.usageArrived(f)
+	case rpc.FramePRStatusReply:
+		return a.prsArrived(f)
 	case rpc.FrameSubagentReply:
 		return a.subagentArrived(f)
 	case rpc.FrameWorkflowsReply, rpc.FrameWorkflowAgentReply, rpc.FrameWorkflowSaved:

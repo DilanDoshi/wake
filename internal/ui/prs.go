@@ -20,6 +20,10 @@ import (
 type prSet struct {
 	prs     []rpc.PR
 	arrived []time.Time
+
+	// hidden is the keys of PRs this window dismissed (/prs's `d`), window memory only, nothing written: every
+	// report still names them and none is let back in. See withPRHidden.
+	hidden []string
 }
 
 // list is what to draw, and nil for a session that has printed none.
@@ -47,8 +51,12 @@ func (p *prSet) same(prs []rpc.PR) bool {
 // flight, or the one that has just ended if no other has begun (startedAt is kept until the
 // next turn opens), so the caller folds it after the turn's clock has moved. One held keeps its
 // stamp, and one a report stops listing loses it.
-func (a Agent) withPRs(prs []rpc.PR) Agent {
-	if len(prs) == 0 || a.prs.same(prs) {
+func (a Agent) withPRs(reported []rpc.PR) Agent {
+	if len(reported) == 0 {
+		return a
+	}
+	prs := a.prs.unhidden(reported)
+	if a.prs.same(prs) {
 		return a
 	}
 	var fallback time.Time
@@ -59,8 +67,57 @@ func (a Agent) withPRs(prs []rpc.PR) Agent {
 	for i, pr := range prs {
 		arrived[i] = a.prs.arrival(pr, fallback)
 	}
-	a.prs = &prSet{prs: slices.Clone(prs), arrived: arrived}
+	a.prs = &prSet{prs: slices.Clone(prs), arrived: arrived, hidden: a.prs.hiddenKeys()}
 	return a
+}
+
+// unhidden is reported less what this window dismissed.
+func (p *prSet) unhidden(reported []rpc.PR) []rpc.PR {
+	if p == nil || len(p.hidden) == 0 {
+		return reported
+	}
+	out := make([]rpc.PR, 0, len(reported))
+	for _, pr := range reported {
+		if !slices.Contains(p.hidden, pr.Key()) {
+			out = append(out, pr)
+		}
+	}
+	return out
+}
+
+func (p *prSet) hiddenKeys() []string {
+	if p == nil {
+		return nil
+	}
+	return p.hidden
+}
+
+// withPRHidden drops pr from the set and keeps it out, for the rest of this window's life. A PR the agent does
+// not hold changes nothing.
+func (a Agent) withPRHidden(pr rpc.PR) Agent {
+	i := slices.IndexFunc(a.prs.list(), func(held rpc.PR) bool { return held.Key() == pr.Key() })
+	if i < 0 {
+		return a
+	}
+	kept := slices.Delete(slices.Clone(a.prs.prs), i, i+1)
+	arrived := slices.Delete(slices.Clone(a.prs.arrived), i, i+1)
+	a.prs = &prSet{prs: kept, arrived: arrived, hidden: append(slices.Clone(a.prs.hidden), pr.Key())}
+	return a
+}
+
+// WithPRHidden is a PR dismissed for one agent: the others keep theirs, even the same address.
+func (f Fleet) WithPRHidden(id string, pr rpc.PR) Fleet {
+	a, ok := f.agents[id]
+	if !ok {
+		return f
+	}
+	hidden := a.withPRHidden(pr)
+	if hidden.prs == a.prs {
+		return f
+	}
+	f = f.copy()
+	f.agents[id] = hidden
+	return f
 }
 
 // arrival is when pr came into this set, or fallback for one it does not hold.

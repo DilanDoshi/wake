@@ -12,8 +12,10 @@ package ui
 // and Agent.prs.
 
 import (
+	"strconv"
 	"strings"
 
+	"github.com/charmbracelet/lipgloss"
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/DilanDoshi/wake/internal/render"
@@ -24,8 +26,10 @@ const (
 	// askMark opens a blocked agent's tool row, with its own space as the bullet's.
 	askMark = "? "
 
-	// prMark heads a finished agent's pull-request row.
-	prMark = "↗ PR #"
+	// prMark heads a finished agent's pull-request row, and prNumberMark is the same row with its label
+	// given up for the room a word needs.
+	prMark       = "↗ PR #"
+	prNumberMark = "↗ #"
 )
 
 // toolRow is the line under a name while the agent has a tool: the call, dim, and
@@ -98,4 +102,48 @@ func finishedPR(a Agent, subRunning bool) (rpc.PR, bool) {
 		return rpc.PR{}, false
 	}
 	return a.prs.newestOwnIn(a.startedAt)
+}
+
+// prWords are what a verdict (rpc.PR.Verdict, the daemon's account of GitHub's last answer) is drawn as.
+var prWords = map[string]string{
+	rpc.PRVerdictMerged:   "merged",
+	rpc.PRVerdictClosed:   "closed",
+	rpc.PRVerdictChecks:   "checks ✘",
+	rpc.PRVerdictChanges:  "changes",
+	rpc.PRVerdictApproved: "approved",
+	rpc.PRVerdictReview:   "review",
+}
+
+// prWordStyle is how a verdict's word is drawn: merged and closed are final and dim, what needs you is red or
+// amber, approval is green, and a plain review wait is the row's own muted.
+func prWordStyle(verdict string) lipgloss.Style {
+	switch verdict {
+	case rpc.PRVerdictMerged, rpc.PRVerdictClosed:
+		return lipgloss.NewStyle().Foreground(Subtle)
+	case rpc.PRVerdictChecks:
+		return ErrorStyle
+	case rpc.PRVerdictChanges:
+		return warnStyle
+	case rpc.PRVerdictApproved:
+		return ToolOkStyle
+	}
+	return HintStyle
+}
+
+// prRowText is a finished agent's pull-request row in room columns: `↗ PR #412`, and once GitHub has answered
+// the one word for it after. A word that does not fit takes the label's room first, and goes whole before it is
+// cut: a cut word reads as another one.
+func prRowText(pr rpc.PR, room int) string {
+	number := strconv.Itoa(pr.Num)
+	plain := HintStyle.Render(prMark + number)
+	word, ok := prWords[pr.Verdict]
+	if !ok {
+		return plain
+	}
+	for _, head := range []string{prMark + number, prNumberMark + number} {
+		if ansi.StringWidth(head)+1+ansi.StringWidth(word) <= room {
+			return HintStyle.Render(head+" ") + prWordStyle(pr.Verdict).Render(word)
+		}
+	}
+	return plain
 }

@@ -607,6 +607,10 @@ type Frame struct {
 	Peers    *PeersFrame    `json:"peers,omitempty"`      // FramePeersReply's listing; see peers.go
 	Usage    *UsageReport   `json:"plan_usage,omitempty"` // FrameUsageReply's; see usage.go
 
+	// PRAsk is the pull requests a FramePRStatus asks about, and PRAnswer one of its replies; see pr.go.
+	PRAsk    []PR      `json:"pr_ask,omitempty"`
+	PRAnswer *PRAnswer `json:"pr_answer,omitempty"`
+
 	// SelfRenames marks a FrameRename whose keystroke also sends the agent its own
 	// /rename - the UI's mirror - so the daemon waits for the agent's own reply
 	// before deciding whether to send one.
