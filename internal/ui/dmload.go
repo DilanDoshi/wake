@@ -23,10 +23,12 @@ type historyAsk struct {
 
 // windowScrolled is what a scroll, or a page landing, owes the conversation it
 // moved: the older page the reader has reached the top of, or the newest page a
-// detached window's reader has come back down to. Asked of the DM the move was
-// made in, so it costs a map read and two comparisons.
-func (a App) windowScrolled(id string) App {
-	if dm := a.dms[id]; dm != nil && dm.win.detached && dm.tr.atBottom() {
+// detached window's reader has come back down to - down being the way they moved,
+// which a page that fits its pane cannot be told by: it sits at its bottom whatever
+// the reader does, and a page arriving, or a wheel up, is not a way back. Asked of
+// the DM the move was made in, so it costs a map read and two comparisons.
+func (a App) windowScrolled(id string, down bool) App {
+	if dm := a.dms[id]; dm != nil && down && dm.win.detached && dm.tr.atBottom() {
 		return a.reloadNewest(id)
 	}
 	return a.olderWanted(id)

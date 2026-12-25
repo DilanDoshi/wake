@@ -192,6 +192,10 @@ type App struct {
 	help         helpState     // /wake-help's view and the shell usage it lists; see help.go
 	jumpPicker   JumpPicker    // ⌃F and /jump: a few letters of a name, ↵ opens the agent; see jumppicker.go
 	sideSearch   SideSearch    // the sidebar's search bar: its filter and whether it holds the keys; see sidebarsearch.go
+	searchBox    SearchBox     // /search: words to find in any agent's conversation; see searchbox.go
+	searchAsk    *searchAsk    // what the box queued for Update's next drain
+	searchReqs   uint64        // searches asked, so no two requests share an id
+	searchSeq    uint64        // edits made to any search box, so a pause is never taken for another box's
 
 	// rewindAfterRestore is the session whose both just restored its files, until
 	// its conversation rewind answers. See rewindmenu.go's restoreReported.
@@ -607,6 +611,8 @@ func (a App) apply(f rpc.Frame) App {
 		return a.rewindTargetsArrived(f)
 	case rpc.FramePeersReply:
 		return a.peersArrived(f)
+	case rpc.FrameSearchReply:
+		return a.searchArrived(f)
 	case rpc.FrameUsageReply:
 		return a.usageArrived(f)
 	case rpc.FramePRStatusReply:
@@ -626,7 +632,7 @@ func (a App) apply(f rpc.Frame) App {
 		if f.Dropped > 0 {
 			return a.notedGap(f.Dropped)
 		}
-		a = a.olderAbandoned(f.SessionID) // a refused read is an older page that will not come
+		a = a.olderAbandoned(f.SessionID).landingAbandoned(f.SessionID).searchRefused(f) // a refused read is a page that will not come
 
 		// A refused spawn arrives this way rather than as a dropped connection, so a client that
 		// ignored these would show an empty conversation for a session that never started.

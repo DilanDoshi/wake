@@ -330,6 +330,11 @@ const forkVerb = SlashPrefix + forkCommand // for resumeVerb's reason
 const jumpCommand = "jump"
 const jumpVerb = SlashPrefix + jumpCommand // for resumeVerb's reason
 
+// searchCommand finds words in any agent's conversation and opens the message (searchbox.go).
+// Wake's own word: no recorded slash_commands carries it.
+const searchCommand = "search"
+const searchVerb = SlashPrefix + searchCommand // for resumeVerb's reason
+
 // quitCommand ends one agent and removes it from this window (`rpc.FrameStop`: the
 // live agent is gone, its transcript stays for `/resume`). Safe to take on `new`'s
 // evidence: no recorded `init` advertises `quit`
@@ -389,6 +394,7 @@ var commands = map[string]func(App, string) (App, tea.Cmd){
 	wakeNameCommand:        App.renameFleet,
 	wakeHelpCommand:        App.openHelp,
 	jumpCommand:            App.jump,
+	searchCommand:          App.search,
 	forkCommand:            App.forkAgent,
 	chatCommand:            App.openChat,
 	usageCommand:           App.usage,

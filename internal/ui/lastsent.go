@@ -115,7 +115,7 @@ func (a App) jumpSent() App {
 	case a.dms[a.focus] != nil:
 		var next DM
 		next, why = a.dm().sentJump()
-		a = a.withDM(a.focus, next).windowScrolled(a.focus)
+		a = a.withDM(a.focus, next).windowScrolled(a.focus, false)
 	}
 	if why != "" {
 		notice.Report("%s", why)

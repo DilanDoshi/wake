@@ -48,6 +48,7 @@ func (a App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	next = next.ensureBoardDMs()
 	next, ask := next.takeHistoryAsks()
 	next, roomAsk := next.takeRoomHistoryAsks()
+	next, searchAsk := next.takeSearchAsk()
 	next, blink := next.refocusBlink(a.focus)
 	next, linger := next.armNoticeLinger()
 	next, prsStop := next.takePRsStop()
@@ -58,10 +59,10 @@ func (a App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	next = next.left(a.drawnIDs(), next.drawnIDs()).unseenTold()
 	next = next.rewindowed()
 	next = next.awayOffered(msg, was)
-	if ask == nil && roomAsk == nil && blink == nil && linger == nil && upgrade == nil && title == nil && prsStop == nil {
+	if ask == nil && roomAsk == nil && searchAsk == nil && blink == nil && linger == nil && upgrade == nil && title == nil && prsStop == nil {
 		return next, cmd
 	}
-	return next, tea.Batch(cmd, ask, roomAsk, blink, linger, upgrade, title, prsStop)
+	return next, tea.Batch(cmd, ask, roomAsk, searchAsk, blink, linger, upgrade, title, prsStop)
 }
 
 func (a App) update(msg tea.Msg) (tea.Model, tea.Cmd) {
@@ -87,6 +88,8 @@ func (a App) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return a.resumeArrived(m)
 	case resumeFilledMsg:
 		return a.resumeFilled(m)
+	case searchSettledMsg:
+		return a.searchSettled(m), nil
 
 	case pathScanMsg:
 		return a.pathsScanned(m)

@@ -265,7 +265,7 @@ func (a App) scrollPane(id string, lines int) App {
 	if a.isRoom(id) {
 		return a.withRoomAt(id, a.roomAt(id).ScrollUp(lines))
 	}
-	return a.withDM(id, a.dms[id].ScrollUp(lines)).windowScrolled(id)
+	return a.withDM(id, a.dms[id].ScrollUp(lines)).windowScrolled(id, lines < 0)
 }
 
 // columnOf is the column a conversation is drawn in, and 0 - the room's - for

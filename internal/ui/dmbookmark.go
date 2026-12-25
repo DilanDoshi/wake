@@ -33,6 +33,10 @@ type bookmark struct {
 	nth    int
 	into   int
 
+	// landing marks a place that is not where a reader left but where a search hit is:
+	// the first read is the page around anchor, which holds it or the conversation does not.
+	landing bool
+
 	// readThrough is the newest record the reader had when they left: what came
 	// after it is drawn under the "you left off here" rule.
 	readThrough string

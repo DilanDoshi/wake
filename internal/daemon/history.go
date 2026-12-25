@@ -18,6 +18,7 @@ package daemon
 
 import (
 	"bufio"
+	"context"
 	"errors"
 	"io"
 	"os"
@@ -50,6 +51,10 @@ const historyEvents = 400
 // own envelope and for the events still arriving beside it.
 const historyBytes = 4 << 20
 
+// historyAroundProse is how many messages after a record an around page holds, so a
+// reader landing on it finds the conversation that follows and not the pane's edge.
+const historyAroundProse = 20
+
 // History is the conversation on disk for one session, oldest last-400 first,
 // as its live branch - a rewind's dead turns are on disk and dropped here.
 //
@@ -64,32 +69,36 @@ const historyBytes = 4 << 20
 // the file so that memory stays proportional to the node index plus the tail
 // ring, never the whole file's content.
 func History(id string) ([]core.Event, error) {
-	page, err := historyPageOf(id, "")
+	page, err := historyPageOf(id, "", false)
 	return page.events, err
 }
 
 // historyPageOf is History to a cursor: the page of the conversation before the
 // record before names, or its tail for none.
-func historyPageOf(id, before string) (historyPage, error) {
+func historyPageOf(id, before string, around bool) (historyPage, error) {
 	path, ok := transcriptPath(id)
 	if !ok {
 		return historyPage{}, nil
 	}
-	return historyAt(path, id, -1, before)
+	return historyAt(path, id, -1, before, around)
 }
 
 // historyPage is one bounded read of a conversation: the events, oldest first,
-// and whether older ones remain on disk than it holds.
+// and whether older ones remain on disk than it holds. behind is an around page
+// that stops before the transcript's end.
 type historyPage struct {
 	events []core.Event
 	more   bool
+	behind bool
 }
 
 // historyAt is History over the file at path, read only to its first size bytes
 // when size is not negative. claude only appends, so a prefix is the
 // conversation as it stood when the file was that long. A before names the
 // record to stop at: the page is the events preceding it, under the same bounds.
-func historyAt(path, id string, size int64, before string) (historyPage, error) {
+// With around, before names the record the page holds instead, and it stops a few
+// messages after it.
+func historyAt(path, id string, size int64, before string, around bool) (historyPage, error) {
 	f, err := os.Open(path)
 	if err != nil {
 		return historyPage{}, err
@@ -107,7 +116,7 @@ func historyAt(path, id string, size int64, before string) (historyPage, error) 
 	if _, err := r.Seek(0, io.SeekStart); err != nil {
 		return historyPage{}, err
 	}
-	return liveHistory(r, id, active, before)
+	return liveHistory(r, id, active, before, around)
 }
 
 // transcriptSize is how long this session's transcript is now, 0 for none.
@@ -197,6 +206,12 @@ type historyRing struct {
 	// dropped is the record the last of them belonged to.
 	more    bool
 	dropped string
+
+	// anchor is the record an around page holds. anchored is whether a live event of
+	// it has been kept, and after the messages kept past it.
+	anchor   string
+	anchored bool
+	after    int
 }
 
 func (h *historyRing) keep(ev core.Event) {
@@ -230,8 +245,11 @@ func (h *historyRing) keep(ev core.Event) {
 // the rewind markers themselves - is not a branch node and passes through as
 // before. A before the file never reaches is not this conversation's (a /clear
 // moved it on), so it pages to nothing rather than back to the tail.
-func liveHistory(r io.Reader, id string, active map[string]bool, before string) (historyPage, error) {
+func liveHistory(r io.Reader, id string, active map[string]bool, before string, around bool) (historyPage, error) {
 	ring := &historyRing{id: id, events: make([]core.Event, 0, historyEvents)}
+	if around { // a page about a record stops by messages after it, never at a cursor
+		ring.anchor, before = before, ""
+	}
 	// bufio.Reader rather than Scanner: a Scanner *stops* on a line longer than
 	// its buffer, so one oversized attachment would mean no history at all for
 	// that conversation. This reads the long line in pieces and drops it.
@@ -239,7 +257,7 @@ func liveHistory(r io.Reader, id string, active map[string]bool, before string) 
 	for {
 		line, err := readTranscriptLine(br)
 		if len(line) > 0 && ring.foldLine(line, active, before) {
-			return historyPage{events: ring.events, more: ring.more}, nil
+			return historyPage{events: ring.events, more: ring.more, behind: around}, nil
 		}
 		switch {
 		case err == nil:
@@ -278,8 +296,46 @@ func (h *historyRing) foldLine(line []byte, active map[string]bool, before strin
 		// conversation never shows a question Wake asked on its own. See probeLine.
 		// A resume (usagelimit.go) is kept, marked as Wake's.
 		if !probeLine(ev) {
-			h.keep(resumedLine(ev))
+			kept := resumedLine(ev)
+			if h.pushesOutAnchor(kept) {
+				return true // the page ends here: past this its own record would be the ring's first to go
+			}
+			h.keep(kept)
+			h.pastAnchor(kept)
 		}
+	}
+	return h.anchored && h.after >= historyAroundProse
+}
+
+// pushesOutAnchor says keeping ev would trim the around page's own record off the front of the
+// ring: twenty messages of an agent working with tools can be more than the ring holds.
+func (h *historyRing) pushesOutAnchor(ev core.Event) bool {
+	if !h.anchored || len(h.events) == 0 || h.events[0].MessageID != h.anchor {
+		return false
+	}
+	return len(h.events) >= historyEvents || h.bytes+len(ev.Text) > historyBytes
+}
+
+// pastAnchor counts the messages kept after the around page's record, whose own
+// events are not among them.
+func (h *historyRing) pastAnchor(ev core.Event) {
+	switch {
+	case h.anchor == "":
+	case ev.MessageID == h.anchor:
+		h.anchored = true
+	case h.anchored && isProse(ev):
+		h.after++
+	}
+}
+
+// isProse is a message somebody wrote: the operator's turn, an agent's words or a
+// peer's - what a search looks in, and what an around page counts.
+func isProse(ev core.Event) bool {
+	switch ev.Kind {
+	case core.KindUserText:
+		return !ev.Shell
+	case core.KindAssistantText, core.KindCrossSession:
+		return true
 	}
 	return false
 }
@@ -383,8 +439,8 @@ func transcriptPath(id string) (string, bool) {
 // dropped. It is the difference between "this conversation had nothing before
 // now" and "Wake could not tell you what it had", and the pane cannot tell
 // those apart from an empty reply.
-func (s *server) sendHistory(c *client, id, before string) {
-	s.answerHistory(c, id, rpc.FrameHistoryReply, false, before)
+func (s *server) sendHistory(c *client, id, before string, around bool) {
+	s.answerHistory(c, id, rpc.FrameHistoryReply, false, before, around)
 }
 
 // sendRoomHistory is the same read answered under the room's kind.
@@ -398,7 +454,7 @@ func (s *server) sendHistory(c *client, id, before string) {
 // A fork's room history leaves out what it inherited: the room draws that
 // conversation under the session it came from.
 func (s *server) sendRoomHistory(c *client, id string) {
-	s.answerHistory(c, id, rpc.FrameRoomHistoryReply, true, "")
+	s.answerHistory(c, id, rpc.FrameRoomHistoryReply, true, "", false)
 	s.releaseReopened(c, id) // the reply is queued: a resume line drawn now follows it
 }
 
@@ -406,12 +462,12 @@ func (s *server) sendRoomHistory(c *client, id string) {
 // under; one reader of the format, two ledgers on the client. The room's ask
 // leaves out what a fork inherited. A before pages to the events preceding that
 // record, and the reply says whether more remain behind it.
-func (s *server) answerHistory(c *client, id, reply string, room bool, before string) {
+func (s *server) answerHistory(c *client, id, reply string, room bool, before string, around bool) {
 	var drop map[string]bool
 	if room {
-		drop = s.inheritedBy(id)
+		drop = s.inheritedBy(context.Background(), id)
 	}
-	page, err := s.history(id, !room, before)
+	page, err := s.history(id, !room, before, around)
 	if err != nil {
 		c.enqueue(errorFrame(id, "could not read that conversation's transcript: "+err.Error()))
 		return
@@ -425,7 +481,7 @@ func (s *server) answerHistory(c *client, id, reply string, room bool, before st
 		ev.SessionID = id
 		kept = append(kept, ev)
 	}
-	c.enqueue(rpc.Frame{Kind: reply, SessionID: id, Events: kept, More: page.more, RequestID: before})
+	c.enqueue(rpc.Frame{Kind: reply, SessionID: id, Events: kept, More: page.more, Behind: page.behind, RequestID: before})
 }
 
 // history is the conversation one session holds. claude writes a fork's
@@ -434,35 +490,48 @@ func (s *server) answerHistory(c *client, id, reply string, room bool, before st
 // source's transcript as long as it was at the fork. A /clear since leaves the
 // fork nothing of it, and in its gap (midClear) the conversation is not known
 // yet, so nothing is read.
-func (s *server) history(id string, inherited bool, before string) (historyPage, error) {
+func (s *server) history(id string, inherited bool, before string, around bool) (historyPage, error) {
 	a, ok := s.agent(id)
 	if !ok {
-		return historyPageOf(id, before)
+		return historyPageOf(id, before, around)
 	}
+	path, stamp, size, ok := a.transcriptFile(inherited)
+	if !ok {
+		return historyPage{}, nil
+	}
+	return historyAt(path, stamp, size, before, around)
+}
+
+// transcriptFile is where this agent's conversation is read from: the file, the id its
+// events are stamped with, and how many of its bytes are the conversation (-1 for all).
+// Not ok when there is nothing to read: a /clear's gap, a conversation with no file yet,
+// or - unless inherited - a fork before its first turn, which has only its source's.
+func (a *agent) transcriptFile(inherited bool) (path, stamp string, size int64, ok bool) {
 	a.mu.Lock()
 	conv, gap := a.conversationLocked(), a.midClearLocked()
 	a.mu.Unlock()
 	if gap {
-		return historyPage{}, nil
+		return "", "", 0, false
 	}
-	if a.forkFrom == "" || conv != id {
-		return historyPageOf(conv, before)
+	if a.forkFrom == "" || conv != a.id {
+		path, ok = transcriptPath(conv)
+		return path, conv, -1, ok
 	}
-	if own, ok := transcriptPath(id); ok {
-		return historyAt(own, id, -1, before)
+	if own, ok := transcriptPath(a.id); ok {
+		return own, a.id, -1, true
 	}
 	src, ok := transcriptPath(a.forkFrom)
 	if !inherited || !ok {
-		return historyPage{}, nil
+		return "", "", 0, false
 	}
-	return historyAt(src, a.forkFrom, a.forkBytes, before)
+	return src, a.forkFrom, a.forkBytes, true
 }
 
 // inheritedBy is every record a fork's transcript copied from the conversation
 // it was taken from - under the same uuids (testdata/transcript/fork-child.jsonl)
 // - read from that transcript whole, since a copy can sit past the source's
 // 400-event tail. nil for a session that is no fork, or whose source is gone.
-func (s *server) inheritedBy(id string) map[string]bool {
+func (s *server) inheritedBy(ctx context.Context, id string) map[string]bool {
 	s.mu.Lock()
 	a, ok := s.agents[id]
 	s.mu.Unlock()
@@ -479,12 +548,27 @@ func (s *server) inheritedBy(id string) map[string]bool {
 		return nil
 	}
 	defer func() { _ = f.Close() }()
-	uuids, err := recordUUIDs(f)
+	uuids, err := recordUUIDs(ctxReader{ctx, f})
 	if err != nil {
-		logf("wake: fork %s: could not read the conversation it was copied from: %v", id, err)
+		if ctx.Err() == nil {
+			logf("wake: fork %s: could not read the conversation it was copied from: %v", id, err)
+		}
 		return nil
 	}
 	return uuids
+}
+
+// ctxReader is a reader that ends with its context's error, so a long read can be stopped.
+type ctxReader struct {
+	ctx context.Context
+	r   io.Reader
+}
+
+func (c ctxReader) Read(p []byte) (int, error) {
+	if err := c.ctx.Err(); err != nil {
+		return 0, err
+	}
+	return c.r.Read(p)
 }
 
 // transcriptID is the id claude is writing this conversation under, which is

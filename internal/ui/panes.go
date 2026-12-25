@@ -543,6 +543,9 @@ func (a App) closeModalsExcept(f string) App {
 	if a.jumpPicker.Open() && a.jumpPicker.Pane != f {
 		a = a.closeJump() // drawn over its pane only: left open it would read keys undrawn
 	}
+	if a.searchBox.Open() && a.searchBox.Pane != f {
+		a = a.closeSearch() // and so is the search box
+	}
 	if a.rewind.Session != "" && a.rewind.Session != f {
 		// Hygiene rather than a second gate - rewindKey already refuses to
 		// act on a picker whose Session is not a.focus. Without this, tabbing
@@ -642,7 +645,7 @@ func (a App) scrollFocused(lines int) App {
 	if next, moved := a.scrollPage(a.focus, lines); moved {
 		return next
 	}
-	return a.withDM(a.focus, a.dm().ScrollUp(lines)).windowScrolled(a.focus)
+	return a.withDM(a.focus, a.dm().ScrollUp(lines)).windowScrolled(a.focus, lines < 0)
 }
 
 // endedAgent reports whether there is anything at the other end for this
