@@ -1,6 +1,6 @@
 package ui
 
-// The room's leading `@` menu puts the agent this window last messaged first
+// The room's leading `@` menu puts the agents this window has messaged first
 // (the owner's 2026-12-02 ask, lastmessaged.go). What counts as messaging is
 // lastmessaged_test.go's; these tests set the memory and read the menu.
 
@@ -44,8 +44,7 @@ func lastRoom(t *testing.T) App {
 
 // afterMessaging is the room once this window has messaged id.
 func (a App) afterMessaging(id string) App {
-	a.lastMessaged = id
-	return a
+	return a.withMessaged(id)
 }
 
 // agentOffers is the names half of the open menu: the agents, then the teams and
@@ -83,7 +82,7 @@ func TestABareAtOffersTheAgentLastMessagedFirstWithTheCursorOnIt(t *testing.T) {
 }
 
 // With a prefix typed it moves above its siblings: `@cg` offers cg-merge-agent
-// above cg-orch once it was the last one messaged.
+// above cg-orch once it was the one messaged.
 func TestAMatchingPrefixBringsTheLastAgentMessagedAboveItsSiblings(t *testing.T) {
 	base := agentOffers(lastRoom(t).withDraft("@cg"))
 	if want := []string{"@" + lastOrch, "@" + lastMerge}; !slices.Equal(base, want) {

@@ -437,9 +437,9 @@ type App struct {
 	// touch; nothing about it belongs in this file's line count.
 	mention MentionMode
 
-	// lastMessaged is the session id of the agent this window last messaged, or ""
-	// before the first: set by withMessaged and rekeyed, read by addressees.
-	lastMessaged string
+	// messaged is the session ids of the agents this window has messaged, newest
+	// first and each once: set by withMessaged and rekeyed, read by addressees.
+	messaged []string
 
 	// detachArmed is a ⌃O pressed once and not yet confirmed. detach.go is why
 	// leaving takes two, and App.disarmed takes this back with the card's arm.
