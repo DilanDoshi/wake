@@ -6,8 +6,6 @@ package main
 // choice to be kept; see internal/ui/friends.go.
 
 import (
-	"encoding/json"
-	"os"
 	"path/filepath"
 
 	"github.com/DilanDoshi/wake/internal/daemon"
@@ -16,9 +14,7 @@ import (
 )
 
 const (
-	friendsFile     = "friends.json"
-	friendsDirPerm  = 0o700
-	friendsFilePerm = 0o600
+	friendsFile = "friends.json"
 
 	// friendsFileEnv keeps the pick somewhere else - a test, a demo take - and
 	// friendArtEnv=blocks draws the half-block sprite in any terminal.
@@ -89,25 +85,13 @@ func friendsPath(env map[string]string) (string, error) {
 // loadFriend is the kept friend, or "" for none kept or a file that cannot be
 // read - which the UI opens on its default.
 func loadFriend(path string) string {
-	b, err := os.ReadFile(path)
-	if err != nil {
-		return ""
-	}
 	var kept keptFriend
-	if err := json.Unmarshal(b, &kept); err != nil {
+	if !readState(path, &kept) {
 		return ""
 	}
 	return kept.Friend
 }
 
 func keepFriend(path, key string) error {
-	b, err := json.Marshal(keptFriend{Friend: key})
-	if err != nil {
-		return err
-	}
-	if err := os.MkdirAll(filepath.Dir(path), friendsDirPerm); err != nil {
-		return err
-	}
-	// Whole or not at all: another window may be opening on it right now.
-	return daemon.WriteFileAtomically(path, "the kept friend", b, friendsFilePerm)
+	return keepState(path, "the kept friend", keptFriend{Friend: key})
 }

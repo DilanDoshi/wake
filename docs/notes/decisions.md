@@ -8,6 +8,32 @@ that" and the answer is not in a commit message.
 
 ---
 
+## 2026-12-22 — `/usage` draws tokens the way claude does (the owner's "what does claude code do? do that one", via wake-orch)
+
+The owner asked whether the menu's token counts were right. They were (every agent's row matched claude's own totals
+to 0.1m), but a fleet's figures ran to billions, a cut figure reads as a different number, and on that fleet 98% of them
+were cache reads. The owner: match claude. Checked on claude 2.1.355, interactive, and against its docs (`/costs`,
+`/statusline`, `/commands`, `/monitoring-usage`, `/analytics`):
+
+- **Claude shows no per-session total** (on 2.1.355 and in those docs). `/cost` is an alias of `/usage`, whose Session
+  block lists each model's input, output, cache read and cache write apart with a dollar figure. The one headline is the
+  Stats tab's account-wide `Total tokens`, which adds all four (cache reads included) and splits them on the next line.
+  The status line's token fields are the current context, and the spinner's arrow is the turn's output.
+- **So a row's tokens stay the sum of all four**, with the by-model split under the table, and an aimed agent
+  (`/usage @who`, or a bare `/usage` in its conversation) gets claude's own listing of its models under its row, the
+  four apart, in claude's words (`modelDetail`). No dollar figure: Wake reads none of claude's (`wireModel`), and
+  computes none. An agent with no figure has no listing, and a parked one the sidebar still lists, which is not in the
+  table, gets a notice naming it.
+- **Lowercase `k`/`m`/`b` everywhere `humanTokens` draws** (the working line, the roster's working figure
+  `TurnTokens`, a dispatch's and a workflow agent's tokens, the compaction line, `/usage`), as claude's `/usage`, `/stats`
+  and `/context` draw them. A model's own label keeps claude's `(1M context)`. A figure that rounds up reads in the next
+  unit (999,999 is `1.0m`).
+- **A figure is as of the agent's last finished turn** (the owner: no seeding from a transcript, so an agent shows `—` until
+  its next result and the total names how many it leaves out). A finished reading that listed no session window says so
+  and nothing more, since claude leaves a limit out at times.
+
+---
+
 ## 2026-12-20 — the v0.1.21 QA findings: a turn's clock, a banner, a fold, a count and a reopen (the owner's "fix them if you find the root cause", via wake-orch)
 
 Five findings of the pre-release QA, each root-caused before it was built (`fix/qa-0121-findings`).
@@ -7185,6 +7211,13 @@ The owner's ask, approved as written: "bring the last agent in the list that I m
 list." The next message usually goes to the agent the last one did, so the room's addressing menu opens on it and
 the cursor starts there: `↵` or `⇥` is one press.
 
+**Amended 2026-12-22 (the owner, via wake-orch): every match, not one agent.** One remembered agent was narrower than
+the ask. After `@cg-orch` and then `@alex`, `@cg` had no leader, since the one agent remembered did not match what was
+typed, and the menu fell to attention order; the owner hit it in a team's chat and in main chat alike, and read his
+own words, "the last agent *in the list*", as the most recent agent among those matching what he types. Found from
+the transcripts: his sends were direct (the uuid's team bit is clear) and each wrong menu followed a direct send to
+someone else. Each rule below says what it became; the counting rules did not change.
+
 - **Which menu.** The room's *leading* `@` only (`App.addressees`, asked with `leading`: nothing but chips before
   the `@`). A mention in the middle of prose addresses nobody, and a conversation's menu (`conversationMenu`) is a
   different surface; both keep today's order.
@@ -7205,25 +7238,34 @@ the cursor starts there: `↵` or `⇥` is one press.
   `sendDM`) - a reply to what the agent asked, not a message; the one reading of "anything typed and sent in its
   pane" this leaves out, raised with the owner. A `!cmd` counts when it is *delivered*, as the owner's rule says: a
   slow one that lands after a later send takes the lead back, and an open menu catches up on the next key.
-- **What moves.** Only that one agent, to the top of the agents, and only when it matches what is typed and is live
-  (`State != parked`; an ended row is already off the roster). The agents keep the roster's order behind it, then the
-  teams, then `@all`. A bare `@` puts it first. A parked agent leaves the order alone; woken again, it is back on top,
-  since a park does not clear the memory (the owner's rule 5 only hides it while it is not live).
-- **A name typed in full still goes first, ahead of the agent last messaged.** `bounded()` hoists the exact word so
+- **What moves.** Every agent messaged that matches what is typed and is live (`State != parked`; an ended row is
+  already off the roster), **newest message first, above the agents never messaged**, which keep the roster's order
+  behind them, then the teams, then `@all` (was: only the one agent last messaged, and only when it matched). A bare
+  `@` floats every live agent messaged the same way. **A parked agent never floats**: it keeps its place among the
+  agents never messaged, and the next most recent live match leads; woken again, it is back among the messaged, since
+  a park does not clear the list (the owner's 2026-12-22 answer; his 2026-12-02 rule 5 only hid it while it was not live).
+- **A name typed in full still goes first, ahead of the agents messaged.** `bounded()` hoists the exact word so
   `↵` leaves it as typed (`typedAs`, 2026-10-12; it sent it then, and since 2026-12-13 holds a bare one), and it runs
-  after `addressees`. With `@cg` typed in full, an agent named `cg` and cg-merge-agent last messaged, the other order
-  would put cg-merge-agent under the cursor and `↵` would replace the typed `@cg` with it. The two now share one `toFront`; `TestAWordTypedInFullBeatsTheAgentLastMessaged`
+  after `addressees`. With `@cg` typed in full, an agent named `cg` and cg-merge-agent messaged, the other order
+  would put cg-merge-agent under the cursor and `↵` would replace the typed `@cg` with it. The two now share one `floated`; `TestAWordTypedInFullBeatsTheAgentLastMessaged`
   holds it.
-- **Memory.** `App.lastMessaged`, a session id: per window, in memory, never in a frame or a file, so a new window
-  starts in the roster's order (a window orders the roster itself, so a fresh one is compared with another fresh one).
-  An id, not a name, because names are reissued; the menu draws its current name, so a rename follows. A `/clear` does
-  not change the roster's id; a wake after one files the agent under its conversation, and `rekeyed` moves the memory
-  with the pane and `sessionID`. A recall does not forget (it was messaged), a write that fails does not roll it back.
-  Nothing is added to `rpc`, so the `SessionStatus` guards are untouched; cost is one string compare per menu build.
-- Held by `internal/ui/completionlast_test.go`, `lastmessaged_test.go` and the pty `cmd/wake/atmenulastscreen_unix_test.go`
-  (one test per behaviour: from the room, from a conversation, a team/`@all`/unaddressed line, a matching and a
-  non-matching prefix, a parked agent, a fresh window, a conversation's menu), each checked by a mutation that turns it
-  red. The fresh-window test is evidence rather than a regression catch: nothing carries the memory between windows
+- **Memory.** `App.messaged`, session ids newest first and each once (was one id, `App.lastMessaged`): per window, in
+  memory, never in a frame or a file, so a new window starts in the roster's order (a window orders the roster itself,
+  so a fresh one is compared with another fresh one). Messaging an agent again moves it to the front (`withMessaged`,
+  which builds a new slice; the App is a value), and the list holds at most `rpc.MaxAgentsCeiling` ids, the most a
+  fleet runs at once, the oldest going first (an ended agent's id stays until the newer ones push it out). An id, not a name, because names are reissued; the menu draws its current name, so a
+  rename follows. A `/clear` does not change the roster's id; a wake after one files the agent under its conversation,
+  and `rekeyed` swaps the id in the list, in the place it held (`rekeyedMessaged`; a conversation already there keeps
+  its newer place). A recall does not forget (it was messaged), a write that fails does not roll it back. Nothing is
+  added to `rpc`, so the `SessionStatus` guards are untouched; cost is one id-to-offer lookup per menu build, over the
+  roster and at most that many ids.
+- Held by `internal/ui/completionlast_test.go`, `lastmessaged_test.go`, `messagedlist_test.go` (every match floats newest
+  first and a parked agent never does, each in main chat and in a team's chat; the list's re-key, cap and copies) and the
+  pty `cmd/wake/atmenulastscreen_unix_test.go` (one test per behaviour: from the room, from a conversation, a
+  team/`@all`/unaddressed line, a matching and a non-matching prefix, a parked agent, a fresh window, a conversation's
+  menu) and `atmenurecentscreen_unix_test.go` (every match floats newest first, in main chat and in a team's chat), each
+  checked by a mutation that turns it red (the old one-agent memory, newest-last, roster order among the messaged, a
+  parked agent floated, a shared list, no cap, no re-key). The fresh-window test is evidence rather than a regression catch: nothing carries the memory between windows
   (it messages an agent that does not already lead the early window's order, or it could pass for nothing).
 
 ## 2026-12-08 — an agent can be on several teams (the owner, via wake-orch)
@@ -7550,7 +7592,7 @@ because it's blank. There's nothing in the message."
 - **The rule.** `roomRoute.blank`, asked in `sendRoom` straight after `route`: with no image, a draft is blank when
   nothing is left after its mention once core took it off (an agent, a team, `@all`, the manager by either name), or
   when it is one lone `@token` no route took. It returns the App unchanged: the draft stays as typed, no frame, no
-  echo, no notice, `lastMessaged` untouched. `↵` and `⌃]` both (`sendNow` goes through `submit`). The completion
+  echo, no notice, `messaged` untouched. `↵` and `⌃]` both (`sendNow` goes through `submit`). The completion
   `↵` is earlier and unchanged (`@ma` to `@maya ` is a completion); the next `↵` on `@maya ` is held. `messaged` loses
   its own blank check and its images argument, since a blank draft no longer reaches it.
 - **Open mode reads the direct reading** (`configureRoute().Text`), because its `r.Text` is the raw draft. For any
@@ -8354,6 +8396,39 @@ in the fake. A new such fake takes the same shift.
   the daemon's and core's usage-limit and login-retry tests give `hit` and `now` explicitly.
 - The age formatters (`ago`, `age`) are display-only and no test asserts a fixed date through them.
 - `fakeagentusage_test.go`, `fakeagentusagemenu_test.go` and `demo/agent/claude` build their times from the clock.
+
+## 2026-12-23 — the time on a message head, `/timestamps`, and one clock for the window (the owner, via wake-orch)
+
+**The rulings.** Option A of the mockups, muted: `maya <> api · 2:14pm` on an agent's head in main chat and a team's chat, `› you · 2:14pm` on your own turn
+in a conversation, and the ⚠ ask line. Another day reads `Tue 9:02pm`; a week or more back `Dec 16 9:02pm` (the year too once it is not this one's). Not
+stamped: your own lines in main chat ("it takes column space"), the turn-ended marker, tool rows, notices, `↪` peer heads, a subagent's `› prompt`. **A head is
+never cut for its stamp; one that does not fit is not drawn.** `/timestamps` flips, `on|off` say which, and a zone turns it on in that zone. Default on, every
+pane of the window at once, no key (every free ⌃ letter is Claude Code's or Wake's already). The machine keeps the setting in `~/.wake/timestamps.json`
+(`WAKE_TIMESTAMPS_FILE` overrides, as `WAKE_FRIENDS_FILE` does); the "owns almost no state" row of CLAUDE.md names it at merge, on the owner's OK.
+
+**Zones.** `PST`/`PDT`/`PT` → America/Los_Angeles, `MST`/`MDT`/`MT` → America/Denver, `CST`/`CDT`/`CT` → America/Chicago, `EST`/`EDT`/`ET` →
+America/New_York, so DST is the date's, never the abbreviation's; `UTC`, `GMT`, `local`, or a literal IANA name that loads. Case-blind; anything else is refused
+with the accepted forms and the setting untouched. The notice names the family, `timestamps on · PT`. `MST` is Denver as ruled: Arizona keeps no DST, so it
+types `/timestamps America/Phoenix`. **`time/tzdata` is embedded** (+413 KB darwin/arm64, +459 KB linux/arm64 of a 23 MB `-s -w` CGO-off build): proven in an
+image holding only the static `internal/ui` test binary, no libc and no zoneinfo, where every zone name failed to load without it and `PT` would have read as UTC.
+**The zone is the window's one clock**: the done line, a loop's next fire, the usage bar's reset and `/usage` read in it too, and turning times off keeps it.
+
+**The contract change worth knowing.** `core.Event.At` was "zero on every event off the stream, and load-bearing for it". The window now stamps `ev.At = clock()`
+on **its own copy** of a live event: `Room.appendLine` (`roomLine.arrived`) and `DM.Append`. A per-line field was tried first and refused by a guard:
+`TestRoomBeforeMetadataAllocationStaysBoundedAtTheCap` held `Before` to 6,144 bytes an event and a `time.Time` on `roomLine`, copied four times a merge, made it 6,243. The
+merge never read a live line's `At`, which the audit of every reader of `.At` in `internal/ui` found and a test now holds: `Before` places live lines by position
+(`held[r.hist:]`), `mergeByTime`, `sinceClear`, `trimRoomRaw`, `collapseBroadcasts` and `forkCopies` see only `r.raw` (restored lines), the "session spoke since the ask" rule counts
+lines by session (`linesFor`), roomprovenance reads message ids, and nothing sends the copy back to the daemon. A new reader of `Room.said`'s `ev.At` has to check
+that it means "restored" only for a line it got from `r.raw`.
+
+**Accepted edges.** A head's day form is decided when it is drawn, so a window open past midnight reads the evening before as `9:02pm` until the next redraw. An ask
+outstanding when a window opens is replayed as a live event and reads the open time. A flip redraws every held line through glamour once (about a second for a full
+room on a loaded machine). Board tiles keep no stamps (a cell is too narrow for one; they are built outside `withDM`). A queued turn is drawn, and stamped, when claude
+takes it up.
+
+**A recurring trap, for tests of a zone:** one that picks a window zone equal to the machine's passes whatever the code does with `time.Local`. Pin the machine's own zone to
+one no test uses (`stampClock`, `internal/ui/stamps_test.go`). The adversarial review found four such blind sites after nine hand mutations had gone red: a mutation battery on a
+Pacific machine cannot tell `PT` from the machine's clock.
 
 ## 2026-12-23 — a pull request is kept with its repository, and the session's own is known (the owner, via wake-orch, from his report)
 

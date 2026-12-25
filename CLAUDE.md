@@ -91,7 +91,7 @@ screen-scrapes** — all state comes from structured JSON on stdout.
   lone-`@name`/`@team` narrowing · `⌃E` expand folded results / card descriptions.
 - **Wake's slash commands** (`internal/ui/slash.go`): `/resume`, `/new`, `/name`, `/task`, `/color`,
   `/team`, `/quit`, `/park`, `/pause`, `/usage`, `/adopt`, `/mcp`, `/login`, `/reauth`, `/manager`, `/manager-stop`, `/board`,
-  `/workflows`, `/groupchat-filter`, `/status`, `/wake-name`, `/wake-help`, `/jump`, `/fork`, `/chat`, `/friends`, plus bare `/effort`/`/model` menus, and in main chat or a team's chat alone a
+  `/workflows`, `/groupchat-filter`, `/status`, `/wake-name`, `/wake-help`, `/jump`, `/fork`, `/chat`, `/friends`, `/timestamps`, plus bare `/effort`/`/model` menus, and in main chat or a team's chat alone a
   bare `/clear` (`roomCommands`, `roomclear.go`): it empties that chat in this window and reaches no agent,
   keeps ↑'s prompts and keeps restored history older than it out. **Main chat trims itself too** (owner's
   2026-11-23 ruling, `roomtrim.go`): the moment it holds `roomRetentionEvents` (3,000) messages - lines of its
@@ -270,7 +270,7 @@ Violating one is a design regression, not a style nit.
 | **Claude's CLI identity flags are spelled only in `internal/core/argv.go`** — `--session-id`, `--resume`, `--fork-session`, `--continue`. Use `core.SessionArgvMarkers`. | Enforced by `argv_test.go` tree-wide. |
 | **`attention.go` stays a pure function.** | Hardest logic; testable without spawning. |
 | **The UI never touches an agent's process.** | Keeps the daemon boundary real. |
-| **Wake owns almost no state.** Transcripts are Claude's (`~/.claude/projects/…`); Wake reads them back (`internal/daemon/history.go`). Wake stores roster, park book, park-ready file, groups, and the machine's friend on the usage bar (`friends.json`, the owner's 2026-10-27 OK). A closed conversation's reader (`App.bookmarks`) is in memory, never written. The park book holds id, directory, name, label, parked-at — never a PID or ParentID; the park-ready file is its rows for live agents, so a crash hands them to it. | Wake can crash and lose nothing. |
+| **Wake owns almost no state.** Transcripts are Claude's (`~/.claude/projects/…`); Wake reads them back (`internal/daemon/history.go`). Wake stores roster, park book, park-ready file, groups, the machine's friend on the usage bar (`friends.json`, the owner's 2026-10-27 OK), and the machine's message-time setting (`timestamps.json`: on or off and a zone, the owner's 2026-12-23 OK). A closed conversation's reader (`App.bookmarks`) is in memory, never written. The park book holds id, directory, name, label, parked-at — never a PID or ParentID; the park-ready file is its rows for live agents, so a crash hands them to it. | Wake can crash and lose nothing. |
 | **Never copy cmux source.** CLI only. | cmux is GPL-3.0-or-later. |
 | **No parallel implementations.** Extend in place, or delete and replace. | Grep first; name what you extend or remove. |
 
@@ -390,7 +390,12 @@ One line each; the full argument is in the named file or `docs/notes/decisions.m
   chat. `@who /pause` is `/pause @who` for any who, never text; every other target-command folds the same way (`mentionedTarget`), `@manager /cmd` aside. `internal/ui/teampause.go`, `decisions.md` (2026-12-19).
 - **`/usage`** (owner's 2026-12-19 ruling) is Wake's: a read-only menu over the composer with the plan's five-hour and
   weekly windows, each live agent's model, turns, tokens and context left, and tokens by model. Tokens are claude's totals
-  per conversation (`modelUsage`, in daemon memory, `daemon/spend.go`); turns count since the daemon started. The week comes
+  per conversation (`modelUsage`, in daemon memory, `daemon/spend.go`), as of each agent's last finished turn (a result carries
+  it; an agent with none yet reads `—` and the total says how many it leaves out); a row's tokens are the sum of all four
+  counts, as claude's Stats headline sums them, and `@who` (or a conversation's bare `/usage`) lists that agent's models
+  under its row in claude's own words, the four apart, no dollar figure (`modelDetail`; a parked agent gets a notice
+  and no listing); `humanTokens` writes lowercase `k`/`m`/`b` as claude's `/usage`,
+  `/stats` and `/context` do; turns count since the daemon started. The week comes
   off `rate_limit_event`'s `seven_day` where carried, else the structured `usage_report` of claude's own `/usage`, a free
   safe-mode one-shot run only when the menu opens, whose session figure also feeds the roster bar. `/cost` still reaches the
   agent.
@@ -788,7 +793,7 @@ One line each; the full argument is in the named file or `docs/notes/decisions.m
   thread's, so a narrowed room or a channel draws only its members' (`focusAdmits`).
 - **A room draft with nothing after its mention is not sent** (owner's 2026-12-13 report, `decisions.md`):
   `roomRoute.blank`, asked in `sendRoom` straight after `route`, holds the draft as typed - no frame, no echo, no
-  notice, `lastMessaged` untouched - on `↵` and `⌃]` alike, for `@name`, `@team`, `@all`, `@manager` and a lone
+  notice, the list of agents messaged untouched - on `↵` and `⌃]` alike, for `@name`, `@team`, `@all`, `@manager` and a lone
   `@token` no route took (an outside session's name, quoted or not, an ended agent's, a typo); words, an image, a
   `/cmd` or `!cmd` after it send as before, and so does a path (`@src/x`, by the menu's name rule `canBeginName`). Open
   mode is held on the same terms (it fanned the bare mention out). A conversation is untouched, and a mention draft
@@ -885,12 +890,12 @@ One line each; the full argument is in the named file or `docs/notes/decisions.m
   conversation's one bounded `git -c core.fsmonitor=false ls-files` per opening run off the draw
   goroutine, and the room keeps the one-directory listing (`completion.go`, `completionpath.go`,
   `completionindex.go`). The room's menu must mirror `core.Resolve` for the leading mention; a DM
-  routes nothing. **The room's leading `@` menu opens on the agent this window last messaged** (owner's 2026-12-02
-  ask, `lastmessaged.go`): the one agent a room send named (with words or an image) and reached alone, anything sent in its own conversation,
+  routes nothing. **The room's leading `@` menu opens on the agents this window has messaged** (owner's 2026-12-02
+  ask, widened 2026-12-22, `lastmessaged.go`): an agent a room send named (with words or an image) and reached alone, anything sent in its own conversation,
   a `!cmd` once written to it - never a team, `@all`, an unaddressed line or an open-mode mention that reached the
-  fleet. It moves to the top only when it matches the typed prefix and is live, the cursor starts on it, a name typed
-  in full still goes first (so `↵` leaves it as typed), and a mid-prose `@` and a conversation's menu keep their order. A session
-  id in memory per window, followed by a re-key, never written (`decisions.md`, 2026-12-02).
+  fleet. Every one that matches the typed prefix and is live floats above the rest, newest first (a parked one never does), the cursor starts on the
+  first, a name typed in full still goes first (so `↵` leaves it as typed), and a mid-prose `@` and a conversation's menu keep their order. Session
+  ids in memory per window, newest first, at most `rpc.MaxAgentsCeiling`, followed by a re-key, never written (`decisions.md`, 2026-12-02, amended 2026-12-22).
 
 **Cards and asks**
 - **An ask belongs to its agent's conversation; the room draws none** (`Cards.For`, `App.cardOf`).
@@ -1019,9 +1024,10 @@ yet says so in bold.**
 | Cards | `internal/ui/cards.go` · `cards_blocks.go` · `cardkeys.go` · `cardsteps.go` · `cardreview.go` · `cardanswer.go` · `cardmulti.go` (a multi-select question's ticks) · `cardroom.go` · `pagescroll.go` (the page a card scrolls with its pane) · the box every card is drawn in, `titledbox.go` and `cardFrame` (`cards_blocks.go`): its right wall and its key line's room, `cardwall_test.go` · pty tests `cmd/wake/cardscrollscreen_unix_test.go`, `cardwallscreen_unix_test.go` |
 | Room | `internal/ui/chat.go` (`roomName`, `Room.name` and `Room.title`: the one place the room's name and its filter forms are composed; tests `roomtitle_test.go`, pty `cmd/wake/maintitlescreen_unix_test.go`; the words an operator and a model read, pinned by their text in `internal/ui/mainchatwords_test.go`, `internal/mcp/mainchatwords_test.go` and `internal/daemon/manager_test.go`, and held tree-wide by `internal/core/mainchatword_test.go` (strings) and `mainchatdocs_test.go` (README, manual)) · `teamchat.go` (a team's chat: pane id, seed, open, close, `roomAt`) · `teamchatroute.go` (`teamDraft`, the empty-team refusal) · `roomselection.go` (`withRoomIn`, `eachRoom`) · `chat_blocks.go` · `peerfold.go` (a peer message's fold, the DM's too) · `roomhistory.go` · `roomprovenance.go` · `roomfocus.go` · `roomfilter.go` · `roomchannel.go` (the channel a roster header picks) · `roomclear.go` (the room's `/clear`) · `roomtrim.go` (the cap, the chunk and the trim's notice) · `roomresumefold.go` (an agent's repeated resumes, folded) · `roomresumestate.go` (how a live resume's line is told) · `roomlinemoves.go` (where each line's rows sit, and how a rebuild moves them) · pty tests `cmd/wake/roomresumefoldscreen_unix_test.go`, `loginresumescreen_unix_test.go`, `roomtrimscreen_unix_test.go`, `teamchatscreen_unix_test.go` and `noteamchatscreen_unix_test.go` (the no-team chat; its agent, `fakeagentchatter_test.go`, paces its burst: unpaced, the daemon drops frames) |
 | DM | `internal/ui/dm.go` · `dm_blocks.go` · `dmtranscript.go` · `dmretention.go` · `dmbeat.go` · `partial.go` · `partialchunks.go` (the preview's finished blocks and the synced rule) · `previewrows.go` (the answer's rows under the transcript's last line) · `toolblocks.go` · `rollup.go` · `checklist.go`/`checklistpin.go` · `followbanner.go` · `compacting.go` · `loop.go` · `subretention.go` (the bound on a dispatch's frames) · `dmbookmark.go` · `dmwindow.go` · `dmload.go` · `dmposition.go` (a closed conversation's bookmark, its page window, loading older) |
+| Times on messages | `internal/ui/stamps.go` (the style, the text of a time, the head's stamp) · `stampzone.go` (a zone word to a location, `time/tzdata` embedded) · `stampsroom.go` (main chat's and a team chat's heads) · `stampsdm.go` (your turn's head in a conversation) · `stampscmd.go` (`/timestamps`, `Timestamps`, the ordered keep) · `cmd/wake/timestamps.go` (the machine's `~/.wake/timestamps.json`, `WAKE_TIMESTAMPS_FILE`) · `cmd/wake/statefile.go` (the one reader and writer of the machine's small state files, friends.json's too) · pty test `cmd/wake/timestampsscreen_unix_test.go` |
 | Working/done lines | `internal/ui/beat.go` (start here) · `heartbeat.go` · `shimmer.go` · `heartbeatwords.go` · `roomwords.go` · `donewords.go` · `apiretry.go` (the line while claude retries the API) · `turnoutcome.go` (how the last turn ended: `notDone`, the failed bit) · `turnclock.go` (a turn's clock: what opens it, what closes it, what a done line needs) |
 | Roster, strip, status bar | `internal/ui/roster.go` · `rosterask.go` (a blocked agent's `?` row and question, a finished agent's PR row) · `sidebarsearch.go` (the search bar over the roster: its filter, keys and the one `rosterAgents`) · `rosterscroll.go` (the window, the wheel over the sidebar; pty test `cmd/wake/sidebarwheelscreen_unix_test.go`) · `rostersubs.go` · `tasktree.go` (running dispatches as a tree) · `subtranscript.go` (a subagent's own file read on open; daemon: `workflowdisk.go`'s `AgentHistory`) · `rostersection.go` (`all`, item 0, and the no-team box; pty test `cmd/wake/sidebarallscreen_unix_test.go`) · `usagebar.go` (the session-usage bar under the roster) · `friends.go` (the friend on it: the corner, its rows), `friendsart_skip.go`/`_ollie.go`/`_bo.go`/`_puff.go` (the art), `kittyplace.go` (as Kitty images), `cmd/wake/friends.go` (the kept pick, detection) · `awareness.go` · `statusbar.go` · `attention.go` (not `internal/core/attention.go` as the spec says) |
-| Completion | `internal/ui/completion.go` · `completionwindow.go` (the window, its rows, the key line) · `completionpath.go` · `completionpeers.go` · `completionindex.go` · `lastmessaged.go` (the agent last messaged leads the room's `@` menu) · pty tests `cmd/wake/atmenuscreen_unix_test.go`, `completionscrollscreen_unix_test.go` (the window), `atmenulastscreen_unix_test.go` (the agent last messaged), `tabstaysscreen_unix_test.go` (⇥ nothing outside a completion, ⇧←→ the only pane keys) · findings `docs/superpowers/notes/2026-09-27-at-menu-findings.md` |
+| Completion | `internal/ui/completion.go` · `completionwindow.go` (the window, its rows, the key line) · `completionpath.go` · `completionpeers.go` · `completionindex.go` · `lastmessaged.go` (the agents messaged lead the room's `@` menu, newest first) · pty tests `cmd/wake/atmenuscreen_unix_test.go`, `completionscrollscreen_unix_test.go` (the window), `atmenulastscreen_unix_test.go` and `atmenurecentscreen_unix_test.go` (the agents messaged, in main chat and a team's chat), `tabstaysscreen_unix_test.go` (⇥ nothing outside a completion, ⇧←→ the only pane keys) · findings `docs/superpowers/notes/2026-09-27-at-menu-findings.md` |
 | Dynamic workflows | decode: `internal/core/workflow.go` · `encode.go`'s `workflowSnapshotOf`/`workflowOf`/`DecodeWorkflowRun`/`EncodeStopTask`/`DecodeSidechainLine` · `rawjson.go` · frames: `internal/rpc/workflow.go` · daemon: `taskreplay.go`'s `withProgress` · `workflowdisk.go` (runs and agent transcripts through an `os.Root`) · `workflowsave.go` · ui: `tasks.go` · `fleettasks.go` · `taskhold.go` (an agent's early ending, held) · `rostersubs.go`'s `workflowRow` · `taskline.go` · `workflowroom.go` · `workflowview.go` · `workflowdraw.go` · `workflowagent.go` (the agent level) · `workflowdata.go` · `workflowsave.go` · pty test `cmd/wake/workflowscreen_unix_test.go` · findings `docs/superpowers/notes/2026-09-23-workflow-findings.md` |
 | Board | `internal/ui/board.go` · `boardtile.go` · `boardtilesection.go` · `boardrows.go` · `boardscroll.go` (the window both views scroll under) · `boardtranscript.go` |
 | `!cmd` shell lines | `internal/ui/bang.go` · `bangout.go` · `bangapp.go` (dispatch, `@who !cmd`, delivery) · `roombang.go` (the room's line: message, folded output, read-back; pty test `cmd/wake/roombangscreen_unix_test.go`) · `bangproc_unix.go` · the record `core.EncodeShellRun`/`Session.SendShell`, read back by `localreply.go`'s `shellRecord` · the block `internal/core/fence.go` · findings `docs/superpowers/notes/2026-10-25-bang-to-agent-findings.md` |
@@ -1034,6 +1040,7 @@ yet says so in bold.**
 | Release QA | `docs/release-qa.md` (the brief) · `.claude/skills/release-qa/SKILL.md` (`/release-qa <sha>`) · the screen driver `scripts/qa-term.py`, `qa-start.sh`, `qa-wake.sh`, `qa-guard.sh` (tests `scripts/test_qa_term.py`, not in `make ci`) · the scenarios `cmd/wake/livegate_*_unix_test.go` · the scenarios' prompts and what holds them `cmd/wake/liveprompts_unix_test.go` (not live-tagged, so `make ci` runs it) |
 | Demo film, landing site | `demo/` (Python stand-in agent, VHS tapes) · the site generator `demo/page.py` (`--pages-only`: every page and icon, no clips), its words `demo/pagecopy.py`, its CSS and JS `demo/sitestyle.py`, its filming tools `demo/film.sh`, `takecheck.py` and `sweep.py`, its features cards `demo/cardcopy.py`, the keys page `demo/keyspage.py`, its words `demo/keycopy.py`, the keys it lists `demo/keys.py` (read from `internal/ui/legend.go`) → the wake-landing repo · the site's icon `demo/favicon.py`, read from `internal/ui/banner.go` and `theme.go` and held to a golden by `demo/test_favicon.py` · tests `demo/test_*.py` (run `python3 -m unittest discover -s demo`; not part of `make ci`) |
 | Fixture scrubber | `scripts/scrub-fixtures.py` · guard `internal/core/corpus_test.go` |
+| Design mockups | `docs/mockups.md` (the rules: real renders, the page, its look, privacy, the tape's traps) · `docs/mockups/template.html` (the page skeleton and its CSS; no images) |
 
 ## Toolchain
 
@@ -1397,6 +1404,9 @@ first, and read it.
 - `docs/notes/deferred.md` — consciously put off. **Read it before starting a task.**
 - `docs/notes/decisions.md` — rulings not obvious from the code, and recurring failure modes.
 - `docs/notes/bugs.md` — defects somebody watched go wrong.
+- `docs/mockups.md` — **a design question goes to the owner as mockups first**: real renders of a throwaway
+  prototype on one HTML page, in colour, wide, narrow and short, today beside proposed. `docs/mockups/template.html`
+  is the page to copy.
 
 ## Scope discipline
 
