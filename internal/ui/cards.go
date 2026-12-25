@@ -127,6 +127,11 @@ type Card struct {
 	// detailSlot and App.toggleCardDetail.
 	DetailExpanded bool
 
+	// firstQuestion is the first question an AskChoice puts, flattened to one line when
+	// the card is built, for the sidebar's row to cut (rosterask.go). Empty for any
+	// other ask, for a card known only from a report and for a question of only blanks.
+	firstQuestion string
+
 	// asked is the ask's own input, carried back unopened.
 	//
 	// Unexported, and that is the airlock rule in a form this package cannot
@@ -494,6 +499,9 @@ func newCard(agentID string, ev core.Event) Card {
 	card.Tool, card.Arg, card.Detail, card.asked = ev.Tool.Name, ev.Tool.Display, ev.Tool.Ask, ev.Tool.Input
 	if card.Detail == nil {
 		return card
+	}
+	if len(card.Detail.Questions) > 0 {
+		card.firstQuestion = collapseWhitespaceOneLine(card.Detail.Questions[0].Text)
 	}
 	card.Choice = make([]int, len(card.Detail.Questions))
 	for i := range card.Choice {

@@ -7094,3 +7094,22 @@ transcript's start (`decisions.md`, 2026-12-17). Left out on purpose:
 - **A GitHub username can carry more than the characters read** (an Enterprise Managed User's `handle_SHORTCODE` is read; anything else
   outside `[A-Za-z0-9_-]` is not): a PR in such an owner is not scraped at all.
 - **Create versus view is still not told.** A PR in the session's own repository that it only read is drawn as `#412`, as one it created.
+
+## FROM `feat/sidebar-ask-lines`, 2026-12-23 — what the sidebar's status rows left out
+
+- **`↗ PR #N` is the turn's own-repository PR, not necessarily one the turn opened.** The scrape cannot tell `gh pr create` from `gh pr view`
+  or a file that names a PR (`daemon/prs.go`), so a turn that only read an own-repository PR shows it. *Closes with:* the daemon marking an
+  address printed by a `gh pr create` result, which needs the call correlated to its result.
+- **A PR printed in a turn this window did not watch start is never named**: one found at attach, or in a turn already running when this
+  window attached, has no stamp to match (`prSet.arrived` is zero). A window that opens after the turn ended shows no row for it either.
+  A manager-spawned agent's first turn is one: no window watched its start, so a PR it opens there shows no row. *Closes with:* the daemon
+  naming a turn's PRs on the report, not the window inferring them.
+- **A report that stops listing a PR makes it forget its stamp**: the 50-PR cap, or a woken agent whose daemon-side list starts empty,
+  replaces the window's set. A later turn that prints that PR again names it, which is the create-versus-view gap above and no new one.
+- **A turn that opens on a blocked report can miss a PR that report names**: `openBlockedTurns` opens the clock after the fold that stamps,
+  so the stamp is the turn before's and never matches. The row is missing, never wrong.
+- **A multi-question ask stays on its first question in the sidebar** while the pane's wizard is on the second or third; the row reads
+  `Card.firstQuestion`. A first-unanswered lookup would read `Card.Choice` and `Typed` on every frame for every blocked row.
+- **A blocked agent whose report names no tool draws no `?` row, whatever its card says.** `rowsFor` cannot read a card, so a row that
+  only a card could make would be counted wrong. Claude emits the tool call before it asks, so this needs an ask whose tool the fold
+  never saw; none has been seen. *Closes with:* the cards in `rosterWindow`'s height count, if one is.

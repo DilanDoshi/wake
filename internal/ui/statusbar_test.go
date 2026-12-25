@@ -163,7 +163,7 @@ func TestTheBarPrefersTheConfirmedModel(t *testing.T) {
 }
 
 // prsOf is a set of pull requests as a report carries them.
-func prsOf(prs ...rpc.PR) *prSet { return &prSet{prs: prs} }
+func prsOf(prs ...rpc.PR) *prSet { return Agent{}.withPRs(prs).prs }
 
 func ownPR(num int) rpc.PR { return rpc.PR{Repo: "acme/widgets", Num: num, Own: true} }
 

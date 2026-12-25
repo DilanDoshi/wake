@@ -8462,3 +8462,46 @@ repository (a `gh pr view`, a file that named one) read as the session's own.
 **What it still cannot tell apart** is a PR the session *opened* from one it only *read*: the call that printed an address lived
 in a tool_use the scrape does not correlate to (`daemon/prs.go`). An own-repository PR a session only viewed reads as its own.
 The gaps are in `deferred.md`.
+
+## 2026-12-23 — the sidebar says why a stopped agent stopped (the owner, via wake-orch, option C of the status-line mockups)
+
+The owner asked for a one-line status per agent in the sidebar and, before it was built, for mockups of a busy team on the real binary
+(four options on one capture; the owner's words: "adding that might add too much clutter in the sidebar"). **He picked C: a status only for
+the agents that need him or have news.** Not built: a status row under every agent (A, +5 rows for six agents, mostly prose cut to 17
+columns), the status on the name's own row (B, fits only short names) and a pinned detail block for the cursored agent (D, 4 fixed rows).
+
+1. **A blocked agent's tool row opens with an amber `?`** where a running tool has the `⏺` (`render.Call.Mark`; the parts keep their own
+   dim, since a dim wrapped round the line ends at the mark's reset). Before this a blocked row drew the same bullet as a running one and
+   only the colour of the name said it was waiting.
+2. **What the row says is its oldest card's** (`Cards.For`, as the agent's pane reads it). A pending question takes the tool's place:
+   `AskUserQuestion` has no argument, so the row said only `⏺ AskUserQuestion` and the question lived on a card the roster never sees. The
+   card holds its first question flattened when it is built (`Card.firstQuestion`, `collapseWhitespaceOneLine`), the drawn roster holds the
+   cards (`Roster.WithAsks`, a pointer, as `retrying` is, so the cursor tests can still compare whole rosters) and the row cuts it at a word
+   boundary to the 15 columns left (`wordCut`). A permission names the tool **the card asks about**, not `Agent.Tool`, which is the agent's
+   latest call and moves with a second call in the same message or a subagent's ask; a card that names none (an interactive ask carries none,
+   a card known only from a report copies the agent's own) leaves the agent's. A question of only blanks says nothing and leaves the tool.
+3. **A finished agent whose turn printed an own-repository pull request has `↗ PR #N` under its name**, while its turn is done
+   (`turnDone`, the `✔`). It shows only a PR of **the session's own repository** (`rpc.PR.Own`, from the fix 2026-12-23 above) that was
+   **first seen during the turn that just ended** (`prSet.arrived`: each PR carries the start of the turn the client first saw it in, the
+   agent's `startedAt`, which persists until the next turn opens, and `withPRs` runs after `turnReported` so a report that opens a turn
+   and names a PR stamps the new turn). So it is that turn's news: it goes while the agent works, is not named again at the next turn's
+   end, and a PR found at attach, in a turn whose start this window did not see, another repository's, or an earlier turn's is none.
+   `N` is the last own PR first seen in that turn. A stamp is the turn's start only when this window watched it start
+   (`withPRs` stamps zero otherwise, so the row needs no help from the done mark there), and a report that stops listing a PR
+   (the daemon's 50-PR cap, a woken agent's list starting empty) takes its stamp with it, so one printed again later is named again. No daemon timer and no new field on `Agent`; the stamps live in the set behind its pointer.
+   The owner's first version showed the last number any tool had printed, at every finished turn for the life of the session (the
+   adversarial review's finding), and he ruled the row waits for a trustworthy PR.
+4. **One line, never two, and `rowsFor` does not read a card.** The question changes what a blocked agent's tool row says, never whether
+   there is one, so the window's heights and a click's row arithmetic do not depend on a lookup they cannot make. A blocked agent with no
+   tool row (a report that named none) draws none, as before. A tool, a goal or a loop keeps the line over a PR.
+5. **Nothing for a working or parked agent, nor for an idle one that has not just finished**, and the text is what the fold already held:
+   `Agent.Tool`/`ToolArg`, a card's tool and first question, and `Agent.prs`. No new frame, no daemon change, no model call; no verb for a
+   tool ("editing stamp.go") because a tool's name is Claude's vocabulary and only the airlock files spell it.
+6. **A multi-question ask shows its first question** while the pane's wizard is further on; the row does not follow the wizard's step.
+
+**What the PR row still cannot say.** A PR the turn *opened* from one it only *read*: the scrape reads every tool result of the agent's own
+turn, and the call that printed an address lived in a tool_use it does not correlate to. So a turn in which a session ran `gh pr view` on a
+PR of its own repository, or opened a file naming one, shows `↗ PR #N` as it would for `gh pr create`. The gap is the daemon's
+(`decisions.md` 2026-12-23 above; `deferred.md`).
+
+`internal/ui/rosterask.go`, `cards.go`, `roster.go`, `internal/render/tool.go`; `rosterask_test.go`, `cmd/wake/sidebarasksscreen_unix_test.go`.

@@ -288,6 +288,8 @@ func runFakeAgent() int {
 		return fakeAgentEnvKey(sid)
 	case scriptPauses:
 		return fakeAgentPauses(sid)
+	case scriptSidebarAsks:
+		return fakeAgentSidebarAsks(sid)
 	}
 	return fakeAgentEcho(sid)
 }
