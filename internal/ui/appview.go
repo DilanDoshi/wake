@@ -81,7 +81,7 @@ func (a App) assembleFrame() string {
 		}
 	}
 	if r.Roster > 0 {
-		listed, roster := a.rosterOf(agents), a.rosterDrawn().WithRetrying(a.retrying)
+		listed, roster := a.rosterOf(agents), a.rosterDrawn().WithRetrying(a.retrying).WithAsks(a.cards)
 		if len(listed) == 0 && a.activeQuery() != "" {
 			roster.none = searchNoMatch
 		}

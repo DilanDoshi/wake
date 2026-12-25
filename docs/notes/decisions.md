@@ -8,6 +8,69 @@ that" and the answer is not in a commit message.
 
 ---
 
+## 2026-12-22 — the usage warning line names the window, its figure and its reset, and never claude's status word (the owner's ask, via wake-orch)
+
+The strip read `! usage limit approaching · allowed_warning`: claude's own status value, printed beside the prefix, with no window, figure or
+reset. The owner asked for "80% of weekly used" or "x% of y limit" there.
+
+- **What a warning carries.** Every recorded `allowed_warning` frame (2.1.238 on; `TestEveryRecordedWarningNamesItsWindowFigureAndReset` sweeps the
+  corpus) carries, at the top level of `rate_limit_info`, `rateLimitType` (the window the verdict is about), `utilization` (that window's share, 0 to
+  1) and `resetsAt` (Unix seconds); some add a `surpassedThreshold`. `unifiedWindows` is on some of them, not all (`partial-turn.jsonl` has none), so
+  the top level is the source, and where both exist the figures and resets agree (`TestAWarningAgreesWithTheReadingOfItsWindowBesideIt`). A warning
+  can fire low: recorded ones sit in the forties with no threshold and the window's own `unifiedWindows` status `allowed`. Claude's verdict stands and
+  the line states the figure, so `approaching · weekly 45% used` is claude's call and the truth about the window, and it claims no threshold.
+- **The words.** `session` for `five_hour` (the bar's word) and `weekly` for `seven_day` and `seven_day_overage_included`, the weekly variant older
+  claudes name (the owner's word; `/usage` says Week; the variant's recorded frames reset at the same instant as a `seven_day` frame's, which is the
+  evidence for the mapping, though no frame carries both it and `unifiedWindows`). The reset is `resetText`'s: a clock time for the session, the weekday for the week, and for
+  a window type Wake has no name for - none is recorded beside these three - no window word and the weekday form. `seven_day_opus`,
+  `seven_day_sonnet` and `overage` appear in third-party SDK notes only, so they are not mapped: a recorded value or nothing.
+- **The head.** `usage limit approaching` for claude's warning; any other non-benign status (the SDK lists `rejected`; no recording has one) reads
+  `usage limit reached`, with no raw word either way. The status is read once in core (`NamedWindow.Warned`) and the UI never spells it.
+- **Where it rides.** `core.NamedWindow` on `SessionUsage` (as `Week` is, not on `Event`, which every retained room line copies). A warning
+  always carries it, even with no `unifiedWindows`, so `SessionUsage` non-nil no longer means a reading: the daemon's `usageBook.note` already
+  took a carrier with no `Resets` and no `Week` as nothing, and `TestAWarningNamingAWindowAloneMovesNoBar` holds it. The bar and `/usage` are
+  unchanged; a warning for a window neither draws shows only in the strip.
+- **A malformed frame costs only itself, and the review found the broadcast depends on it.** A reset no calendar holds (a millisecond epoch read as
+  seconds, a negative, a huge int) made `Time.MarshalJSON` fail on the event, and a frame the daemon cannot marshal drops every window it is sent to.
+  `resetTime` now refuses years outside 1 to 9999 for the named window **and for `planWindow`'s `unifiedWindows` readings, which had the same defect**
+  (`TestAResetOutsideTheCalendarCostsTheResetNotTheFrame`); a share below zero or past `maxUsedShare` is no figure, since it would print as a garbage
+  percent (the bar's own figure is unchanged). The strip draws the event's own figure, so an out-of-order event can show a figure beside a newer bar's;
+  and a reset already past still reads `resets`, the UI having no clock (`resetText`'s lapsed form is the bar's, from the daemon).
+- **Claude's own sentence is not on the wire.** A headless claude sends the status and the window; its terminal's wording of the warning does not
+  reach stdout, and the documentation found was third-party. What the line matches is claude's `/usage` vocabulary (session, week) and clock format,
+  by hand.
+- **Held by** `internal/core/ratelimitwarning_test.go` (the corpus sweeps above, five fixtures by value, an unknown type, a figure of the wrong shape
+  or null, a reset no calendar holds, a share no limit reports), the daemon test above, `internal/rpc/ratelimitnamed_test.go` (the window over the
+  socket's framing) and `internal/ui/ratelimitwords_test.go` (each sentence, the whole line on the strip), each mutation-checked.
+
+---
+
+## 2026-12-22 — `/usage` draws tokens the way claude does (the owner's "what does claude code do? do that one", via wake-orch)
+
+The owner asked whether the menu's token counts were right. They were (every agent's row matched claude's own totals
+to 0.1m), but a fleet's figures ran to billions, a cut figure reads as a different number, and on that fleet 98% of them
+were cache reads. The owner: match claude. Checked on claude 2.1.355, interactive, and against its docs (`/costs`,
+`/statusline`, `/commands`, `/monitoring-usage`, `/analytics`):
+
+- **Claude shows no per-session total** (on 2.1.355 and in those docs). `/cost` is an alias of `/usage`, whose Session
+  block lists each model's input, output, cache read and cache write apart with a dollar figure. The one headline is the
+  Stats tab's account-wide `Total tokens`, which adds all four (cache reads included) and splits them on the next line.
+  The status line's token fields are the current context, and the spinner's arrow is the turn's output.
+- **So a row's tokens stay the sum of all four**, with the by-model split under the table, and an aimed agent
+  (`/usage @who`, or a bare `/usage` in its conversation) gets claude's own listing of its models under its row, the
+  four apart, in claude's words (`modelDetail`). No dollar figure: Wake reads none of claude's (`wireModel`), and
+  computes none. An agent with no figure has no listing, and a parked one the sidebar still lists, which is not in the
+  table, gets a notice naming it.
+- **Lowercase `k`/`m`/`b` everywhere `humanTokens` draws** (the working line, the roster's working figure
+  `TurnTokens`, a dispatch's and a workflow agent's tokens, the compaction line, `/usage`), as claude's `/usage`, `/stats`
+  and `/context` draw them. A model's own label keeps claude's `(1M context)`. A figure that rounds up reads in the next
+  unit (999,999 is `1.0m`).
+- **A figure is as of the agent's last finished turn** (the owner: no seeding from a transcript, so an agent shows `—` until
+  its next result and the total names how many it leaves out). A finished reading that listed no session window says so
+  and nothing more, since claude leaves a limit out at times.
+
+---
+
 ## 2026-12-20 — the v0.1.21 QA findings: a turn's clock, a banner, a fold, a count and a reopen (the owner's "fix them if you find the root cause", via wake-orch)
 
 Five findings of the pre-release QA, each root-caused before it was built (`fix/qa-0121-findings`).
@@ -7185,6 +7248,13 @@ The owner's ask, approved as written: "bring the last agent in the list that I m
 list." The next message usually goes to the agent the last one did, so the room's addressing menu opens on it and
 the cursor starts there: `↵` or `⇥` is one press.
 
+**Amended 2026-12-22 (the owner, via wake-orch): every match, not one agent.** One remembered agent was narrower than
+the ask. After `@cg-orch` and then `@alex`, `@cg` had no leader, since the one agent remembered did not match what was
+typed, and the menu fell to attention order; the owner hit it in a team's chat and in main chat alike, and read his
+own words, "the last agent *in the list*", as the most recent agent among those matching what he types. Found from
+the transcripts: his sends were direct (the uuid's team bit is clear) and each wrong menu followed a direct send to
+someone else. Each rule below says what it became; the counting rules did not change.
+
 - **Which menu.** The room's *leading* `@` only (`App.addressees`, asked with `leading`: nothing but chips before
   the `@`). A mention in the middle of prose addresses nobody, and a conversation's menu (`conversationMenu`) is a
   different surface; both keep today's order.
@@ -7205,25 +7275,34 @@ the cursor starts there: `↵` or `⇥` is one press.
   `sendDM`) - a reply to what the agent asked, not a message; the one reading of "anything typed and sent in its
   pane" this leaves out, raised with the owner. A `!cmd` counts when it is *delivered*, as the owner's rule says: a
   slow one that lands after a later send takes the lead back, and an open menu catches up on the next key.
-- **What moves.** Only that one agent, to the top of the agents, and only when it matches what is typed and is live
-  (`State != parked`; an ended row is already off the roster). The agents keep the roster's order behind it, then the
-  teams, then `@all`. A bare `@` puts it first. A parked agent leaves the order alone; woken again, it is back on top,
-  since a park does not clear the memory (the owner's rule 5 only hides it while it is not live).
-- **A name typed in full still goes first, ahead of the agent last messaged.** `bounded()` hoists the exact word so
+- **What moves.** Every agent messaged that matches what is typed and is live (`State != parked`; an ended row is
+  already off the roster), **newest message first, above the agents never messaged**, which keep the roster's order
+  behind them, then the teams, then `@all` (was: only the one agent last messaged, and only when it matched). A bare
+  `@` floats every live agent messaged the same way. **A parked agent never floats**: it keeps its place among the
+  agents never messaged, and the next most recent live match leads; woken again, it is back among the messaged, since
+  a park does not clear the list (the owner's 2026-12-22 answer; his 2026-12-02 rule 5 only hid it while it was not live).
+- **A name typed in full still goes first, ahead of the agents messaged.** `bounded()` hoists the exact word so
   `↵` leaves it as typed (`typedAs`, 2026-10-12; it sent it then, and since 2026-12-13 holds a bare one), and it runs
-  after `addressees`. With `@cg` typed in full, an agent named `cg` and cg-merge-agent last messaged, the other order
-  would put cg-merge-agent under the cursor and `↵` would replace the typed `@cg` with it. The two now share one `toFront`; `TestAWordTypedInFullBeatsTheAgentLastMessaged`
+  after `addressees`. With `@cg` typed in full, an agent named `cg` and cg-merge-agent messaged, the other order
+  would put cg-merge-agent under the cursor and `↵` would replace the typed `@cg` with it. The two now share one `floated`; `TestAWordTypedInFullBeatsTheAgentLastMessaged`
   holds it.
-- **Memory.** `App.lastMessaged`, a session id: per window, in memory, never in a frame or a file, so a new window
-  starts in the roster's order (a window orders the roster itself, so a fresh one is compared with another fresh one).
-  An id, not a name, because names are reissued; the menu draws its current name, so a rename follows. A `/clear` does
-  not change the roster's id; a wake after one files the agent under its conversation, and `rekeyed` moves the memory
-  with the pane and `sessionID`. A recall does not forget (it was messaged), a write that fails does not roll it back.
-  Nothing is added to `rpc`, so the `SessionStatus` guards are untouched; cost is one string compare per menu build.
-- Held by `internal/ui/completionlast_test.go`, `lastmessaged_test.go` and the pty `cmd/wake/atmenulastscreen_unix_test.go`
-  (one test per behaviour: from the room, from a conversation, a team/`@all`/unaddressed line, a matching and a
-  non-matching prefix, a parked agent, a fresh window, a conversation's menu), each checked by a mutation that turns it
-  red. The fresh-window test is evidence rather than a regression catch: nothing carries the memory between windows
+- **Memory.** `App.messaged`, session ids newest first and each once (was one id, `App.lastMessaged`): per window, in
+  memory, never in a frame or a file, so a new window starts in the roster's order (a window orders the roster itself,
+  so a fresh one is compared with another fresh one). Messaging an agent again moves it to the front (`withMessaged`,
+  which builds a new slice; the App is a value), and the list holds at most `rpc.MaxAgentsCeiling` ids, the most a
+  fleet runs at once, the oldest going first (an ended agent's id stays until the newer ones push it out). An id, not a name, because names are reissued; the menu draws its current name, so a
+  rename follows. A `/clear` does not change the roster's id; a wake after one files the agent under its conversation,
+  and `rekeyed` swaps the id in the list, in the place it held (`rekeyedMessaged`; a conversation already there keeps
+  its newer place). A recall does not forget (it was messaged), a write that fails does not roll it back. Nothing is
+  added to `rpc`, so the `SessionStatus` guards are untouched; cost is one id-to-offer lookup per menu build, over the
+  roster and at most that many ids.
+- Held by `internal/ui/completionlast_test.go`, `lastmessaged_test.go`, `messagedlist_test.go` (every match floats newest
+  first and a parked agent never does, each in main chat and in a team's chat; the list's re-key, cap and copies) and the
+  pty `cmd/wake/atmenulastscreen_unix_test.go` (one test per behaviour: from the room, from a conversation, a
+  team/`@all`/unaddressed line, a matching and a non-matching prefix, a parked agent, a fresh window, a conversation's
+  menu) and `atmenurecentscreen_unix_test.go` (every match floats newest first, in main chat and in a team's chat), each
+  checked by a mutation that turns it red (the old one-agent memory, newest-last, roster order among the messaged, a
+  parked agent floated, a shared list, no cap, no re-key). The fresh-window test is evidence rather than a regression catch: nothing carries the memory between windows
   (it messages an agent that does not already lead the early window's order, or it could pass for nothing).
 
 ## 2026-12-08 — an agent can be on several teams (the owner, via wake-orch)
@@ -7550,7 +7629,7 @@ because it's blank. There's nothing in the message."
 - **The rule.** `roomRoute.blank`, asked in `sendRoom` straight after `route`: with no image, a draft is blank when
   nothing is left after its mention once core took it off (an agent, a team, `@all`, the manager by either name), or
   when it is one lone `@token` no route took. It returns the App unchanged: the draft stays as typed, no frame, no
-  echo, no notice, `lastMessaged` untouched. `↵` and `⌃]` both (`sendNow` goes through `submit`). The completion
+  echo, no notice, `messaged` untouched. `↵` and `⌃]` both (`sendNow` goes through `submit`). The completion
   `↵` is earlier and unchanged (`@ma` to `@maya ` is a completion); the next `↵` on `@maya ` is held. `messaged` loses
   its own blank check and its images argument, since a blank draft no longer reaches it.
 - **Open mode reads the direct reading** (`configureRoute().Text`), because its `r.Text` is the raw draft. For any
@@ -8354,6 +8433,165 @@ in the fake. A new such fake takes the same shift.
   the daemon's and core's usage-limit and login-retry tests give `hit` and `now` explicitly.
 - The age formatters (`ago`, `age`) are display-only and no test asserts a fixed date through them.
 - `fakeagentusage_test.go`, `fakeagentusagemenu_test.go` and `demo/agent/claude` build their times from the clock.
+
+## 2026-12-23 — the time on a message head, `/timestamps`, and one clock for the window (the owner, via wake-orch)
+
+**The rulings.** Option A of the mockups, muted: `maya <> api · 2:14pm` on an agent's head in main chat and a team's chat, `› you · 2:14pm` on your own turn
+in a conversation, and the ⚠ ask line. Another day reads `Tue 9:02pm`; a week or more back `Dec 16 9:02pm` (the year too once it is not this one's). Not
+stamped: your own lines in main chat ("it takes column space"), the turn-ended marker, tool rows, notices, `↪` peer heads, a subagent's `› prompt`. **A head is
+never cut for its stamp; one that does not fit is not drawn.** `/timestamps` flips, `on|off` say which, and a zone turns it on in that zone. Default on, every
+pane of the window at once, no key (every free ⌃ letter is Claude Code's or Wake's already). The machine keeps the setting in `~/.wake/timestamps.json`
+(`WAKE_TIMESTAMPS_FILE` overrides, as `WAKE_FRIENDS_FILE` does); the "owns almost no state" row of CLAUDE.md names it at merge, on the owner's OK.
+
+**Zones.** `PST`/`PDT`/`PT` → America/Los_Angeles, `MST`/`MDT`/`MT` → America/Denver, `CST`/`CDT`/`CT` → America/Chicago, `EST`/`EDT`/`ET` →
+America/New_York, so DST is the date's, never the abbreviation's; `UTC`, `GMT`, `local`, or a literal IANA name that loads. Case-blind; anything else is refused
+with the accepted forms and the setting untouched. The notice names the family, `timestamps on · PT`. `MST` is Denver as ruled: Arizona keeps no DST, so it
+types `/timestamps America/Phoenix`. **`time/tzdata` is embedded** (+413 KB darwin/arm64, +459 KB linux/arm64 of a 23 MB `-s -w` CGO-off build): proven in an
+image holding only the static `internal/ui` test binary, no libc and no zoneinfo, where every zone name failed to load without it and `PT` would have read as UTC.
+**The zone is the window's one clock**: the done line, a loop's next fire, the usage bar's reset and `/usage` read in it too, and turning times off keeps it.
+
+**The contract change worth knowing.** `core.Event.At` was "zero on every event off the stream, and load-bearing for it". The window now stamps `ev.At = clock()`
+on **its own copy** of a live event: `Room.appendLine` (`roomLine.arrived`) and `DM.Append`. A per-line field was tried first and refused by a guard:
+`TestRoomBeforeMetadataAllocationStaysBoundedAtTheCap` held `Before` to 6,144 bytes an event and a `time.Time` on `roomLine`, copied four times a merge, made it 6,243. The
+merge never read a live line's `At`, which the audit of every reader of `.At` in `internal/ui` found and a test now holds: `Before` places live lines by position
+(`held[r.hist:]`), `mergeByTime`, `sinceClear`, `trimRoomRaw`, `collapseBroadcasts` and `forkCopies` see only `r.raw` (restored lines), the "session spoke since the ask" rule counts
+lines by session (`linesFor`), roomprovenance reads message ids, and nothing sends the copy back to the daemon. A new reader of `Room.said`'s `ev.At` has to check
+that it means "restored" only for a line it got from `r.raw`.
+
+**Accepted edges.** A head's day form is decided when it is drawn, so a window open past midnight reads the evening before as `9:02pm` until the next redraw. An ask
+outstanding when a window opens is replayed as a live event and reads the open time. A flip redraws every held line through glamour once (about a second for a full
+room on a loaded machine). Board tiles keep no stamps (a cell is too narrow for one; they are built outside `withDM`). A queued turn is drawn, and stamped, when claude
+takes it up.
+
+**A recurring trap, for tests of a zone:** one that picks a window zone equal to the machine's passes whatever the code does with `time.Local`. Pin the machine's own zone to
+one no test uses (`stampClock`, `internal/ui/stamps_test.go`). The adversarial review found four such blind sites after nine hand mutations had gone red: a mutation battery on a
+Pacific machine cannot tell `PT` from the machine's clock.
+
+## 2026-12-23 — a pull request is kept with its repository, and the session's own is known (the owner, via wake-orch, from his report)
+
+The owner saw wake-landing's #16 and #17 in the status bar of a Wake session as `PR #16, #17`. The daemon scraped
+`github.com/<owner>/<repo>/pull/<N>` from every tool result of the agent's own turns and kept `N` alone, so a PR of another
+repository (a `gh pr view`, a file that named one) read as the session's own.
+
+1. **`rpc.PR{Repo, Num, Own}` replaces the list of numbers** (`SessionStatus.PRs`, JSON key `pull_requests`). A key of its own,
+   because the old `prs` was a list of numbers: a build that reads the new shape as the old one (or the reverse) would fail to
+   decode the whole report, where one that ignores a key it does not know draws no PR segment until the daemon is restarted
+   (`staledaemon.go` says when its build differs). `TestAReportKeepsItsPullRequestsUnderTheirOwnKey` pins the key.
+2. **Deduped by (repository, number)**, the repository whatever its case, in first-seen order; the same number in two
+   repositories is two PRs. A session keeps the newest `maxPRs` (50): the report carries them all to every client on every push.
+3. **The repository is GitHub's own characters and lengths** (`prURL`: an owner of letters, digits, `-` and `_` up to 39, a
+   repository of those and `.` up to 100, never `.` or `..`, on `github.com` itself and not a host that ends in it). It reaches the
+   status bar and what a tool prints is the agent's to choose, so an escape or a newline in it is no pull request. The bar flattens
+   it as well (`collapseWhitespaceOneLine`), and BUG-50's classes are planted in it (`prs_test.go`).
+4. **`Own` is the origin remote of the directory the session runs in** (`agent.runningIn`: where it is now), read from the git
+   config by `gitref.Origin`: no subprocess (the prototype shelled out to `git config`; a process per ask costs every agent in a
+   fleet of thirty), when the directory changes (`agent.repo`, `repoDir`; a session that goes back to a directory reads it again),
+   and only when a tool result names a PR (`recordPRs` asks lazily), so ordinary output costs no read. A "no origin" is an answer
+   and is kept. A linked worktree's config is the main repository's, through `commondir`.
+   **The read is of a file an agent can write**, under the agent's own lock (`observe`), so it opens a regular file only (a FIFO
+   left where the config should be blocks an open for good, and one stalled `observe` stops every report: `readUpTo` also
+   serves `HEAD`), is bounded at 64 KiB and drops a line the bound cut, since `.../acme/wid` is a valid name for another
+   repository. It reads the remote as git writes it: https, ssh, git and scp-like, with userinfo, a port, `.git`, a quoted value,
+   a trailing `#` or `;` comment, the key on the section's own line, CRLF; on `github.com`, its port-443 host `ssh.github.com` or an
+   ssh alias `github.com-<alias>`. A remote that names none of these names none, and a session with no origin owns none.
+5. **The bar draws an own PR as `#412` and another's as `<repo>#17`** (the repository's short name): `PR #412, wake-landing#17`.
+
+**What it still cannot tell apart** is a PR the session *opened* from one it only *read*: the call that printed an address lived
+in a tool_use the scrape does not correlate to (`daemon/prs.go`). An own-repository PR a session only viewed reads as its own.
+The gaps are in `deferred.md`.
+
+## 2026-12-23 — the sidebar says why a stopped agent stopped (the owner, via wake-orch, option C of the status-line mockups)
+
+The owner asked for a one-line status per agent in the sidebar and, before it was built, for mockups of a busy team on the real binary
+(four options on one capture; the owner's words: "adding that might add too much clutter in the sidebar"). **He picked C: a status only for
+the agents that need him or have news.** Not built: a status row under every agent (A, +5 rows for six agents, mostly prose cut to 17
+columns), the status on the name's own row (B, fits only short names) and a pinned detail block for the cursored agent (D, 4 fixed rows).
+
+1. **A blocked agent's tool row opens with an amber `?`** where a running tool has the `⏺` (`render.Call.Mark`; the parts keep their own
+   dim, since a dim wrapped round the line ends at the mark's reset). Before this a blocked row drew the same bullet as a running one and
+   only the colour of the name said it was waiting.
+2. **What the row says is its oldest card's** (`Cards.For`, as the agent's pane reads it). A pending question takes the tool's place:
+   `AskUserQuestion` has no argument, so the row said only `⏺ AskUserQuestion` and the question lived on a card the roster never sees. The
+   card holds its first question flattened when it is built (`Card.firstQuestion`, `collapseWhitespaceOneLine`), the drawn roster holds the
+   cards (`Roster.WithAsks`, a pointer, as `retrying` is, so the cursor tests can still compare whole rosters) and the row cuts it at a word
+   boundary to the 15 columns left (`wordCut`). A permission names the tool **the card asks about**, not `Agent.Tool`, which is the agent's
+   latest call and moves with a second call in the same message or a subagent's ask; a card that names none (an interactive ask carries none,
+   a card known only from a report copies the agent's own) leaves the agent's. A question of only blanks says nothing and leaves the tool.
+3. **A finished agent whose turn printed an own-repository pull request has `↗ PR #N` under its name**, while its turn is done
+   (`turnDone`, the `✔`). It shows only a PR of **the session's own repository** (`rpc.PR.Own`, from the fix 2026-12-23 above) that was
+   **first seen during the turn that just ended** (`prSet.arrived`: each PR carries the start of the turn the client first saw it in, the
+   agent's `startedAt`, which persists until the next turn opens, and `withPRs` runs after `turnReported` so a report that opens a turn
+   and names a PR stamps the new turn). So it is that turn's news: it goes while the agent works, is not named again at the next turn's
+   end, and a PR found at attach, in a turn whose start this window did not see, another repository's, or an earlier turn's is none.
+   `N` is the last own PR first seen in that turn. A stamp is the turn's start only when this window watched it start
+   (`withPRs` stamps zero otherwise, so the row needs no help from the done mark there), and a report that stops listing a PR
+   (the daemon's 50-PR cap, a woken agent's list starting empty) takes its stamp with it, so one printed again later is named again. No daemon timer and no new field on `Agent`; the stamps live in the set behind its pointer.
+   The owner's first version showed the last number any tool had printed, at every finished turn for the life of the session (the
+   adversarial review's finding), and he ruled the row waits for a trustworthy PR.
+4. **One line, never two, and `rowsFor` does not read a card.** The question changes what a blocked agent's tool row says, never whether
+   there is one, so the window's heights and a click's row arithmetic do not depend on a lookup they cannot make. A blocked agent with no
+   tool row (a report that named none) draws none, as before. A tool, a goal or a loop keeps the line over a PR.
+5. **Nothing for a working or parked agent, nor for an idle one that has not just finished**, and the text is what the fold already held:
+   `Agent.Tool`/`ToolArg`, a card's tool and first question, and `Agent.prs`. No new frame, no daemon change, no model call; no verb for a
+   tool ("editing stamp.go") because a tool's name is Claude's vocabulary and only the airlock files spell it.
+6. **A multi-question ask shows its first question** while the pane's wizard is further on; the row does not follow the wizard's step.
+
+**What the PR row still cannot say.** A PR the turn *opened* from one it only *read*: the scrape reads every tool result of the agent's own
+turn, and the call that printed an address lived in a tool_use it does not correlate to. So a turn in which a session ran `gh pr view` on a
+PR of its own repository, or opened a file naming one, shows `↗ PR #N` as it would for `gh pr create`. The gap is the daemon's
+(`decisions.md` 2026-12-23 above; `deferred.md`).
+
+`internal/ui/rosterask.go`, `cards.go`, `roster.go`, `internal/render/tool.go`; `rosterask_test.go`, `cmd/wake/sidebarasksscreen_unix_test.go`.
+
+---
+
+## 2026-12-23 — claude's own state frames correct the daemon's reading of a session, in one direction (the owner, via wake-orch: "ok yea do the proposal for the states thing. ok 9th airlock is ok")
+
+Wake infers whether an agent is working, idle or silent from what it is owed (`agent.stateLocked`), and the stream is
+blind in two places: a turn claude starts itself (a background shell's ending wakes it) has no message Wake wrote and no
+lifecycle frame, and a background subagent keeps claude running past the turn's `result`. Both read **idle** while claude
+works, which `agent.go`'s header had conceded since the start. Claude 2.1.357 sends `system/session_state_changed`
+(`running`, `idle`, `requires_action`) when `CLAUDE_CODE_EMIT_SESSION_STATE_EVENTS=1`. Probed live first
+(`docs/superpowers/notes/2026-12-23-session-state-findings.md`), then built:
+
+- **Weighed: claude alone, a correction, a new `rpc` state.** Claude alone cannot say silent, parked, ended or unreachable,
+  says nothing when it hangs, is absent from any claude that does not send it, and its `idle` can arrive after Wake wrote the
+  next message. A new `rpc` state maps one to one onto blocked/working/idle, so it would be a parallel vocabulary and would
+  trip the rank and park totality guards. **Chosen: a correction.** One word is read, `running`: a turn claude is busy in
+  that Wake wrote nothing for reads working. Nothing else moves: `idle` clears nothing Wake owes, `blocked` stays the
+  pending asks' (`requires_action` only keeps the agent from reading idle for the moment before its ask arrives), and
+  **it is never silent on claude's word alone**, since silent is a message Wake wrote and claude did not answer and a
+  background subagent can be quiet past the limit while it works (the dangerous direction: a wrong silent invites a kill).
+- **A probe's `running` is no turn.** Wake's `/model` and `/rename` probes are turns claude runs for Wake and Wake
+  swallows; their `running` arrives while `pendingProbes` is nonzero and is not taken, or every agent would flash working
+  after its first `/model` and the window would draw a done line for a turn nobody had.
+- **Per process, never per version.** The belief lives on the agent and a wake makes a new one; a claude that sends no
+  frame leaves it empty and every reading as before. Nothing keys on a version number.
+- **The frames reach no client.** `fanOut` reads them into the report and stops: the report is what a window follows, and a
+  frame per turn edge per window is traffic for nothing drawn. **No UI change was needed**: the turn clock opens on any
+  working report and the done line is taken at the working-to-idle edge, so a subagent's tail now draws the working line
+  through the result and one done line at idle that counts all of it (it was hidden while the subagent ran and counted the
+  turn alone), and a self-started turn draws a working line and a done line of its own (it drew nothing).
+  `internal/ui/claudestatedone_test.go` pins both, and the readings of a daemon without the frames.
+- **The ninth airlock file, `internal/core/state.go`** (the owner's ruling, the fifth since the first split): the decode
+  hooks `protocol.go`'s one `system` line (`withSessionState`, no line added to a file at the cap) and the frame's words
+  are policed (`session_state_changed`, `requires_action`; `running` and `idle` are plain words, in `deliberatelyGeneric`).
+- **`CLAUDE_CODE_BG_TASKS_REPORT_RUNNING` stays unset.** At 2.1.357 it changed nothing in the background-shell run
+  (`idle` still came at the result with the shell alive); what it is for is not documented anywhere that was found.
+- **A tail now reads working, and what acts on that is Wake's existing rule, not new code** (the code review's find):
+  `esc esc` does not open the rewind picker (`rewindArmable` wants no turn in flight, so the second press interrupts
+  again), a file restore is refused ("this session is working", `restoreRefusal`), a fork is refused as mid-turn
+  (`spawn.go`; the specific background-subagent refusal is now reached only by a claude without the frames), and
+  `/pause` interrupts it. An interrupt there was probed (not recorded) to stop the subagent and its shell and end `idle` with no
+  result; an `esc` already sent one whatever the state, so the change is the picker, restore, fork and `/pause`. It is
+  the right reading (claude is running) and is written down so nobody finds it by surprise. **A `⌃Q` over a tail or a
+  self-started turn marks the agent `leftWorking`** (`reopen.go`), so the reopen sends it one `continue`: a model turn that
+  used to be none, for work the quit's interrupt had stopped. **A probe counter that sticks** (`absorbProbe` admits one
+  can) leaves every later `running` ignored, which is the old reading for that agent: not a regression and not logged.
+- **Not done, deliberately:** `idle` settling a stuck `owed` (a race with the next write, and nothing was seen stuck);
+  `requires_action` with no ask Wake can answer (a dialog request) reads working, not blocked, since there is nothing to
+  answer. *Open:* the states claude sends in an API retry, a usage limit, a compaction and a loop wakeup, none observed.
+  `deferred.md`.
 
 ## 2026-12-22 — a stopped or failed workflow run is relaunched by a message to its agent (the owner's ask, via wake-orch)
 

@@ -446,6 +446,10 @@ var notAuthoredByTheChild = map[string]string{
 	// DelaySeconds, Noop and Stop are not strings, so the walk never reaches them.
 	"Event.Tool.Loop.Kind": "Wake's own vocabulary, resolved by toolLoopOp",
 
+	// Wake's own name for the plan window a warning is about, resolved by
+	// namedWindow from rateLimitType's recorded values; any other is empty.
+	"Event.SessionUsage.Named.Which": "Wake's own vocabulary, resolved by namedWindow",
+
 	// Set by the daemon after the airlock, never decoded from a frame: a send's
 	// recipient as the session registry names it, contained where a record is
 	// decoded (DecodeSessionRecord), and that session's fleet id.

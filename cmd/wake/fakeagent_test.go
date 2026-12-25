@@ -228,6 +228,8 @@ func runFakeAgent() int {
 		return fakeAgentInterruptible(sid, slices.Contains(os.Args, "--resume"))
 	case scriptStreaming:
 		return fakeAgentStreaming(sid)
+	case scriptPRs:
+		return fakeAgentPRs(sid)
 	case scriptChatters:
 		return fakeAgentChatters(sid)
 	case scriptAsks:
@@ -268,6 +270,8 @@ func runFakeAgent() int {
 		return fakeAgentLoginLag(sid)
 	case scriptUsageReadings:
 		return fakeAgentUsageReadings(sid)
+	case scriptUsageWarning:
+		return fakeAgentUsageWarning(sid)
 	case scriptUnreachable:
 		return fakeAgentUnreachable(sid)
 	case scriptSteers:
@@ -286,6 +290,8 @@ func runFakeAgent() int {
 		return fakeAgentEnvKey(sid)
 	case scriptPauses:
 		return fakeAgentPauses(sid)
+	case scriptSidebarAsks:
+		return fakeAgentSidebarAsks(sid)
 	}
 	return fakeAgentEcho(sid)
 }

@@ -170,10 +170,46 @@ func TestTokensReadLikeClaudes(t *testing.T) {
 		{847, " · ↓ 847 tokens"},
 		{11_600, " · ↓ 11.6k tokens"},
 		{1_000, " · ↓ 1.0k tokens"},
-		{2_400_000, " · ↓ 2.4M tokens"},
+		{2_400_000, " · ↓ 2.4m tokens"},
 	} {
 		if got := tokenText(tc.in); got != tc.want {
 			t.Errorf("tokenText(%d) = %q, want %q", tc.in, got, tc.want)
+		}
+	}
+}
+
+// A figure is never read as a thousand of the unit below it: 999,999 is 1.0m, not
+// 1000.0k, and a fleet's billions of cache reads are b, not 11320.8m. The letters
+// are lowercase, as claude's /usage, /stats and /context draw them.
+func TestHumanTokensCarriesIntoTheNextUnit(t *testing.T) {
+	for _, tc := range []struct {
+		in   int
+		want string
+	}{
+		{999, "999"},
+		{1_000, "1.0k"},
+		{999_949, "999.9k"},
+		{999_950, "1.0m"},
+		{999_999, "1.0m"},
+		{999_949_999, "999.9m"},
+		{999_950_000, "1.0b"},
+		{11_320_819_080, "11.3b"},
+		{16_486_771_000, "16.5b"},
+	} {
+		if got := humanTokens(tc.in); got != tc.want {
+			t.Errorf("humanTokens(%d) = %q, want %q", tc.in, got, tc.want)
+		}
+	}
+}
+
+// The /usage table gives a figure seven cells: every count up to a trillion tokens
+// must read whole there.
+func TestHumanTokensFitTheTokensColumn(t *testing.T) {
+	for n := 1; n < 1_000_000_000_000; n *= 10 {
+		for _, v := range []int{n, n*10 - 1} {
+			if got := humanTokens(v); len(got) > tokensColumn {
+				t.Errorf("humanTokens(%d) = %q is %d cells, the column holds %d", v, got, len(got), tokensColumn)
+			}
 		}
 	}
 }

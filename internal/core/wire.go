@@ -345,14 +345,17 @@ const (
 
 // wireRateLimit is rate_limit_info. Status is Claude's verdict on the window
 // Type names; Windows carries each window's figure from 2.1.246 on, raw so no
-// window's shape loses the frame (account.go). The rest - the named window's
-// own reset and figure, a warning's threshold, the overage fields - Wake leaves.
+// window's shape loses the frame (account.go). Used and Resets are the named
+// window's own figure and reset, raw for the same reason; a warning's threshold
+// and the overage fields Wake leaves.
 //
 // Cadence: once on a process's first API response, then again whenever a
 // figure changes - a whole percent, or a window resetting - never per turn.
 type wireRateLimit struct {
 	Status  string          `json:"status"`
 	Type    string          `json:"rateLimitType"`
+	Used    json.RawMessage `json:"utilization"`
+	Resets  json.RawMessage `json:"resetsAt"`
 	Windows json.RawMessage `json:"unifiedWindows"`
 }
 
