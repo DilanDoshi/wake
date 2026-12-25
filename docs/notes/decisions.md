@@ -8,6 +8,43 @@ that" and the answer is not in a commit message.
 
 ---
 
+## 2026-12-22 — the usage warning line names the window, its figure and its reset, and never claude's status word (the owner's ask, via wake-orch)
+
+The strip read `! usage limit approaching · allowed_warning`: claude's own status value, printed beside the prefix, with no window, figure or
+reset. The owner asked for "80% of weekly used" or "x% of y limit" there.
+
+- **What a warning carries.** Every recorded `allowed_warning` frame (2.1.238 on; `TestEveryRecordedWarningNamesItsWindowFigureAndReset` sweeps the
+  corpus) carries, at the top level of `rate_limit_info`, `rateLimitType` (the window the verdict is about), `utilization` (that window's share, 0 to
+  1) and `resetsAt` (Unix seconds); some add a `surpassedThreshold`. `unifiedWindows` is on some of them, not all (`partial-turn.jsonl` has none), so
+  the top level is the source, and where both exist the figures and resets agree (`TestAWarningAgreesWithTheReadingOfItsWindowBesideIt`). A warning
+  can fire low: recorded ones sit in the forties with no threshold and the window's own `unifiedWindows` status `allowed`. Claude's verdict stands and
+  the line states the figure, so `approaching · weekly 45% used` is claude's call and the truth about the window, and it claims no threshold.
+- **The words.** `session` for `five_hour` (the bar's word) and `weekly` for `seven_day` and `seven_day_overage_included`, the weekly variant older
+  claudes name (the owner's word; `/usage` says Week; the variant's recorded frames reset at the same instant as a `seven_day` frame's, which is the
+  evidence for the mapping, though no frame carries both it and `unifiedWindows`). The reset is `resetText`'s: a clock time for the session, the weekday for the week, and for
+  a window type Wake has no name for - none is recorded beside these three - no window word and the weekday form. `seven_day_opus`,
+  `seven_day_sonnet` and `overage` appear in third-party SDK notes only, so they are not mapped: a recorded value or nothing.
+- **The head.** `usage limit approaching` for claude's warning; any other non-benign status (the SDK lists `rejected`; no recording has one) reads
+  `usage limit reached`, with no raw word either way. The status is read once in core (`NamedWindow.Warned`) and the UI never spells it.
+- **Where it rides.** `core.NamedWindow` on `SessionUsage` (as `Week` is, not on `Event`, which every retained room line copies). A warning
+  always carries it, even with no `unifiedWindows`, so `SessionUsage` non-nil no longer means a reading: the daemon's `usageBook.note` already
+  took a carrier with no `Resets` and no `Week` as nothing, and `TestAWarningNamingAWindowAloneMovesNoBar` holds it. The bar and `/usage` are
+  unchanged; a warning for a window neither draws shows only in the strip.
+- **A malformed frame costs only itself, and the review found the broadcast depends on it.** A reset no calendar holds (a millisecond epoch read as
+  seconds, a negative, a huge int) made `Time.MarshalJSON` fail on the event, and a frame the daemon cannot marshal drops every window it is sent to.
+  `resetTime` now refuses years outside 1 to 9999 for the named window **and for `planWindow`'s `unifiedWindows` readings, which had the same defect**
+  (`TestAResetOutsideTheCalendarCostsTheResetNotTheFrame`); a share below zero or past `maxUsedShare` is no figure, since it would print as a garbage
+  percent (the bar's own figure is unchanged). The strip draws the event's own figure, so an out-of-order event can show a figure beside a newer bar's;
+  and a reset already past still reads `resets`, the UI having no clock (`resetText`'s lapsed form is the bar's, from the daemon).
+- **Claude's own sentence is not on the wire.** A headless claude sends the status and the window; its terminal's wording of the warning does not
+  reach stdout, and the documentation found was third-party. What the line matches is claude's `/usage` vocabulary (session, week) and clock format,
+  by hand.
+- **Held by** `internal/core/ratelimitwarning_test.go` (the corpus sweeps above, five fixtures by value, an unknown type, a figure of the wrong shape
+  or null, a reset no calendar holds, a share no limit reports), the daemon test above, `internal/rpc/ratelimitnamed_test.go` (the window over the
+  socket's framing) and `internal/ui/ratelimitwords_test.go` (each sentence, the whole line on the strip), each mutation-checked.
+
+---
+
 ## 2026-12-22 — `/usage` draws tokens the way claude does (the owner's "what does claude code do? do that one", via wake-orch)
 
 The owner asked whether the menu's token counts were right. They were (every agent's row matched claude's own totals
