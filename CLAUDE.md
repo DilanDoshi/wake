@@ -390,7 +390,12 @@ One line each; the full argument is in the named file or `docs/notes/decisions.m
   chat. `@who /pause` is `/pause @who` for any who, never text; every other target-command folds the same way (`mentionedTarget`), `@manager /cmd` aside. `internal/ui/teampause.go`, `decisions.md` (2026-12-19).
 - **`/usage`** (owner's 2026-12-19 ruling) is Wake's: a read-only menu over the composer with the plan's five-hour and
   weekly windows, each live agent's model, turns, tokens and context left, and tokens by model. Tokens are claude's totals
-  per conversation (`modelUsage`, in daemon memory, `daemon/spend.go`); turns count since the daemon started. The week comes
+  per conversation (`modelUsage`, in daemon memory, `daemon/spend.go`), as of each agent's last finished turn (a result carries
+  it; an agent with none yet reads `—` and the total says how many it leaves out); a row's tokens are the sum of all four
+  counts, as claude's Stats headline sums them, and `@who` (or a conversation's bare `/usage`) lists that agent's models
+  under its row in claude's own words, the four apart, no dollar figure (`modelDetail`; a parked agent gets a notice
+  and no listing); `humanTokens` writes lowercase `k`/`m`/`b` as claude's `/usage`,
+  `/stats` and `/context` do; turns count since the daemon started. The week comes
   off `rate_limit_event`'s `seven_day` where carried, else the structured `usage_report` of claude's own `/usage`, a free
   safe-mode one-shot run only when the menu opens, whose session figure also feeds the roster bar. `/cost` still reaches the
   agent.

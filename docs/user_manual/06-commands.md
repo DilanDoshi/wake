@@ -168,7 +168,7 @@ command that ships without a line here fails the build; `/wake-help` draws the s
 /manager-stop                       end the manager for good (a fresh /manager starts a new one)
 /board                              the fleet as one row per agent; ⇥ tiles it into a live wall; a fleet bigger than the screen scrolls
 /status [@who]                      an agent's own facts — state, ids, model, context, effort, permission mode, team, builds, what this window holds in memory; read-only
-/usage [@who]                       the plan's session and weekly limits, each agent's turns, tokens and context, and tokens by model; @who highlights that agent; read-only (see below)
+/usage [@who]                       the plan's session and weekly limits, each agent's turns, tokens and context, and tokens by model; @who lists that agent's models; read-only (see below)
 /workflows [@who]                   a Workflow run's phases and agents: filter them, stop the run, or save its script as a command
 /wake-name [<name>]                 rename this fleet; bare says its name
 /jump [<filter>]                    find an agent by a few letters of its name and open it in a new pane; ⌃F is the same (see below)
@@ -252,9 +252,21 @@ model, turns, tokens and context left, a fleet total, and tokens by model. `↑�
 context left, turns or name, and any other key closes it (`⌃C` also parks). Opening it asks your own `claude` for its
 `/usage` once, which costs nothing and takes a few seconds; nothing is written to any agent.
 
-Tokens are claude's own totals for each agent's conversations (a fork counts from its branch point); turns are counted
-since the fleet's daemon started. An agent's row shows `—` until it has finished a turn. A login with no plan (an API
-key, or signed out) shows the tables and says it has no limits.
+Tokens are claude's own totals for each agent's conversations (a fork counts from its branch point), as of that agent's
+last finished turn, so a long turn in flight is not in its row yet; turns are counted since the fleet's daemon started. An
+agent's row shows `—` until it has finished a turn, and the fleet total says how many it leaves out (`13 not counted`).
+A row's tokens add input, output, cache read and cache write, as the Stats tab of claude's own `/usage` adds them for its
+`Total tokens`, and the table under it splits them by model. Cache reads are usually most of an active agent's figure,
+because every request re-reads its cached context, so the split is worth a look before a large figure is read as work
+done. The letters are claude's, lowercase: `1.2k`, `44.0m`, `402.5b`.
+
+`/usage @alex`, and a bare `/usage` typed in a conversation, highlights that agent's row and lists its models under it
+the way claude's own `/usage` lists a session's, each model's counts apart with no total, e.g. `claude-sonnet-5-5: 2
+input, 4 output, 19.3k cache read, 99.2k cache write`. Wake draws no dollar figure, because it does not read claude's.
+A parked agent is not in the table, and `/usage @dee` says so while the sidebar still lists it. The
+Session row says `no five-hour limit listed` when claude's `/usage` named none; claude leaves a limit out at times, so
+that is what that reading listed and not a claim about the account. A login with no plan (an API key, or signed out)
+shows the tables and says it has no limits.
 
 ## `/jump` — find an agent by name
 
