@@ -28,6 +28,8 @@ const (
 // workflowRunView is one run as the view draws it: a live row or a record.
 type workflowRunView struct {
 	Session, Agent, Task, Name, Summary string
+	RunID                               string // the record's run id, "" until the daemon has read one for this task
+	Relaunched                          bool   // this view has already asked its agent to relaunch it
 	Status                              core.TaskStatus
 	Error                               string
 	Started                             time.Time
@@ -76,6 +78,7 @@ func (a App) agentRuns(ag Agent) []workflowRunView {
 		run := liveRun(rows[i], ag)
 		if at := slices.IndexFunc(disk, func(r core.WorkflowRun) bool { return r.TaskID == run.Task }); at >= 0 {
 			run.Started, run.Summary = disk[at].Started, cmp.Or(run.Summary, disk[at].Summary)
+			run.RunID = disk[at].RunID
 		}
 		seen[run.Task] = true
 		out = append(out, run)
@@ -84,6 +87,9 @@ func (a App) agentRuns(ag Agent) []workflowRunView {
 		if !seen[rec.TaskID] {
 			out = append(out, diskRun(rec, ag))
 		}
+	}
+	for i := range out {
+		out[i].Relaunched = a.workflow.relaunched[[2]string{ag.ID, out[i].Task}]
 	}
 	return out
 }
@@ -97,7 +103,7 @@ func liveRun(t Task, ag Agent) workflowRunView {
 
 func diskRun(r core.WorkflowRun, ag Agent) workflowRunView {
 	run := workflowRunView{
-		Session: ag.ID, Agent: ag.Name, Task: r.TaskID, Name: r.Name, Summary: r.Summary,
+		Session: ag.ID, Agent: ag.Name, Task: r.TaskID, RunID: r.RunID, Name: r.Name, Summary: r.Summary,
 		Status: r.Status, Error: r.Error, Started: r.Started, Elapsed: r.Duration,
 	}
 	if r.Progress != nil {
@@ -138,7 +144,7 @@ func (a App) workflowReplied(f rpc.Frame) App {
 	maps.Copy(disk, a.workflow.disk)
 	disk[f.SessionID] = runs
 	a.workflow.disk = disk
-	return a.settleWorkflow()
+	return a.settleWorkflow().settledArm() // a record that moved on takes a relaunch's arm with it
 }
 
 // askWorkflows queues a FrameWorkflows per session; takeWorkflowAsks writes them.
@@ -205,13 +211,29 @@ func (a App) reaskWorkflowAgent() App {
 
 // onWorkflowProgress is observe's half of the view: only a task frame carries a
 // snapshot or an ending, so every other event - a streamed token above all -
-// costs nothing. One that ended the open run takes its armed stop back, and one
-// that moved the open agent re-asks and re-lays it out.
-func (a App) onWorkflowProgress(ev core.Event) App {
+// costs nothing. One that ended the open run takes its armed stop back, and any
+// workflow's ending in the view's scope asks for the runs' records, which claude
+// writes as a run ends and which name the run id a relaunch needs; one that moved
+// the open agent re-asks and re-lays it out.
+func (a App) onWorkflowProgress(sessionID string, ev core.Event) App {
 	if ev.Task == nil {
 		return a
 	}
+	if a.workflowEndedInView(sessionID, ev.Task) && !slices.Contains(a.workflow.asks, sessionID) {
+		a = a.askWorkflows(sessionID)
+	}
 	return a.settledArm().reaskWorkflowAgent().relaidAgent()
+}
+
+// workflowEndedInView is whether u ends a workflow run of an agent the open view
+// shows. An ending names no kind, so the fleet's own row for the task says it.
+func (a App) workflowEndedInView(sessionID string, u *core.TaskUpdate) bool {
+	v := a.workflow.view
+	if !v.Open() || u.Phase != core.TaskEnded || (v.Session != "" && v.Session != sessionID) {
+		return false
+	}
+	row, ok := a.fleet.tasks[sessionID].forID(u.ID)
+	return ok && row.Kind == core.TaskWorkflow
 }
 
 // sameProgress is the part of an agent's entry that says its transcript grew.

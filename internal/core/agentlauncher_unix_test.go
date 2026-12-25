@@ -52,6 +52,7 @@ type agentLauncherRecord struct {
 	StatusPipeInherited   bool
 	LifetimePipeInherited bool
 	FileCheckpointing     string
+	SessionStateEvents    string
 	APIKeyPresent         bool
 	AuthTokenPresent      bool
 }
@@ -115,6 +116,7 @@ func recordAgentLauncherTarget() {
 	_, record.LauncherMarkerPresent = os.LookupEnv(agentLauncherMarkerEnv)
 	_, record.LauncherDirPresent = os.LookupEnv(agentLauncherDirEnv)
 	record.FileCheckpointing = os.Getenv(fileCheckpointingEnv)
+	record.SessionStateEvents = os.Getenv(sessionStateEnv)
 	_, record.APIKeyPresent = os.LookupEnv(EnvAPIKey)
 	_, record.AuthTokenPresent = os.LookupEnv(EnvAuthToken)
 	record.ControlPipeInherited = inheritedAgentLauncherPipe(agentLauncherControlFD, agentLauncherTestControlIDEnv)
@@ -425,6 +427,9 @@ func assertAgentLauncherTarget(t *testing.T, s *Session, wantDir string, got age
 	}
 	if got.FileCheckpointing != "true" {
 		t.Fatalf("%s = %q at claude, want true: an agent without it has no code to rewind", fileCheckpointingEnv, got.FileCheckpointing)
+	}
+	if got.SessionStateEvents != "1" {
+		t.Fatalf("%s = %q at claude, want 1: an agent without it sends no word on what it is doing", sessionStateEnv, got.SessionStateEvents)
 	}
 	wantArgs := []string{
 		claudeBinary,
@@ -883,7 +888,7 @@ func TestDirectStartWithoutLauncherUsesClaudeCommand(t *testing.T) {
 }
 
 // The direct path hands claude the same environment the launcher does, so
-// an agent started either way can rewind its files.
+// an agent started either way can rewind its files and says what it is doing.
 func TestDirectStartTurnsOnFileCheckpointing(t *testing.T) {
 	original := execCommand
 	var cmd *exec.Cmd
@@ -904,6 +909,9 @@ func TestDirectStartTurnsOnFileCheckpointing(t *testing.T) {
 	drain(s)
 	if !slices.Contains(cmd.Env, fileCheckpointingEnv+"=true") {
 		t.Fatalf("claude's environment lacks %s=true", fileCheckpointingEnv)
+	}
+	if !slices.Contains(cmd.Env, sessionStateEnv+"=1") {
+		t.Fatalf("claude's environment lacks %s=1", sessionStateEnv)
 	}
 }
 

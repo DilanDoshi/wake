@@ -231,7 +231,10 @@ func TestRowsDrawsExactlyTheLinesRowsForPromises(t *testing.T) {
 		{Name: "a", State: rpc.StateIdle},
 		{Name: "a", State: rpc.StateWorking, Tool: "Read", ToolArg: "pkg/f.go"},
 		{Name: "a", State: rpc.StateBlocked, Tool: "Write"},
+		{Name: "a", State: rpc.StateBlocked},
 		{Name: "a"},
+		doneWith(ownPR(320)),
+		doneWith(),
 	} {
 		if got, want := len(Roster{}.rows(a, nil, rosterWidth)), rowsFor(a, nil); got != want {
 			t.Errorf("rows drew %d lines for %+v and rowsFor promises %d", got, a, want)
