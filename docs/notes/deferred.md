@@ -38,6 +38,18 @@ and the 2026-09-29 audit found over forty entries still reading as open that wer
 
 ---
 
+## FROM `fix/usage-figures-fit` (#315), 2026-12-25 — what `/usage`'s figures work left out
+
+- **No test draws a Sonnet 5.6 or Opus 5.6 by-model row.** #314 put `claude-sonnet-5-6` and `claude-opus-5-6` in
+  `modelDisplay` after #315 was written, so `/usage`'s by-model table draws them by name, but nothing asserts it: the
+  owner's 2026-12-22 screenshot showed the unnamed id cut to `claude-sonn…`. Extend
+  `TestAModelIsOneRowHoweverItsIDIsSpelled` (`internal/ui/usagemenu_test.go`) with a `claude-sonnet-5-6` spend.
+- **Known limits the reviews found and the PR left** (each is in #315's body): the total row's `(N not counted)` clips
+  below about 52 columns of pane; `humanTokens` reads `1000.0b` for 999.95 to 999.99 billion; a bare `/usage` on a fleet
+  longer than the pane opens at the top by design, and the scroll-to-row centring ignores the aimed listing's height; a
+  hyphen-free model id wider than the pane is cut; `—` is two cells wide in East-Asian-ambiguous terminals, as the
+  existing dash and ellipsis are.
+
 ## FROM `feat/search-conversations`, 2026-12-23 — what `/search` left out
 
 Each is a small change with its seam named; none is owed until the owner asks.
