@@ -8,6 +8,50 @@ that" and the answer is not in a commit message.
 
 ---
 
+## 2026-12-22 — the `/resume` picker ticks everywhere, ⌃A ticks what the filter shows, and a tick the cap has no slot for stays (the owner, via wake-orch)
+
+The owner's problem: after a `wake stop` (final: the park book is forgotten) every agent comes back by its own `/resume`.
+The ruling was option 3, multi-select in the picker, `wake stop` untouched. The room's picker already ticked
+(`⇥`, #102/#112); this brings it to every picker and finishes it (`feat/picker-multi-select`).
+
+- **One picker.** The room-only gate (`Multi`, set from `inRoom()`) is gone: a conversation's picker ticks too. `↵` with
+  nothing ticked is the cursored row exactly as before - including the cap, where the daemon's own refusal (it says how
+  to make room) answers it.
+- **`⌃A` is tick-all-shown**, toggling back when everything shown is ticked, and it leaves a tick a filter hides. The
+  picker already swallows every key it does not name, so `⌃A` fights no text editing. `⌃T` was the alternative and is
+  Claude Code's toggleTodos. `⇥` stays the one-row key. A row with no directory cannot be ticked by either (a notice says
+  why for `⇥`); a ticked row that read back with no directory is left out, named, not sent to be refused.
+- **Display order is the send order**, newest first, so when the cap bites the most recent on-disk conversations win; wakes
+  take their slots first (a parked agent beats a newer on-disk row), since the daemon exempts them and they would
+  otherwise push a disk row over the cap after the UI counted it in.
+- **The cap is trimmed in the UI, from the report, never guessed.** The daemon exempts a wake from the cap (it is not a
+  new session) and refuses an on-disk resume past it, with an error frame that names nobody (a disk row is not in the
+  fleet). So the UI reads `rpc.Status.MaxAgents` and the live count (not parked, not ended: `liveCount`'s) and sends the
+  wakes (each takes a slot), then on-disk rows while slots last. A daemon that reports no cap is not trimmed and its own
+  refusals stand. No new frame; the daemon's check stays the backstop.
+- **What this window has asked for and no report shows running yet holds its slots** (`a.waking`, which a refusal now
+  clears: `resumeRefused`), so a second `↵` before the report cannot send the same slots twice into a daemon that refuses
+  them with an error naming nobody. A frame lost with no refusal would hold its slot until the window closes; that is
+  the price of counting rather than guessing.
+- **A tick on a row that read back with no directory** (a picker opened on the listing lets `⌃A` tick rows still
+  `reading…`) can be taken back by `⇥` and `⌃A`, and a row left out for it is unticked at once, so a later `↵` is the
+  cursor row's again.
+- **Not built: a confirm before a large `⌃A`.** `⌃A` on an unfiltered list ticks up to 500 rows and one `↵` starts up to the
+  cap's worth of real sessions. The header says `N ticked` first and the cap bounds it; the owner chose `⌃A`. Claude Code's
+  own `/resume` may bind `⌃A` (unverified; the keymap fixture is by hand and the picker's keys are intercepted above the
+  keymap guard).
+- **What is left out stays in the picker, still ticked, under one line, count first** (`2 left out · fleet cap 5: a, b`).
+  The first design was a notice; a woken session says `has been resumed.` within a second and replaces it, which is a
+  silent drop in practice. The line is also reported as a notice for a pane too short to draw it. A tick change takes it
+  down. The rows that went leave the picker; `esc` ends it, and `/resume` again once a slot is free.
+- **The count is in the header** (`resume session · 3 of 40 · 2 ticked`), counting ticks a filter hides, because the key
+  line is cut first in a narrow pane. The key line leads with `⇥ tick · ⌃A all · ↵ resume` for the same reason, and
+  because `⇥` was the key nobody knew.
+- **Left alone on purpose:** the per-session `@x has been resumed.` notices (as `/resume all`'s), the daemon's
+  `resumedName` (two ticked conversations with the same recorded title: the second takes a pooled name, logged).
+
+---
+
 ## 2026-12-22 — the usage warning line names the window, its figure and its reset, and never claude's status word (the owner's ask, via wake-orch)
 
 The strip read `! usage limit approaching · allowed_warning`: claude's own status value, printed beside the prefix, with no window, figure or
