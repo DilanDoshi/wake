@@ -238,8 +238,8 @@ func (a App) usageAgents() []usageAgent {
 
 func spendTotal(m core.ModelSpend) int { return m.Input + m.Output + m.CacheWrite + m.CacheRead }
 
-// modelSuffix is what claude's usage keys add to a model's id: a context window
-// ("[1m]") or a release date ("-20251001").
+// modelSuffix is what claude adds to a model's id, in its usage keys and on init:
+// a context window ("[1m]") or a release date ("-20251001").
 var modelSuffix = regexp.MustCompile(`(\[[^\]]*\]|-[0-9]{8})+$`)
 
 func modelKey(id string) string { return modelSuffix.ReplaceAllString(id, "") }

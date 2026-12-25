@@ -328,7 +328,9 @@ func shortPath(dir string) string {
 // prettier name.
 var modelDisplay = map[string]string{
 	"claude-opus-5":     "Opus 5",
+	"claude-opus-5-6":   "Opus 5.6",
 	"claude-opus-5-5":   "Opus 5.5",
+	"claude-sonnet-5-6": "Sonnet 5.6",
 	"claude-sonnet-5-5": "Sonnet 5.5",
 	"claude-haiku-5-5":  "Haiku 5.5",
 	"claude-fable-5-2":  "Fable 5.2",
@@ -348,12 +350,13 @@ const largeContext = 1_000_000
 const longContextNote = " (1M context)"
 
 // modelName is what the bar calls the model, with the long-context note Claude
-// adds when the window is one.
+// adds when the window is one. The lookup ignores the window or date claude may
+// add to an id (modelKey); a miss draws the id whole, as it arrived.
 func modelName(id string, window int) string {
 	if id == "" {
 		return ""
 	}
-	name, ok := modelDisplay[id]
+	name, ok := modelDisplay[modelKey(id)]
 	if !ok {
 		name = id
 	}
