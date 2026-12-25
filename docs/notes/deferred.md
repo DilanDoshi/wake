@@ -7133,3 +7133,24 @@ transcript's start (`decisions.md`, 2026-12-17). Left out on purpose:
 - **A blocked agent whose report names no tool draws no `?` row, whatever its card says.** `rowsFor` cannot read a card, so a row that
   only a card could make would be counted wrong. Claude emits the tool call before it asks, so this needs an ask whose tool the fold
   never saw; none has been seen. *Closes with:* the cards in `rosterWindow`'s height count, if one is.
+
+## FROM `feat/workflow-relaunch-key`, 2026-12-22 — what the workflow relaunch key left out
+
+- **A run from before a `/clear` offers no `p`.** Claude resumes a run only in the session that made it, and a `/clear` starts a new session id; the
+  record stays under the old conversation's directory, which `WorkflowRuns` does not read for the new one (inferred, not probed). *Closes with:* a probe
+  of a relaunch across a `/clear`, then reading the earlier conversations' records or saying why `p` is missing.
+- **Closing the view mid-relaunch forgets that the run was asked for.** The memory that withholds `p` while a relaunch runs is the view's own
+  (`workflowState.relaunched`), so a view opened again before the relaunch ends offers `p` on the stopped row once more (the record on disk still
+  names it); a second ↵ then costs the agent a turn in which claude, which will not resume a run whose agents have not exited, says so. *Closes with:*
+  the memory moved to the App, if anyone is seen to do it.
+- **A record not yet on disk when the ending lands leaves no `p` until the next ending or a reopen.** Claude wrote it in the same millisecond as the
+  ending frames in both recordings, and the ask goes over a socket and a disk read, so none was seen to miss; the ask is one per drain, and a stop sends
+  two ending frames. *Closes with:* an ask on `p` pressed with no run id, if a miss is ever seen.
+- **`p` can be silently absent.** An older daemon sends no `run`, and a run id outside `wf_` and letters, digits and dashes (a future claude's) is read
+  as none; neither says so. *Closes with:* a notice naming the cause on a stopped run with no id, if either is ever met.
+- **The message says "the same script" and leans on the agent still holding it.** After a `/compact`, or in a long conversation, claude may no longer
+  have the script from its earlier `Workflow` call; the record's `scriptPath` could be named instead, but it is a path off disk that would need its own
+  fence, and the recording was made in a fresh context. *Closes with:* a probe of a relaunch after a `/compact`.
+- **Only a stopped run was recorded live.** A failed one is relaunched by the same message on claude's documented route (stopped, paused or failed
+  runs resume alike) and `p` is offered for it; no recording shows it. *Closes with:* a failed workflow's relaunch in the next live QA.
+

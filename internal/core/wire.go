@@ -430,6 +430,7 @@ type wireTaskPatch struct {
 // own JS runtime writes (contrast task_progress's workflow_progress, the
 // stream's snake_case wrapper key).
 type wireWorkflowRun struct {
+	RunID            string             `json:"runId"`
 	TaskID           string             `json:"taskId"`
 	WorkflowName     string             `json:"workflowName"`
 	Summary          string             `json:"summary"`

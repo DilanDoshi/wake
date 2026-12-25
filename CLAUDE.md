@@ -235,11 +235,14 @@ screen-scrapes** — all state comes from structured JSON on stdout.
   conversation, every agent's in main chat; `/workflows @who` or main chat's `@who /workflows` one
   agent's) — draws Wake's own view in that pane, since headless claude cannot draw its `/workflows`
   menu: list → run (phases | agents) → agent (prompt, activity off the agent's disk transcript,
-  outcome). `f` filters, `x` then `↵` stops (`stop_task`), `s` saves the script as `/<name>` (project
-  or personal scope; the daemon owns the path and names the personal one on its runs reply, no
-  overwrite). Endings land in the conversation and main chat. No pause, restart or per-agent stop —
-  headless refuses or ignores them. `internal/ui/workflowview.go`, `workflowdraw.go`,
-  `workflowagent.go`, `workflowdata.go`, `workflowsave.go`.
+  outcome). `f` filters, `x` then `↵` stops (`stop_task`), `p` then `↵` **asks the run's agent to relaunch a
+  stopped or failed run** (owner's 2026-12-22 ask; headless has no resume request, so it is one ordinary message
+  that has the model call `Workflow` with `resumeFromRunId`, written at once and pinned behind a busy turn, costing
+  that agent a turn; offered only while the record the daemon read names the run id), `s` saves the script as
+  `/<name>` (project or personal scope; the daemon owns the path and names the personal one on its runs reply, no
+  overwrite). Endings land in the conversation and main chat. No pause or per-agent stop or restart — headless
+  refuses or ignores them. `internal/ui/workflowview.go`, `workflowdraw.go`, `workflowagent.go`,
+  `workflowdata.go`, `workflowsave.go`, `workflowrelaunch.go`.
 - **A conversation's `@` menu** offers what Claude Code's does: the fleet's live peers, then the
   machine's other Claude sessions `(dir)` (a bare one-shot `claude` running `/list-agents`, asked
   once per opening; a name past `[A-Za-z0-9_-]` is offered and typed quoted, `@"release notes"`, as
@@ -1053,7 +1056,7 @@ yet says so in bold.**
 | Working/done lines | `internal/ui/beat.go` (start here) · `heartbeat.go` · `shimmer.go` · `heartbeatwords.go` · `roomwords.go` · `donewords.go` · `apiretry.go` (the line while claude retries the API) · `turnoutcome.go` (how the last turn ended: `notDone`, the failed bit) · `turnclock.go` (a turn's clock: what opens it, what closes it, what a done line needs) |
 | Roster, strip, status bar | `internal/ui/roster.go` · `rosterask.go` (a blocked agent's `?` row and question, a finished agent's PR row) · `sidebarsearch.go` (the search bar over the roster: its filter, keys and the one `rosterAgents`) · `rosterscroll.go` (the window, the wheel over the sidebar; pty test `cmd/wake/sidebarwheelscreen_unix_test.go`) · `rostersubs.go` · `tasktree.go` (running dispatches as a tree) · `subtranscript.go` (a subagent's own file read on open; daemon: `workflowdisk.go`'s `AgentHistory`) · `rostersection.go` (`all`, item 0, and the no-team box; pty test `cmd/wake/sidebarallscreen_unix_test.go`) · `usagebar.go` (the session-usage bar under the roster) · `friends.go` (the friend on it: the corner, its rows), `friendsart_skip.go`/`_ollie.go`/`_bo.go`/`_puff.go` (the art), `kittyplace.go` (as Kitty images), `cmd/wake/friends.go` (the kept pick, detection) · `awareness.go` · `statusbar.go` · `attention.go` (not `internal/core/attention.go` as the spec says) |
 | Completion | `internal/ui/completion.go` · `completionwindow.go` (the window, its rows, the key line) · `completionpath.go` · `completionpeers.go` · `completionindex.go` · `lastmessaged.go` (the agents messaged lead the room's `@` menu, newest first) · pty tests `cmd/wake/atmenuscreen_unix_test.go`, `completionscrollscreen_unix_test.go` (the window), `atmenulastscreen_unix_test.go` and `atmenurecentscreen_unix_test.go` (the agents messaged, in main chat and a team's chat), `tabstaysscreen_unix_test.go` (⇥ nothing outside a completion, ⇧←→ the only pane keys) · findings `docs/superpowers/notes/2026-09-27-at-menu-findings.md` |
-| Dynamic workflows | decode: `internal/core/workflow.go` · `encode.go`'s `workflowSnapshotOf`/`workflowOf`/`DecodeWorkflowRun`/`EncodeStopTask`/`DecodeSidechainLine` · `rawjson.go` · frames: `internal/rpc/workflow.go` · daemon: `taskreplay.go`'s `withProgress` · `workflowdisk.go` (runs and agent transcripts through an `os.Root`) · `workflowsave.go` · ui: `tasks.go` · `fleettasks.go` · `taskhold.go` (an agent's early ending, held) · `rostersubs.go`'s `workflowRow` · `taskline.go` · `workflowroom.go` · `workflowview.go` · `workflowdraw.go` · `workflowagent.go` (the agent level) · `workflowdata.go` · `workflowsave.go` · pty test `cmd/wake/workflowscreen_unix_test.go` · findings `docs/superpowers/notes/2026-09-23-workflow-findings.md` |
+| Dynamic workflows | decode: `internal/core/workflow.go` · `encode.go`'s `workflowSnapshotOf`/`workflowOf`/`DecodeWorkflowRun`/`EncodeStopTask`/`DecodeSidechainLine` · `rawjson.go` · frames: `internal/rpc/workflow.go` · daemon: `taskreplay.go`'s `withProgress` · `workflowdisk.go` (runs and agent transcripts through an `os.Root`) · `workflowsave.go` · ui: `tasks.go` · `fleettasks.go` · `taskhold.go` (an agent's early ending, held) · `rostersubs.go`'s `workflowRow` · `taskline.go` · `workflowroom.go` · `workflowview.go` · `workflowdraw.go` · `workflowagent.go` (the agent level) · `workflowdata.go` · `workflowsave.go` · `workflowrelaunch.go` (`p`: the message that has the agent relaunch a run) · pty test `cmd/wake/workflowscreen_unix_test.go` · findings `docs/superpowers/notes/2026-09-23-workflow-findings.md` |
 | Board | `internal/ui/board.go` · `boardtile.go` · `boardtilesection.go` · `boardrows.go` · `boardscroll.go` (the window both views scroll under) · `boardtranscript.go` |
 | `!cmd` shell lines | `internal/ui/bang.go` · `bangout.go` · `bangapp.go` (dispatch, `@who !cmd`, delivery) · `roombang.go` (the room's line: message, folded output, read-back; pty test `cmd/wake/roombangscreen_unix_test.go`) · `bangproc_unix.go` · the record `core.EncodeShellRun`/`Session.SendShell`, read back by `localreply.go`'s `shellRecord` · the block `internal/core/fence.go` · findings `docs/superpowers/notes/2026-10-25-bang-to-agent-findings.md` |
 | Theme, palette | `internal/ui/theme.go` · `internal/ui/testdata/claude-palette.json` (maintained by hand) |
@@ -1253,9 +1256,12 @@ corpus captured at 2.1.226–2.1.329. A fixture's `init` names its version. Find
   is a **full snapshot**. Agent states are `start`/`progress`/`done`/**`error`** (never `failed`; an
   agent refused before starting has no `agentId`). A workflow agent's words never reach stdout — only
   its sidechain transcript on disk. `stop_task` stops the run but is accepted-and-ignored at an agent
-  id; `pause_task` is refused. `docs/superpowers/notes/2026-09-23-workflow-findings.md`.
+  id; `pause_task` is refused. **A relaunch is a new task under the same `wf_` run id**, which only the run's record
+  on disk and the `Workflow` tool's result text carry (the task frames' own `run_id` is another id), and it overwrites
+  that record. `docs/superpowers/notes/2026-09-23-workflow-findings.md`.
 - **A workflow has no resume control request**: `pause_task`, `resume_task` and `resume_workflow` are "Unsupported control request
-  subtype" (2.1.355, 2.1.356), only `stop_task` is taken; a resume is the model's own `Workflow` call with `resumeFromRunId`.
+  subtype" (2.1.355, 2.1.356), only `stop_task` is taken; a resume is the model's own `Workflow` call with `resumeFromRunId`,
+  which is what `p` in the `/workflows` view asks the run's agent to make.
 - A headless session answers `mcp_status`/`mcp_reconnect`/`mcp_toggle` with no model turn
   (2.1.281, `testdata/stream/mcp-control.jsonl`). Reconnect/toggle reply with the bare `success` a
   mode change gets — only the request id says what it answers. `mcp_toggle` persists. The status

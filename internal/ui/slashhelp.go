@@ -43,7 +43,7 @@ var commandHelp = map[string]commandHelpLine{
 	loginCommand:           {"", "the auth panel: sign in, or check whether this machine is"},
 	groupchatFilterCommand: {"[on|off]", "whether a lone " + agentPrefix + "name narrows main chat and team chats by default; bare reports"},
 	reauthCommand:          {"", "recover sessions an expired shared login knocked out"},
-	workflowsCommand:       {"", "a Workflow run's phases and agents: filter, stop or save one"},
+	workflowsCommand:       {"", "a Workflow run's phases and agents: filter, stop, relaunch or save one"},
 	statusCommand:          {"", "an agent's own facts: state, ids, model, context, effort, team, builds, and what this window holds; read-only"},
 	usageCommand:           {"", "the plan's limits and each agent's turns, tokens and context, with tokens by model; @who lists that agent's models; read-only"},
 	wakeNameCommand:        {"[<name>]", "rename this fleet; bare says its name"},

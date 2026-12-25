@@ -502,7 +502,7 @@ func DecodeWorkflowRun(raw []byte) (WorkflowRun, error) {
 	if !ok {
 		status = TaskStatusUnknown
 	}
-	return containedRun(WorkflowRun{TaskID: w.TaskID, Name: w.WorkflowName, Summary: w.Summary, Status: status,
+	return containedRun(WorkflowRun{TaskID: w.TaskID, RunID: runIDOf(w.RunID), Name: w.WorkflowName, Summary: w.Summary, Status: status,
 		Error: w.Error, Started: time.UnixMilli(w.StartTime), Duration: time.Duration(w.DurationMs) * time.Millisecond,
 		Script: w.Script, Progress: workflowSnapshotOf(w.WorkflowProgress)}), nil
 }

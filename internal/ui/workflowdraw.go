@@ -51,30 +51,37 @@ const (
 func keyLine(keys ...string) string { return HintStyle.Render(strings.Join(keys, " · ")) }
 
 // workflowListKeys is the list level's key line, and workflowRunKeys the run
-// level's: x is offered only while there is a run to stop. Both are what
-// /wake-help carries too, so neither is spelled twice.
+// level's: x is offered only while there is a run to stop, p only for one that
+// can be relaunched. Both are what /wake-help carries too, so neither is
+// spelled twice.
 var workflowListKeys = []string{"↑↓ select", "↵ open", "esc close"}
 
 // workflowAliasKeys are the keys the view binds that no level draws.
 const workflowAliasKeys = "→ opens like ↵ · ← goes back like esc · ↑↓ scroll an agent like j/k · " +
 	"⌃C closes the view and parks the agent (in the save dialog it only closes the dialog)"
 
-func workflowRunKeys(running bool) []string {
+func workflowRunKeys(running, relaunchable bool) []string {
 	keys := []string{"↑↓ select", "↵ open", "f filter"}
 	if running {
 		keys = append(keys, "x stop")
 	}
+	if relaunchable {
+		keys = append(keys, "p relaunch")
+	}
 	return append(keys, "s save", "esc back")
 }
 
-// runKeyLine is workflowRunKeys, and while x has armed a stop it is the cue: the
-// one tell that ↵ now stops the run.
+// runKeyLine is workflowRunKeys, and while x or p has armed one it is the cue:
+// the one tell that ↵ now stops the run, or asks its agent for a relaunch.
 func (v WorkflowView) runKeyLine(run workflowRunView) string {
-	running := run.Status == core.TaskRunning
-	if running && v.Armed {
+	running, relaunchable := run.Status == core.TaskRunning, canRelaunch(run)
+	switch {
+	case v.Armed && running && !v.Relaunch:
 		return keyLine("↵ stop "+oneLine(run.Name), "any key cancels")
+	case v.Armed && relaunchable && v.Relaunch:
+		return keyLine("↵ ask "+oneLine(run.Agent)+" to relaunch "+oneLine(run.Name), "any key cancels")
 	}
-	return keyLine(workflowRunKeys(running)...)
+	return keyLine(workflowRunKeys(running, relaunchable)...)
 }
 
 // viewTitle is the row a pane view wears over its body: whose pane it is (the
