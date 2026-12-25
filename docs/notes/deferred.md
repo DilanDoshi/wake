@@ -7106,6 +7106,11 @@ transcript's start (`decisions.md`, 2026-12-17). Left out on purpose:
   finished" (`killGroupError`), so an `EPERM` from `kill(2)` on a group that has just exited is reported as a failure; macOS answers
   `EPERM` for a group of zombies, which is the likely cause but not confirmed here. *Closes with:* treating `EPERM` on an empty group as gone
   (the same answer `ESRCH` gets), once a reproduction shows which groups answer it.
+- **A `/model` switch to a model whose reply names no effort leaves the previous model's confirmed level** (`confirmModelLocked` keeps the level
+  "as it was" for a reply with no `(effort: …)` clause, `bare-model-no-effort.jsonl`). The `/effort auto` case is fixed (`noteEffort` drops the
+  confirmation); a model that supports no effort does the same quiet thing, and the `/model` menu makes switching to one easy. Found by the review of
+  the `/model` and `/effort` menus (2026-12-24); no recording shows which models answer without a clause besides the account's default.
+  *Closes with:* a recording of a switch to such a model, then clearing the confirmed level on a clause-less reply that follows a `/model <id>` send.
 
 ## FROM `fix/pr-repo-kept`, 2026-12-23 — what keeping a PR's repository left out
 

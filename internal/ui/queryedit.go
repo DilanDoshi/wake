@@ -1,6 +1,6 @@
 package ui
 
-// A modal filter line edited as the chat box edits a draft: a caret, the word keys, typing
+// A modal filter line (the jump box's, /resume's, /model's and /effort's) edited as the chat box edits a draft: a caret, the word keys, typing
 // and paste at the caret. bubbles' text input runs the text area's own bindings, so the
 // composer's word-delete is not written a second time; queryedit_test.go holds the two
 // together. A caret is Back, the runes between it and the end: zero, the end, is the zero

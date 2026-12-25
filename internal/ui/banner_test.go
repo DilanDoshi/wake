@@ -215,3 +215,14 @@ func TestTheConversationBannerPutsTheDirectoryAboveTheFacts(t *testing.T) {
 		t.Errorf("the directory is drawn below the fact row rather than above it:\n%s", got)
 	}
 }
+
+// After a runtime /model the init frame's id is a turn stale and the probe's
+// name is not, so the banner reads what the status bar reads (barModel).
+func TestTheBannerNamesTheConfirmedModelAfterARuntimeSwitch(t *testing.T) {
+	got := dmBanner(Agent{
+		Name: "maya", Cwd: "/tmp/repo", Model: "claude-opus-5-5", ConfirmedModel: "Sonnet 5.5", Effort: "xhigh",
+	}, 100).text
+	if !strings.Contains(got, "Sonnet 5.5") || strings.Contains(got, "Opus 5.5") {
+		t.Errorf("the banner names the init id's model, not the confirmed one:\n%s", got)
+	}
+}
