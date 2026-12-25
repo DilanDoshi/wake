@@ -36,6 +36,8 @@ LEGEND = [
     "⌃W",
     "⌃R",
     "⇞⇟",
+    "End",
+    "Home",
     "⌃E",
     "⌃F",
     "⌃Q",
@@ -170,7 +172,7 @@ class TheKeyRows(unittest.TestCase):
     def test_the_groups_are_the_four_the_page_draws_in_order(self):
         self.assertEqual(
             [(title, len(group)) for title, group in keycopy.KEY_GROUPS],
-            [("Sending", 10), ("Finding and moving", 7), ("Panes", 4), ("Leaving", 4)],
+            [("Sending", 10), ("Finding and moving", 9), ("Panes", 4), ("Leaving", 4)],
         )
 
     @staticmethod

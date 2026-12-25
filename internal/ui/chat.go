@@ -194,6 +194,11 @@ type Room struct {
 	// the box's own last rows after them.
 	chrome int
 	stamps stampStyle // whether a head wears the time, and where its clock is; see stamps.go
+
+	// catchup is what main chat keeps to catch its reader up: where the reader is, the
+	// "you left off here" rules, the count's cache and the jump to what you sent. All
+	// in memory, none written. See roomrule.go.
+	catchup catchup
 }
 
 // WithWriting titles the composer for a draft that is an answer rather than a
@@ -254,7 +259,9 @@ type roomLine struct {
 }
 
 // NewRoom returns an empty group conversation with a focused composer.
-func NewRoom() Room { return Room{composer: NewComposer(), narrowDefault: true} }
+func NewRoom() Room {
+	return Room{composer: NewComposer(), narrowDefault: true, catchup: catchup{cache: newMarksCache()}}
+}
 
 // SetSize re-lays the room for a pane of w by h. Only a width change re-wraps;
 // height moves a window over lines that are already rendered.
@@ -380,13 +387,16 @@ func (r Room) appendLine(line roomLine) Room {
 	following := r.tr.atBottom()
 	r.lineMoves = nil
 
+	if rule, ok := r.earned(line); ok {
+		r = r.withRule(rule)
+	}
 	r.nextLineID++
 	line.id = r.nextLineID
 	if hidden {
 		r.said = r.said.append(line)
 	} else {
 		var rows int
-		r.tr, rows = r.tr.addMeasured(b)
+		r, rows = r.laidDown(b)
 		line.rows = rows
 		r.said = r.said.append(line)
 	}
@@ -486,45 +496,6 @@ func (r Room) Before(earlier []roomLine) Room {
 	return r
 }
 
-// reclaimOldest removes whole event blocks from both representations. The
-// first reclamation replaces the opening banner with the fixed boundary; later
-// ones advance the two chunked fronts without rebuilding retained content.
-func (r Room) reclaimOldest(drop int) Room {
-	drop = min(max(drop, 0), r.said.count())
-	if drop == 0 {
-		return r
-	}
-	oldFirst := r.tr.first()
-	evicted := r.said.slice(r.said.first(), r.said.first()+drop)
-	r.expanded, r.typedIn, r.counts, r.notes = forgotten(r.expanded, evicted), forgotten(r.typedIn, evicted), forgotten(r.counts, evicted), forgotten(r.notes, evicted)
-	cut := r.tr.lines.first() + roomRenderedLines(evicted) + r.bannerRows()
-	// App.withRoom must distinguish the marker newly placed at cut-1 from the
-	// evicted content row that previously occupied that absolute index. Retained
-	// content keeps its indices; only an already-existing marker moves to the new
-	// boundary.
-	moves := roomLineMoves{{from: cut, to: cut, rows: r.tr.lines.len() - cut}}
-	if r.reclaimed {
-		moves = append(moves, roomLineMove{from: oldFirst, to: cut - 1, rows: 1})
-	}
-	r.said = r.said.trimBefore(r.said.first() + drop)
-	// Before re-derives history from raw, which a trim leaves alone: what went stays
-	// out, as after a clear, or the next restore would bring it back above the tail.
-	if gone := min(drop, r.hist); gone > 0 {
-		if at := evicted[gone-1].ev.At; at.After(r.clearedAt) {
-			r.clearedAt = at
-		}
-	}
-	r.hist = max(r.hist-drop, 0)
-	if !r.reclaimed {
-		r.reclaimed = true
-		r.tr.prefix = HintStyle.Render(roomReclaimedHistory)
-	}
-	r.tr = r.tr.trimBefore(cut)
-	r.tr.scroll = max(r.tr.scroll, r.tr.first())
-	r.lineMoves = moves
-	return r
-}
-
 // liveLineStart is the absolute line where the live tail begins in the current
 // transcript. It is the anchor a late history merge must not move.
 func (r Room) liveLineStart(held []roomLine) int {
@@ -586,7 +557,7 @@ func (r Room) View(width, height int) string {
 	// Neither is a resize. See Room.chrome.
 	r = r.laidOut(width, height)
 	w := max(width, minComposerWidth)
-	rows := []string{r.tr.view(r.sel)}
+	rows := []string{r.withCatchupRows(r.tr.view(r.sel), w)}
 	// The working line, with a blank row above it so it sits clear of the output
 	// rather than crammed against it - Claude Code's own spacing. Its breathing
 	// room below is the composer gap the idle room already keeps.
@@ -644,6 +615,7 @@ func (r Room) title() string {
 // ScrollUp moves the reader lines back, or forward for a negative count.
 func (r Room) ScrollUp(lines int) Room {
 	r.tr = r.tr.scrolledUp(lines)
+	r.catchup.sent = sentCursor{} // moved by hand: the next Home starts at the newest message
 	return r
 }
 
@@ -772,6 +744,7 @@ func (r Room) renderAll(lines []roomLine) []block {
 		banner.laidOut = blockLines(banner, true)
 		blocks = append(blocks, banner)
 	}
+	rules, nextRule := r.catchup.anchored(lines), 0 // where each rule's line is, and the first not yet placed; see ruleAbove
 	for i := range lines {
 		lines[i].rows = 0
 		// A line the current focus hides keeps rows == 0 and contributes no
@@ -782,9 +755,7 @@ func (r Room) renderAll(lines []roomLine) []block {
 		}
 		b := r.drawn(lines[i], r.expandAll || r.expanded[lines[i].id])
 		if b.text != "" {
-			b.laidOut = blockLines(b, false)
-			lines[i].rows = len(b.laidOut)
-			blocks = append(blocks, b)
+			blocks, lines[i].rows = r.renderedWithRule(blocks, b, i, rules, &nextRule)
 		}
 	}
 	return blocks

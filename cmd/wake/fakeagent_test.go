@@ -232,6 +232,8 @@ func runFakeAgent() int {
 		return fakeAgentPRs(sid)
 	case scriptChatters:
 		return fakeAgentChatters(sid)
+	case scriptCatchUp:
+		return fakeAgentCatchUp(sid)
 	case scriptAsks:
 		return fakeAgentAsks(sid)
 	case scriptQuestions:

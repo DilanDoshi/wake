@@ -171,10 +171,10 @@ func (a App) prsKey(m tea.KeyMsg) (App, tea.Cmd, bool) {
 
 // prCursorIndex is where the pinned cursor stands among rows, the first when it is not there.
 func prCursorIndex(rows []prRow, key string) int {
-	return max(rowIndex(rows, key), 0)
+	return max(prRowIndex(rows, key), 0)
 }
 
-func rowIndex(rows []prRow, key string) int {
+func prRowIndex(rows []prRow, key string) int {
 	for i, r := range rows {
 		if r.key() == key {
 			return i
@@ -254,7 +254,7 @@ func (a App) prsDismissed(rows []prRow, at int) App {
 	if len(rows) == 0 {
 		return a
 	}
-	pinned := rowIndex(rows, a.prsUI.Cursor) >= 0
+	pinned := prRowIndex(rows, a.prsUI.Cursor) >= 0
 	a.fleet = a.fleet.WithPRHidden(rows[at].agent.ID, rows[at].pr)
 	left := a.prRows()
 	a.prsUI.Cursor = ""

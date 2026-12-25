@@ -114,6 +114,7 @@ func (a App) seededChat(team, key string) Room {
 	r.sel, r.csel = marked{}, marked{}
 	r.focus, r.focusName, r.narrowed = "", "", r.narrowDefault
 	r.expandAll, r.expanded, r.lineMoves, r.trimmed = false, nil, nil, 0
+	r.catchup.cache, r.catchup.sent = newMarksCache(), sentCursor{} // its own measure and its own place
 	return r.rederived()
 }
 

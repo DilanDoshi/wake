@@ -71,6 +71,9 @@ type Picker struct {
 
 	Options []string
 	Cursor  int
+
+	// Title heads the away picker's box (awaypicker.go).
+	Title string
 }
 
 // Open reports whether there is a picker at all. The zero value is closed,
@@ -159,6 +162,9 @@ func (a App) pickerKey(m tea.KeyMsg) (App, tea.Cmd, bool) {
 		// picker reads keys only while it is drawn - a team's quit among them.
 		return a, nil, false
 	}
+	if next, took := a.awayKey(m); took {
+		return next, nil, true
+	}
 	switch m.Type {
 	case tea.KeyCtrlC:
 		// Closes and parks, as over the resume picker: the kill switch needs a
@@ -198,6 +204,9 @@ func (a App) confirmPicker() (App, tea.Cmd) {
 	if p.Word == friendsCommand {
 		return a.chooseFriend(chosen)
 	}
+	if p.Word == awayCommand {
+		return a.confirmAway(p), nil
+	}
 	if p.Word == quitCommand {
 		if chosen == quitNeverMind {
 			return a, nil
@@ -230,6 +239,8 @@ func (p Picker) View(width int) string {
 		return ""
 	case p.Word == friendsCommand:
 		return p.friendsView(width)
+	case p.Word == awayCommand:
+		return p.awayView(width)
 	case p.Word == quitCommand:
 		return p.quitView(width)
 	}

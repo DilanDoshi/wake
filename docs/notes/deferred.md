@@ -7194,3 +7194,12 @@ transcript's start (`decisions.md`, 2026-12-17). Left out on purpose:
 - **A PR printed in an interrupted turn is asked about at the next turn end that ends**, not at the interrupt: only a result frame
   ends a turn.
 
+## FROM `feat/catch-up-main-chat`, 2026-12-24 — what the catch-up build left out
+
+- **No automatic offer without focus reports.** A terminal that sends none (DECSET 1004) gets the pointer row, the rule and `/away`, never the picker on its own. A
+  fallback keyed on "the first key after three idle minutes" was refused: it would swallow that key.
+- **The pointer row is not clickable.** `/since` is the way; a click on the banner at the bottom is.
+- **Unread stepping (mockup C)** is dropped, not deferred: see `decisions.md` (2026-12-24).
+- **A rule in a conversation after a long idle** is still only the conversation's own (a pane leaving the screen). Main chat's idle/blur rule is not drawn there.
+- **`/sent` in a conversation steps only through the events the window holds**; a paged-out first message is not "the first you sent". Loading older pages to find it was left out.
+- **The away picker's rows are the agents' own last words.** A prose "needs your eyes" is not classified, and a PR the agent opened is named only where it says so.

@@ -398,7 +398,7 @@ func (a App) roomPane(id string, width, height int) string {
 	// The selection is set for the draw and not held, the same way the mode is -
 	// App owns the one selection, and it changes what a row looks like rather
 	// than how many rows there are, so the pane's floor does not ask for it.
-	room := a.roomFor(id).WithSelection(a.selectionIn(id)).WithComposerSelection(a.composerSelectionIn(id))
+	room := a.roomFor(id).WithSelection(a.selectionIn(id)).WithComposerSelection(a.composerSelectionIn(id)).withPresence(a.presence, a.awayAfter)
 
 	// Handed over whole: the pane clips it, because only the pane knows what is
 	// left after the rest of its chrome. See Room.menuRows.
@@ -476,7 +476,7 @@ func (a App) pickerView(width, height int, id, card string) string {
 		return ""
 	}
 	p := a.picker
-	if p.Word == quitCommand || p.choice() {
+	if p.Word == quitCommand || p.Word == awayCommand || p.choice() {
 		// Told the rows the pane has, as resumeView is: the pane clips a menu from the
 		// bottom, which would take the quit row and the key line first.
 		room := a.menuRoom(id, width, height)

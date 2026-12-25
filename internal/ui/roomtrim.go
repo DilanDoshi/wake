@@ -54,3 +54,43 @@ func (r Room) announceTrim() Room {
 	}
 	return r
 }
+
+// reclaimOldest removes whole event blocks from both representations. The
+// first reclamation replaces the opening banner with the fixed boundary; later
+// ones advance the two chunked fronts without rebuilding retained content.
+func (r Room) reclaimOldest(drop int) Room {
+	drop = min(max(drop, 0), r.said.count())
+	if drop == 0 {
+		return r
+	}
+	oldFirst := r.tr.first()
+	evicted := r.said.slice(r.said.first(), r.said.first()+drop)
+	r.expanded, r.typedIn, r.counts, r.notes = forgotten(r.expanded, evicted), forgotten(r.typedIn, evicted), forgotten(r.counts, evicted), forgotten(r.notes, evicted)
+	cut := r.tr.lines.first() + roomRenderedLines(evicted) + r.bannerRows()
+	// App.withRoom must distinguish the marker newly placed at cut-1 from the
+	// evicted content row that previously occupied that absolute index. Retained
+	// content keeps its indices; only an already-existing marker moves to the new
+	// boundary.
+	moves := roomLineMoves{{from: cut, to: cut, rows: r.tr.lines.len() - cut}}
+	if r.reclaimed {
+		moves = append(moves, roomLineMove{from: oldFirst, to: cut - 1, rows: 1})
+	}
+	r.said = r.said.trimBefore(r.said.first() + drop)
+	r.catchup.rules = r.catchup.keptRules(r.said)
+	// Before re-derives history from raw, which a trim leaves alone: what went stays
+	// out, as after a clear, or the next restore would bring it back above the tail.
+	if gone := min(drop, r.hist); gone > 0 {
+		if at := evicted[gone-1].ev.At; at.After(r.clearedAt) {
+			r.clearedAt = at
+		}
+	}
+	r.hist = max(r.hist-drop, 0)
+	if !r.reclaimed {
+		r.reclaimed = true
+		r.tr.prefix = HintStyle.Render(roomReclaimedHistory)
+	}
+	r.tr = r.tr.trimBefore(cut)
+	r.tr.scroll = max(r.tr.scroll, r.tr.first())
+	r.lineMoves = moves
+	return r
+}

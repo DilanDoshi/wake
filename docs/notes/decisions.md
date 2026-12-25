@@ -8529,7 +8529,7 @@ merge never read a live line's `At`, which the audit of every reader of `.At` in
 lines by session (`linesFor`), roomprovenance reads message ids, and nothing sends the copy back to the daemon. A new reader of `Room.said`'s `ev.At` has to check
 that it means "restored" only for a line it got from `r.raw`.
 
-**Accepted edges.** A head's day form is decided when it is drawn, so a window open past midnight reads the evening before as `9:02pm` until the next redraw. An ask
+**Accepted edges.** A rule already drawn over a later line (a narrowed chat) stays in that line's rows after a trim has dropped its anchor, until the next re-wrap, as the conversation's surplus rules do (`lastread.go`: the cap is on the anchors, and a re-wrap restores the transcript to it). A click on a rule's row toggles the collapsible reply under it.  A head's day form is decided when it is drawn, so a window open past midnight reads the evening before as `9:02pm` until the next redraw. An ask
 outstanding when a window opens is replayed as a live event and reads the open time. A flip redraws every held line through glamour once (about a second for a full
 room on a loaded machine). Board tiles keep no stamps (a cell is too narrow for one; they are built outside `withDM`). A queued turn is drawn, and stamped, when claude
 takes it up.
@@ -8800,3 +8800,43 @@ hour when this was measured, which is why the narrower rule was taken.
 Enterprise hosts are not read (the scrape's, `deferred.md`); and a `statusCheckRollup` of more than a hundred checks is
 counted from what gh returns. The airlock's `status` word is avoided on purpose: a check run with no conclusion has not
 finished, so the daemon never reads GitHub's own `status` field (`prview.go`).
+
+## 2026-12-24 — main chat catches the reader up: a count banner, "you left off here", `/since`, `/away`, `End`, `Home` and `/sent` (the owner, via wake-orch)
+
+**The ask.** "its hard to scroll back to find previous message because messages between sessions happen so fast i often lose my place ... after not
+paying attention for ~5 min (granted i have 30+ sessions in each wake fleet)". Four mockups were drawn on a real busy fleet (A the rule, B the away
+picker, C unread stepping, D the follow banner), then rendered from a prototype; the owner took D, A and B ("/since and /jump and the features in that
+html are good too"), 3 minutes as the idle threshold, `End` on an empty box, and a key to jump to the last message he sent in a pane (Home on an empty box
+as proposed). C was dropped and stays dropped: the sidebar's unread is a per-agent count cleared by opening that agent, so it cannot say which main-chat
+line is unread, `⌃F`/`⌃X` already hop agents, and `⇞⇟` reads on in order from the rule.
+
+**What was found first.** Main chat never drew the conversation's follow banner (`withFollowBanner` was called from the DM alone), so a reader scrolled back in
+it had no cue at all; and the DM's "you left off here" rule had no twin in main chat. Both are *extensions in place*, not new surfaces: `lastReadLine` takes an
+optional time and is still the one rule; `bannerRow` is the one banner row; `App.toNewest` is the one way back, for a click and for `End`.
+
+**Rulings.**
+- **Away is a blur, or `awayAfter` (3 min) with no key or click, judged when a line arrives.** No timer: a reader who comes back to nothing new has no rule (the
+  conversation's BUG-69 rule). `WAKE_AWAY_AFTER` (a Go duration) exists because the pty test and a take cannot wait three minutes; an unreadable value keeps the default,
+  silently, as stderr is the screen. A refocus is not an input (it restarts the idle count and leaves `lastInput` alone).
+- **The rule is anchored by a line and drawn above the first line the chat draws at or after that line's place.** *Place*, not id order: a history merge (`Room.Before`) mints
+  the restored lines ids above every live line and puts them first, which an id comparison moved the rule to the top of the chat for (found in review; `TestAHistoryMerge…`).
+  Any line that lands after the reader left earns it, a hidden one too - the narrowed chat draws it above the first line it shows, and widening the chat puts it back above the line
+  that really came first - so a rule is never left over a line nobody sees. A rule's rows count in the rows of the line
+  it stands over (`roomLine.rows`), so every consumer of `rows` (spans, moves, reclaim) stays right; the line's own block is `joined` so the head sits directly under it.
+  At most `maxLastReadRules` kept, a trim or a `/clear` takes the rules whose line went. The label and colour are the conversation's, plus the time in the window's zone
+  (`stampTime`, #323) - the time the reader *left*, not the line's.
+- **The pointer row stands until a key press or a click comes after the rule was drawn.** A wheel notch, a drag or a paste is *activity* (`presence.touched`): it keeps the reader
+  from being idle, but proves neither that the window has the keyboard (a terminal delivers a wheel over a window without focus) nor that they have seen the rule.
+  Ending it on a key keeps it from outlasting the reader's acknowledgement for the rest of the session,
+  since a following reader leaves the rule above the view for good. Closing the away picker with `esc` is a key, so it ends it. `/since` stays available.
+- **B's automatic offer needs a blur of `awayAfter` or more**, and a rule drawn during *that* blur (an earlier absence's is not news), not any blur: a rule is cheap and a picker that appears on every five-second alt-tab is not. It opens only
+  over a free pane and never takes a draft (`paneFree`). A terminal that reports no focus gets the pointer row and `/away`. `l` is the picker's one rune
+  (read ahead of the picker's keys so it is not typed into the box).
+- **`End` and `Home` claim only an empty box**, as `←→` do on an empty composer: with a draft they are the caret's, so nothing the box did is lost. Every ⌃ letter is
+  Wake's, Claude's or the box's; `⌥↑` was refused because terminals disagree on whether it arrives at all. `Home` is "your last message", `End` "the newest line".
+- **`/sent` steps from the cursor only while the scroll is unchanged** (`sentCursor`); any other move starts again at the newest message. A conversation looks only at the events
+  it holds, so past a paged window "the first message you sent here" means the first one held.
+
+**Accepted edges.** The count of agents is the distinct speakers among the lines below the view, peers' senders included. A rule is not drawn in a board tile. A window that
+is only hovered (a wheel over a blurred window) counts as input, since the terminal delivers it. `/since` and `/away` in a conversation refuse with a notice rather than
+passing to the agent.

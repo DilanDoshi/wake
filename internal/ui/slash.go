@@ -389,15 +389,19 @@ var commands = map[string]func(App, string) (App, tea.Cmd){
 	usageCommand:           App.usage,
 	prsCommand:             App.prs,
 	timestampsCommand:      App.timestamps,
+	sinceCommand:           App.since,
+	sentCommand:            App.sent,
+	awayCommand:            App.away,
 }
+
+const sinceCommand = "since" // since, away and sent catch the reader up (roomcatchup.go, awaypicker.go, lastsent.go);
+const awayCommand = "away"   // none is in a recorded slash_commands, so each is claimed on the corpus rule
+const sentCommand = "sent"
 
 // clearCommand is the room's own /clear (roomclear.go). The word is claude's, so
 // it is Wake's only bare and only in the room - in a conversation, and as
 // `@who /clear`, it still reaches the agent (owner's 2026-10-19 ruling).
 const clearCommand = "clear"
-
-// roomCommands are Wake's in the room alone, asked by roomCommand.
-var roomCommands = map[string]func(App, string) (App, tea.Cmd){clearCommand: App.clearRoom}
 
 // roomCommand runs a roomCommands draft typed in the room, reporting whether
 // Wake took it; anything else is the room's to route.
@@ -415,42 +419,12 @@ func (a App) roomCommand(text string) (App, tea.Cmd, bool) {
 	return next, cmd, mine
 }
 
-// roomTargetCommands are the Wake commands that take an `@who` and so can be
-// aimed by a room mention: `@thea /color green` means `/color @thea green`.
-// name, task and colour read displayTarget for the value beside the target; quit,
-// park, pause, mcp and workflows take the target alone - `@thea /quit` ends thea. `/effort`
-// and `/model` are the room's other addressed path (configure, a picker over the
-// bare form); every other Wake verb takes no `@who`, and claude's own commands
-// must pass through to the agent untouched. So the set is closed and a subset of
-// commands, held to both by slashguard_test.go for the reason the passthrough
-// itself is guarded.
-var roomTargetCommands = map[string]struct{}{
-	nameCommand:      {},
-	taskCommand:      {},
-	colorCommand:     {},
-	teamCommand:      {},
-	quitCommand:      {},
-	parkCommand:      {},
-	pauseCommand:     {},
-	mcpCommand:       {},
-	workflowsCommand: {},
-	statusCommand:    {},
-	forkCommand:      {},
-	usageCommand:     {},
-	prsCommand:       {},
-}
-
-// teamTargetCommands are the roomTargetCommands whose `@who` may be a team, so
-// `@backend /park` folds into `/park @backend` as `@thea /quit` folds into
-// `/quit @thea`; every other one refuses a team (decisions.md, 2026-11-09, 2026-12-19).
-var teamTargetCommands = map[string]struct{}{parkCommand: {}, pauseCommand: {}, quitCommand: {}}
-
 // leadingRoomTargetCommand is the roomTargetCommand a draft leads with, if any:
 // the word after a leading slash when it is one of the @who commands. It is how a
 // team fan-out refuses `@backend /color` - a Wake target-command that would
 // otherwise reach N agents as literal text - while letting claude's own
 // `@backend /compact` fan out as an ordinary message. Only this file knows what a
-// leading slash means, so the lookup lives here beside the set it reads.
+// leading slash means, so the lookup lives here over the set in slashtables.go.
 func leadingRoomTargetCommand(text string) (string, bool) {
 	fields := strings.Fields(text)
 	if len(fields) == 0 || !strings.HasPrefix(fields[0], SlashPrefix) {
@@ -492,26 +466,14 @@ const (
 	modelCommand  = "model"
 )
 
-// bareOnlyCommands are the words Wake claims in their bare form and in no
-// other, mapped to the recording that earned each one.
-var bareOnlyCommands = map[string]string{
-	effortCommand: "bare-effort.jsonl",
-	modelCommand:  "bare-model.jsonl",
-}
-
-// bareOnlyCommandCount holds that map to its size, for wakeCommandCount's
-// reason and one sharper: every entry is a claim on a word claude owns, so one
-// cannot be added without the recording rule being looked at.
-const bareOnlyCommandCount = 2
-
 // configureVerb is one of these commands as somebody types it, for resumeVerb's
 // reason: a surface that has to *build* a command takes a rendered spelling, so
 // that "what a leading slash means" stays in this file. internal/ui/picker.go
 // and the completion menu are the callers.
 func configureVerb(word string) string { return SlashPrefix + word }
 
-// wakeWords is every command Wake owns, bare: the words of the three maps above,
-// sorted. The one enumeration - the completion menu and /wake-help both read it -
+// wakeWords is every command Wake owns, bare: the words of `commands`, and of
+// roomCommands and bareOnlyCommands (slashtables.go), sorted. The one enumeration - the completion menu and /wake-help both read it -
 // so a command added to any map reaches both without anybody remembering to.
 func wakeWords() []string {
 	out := make([]string, 0, len(commands)+len(bareOnlyCommands)+len(roomCommands))
