@@ -572,8 +572,9 @@ func TestInterruptFrameTypesMapOneToOneOntoTheirKinds(t *testing.T) {
 // carries: one in each of the two collision fixtures, and none anywhere else
 // in 1004 lines. The third fixture of that spike is the control - the same
 // argv and the same ask, held open 30.1 s with no interrupt - and its absence
-// from this count is what says the interrupt is the cause.
-const recordedWithdrawals = 2
+// from this count is what says the interrupt is the cause. 2 → 3:
+// session-state-ask.jsonl's interrupt, taken while an ask waited.
+const recordedWithdrawals = 3
 
 // The withdrawal names an ask that is already on the wire, and a turn end
 // still follows it. Both halves, over the corpus, in arrival order.
@@ -651,7 +652,8 @@ func hasTurnEnd(evs []decodedLine) bool {
 // mean a tool was executing. Nothing may read the choice of wording as
 // evidence about what the agent was doing. 10 → 11: midturn-esc.jsonl's
 // "for tool use", an interrupt with a message queued behind the Bash it stopped.
-const recordedInterruptMarkers = 11
+// 11 → 12: session-state-ask.jsonl's, an interrupt that withdrew an ask.
+const recordedInterruptMarkers = 12
 
 // The pins above check one line each, and one line cannot show the resolution
 // is a *function of the text* rather than of the fixture it came from.

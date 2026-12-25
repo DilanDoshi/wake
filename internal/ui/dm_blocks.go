@@ -377,7 +377,7 @@ func (d DM) kindBlock(ev core.Event, w int) string {
 		if block := noticeBlock(ev, w); block != "" {
 			return block
 		}
-		return userBlock(ev, w)
+		return d.stampedTurn(userBlock(ev, w), ev, w)
 	case core.KindThinking:
 		return thinkingBlock(ev.Text, w)
 	case core.KindToolUse:

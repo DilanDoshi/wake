@@ -23,13 +23,13 @@ func openedResumePicker(t *testing.T, a App) App {
 	return m.(App).withSize(200, 40).applyGeometry()
 }
 
-// The room draws the multi-select picker over its own composer: the count
-// header, the search line, a parked session by @name, an on-disk stranger by
-// short id, and the ⇥-select key line.
+// The room draws the picker over its own composer: the count header, the search
+// line, a parked session by @name, an on-disk stranger by short id, and the
+// ⇥-tick key line.
 func TestTheResumePickerDrawsOverTheRoomComposer(t *testing.T) {
 	a := parkedFleetApp(t, DiskSession{ID: "abcd1234-5678-4abc-8def-000000000000", Dir: "/dev/x", Modified: time.Now()})
 	frame := stripANSI(openedResumePicker(t, a).View())
-	for _, want := range []string{"resume session ·", "› search…", "@iris", "abcd1234", "⇥ select"} {
+	for _, want := range []string{"resume session ·", "› search…", "@iris", "abcd1234", "⇥ tick"} {
 		if !strings.Contains(frame, want) {
 			t.Errorf("the room frame does not draw %q:\n%s", want, frame)
 		}
@@ -59,20 +59,17 @@ func TestTheResumePickerFiltersAsYouType(t *testing.T) {
 	}
 }
 
-// A DM draws the single-select picker: the same rows, but the ↑↓ key line and no
-// checkbox-select hint.
-func TestTheResumePickerDrawsSingleSelectInADM(t *testing.T) {
+// A DM draws the same picker as the room: the same rows, with checkboxes and the
+// same key line.
+func TestTheResumePickerDrawsTheSameInADM(t *testing.T) {
 	a := parkedFleetApp(t, DiskSession{ID: "abcd1234-5678-4abc-8def-000000000000", Dir: "/dev/x", Modified: time.Now()}).
 		openDMWith("live1", "alex")
 	frame := stripANSI(openedResumePicker(t, a).View())
 	if !strings.Contains(frame, "@iris") {
 		t.Errorf("the DM frame does not draw the parked session:\n%s", frame)
 	}
-	if !strings.Contains(frame, "↑↓ move") {
-		t.Errorf("the DM frame is missing the single-select key line:\n%s", frame)
-	}
-	if strings.Contains(frame, "⇥ select") {
-		t.Errorf("the DM frame drew the multi-select key line:\n%s", frame)
+	if !strings.Contains(frame, "⇥ tick · ⌃A all") {
+		t.Errorf("the DM frame is missing the key line:\n%s", frame)
 	}
 }
 
@@ -117,8 +114,8 @@ func TestTheResumePickerShowsTheCursorAtEveryPaneHeight(t *testing.T) {
 		name, id, lead, streaming string
 	}{
 		{name: "room", id: "", lead: "› [ ] "},
-		{name: "conversation", id: "live1", lead: "› "},
-		{name: "streaming conversation", id: "live1", lead: "› ", streaming: long},
+		{name: "conversation", id: "live1", lead: "› [ ] "},
+		{name: "streaming conversation", id: "live1", lead: "› [ ] ", streaming: long},
 	} {
 		for height := 8; height <= 24; height++ {
 			a := parkedFleetApp(t, disk...)
@@ -164,10 +161,10 @@ func TestTheResumePickerFitsUnderACard(t *testing.T) {
 		}
 		checked++
 		frame := stripANSI(got.View())
-		if !strings.Contains(frame, "› session 5") {
+		if !strings.Contains(frame, "› [ ] session 5") {
 			t.Errorf("at %d rows under a card the cursored session is not drawn:\n%s", height, frame)
 		}
-		if got.menuRoom("s2", w, h)-lipgloss.Height(got.cardBlock("s2", w, false)) >= resumeFrameRows+2 && !strings.Contains(frame, "╰─ ↑↓ move") {
+		if got.menuRoom("s2", w, h)-lipgloss.Height(got.cardBlock("s2", w, false)) >= resumeFrameRows+2 && !strings.Contains(frame, "╰─ ⇥ tick") {
 			t.Errorf("at %d rows under a card the picker was clipped:\n%s", height, frame)
 		}
 	}

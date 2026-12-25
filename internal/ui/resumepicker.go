@@ -5,8 +5,8 @@ package ui
 // row resuming its session **in place** on ↵.
 //
 // It is a bespoke type rather than the Picker (a single-value config chooser)
-// for RewindPicker's reason: it holds many rows with several fields, and the
-// room's copy is multi-select. Its keys are intercepted above App.key's switch
+// for RewindPicker's reason: it holds many rows with several fields, and it is
+// multi-select. Its keys are intercepted above App.key's switch
 // like pickerKey/rewindKey, so it adds no legendEntries entry; the menu
 // advertises them on itself.
 //
@@ -22,12 +22,12 @@ package ui
 // not lose the query - and ⎋ cancels, ↵ resumes, ⌃C parks (its first press stays
 // visible for the kill switch's invariant).
 //
-// Room = multi-select (⇥ toggles, ↵ resumes the checked set), DM = single-select
-// (↵ resumes the cursor row) - decided by App.focus at open time, carried as
-// Multi. ⇥ rather than ␣ toggles, because ␣ is a search character now. A row's
-// source (parked vs on-disk stranger) is read from Parked: it chooses FrameWake
-// or FrameResume on confirm, and shows as an @name or a short id in the row. See
-// resume.go for how the rows are gathered and confirmResume wired.
+// Every picker is multi-select (⇥ ticks the cursored row, ⌃A every row the filter
+// shows, ↵ resumes the ticked set, or the cursor row when none is ticked; see
+// resumeticks.go). ⇥ rather than ␣ ticks, because ␣ is a search character now. A
+// row's source (parked vs on-disk stranger) is read from Parked: it chooses
+// FrameWake or FrameResume on confirm, and shows as an @name or a short id in the
+// row. See resume.go for how the rows are gathered.
 
 import (
 	"context"
@@ -38,9 +38,6 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
 	"github.com/charmbracelet/x/ansi"
-
-	"github.com/DilanDoshi/wake/internal/notice"
-	"github.com/DilanDoshi/wake/internal/rpc"
 )
 
 // resumeWindow is how many sessions are drawn at once. The picker holds every
@@ -114,19 +111,19 @@ func (r resumeRow) matches(query string) bool {
 	return true
 }
 
-// ResumePicker is the open picker. Multi is the room's; a DM's is single-select.
+// ResumePicker is the open picker.
 //
-// Selected is keyed by row **id**, not by row index, so a checked row survives
+// Selected is keyed by row **id**, not by row index, so a ticked row survives
 // the list being re-filtered as the query changes - an index would point at a
 // different row the moment a term narrowed the set.
 type ResumePicker struct {
 	Rows     []resumeRow
 	More     int // how many older rows the cap left out
-	Multi    bool
 	Query    string
 	Back     int // runes between the caret and the end of Query; zero is the end
 	Cursor   int // index into the filtered set
 	Selected map[string]bool
+	Note     string             // who the last ↵ left out and why, until a tick changes
 	Seq      uint64             // which /resume opened it; a fill for another is not its own
 	cancel   context.CancelFunc // ends the transcript reads behind it, if any
 
@@ -154,8 +151,8 @@ func (p ResumePicker) filtered() []resumeRow {
 }
 
 // openResume puts the picker up over the composer that opened it.
-func (a App) openResume(rows []resumeRow, more int, multi bool) App {
-	a.resumePicker = ResumePicker{Rows: rows, More: more, Multi: multi, Selected: map[string]bool{}}
+func (a App) openResume(rows []resumeRow, more int) App {
+	a.resumePicker = ResumePicker{Rows: rows, More: more, Selected: map[string]bool{}}
 	a.statusUI, a.usageUI = StatusView{}, UsageView{} // one menu at a time: a disk walk can land late
 	return a.closeJump().clearDraft()                 // or after ⌃F
 }
@@ -170,7 +167,7 @@ func (a App) closeResume() App {
 }
 
 // resumePickerKey drives the search box: printable keys build the query, ⌫ edits
-// it, ↑↓ walk the matches, ⇥ toggles a row (room only), ↵ resumes and ⎋ cancels.
+// it, ↑↓ walk the matches, ⇥ ticks a row, ⌃A every row shown, ↵ resumes and ⎋ cancels.
 // Read above App.key's switch like pickerKey, so it adds no legend entry and it
 // captures typing before the composer sees it - which is what makes it a search
 // box rather than a list a keystroke dismisses.
@@ -200,13 +197,9 @@ func (a App) resumePickerKey(m tea.KeyMsg) (App, tea.Cmd, bool) {
 		next, cmd := a.confirmResume()
 		return next, cmd, true
 	case tea.KeyTab:
-		// ⇥ toggles a row's checkbox in the room's multi-select picker; in a
-		// single-select DM it is a no-op the picker still swallows, so ⇥ does not
-		// leave the picker to move the keys to another pane mid-search.
-		if a.resumePicker.Multi {
-			return a.toggleResume(), nil, true
-		}
-		return a, nil, true
+		return a.toggleResume(), nil, true
+	case tea.KeyCtrlA:
+		return a.tickAllResume(), nil, true
 	case tea.KeyBackspace, tea.KeySpace, tea.KeyRunes, tea.KeyLeft, tea.KeyRight, tea.KeyHome, tea.KeyEnd,
 		tea.KeyDelete, tea.KeyCtrlH, tea.KeyCtrlU, tea.KeyCtrlK:
 		return a.editResume(m), nil, true
@@ -242,86 +235,6 @@ func (a App) moveResume(by int) App {
 	return a
 }
 
-// toggleResume flips the cursored match's checkbox, keyed by its id so the tick
-// survives a later filter. A copied map, App's immutability rule.
-func (a App) toggleResume() App {
-	p := a.resumePicker
-	f := p.filtered()
-	if p.Cursor < 0 || p.Cursor >= len(f) {
-		return a
-	}
-	id := f[p.Cursor].ID
-	sel := make(map[string]bool, len(p.Selected)+1)
-	for k, v := range p.Selected {
-		sel[k] = v
-	}
-	sel[id] = !sel[id]
-	p.Selected = sel
-	a.resumePicker = p
-	return a
-}
-
-// chosen is the rows ↵ resumes: the checked set in a multi picker - taken from
-// the whole held set, so a tick made before a filter still counts - or the
-// cursored match, which is also the multi fallback when nothing is checked.
-func (p ResumePicker) chosen() []resumeRow {
-	if p.Multi {
-		out := make([]resumeRow, 0, len(p.Selected))
-		for _, r := range p.Rows {
-			if p.Selected[r.ID] {
-				out = append(out, r)
-			}
-		}
-		if len(out) > 0 {
-			return out
-		}
-	}
-	f := p.filtered()
-	if p.Cursor >= 0 && p.Cursor < len(f) {
-		return []resumeRow{f[p.Cursor]}
-	}
-	return nil
-}
-
-// resumeFrames is the mixed batch: a parked row wakes (FrameWake, unparkRecord),
-// an on-disk row resumes in place (FrameResume). One write for the set, /resume
-// all's rule - rpc's write lock is process-wide.
-func resumeFrames(rows []resumeRow) []rpc.Frame {
-	out := make([]rpc.Frame, 0, len(rows))
-	for _, r := range rows {
-		kind := rpc.FrameResume
-		if r.Parked {
-			kind = rpc.FrameWake
-		}
-		out = append(out, rpc.Frame{Kind: kind, SessionID: r.ID})
-	}
-	return out
-}
-
-// confirmResume writes one wake or resume per chosen row and remembers the ids,
-// so wakeArrived says each is back when its report shows it running.
-func (a App) confirmResume() (App, tea.Cmd) {
-	chosen := a.resumePicker.chosen()
-	if holdsForReading(chosen) {
-		return a, nil
-	}
-	a = a.closeResume()
-	if len(chosen) == 0 {
-		return a, nil
-	}
-	a = a.clearDraft()
-	ids := make([]string, 0, len(chosen))
-	for _, r := range chosen {
-		ids = append(ids, r.ID)
-	}
-	if len(chosen) == 1 {
-		notice.Report(resumeAsked, "", chosen[0].label())
-	} else {
-		notice.Report(resumingN, len(chosen))
-	}
-	return a.awaitingWake(ids...), a.write(resumeFailed, resumeFrames(chosen)...)
-}
-
 // View draws the picker as a box - the count in its top edge, the keys in its
 // bottom - holding a search box of its own and a window of the matches around
 // the cursor, each a name row over a dimmed details row with a blank row before
@@ -335,7 +248,7 @@ func (p ResumePicker) View(width, maxRows int) string {
 	w := max(width, minBlockWidth)
 	inner := max(w-cardFrameWidth, 1)
 	f := p.filtered()
-	if maxRows < resumeFrameRows+2 {
+	if maxRows < resumeFrameRows+2+p.extraRows() {
 		return p.compactView(f, w, maxRows)
 	}
 	size := p.sessionsFit(maxRows)
@@ -357,6 +270,9 @@ func (p ResumePicker) View(width, maxRows int) string {
 	if p.More > 0 {
 		rows = append(rows, detailRow(fmt.Sprintf("… %d more, older", p.More), inner))
 	}
+	if p.Note != "" {
+		rows = append(rows, detailRow(p.Note, inner))
+	}
 	// Border-only, with the side padding added here.
 	body := lipgloss.NewStyle().PaddingLeft(1).Render(strings.Join(rows, "\n"))
 	return titledBox(body, w, BoxStyle.Padding(0), p.header(f), p.keyHint(), AccentStyle, HintStyle)
@@ -366,11 +282,20 @@ func (p ResumePicker) View(width, maxRows int) string {
 // never fewer than the one the cursor is on, which is drawn first under the
 // search box so a pane that clips the rest still shows what ↵ resumes.
 func (p ResumePicker) sessionsFit(maxRows int) int {
-	spare := maxRows - resumeFrameRows
+	return clamp((maxRows-resumeFrameRows-p.extraRows()+1)/3, 1, resumeWindow)
+}
+
+// extraRows is the rows drawn under the list: how many older rows were cut and
+// the line saying who the last ↵ left out.
+func (p ResumePicker) extraRows() int {
+	n := 0
 	if p.More > 0 {
-		spare--
+		n++
 	}
-	return clamp((spare+1)/3, 1, resumeWindow)
+	if p.Note != "" {
+		n++
+	}
+	return n
 }
 
 // window is the slice of the match set the pane draws, size sessions around the
@@ -397,14 +322,17 @@ func windowAround(cursor, n, size int) (start, end int) {
 // header is the Claude-style count: which match the cursor is on, of how many.
 // When a query admits nothing it says so against the whole set instead.
 func (p ResumePicker) header(f []resumeRow) string {
-	reading := ""
+	tail := ""
+	if n := p.tickCount(); n > 0 {
+		tail = fmt.Sprintf(" · %d ticked", n)
+	}
 	if n := p.unread(); n > 0 {
-		reading = fmt.Sprintf(" · reading %d…", n)
+		tail += fmt.Sprintf(" · reading %d…", n)
 	}
 	if len(f) == 0 {
-		return fmt.Sprintf("resume session · no match of %d%s", len(p.Rows), reading)
+		return fmt.Sprintf("resume session · no match of %d%s", len(p.Rows), tail)
 	}
-	return fmt.Sprintf("resume session · %d of %d%s", p.Cursor+1, len(f), reading)
+	return fmt.Sprintf("resume session · %d of %d%s", p.Cursor+1, len(f), tail)
 }
 
 // compactView is the picker in a pane with too few rows for its box - one
@@ -412,7 +340,11 @@ func (p ResumePicker) header(f []resumeRow) string {
 // session, cut to maxRows from the details up so ↵ never resumes a session the
 // pane did not draw.
 func (p ResumePicker) compactView(f []resumeRow, width, maxRows int) string {
-	status := HintStyle.Render(ansi.Truncate(p.header(f)+" · "+p.searchText(), width, ellipsis))
+	line := p.header(f) + " · " + p.searchText()
+	if p.Note != "" {
+		line = p.Note // who was left out matters more than the count here
+	}
+	status := HintStyle.Render(ansi.Truncate(line, width, ellipsis))
 	if len(f) == 0 {
 		// As tall as it is with a match, so the pane above it does not move.
 		rows := []string{status}
@@ -455,30 +387,25 @@ func (p ResumePicker) searchBox(width int) string {
 	return box.Width(max(width-boxFrameWidth, 1)).Render(line)
 }
 
-// keyHint is the key line the menu advertises, and it names ⇥ only where it does
-// something - the room's multi-select.
+// keyHint is the key line the menu advertises, the tick keys first because a
+// narrow pane cuts the line from its end and ⇥ was the key nobody knew.
 func (p ResumePicker) keyHint() string {
-	if p.Multi {
-		return "↑↓ move · type to search · ⇥ select · ↵ resume · esc cancel"
-	}
-	return "↑↓ move · type to search · ↵ resume · esc cancel"
+	return "⇥ tick · ⌃A all · ↵ resume · ↑↓ move · type to search · esc cancel"
 }
 
 // sessionRows is one match as the operator reads it: the cursor, the checkbox
-// (room only) and what the session is called, then its details dimmed beneath,
+// and what the session is called, then its details dimmed beneath,
 // aligned under the name.
 func (p ResumePicker) sessionRows(r resumeRow, cursored bool, width int) []string {
 	lead, style := cardUnchosen, TextStyle
 	if cursored {
 		lead, style = cardCursor, AccentStyle
 	}
-	if p.Multi {
-		box := "[ ] "
-		if p.Selected[r.ID] {
-			box = "[x] "
-		}
-		lead += box
+	box := "[ ] "
+	if p.Selected[r.ID] {
+		box = "[x] "
 	}
+	lead += box
 	indent := strings.Repeat(" ", ansi.StringWidth(lead))
 	return []string{
 		style.Render(ansi.Truncate(lead+collapseWhitespaceOneLine(r.heading()), width, ellipsis)),

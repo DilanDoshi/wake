@@ -158,7 +158,7 @@ func TestACardsKeysReachItPastAnOpenStatus(t *testing.T) {
 // picker closes it, and a rewind reply gives up, as it does over a config picker.
 func TestAPickerOpeningOnAReplyDoesNotStackOnStatus(t *testing.T) {
 	a, _ := statusIn(t, statusID, "alex", statusReport())
-	if b := a.openResume(twoRows(), 0, false); b.statusUI.Open() {
+	if b := a.openResume(twoRows(), 0); b.statusUI.Open() {
 		t.Error("the resume picker opened over /status and left it open beneath")
 	}
 	reply := rpc.Frame{Kind: rpc.FrameRewindTargetsReply, SessionID: statusID, RewindTargets: []rpc.RewindTarget{{UUID: "u1", Text: "prompt"}}}

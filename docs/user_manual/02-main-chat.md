@@ -174,6 +174,14 @@ with the tool they are waiting on, then working agents stalest-first, then idle.
 short terminal the list gets cut — and it is cut from the *idle* end, so what needs you is never
 what disappears. The wheel over the sidebar scrolls the rest into view.
 
+A blocked agent's tool row opens with an amber `?` where a working agent's has `⏺`, and one waiting on a
+question shows the question itself, cut to the row at a word boundary (`? Bind the dev…`). An agent that
+has finished its turn, and whose turn printed the address of a pull request in its own repository that it
+had not printed before, has `↗ PR #320` under its name until it starts working again. It does not say
+whether the agent opened the PR or only looked at it. A pull request of another repository, or one an
+earlier turn printed, is not shown there; the status bar names every one the session's tools printed,
+`#320` for the session's own repository and `wake-landing#17` for another's.
+
 At the top of the sidebar is a **search bar** (three rows). Click it and type a few letters of a name:
 the sidebar narrows to the agents that match, in the order it already had, and a team with no match drops
 out. The count beside what you typed says how many matched (`5/41`). `↑↓` or `⇧↑↓` move the cursor over

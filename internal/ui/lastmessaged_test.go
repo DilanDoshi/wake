@@ -33,7 +33,7 @@ func sendStatus() *rpc.Status {
 func sendRoomApp(t *testing.T) App {
 	t.Helper()
 	a := newRoomApp(t).withSize(200, 40).applyFrame(rpc.Frame{Kind: rpc.FrameStatusPush, Status: sendStatus()})
-	a.lastMessaged = someoneElse
+	a.messaged = []string{someoneElse}
 	recorderOf(t, a).taken(t)
 	return a
 }
@@ -55,8 +55,8 @@ func TestARoomSendCountsOnlyWhenItNamesTheOneAgentItReached(t *testing.T) {
 		{"@manager ", someoneElse, "the manager named with no words is held too"},
 	} {
 		a := loopEnter(sendRoomApp(t).withDraft(tc.draft))
-		if a.lastMessaged != tc.want {
-			t.Errorf("%q (%s) left the memory on %q, want %q", tc.draft, tc.why, a.lastMessaged, tc.want)
+		if newestMessaged(a) != tc.want {
+			t.Errorf("%q (%s) left the memory on %q, want %q", tc.draft, tc.why, newestMessaged(a), tc.want)
 		}
 	}
 }
@@ -65,8 +65,8 @@ func TestARoomSendCountsOnlyWhenItNamesTheOneAgentItReached(t *testing.T) {
 func TestAMentionWithOnlyAnImageStillCounts(t *testing.T) {
 	a := dropImage(t, sendRoomApp(t), writePNG(t, "shot.png"))
 	a = loopEnter(a.withDraft(a.composer().Value() + " @alex"))
-	if a.lastMessaged != "s1" {
-		t.Errorf("an image sent to @alex left the memory on %q, want s1", a.lastMessaged)
+	if newestMessaged(a) != "s1" {
+		t.Errorf("an image sent to @alex left the memory on %q, want s1", newestMessaged(a))
 	}
 }
 
@@ -75,14 +75,14 @@ func TestAMentionWithOnlyAnImageStillCounts(t *testing.T) {
 func TestAnOpenMentionCountsOnlyWhenItReachedOneAgent(t *testing.T) {
 	many := sendRoomApp(t)
 	many.mention = MentionOpen
-	if a := loopEnter(many.withDraft("@alex hi")); a.lastMessaged != someoneElse {
-		t.Errorf("an open mention that reached the fleet left the memory on %q, want %q: it was a broadcast", a.lastMessaged, someoneElse)
+	if a := loopEnter(many.withDraft("@alex hi")); newestMessaged(a) != someoneElse {
+		t.Errorf("an open mention that reached the fleet left the memory on %q, want %q: it was a broadcast", newestMessaged(a), someoneElse)
 	}
 
 	one := newRoomApp(t).withSize(200, 40).withAgents("alex")
 	one.mention = MentionOpen
-	if a := loopEnter(one.withDraft("@alex hi")); a.lastMessaged != "s1" {
-		t.Errorf("an open mention that reached exactly one agent left the memory on %q, want s1", a.lastMessaged)
+	if a := loopEnter(one.withDraft("@alex hi")); newestMessaged(a) != "s1" {
+		t.Errorf("an open mention that reached exactly one agent left the memory on %q, want s1", newestMessaged(a))
 	}
 }
 
@@ -94,16 +94,16 @@ func TestAnythingSentInAConversationCounts(t *testing.T) {
 		fresh(t)
 		a := dmApp(newRecorder(t), Stream{}, "s1", "alex").withSize(80, 24).
 			withRoster(rpc.SessionStatus{ID: "s1", Name: "alex", State: state})
-		a.lastMessaged = "s9"
+		a.messaged = []string{"s9"}
 		return a
 	}
 	for _, state := range []string{rpc.StateIdle, rpc.StateWorking} {
-		if a := loopEnter(dm(t, state).withDraft("hello")); a.lastMessaged != "s1" {
-			t.Errorf("a message to a %s agent left the memory on %q, want s1", state, a.lastMessaged)
+		if a := loopEnter(dm(t, state).withDraft("hello")); newestMessaged(a) != "s1" {
+			t.Errorf("a message to a %s agent left the memory on %q, want s1", state, newestMessaged(a))
 		}
 	}
 	m, _ := dm(t, rpc.StateWorking).withDraft("now").submit(true)
-	if got := m.(App).lastMessaged; got != "s1" {
+	if got := newestMessaged(m.(App)); got != "s1" {
 		t.Errorf("a send-now left the memory on %q, want s1", got)
 	}
 }
@@ -120,9 +120,9 @@ func TestWhatAConversationDoesNotSendDoesNotCount(t *testing.T) {
 		fresh(t)
 		a := dmApp(newRecorder(t), Stream{}, "s1", "alex").withSize(80, 24).
 			withRoster(rpc.SessionStatus{ID: "s1", Name: "alex", State: tc.state})
-		a.lastMessaged = "s9"
-		if a = loopEnter(a.withDraft(tc.draft)); a.lastMessaged != "s9" {
-			t.Errorf("%q to a %s agent moved the memory to %q", tc.draft, tc.state, a.lastMessaged)
+		a.messaged = []string{"s9"}
+		if a = loopEnter(a.withDraft(tc.draft)); newestMessaged(a) != "s9" {
+			t.Errorf("%q to a %s agent moved the memory to %q", tc.draft, tc.state, newestMessaged(a))
 		}
 	}
 }
@@ -144,8 +144,8 @@ func TestARecallDoesNotForgetWhoWasMessaged(t *testing.T) {
 	if !recalled {
 		t.Fatal("↑ wrote no recall: this test would assert nothing about one")
 	}
-	if a.lastMessaged != "s1" {
-		t.Errorf("a recall left the memory on %q, want s1", a.lastMessaged)
+	if newestMessaged(a) != "s1" {
+		t.Errorf("a recall left the memory on %q, want s1", newestMessaged(a))
 	}
 }
 
@@ -164,17 +164,17 @@ func TestABangCountsOnceItIsWrittenToALiveAgent(t *testing.T) {
 			a = a.openDMWith("s1", "alex")
 		}
 		a = loopEnter(a.withDraft(tc.draft))
-		if a.lastMessaged != tc.want {
-			t.Errorf("%s (%q) left the memory on %q, want %q", tc.name, tc.draft, a.lastMessaged, tc.want)
+		if newestMessaged(a) != tc.want {
+			t.Errorf("%s (%q) left the memory on %q, want %q", tc.name, tc.draft, newestMessaged(a), tc.want)
 		}
 	}
 
 	fresh(t)
 	parked := dmApp(newRecorder(t), Stream{}, "s1", "alex").withSize(80, 24).
 		withRoster(rpc.SessionStatus{ID: "s1", Name: "alex", State: rpc.StateParked})
-	parked.lastMessaged = "s9"
-	if a := loopEnter(parked.withDraft("!echo hi")); a.lastMessaged != "s9" {
-		t.Errorf("a bang a parked agent could not take moved the memory to %q", a.lastMessaged)
+	parked.messaged = []string{"s9"}
+	if a := loopEnter(parked.withDraft("!echo hi")); newestMessaged(a) != "s9" {
+		t.Errorf("a bang a parked agent could not take moved the memory to %q", newestMessaged(a))
 	}
 }
 
@@ -185,21 +185,21 @@ func TestTheMemoryFollowsAnAgentAWakeReKeyed(t *testing.T) {
 	a := NewRoomApp(newRecorder(t), Stream{}, seedOf(
 		rpc.SessionStatus{ID: "s1", Name: "alex", State: rpc.StateParked, Conversation: "c1"},
 	)).withSize(200, 40)
-	a.lastMessaged = "s1"
+	a.messaged = []string{"s1"}
 
 	a = a.applyFrame(rpc.Frame{Kind: rpc.FrameStatusPush, Status: seedOf(
 		rpc.SessionStatus{ID: "c1", Name: "alex", State: rpc.StateIdle, PID: 4242},
 	)})
-	if a.lastMessaged != "c1" {
-		t.Errorf("the memory is %q after the wake re-keyed s1 to c1, want c1", a.lastMessaged)
+	if newestMessaged(a) != "c1" {
+		t.Errorf("the memory is %q after the wake re-keyed s1 to c1, want c1", newestMessaged(a))
 	}
 }
 
 // `@all` never counts, even when the fleet is one agent and it reached only that.
 func TestABroadcastToAFleetOfOneDoesNotCount(t *testing.T) {
 	a := newRoomApp(t).withSize(200, 40).withAgents("alex")
-	a.lastMessaged = "s9"
-	if a = loopEnter(a.withDraft("@all hi")); a.lastMessaged != "s9" {
-		t.Errorf("@all to a fleet of one moved the memory to %q: a broadcast names no agent", a.lastMessaged)
+	a.messaged = []string{"s9"}
+	if a = loopEnter(a.withDraft("@all hi")); newestMessaged(a) != "s9" {
+		t.Errorf("@all to a fleet of one moved the memory to %q: a broadcast names no agent", newestMessaged(a))
 	}
 }
