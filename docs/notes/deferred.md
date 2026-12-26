@@ -237,6 +237,23 @@ agent's thread is not the screenful the fleet's room was.
 
 ---
 
+## FOLLOW-UP, 2026-12-26 — descriptions in the menus that are not a session's `/` menu
+
+The owner picked "only affect the menu for skills right now" (`decisions.md`, 2026-12-26). Mocked and left out:
+
+- **The `@` menus' second column**: an agent's state and teams (`working · backend`), `team · 2 live`, `every live agent`,
+  `agents on no team`, a machine session's directory moving out of its `(dir)` tag, `@agent-<type>`'s own description (the
+  `initialize` reply's `agents` entries carry one, 71 to 2,039 characters, and the scrubber deletes `agents` today).
+  Files and paths get none, as in Claude Code.
+- **The `/team` and `/resume` argument menus** stay names only.
+- **The description column at the longest name** instead of a third of the pane, which is tighter for a short list and never cuts a
+  name; the owner's screenshot is a third, so that is what is built.
+
+*Revisit if:* the owner asks for any of them. The layout (`completiondesc.go`) is the menu's own and takes a `texts` map from any
+menu that builds one, so a second user is one builder away; the `@` rows would also want an ask for what claude says of an agent type.
+
+---
+
 ## FOLLOW-UP, 2026-11-12 — a click on a completion offer, the wheel over the menu, and bigger steps
 
 The completion menu now walks every offer with ↑↓, ⌃N/⌃P, ⇥ and ↵ (`decisions.md`, 2026-11-12). The mouse does

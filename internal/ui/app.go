@@ -611,6 +611,8 @@ func (a App) apply(f rpc.Frame) App {
 		return a.rewindTargetsArrived(f)
 	case rpc.FramePeersReply:
 		return a.peersArrived(f)
+	case rpc.FrameCommandNotesReply:
+		return a.commandNotesArrived(f)
 	case rpc.FrameSearchReply:
 		return a.searchArrived(f)
 	case rpc.FrameUsageReply:

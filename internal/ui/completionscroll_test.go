@@ -62,10 +62,22 @@ func drawn(t *testing.T, a App) (rows []string, cursor int) {
 	}
 	lines := strings.Split(ansi.Strip(view), "\n")
 	cursor = -1
-	for i, line := range lines[:len(lines)-1] {
+	for _, line := range lines[:len(lines)-1] {
+		if a.completion.desc.on {
+			// A two-column menu draws an entry over several rows: the entry is the row
+			// with a lead and a name, and its name is all the offer is compared by.
+			if !strings.HasPrefix(line, cardCursor+"/") && !strings.HasPrefix(line, cardUnchosen+"/") {
+				continue
+			}
+			if strings.HasPrefix(line, cardCursor) {
+				cursor = len(rows)
+			}
+			rows = append(rows, nameOf(line))
+			continue
+		}
 		line = strings.TrimSpace(line)
 		if rest, ok := strings.CutPrefix(line, strings.TrimSpace(cardCursor)); ok {
-			cursor = i
+			cursor = len(rows)
 			line = strings.TrimSpace(rest)
 		}
 		rows = append(rows, line)
@@ -93,7 +105,7 @@ func countIn(re *regexp.Regexp, line string) int {
 func onScreen(t *testing.T, a App, what string) {
 	t.Helper()
 	rows, at := drawn(t, a)
-	want := a.completion.offers[a.completion.cursor]
+	want := shownName(a, a.completion.offers[a.completion.cursor])
 	if at < 0 || rows[at] != want {
 		t.Fatalf("%s: the cursor is on %q (offer %d) and the menu draws %q at its cursor row:\n%s",
 			what, want, a.completion.cursor, rows, a.completionView(100, a.focus))
@@ -154,7 +166,11 @@ func TestTheWindowMovesTheLeastDistance(t *testing.T) {
 	first := func(a App) string { rows, _ := drawn(t, a); return rows[0] }
 	offers := a.completion.offers
 
-	a = walk(a, downKey, completionRows-1)
+	win := a.completion.desc.fit
+	if win <= 1 {
+		t.Fatalf("a window of %d entries cannot show the window move", win)
+	}
+	a = walk(a, downKey, win-1)
 	if first(a) != offers[0] {
 		t.Errorf("the cursor on the last drawn row moved the window to start at %q, want it still at %q", first(a), offers[0])
 	}
@@ -162,7 +178,7 @@ func TestTheWindowMovesTheLeastDistance(t *testing.T) {
 	if first(a) != offers[1] {
 		t.Errorf("↓ off the last row put %q first, want the window one row on at %q", first(a), offers[1])
 	}
-	a = walk(a, upKey, completionRows-1) // the cursor is back on the window's first row, offer 1
+	a = walk(a, upKey, win-1) // the cursor is back on the window's first row, offer 1
 	if first(a) != offers[1] {
 		t.Errorf("↑ inside the window moved it to start at %q, want it still at %q", first(a), offers[1])
 	}
@@ -172,20 +188,22 @@ func TestTheWindowMovesTheLeastDistance(t *testing.T) {
 	}
 }
 
-// The key line says how many offers lie each way, and they add up.
+// The key line says how many offers lie each way, and they add up: what is above, what
+// the window draws and what is below are every offer, with the cursor among the drawn.
 func TestTheKeyLineCountsWhatLiesAboveAndBelow(t *testing.T) {
 	a := longMenu(t, 60)
 	total := 60 + len(wakeVerbs())
-	for _, at := range []int{0, 10, completionRows, 40, total - 1} {
+	for _, at := range []int{0, 10, 40, 59, 60, 70, total - 1} {
 		b := walk(a, downKey, at)
+		rows, _ := drawn(t, b)
 		line := menuKeyLine(b)
 		above, below := countIn(aboveCount, line), countIn(belowCount, line)
-		// The window opens on the first offer and moves only when the cursor
-		// walks off its last row, so a cursor at n has n-rows+1 above it.
-		wantAbove := max(at-completionRows+1, 0)
-		if above != wantAbove || below != total-completionRows-wantAbove {
-			t.Errorf("cursor on %d: the key line %q counts %d above and %d below, want %d and %d of %d with %d drawn",
-				at, line, above, below, wantAbove, total-completionRows-wantAbove, total, completionRows)
+		if above+len(rows)+below != total {
+			t.Errorf("cursor on %d: the key line %q counts %d above and %d below with %d drawn, which is not the %d offers",
+				at, line, above, below, len(rows), total)
+		}
+		if above > at || at >= above+len(rows) {
+			t.Errorf("cursor on %d: %d offers above and %d drawn leave the cursor outside the window", at, above, len(rows))
 		}
 		if strings.Contains(line, "keep typing") {
 			t.Errorf("cursor on %d: the key line %q asks to keep typing, but every match can be walked to", at, line)
@@ -224,11 +242,16 @@ func TestTypingStartsTheWalkOverAtTheTop(t *testing.T) {
 }
 
 // A menu is as tall at every cursor as it is at rest: the pane's chrome counts
-// on it, and a frame one row taller scrolls the alt screen away.
+// on it, and a frame one row taller scrolls the alt screen away. A two-column menu is
+// drawn as tall as its tallest window, padded, so walking from entries with long words
+// to ones with short ones moves nothing above it.
 func TestTheMenuIsAsTallAtEveryCursorAsAtRest(t *testing.T) {
 	a := longMenu(t, 60)
 	total := 60 + len(wakeVerbs())
-	want := completionRows + 1
+	want := a.completion.desc.tall + 1
+	if want <= 1 || want > fullRowsMax+1 {
+		t.Fatalf("the menu at rest is %d rows: it is not a window to hold the height of", want)
+	}
 	for i := range total {
 		if h := strings.Count(a.completionView(100, a.focus), "\n") + 1; h != want {
 			t.Fatalf("with the cursor on offer %d the menu is %d rows, want %d", i, h, want)

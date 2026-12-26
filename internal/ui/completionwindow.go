@@ -18,7 +18,7 @@ import (
 // (windowedTo). A card over the menu takes none of its rows: the page scrolls
 // to the box instead (pagescroll.go), and a picker closes the draft.
 func (a App) windowed() App {
-	rows := completionRows
+	avail, width := completionRows, 0
 	if id := a.completion.pane; a.completion.open() {
 		if !a.grid.Has(id) { // the room is in the grid as its first column's top
 			// Its pane is gone (⌃W, a /quit): a menu for a draft nobody holds any more,
@@ -27,10 +27,14 @@ func (a App) windowed() App {
 			return a
 		}
 		if w, h, ok := a.paneSize(id); ok {
-			rows = clamp(a.menuRoom(id, w, h)-1, 1, completionRows) // one row is the key line
+			avail, width = a.menuRoom(id, w, h)-1, w // one row is the key line
 		}
 	}
-	a.completion = a.completion.windowedTo(rows)
+	if a.completion.desc.on {
+		a.completion = a.completion.sized(avail, width)
+		return a
+	}
+	a.completion = a.completion.windowedTo(clamp(avail, 1, completionRows))
 	return a
 }
 
@@ -48,6 +52,9 @@ func (a App) rewindowed() App {
 // windowedTo is the menu drawing rows offers, from the least move of top that
 // shows the cursor, kept inside the offers.
 func (c completion) windowedTo(rows int) completion {
+	if c.desc.on {
+		return c.windowedDescribed(rows)
+	}
 	c.rows = rows
 	c.top = clampScroll(band{top: c.cursor, h: 1}.reveal(c.top, rows), len(c.offers), rows)
 	return c
@@ -55,6 +62,9 @@ func (c completion) windowedTo(rows int) completion {
 
 // View draws it, through the same rows a card and the picker draw.
 func (c completion) View(width int) string {
+	if c.desc.on {
+		return c.describedView(width)
+	}
 	shown := c.offers[c.top:min(c.top+c.rows, len(c.offers))]
 	rows := make([]string, 0, len(shown)+1)
 	for i, offer := range shown {
@@ -70,7 +80,7 @@ func (c completion) View(width int) string {
 // does not ask for typing: typing narrows the 512 entries read, it never reads
 // the rest.
 func (c completion) keyLine() string {
-	below := len(c.offers) - c.top - min(c.rows, len(c.offers)-c.top)
+	below := len(c.offers) - c.top - c.drawn()
 	counts := []string{countWords(c.top, below)}
 	if c.cut {
 		counts = append(counts, "listing cut at "+strconv.Itoa(pathScanMax))
@@ -86,6 +96,15 @@ func (c completion) keyLine() string {
 		return completionKeys
 	}
 	return line + hintSep + completionKeys
+}
+
+// drawn is how many offers the window draws: the rows it has for a flat menu, and
+// what the entries' heights left room for in a two-column one.
+func (c completion) drawn() int {
+	if c.desc.on {
+		return c.desc.fit
+	}
+	return min(c.rows, len(c.offers)-c.top)
 }
 
 // joinedWords is the parts that say something, joined.

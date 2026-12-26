@@ -8,6 +8,52 @@ that" and the answer is not in a commit message.
 
 ---
 
+## 2026-12-26 — a session's `/` menu says what each command does, in Claude Code's look (the owner's ask, via wake-orch)
+
+The owner, shown Claude Code 2.1.358's menu: "can we update our skills menu to look like this? with the
+description?" Mock-up of real renders, then his picks: **"6 skills by default shown and then arrows for scroll"**,
+**"trim automatically but write short commands for them if it can still have the right text"**, **"this should only
+affect the menu for skills right now"**, **"Keep Wake's `›` marker on the selected row"**. The compact fallback and the
+column's place were unanswered; the defaults are the recommendation's.
+
+- **Where the words come from (probed live, 2.1.358).** An `initialize` reply's `commands` entries carry `name`,
+  `description` and `argumentHint` always, `menuDescription` for some (claude's bundled ones, a one-line version),
+  and a source's `descriptionEnding` (` (user)`, ` (claude.ai sync)`). The menu says `menuDescription`, else
+  `description`; the hint and the ending are not drawn (Claude Code's own menu draws neither). `init`'s
+  `slash_commands` is names only, so only the handshake has them (`core.CommandNote`, decoded in `control.go`, bounded to
+  `CommandNoteMax` runes on one line, put through `Contained` like every child-authored string).
+- **They are asked for, not reported.** One reply is up to 70 KB on a machine with a hundred skills, and a report goes to
+  every window on every push, thirty agents deep. The daemon keeps each agent's notes (`agent.commandNotes`) and a window
+  asks once per session, the first time a `/` menu opens for it (`FrameCommandNotes`); the answer goes to that window
+  alone and **waits for the handshake if it has not come** (an empty answer would be taken for all of it), or comes empty
+  if the handshake was refused or the session is gone. An opening whose ask never answered asks again; a session that
+  answered is never asked again by that window. No `rpc.SessionStatus` field, so the three reflective guards stay quiet.
+- **Wake's lines win.** A word Wake answers says Wake's menu line (`slashhelp.go`, the one table: `menu` beside `what`),
+  claude's own for the same word (`/model`, `/effort`, `/mcp`, `/status`, `/usage`) included. A command's menu line is a
+  short capitalised sentence with no full stop (`menuLineMax`, 80); `menuAsHelp` says the help line already reads as one
+  (`/name`). `TestEveryCommandWakeOwnsHasAMenuLine` fails a command with neither.
+- **The layout** (`completiondesc.go`): the words begin at a third of the pane (never under 18 columns, a long name cut
+  there with `…`), wrap onto a second row and are cut after two; a blank row stands between entries unless both are a
+  name alone; at most six entries with words at once (an entry with none is a row, as in a flat menu, bounded by the
+  rows); the window is counted in rows and moves the least that shows the cursor. A pane under `fullRowsMin` (8) draws
+  the compact form: one row each, no blank, as many as it has rows, so never fewer than three entries in a pane that
+  draws a menu. **The form is a function of the pane's rows, not of the window**, so it never flickers as ↓ scrolls.
+- **The drawn height rule changed (2026-11-12's "unchanged").** A flat menu is as tall at every cursor as at rest. A
+  two-column menu has entries of different heights, so a window of long entries and one of short ones differ; it is drawn as tall
+  as the tallest window the offers make (`desc.tall`, padded above the entries and below the transcript), so a walk moves
+  nothing above it, and never taller than the rows the pane gave it. Re-made where the offers, the draft or the geometry change.
+- **Only the session's `/` menu.** The room's and a conversation's `@` menus, the `/team` and `/resume` argument menus, and
+  every other `completion` keep their flat names (the owner: "only affect the menu for skills right now"); `@` descriptions
+  (an agent's state, a team's count, `@agent-<type>`'s own) were mocked and are deferred (`deferred.md`).
+- **The scrubber keeps the shape and none of the words** (`scrub_command`): an entry's `description` and `menuDescription`
+  become made-up sentences naming the command, the hint and aliases go, and `TestAReplyCommandCarriesOnlyWhatIsDecodedAndMadeUp`
+  (the old name-only guard, widened to the two decoded keys) fails any text that is not the scrubber's. Fixture:
+  `testdata/stream/initialize-command-notes-2-1-358.jsonl`; `menuDescription` joined the policed vocabulary (292 words).
+- Tests: `completiondesc_test.go` (the layout, the ask, the other menus), `commandnotes_test.go` (core, daemon), the old
+  completion tests widened to read described rows (`drawn`, `shownName`), pty `cmd/wake/completiondescscreen_unix_test.go`.
+
+---
+
 ## 2026-12-23 — `/search`: find words in any agent's conversation, and land on the message (the owner's ask, via wake-orch)
 
 `⌃F` and `/jump` find an agent by its name; the owner, running thirty agents, asked to find *what was said*. Spec §17
