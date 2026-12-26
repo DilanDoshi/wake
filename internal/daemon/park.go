@@ -268,6 +268,8 @@ func recordFor(a *agent) parkedRecord {
 	rec.setTeams(a.teams)
 	if a.name == core.ManagerName {
 		rec.ClaudeName = a.claudeWant
+	} else {
+		rec.AllowBypass = a.allowBypass
 	}
 	return rec
 }
@@ -368,6 +370,7 @@ func parkedAgent(rec parkedRecord, name string, durable bool) *agent {
 	a := newAgent(rec.ID, name, rec.Label, rec.Dir, "", core.NewSession(core.Config{SessionID: rec.ID}), func() {})
 	a.effort, a.model, a.color = bookEffort(rec), rec.Model, rec.Color
 	a.budget, a.fallback = bookSpend(rec)
+	a.allowBypass = bookBypass(rec)
 	a.teams = rpc.NormalizeTeams(rec.teamList())
 	if claude := restoredClaudeName(rec); claude != "" {
 		a.claudeName, a.claudeWant = claude, claude
@@ -496,6 +499,9 @@ func (s *server) unpark(ctx context.Context, c *client, f rpc.Frame) {
 		// moved either since.
 		MaxBudgetUSD:  budget,
 		FallbackModel: fallback,
+		// The opt-in is a property of the process, so the new one gets it from the
+		// live row the wake is bringing back, as it gets the cap.
+		AllowBypass: a.currentBypass(),
 		// The identity hue travels with the session, from the live agent this
 		// wake is bringing back. Display only, so it needs no narrowing.
 		Color: a.color,
@@ -597,6 +603,7 @@ func (s *server) unparkRecord(c *client, id string) bool {
 		Model:          rec.Model,
 		MaxBudgetUSD:   budget,
 		FallbackModel:  chain,
+		AllowBypass:    bookBypass(rec),
 		// From the record this time rather than a live agent - the book is the
 		// only thing that carried the colour across the daemon restart. Display
 		// only, so it is taken as written, like the name.
@@ -679,6 +686,23 @@ func bookSpend(rec parkedRecord) (budget, chain string) {
 		chain = ""
 	}
 	return budget, chain
+}
+
+// bookBypass is the opt-in a record may put on a command line: the one it
+// stored, never for the manager.
+//
+// bookSpend's rule for a file somebody may have edited. The manager is the one
+// session with tools on the fleet, and a row naming it can only be a hand's work
+// or a daemon from another build, so it is read as no opt-in and a wake carries
+// none.
+func bookBypass(rec parkedRecord) bool {
+	if rec.Name == core.ManagerName {
+		if rec.AllowBypass {
+			logf("wake: parked manager %s names a bypass opt-in, which the manager can never have, so it is coming back without one", rec.ID)
+		}
+		return false
+	}
+	return rec.AllowBypass
 }
 
 // restoredName gives a parked session its name back, including the one name a

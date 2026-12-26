@@ -310,6 +310,7 @@ func (s *server) launch(c *client, cfg core.Config, parent string, replaces *age
 	a.model = cfg.Model
 	a.budget = cfg.MaxBudgetUSD
 	a.fallback = cfg.FallbackModel
+	a.allowBypass = cfg.AllowBypass
 	a.color = cfg.Color // display only, empty on a fresh spawn; set for the wake paths
 	// Re-fenced rather than taken verbatim like the colour beside it: a colour is a
 	// closed seven-word set that internal/ui ignores when it is not one, but a team

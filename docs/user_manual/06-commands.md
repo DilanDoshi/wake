@@ -64,6 +64,23 @@ banner names it beside the model.
 What it does **not** do is tell you how close you are. Wake knows what it asked for and does not
 report spend against it, so treat the cap as a stop and not as a gauge.
 
+**`--bypass-permissions`** lets one agent reach `bypassPermissions`, the mode that runs every tool without
+asking, on `new` and `/new` only (`wake manager --bypass-permissions` is refused: the manager can never have
+it). It does not start the agent in bypass: the agent still starts in `auto`, and `⇧⇥` walks `default` →
+`acceptEdits` → `plan` → `bypass` → `auto` for it alone. Stepping into `plan` or into `bypass` first opens
+a small confirmation over the composer, with the cursor on **Never mind**; only its second row sends the
+change. Plan is confirmed too because, in a session started allowing bypass, Claude Code's plan mode does
+not ask before most edits or commands (Claude Code says so itself).
+
+While the agent is in bypass the status bar says `bypass` in the warning colour and its roster row and
+board tile wear a `‼` marker; in plan its bar reads `plan (won't ask)` in the warning colour. A window
+that opens late, or loses frames, takes the mode from the daemon's own note of it rather than reading
+`auto`. The manager is told each agent's permission mode as Wake last saw it, read-only: it can see which
+agents are in bypass and can set none (an opted-in agent in plan reads as plain `plan` to it). Deny rules, ask rules, hooks and critical deletes still apply in Claude Code's
+bypass. The choice survives a park, but the mode does not: a woken agent comes back in `auto`, still able
+to reach `plan` and `bypass` behind the confirm. When Claude Code refuses a request for bypass, the refusal
+appears as a notice in its own words and with its own code beside them.
+
 **`--fallback-model <model,model>`** is what the agent runs instead when its first choice is
 overloaded, tried in order, with the first re-tried at the start of every turn. This matters at
 fleet scale and hardly at all at one agent: an overloaded model does not stop the agent you are
@@ -192,8 +209,8 @@ command that ships without a line here fails the build; `/wake-help` draws the s
 /model                              pick a model — bare, no argument
 ```
 
-`/new` takes six of the shell verb's flags — `--worktree`, `--add-dir`, `--debug-file`, `--debug`,
-`--max-budget-usd` and `--fallback-model` — as in `/new sydney --worktree fix-42 --max-budget-usd 5
+`/new` takes seven of the shell verb's flags — `--worktree`, `--add-dir`, `--debug-file`, `--debug`,
+`--max-budget-usd`, `--fallback-model` and the switch `--bypass-permissions` — as in `/new sydney --worktree fix-42 --max-budget-usd 5
 in ~/api`, in any order. The spend pair is here because it has no runtime command: an agent spawned
 without a budget is uncapped for its whole life, where `/effort` and `/model` fix their spawn gap
 one turn later — which is why those two stay shell-only, refused with the usage line rather than

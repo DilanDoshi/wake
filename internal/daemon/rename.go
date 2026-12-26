@@ -215,6 +215,14 @@ func (a *agent) currentSpend() (budget, fallback string) {
 	return a.budget, a.fallback
 }
 
+// currentBypass is the opt-in, under the agent's own lock. Like currentSpend it
+// is written once by launch and read from another goroutine by park and wake.
+func (a *agent) currentBypass() bool {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	return a.allowBypass
+}
+
 // rosterRecord is this agent's on-disk row, read under its own lock.
 //
 // Under the lock because the two display halves are no longer written once at

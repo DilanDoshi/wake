@@ -28,6 +28,7 @@ const (
 	addDirFlag    = "--add-dir"
 	debugFlag     = "--debug"
 	debugFileFlag = "--debug-file"
+	bypassFlag    = "--bypass-permissions"
 )
 
 // spawningVerbs are the verbs that start a session, and so the verbs a spawn
@@ -73,6 +74,11 @@ type spawnOpts struct {
 	// its own socket. See rpc/paths.go for why the wire may not carry the path.
 	Debug     string
 	DebugFile string
+
+	// AllowBypass makes bypassPermissions reachable for this one agent, through
+	// ⇧⇥, with a confirmation before its steps into plan and into bypass. It starts
+	// nothing in bypass: the agent still spawns in auto. A switch, and never for the manager (flagsSuitFor).
+	AllowBypass bool
 }
 
 // chose reports whether this invocation configured anything at all.
@@ -108,6 +114,12 @@ type spawnFlag struct {
 	// legal is what a refusal says the values are. For model it names examples
 	// rather than the permitted set, because there is no permitted set.
 	legal func() string
+	// set is a switch: it takes no value, so the word after it stays a word.
+	set func(*spawnOpts)
+	// notFor are session-starting verbs that refuse this flag by name. The
+	// manager acts on the fleet with no operator at its keyboard, so it never
+	// takes the opt-in to a mode that asks nothing.
+	notFor []string
 }
 
 // take puts one value into the options, or says why it cannot.
@@ -184,6 +196,7 @@ var knownFlags = []spawnFlag{
 			return "a name, which becomes one file in the fleet's own debug directory: letters, digits, dot, dash and underscore"
 		},
 	},
+	{name: bypassFlag, set: func(o *spawnOpts) { o.AllowBypass = true }, notFor: []string{cmdManager}},
 }
 
 // spawnFlags strips the flags off an invocation, returning the words that are
@@ -195,10 +208,16 @@ var knownFlags = []spawnFlag{
 // ran this code.
 func spawnFlags(args []string) (rest []string, opts spawnOpts, err error) {
 	rest = make([]string, 0, len(args))
+	var used []*spawnFlag
 	for i := 0; i < len(args); i++ {
 		flag := flagNamed(args[i])
 		if flag == nil {
 			rest = append(rest, args[i])
+			continue
+		}
+		used = append(used, flag)
+		if flag.set != nil {
+			flag.set(&opts)
 			continue
 		}
 		if i+1 >= len(args) {
@@ -217,6 +236,11 @@ func spawnFlags(args []string) (rest []string, opts spawnOpts, err error) {
 	}
 	if err := flagsSuitFor(rest, opts); err != nil {
 		return nil, spawnOpts{}, err
+	}
+	for _, flag := range used {
+		if len(rest) > 0 && slices.Contains(flag.notFor, rest[0]) {
+			return nil, spawnOpts{}, fmt.Errorf("%s is not for %s: it never takes that flag", flag.name, rest[0])
+		}
 	}
 	return rest, opts, nil
 }

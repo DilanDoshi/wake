@@ -144,6 +144,13 @@ type Config struct {
 	// reports a mode nobody asked for. Config is the source of truth.
 	PermissionMode string
 
+	// AllowBypass makes bypassPermissions reachable by a later set_permission_mode
+	// (claude's --allow-dangerously-skip-permissions) and starts nothing in it:
+	// the session still spawns in PermissionMode. The operator's per-agent
+	// opt-in; a property of the process, so a woken session gets it from its park
+	// record.
+	AllowBypass bool
+
 	// MaxBudgetUSD caps what this session may spend and FallbackModel is the
 	// chain it fails over to, both empty for a session that chose neither. There
 	// is no runtime command for either, so both are properties of the process

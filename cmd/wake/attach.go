@@ -187,6 +187,7 @@ func requestSpawn(conn net.Conn, sessionID, requested, role string, opts spawnOp
 		AddDir:        opts.AddDir,
 		Debug:         opts.Debug,
 		DebugFile:     opts.DebugFile,
+		AllowBypass:   opts.AllowBypass,
 	}); err != nil {
 		return fmt.Errorf("spawn a session: %w", err)
 	}

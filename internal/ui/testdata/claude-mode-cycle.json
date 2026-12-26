@@ -1,17 +1,34 @@
 {
-  "_source": "chat:cycleMode's own switch from Claude Code 2.1.233, transcribed by hand. See docs/superpowers/notes/2026-08-16-mode-cycle-findings.md for the verbatim switch.",
-  "claude_code_version": "2.1.233",
-  "conditions": {
-    "isBypassPermissionsModeAvailable": false,
-    "canCycleToAuto": true
+  "_source": "observed 2026-12-22 in an interactive claude 2.1.354 in a scratch HOME: shift+tab pressed from each starting mode and the mode line read back, once started with --allow-dangerously-skip-permissions and once without. No model turn.",
+  "claude_code_version": "2.1.354",
+  "cycles": {
+    "bypass_not_available": {
+      "conditions": {
+        "isBypassPermissionsModeAvailable": false,
+        "canCycleToAuto": true
+      },
+      "next": {
+        "default": "acceptEdits",
+        "acceptEdits": "plan",
+        "plan": "auto",
+        "auto": "default",
+        "dontAsk": "default"
+      }
+    },
+    "bypass_available": {
+      "conditions": {
+        "isBypassPermissionsModeAvailable": true,
+        "canCycleToAuto": true
+      },
+      "next": {
+        "default": "acceptEdits",
+        "acceptEdits": "plan",
+        "plan": "bypassPermissions",
+        "bypassPermissions": "auto",
+        "auto": "default",
+        "dontAsk": "default"
+      }
+    }
   },
-  "next": {
-    "default": "acceptEdits",
-    "acceptEdits": "plan",
-    "plan": "auto",
-    "auto": "default",
-    "dontAsk": "default",
-    "bypassPermissions": "auto"
-  },
-  "unreachable_in_wake": ["bypassPermissions"]
+  "_observed_notice": "with the allow flag, entering plan shows: Session was started with bypass permissions, so plan mode won't ask before most edits or commands."
 }
