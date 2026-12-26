@@ -115,6 +115,8 @@ to end the retry hang, and wakes the same way. If one fails again after waking, 
 
 ## A usage limit
 
+Before one, claude warns, and Wake says which limit and how full it is on the notice row: `! usage limit approaching · weekly 78% used · resets Wed 12am`, or `session 90% used · resets 3:40pm` for the five-hour window. The figure and the reset are claude's; "approaching" is claude's verdict, not a threshold of Wake's. A status past the warning would read `usage limit reached`, though claude has not been seen to send one: a stop itself is the notice below.
+
 A session or weekly usage limit is not a broken login, so Wake neither parks the agent nor asks for
 `/reauth`. The notice row keeps `@x: You've hit your session limit · resets … — Wake resumes it at the
 reset, or when you sign in to another account` until a turn goes through.

@@ -78,6 +78,10 @@ func roomCases() []roomCase {
 		// receipt's non-decision. A refusal is a notice (observedStop).
 		{"a workflow stop's receipt", core.Event{Kind: core.KindStopReceipt}, false},
 		{"the fate of a message Wake sent", core.Event{Kind: core.KindMessageState, MessageID: "m1"}, false},
+		// Claude's own word on whether the session is running: the daemon reads it
+		// into the agent's state and sends no client the frame, so the room is
+		// never offered one. See core.KindSessionState.
+		{"claude's word on what the session is doing", core.Event{Kind: core.KindSessionState, Text: "running"}, false},
 		{"a quota report", core.Event{Kind: core.KindRateLimit, Text: "fine"}, false},
 		// A turn that failed on the API is infrastructure, not conversation:
 		// App.observe routes it to a pop-up and a /reauth mark before the fold
@@ -299,7 +303,7 @@ var notCarriedOntoAnAgent = map[string]string{
 	"Dir":        "where the session was *started*. It is the daemon's own business - park writes it down, unpark launches from it, a fork runs in it - because claude locates a transcript by it. No surface here wants it: every reader of Agent.Cwd wants where the agent is now, which is what runningIn folds",
 	"RequestIDs": "the asks a blocked session owes. Cards owns these, seeded from the permission-request events and reconciled against this same report - the agent record keeps no ask id, so there is nothing on Agent for a second copy to go stale against",
 	"Commands":   "the slash commands a session advertised. Carried, but folded into Agent.advertised (a *commandSet the completion menu reads) via withCommands rather than a same-named field, the way Dir folds into Cwd - the report is the only route to them for a client that attached after the init event carried them",
-	"PRs":        "the pull requests a session opened. Carried, but folded into Agent.prs (a *prSet the status bar reads) via withPRs rather than a same-named field - Commands' own shape, and for Commands' reason: Agent must stay comparable, so a slice is a pointer here",
+	"PRs":        "the pull requests a session's tools printed, each with its repository and whether it is the session's own. Carried, but folded into Agent.prs (a *prSet the status bar reads) via withPRs rather than a same-named field - Commands' own shape, and for Commands' reason: Agent must stay comparable, so a slice is a pointer here",
 	"Agents":     "the subagent types a session can run. Carried, but folded into Agent.subagentTypes (a *agentSet read via Agent.SubagentTypes) via withAgents rather than a same-named field - Commands' shape and reason: Agent must stay comparable, so a slice is a pointer here",
 	"Goal":       "the native /goal a session has active. Carried, but folded into Agent.goal (a value GoalState the ◆ marker reads via Agent.Goal()) via goalFromReport rather than a same-named field - the report is *rpc.GoalStatus and this guard compares by name, so the folded form takes its own, the advertised/prs precedent",
 	"Team":       "the legacy first team, kept on the wire for a client from before several teams. The daemon writes it only through SetTeams and every reader goes through TeamList, so Agent.teams, which holds the whole list, is the only copy a client keeps",
@@ -373,15 +377,15 @@ func everyFieldSet(t *testing.T) rpc.SessionStatus {
 		case reflect.Bool:
 			f.SetBool(true) // BypassAvailable: false on both sides would compare equal
 		case reflect.Slice:
-			// []string (RequestIDs, Commands) and []int (PRs). A zero slice compares
+			// []string (RequestIDs, Commands) and []rpc.PR (PRs). A zero slice compares
 			// equal on both sides, so fill it for the same reason the strings are.
-			switch f.Type().Elem().Kind() {
-			case reflect.String:
+			switch f.Type().Elem() {
+			case reflect.TypeOf(""):
 				f.Set(reflect.ValueOf([]string{rt.Field(i).Name + "-value"}))
-			case reflect.Int:
-				f.Set(reflect.ValueOf([]int{i + 1}))
+			case reflect.TypeOf(rpc.PR{}):
+				f.Set(reflect.ValueOf([]rpc.PR{{Repo: rt.Field(i).Name + "-value", Num: i + 1, Own: true}}))
 			default:
-				t.Fatalf("rpc.SessionStatus.%s is a slice of %s and this helper only knows []string and []int", rt.Field(i).Name, f.Type().Elem().Kind())
+				t.Fatalf("rpc.SessionStatus.%s is a slice of %s and this helper only knows []string and []rpc.PR", rt.Field(i).Name, f.Type().Elem())
 			}
 		case reflect.Pointer:
 			// *GoalStatus today, the report's one pointer field. Filled non-nil so

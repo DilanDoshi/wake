@@ -1,5 +1,5 @@
 // AIRLOCK. Wake's knowledge of Claude Code's stream-json wire format lives in
-// eight files in this package and nowhere else in the tree. Everything above
+// nine files in this package and nowhere else in the tree. Everything above
 // them consumes core.Event.
 //
 //	protocol.go    decoding - one wire line in, core.Events out (this file)
@@ -10,21 +10,21 @@
 //	control.go     control requests Wake writes, and their receipts
 //	ask.go         an interactive ask's kind and payload, resolved
 //	account.go     the signed-in account, and when a usage limit resets
+//	state.go       claude's own word on whether a session is running, idle or asking
 //
 // It was one file until it reached 1031 lines against this project's 800-line
-// hard max. docs/notes/decisions.md ruled ahead of time what to do when that
-// happened: restate the rule to name the airlock *files*, and restate it
-// **before** the change that overflows it lands rather than during. This is
-// that restatement. internal/core/airlock_test.go enforces it over the whole
-// tree from the same list, so the set grows only by a ruling - localreply.go
-// was the owner's, 2026-09-27, control.go 2026-10-02's, ask.go 2026-10-07's and
-// account.go 2026-10-17's.
+// hard max. docs/notes/decisions.md ruled ahead of time that the rule would then
+// name the airlock *files*, restated **before** the change that overflows it
+// lands; this is that restatement. internal/core/airlock_test.go enforces it over
+// the whole tree from the same list, so the set grows only by a ruling -
+// localreply.go was the owner's, 2026-09-27, control.go 2026-10-02's, ask.go
+// 2026-10-07's, account.go 2026-10-17's and state.go 2026-12-23's.
 //
-// The split is by direction and by job rather than by size, so a port has
-// eight reviewable units instead of one unreadable one: what arrives, what it
-// becomes, what Wake calls it, what Wake sends, what a command replies, the
-// control exchange that steers a running session, what an interactive ask puts
-// to the operator, and who is signed in and when a usage limit lifts.
+// The split is by direction and by job rather than by size, so a port has nine
+// reviewable units instead of one unreadable one: what arrives, what it becomes,
+// what Wake calls it, what Wake sends, what a command replies, the control
+// exchange that steers a session, what an ask puts to the operator, who is
+// signed in and when a limit lifts, and what claude says the session is doing.
 //
 // Every *inbound* shape is transcribed from testdata/stream/*.jsonl, recorded
 // from live sessions in Task 1 - not from documentation. The outbound shapes
@@ -79,7 +79,7 @@ func decodeLine(line []byte) ([]Event, error) {
 	case "assistant", "user":
 		return messageEvents(f, raw), nil
 	case "system":
-		return one(systemEvent(f, raw)), nil
+		return one(withSessionState(systemEvent(f, raw), f)), nil
 	case "result":
 		return one(Event{Kind: KindTurnEnd, SessionID: f.SessionID, Text: f.Result, Raw: raw, Session: resultFacts(f), LocalCommand: f.NumTurns != nil && *f.NumTurns == 0,
 			Answered: f.UserMessageUUIDs}), nil
@@ -677,22 +677,14 @@ func messageEvents(f wireFrame, raw json.RawMessage) []Event {
 		base.Kind, base.Text = KindUnknown, f.Type
 		return one(base)
 	}
-	return blockEvents(f, raws, raw, messageUsage(m.Usage), m.Model == syntheticModel)
+	return blockEvents(f, raws, raw, m.Model == syntheticModel)
 }
 
-func blockEvents(f wireFrame, raws []json.RawMessage, raw json.RawMessage, usage *wireUsage, synthetic bool) []Event {
+func blockEvents(f wireFrame, raws []json.RawMessage, raw json.RawMessage, synthetic bool) []Event {
 	evs := make([]Event, 0, len(raws))
-	// The message's output-token count belongs to the message, not to each of
-	// its blocks, so it is attached to the first text block and to that one
-	// alone: two text blocks must never each claim the whole message's tokens.
-	tokensLeft := usage != nil && usage.OutputTokens > 0
 	for _, rb := range raws {
 		ev := blockEvent(f, rb, raw)
 		ev.LocalCommand = synthetic // Claude's own reply to a local command, which ran no inference
-		if tokensLeft && ev.Kind == KindAssistantText {
-			ev.OutputTokens = usage.OutputTokens
-			tokensLeft = false
-		}
 		evs = append(evs, ev)
 	}
 	return evs

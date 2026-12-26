@@ -130,6 +130,36 @@ func TestAWorkflowRowOpensItsViewAndStopsTheRun(t *testing.T) {
 	s.awaitCount(workflowHalted, 2)
 }
 
+// A stopped run offers p: once the stop has landed and the daemon has read the
+// run's record, the key line says so; p arms it, ↵ writes the one message that
+// has the model relaunch the run, and the agent hears it, naming the run id the
+// record carries. Headless has no resume request, so this message is all of it.
+func TestAStoppedWorkflowIsRelaunchedByAskingItsAgent(t *testing.T) {
+	s := workflowScreen(t, "")
+	name := s.agentName()
+	s.openWorkflowRow()
+	s.await("Phases")
+	s.settle()
+	if strings.Contains(s.text(), "p relaunch") {
+		t.Fatalf("a running run offers p.\n%s", s.dump())
+	}
+
+	s.send("x")
+	s.await("↵ stop " + workflowName)
+	s.send("\r")
+	s.await(" · halted")
+	s.await("p relaunch") // the ending asked for the record, which names the run
+
+	s.send("p")
+	s.await("↵ ask " + name + " to relaunch " + workflowName)
+	s.send("\r")
+	s.await("Asked @" + name + " to relaunch " + workflowName)
+
+	s.send("\x1b") // close the view over the conversation
+	s.awaitGone(workflowTitle)
+	s.await(heardPrefix + "Relaunch workflow run " + workflowRunID) // the exact words are workflowrelaunch_test.go's
+}
+
 // s then ↵ saves the running run's script where Claude Code keeps a project's
 // workflows, byte for byte - in a scratch repository under a scratch HOME, so
 // neither scope can reach the machine's own.

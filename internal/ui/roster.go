@@ -39,7 +39,6 @@ import (
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/DilanDoshi/wake/internal/core"
-	"github.com/DilanDoshi/wake/internal/render"
 	"github.com/DilanDoshi/wake/internal/rpc"
 )
 
@@ -96,6 +95,10 @@ type Roster struct {
 	// the drawn copy by WithModes for the bypass marker. A pointer for retrying's
 	// reason, and nil on the App's own.
 	modes *map[string]string
+
+	// asks is the cards, set on the drawn copy by WithAsks: a blocked agent's row
+	// says the question it is putting. A pointer for retrying's reason.
+	asks *Cards
 
 	// Selected is the agent the cursor is on, by id. Empty means none - which
 	// is the honest state for a fleet with nothing in it, and for a jump that
@@ -244,7 +247,8 @@ func moreRow(text string, width int) string {
 // a window sized for a column somebody else is rendering.
 func rowsFor(a Agent, subs []Task) int {
 	n := 1
-	if a.Tool != "" || idleActivityShown(a) {
+	_, hasPR := finishedPR(a, len(subs) > 0)
+	if a.Tool != "" || idleActivityShown(a) || hasPR {
 		n++
 	}
 	return n + len(subs)
@@ -335,15 +339,16 @@ func (r Roster) rows(a Agent, subs []Task, width int) []string {
 	out := []string{r.headStyle(a).Render(headLine(a, glyph, r.bypassing(a.ID) && markable(a.State), width))}
 	if a.Tool != "" {
 		// Indented to sit under the name rather than under the glyph: the glyph
-		// is the row's own column and what follows it is about the agent.
-		// Unstyled, because the whole row is muted below: the roster is a
-		// glance at what an agent is doing, not the conversation's own block.
-		tool := render.ToolCall(render.Call{Name: a.Tool, Display: shortArg(a.ToolArg)}, render.ToolStyle{}, width-toolIndent)
-		out = append(out, strings.Repeat(" ", toolIndent)+HintStyle.Render(tool))
+		// is the row's own column and what follows it is about the agent. Muted,
+		// because the roster is a glance at what an agent is doing, not the
+		// conversation's own block (rosterask.go).
+		out = append(out, strings.Repeat(" ", toolIndent)+r.toolRow(a, width))
 	} else if detail := idleDetail(a); detail != "" {
 		// The goal and/or the loop where the tool call would sit - indented under
 		// the name, muted like the rest of a glance, and clipped to the column.
 		out = append(out, strings.Repeat(" ", toolIndent)+HintStyle.Render(detail))
+	} else if pr, ok := finishedPR(a, len(subs) > 0); ok {
+		out = append(out, strings.Repeat(" ", toolIndent)+prRowText(pr, width-toolIndent))
 	}
 	// Under the tool call rather than above it: the tool is what this agent is
 	// doing itself, and a dispatch is work it handed to somebody else.

@@ -19,30 +19,64 @@ package daemon
 // chose. So a `gh pr view`/`gh pr checkout` or a file that names a PR URL also
 // lands here. The segment is therefore "PRs this session's tools surfaced",
 // dominated in practice by the create it was built for.
+//
+// **What it does tell apart** is whose repository the PR is in: each keeps the owner/repo its
+// address names, and the session's own is the origin remote of the directory it runs in
+// (gitref.Origin, no subprocess, read when that directory changes and a result names a PR).
 
 import (
 	"regexp"
 	"slices"
 	"strconv"
+	"strings"
+
+	"github.com/DilanDoshi/wake/internal/gitref"
+	"github.com/DilanDoshi/wake/internal/rpc"
 )
 
-// prURL matches a GitHub pull-request URL and captures its number. The owner's
-// chosen pattern: the owner and repo segments are "not a slash or space" so a
-// trailing path or punctuation ends them, and the literal `/pull/` before the
-// digits is what keeps a `/pulls` listing or an `/issues/29` link from reading
-// as a PR.
-var prURL = regexp.MustCompile(`github\.com/[^/\s]+/[^/\s]+/pull/(\d+)`)
+// maxPRs is how many pull requests a session keeps, the newest: the report carries them all to every client
+// on every push, and a session that reads a changelog or a CI log names hundreds.
+const maxPRs = 50
 
-// recordPRs returns prs with every new pull-request number in text appended,
-// deduped by number and in first-seen order. It never removes one: a session's
-// PRs only accumulate, so an empty text leaves the set as it was.
-func recordPRs(prs []int, text string) []int {
-	for _, m := range prURL.FindAllStringSubmatch(text, -1) {
-		n, err := strconv.Atoi(m[1])
-		if err != nil || slices.Contains(prs, n) {
+// prURL matches a GitHub pull-request URL and captures its repository and number. The host is github.com
+// itself (not a longer host), and the owner and repository are GitHub's own characters and lengths, not
+// "anything but a slash": a name reaches the status bar, and what a tool prints is an agent's to choose, so
+// an escape or a newline in one is no pull request. The literal `/pull/` before the digits is what keeps a
+// `/pulls` listing or an `/issues/29` link from reading as a PR.
+var prURL = regexp.MustCompile(`(?:^|[^A-Za-z0-9.-])github\.com/([A-Za-z0-9][A-Za-z0-9_-]{0,38})/([A-Za-z0-9._-]{1,100})/pull/(\d+)`)
+
+// recordPRs returns prs with every new pull request named in text appended, deduped by repository (whatever
+// its case) and number, in first-seen order, and the newest maxPRs of them, and separately the ones this call
+// added: a copy of its own, since trimming shifts prs in place. own is the repository the session runs in, asked
+// for at most once and only when the text names a pull request, so ordinary tool output costs no read.
+func recordPRs(prs []rpc.PR, text string, own func() string) (kept, added []rpc.PR) {
+	matches := prURL.FindAllStringSubmatch(text, -1)
+	if len(matches) == 0 {
+		return prs, nil
+	}
+	mine := own()
+	for _, m := range matches {
+		n, err := strconv.Atoi(m[3])
+		repo := m[1] + "/" + m[2]
+		if err != nil || n < 1 || n > rpc.MaxPRNumber || strings.Trim(m[2], ".") == "" || // `.` and `..` are no repository's name
+			slices.ContainsFunc(prs, func(p rpc.PR) bool { return p.Num == n && strings.EqualFold(p.Repo, repo) }) {
 			continue
 		}
-		prs = append(prs, n)
+		pr := rpc.PR{Repo: repo, Num: n, Own: mine != "" && strings.EqualFold(repo, mine)}
+		prs, added = append(prs, pr), append(added, pr)
 	}
-	return prs
+	if len(prs) > maxPRs {
+		prs = slices.Delete(prs, 0, len(prs)-maxPRs)
+	}
+	return prs, added
+}
+
+// ownRepo is the repository this session runs in, "owner/repo", or "" when its directory
+// has no GitHub origin. The git config is read when the directory is not the one last read
+// for, which is once per directory it runs in. The caller holds a.mu.
+func (a *agent) ownRepo() string {
+	if dir := a.runningIn(); dir != a.repoDir {
+		a.repo, a.repoDir = gitref.Origin(dir), dir
+	}
+	return a.repo
 }

@@ -75,7 +75,7 @@ func (a App) observe(sessionID string, ev core.Event) App {
 	a.fleet, forRoom = a.fleet.Observe(ev, sessionID)
 	// A task frame settles the workflow view: an ending takes its armed stop
 	// back, and a snapshot that moved the open agent re-reads it and lays it out.
-	a = a.onWorkflowProgress(ev)
+	a = a.onWorkflowProgress(sessionID, ev)
 	agent, _ := a.fleet.Agent(sessionID)
 	if ev.Session != nil {
 		// The model and the context figures reach the fleet on an init or a

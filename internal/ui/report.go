@@ -71,6 +71,8 @@ type daemonFacts struct {
 	title string // what the fleet's name titles the terminal; see title.go
 	usage *rpc.SessionUsage
 	rows  []string
+
+	maxAgents int // the fleet's cap, zero from a daemon that never said it; see resumeticks.go
 }
 
 // with takes what a seed or a report names; a nil seed - wait for the first
@@ -79,7 +81,7 @@ func (d daemonFacts) with(st *rpc.Status) daemonFacts {
 	if st == nil {
 		return d
 	}
-	d.build, d.usage = st.Build, st.SessionUsage
+	d.build, d.usage, d.maxAgents = st.Build, st.SessionUsage, st.MaxAgents
 	return d
 }
 
@@ -123,6 +125,11 @@ func (a App) refreshedAgents() App {
 		// report later. At the width it was last sized to, which is the width
 		// the draw will ask for; a later SetSize re-renders if that moves.
 		stored := nd.withBar(max(nd.width, minComposerWidth))
+		if d.hasBanner() && sessionLine(d.Agent) != sessionLine(agent) {
+			// The banner is laid out with the transcript: a row that moved (the model once
+			// an init named it, a runtime /model) is laid out again. No line moves.
+			stored.tr = stored.rewrapped()
+		}
 		next[id] = &stored
 	}
 	if next != nil {

@@ -50,6 +50,8 @@ var legendKeyNames = map[string][]legendKey{
 	"⌃W":   {{name: "KeyCtrlW", msg: tea.KeyMsg{Type: tea.KeyCtrlW}}},
 	"⌃R":   {{name: "KeyCtrlR", msg: tea.KeyMsg{Type: tea.KeyCtrlR}}},
 	"⇞⇟":   {{name: "KeyPgUp", msg: tea.KeyMsg{Type: tea.KeyPgUp}}, {name: "KeyPgDown", msg: tea.KeyMsg{Type: tea.KeyPgDown}}},
+	"End":  {{name: "KeyEnd", msg: tea.KeyMsg{Type: tea.KeyEnd}}},
+	"Home": {{name: "KeyHome", msg: tea.KeyMsg{Type: tea.KeyHome}}},
 	"⌃C":   {{name: "KeyCtrlC", msg: tea.KeyMsg{Type: tea.KeyCtrlC}}},
 	"⌃F":   {{name: "KeyCtrlF", msg: tea.KeyMsg{Type: tea.KeyCtrlF}}},
 	"⌃O":   {{name: "KeyCtrlO", msg: tea.KeyMsg{Type: tea.KeyCtrlO}}},

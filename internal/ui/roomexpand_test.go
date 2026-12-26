@@ -3,7 +3,7 @@ package ui
 // Expanding a room response in place: the per-line click and the expand-all ⌃E,
 // what each acts on, what it refuses, and the scroll rule that tells them apart.
 //
-// The room folds a long reply into a two-line pointer so thirty agents do not
+// The room folds a long reply to a few rows and a pointer so thirty agents do not
 // bury each other. These tests hold that a reader can ask for one - or all - in
 // full without leaving the group chat, and that the ask is a toggle: a room full
 // of expanded turns is the wall of text the fold exists to prevent.
@@ -218,7 +218,7 @@ func TestToggleLineKeepsAScrolledReaderInPlace(t *testing.T) {
 // line to translate to, and the fallback must anchor to the block's own new
 // position, not the transcript start.
 func TestCollapsingFromDeepInsideStaysWithTheReply(t *testing.T) {
-	r := NewRoom().SetSize(80, 10)
+	r := NewRoom().SetSize(80, 16)
 	for i := range 30 {
 		r = r.Append(core.Event{Kind: core.KindAssistantText, Text: fmt.Sprintf("filler %d", i)}, Agent{Name: "john"})
 	}
@@ -227,7 +227,7 @@ func TestCollapsingFromDeepInsideStaysWithTheReply(t *testing.T) {
 
 	r, _ = r.toggleLine(line) // expand it to many rows
 	blk := r.roomSpans(r.said.slice(r.said.first(), r.said.len()))[id]
-	if blk.rows <= roomCollapseLines+4 {
+	if blk.rows <= replyFoldRows+4 {
 		t.Fatalf("the reply did not expand to enough rows to scroll into (%d)", blk.rows)
 	}
 	r.tr.scroll = blk.first + blk.rows/2 // deep inside the expanded reply
@@ -242,7 +242,7 @@ func TestCollapsingFromDeepInsideStaysWithTheReply(t *testing.T) {
 	}
 	// The reply is folded now, so what should be in view is its collapsed
 	// preview - its opening and its pointer - not the first filler at the top.
-	out := roomShown(r, 80, 10)
+	out := roomShown(r, 80, 16)
 	if !strings.Contains(out, "OPENING of the reply.") || !strings.Contains(out, openDMHint) {
 		t.Errorf("the folded reply is not in view after collapsing it from deep inside:\n%s", out)
 	}

@@ -109,7 +109,12 @@ func TestAStatusPastAWarningIsTheLimit(t *testing.T) {
 func TestAnUnexpectedWindowShapeKeepsTheFrame(t *testing.T) {
 	bad := `{"type":"rate_limit_event","session_id":"s1","rate_limit_info":{"status":"allowed_warning","rateLimitType":"five_hour","unifiedWindows":{"five_hour":{"utilization":"n/a","resetsAt":1792883400}}}}`
 	ev := onlyEvent(t, bad, 0)
-	if ev.Kind != KindRateLimit || ev.Notice != NoticeRateLimited || ev.SessionUsage != nil {
+	// A warning always carries the window it names (ratelimitwarning_test.go), so
+	// "no reading" is no window figure, not no SessionUsage.
+	if u := ev.SessionUsage; u != nil && (u.Used != 0 || !u.Resets.IsZero() || u.Week != nil || u.Warned || u.Limited) {
+		t.Errorf("a five-hour window of the wrong shape left a reading: %+v", u)
+	}
+	if ev.Kind != KindRateLimit || ev.Notice != NoticeRateLimited {
 		t.Errorf("a five-hour window of the wrong shape decoded as %q/%q with %+v, want the frame and its notice, no reading", ev.Kind, ev.Notice, ev.SessionUsage)
 	}
 	sibling := `{"type":"rate_limit_event","session_id":"s1","rate_limit_info":{"status":"allowed","rateLimitType":"five_hour","unifiedWindows":{"five_hour":{"utilization":0.4,"resetsAt":1792883400},"seven_day":{"utilization":"n/a"}}}}`

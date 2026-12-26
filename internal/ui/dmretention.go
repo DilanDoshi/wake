@@ -138,7 +138,7 @@ func (d DM) rowsBefore(cut int) (int, bool) {
 	for k, b := range renderTranscript(head) {
 		want = append(want, blockLines(b, k == 0 && !d.reclaimed())...)
 	}
-	rule := blockLines(block{text: lastReadLine(d.blockWidth())}, false)
+	rule := blockLines(block{text: lastReadLine(d.blockWidth(), "")}, false)
 	ruleAt := func(lines func(int) string, at int) bool {
 		for k, l := range rule {
 			if lines(at+k) != l {

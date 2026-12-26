@@ -438,9 +438,9 @@ def built_section() -> str:
     }{
         note(
             "One place reads Claude's output",
-            "Only eight files in Wake are allowed to read Claude Code's JSON. Everything built on "
+            "Only nine files in Wake are allowed to read Claude Code's JSON. Everything built on "
             "top of them sees Wake's own event type, and a test pins the list of those files so a "
-            "ninth cannot be added quietly.",
+            "tenth cannot be added quietly.",
         )
     }{
         note(
@@ -453,8 +453,8 @@ def built_section() -> str:
         note(
             "Wake owns almost no state",
             "Claude keeps the transcripts, and Wake reads one back when a conversation opens. Wake "
-            "itself keeps only the list of agents, the parked sessions, team groups and "
-            "the friend you picked, so it can crash and lose nothing.",
+            "itself keeps only the list of agents, the parked sessions, team groups, "
+            "the friend you picked and your message-time setting, so it can crash and lose nothing.",
         )
     }
     </div>

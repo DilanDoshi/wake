@@ -3,7 +3,8 @@ package ui
 // A peer's cross-session message folds past peerFoldRows, in the room and in a
 // conversation, and the pointer under it is the body's own Muted so a fold reads
 // as one colour. ⌃E opens every fold; a click opens one - the room's by its line
-// id (roomexpand.go), a conversation's by peerKey through openTool.
+// id (roomexpand.go), a conversation's by peerKey through openTool. An agent's long
+// reply folds the room's way too, to replyFoldRows under the same pointer.
 
 import (
 	"crypto/sha256"
@@ -20,6 +21,15 @@ const (
 	// peerFoldRows is how many rows of a peer's message show before it folds -
 	// enough to read what is being asked, not the whole brief another session wrote.
 	peerFoldRows = 3
+
+	// replyFoldRows is how many rows of an agent's long reply show in the room
+	// (decisions.md, 2026-12-23): a short paragraph and the list under it, where
+	// the two rows it had held one line and the blank under it.
+	replyFoldRows = 6
+
+	// replyFoldTail is what a reply's pointer adds: the DM, where a long reply is
+	// read in earnest.
+	replyFoldTail = " · " + openDMHint
 
 	// peerFoldFormat is the pointer under a fold; %s is the rows it hides.
 	peerFoldFormat = "⤷ +%s · " + expandKey + " or click to expand"
@@ -78,7 +88,18 @@ func foldRows(body string, width int, expanded bool) string {
 	if expanded || !bodyFolds(body) {
 		return body
 	}
-	return foldWithPointer(body, fmt.Sprintf(peerFoldFormat, plural(renderedRows(body)-peerFoldRows, "line")), width, peerFoldRows)
+	return foldWithPointer(body, foldPointer(renderedRows(body)-peerFoldRows, "", width), width, peerFoldRows)
+}
+
+// foldPointer is the line under a fold: the rows it hides, how to open them, and
+// tail - what else the reader can do from there - when the whole of it fits width:
+// a hint cut mid-phrase reads worse than none.
+func foldPointer(hidden int, tail string, width int) string {
+	line := fmt.Sprintf(peerFoldFormat, plural(hidden, "line"))
+	if lipgloss.Width(line+tail) > width {
+		return line
+	}
+	return line + tail
 }
 
 // peerKey is what a click on a conversation's folded peer message resolves to. A

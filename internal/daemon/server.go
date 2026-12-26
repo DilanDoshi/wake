@@ -99,7 +99,14 @@ type server struct {
 	usage     usageBook  // the account's newest plan readings; its own lock
 	planRun   planRun    // /usage's one-shot in flight and its askers; its own lock
 	spend     spendBook  // each agent's turns and tokens, in memory; its own lock
-	home      fleetHome  // what the fleet answers to after a /wake-name: fleetrename.go
+	prBook    prBook     // what GitHub last said of each pull request the fleet named, in memory (prbook.go); its own lock
+
+	// prSlots are the gh processes this daemon may run at once (prAsksAtOnce), and life is what a daemon's own asks
+	// run under: cancelled as shutdown begins, so none outlives it.
+	prSlots  chan struct{}
+	life     context.Context
+	stopLife context.CancelFunc
+	home     fleetHome // what the fleet answers to after a /wake-name: fleetrename.go
 
 	// taken is set by takeAgents when shutdown snapshots the fleet. An agent
 	// admitted after that snapshot enters a map nothing reads again - its
@@ -171,6 +178,8 @@ func newServer(socket string) *server {
 		limits:     limitWatch{nudge: make(chan struct{}, 1)},
 	}
 	s.maxAgents.Store(int64(liveCap))
+	s.prSlots = make(chan struct{}, prAsksAtOnce)
+	s.life, s.stopLife = context.WithCancel(context.Background())
 	return s
 }
 
@@ -342,6 +351,7 @@ func (s *server) quitReason() quitVerb {
 // second client's quit landing mid-shutdown cannot make this daemon change its
 // mind halfway through a fleet.
 func (s *server) shutdown() error {
+	s.stopLife() // a gh an ask has running is killed with the rest
 	verb := s.quitReason()
 	agents := s.takeAgents()
 	if verb == quitStop {
@@ -696,6 +706,12 @@ func (s *server) dispatch(ctx context.Context, c *client, f rpc.Frame) {
 		s.askPeers(ctx, c) // never blocks: joins or starts a run, or answers at once
 	case rpc.FrameUsage:
 		s.askUsage(ctx, c) // askPeers' shape: answers at once, runs off this goroutine
+	case rpc.FrameSearch:
+		s.askSearch(ctx, c, f) // answers off this goroutine: it starts a read and returns
+	case rpc.FramePRStatus:
+		s.askPRStatus(c, f) // answers as each gh returns, off this goroutine
+	case rpc.FramePRStatusStop:
+		c.stopPRRun(f.RequestID)
 	case rpc.FrameHistory:
 		// On its own goroutine: dispatch is serial per connection and this
 		// reads a file off disk - measured at 740ms for a 50MB transcript -
@@ -708,7 +724,7 @@ func (s *server) dispatch(ctx context.Context, c *client, f rpc.Frame) {
 		// Through s.start rather than a bare go, so shutdown's Wait accounts
 		// for it. The Add cannot race a Wait at zero: dispatch itself runs on
 		// a tracked goroutine, so the counter is above zero here.
-		s.start(func() { s.sendHistory(c, f.SessionID, f.MessageID) })
+		s.start(func() { s.sendHistory(c, f.SessionID, f.MessageID, f.Around) })
 	case rpc.FrameRoomHistory:
 		// The room's ask, on its own goroutine for the reason above and
 		// answered under its own kind for rpc.FrameRoomHistory's.

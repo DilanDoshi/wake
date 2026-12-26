@@ -251,18 +251,23 @@ func (d DM) markerBefore(i int) (block, bool) {
 	if !slices.Contains(d.marks, i) {
 		return block{}, false
 	}
-	return block{text: lastReadLine(d.blockWidth())}, true
+	return block{text: lastReadLine(d.blockWidth(), "")}, true
 }
 
-// lastReadLine draws the rule at a width, label and all.
+// lastReadLine draws the rule at a width, label and all, and the time the reader
+// left when it has one: a conversation's rule has none (it is drawn when the pane
+// comes back), main chat's says when (roomrule.go).
 //
 // It is built to the width it is given rather than to the pane's, for the same
 // reason every other block is: transcript.view cuts a line that is too wide for
 // the window, and a marker that measured itself against the window would be the
 // one block in the transcript whose length was not a function of the width it
 // was rendered at.
-func lastReadLine(width int) string {
+func lastReadLine(width int, when string) string {
 	label := " " + lastReadLabel + " "
+	if when != "" {
+		label = " " + lastReadLabel + stampSep + when + " "
+	}
 	tail := max(width-lipgloss.Width(label)-lastReadLead, 0)
 	return lastReadStyle.Render(strings.Repeat(lastReadRule, lastReadLead) + label + strings.Repeat(lastReadRule, tail))
 }

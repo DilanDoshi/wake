@@ -208,7 +208,7 @@ func (a App) startManager() (App, tea.Cmd) {
 	}
 	id := uuid.NewString()
 	notice.Report("%s", managerStarting)
-	return a.awaitingStart(id), a.write(managerFailed, spawnManagerFrame(id, dir))
+	return a.awaitingStart(id, ""), a.write(managerFailed, spawnManagerFrame(id, dir))
 }
 
 // parkManager turns the service off, and refuses the one state park must not

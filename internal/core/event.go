@@ -170,6 +170,11 @@ const (
 	// still arrives as a state rather than degrading to KindUnknown.
 	KindMessageState EventKind = "message_state"
 
+	// KindSessionState is claude's own word on whether the session is running, idle
+	// or waiting on an ask (ClaudeState), sent only when agentEnv asks for it. The
+	// daemon reads it into the agent's state and never draws it.
+	KindSessionState EventKind = "session_state"
+
 	// KindRateLimit reports quota status. Text is the status string.
 	KindRateLimit EventKind = "rate_limit"
 
@@ -492,10 +497,7 @@ type ControlResult struct {
 	StillQueued []string `json:"still_queued"`
 	Cancelled   []string `json:"cancelled"`
 	Error       string   `json:"error,omitempty"`
-	// RefusalCode is claude's own name for a refusal, beside its words, so a
-	// reader need not match English: bypass_not_launched for a bypass the process
-	// was not started to allow.
-	RefusalCode string `json:"refusal_code,omitempty"`
+	RefusalCode string   `json:"refusal_code,omitempty"` // claude's name for a refusal, e.g. a bypass the process was not started to allow
 	// Recalled is a take-back's answer: whether claude gave the message back.
 	Recalled *bool `json:"recalled,omitempty"`
 }
@@ -640,12 +642,6 @@ type Event struct {
 	Text string    `json:"text,omitempty"`
 	Tool *ToolCall `json:"tool,omitempty"`
 
-	// OutputTokens is how many tokens the message this event's block belonged
-	// to produced, read from the assistant frame's usage - the real figure a
-	// surface reports as "how much a response ran to". The whole message's
-	// count, attached to one text block of it and 0 on every other kind.
-	OutputTokens int `json:"tokens,omitempty"`
-
 	// Ask says what a KindPermissionRequest wants from the operator, and is
 	// AskPermission - the zero value, and absent from the JSON - on every
 	// other kind. See AskKind: it is the difference between an allow that is
@@ -727,12 +723,15 @@ type Event struct {
 	// restoring it means interleaving several transcripts, and interleaving
 	// needs a clock.
 	//
-	// **The zero value is load-bearing rather than a gap.** A live event has no
-	// time and never gets one, which is exactly what lets the room's merge
-	// re-order its history without touching a line that arrived while somebody
-	// was reading. A line whose timestamp is missing or unparseable reads as
-	// zero too: a transcript is a file somebody else writes, and losing a turn
-	// over a field the conversation does not depend on is the wrong trade.
+	// **The zero value is not a gap.** An event off the stream has no time, and
+	// nothing in core or the daemon gives it one. A line whose timestamp is missing
+	// or unparseable reads as zero too: a transcript is a file somebody else writes,
+	// and losing a turn over a field the conversation does not depend on is the
+	// wrong trade.
+	//
+	// A window stamps the arrival time on its own copy of a live event, for the time a
+	// head wears (internal/ui/stamps.go). The room places live lines by position, never
+	// by At, so nothing reads that copy as restored, and nothing sends it back.
 	At time.Time `json:"at,omitempty"`
 
 	// Session is what the session itself is running as, when a frame says so.
@@ -740,8 +739,9 @@ type Event struct {
 	// system/init, result and the initialize receipt (its commands) carry any of it.
 	Session *SessionFacts `json:"session,omitempty"`
 
-	// SessionUsage is a KindRateLimit's five-hour window, nil when the frame
-	// names no figure for it (claude before 2.1.246). See account.go.
+	// SessionUsage is a KindRateLimit's plan windows: the five-hour one, its Week
+	// and the window a warning is about (Named); nil when the frame names none.
+	// Non-nil is not a bar reading (claude before 2.1.246). See account.go.
 	SessionUsage *SessionUsage `json:"session_usage,omitempty"`
 }
 

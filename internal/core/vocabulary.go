@@ -139,10 +139,10 @@ const statusCompacting = "compacting"
 
 // rateLimitAllowed means nothing is wrong, and was the only
 // rate_limit_info.status recorded until partial-turn.jsonl (2026-08-21)
-// carried the corpus's first rateLimitWarning — which the switch below draws
-// as rate-limited, a ruling made before any such status existed. Whether a
-// warning deserves a softer sentence is an open product call; see the
-// fixture's findings note. The session bar tells the two apart (account.go).
+// carried the corpus's first rateLimitWarning, which the switch below draws
+// as rate-limited. The strip's line tells a warning from any other status and
+// names its window (account.go's namedWindow), and the session bar tells the
+// two apart too.
 const (
 	rateLimitAllowed = "allowed"
 	rateLimitWarning = "allowed_warning"

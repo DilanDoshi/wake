@@ -123,10 +123,17 @@ type DM struct {
 	events chunked[core.Event]
 	tr     transcript
 
+	// sent is where the last jump to a message you sent left the reader (lastsent.go).
+	sent sentCursor
+
 	// seed is the room's provisional account of this agent's turns, shown above
 	// the transcript when a DM opens after those turns happened and cleared once
 	// the on-disk read supersedes it. Never in events. See roomseed.go.
 	seed []core.Event
+
+	// stamps is whether your own turn's head wears the time, and in which zone.
+	// See stamps.go.
+	stamps stampStyle
 
 	// subs is each dispatch's own frames, keyed by the dispatch id they carry,
 	// and viewing is which of them this pane is drawing - "" for the
@@ -339,6 +346,10 @@ func (d DM) Append(ev core.Event) DM {
 	// brings the newest page back carries it.
 	if d.win.detached {
 		return d
+	}
+	// A live event has no time of its own; it is when it arrived (stamps.go).
+	if ev.At.IsZero() {
+		ev.At = clock()
 	}
 	ev = d.namedSend(ev)
 

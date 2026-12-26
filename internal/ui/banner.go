@@ -245,7 +245,7 @@ func sessionLine(a Agent) string {
 	if a.Name != "" {
 		parts = append(parts, a.Name)
 	}
-	if model := modelName(a.Model, a.ContextWindow); model != "" {
+	if model := barModel(a); model != "" {
 		parts = append(parts, model)
 		if a.Effort != "" {
 			parts = append(parts, a.Effort+" effort")

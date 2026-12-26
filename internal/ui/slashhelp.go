@@ -26,8 +26,8 @@ const (
 type commandHelpLine struct{ args, what string }
 
 var commandHelp = map[string]commandHelpLine{
-	resumeCommand:          {"[<name>|<team>|" + resumeAll + "]", "bring a parked session, or a team's parked ones, back; bare opens a picker"},
-	newCommand:             {"[<name>] [" + dirKeyword + " <dir>] [flags]", "start an agent without leaving main chat; flags: " + strings.Join(newFlagNames(), " ")},
+	resumeCommand:          {"[<name>|<team>|" + resumeAll + "]", "bring a parked session, or a team's parked ones, back; bare opens a picker: ⇥ ticks a row, ⌃A every row shown, ↵ brings them back"},
+	newCommand:             {"[<name>] [" + dirKeyword + " <dir>] [flags]", "start an agent without leaving this chat (in a team chat it joins that team); flags: " + strings.Join(newFlagNames(), " ")},
 	nameCommand:            {"<new-name>", "rename a session"},
 	taskCommand:            {"<what it is on>", "set the label beside a session's name"},
 	colorCommand:           {"<colour>", "an identity hue (" + strings.Join(rpc.ColorNames, " ") + "), or " + rpc.ColorNone + " to clear"},
@@ -42,19 +42,26 @@ var commandHelp = map[string]commandHelpLine{
 	boardCommand:           {"", "the fleet as one row per agent; ⇥ tiles it into a live wall"},
 	loginCommand:           {"", "the auth panel: sign in, or check whether this machine is"},
 	groupchatFilterCommand: {"[on|off]", "whether a lone " + agentPrefix + "name narrows main chat and team chats by default; bare reports"},
+	groupchatFoldCommand:   {"[on|off]", "whether long replies, peer messages and command output fold in main chat and team chats; bare flips it"},
 	reauthCommand:          {"", "recover sessions an expired shared login knocked out"},
-	workflowsCommand:       {"", "a Workflow run's phases and agents: filter, stop or save one"},
+	workflowsCommand:       {"", "a Workflow run's phases and agents: filter, stop, relaunch or save one"},
 	statusCommand:          {"", "an agent's own facts: state, ids, model, context, effort, team, builds, and what this window holds; read-only"},
-	usageCommand:           {"", "the plan's limits and each agent's turns, tokens and context, with tokens by model; read-only"},
+	prsCommand:             {"", "the fleet's pull requests with what GitHub says of each, asked once when it opens; ↵ opens the agent, o the browser, r asks again, d dismisses one; a merge made on GitHub shows at the next /prs or r, never before"},
+	usageCommand:           {"", "the plan's limits and each agent's turns, tokens and context, with tokens by model; @who lists that agent's models; read-only"},
 	wakeNameCommand:        {"[<name>]", "rename this fleet; bare says its name"},
 	wakeHelpCommand:        {"[<filter>]", "every key and command Wake has, narrowed as you type"},
 	jumpCommand:            {"[<filter>]", "find an agent by a few letters of its name and open it in a new pane; ⌃F is the same"},
+	searchCommand:          {"[<words>]", "find words in any agent's conversation, newest first, and open the message in a new pane; every word must be in one message"},
 	chatCommand:            {"<team|none>", "open that team's group chat in a new column, or none for the agents with no team; a plain line typed in it goes to the whole group"},
 	forkCommand:            {"", "branch a conversation: a new agent with its history so far, as `wake fork` does; bare is the one with the keys, or in main chat the one the sidebar has picked"},
+	timestampsCommand:      {"[on|off|<zone>]", "the time on each message head, in this window; a zone (PT, MT, CT, ET, UTC, local, or an IANA name) sets the clock and turns it on; the setting is kept for this machine"},
 	friendsCommand:         {"[" + strings.Join(friendOptions(), "|") + "]", "the friend on the usage bar; bare opens a picker that previews in the corner"},
+	sinceCommand:           {"", "jump to the \"you left off here\" rule, where the lines that came while you were away begin, and again to come back to the newest line (" + helpRoomOnly + ")"},
+	sentCommand:            {"", "jump to the last message you sent in this pane - main chat, a team chat or a conversation - and again to the one before; Home does the same on an empty box"},
+	awayCommand:            {"", "what happened while you were away: a row per agent with the first line of its last message, blocked ones first; offered on its own when the window comes back after " + awayAfter.String() + " out; l goes to the rule (" + helpRoomOnly + ")"},
 	clearCommand:           {"", "empty main chat in this window (a team chat empties itself); no agent is touched"},
-	effortCommand:          {"", "pick a reasoning level"},
-	modelCommand:           {"", "pick a model"},
+	effortCommand:          {"", "pick a reasoning level in a box you can filter"},
+	modelCommand:           {"", "pick a model by version in a box you can filter, or type an id"},
 }
 
 // newFlagNames are the spawn flags /new takes, read off the table its parser

@@ -41,7 +41,8 @@
 // so the daemon makes the distinction visible and leaves the verb to the
 // operator. It stays conservative in one direction - a self-started turn
 // (--brief lets one) not yet in a tool reads idle while it works, which is
-// harmless where being wrongly silent would invite a kill nobody meant.
+// harmless where being wrongly silent would invite a kill nobody meant. A claude
+// that sends its own state frames closes that gap (claudestate.go).
 
 package daemon
 
@@ -208,11 +209,11 @@ type agent struct {
 	// the report carries the result. See rpc.SessionStatus.Credential.
 	keySource, tokenSource string
 
-	// prs is the GitHub pull requests this session has opened, scraped from the
-	// tool result `gh pr create` prints and carried on the report so a client that
-	// attached after the PR was opened still learns it - Commands' own reason. It
-	// only accumulates; see prs.go and rpc.SessionStatus.PRs.
-	prs []int
+	// prs is the GitHub pull requests this session's tools printed (prs.go), on the report so a
+	// client that attached later learns them. repo is where the session runs, read from repoDir's origin.
+	prs           []rpc.PR
+	freshPRs      []rpc.PR // those named since the last turn end: what prTurnEnded asks GitHub about
+	repo, repoDir string
 
 	// goalCondition is the native /goal this session has set, "" for none. See goal.go.
 	goalCondition string
@@ -260,6 +261,9 @@ type agent struct {
 	// as lastEvent, so a send after a long idle gap is not silent before claude's
 	// first event (stateLocked).
 	owedAt time.Time
+	// claudeSaid is claude's last word on what the session is doing, empty until a
+	// state frame arrives (claudestate.go). Per process: a wake makes a new agent.
+	claudeSaid core.SessionState
 	// claudeID is the session id claude is currently writing this conversation
 	// under, which is the one its transcript is named after. Equal to the
 	// agent's own id until a /clear mints a new one. See observe.
@@ -542,7 +546,10 @@ func (a *agent) observe(ev core.Event) (learned bool) {
 	// - the ev.Subagent==nil gate is the tree's own rule for tool activity (fold,
 	// rollup, checklist all keep it). See prs.go.
 	if ev.Kind == core.KindToolResult && ev.Subagent == nil {
-		a.prs = recordPRs(a.prs, ev.Text)
+		var added []rpc.PR
+		a.prs, added = recordPRs(a.prs, ev.Text, a.ownRepo)
+		a.freshPRs = append(a.freshPRs, added...)
+		a.freshPRs = a.freshPRs[max(len(a.freshPRs)-maxPRs, 0):] // a turn can name more than a session keeps
 	}
 	if ev.Kind == core.KindGoal && ev.Goal != nil {
 		a.goalCondition = foldGoal(a.goalCondition, *ev.Goal)
@@ -622,6 +629,8 @@ func (a *agent) observe(ev core.Event) (learned bool) {
 			delete(a.unstarted, ev.MessageID) // started, or will never run
 		}
 		a.loop = foldWakeup(a.loop, ev, core.LoopKeepsAlive())
+	case core.KindSessionState:
+		a.noteClaudeStateLocked(ev)
 	case core.KindToolUse:
 		// The sidebar's "what is this agent on", and what stateLocked reads as a
 		// tool in flight. ev.Subagent==nil: a subagent's forwarded tool_use is not
@@ -687,58 +696,6 @@ func (a *agent) observe(ev core.Event) (learned bool) {
 	return learned
 }
 
-// noteSent records that Wake asked for a turn, which is what makes a later
-// silence mean something. It reports whether a turn was already owed, which is
-// what unsent needs if the write then fails.
-func (a *agent) noteSent() bool {
-	a.mu.Lock()
-	defer a.mu.Unlock()
-	was := a.owed
-	if !was {
-		a.owedAt = time.Now()
-	}
-	a.owed = true
-	return was
-}
-
-// unsent takes back noteSent after a write that failed: nothing reached claude,
-// so only a turn owed before it - a type-ahead's earlier one - is still owed.
-func (a *agent) unsent(was bool) {
-	if was {
-		return
-	}
-	a.mu.Lock()
-	defer a.mu.Unlock()
-	a.owed = false
-}
-
-// noteUnreachable records that a write to this agent's stdin failed.
-//
-// This is the second half of the liveness policy, and the faster half: it is
-// evidence rather than a timer. A write that fails on a session nobody stopped
-// is the shape of an agent that exited while something it spawned kept its
-// stdout, leaving the pump parked in Scan with Err() nil and Events() open. No
-// amount of waiting would have told anyone; one failed write says so at once.
-//
-// **It is enough to report and deliberately not enough to reclaim.** EPIPE says
-// stdin has no reader, which is not the same as the process being gone - and
-// the gap between those two is a live agent's process group. lostProcess is the
-// caller that may kill, and it is the one that asks the OS first. See its
-// header; the two must not drift, because this comment said "proof" while that
-// one said "not proof" for exactly one revision.
-//
-// A session Wake stopped is excluded, because a write failing after stop is
-// what stop means.
-func (a *agent) noteUnreachable(err error) bool {
-	a.mu.Lock()
-	defer a.mu.Unlock()
-	if a.ended || a.unreachable != nil || a.stopped {
-		return false
-	}
-	a.unreachable = err
-	return true
-}
-
 // stateLocked is the liveness policy, stated once. See the file header for
 // why these are the cases that exist.
 func (a *agent) stateLocked(now time.Time) string {
@@ -763,6 +720,15 @@ func (a *agent) stateLocked(now time.Time) string {
 		// too; a real death still lands via failed-write and OS-probe.
 		return rpc.StateWorking
 	case !a.owed:
+		// Nothing Wake wrote is owed, but claude can be busy all the same: a turn it
+		// started itself, or a background subagent's tail. Its own word says so, and
+		// requires_action counts, since it arrives just before the ask it announces
+		// and the agent must not read idle for that moment. Working and never silent:
+		// silence is a message Wake wrote and claude did not answer, and a subagent can
+		// be quiet past the limit while it works.
+		if a.claudeSaid == core.SessionRunning || a.claudeSaid == core.SessionRequiresAction {
+			return rpc.StateWorking
+		}
 		return rpc.StateIdle
 	case now.Sub(a.lastEvent) >= silenceLimit && now.Sub(a.owedAt) >= silenceLimit:
 		return rpc.StateSilent

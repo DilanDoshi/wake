@@ -90,6 +90,10 @@ const (
 	// as information and is not any.
 	startedUnlabelled = "%s%s started"
 
+	// startedTeams follows either line when the report says the agent is on a
+	// team, so the notice is what the daemon did and never what was asked.
+	startedTeams = " · joined %s"
+
 	// homePrefix is what an operator types for their home directory. A shell
 	// would have expanded it before `wake new` ever saw it; nothing expands it
 	// on the way from a composer, and the daemon refuses a path that is not
@@ -113,11 +117,15 @@ const (
 )
 
 // startedLine is what the room says when an agent it asked for arrives.
-func startedLine(name, label string) string {
-	if label == "" {
-		return fmt.Sprintf(startedUnlabelled, agentPrefix, name)
+func startedLine(name, label string, teams []string) string {
+	line := fmt.Sprintf(startedUnlabelled, agentPrefix, name)
+	if label != "" {
+		line = fmt.Sprintf(startedFormat, agentPrefix, name, label)
 	}
-	return fmt.Sprintf(startedFormat, agentPrefix, name, label)
+	if len(teams) == 0 {
+		return line
+	}
+	return line + fmt.Sprintf(startedTeams, agentPrefix+strings.Join(teams, ", "+agentPrefix))
 }
 
 // newAgent asks the daemon to start an agent, and waits for it the way /fork waits
@@ -135,7 +143,7 @@ func (a App) newAgent(arg string) (App, tea.Cmd) {
 		return a, nil
 	}
 	id := uuid.NewString()
-	a = a.clearDraft().awaitingStart(id)
+	a = a.clearDraft().awaitingStart(id, a.focus)
 	notice.Report("%s", askedFor(req.Name))
 	return a, a.write(newFailed, rpc.Frame{
 		Kind:          rpc.FrameSpawn,
@@ -146,6 +154,7 @@ func (a App) newAgent(arg string) (App, tea.Cmd) {
 		AddDir:        req.AddDir,
 		Debug:         req.Debug,
 		DebugFile:     req.DebugFile,
+		Team:          a.chatTeam(),
 		MaxBudgetUSD:  req.MaxBudgetUSD,
 		FallbackModel: req.FallbackModel,
 		AllowBypass:   req.AllowBypass,

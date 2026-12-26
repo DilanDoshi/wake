@@ -55,7 +55,6 @@ func TestCtrlWClosesThePaneWhateverMenuIsOverIt(t *testing.T) {
 		"/status":                        {func(t *testing.T) App { return inConversation(t, "/status") }, func(a App) bool { return a.statusUI.Open() }},
 		"/usage":                         {func(t *testing.T) App { return inConversation(t, "/usage") }, func(a App) bool { return a.usageUI.Up }},
 		"/workflows":                     {func(t *testing.T) App { return inConversation(t, "/workflows") }, func(a App) bool { return a.workflow.view.Open() }},
-		"/effort (a picker)":             {func(t *testing.T) App { return inConversation(t, "/effort") }, func(a App) bool { return a.picker.Open() }},
 		"/friends (a picker)":            {func(t *testing.T) App { return inConversation(t, "/friends") }, func(a App) bool { return a.picker.Open() }},
 		"nothing":                        {func(t *testing.T) App { return inConversation(t, "") }, func(App) bool { return true }},
 		// The ⇧⇥ confirms are pickers, so they hand ⌃W back and the pane closes with them.
@@ -91,9 +90,11 @@ func TestCtrlWWithATextSurfaceUp(t *testing.T) {
 		open   func(*testing.T) App
 		isOpen func(App) bool
 	}{
-		"the jump box":   {func(t *testing.T) App { return inConversation(t, "").openJump("") }, func(a App) bool { return a.jumpPicker.Open() }},
-		"the help's box": {func(t *testing.T) App { return inConversation(t, "/wake-help") }, func(a App) bool { return a.help.view.Open() }},
-		"the resume box": {resume, func(a App) bool { return a.resumePicker.Open() }},
+		"the jump box":    {func(t *testing.T) App { return inConversation(t, "").openJump("") }, func(a App) bool { return a.jumpPicker.Open() }},
+		"the help's box":  {func(t *testing.T) App { return inConversation(t, "/wake-help") }, func(a App) bool { return a.help.view.Open() }},
+		"the resume box":  {resume, func(a App) bool { return a.resumePicker.Open() }},
+		"the /effort box": {func(t *testing.T) App { return inConversation(t, "/effort") }, func(a App) bool { return a.picker.Open() }},
+		"the /model box":  {func(t *testing.T) App { return inConversation(t, "/model") }, func(a App) bool { return a.picker.Open() }},
 	} {
 		t.Run(name, func(t *testing.T) {
 			a := sf.open(t)

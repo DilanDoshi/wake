@@ -40,6 +40,14 @@ var testParentLeaseRead *os.File
 // surfaces as "the daemon never started listening" with no explanation
 // anywhere.
 func TestMain(m *testing.M) {
+	// gh and the browser opener, by the name this binary is invoked under: the daemon starts them off PATH, and
+	// they inherit whatever marker it holds, so argv[0] is the one thing that cannot be mistaken (fakegh_test.go).
+	switch filepath.Base(os.Args[0]) {
+	case "gh":
+		os.Exit(runFakeGh())
+	case "open", "xdg-open":
+		os.Exit(runFakeOpen())
+	}
 	// And `wake mcp`, which an in-process daemon's manager self-test runs this
 	// binary as. Not when run as the fake claude, whose `claude mcp login` is
 	// fakeClaudeMCP's; core execs claude with Args[0] "claude", never inherited.
@@ -112,6 +120,13 @@ func TestMain(m *testing.M) {
 	friendsKept := filepath.Join(configHome, friendsFile)
 	if err := keepFriend(friendsKept, "none"); err != nil || os.Setenv(friendsFileEnv, friendsKept) != nil {
 		fmt.Fprintln(os.Stderr, "test friends file:", err)
+		os.Exit(1)
+	}
+	// Nor the owner's times (~/.wake/timestamps.json), which default to on: every
+	// wake here keeps them off, so no head carries a time unless its test asks.
+	timestampsKept := filepath.Join(configHome, timestampsFile)
+	if err := keepTimestamps(timestampsKept, false, ""); err != nil || os.Setenv(timestampsFileEnv, timestampsKept) != nil {
+		fmt.Fprintln(os.Stderr, "test timestamps file:", err)
 		os.Exit(1)
 	}
 	code := m.Run()

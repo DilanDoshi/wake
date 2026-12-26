@@ -278,7 +278,7 @@ func TestAShortPaneDrawsTheConfirmWithinTheRoomThePaneHas(t *testing.T) {
 			continue // nothing to choose between: it fits whole, or cannot fit at all
 		}
 		squeezed++
-		out := a.pickerView(60, h, a.focus)
+		out := a.pickerView(60, h, a.focus, "")
 		if got := lipgloss.Height(out); got > room {
 			t.Errorf("height %d: the confirm is %d rows in a menu room of %d:\n%s", h, got, room, stripANSI(out))
 		}

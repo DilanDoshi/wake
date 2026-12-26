@@ -380,19 +380,26 @@ func TestToolCallResolvesItsHeaderShape(t *testing.T) {
 	}
 }
 
-// Derived from the recording rather than asserted: the Bash header shape only
-// works because every recorded call carries both halves, and a corpus where
-// that stops holding fails here with the line that broke it.
-func TestEveryRecordedBashCallCarriesBothHalvesOfItsHeader(t *testing.T) {
-	calls := 0
+// Derived from the recording rather than asserted: the Bash header shape rests
+// on every recorded call carrying a command, and on a description heading it
+// whenever the model gave one. A model may give none (a subagent's recorded call
+// in session-state-subagent-tail.jsonl does not), so that call has no Title
+// and falls back, as the case above says; a corpus where either half is lost
+// fails here with the line that broke it.
+func TestEveryRecordedBashCallCarriesItsHeaderAsTheModelGaveIt(t *testing.T) {
+	calls, undescribed := 0, 0
 	for _, path := range fixtureFiles(t) {
 		for _, d := range decodeFixture(t, path) {
 			if d.Kind != KindToolUse || d.Tool == nil || d.Tool.Name != "Bash" {
 				continue
 			}
 			calls++
-			if d.Tool.Title == "" {
-				t.Errorf("%s:%d Bash call has no Title to head it", path, d.line)
+			described := d.Tool.Input["description"] != nil
+			if !described {
+				undescribed++
+			}
+			if described != (d.Tool.Title != "") {
+				t.Errorf("%s:%d Bash call: description given %v, Title %q: a description heads the call and nothing else does", path, d.line, described, d.Tool.Title)
 			}
 			if d.Tool.Command == "" {
 				t.Errorf("%s:%d Bash call has no Command to draw under it", path, d.line)
@@ -402,5 +409,5 @@ func TestEveryRecordedBashCallCarriesBothHalvesOfItsHeader(t *testing.T) {
 	if calls == 0 {
 		t.Fatal("no Bash tool_use in the corpus: this test proves nothing")
 	}
-	t.Logf("%d recorded Bash calls, all carrying a description and a command", calls)
+	t.Logf("%d recorded Bash calls, %d with no description, all carrying a command", calls, undescribed)
 }

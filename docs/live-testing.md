@@ -555,7 +555,7 @@ prompt length.
 
 The entire suite replays recorded JSONL. **No test has ever run against a live `claude`**, on
 purpose: it is slow, nondeterministic, and costs money per CI run. So every claim about real
-behaviour rests on recordings made once, against **CLI v2.1.228** (re-checked 2026-08-11).
+behaviour rests on recordings made once, against the CLI versions `CLAUDE.md`'s CLI-surface table names (verified at 2.1.356 for v0.1.23).
 *The live run above was made against **2.1.241**, four patch versions past what `CLAUDE.md`'s
 CLI-surface table was verified at; nothing in it contradicted that table.*
 
@@ -609,10 +609,14 @@ CLI-surface table was verified at; nothing in it contradicted that table.*
       a user-defined one survives stream-json mode is unrecorded, and Wake intercepts it either way.
       **If you have one, say so** — it is the single name collision the argument does not cover, and
       the answer decides whether Wake's first command needs renaming.
-- [ ] **`/resume` with nothing parked.** It should say so and name no key. Park shipped, so this is
-      no longer every fleet — `⌃C` and `⌃Q` both fill the book.
-- [ ] **Check your `claude --version`.** If it is not 2.1.228, note it here — every wire finding in
-      `CLAUDE.md` was verified against that build and drift is a real risk.
+- [ ] **`/resume` with nothing parked.** `/resume <name>` or `/resume all` should say `nothing is parked, so there
+      is nothing to bring back` and name both keys that fill the book: `⌃C` parks the conversation you are in, `⌃Q`
+      the fleet on the way out. A bare `/resume` opens the picker whenever this machine has claude sessions on disk;
+      only a machine with none (a scratch `HOME`) reads `nothing to resume: nothing is parked, and there are no
+      claude sessions on this machine`, with the same two keys.
+- [ ] **Check your `claude --version`.** If it is not the version `CLAUDE.md`'s CLI-surface table says it was
+      verified against (2.1.356 at v0.1.23), note it here — every wire finding in `CLAUDE.md` was verified against
+      that build and drift is a real risk.
 
 > `claude --version` on this machine: _______________
 
@@ -832,20 +836,13 @@ The pty tests draw these into a `vt10x` and read the characters back, so *"is it
 covered. What is not is whether it looks and feels like Claude Code's own menu, which is a judgement
 and not an assertion.
 
-- [ ] **`/effort` in main chat, then `/model`.** Both should read as Claude Code's menus rather than
-      as Wake furniture — the palette is the same, so any difference is layout.
-- [ ] **Where the menu sits.** It draws where a permission card draws: the **top** of the main chat pane,
-      which is further from the composer than Claude Code puts its own. That was chosen for
-      consistency with the card rather than measured against the real thing. If it reads wrong, say
-      so — moving it means moving the card too, and that is a decision rather than a fix.
+- [ ] **`/effort` in main chat, then `/model`.** Both should read as the same family as `⌃F`'s box: the
+      frame, the filter line, the rule, the key line. The palette is the same, so any difference is layout.
+- [ ] **Where the menu sits.** Over the composer, as `⌃F`'s box does, in the pane that holds the keys.
 - [ ] **`/effort max` typed by hand, with no menu.** It must reach the agent unchanged. This is the
       whole fence, and it is the thing a regression here would take away silently.
 - [ ] **`@all /effort` with several agents up.** The header should say *how many*, and confirming
       should retune all of them. Watch the cost of doing it at 15–30.
-- [ ] **`/model`, then the last row (`type one…`).** The composer should be left holding `/model `
-      with the cursor after the space, ready to finish. Nothing should have been sent.
-- [ ] **A menu, then start typing.** The menu should get out of the way, and `↵` should send what you
-      typed rather than confirming the menu.
 - [ ] **`wake manager --effort max --model opus`**, then look at the manager's status bar. It should
       report opus. Then `⌃C` and `/resume manager`: it should come back on opus, because the park
       book carries it.
@@ -956,20 +953,22 @@ The menu's data and actions are recorded (`testdata/stream/mcp-control.jsonl`) a
 hand-off is proven on a pty (`cmd/wake/mcpscreen_unix_test.go`) — against a fake `claude mcp
 login`. What only a real server and a real browser can settle:
 
-- [ ] **Authenticate a server that needs it** (`/mcp`, pick a `⚠ needs authentication` row, `↵`
-      on Authenticate). Wake steps aside, `Signing in to <server> for Wake` heads Claude's own
-      sign-in, the browser opens, and approving it brings Wake back with the row `✔ connected`
-      and `<server> signed in · reconnected on …` on the notice row. **The unverified half:** that
-      a *running* agent picks the fresh token up on `mcp_reconnect` rather than needing a restart
-      — the reconnect after a sign-in rests on it. If the row stays `⚠`, park and resume the
-      agent and report it.
-- [ ] **⌃C at the sign-in** cancels the sign-in only: Wake comes back with `✘ sign-in did not
-      finish`, the fleet untouched.
+- [ ] **Authenticate a server that needs it** (`/mcp`, open the page of a `⚠ needs sign-in`
+      server, `↵` on Authenticate). Wake steps aside, `Signing in to <server> for Wake` heads
+      Claude's own sign-in, the browser opens, and approving it brings Wake back with the menu
+      closed on `Signed in and connected to <server>.` on the notice row (` · reconnected on
+      <agents>` follows it when more than one agent was stuck on the server); `/mcp` again shows
+      the server `✔ connected`. **The unverified half:** that a *running* agent picks the fresh
+      token up on `mcp_reconnect` rather than needing a restart — the reconnect after a sign-in
+      rests on it. If the page stays up with `✘ Couldn't reconnect to <server>`, or `/mcp` still
+      shows `⚠ needs sign-in`, park and resume the agent and report it.
+- [ ] **⌃C at the sign-in** cancels the sign-in only: Wake comes back on the server's page with
+      `✘ sign-in did not finish: …` under its rows, the fleet untouched.
 - [ ] **Two agents stuck on the same server**: signing in from one reconnects both.
 - [ ] **claude.ai connectors reach a new agent.** With a connector signed in on claude.ai (Gmail,
       say), start an agent and open `/mcp` on it: the **claude.ai** section lists it `✔ connected`
       within a few seconds, with no action from you, and asking the agent to use it works. A
-      connector never signed in stays `⚠ needs authentication` and says to sign in on claude.ai.
+      connector never signed in stays `⚠ needs sign-in`, and its page says to sign in on claude.ai.
 
 ## The conversation's `@` menu — what only a real machine shows
 

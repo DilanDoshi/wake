@@ -41,7 +41,11 @@ The owner's real fleet runs on `~/.wake`, and the owner's login and usage allowa
   `wake` on the owner's `PATH`, `~/go/bin/wake`, or any binary you did not build; never replace one.
 - **Scrub the environment.** The scripts drop `ANTHROPIC*`, `CLAUDE*`, `CMUX*`, `WAKE_*` and the
   terminal-detection variables: an API key would bill, and a child-session variable stops transcripts being
-  saved.
+  saved. They give back only `WAKE_SOCKET` (and `WAKE_NO_UPDATE_CHECK=1`), so a `WAKE_*` variable a scenario
+  needs (`WAKE_TIMESTAMPS_FILE`, `WAKE_FRIENDS_FILE`, `WAKE_PROJECTS`) goes through the command itself, after the
+  `--`: `scripts/qa-start.sh w1 200 50 "$QA_ROOT/proj/s1" -- env WAKE_TIMESTAMPS_FILE="$QA_ROOT/ts.json" wake new maya`.
+  `qa-start.sh` checks that the candidate exists only when the command is `wake` itself, so with `env` in front,
+  build `$QA_ROOT/bin/wake` first or the owner's installed `wake` is the one that runs.
 - **Live turns need the real `HOME`**, because the login lives there. **Named-fleet verbs** (`wake fleets`,
   `--fleet`, `/wake-name`, `--max-agents`, a stop removing the fleet's directory) run in a **scratch
   `HOME`** (`QA_HOME=$QA_ROOT/home-x QA_NOSOCK=1`, which is refused without the `QA_HOME`): there is no
@@ -199,7 +203,7 @@ list for the owner, the usage the run consumed, **and confirmation of cleanup**:
   directory that holds its files;
 - the matching transcript directories under `~/.claude/projects` (the slug of `/private/tmp/wake-qa/…`) and
   `~/.claude/session-env/<id>` removed by literal path, `~/.claude.json` checked for a key naming `$QA_ROOT`,
-  and `~/.wake/friends.json` byte-identical to before (`/friends` previews without writing; `esc` cancels);
+  and `~/.wake/friends.json` and `~/.wake/timestamps.json` byte-identical to before (`/friends` previews without writing and `esc` cancels; `/timestamps` writes, so a run that tries it names `WAKE_TIMESTAMPS_FILE` under `$QA_ROOT`, as it would `WAKE_FRIENDS_FILE`);
 - the worktree kept until the orchestrator says.
 
 ## The pass bar

@@ -27,6 +27,8 @@ absent — and is not drawn from the bindings.
 | `⌃]` | **Send now** to a working agent: takes your queued messages back and sends them with the draft as one message, which moves a running Bash command to the background and is read in the same turn. In main chat or a team's chat, with an empty box, it hurries the agents holding a line you typed there |
 | `⎋⎋` | Clear a conversation's draft — the first `⎋` interrupts *and* arms, the second clears. On an **idle conversation with no draft**, that second `⎋` opens a rewind picker to an earlier prompt instead — restore the conversation, the code, or both; restoring code previews the files first and takes `↵` twice |
 | `⇞` `⇟` | Scroll the pane with the keys |
+| `End` | Jump to the pane's newest line and follow it again — on an **empty box**; with a draft it moves the caret to the end of the line |
+| `Home` | Jump to the last message **you sent** in this pane (main chat, a team's chat or a conversation); again, to the one before it — on an empty box; with a draft it moves the caret to the start of the line. `/sent` is the same jump as a command |
 | `⌃E` | Expand what the pane folded — a conversation's tool results, or main chat's folded responses — and collapse it again |
 
 A long tool result is cut to its first ten lines with a `… +N lines` footer, so an agent that read a
@@ -34,7 +36,7 @@ A long tool result is cut to its first ten lines with a `… +N lines` footer, s
 and a second press puts them back. It acts on the **pane with the keys** rather than the roster's
 pick, because expanding is about what you are reading.
 
-**In main chat** `⌃E` does the same for the responses main chat folds into a `⤷ … ⌃D open DM` pointer:
+**In main chat** `⌃E` does the same for the responses main chat folds under a `⤷ +N lines · ⌃E or click to expand` pointer:
 it opens every folded response at once, and a second press folds them back. A long response is a
 summary in main chat by design — main chat is a hub, not a place for deep reading — so the
 default stays folded and `⌃E` is the way to see them all in full without leaving main chat. To open
@@ -73,7 +75,7 @@ typed into it, mention and all.
 | `⌃D` | Open the selected agent **into the focused pane** (with the cursor on a team's header, that team's own chat) |
 | `⌃Y` | Open the selected agent, or a team header's chat, in a **new column** |
 | `⌃B` | Open the selected agent, or a team header's chat, **below** the focused pane |
-| `⌃W` | Close the open conversation, or a team's chat (main chat stays); a conversation is read back from its transcript when you open it again. A `/mcp`, `/status`, `/usage` or workflows view over it is closed by the same press; a box with a query being typed in it (the jump box, the resume and help search boxes, the workflows save dialog) keeps the key and closes nothing |
+| `⌃W` | Close the open conversation, or a team's chat (main chat stays); a conversation is read back from its transcript when you open it again. A `/mcp`, `/status`, `/usage`, `/prs` or workflows view over it is closed by the same press; a box with a query being typed in it (the jump, search, `/model` and `/effort` boxes, the resume and help search boxes, the workflows save dialog) keeps the key and closes nothing |
 | `⌃R` | Toggle the activity sidebar |
 | `⌃A` | **Show all** — widen a chat a lone `@name` or `@team` has narrowed back to every agent's lines (inside a channel, back to the channel's), while still addressing them; a second `⌃A` re-narrows |
 | `⇧←` `⇧→` | The keys that step between neighbouring panes. They walk the panes already open — a column the window has slid off screen included — and open nothing, so a direction with no pane in it says so instead of wrapping. There is no vertical version: the lower pane of a split column takes a click, or `⌃F` by name. A conversation that lost its pane to another opened over it comes back with `⌃F`, a click on its row, or `⌃D` on the roster cursor |

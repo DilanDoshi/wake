@@ -416,7 +416,7 @@ var notInTheStatusReport = map[string]string{
 	"Model":          "the model id observed on the session's init frame, the operator's status-bar chrome and not a fact this surface can act on: no verb here changes a running agent's model, spawn_agent's own answer names the one it asked for, and it rides the report only so a client that attached without witnessing an init can still name the model. ConfirmedModel beside it is kept out for the same reason",
 	"Credential":     "where the session's login came from (an environment variable's name, none for a claude.ai login), which is the operator's /status row and the cause of one notice, and nothing this surface can act on: no verb here changes a running agent's login, and a manager told which variable an agent authenticates with has nothing to do with it. It rides the report only so a client that attached late can say it",
 	"Agents":         "the subagent types a session can run, which is the operator's `@agent-<type>` menu and nothing this surface can act on: there is no verb here that addresses a subagent type, and the list is the agent's own (it grows when an agent writes a .claude/agents file), so it is somebody else's words with nothing for a manager to do with them. It rides the report only so a reattached *client* can draw the menu",
-	"PRs":            "the pull requests this session opened, which is the operator's status bar and nothing this surface can act on: there is no PR verb here, and the numbers are scraped from an agent's own tool output (agentAuthored), so they are somebody else's words with nothing for a manager to do with them. It rides the report only so a reattached client can draw the segment",
+	"PRs":            "the pull requests this session opened, which is the operator's status bar and nothing this surface can act on: there is no PR verb here, and the repositories and numbers are scraped from an agent's own tool output (agentAuthored), so they are somebody else's words with nothing for a manager to do with them. It rides the report only so a reattached client can draw the segment",
 	"ContextTokens":  "how full the context is, the operator's status bar and not a fact this surface acts on: there is no /compact or /clear verb here, and it rides the report only so a client that never saw the result frame it comes on can still draw the ctx segment. Unlike Budget it is a live measurement rather than a cap with no progress, but it is still nothing a manager holds a verb for",
 	"Conversation":   "the claude conversation a /clear moved this session onto, which a wake resumes and a client follows. It is a second UUID for one agent, and the manager addresses agents by ID alone - handing it another id for the same agent invites sending to the wrong one, with no verb here that needs it",
 	"ContextWindow":  "the window the context figure is a percentage of, ContextTokens' other half and out for its reason: it rides the report only so a client can compute ctx, and no verb here acts on it",
@@ -450,21 +450,21 @@ func TestAgentStatusReportsEveryFactTheDaemonCarries(t *testing.T) {
 			sentinels[name] = sentinel
 			f.SetString(sentinel)
 		case reflect.Slice:
-			// []string (RequestIDs) and []int (PRs). Filled so the exemption below is
+			// []string (RequestIDs) and []rpc.PR (PRs). Filled so the exemption below is
 			// actually tested: neither must reach the report even though the blocked
-			// line does. A slice of any other element kind is a field this guard was
+			// line does. A slice of any other element type is a field this guard was
 			// never taught, which is a decision, not a skip.
-			switch f.Type().Elem().Kind() {
-			case reflect.String:
+			switch f.Type().Elem() {
+			case reflect.TypeOf(""):
 				sentinels[name] = sentinel
 				f.Set(reflect.ValueOf([]string{sentinel}))
-			case reflect.Int:
-				// A distinct number the report must not carry, so the exemption is
-				// tested the way the string sentinel is.
-				sentinels[name] = "909090"
-				f.Set(reflect.ValueOf([]int{909090}))
+			case reflect.TypeOf(rpc.PR{}):
+				// A distinct repository and number the report must not carry, so the
+				// exemption is tested the way the string sentinel is.
+				sentinels[name] = sentinel
+				f.Set(reflect.ValueOf([]rpc.PR{{Repo: sentinel, Num: 909090}}))
 			default:
-				t.Fatalf("SessionStatus.%s is a slice of %s and this guard only knows []string and []int", name, f.Type().Elem().Kind())
+				t.Fatalf("SessionStatus.%s is a slice of %s and this guard only knows []string and []rpc.PR", name, f.Type().Elem())
 			}
 		}
 	}
