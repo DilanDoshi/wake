@@ -579,7 +579,7 @@ func TestTheManagerStopCommandClaimsNoKey(t *testing.T) {
 // own composer, and a pane opened on it would put the operator in a composer
 // whose unaddressed text goes to the session they are looking at.
 func TestAnArrivingManagerReportsAndOpensNoPane(t *testing.T) {
-	a := newRoomApp(t).withSize(200, 40).awaitingStart("m1")
+	a := newRoomApp(t).withSize(200, 40).awaitingStart("m1", "")
 
 	a = a.applyFrame(rpc.Frame{
 		Kind: rpc.FrameStatusPush,
@@ -603,7 +603,7 @@ func TestAnArrivingManagerReportsAndOpensNoPane(t *testing.T) {
 // scale. Unlike the manager it drafts a mention, so the room's composer names
 // the agent that just started rather than leaving the operator to spell it.
 func TestAnArrivingFreshSpawnPrefillsAMentionAndOpensNoPane(t *testing.T) {
-	a := newRoomApp(t).withSize(200, 40).awaitingStart("a1")
+	a := newRoomApp(t).withSize(200, 40).awaitingStart("a1", "")
 
 	a = a.applyFrame(rpc.Frame{
 		Kind: rpc.FrameStatusPush,
@@ -623,7 +623,7 @@ func TestAnArrivingFreshSpawnPrefillsAMentionAndOpensNoPane(t *testing.T) {
 // A fork or an import still opens its pane: ParentID is what tells it apart
 // from a fresh spawn, and daemon.launch writes a non-empty one for both.
 func TestAnArrivingForkStillOpensItsPane(t *testing.T) {
-	a := newRoomApp(t).withSize(200, 40).awaitingStart("a1")
+	a := newRoomApp(t).withSize(200, 40).awaitingStart("a1", "")
 
 	a = a.applyFrame(rpc.Frame{
 		Kind: rpc.FrameStatusPush,

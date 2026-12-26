@@ -118,7 +118,7 @@ func (a App) rewindTargetsArrived(f rpc.Frame) App {
 	if _, held := a.dms[f.SessionID]; !held {
 		return a
 	}
-	if f.SessionID != a.focus || !a.rewindArmable() || a.picker.Open() || a.statusUI.Open() || a.usageUI.Up || a.jumpPicker.Open() {
+	if f.SessionID != a.focus || !a.rewindArmable() || a.picker.Open() || a.statusUI.Open() || a.usageUI.Up || a.prsUI.Up || a.filterBoxUp() {
 		return a
 	}
 	if len(f.RewindTargets) == 0 {
@@ -310,9 +310,7 @@ func (a App) resetDM(id string) App {
 	if !held {
 		return a
 	}
-	next := *dm
-	next.events, next.marks, next.checklist, next.win = chunked[core.Event]{}, nil, checklist{}, dmWindow{more: dm.win.more}
-	return a.withDM(id, next.withoutSeed().withToolStateOfWhatIsKept().redrawn())
+	return a.withDM(id, dm.emptied())
 }
 
 // View draws it, through the same rows a card and a Picker draw. agent is the

@@ -31,7 +31,7 @@ var (
 func longMenu(t *testing.T, n int) App {
 	t.Helper()
 	fresh(t)
-	return dmApp(nil, Stream{}, "s1", "alex").withAgents("alex").withSize(200, 40).
+	return dmApp(nil, Stream{}, "s1", "alex").withAgents("alex").withSize(200, completionPaneRows).
 		advertising("s1", commandNames(n)...).withDraft("/")
 }
 

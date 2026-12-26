@@ -175,6 +175,34 @@ func TestARoleCrossesTheSocketAndAnOrdinarySpawnCarriesNone(t *testing.T) {
 	}
 }
 
+// A spawn's team crosses the socket under its own key and costs an ordinary
+// spawn nothing: empty is every existing client, and a build from before reads
+// the key as nothing and starts the agent on no team.
+func TestASpawnsTeamCrossesTheSocketAndAnOrdinarySpawnCarriesNone(t *testing.T) {
+	var buf bytes.Buffer
+	if err := WriteFrame(&buf, Frame{Kind: FrameSpawn, SessionID: "id-1", Team: "backend"}); err != nil {
+		t.Fatalf("WriteFrame: %v", err)
+	}
+	var raw map[string]any
+	if err := json.Unmarshal(buf.Bytes(), &raw); err != nil {
+		t.Fatalf("decode the bytes written: %v", err)
+	}
+	if raw["team"] != "backend" {
+		t.Errorf("the frame on the wire is %s, and its `team` key is %v", buf.String(), raw["team"])
+	}
+	frames, _ := ReadFrames(strings.NewReader(`{"kind":"spawn","session_id":"id-1","team":"backend"}` + "\n"))
+	if got := recv(t, frames); got.Team != "backend" {
+		t.Errorf("team = %q, want %q", got.Team, "backend")
+	}
+	buf.Reset()
+	if err := WriteFrame(&buf, Frame{Kind: FrameSpawn, SessionID: "id-1"}); err != nil {
+		t.Fatalf("WriteFrame: %v", err)
+	}
+	if strings.Contains(buf.String(), "team") {
+		t.Errorf("an ordinary spawn carries %q: the key must be absent, not blank", buf.String())
+	}
+}
+
 // The role's wire word is pinned for the reason every frame kind is: a second
 // client matches on the literal without sharing this package.
 //
@@ -229,7 +257,7 @@ func TestALostMarkCrossesTheSocketAndCostsAnOrdinaryFrameNothing(t *testing.T) {
 // per-token path: a bool of its own after the strings grew it a word and cost a
 // fleet's second 8%. Lost and More sit in the padding after Now, and the pointer
 // behind them stays one word on.
-func TestLostAndMoreSitBesideNowInTheFramesPadding(t *testing.T) {
+func TestLostMoreAroundAndBehindSitBesideNowInTheFramesPadding(t *testing.T) {
 	var f Frame
 	if gap := unsafe.Offsetof(f.Lost) - unsafe.Offsetof(f.Now); gap != 1 {
 		t.Errorf("Lost is %d bytes after Now, want 1: it grew the Frame, which every event copies", gap)
@@ -237,8 +265,14 @@ func TestLostAndMoreSitBesideNowInTheFramesPadding(t *testing.T) {
 	if gap := unsafe.Offsetof(f.More) - unsafe.Offsetof(f.Now); gap != 2 {
 		t.Errorf("More is %d bytes after Now, want 2: it grew the Frame, which every event copies", gap)
 	}
+	if gap := unsafe.Offsetof(f.Around) - unsafe.Offsetof(f.Now); gap != 3 {
+		t.Errorf("Around is %d bytes after Now, want 3: it grew the Frame, which every event copies", gap)
+	}
+	if gap := unsafe.Offsetof(f.Behind) - unsafe.Offsetof(f.Now); gap != 4 {
+		t.Errorf("Behind is %d bytes after Now, want 4: it grew the Frame, which every event copies", gap)
+	}
 	if gap := unsafe.Offsetof(f.Event) - unsafe.Offsetof(f.Now); gap != unsafe.Sizeof(f.Event) {
-		t.Errorf("Event is %d bytes after Now, want one word: the three bools should share it", gap)
+		t.Errorf("Event is %d bytes after Now, want one word: the five bools should share it", gap)
 	}
 }
 

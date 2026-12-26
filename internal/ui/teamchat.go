@@ -32,6 +32,15 @@ func teamChatID(team string) string { return teamChatPrefix + team }
 // teamChatTeam is the team a pane id names, when it names a team chat.
 func teamChatTeam(id string) (string, bool) { return strings.CutPrefix(id, teamChatPrefix) }
 
+// chatTeam is the team of the group chat holding the keys, or "" in main chat, a
+// conversation and the no-team chat, whose agents wear none.
+func (a App) chatTeam() string {
+	if team, chat := teamChatTeam(a.focus); chat && team != core.NoTeamName {
+		return team
+	}
+	return ""
+}
+
 // pickedTeam is the team whose header the roster cursor is on: pickedHeader's, but
 // never `all`, which is a channel and no team and has no chat to open.
 func (a App) pickedTeam() (string, bool) {
@@ -105,6 +114,7 @@ func (a App) seededChat(team, key string) Room {
 	r.sel, r.csel = marked{}, marked{}
 	r.focus, r.focusName, r.narrowed = "", "", r.narrowDefault
 	r.expandAll, r.expanded, r.lineMoves, r.trimmed = false, nil, nil, 0
+	r.catchup.cache, r.catchup.sent = newMarksCache(), sentCursor{} // its own measure and its own place
 	return r.rederived()
 }
 

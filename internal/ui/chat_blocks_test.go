@@ -11,6 +11,7 @@ package ui
 // width-adaptivity is the whole of what "variable sizing" bought.
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 
@@ -44,7 +45,10 @@ func TestAShortReplyIsShownWholeAndNamesWhoSaidIt(t *testing.T) {
 	}
 }
 
-func TestAReplyTallerThanTheCapBecomesAPointerIntoTheDM(t *testing.T) {
+// Past the cap a reply is its first replyFoldRows rows and a pointer that says
+// how many rows it hides and how to open them, in the unit a peer's fold counts
+// in. The DM hint stays: that is where a long reply is read in earnest.
+func TestAReplyTallerThanTheCapFoldsToItsFirstRowsAndAPointer(t *testing.T) {
 	// Many short paragraphs: each is a rendered row with a blank between, so this
 	// is unambiguously past any row cap without depending on wrap width.
 	long := "token refresh.\n\n" + strings.Repeat("more on the token refresh.\n\n", roomInlineRows+5)
@@ -55,52 +59,73 @@ func TestAReplyTallerThanTheCapBecomesAPointerIntoTheDM(t *testing.T) {
 		roomWidth,
 		false,
 	)
-	if !strings.Contains(b.text, openDMHint) {
-		t.Errorf("a reply far taller than the %d-row cap was drawn as content. The boundary is a surface boundary, not a display nicety - the room is a hub and deep reading is DM work:\n%s", roomInlineRows, b.text)
+	rows := renderedRows(renderMarkdown(strings.TrimSpace(long), roomWidth))
+	lines := strings.Split(b.text, "\n")
+	if len(lines) != 1+replyFoldRows+1 {
+		t.Fatalf("a fold is a header, %d rows and a pointer; got %d lines:\n%s", replyFoldRows, len(lines), b.text)
+	}
+	want := fmt.Sprintf("⤷ +%d lines · ⌃E or click to expand · ⌃D open DM", rows-replyFoldRows)
+	if got := ansi.Strip(lines[len(lines)-1]); got != want {
+		t.Errorf("the pointer reads %q, want %q", got, want)
 	}
 	if !strings.Contains(b.text, "token refresh") {
-		t.Errorf("the pointer shows nothing of what was said, so there is no way to judge whether to open it:\n%s", b.text)
-	}
-	if lines := strings.Count(b.text, "\n") + 1; lines > 1+roomCollapseLines+1 {
-		t.Errorf("the pointer is %d lines; a header, %d lines of preview and the key is the whole of it", lines, roomCollapseLines)
+		t.Errorf("the fold shows nothing of what was said, so there is no way to judge whether to open it:\n%s", b.text)
 	}
 }
 
-// A folded room reply shows the response's real output-token count - the number
-// Claude reported for that message - rather than a word count.
-func TestAFoldedReplyShowsItsTokenCount(t *testing.T) {
-	long := "token refresh.\n\n" + strings.Repeat("more on the token refresh.\n\n", roomInlineRows+5)
-	b := roomBlock(
-		core.Event{Kind: core.KindAssistantText, Text: long, OutputTokens: 210},
-		Agent{ID: "s1", Name: "sydney", Label: "auth-fix"},
-		Agent{},
-		roomWidth,
-		false,
-	)
-	if !strings.Contains(b.text, "210 tokens") {
-		t.Errorf("the folded reply did not show its token count:\n%s", b.text)
-	}
-	if strings.Contains(b.text, "words") {
-		t.Errorf("the folded reply still counts words:\n%s", b.text)
+// replyFoldRows is how much of a long reply stays on screen. Six holds a short
+// paragraph and the list under it - what a reader needs to say whether it is for
+// them - where the two it replaced held one row and the blank under it
+// (decisions.md, the fold's entry).
+func TestAReplyFoldKeepsSixRows(t *testing.T) {
+	if replyFoldRows != 6 {
+		t.Errorf("replyFoldRows = %d, want 6", replyFoldRows)
 	}
 }
 
-// A reply that arrived without a usage count drops the figure rather than
-// showing a zero it cannot stand by - the open-DM hint is all that remains.
-func TestAFoldedReplyWithNoTokenCountShowsNoFigure(t *testing.T) {
-	long := "token refresh.\n\n" + strings.Repeat("more on the token refresh.\n\n", roomInlineRows+5)
-	b := roomBlock(
-		core.Event{Kind: core.KindAssistantText, Text: long, OutputTokens: 0},
-		Agent{ID: "s1", Name: "sydney"},
-		Agent{},
-		roomWidth,
-		false,
-	)
-	if !strings.Contains(b.text, openDMHint) {
-		t.Fatalf("precondition: the reply should still collapse to a pointer:\n%s", b.text)
+// The DM hint is the pointer's last words, and a narrow pane cuts a pointer. A
+// hint cut to `⌃…` reads worse than none, so it goes whole or not at all.
+func TestAFoldDropsTheDMHintWholeWhenItDoesNotFit(t *testing.T) {
+	long := "an opening.\n\n" + strings.Repeat("more of the reply.\n\n", roomInlineRows+5)
+	for _, w := range []int{roomWidth, 40} {
+		b := roomBlock(core.Event{Kind: core.KindAssistantText, Text: long}, Agent{Name: "sydney"}, Agent{}, w, false)
+		last := ansi.Strip(b.text[strings.LastIndex(b.text, "\n")+1:])
+		hasHint := strings.HasSuffix(last, openDMHint)
+		if hasHint != (w == roomWidth) || strings.Contains(last, "…") || !strings.HasSuffix(strings.TrimSuffix(last, " · "+openDMHint), "click to expand") {
+			t.Errorf("width %d: the pointer reads %q (hint kept whole: %v)", w, last, hasHint)
+		}
 	}
-	if strings.Contains(b.text, "tokens") || strings.Contains(b.text, "words") {
-		t.Errorf("a reply with no usage showed a length figure it cannot back up:\n%s", b.text)
+}
+
+// The fold that Dilan met kept two rows and the first of them was a one-line
+// paragraph, so the second was the blank under it and the reader saw one line.
+func TestAFoldReachesPastAOneLineOpeningParagraph(t *testing.T) {
+	long := "Staging note dismissed, thanks.\n\n**SECOND PARAGRAPH** of the reply.\n\n- first point\n- second point\n\n" +
+		strings.Repeat("and more reasoning.\n\n", roomInlineRows+5)
+	b := roomBlock(
+		core.Event{Kind: core.KindAssistantText, Text: long},
+		Agent{Name: "sydney"}, Agent{}, roomWidth, false,
+	)
+	if !strings.Contains(b.text, "SECOND PARAGRAPH") || !strings.Contains(b.text, "second point") {
+		t.Errorf("the fold stops at the first paragraph's blank row:\n%s", b.text)
+	}
+}
+
+// A fold counts what it hides. The figure it used to carry was the usage on the
+// assistant frame, which claude writes when the message starts (partial-turn.jsonl:
+// 2 on the frame, 788 on the message's own message_delta and result), so a long
+// reply read "8 tokens".
+func TestAFoldedReplyCountsLinesAndNamesNoTokens(t *testing.T) {
+	long := "an opening.\n\n" + strings.Repeat("more of the reply.\n\n", roomInlineRows+5)
+	b := roomBlock(
+		core.Event{Kind: core.KindAssistantText, Text: long},
+		Agent{ID: "s1", Name: "sydney"}, Agent{}, roomWidth, false,
+	)
+	if strings.Contains(b.text, "token") || strings.Contains(b.text, "words") {
+		t.Errorf("a fold names a length figure it cannot stand by:\n%s", b.text)
+	}
+	if !strings.Contains(b.text, " lines · ") {
+		t.Errorf("a fold does not say how many lines it hides:\n%s", b.text)
 	}
 }
 
@@ -191,7 +216,7 @@ func TestTheSameReplyShowsAtWideWidthAndCollapsesInANarrowColumn(t *testing.T) {
 		t.Errorf("a plan that renders %d rows at %d cols (cap %d) was collapsed, so the room hid what it had room to show:\n%s", wideRows, wide, roomInlineRows, w.text)
 	}
 	n := roomBlock(core.Event{Kind: core.KindAssistantText, Text: plan}, Agent{Name: "sydney"}, Agent{}, narrow, false)
-	if !strings.Contains(n.text, openDMHint) {
+	if !strings.Contains(n.text, foldWords) {
 		t.Errorf("the same plan renders %d rows at %d cols (cap %d) and was still drawn whole, so a narrow column got a wall of text:\n%s", narrowRows, narrow, roomInlineRows, n.text)
 	}
 }
@@ -271,7 +296,7 @@ func TestYourOwnRoomTurnAlignsWithAnAgentsReply(t *testing.T) {
 	const body = "check the retry header on a 401 refresh path and then report what you find"
 
 	// Where an agent's prose starts in the room, off the real agentSaid render.
-	reply := agentSaid(body, 0, Agent{Name: "sydney"}, w, false)
+	reply := agentSaid(body, Agent{Name: "sydney"}, w, false)
 	want := indentOf(stripANSI(reply), "check")
 	if want != bodyIndent {
 		t.Fatalf("precondition: an agent's room reply starts at column %d, not bodyIndent (%d)", want, bodyIndent)

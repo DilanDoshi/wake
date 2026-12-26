@@ -194,7 +194,7 @@ func TestCtrlCStillParksWhenAResizeHidAllOfTheBox(t *testing.T) {
 // down, and a rewind picker's late reply does not open under it.
 func TestALateMenuDoesNotLeaveTwoUp(t *testing.T) {
 	a := jumpOpened(t, blueFleet(t, 140, 40))
-	if a = a.openResume(twoRows(), 0, false); a.jumpPicker.Open() {
+	if a = a.openResume(twoRows(), 0); a.jumpPicker.Open() {
 		t.Error("a resume walk that landed after ⌃F left the box up under its picker")
 	}
 

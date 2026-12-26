@@ -87,7 +87,10 @@ const repoRoot = "../.."
 // split out of vocabulary.go by subject when two merged branches took it past
 // the hard max (decisions.md, 2026-10-07). The eighth, account.go, is
 // 2026-10-17's: the signed-in account in Claude's config file and the reset a
-// usage-limit message names, read to resume the agents a limit stopped.
+// usage-limit message names, read to resume the agents a limit stopped. The
+// ninth, state.go, is 2026-12-23's: claude's own word on whether a session is
+// running, idle or waiting on an ask, a frame of its own that the daemon reads
+// into an agent's state.
 var airlockFiles = wordSet([]string{
 	"internal/core/protocol.go",
 	"internal/core/wire.go",
@@ -97,6 +100,7 @@ var airlockFiles = wordSet([]string{
 	"internal/core/control.go",
 	"internal/core/ask.go",
 	"internal/core/account.go",
+	"internal/core/state.go",
 })
 
 // claudeWireVocabulary is what a file must not name outside the airlock.
@@ -119,6 +123,9 @@ var claudeWireVocabulary = wordSet([]string{
 	"assistant", "control_request", "control_response",
 	"control_cancel_request",
 	"command_lifecycle", "rate_limit_event", "conversation_reset",
+	// claude's own word on what a session is doing (state.go), and the one value
+	// of it that is nothing but claude's.
+	"session_state_changed", "requires_action",
 
 	// The token stream, under --include-partial-messages: the frame, the one
 	// of seven streaming event types Wake reads, and the one of five delta
@@ -256,8 +263,10 @@ var claudeWireVocabulary = wordSet([]string{
 	// is the Workflow tool's own input key, also on the record; workflowProgress
 	// is the record's snapshot wrapper, distinct from the stream's
 	// workflow_progress above. Wake's own word for the whole record is
-	// WorkflowRun. See DecodeWorkflowRun.
-	"workflowName", "summary", "startTime", "totalTokens", "script", "workflowProgress",
+	// WorkflowRun. See DecodeWorkflowRun. "runId" is the record's own id, the
+	// handle the Workflow tool's resumeFromRunId takes (findings.md, section 8);
+	// WorkflowRun.RunID is Wake's.
+	"workflowName", "summary", "startTime", "totalTokens", "script", "workflowProgress", "runId",
 
 	// The Agent SDK's stopTask(taskId) (findings.md §6), the wire form of the
 	// control_request EncodeStopTask sends. "task_id" is already policed above.
@@ -376,7 +385,7 @@ var claudeWireVocabulary = wordSet([]string{
 	// The plan's usage windows on rate_limit_info, which the session bar reads
 	// (account.go's sessionUsage).
 	"rateLimitType", "unifiedWindows", "five_hour", "seven_day", "utilization", "resetsAt",
-	"allowed_warning",
+	"allowed_warning", "seven_day_overage_included",
 
 	// How full the window is. Every one of these is unmistakably Claude's
 	// accounting: nothing above the airlock computes a context percentage from
@@ -550,6 +559,9 @@ var deliberatelyGeneric = wordSet([]string{
 	// A session registry record's process id: Wake's own roster spells it too.
 	"pid",
 	"input", "text", "description", "state", "request", "response",
+	// Two of claude's three session states (state.go): plain words. The third,
+	// requires_action, is claude's alone and policed above.
+	"running", "idle",
 	// The /usage report's limit kinds and fields, and a transcript derivation's:
 	// words any program uses.
 	"session", "limits", "kind", "percent", "scope", "via", "fork",
@@ -908,7 +920,13 @@ var notNamedByTheAirlock = map[string]string{
 // 283 → 285: "apiKeySource" and "tokenSource", where a session's login came from,
 // read off init and an initialize receipt's account. api-error-env-key.jsonl,
 // api-error-env-token.jsonl.
-const policedWordCount = 285
+// 285 → 286: "seven_day_overage_included", the weekly window older claudes name in a
+// warning, which the warning line names as the week. partial-turn.jsonl.
+// 286 → 288: "session_state_changed" and "requires_action", claude's own word on
+// what a session is doing, read in state.go (session-state-*.jsonl, 2026-12-23).
+// 288 → 289: "runId", the run record's own id a workflow relaunch names.
+// testdata/workflow/run-agent-error.json.
+const policedWordCount = 289
 
 // notWireVocabulary is every remaining string the airlock names: Wake's own
 // error text and the formatting constants. Import paths are skipped
@@ -1304,7 +1322,6 @@ var notInTheCorpus = map[string]string{
 	"cancel_queued":               "outbound only; a recording of stdout cannot contain it",
 	"interrupt":                   "outbound only; a recording of stdout cannot contain it",
 	"set_permission_mode":         "outbound only; the corpus holds its receipts, not the requests",
-	"deny":                        "outbound only; the behavior value Wake writes",
 	"rewind_conversation":         "outbound only; a recording of stdout cannot contain it",
 	"target_message_uuid":         "outbound only; rewind request field Wake writes",
 	"last_seen_user_message_uuid": "outbound only; rewind request field Wake writes",
@@ -1520,8 +1537,8 @@ func TestTheThreeListsDoNotOverlap(t *testing.T) {
 
 // The airlock is a set of files in one package, and saying so is what stops
 // the set being widened into an exemption for somewhere else.
-func TestTheAirlockIsEightFilesInInternalCore(t *testing.T) {
-	const want = 8
+func TestTheAirlockIsNineFilesInInternalCore(t *testing.T) {
+	const want = 9
 	if len(airlockFiles) != want {
 		t.Errorf("the airlock is %d files, want %d - if that is deliberate, CLAUDE.md's rule and protocol.go's header both name the set and must change with it", len(airlockFiles), want)
 	}

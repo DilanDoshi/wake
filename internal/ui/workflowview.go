@@ -90,9 +90,12 @@ type WorkflowView struct {
 	Expanded bool // Activity draws each call's input and the start of its result
 	Scroll   int  // the agent level's first body row
 
-	// Armed is a stop x has armed on the open run, drawn until ↵ confirms it,
-	// any other key takes it back, or the run ends under it.
+	// Armed is a stop x has armed on the open run - or, with Relaunch set, a
+	// relaunch p has - drawn until ↵ confirms it, any other key takes it back,
+	// or the run leaves what it needs (running to stop, stopped or failed to
+	// relaunch). Relaunch means nothing while Armed is false.
 	Armed    bool
+	Relaunch bool
 	Save     *saveDialog // the save dialog over the run level, nil while closed
 	Personal string      // where the daemon puts a personal-scope save, off its latest runs reply
 	blurred  bool        // the window lacks the keyboard, so the dialog draws no caret; set at draw time
@@ -109,7 +112,11 @@ func (v WorkflowView) Open() bool { return v.Up }
 type workflowState struct {
 	view WorkflowView
 	disk map[string][]core.WorkflowRun // each session's runs off disk, replaced per reply
-	asks []string                      // sessions owed a FrameWorkflows; Update's drain writes them
+	// relaunched holds the runs this view has asked an agent to relaunch, by
+	// session and task, so p is withheld on one while its relaunch runs. Replaced,
+	// never mutated, as disk is.
+	relaunched map[[2]string]bool
+	asks       []string // sessions owed a FrameWorkflows; Update's drain writes them
 
 	transcript agentTranscript    // the open agent's own transcript, its latest reply; nothing else's is kept
 	asked      core.WorkflowAgent // the open agent as it stood when it was last asked for
@@ -334,7 +341,9 @@ func (v WorkflowView) runKey(m tea.KeyMsg, runs []workflowRunView) WorkflowView 
 	case m.Type == tea.KeyRunes && string(m.Runes) == "f":
 		v.Filter, v.Agent = v.Filter.next(), 0
 	case m.Type == tea.KeyRunes && string(m.Runes) == "x" && run.Status == core.TaskRunning:
-		v.Armed = true
+		v.Armed, v.Relaunch = true, false
+	case m.Type == tea.KeyRunes && string(m.Runes) == "p" && canRelaunch(run):
+		v.Armed, v.Relaunch = true, true
 	case m.Type == tea.KeyRunes && string(m.Runes) == "s":
 		v.Save = &saveDialog{Name: run.Name, Scope: rpc.ScopeProject}
 	case m.Type == tea.KeyUp:
@@ -412,9 +421,13 @@ func (v WorkflowView) back(runs []workflowRunView) WorkflowView {
 // and the daemon's gate is the authority: its answer is the run's own ending
 // frames, not a receipt.
 func (a App) armedKey(m tea.KeyMsg) (App, tea.Cmd) {
-	a.workflow.view.Armed = false
+	relaunch := a.workflow.view.Relaunch
+	a.workflow.view.Armed, a.workflow.view.Relaunch = false, false
 	if m.Type != tea.KeyEnter {
 		return a, nil
+	}
+	if relaunch {
+		return a.relaunchRun()
 	}
 	run, _ := a.stoppable() // workflowKeyed's settledArm has just held the arm to a running run
 	return a, a.write(workflowStopFailed, rpc.Frame{Kind: rpc.FrameStopRun, SessionID: run.Session,
@@ -432,10 +445,15 @@ func (a App) observedStop(sessionID string, ev core.Event) App {
 }
 
 // settledArm takes an armed stop back once its run has left running, so an
-// ending that folds in under the arm leaves ↵ nothing to confirm.
+// ending that folds in under the arm leaves ↵ nothing to confirm - and an
+// armed relaunch once its run is no longer one that can be, as when the
+// relaunch itself has moved the run's record on to a new task.
 func (a App) settledArm() App {
-	if a.workflow.view.Armed {
-		_, a.workflow.view.Armed = a.stoppable()
+	switch v := &a.workflow.view; {
+	case v.Armed && v.Relaunch:
+		_, v.Armed = a.relaunchable()
+	case v.Armed:
+		_, v.Armed = a.stoppable()
 	}
 	return a
 }

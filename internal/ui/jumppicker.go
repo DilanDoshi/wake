@@ -78,18 +78,25 @@ func (a App) jumpCursorAgent() (Agent, bool) {
 	return found[jumpIndex(found, a.jumpPicker.Cursor)], true
 }
 
-// jumpRoom is the rows the pane holding the keys has for the box, under a card it
+// boxRoom is the rows the pane holding the keys has for the box, under a card it
 // is drawing. Below one it cannot be drawn, and a box nobody can see must not take ↵.
-func (a App) jumpRoom() int {
+func (a App) boxRoom() int {
+	room := a.paneRoom()
+	if w, _, ok := a.paneSize(a.focus); ok {
+		if card := a.cardBlock(a.focus, w, false); card != "" {
+			room -= lipgloss.Height(card)
+		}
+	}
+	return room
+}
+
+// paneRoom is the rows the pane holding the keys can give a menu drawn over its composer.
+func (a App) paneRoom() int {
 	w, h, ok := a.paneSize(a.focus)
 	if !ok {
 		return 0
 	}
-	room := a.menuRoom(a.focus, w, h)
-	if card := a.cardBlock(a.focus, w, false); card != "" {
-		room -= lipgloss.Height(card)
-	}
-	return room
+	return a.menuRoom(a.focus, w, h)
 }
 
 // openJump puts the box up over the pane that holds the keys, with the filter
@@ -99,12 +106,13 @@ func (a App) openJump(query string) App {
 	case len(a.fleet.OnRoster()) == 0:
 		notice.Report("%s", noJumpTarget)
 		return a
-	case a.jumpRoom() < 1:
+	case a.boxRoom() < 1:
 		notice.Report("%s", jumpTooShort)
 		return a
 	}
-	a = a.closePicker().closeRewind().pageHome(a.focus) // a card's page the wheel moved has the box off screen
+	a = a.closePicker().closeRewind().closeSearch().pageHome(a.focus) // a card's page the wheel moved has the box off screen
 	a.statusUI, a.usageUI = StatusView{}, UsageView{}
+	a = a.closePRs()
 	a.jumpPicker = JumpPicker{up: true, Pane: a.focus, Query: query}
 	return a.jumpHomed()
 }
@@ -141,7 +149,7 @@ func (a App) jumpKey(m tea.KeyMsg) (App, tea.Cmd, bool) {
 		model, cmd, _ := a.closeJump().park()
 		return model.(App), cmd, true
 	}
-	if a.focus != a.jumpPicker.Pane || a.jumpRoom() < 1 {
+	if a.focus != a.jumpPicker.Pane || a.boxRoom() < 1 {
 		// withFocus closes the first; a resize can leave no room for the box. Handled,
 		// because a key a surface declines is one whose App its caller throws away.
 		return a.closeJump(), nil, true
@@ -164,8 +172,8 @@ func (a App) jumpKey(m tea.KeyMsg) (App, tea.Cmd, bool) {
 		return a.openJumped(App.openBelow), nil, true
 	case tea.KeyCtrlD:
 		return a.openJumped(App.openDMWith), nil, true
-	case tea.KeyBackspace, tea.KeySpace, tea.KeyRunes, tea.KeyLeft, tea.KeyRight, tea.KeyHome, tea.KeyEnd,
-		tea.KeyDelete, tea.KeyCtrlH, tea.KeyCtrlU, tea.KeyCtrlK:
+	}
+	if editsQuery(m.Type) {
 		return a.editJump(m), nil, true
 	}
 	return a, nil, true
@@ -236,12 +244,12 @@ func (a App) jumpView(id string, width, height int, over string) string {
 
 func (a App) jumpBox(width, room int) string {
 	w := max(width, minBlockWidth)
-	inner := max(w-cardFrameWidth, 1)
+	inner := queryInner(width)
 	found, total := a.jumpMatches()
 	cur := jumpIndex(found, a.jumpPicker.Cursor)
 	// The height is the roster's, never the matches': a box that shrank as the filter
 	// narrowed would move the room above it, and the composer under it, on every key.
-	size := min(room-jumpChrome, jumpRows, total)
+	size := querySize(room, total)
 	if size < 1 {
 		return a.jumpCompact(found, total, cur, w, room)
 	}
@@ -253,11 +261,9 @@ func (a App) jumpBox(width, room int) string {
 	for i := from; i < to; i++ {
 		listed = append(listed, a.jumpRow(found[i], i == cur, inner))
 	}
-	rows := append([]string{jumpFilter(a.jumpPicker.Query, a.jumpPicker.Back, inner), HintStyle.Render(strings.Repeat("─", max(inner-1, 1)))}, filledTo(listed, size)...)
 	head := fmt.Sprintf("jump to agent · %d of %d", len(found), total)
 	foot := joinedWords(" · ", countWords(from, len(found)-to), jumpKeys)
-	body := lipgloss.NewStyle().PaddingLeft(1).Render(strings.Join(rows, "\n"))
-	return titledBox(body, w, BoxStyle.Padding(0), head, foot, AccentStyle, HintStyle)
+	return queryBox(w, head, foot, queryFilter(a.jumpPicker.Query, a.jumpPicker.Back, jumpHint, inner), listed, size)
 }
 
 // jumpCompact is the box in a pane with too few rows for it: the filter line over
@@ -267,17 +273,7 @@ func (a App) jumpCompact(found []Agent, total, cur, width, room int) string {
 	if len(found) > 0 {
 		row = a.jumpRow(found[cur], true, width)
 	}
-	if room <= 1 {
-		return row
-	}
-	status := fmt.Sprintf("⌕ %s · %d of %d", a.jumpPicker.Query, len(found), total)
-	return HintStyle.Render(ansi.Truncate(status, width, ellipsis)) + "\n" + row
-}
-
-// jumpFilter is the filter line in width cells: the search glyph, what is typed or the hint, a caret.
-func jumpFilter(query string, back, width int) string {
-	const glyph = "⌕ "
-	return AccentStyle.Render(glyph) + withCaret(query, back, jumpHint, jumpCaret, width-ansi.StringWidth(glyph))
+	return queryCompact(a.jumpPicker.Query, len(found), total, row, width, room)
 }
 
 // jumpRow is one agent: the cursor, its glyph and name in its own hue, its team, and

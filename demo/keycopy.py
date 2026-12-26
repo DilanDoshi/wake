@@ -139,6 +139,18 @@ KEY_GROUPS = [
             ),
             key(["⇞⇟"], "Scroll", "Scrolls the pane by a page.", ("⇞",), ("⇟",)),
             key(
+                ["End"],
+                "Newest line",
+                "Jumps to the newest line of the pane. Only with nothing typed: with a draft it moves the caret.",
+                ("End",),
+            ),
+            key(
+                ["Home"],
+                "Last message you sent",
+                "Jumps to the last message you sent in this pane, and again to the one before. Only with nothing typed.",
+                ("Home",),
+            ),
+            key(
                 ["⌃E"],
                 "Expand",
                 "Opens what the pane has folded away, such as tool results and long "

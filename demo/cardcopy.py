@@ -179,7 +179,8 @@ CARD_GROUPS = [
                 "account's five-hour and weekly limits and when each resets, every live "
                 "agent's model, turns, tokens and context left with a fleet total (press "
                 "<code>s</code> to sort), and tokens by model. <code>/usage @omar</code> "
-                "opens it with omar's row highlighted. It is read-only, and nothing is sent "
+                "opens it with omar's row highlighted and its models listed under it, the way "
+                "Claude's own usage page lists them, without a dollar figure. It is read-only, and nothing is sent "
                 "to any agent.",
             ),
             card(
@@ -250,7 +251,10 @@ CARD_GROUPS = [
                 "Find any session with /resume",
                 "<code>/resume</code> opens a picker of your parked and past sessions that "
                 "you can search by typing. A session you resume comes back under the name it "
-                "had.",
+                "had. Tick several with <code>⇥</code>, or every row the search shows with "
+                "<code>⌃A</code>, and <code>↵</code> brings them all back at once; a fleet at "
+                "its cap wakes every parked one and gives the slots that are left to saved "
+                "conversations, and what is left stays in the picker, named.",
             ),
             card(
                 "Named fleets",

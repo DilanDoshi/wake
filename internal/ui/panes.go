@@ -22,6 +22,9 @@ import (
 // reason Fleet copies. It is the one write path into dms, so there is one place
 // for that to be true.
 func (a App) withDM(id string, dm DM) App {
+	if !dm.stamps.same(a.stamps) { // a conversation opened later is born with the window's setting
+		dm = dm.withStamps(a.stamps)
+	}
 	was, held := a.dms[id]
 	next := make(map[string]*DM, len(a.dms)+1)
 	maps.Copy(next, a.dms)
@@ -540,6 +543,9 @@ func (a App) closeModalsExcept(f string) App {
 	if a.jumpPicker.Open() && a.jumpPicker.Pane != f {
 		a = a.closeJump() // drawn over its pane only: left open it would read keys undrawn
 	}
+	if a.searchBox.Open() && a.searchBox.Pane != f {
+		a = a.closeSearch() // and so is the search box
+	}
 	if a.rewind.Session != "" && a.rewind.Session != f {
 		// Hygiene rather than a second gate - rewindKey already refuses to
 		// act on a picker whose Session is not a.focus. Without this, tabbing
@@ -564,6 +570,9 @@ func (a App) closeModalsExcept(f string) App {
 	}
 	if a.usageUI.Up && a.usageUI.Pane != f {
 		a = a.closeUsage() // and /usage's
+	}
+	if a.prsUI.Up && a.prsUI.Pane != f {
+		a = a.closePRs() // and /prs's, whose ask is stopped with it
 	}
 	return a
 }
@@ -636,7 +645,7 @@ func (a App) scrollFocused(lines int) App {
 	if next, moved := a.scrollPage(a.focus, lines); moved {
 		return next
 	}
-	return a.withDM(a.focus, a.dm().ScrollUp(lines)).windowScrolled(a.focus)
+	return a.withDM(a.focus, a.dm().ScrollUp(lines)).windowScrolled(a.focus, lines < 0)
 }
 
 // endedAgent reports whether there is anything at the other end for this

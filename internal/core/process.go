@@ -122,11 +122,18 @@ func oneShot(ctx context.Context, dir string, argv, env []string) *exec.Cmd {
 // session ignores the fileCheckpointingEnabled setting; this is its only switch.
 const fileCheckpointingEnv = "CLAUDE_CODE_ENABLE_SDK_FILE_CHECKPOINTING"
 
+// sessionStateEnv makes a headless claude send session_state_changed, its own
+// word on whether the session is running, idle or waiting on an ask (state.go).
+// Without it no such frame is sent. CLAUDE_CODE_BG_TASKS_REPORT_RUNNING, which
+// the docs tie to the same feature, changed nothing at 2.1.357 and is not set.
+const sessionStateEnv = "CLAUDE_CODE_EMIT_SESSION_STATE_EVENTS"
+
 // agentEnv is the environment an agent's claude runs with: scrubbedEnv, with
-// file checkpointing on unless the operator's environment already names it, and
-// without EnvCredentials when withoutCredentials is set (wake --no-api-key), so
-// the agent uses the claude.ai login. Only those two: CLAUDE_CODE_OAUTH_TOKEN is
-// the subscription's own and a provider switch or gateway address is not a
+// file checkpointing on and session state events asked for unless the
+// operator's environment already names either, and without EnvCredentials when
+// withoutCredentials is set (wake --no-api-key), so the agent uses the
+// claude.ai login. Only those two: CLAUDE_CODE_OAUTH_TOKEN is the
+// subscription's own and a provider switch or gateway address is not a
 // credential.
 func agentEnv(env []string, withoutCredentials bool) []string {
 	out := scrubbedEnv(env)
@@ -136,12 +143,17 @@ func agentEnv(env []string, withoutCredentials bool) []string {
 			return IsEnvCredential(name)
 		})
 	}
-	for _, kv := range out {
-		if name, _, _ := strings.Cut(kv, "="); name == fileCheckpointingEnv {
-			return out
+	return withDefault(withDefault(out, fileCheckpointingEnv, "true"), sessionStateEnv, "1")
+}
+
+// withDefault is env with name=value added unless env already names it.
+func withDefault(env []string, name, value string) []string {
+	for _, kv := range env {
+		if n, _, _ := strings.Cut(kv, "="); n == name {
+			return env
 		}
 	}
-	return append(out, fileCheckpointingEnv+"=true")
+	return append(env, name+"="+value)
 }
 
 // scrubbedEnv returns a copy without nested-session or private launcher

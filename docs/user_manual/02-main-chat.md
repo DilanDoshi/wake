@@ -107,7 +107,9 @@ A line with no `@` typed in it goes to every running member of the team, once ea
 (`group chat · backend › @kit`), `⌃A` widens it back to the team, and `/groupchat-filter` sets the default for
 every chat. When nobody on the team is running, a line without an `@` is refused (`no one on @backend is
 running · /resume backend wakes them`) and your draft is kept; the history stays. An agent you add with
-`/team` shows up in the chat at once, and one on several teams is in each team's chat.
+`/team` shows up in the chat at once, and one on several teams is in each team's chat. `/new kit` typed in a team's chat
+starts the agent on that team, and the `@kit ` it drafts when it arrives lands in that chat's box; typed in main chat, a
+conversation or the `no team` chat, it starts one with no team (`/team` adds it to one after).
 
 ### The agents with no team
 
@@ -171,6 +173,17 @@ of the conversation you are in.
 with the tool they are waiting on, then working agents stalest-first, then idle. At 30 agents in a
 short terminal the list gets cut — and it is cut from the *idle* end, so what needs you is never
 what disappears. The wheel over the sidebar scrolls the rest into view.
+
+A blocked agent's tool row opens with an amber `?` where a working agent's has `⏺`, and one waiting on a
+question shows the question itself, cut to the row at a word boundary (`? Bind the dev…`). An agent that
+has finished its turn, and whose turn printed the address of a pull request in its own repository that it
+had not printed before, has `↗ PR #320` under its name until it starts working again. It does not say
+whether the agent opened the PR or only looked at it. The row gives way to a goal or loop line the agent has, and a window
+that did not see the turn begin shows none. A pull request of another repository, or one an
+earlier turn printed, is not shown there; the status bar names every one the session's tools printed,
+`#320` for the session's own repository and `wake-landing#17` for another's.
+
+An agent that claude says it is busy with reads **working**, even when Wake wrote it nothing: a turn a finished background shell started, or a background subagent still going after the agent's reply. It draws the working line and a working row, and one done line once claude says it is idle, counting all of it. Because it reads working, `esc esc` interrupts it instead of opening the rewind picker, a code restore and a fork are refused as mid-turn, `/pause` interrupts it (which ended the subagent and its shell in a probe on claude 2.1.357), and a `⌃Q` over it makes the reopen send it one `continue`. Wake asks claude for that word with `CLAUDE_CODE_EMIT_SESSION_STATE_EVENTS=1` unless the environment the fleet started in already names it (to any value); a claude that sends none reads as it always did.
 
 At the top of the sidebar is a **search bar** (three rows). Click it and type a few letters of a name:
 the sidebar narrows to the agents that match, in the order it already had, and a team with no match drops
@@ -252,14 +265,42 @@ model nobody answered, on a turn that otherwise looks successful.
 `⎋` interrupts a blocked agent safely — the session survives, the ask is withdrawn, and the next
 message works. No respawn.
 
+## Catching up
+
+At thirty agents, main chat moves faster than you read it. Three things keep your place.
+
+**A count over the last row when you are scrolled back.** `↓ 12 new below · 9 agents · scroll down, End or click here` — the same
+banner a conversation draws, with how much is below and from how many agents. A click on it, or `End` on an empty box, returns you
+to the newest line and following; a team's chat draws it too. While the "you left off here" rule is on screen the same row
+reads `↓ 12 more below · /since returns to the newest`.
+
+**Where you left off.** Come back after a few minutes — the window blurred (in a terminal that reports focus), or three minutes with no input at all (a key, a click, the wheel, a drag or a paste) — and the first
+line to arrive is drawn under a purple `you left off here · 3:25pm` rule, the conversation's own marker with the time you left, in
+the window's clock (`/timestamps`). It stays where it was drawn; the newest three are kept. While it is above the view and you have not
+pressed anything since, the first row of the chat says `↑ 32 new since 3:25pm · /since jumps there`. A narrowed chat (`@name`, a channel)
+draws the rule above the first line it still shows. It is all this window's, in memory: nothing is written.
+
+**What happened.** `/away` — and, when the window returns after three minutes out, on its own — lists one row per agent that spoke since
+the rule, with the first line of its newest message, blocked agents first. See chapter 6.
+
+`Home` on an empty box is for your own place: the last message you sent in this pane, and again the one before.
+
 ## Reading long replies
 
 Main chat is for what is addressed to you. A long answer belongs in the conversation, so a reply
-that would fill more than about two dozen rows of main chat collapses to a pointer and you open the
-DM to read it. The measure is how tall the reply renders *at main chat's current width*, so the same
-message shows in full when main chat has the whole terminal and folds to a pointer when it is a
-narrow column beside a conversation — main chat shows more when it has the space and defers to the
-DM when it does not.
+that would fill more than about two dozen rows of main chat **folds**: its first six rows stay, and
+a line under them says what is hidden and how to open it, `⤷ +34 lines · ⌃E or click to expand ·
+⌃D open DM`. The measure is how tall the reply renders *at main chat's current width*, so the same
+message shows in full when main chat has the whole terminal and folds when it is a narrow column
+beside a conversation — main chat shows more when it has the space and defers to the DM when it
+does not.
+
+`⌃E` opens every fold in the pane and a second `⌃E` closes them again; a click on a fold opens that
+one where it stands, and a click on it once open folds it back. A peer's message and what a `!cmd`
+printed fold the same way (three rows, rather than six), and so do team chats. `/groupchat-fold off`
+turns folding off in this window, main chat and every team chat, so a long message always draws
+whole; `/groupchat-fold on` brings it back and a bare `/groupchat-fold` flips it. Either one drops
+whatever `⌃E` or a click had opened, and neither is remembered after the window closes.
 
 Inside a conversation, **the last-read marker** remembers where you stopped. Leave mid-way through
 a 400-line answer, deal with another agent, come back — a rule sits where you left off, labelled

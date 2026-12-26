@@ -359,8 +359,8 @@ func (a App) behindAddressee(head, typed string) bool {
 // and refuses with a sentence naming `/resume`, which is more use than a name
 // that is drawn and cannot be completed. Teams sit between the agents and the
 // broadcast - narrowest to broadest - and are the daemon's own order (teamOrder,
-// off the report), the roster sections' order one surface over. The agent this
-// window last messaged leads the agents when leading (lastmessaged.go).
+// off the report), the roster sections' order one surface over. The agents this
+// window has messaged lead the agents, newest first, when leading (lastmessaged.go).
 func (a App) addressees(typed string, leading bool) (names []string, tags map[string]offerTag) {
 	lower := strings.ToLower(typed)
 	liveTeam := a.liveTeamOffers()
@@ -373,7 +373,10 @@ func (a App) addressees(typed string, leading bool) (names []string, tags map[st
 	//     team (App.live excludes StateParked) and a plain row would lie.
 	names = make([]string, 0, completionRows)
 	live := make(map[string]bool)
-	last := ""
+	var offerOf map[string]string // by id, the live agents matching what is typed; only where one may lead
+	if leading && len(a.messaged) > 0 {
+		offerOf = make(map[string]string)
+	}
 	for _, agent := range a.fleet.OnRoster() {
 		if agent.Name == "" || !strings.HasPrefix(strings.ToLower(agent.Name), lower) {
 			continue
@@ -386,12 +389,12 @@ func (a App) addressees(typed string, leading bool) (names []string, tags map[st
 		names = append(names, offer)
 		if routable {
 			live[offer] = true
-			if leading && agent.ID == a.lastMessaged {
-				last = offer
+			if offerOf != nil {
+				offerOf[agent.ID] = offer
 			}
 		}
 	}
-	names = toFront(names, slices.Index(names, last))
+	names = a.recentFirst(names, offerOf)
 	// teamOrder for the daemon's order; liveTeam for whether it fans out at all.
 	for _, team := range a.fleet.teamOrder {
 		offer := agentPrefix + team
@@ -625,7 +628,13 @@ func (c completion) bounded() completion {
 	// on the word. Among the names only: the paths arrive later and rank their own
 	// exact match first, and promoting one over a live name would move row 0 under a
 	// cursor that stayed on it.
-	names := toFront(c.names, slices.IndexFunc(c.names, c.typedAs))
+	var typed []string
+	for _, n := range c.names {
+		if c.typedAs(n) {
+			typed = append(typed, n)
+		}
+	}
+	names := floated(c.names, typed)
 	matched := append(slices.Clone(names), paths...)
 	c.more, c.cut = rest, cut
 	if len(matched) > completionCeiling {
@@ -743,7 +752,7 @@ func (a App) acceptCompletion() (App, tea.Cmd) {
 // completionView is the menu if it belongs to this pane and still describes its
 // draft, and "" otherwise. pickerView's shape and its reason.
 func (a App) completionView(width int, id string) string {
-	if a.focus != id || !a.completionUp() || a.jumpPicker.Open() { // the jump box owns the keys
+	if a.focus != id || !a.completionUp() || a.filterBoxUp() { // the jump and search boxes own the keys
 		return ""
 	}
 	return a.completion.View(width)

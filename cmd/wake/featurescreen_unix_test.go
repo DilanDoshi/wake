@@ -10,6 +10,7 @@
 package main
 
 import (
+	"slices"
 	"strings"
 	"testing"
 )
@@ -40,14 +41,14 @@ func TestSlashNewStartsAnAgentTheRosterShows(t *testing.T) {
 	s.send("\x17") // ⌃W, so the draft reaches the room
 	s.await("main chat")
 	s.send("/new robin\r")
-	s.await("robin")
 
-	// Read off the sidebar rather than off the screen: "robin" is in the room's
-	// own text too, so the whole claim in this test's name is the roster's rows.
-	s.settle()
-	if names := s.rosterNames(); !strings.Contains(strings.Join(names, " "), "robin") {
-		t.Fatalf("the activity sidebar lists %v, not the agent /new started.\n%s", names, s.dump())
-	}
+	// The sidebar's own row, on a whole frame. "robin" is on screen before the
+	// daemon has started anything - in the `starting @robin…` notice and the room's
+	// echo - so waiting for the bare name and reading the roster once after a
+	// settle read it a report early on a loaded machine.
+	s.awaitFrame("robin's roster row", func(rows []string) bool {
+		return slices.Contains(rosterNamesIn(rows), "robin")
+	})
 }
 
 // /name changes the handle the room routes on.

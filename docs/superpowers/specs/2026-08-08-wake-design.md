@@ -645,6 +645,9 @@ built-in slash commands survive stream-json mode. Roughly 80 lines, one day.
 - Profiles, first-run generation, command profiles, `!cmd`
 - Manager with MCP tools
 - cmux status pills when present
+- **Searching the fleet's conversations** - `/search` finds words in what the operator, the agents and their
+  peers wrote, in every agent's current conversation, and opens the message (added 2026-12-23 on the owner's
+  ask; `decisions.md`)
 
 > **Added 2026-08-12, and it is a gap rather than a feature.** The manager's MCP surface bounds
 > what it can do **to the fleet** (§12's amendment). It is also a full Claude Code session in
@@ -662,7 +665,9 @@ built-in slash commands survive stream-json mode. Roughly 80 lines, one day.
 - SwiftUI frontend
 - Codex / model-agnostic support
 - Arbitrary pane layouts, PTY shells, browser panes
-- Search, export, history browsing
+- Export and history browsing. **Search is in since 2026-12-23** (`/search`, above); out are a search over tool
+  calls and what they printed, over a conversation from before a `/clear`, over sessions parked in an earlier run
+  (`/resume`'s) and an index of any of it
 
 ---
 

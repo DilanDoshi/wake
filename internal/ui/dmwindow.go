@@ -188,6 +188,22 @@ func (d DM) tipCut(events []core.Event) int {
 	return dmRetentionEvents
 }
 
+// detachedHere marks a window whose newest end is not held: nothing live folds into it and
+// no preview of the answer being written draws under it.
+func (d DM) detachedHere() DM {
+	d.win.detached = true
+	d.partial = d.partial.cleared().unsynced()
+	d.tr.tail = d.tailRows()
+	return d
+}
+
+// emptied is a conversation with nothing held, to read again: its draft and its place in the grid
+// are kept, its events, marks and window are not.
+func (d DM) emptied() DM {
+	d.events, d.marks, d.checklist, d.win = chunked[core.Event]{}, nil, checklist{}, dmWindow{more: d.win.more}
+	return d.withoutSeed().withToolStateOfWhatIsKept().redrawn()
+}
+
 // prepended puts events, already filed and filtered, above everything held and
 // lays the conversation out again. It holds at most dmRetentionEvents: the newest
 // go past that, and the window is detached. A bookmark puts back what a closed
@@ -200,9 +216,7 @@ func (d DM) prepended(earlier []core.Event, bm *bookmark) (DM, bool) {
 	cut := len(events) > dmRetentionEvents
 	if cut {
 		events = events[:d.tipCut(events)]
-		d.win.detached = true
-		d.partial = d.partial.cleared().unsynced()
-		d.tr.tail = d.tailRows()
+		d = d.detachedHere()
 	}
 	// Re-derive the checklist over the whole sequence, in order, so a list built
 	// before this client attached comes back and the live half continues from it.

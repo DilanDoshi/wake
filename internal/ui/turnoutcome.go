@@ -39,8 +39,9 @@ func (f Fleet) withTurnOutcome(id string, ev core.Event) Fleet {
 // WithStatus's working→idle→working report edge normally ends it, but that never
 // fires for a turn Wake did not initiate: --brief self-starts a turn and a long
 // job goes idle between turns, so stateLocked reports idle (`!owed`) while the
-// agent works and no working report arrives. The event stream is the only
-// observable of that turn here - the mirror of WithStatus reconciling inDM off
+// agent works and no working report arrives - unless claude sends its state
+// frames, whose running reads working. The event stream is the only observable
+// of that turn otherwise - the mirror of WithStatus reconciling inDM off
 // the report because a gap can eat the KindTurnEnd. Its callers gate on
 // ev.Subagent==nil: a subagent streams past the parent's result and is not the
 // agent's own turn. A streaming preview forgets it too, but on the DM's own

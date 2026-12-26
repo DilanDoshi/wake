@@ -115,6 +115,15 @@ func (a App) key(m tea.KeyMsg) (tea.Model, tea.Cmd, bool) {
 	if next, cmd, handled := a.jumpKey(m); handled {
 		return next, cmd, true
 	}
+	// The search box is a modal filter box too, and closes on ⌃C without parking anybody.
+	if next, cmd, handled := a.searchKey(m); handled {
+		return next, cmd, true
+	}
+	// /model and /effort are search boxes too, read above the card for the same reason: a
+	// letter typed to filter must not arm the ask behind it.
+	if next, cmd, handled := a.choiceKey(m); handled {
+		return next, cmd, true
+	}
 	// The sidebar's search bar, while a click has it. It is no modal: a key it does not
 	// read lets go of it and goes on, so the model is kept even when the key is not taken.
 	next, barTook := a.barKey(m)
@@ -126,6 +135,12 @@ func (a App) key(m tea.KeyMsg) (tea.Model, tea.Cmd, bool) {
 	if next, cmd, handled := a.mcpMenuKey(m); handled {
 		return next, cmd, true
 	}
+	// /prs takes its keys the same way, and its ask is stopped when it closes.
+	next, prsCmd, prsTook := a.prsKey(m)
+	if prsTook {
+		return next, prsCmd, true
+	}
+	a = next
 	// /usage takes its keys the same way, and keeps its close when it passes one on.
 	next, usageCmd, usageTook := a.usageKey(m)
 	if usageTook {
@@ -343,6 +358,10 @@ func (a App) key(m tea.KeyMsg) (tea.Model, tea.Cmd, bool) {
 		return a.flipMention()
 	case tea.KeyCtrlA:
 		return a.toggleRoomFilter()
+	case tea.KeyHome, tea.KeyEnd:
+		if next, ok := a.emptyBoxJump(m); ok {
+			return next, nil, true
+		}
 	case tea.KeyPgUp:
 		return a.scrollFocused(a.pageLines()), nil, true
 	case tea.KeyPgDown:

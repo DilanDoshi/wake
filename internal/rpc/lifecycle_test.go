@@ -77,8 +77,13 @@ var frameKinds = map[string]string{
 	"FrameMCPDisable":         FrameMCPDisable,
 	"FramePeers":              FramePeers,
 	"FramePeersReply":         FramePeersReply,
+	"FrameSearch":             FrameSearch,
+	"FrameSearchReply":        FrameSearchReply,
 	"FrameUsage":              FrameUsage,
 	"FrameUsageReply":         FrameUsageReply,
+	"FramePRStatus":           FramePRStatus,
+	"FramePRStatusStop":       FramePRStatusStop,
+	"FramePRStatusReply":      FramePRStatusReply,
 	"FrameStopRun":            FrameStopRun,
 	"FrameWorkflows":          FrameWorkflows,
 	"FrameWorkflowsReply":     FrameWorkflowsReply,
@@ -274,15 +279,15 @@ func filledSessionStatus(t *testing.T) SessionStatus {
 		case reflect.Int, reflect.Int64:
 			v.Field(i).SetInt(int64(i) + 1)
 		case reflect.Slice:
-			// []string (RequestIDs, Commands) and []int (PRs). Distinct per field for
+			// []string (RequestIDs, Commands) and []PR (PRs). Distinct per field for
 			// the same reason the string case is, so a mis-wired field is a failure.
-			switch v.Field(i).Type().Elem().Kind() {
-			case reflect.String:
+			switch v.Field(i).Type().Elem() {
+			case reflect.TypeOf(""):
 				v.Field(i).Set(reflect.ValueOf([]string{"value of " + f.Name}))
-			case reflect.Int:
-				v.Field(i).Set(reflect.ValueOf([]int{i + 1}))
+			case reflect.TypeOf(PR{}):
+				v.Field(i).Set(reflect.ValueOf([]PR{{Repo: "value of " + f.Name, Num: i + 1, Own: true}}))
 			default:
-				t.Fatalf("SessionStatus.%s is a slice of %s and this filler only knows []string and []int: teach it that element kind", f.Name, v.Field(i).Type().Elem().Kind())
+				t.Fatalf("SessionStatus.%s is a slice of %s and this filler only knows []string and []PR: teach it that element type", f.Name, v.Field(i).Type().Elem())
 			}
 		case reflect.Pointer:
 			// *GoalStatus and *LoopStatus, the report's two pointer fields. Filled
@@ -474,5 +479,34 @@ func TestTeamListReadsALegacyTeamAndPrefersTheList(t *testing.T) {
 	edited[0] = "x"
 	if src.Teams[0] != "a" {
 		t.Errorf("editing TeamList's result edited the report: %v", src.Teams)
+	}
+}
+
+// The pull requests ride a key of their own: the list of numbers this replaced was `prs`, and a build that read
+// one shape as the other would fail to decode the whole report, where a build that does not know the key draws
+// no PRs. An old daemon's report decodes with none and no error; a new one's key is not the old one.
+func TestAReportKeepsItsPullRequestsUnderTheirOwnKey(t *testing.T) {
+	var fresh SessionStatus
+	if err := json.Unmarshal([]byte(`{"id":"s1","pull_requests":[{"repo":"acme/widgets","num":7,"own":true},{"repo":"acme/wake-landing","num":16}]}`), &fresh); err != nil {
+		t.Fatalf("a report with PRs did not decode: %v", err)
+	}
+	if want := []PR{{Repo: "acme/widgets", Num: 7, Own: true}, {Repo: "acme/wake-landing", Num: 16}}; !reflect.DeepEqual(fresh.PRs, want) {
+		t.Errorf("PRs = %v, want %v", fresh.PRs, want)
+	}
+
+	var old SessionStatus
+	if err := json.Unmarshal([]byte(`{"id":"s1","prs":[29,30]}`), &old); err != nil {
+		t.Fatalf("an older daemon's report did not decode: %v", err)
+	}
+	if old.PRs != nil {
+		t.Errorf("an older daemon's numbers were read as PRs: %v", old.PRs)
+	}
+
+	out, err := json.Marshal(SessionStatus{ID: "s1", PRs: []PR{{Repo: "acme/widgets", Num: 7, Own: true}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(out), `"pull_requests":[{"repo":"acme/widgets","num":7,"own":true}]`) || strings.Contains(string(out), `"prs"`) {
+		t.Errorf("the report is written as %s", out)
 	}
 }

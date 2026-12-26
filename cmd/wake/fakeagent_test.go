@@ -228,8 +228,14 @@ func runFakeAgent() int {
 		return fakeAgentInterruptible(sid, slices.Contains(os.Args, "--resume"))
 	case scriptStreaming:
 		return fakeAgentStreaming(sid)
+	case scriptPRs:
+		return fakeAgentPRs(sid)
 	case scriptChatters:
 		return fakeAgentChatters(sid)
+	case scriptLongReply:
+		return fakeAgentLongReply(sid)
+	case scriptCatchUp:
+		return fakeAgentCatchUp(sid)
 	case scriptAsks:
 		return fakeAgentAsks(sid)
 	case scriptQuestions:
@@ -268,6 +274,8 @@ func runFakeAgent() int {
 		return fakeAgentLoginLag(sid)
 	case scriptUsageReadings:
 		return fakeAgentUsageReadings(sid)
+	case scriptUsageWarning:
+		return fakeAgentUsageWarning(sid)
 	case scriptUnreachable:
 		return fakeAgentUnreachable(sid)
 	case scriptSteers:
@@ -286,6 +294,8 @@ func runFakeAgent() int {
 		return fakeAgentEnvKey(sid)
 	case scriptPauses:
 		return fakeAgentPauses(sid)
+	case scriptSidebarAsks:
+		return fakeAgentSidebarAsks(sid)
 	}
 	return fakeAgentEcho(sid)
 }
@@ -513,6 +523,9 @@ func fakeAgentWorkflows(sid string) int {
 		if id, task, ok := stopTaskRequested(line); ok {
 			if running && task == workflowTaskID {
 				running = false
+				if projects := os.Getenv("WAKE_PROJECTS"); projects != "" {
+					_ = writeWorkflowRunRecord(projects, sid) // claude writes it as the run ends
+				}
 				sayWorkflowStopped(sid)
 			}
 			fmt.Printf(`{"type":"control_response","response":{"subtype":"success","request_id":%q,"response":{}}}`+"\n", id)
@@ -621,6 +634,20 @@ func writeWorkflowAgentTranscript(projects, sid string) error {
 		head + `"type":"user","uuid":"wf-5","parentUuid":"wf-4","message":{"role":"user","content":[{"tool_use_id":"toolu_wf_a2","type":"tool_result","content":"Structured output provided successfully"}]}}`,
 	}
 	return os.WriteFile(filepath.Join(dir, "agent-"+workflowAgentA+".jsonl"), []byte(strings.Join(lines, "\n")+"\n"), 0o600)
+}
+
+// writeWorkflowRunRecord lays the stopped run's own record where claude's
+// runtime writes it, naming the run id a relaunch takes - testdata/workflow/
+// run-stopped.json's shape, trimmed to what the daemon decodes.
+func writeWorkflowRunRecord(projects, sid string) error {
+	dir := filepath.Join(projects, fakeProjectSlug, sid, "workflows")
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		return err
+	}
+	record := fmt.Sprintf(`{"runId":%q,"taskId":%q,"workflowName":%q,"summary":%q,"status":"killed",`+
+		`"error":"Error: Workflow aborted","startTime":1790224563429,"durationMs":9000,"script":%q,"workflowProgress":[%s]}`,
+		workflowRunID, workflowTaskID, workflowName, workflowSummary, workflowScript, wfPhases+","+wfADone+","+wfBDone+","+wfSumStart)
+	return os.WriteFile(filepath.Join(dir, workflowRunID+".json"), []byte(record), 0o600)
 }
 
 // fakeAgentAsks blocks on a permission request per turn and ends the turn once

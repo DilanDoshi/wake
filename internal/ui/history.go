@@ -57,7 +57,7 @@ func (a App) takeHistoryAsks() (App, tea.Cmd) {
 	}
 	frames := make([]rpc.Frame, 0, len(a.pendingHistory)+len(a.pendingOlder))
 	for _, id := range a.pendingHistory {
-		frames = append(frames, rpc.Frame{Kind: rpc.FrameHistory, SessionID: id})
+		frames = append(frames, a.firstRead(id))
 	}
 	for _, ask := range a.pendingOlder {
 		// The cursor is also the request's id: the daemon echoes it, and the reply
@@ -66,6 +66,15 @@ func (a App) takeHistoryAsks() (App, tea.Cmd) {
 	}
 	a.pendingHistory, a.pendingOlder = nil, nil
 	return a, tea.Batch(a.write(historyFailed, frames...), runs)
+}
+
+// firstRead is the ask a conversation opens with: the newest page, or - for one opened on a
+// search hit - the page around the hit's message, under the message as its request id.
+func (a App) firstRead(id string) rpc.Frame {
+	if b, ok := a.bookmarks[id]; ok && b.landing {
+		return rpc.Frame{Kind: rpc.FrameHistory, SessionID: id, MessageID: b.anchor, RequestID: b.anchor, Around: true}
+	}
+	return rpc.Frame{Kind: rpc.FrameHistory, SessionID: id}
 }
 
 // historyArrived folds the answer into the conversation it names.
@@ -98,6 +107,9 @@ func (a App) historyArrived(f rpc.Frame) App {
 	if !ok {
 		return a.boardHistoryArrived(f)
 	}
+	if b, landing := a.bookmarks[f.SessionID]; landing && b.landing {
+		return a.landingArrived(f, dm, b) // a read this window no longer waits on is nobody's
+	}
 	if f.RequestID != "" {
 		return a.olderArrived(f, dm)
 	}
@@ -126,7 +138,7 @@ func (a App) historyArrived(f rpc.Frame) App {
 	}
 	next, found := dm.withoutSeed().restoredFrom(f.Events, f.More, mark)
 	a = a.withDM(f.SessionID, next)
-	return a.restored(f.SessionID, found).windowScrolled(f.SessionID)
+	return a.restored(f.SessionID, found).windowScrolled(f.SessionID, false)
 }
 
 // withHistoryAsked records that this session's transcript has been asked for.

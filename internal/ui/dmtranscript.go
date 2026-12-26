@@ -77,6 +77,9 @@ var renderTranscript = DM.renderAll
 // holds only tool blocks and blocks that draw something. That is what lets the
 // boundary be structural here - a run ends at a marker or at any non-tool block
 // - rather than a render this would have to repeat on every re-wrap.
+// hasBanner is whether the conversation's own start, and so its banner, is in the transcript.
+func (d DM) hasBanner() bool { return d.events.first() == 0 && !d.win.more }
+
 func (d DM) renderAll() []block {
 	if d.viewing != "" {
 		return d.renderForwarded()
@@ -85,7 +88,7 @@ func (d DM) renderAll() []block {
 	blocks := make([]block, 0, len(events)+len(d.seed)+2)
 	// First, so it scrolls away as the conversation fills - see banner.go - and
 	// gone with the oldest events once they are reclaimed (dmretention.go).
-	if base == 0 && !d.win.more {
+	if d.hasBanner() {
 		blocks = append(blocks, dmBanner(d.Agent, d.blockWidth()))
 	}
 

@@ -555,7 +555,7 @@ prompt length.
 
 The entire suite replays recorded JSONL. **No test has ever run against a live `claude`**, on
 purpose: it is slow, nondeterministic, and costs money per CI run. So every claim about real
-behaviour rests on recordings made once, against **CLI v2.1.228** (re-checked 2026-08-11).
+behaviour rests on recordings made once, against the CLI versions `CLAUDE.md`'s CLI-surface table names (verified at 2.1.356 for v0.1.23).
 *The live run above was made against **2.1.241**, four patch versions past what `CLAUDE.md`'s
 CLI-surface table was verified at; nothing in it contradicted that table.*
 
@@ -609,10 +609,14 @@ CLI-surface table was verified at; nothing in it contradicted that table.*
       a user-defined one survives stream-json mode is unrecorded, and Wake intercepts it either way.
       **If you have one, say so** — it is the single name collision the argument does not cover, and
       the answer decides whether Wake's first command needs renaming.
-- [ ] **`/resume` with nothing parked.** It should say so and name no key. Park shipped, so this is
-      no longer every fleet — `⌃C` and `⌃Q` both fill the book.
-- [ ] **Check your `claude --version`.** If it is not 2.1.228, note it here — every wire finding in
-      `CLAUDE.md` was verified against that build and drift is a real risk.
+- [ ] **`/resume` with nothing parked.** `/resume <name>` or `/resume all` should say `nothing is parked, so there
+      is nothing to bring back` and name both keys that fill the book: `⌃C` parks the conversation you are in, `⌃Q`
+      the fleet on the way out. A bare `/resume` opens the picker whenever this machine has claude sessions on disk;
+      only a machine with none (a scratch `HOME`) reads `nothing to resume: nothing is parked, and there are no
+      claude sessions on this machine`, with the same two keys.
+- [ ] **Check your `claude --version`.** If it is not the version `CLAUDE.md`'s CLI-surface table says it was
+      verified against (2.1.356 at v0.1.23), note it here — every wire finding in `CLAUDE.md` was verified against
+      that build and drift is a real risk.
 
 > `claude --version` on this machine: _______________
 
@@ -832,20 +836,13 @@ The pty tests draw these into a `vt10x` and read the characters back, so *"is it
 covered. What is not is whether it looks and feels like Claude Code's own menu, which is a judgement
 and not an assertion.
 
-- [ ] **`/effort` in main chat, then `/model`.** Both should read as Claude Code's menus rather than
-      as Wake furniture — the palette is the same, so any difference is layout.
-- [ ] **Where the menu sits.** It draws where a permission card draws: the **top** of the main chat pane,
-      which is further from the composer than Claude Code puts its own. That was chosen for
-      consistency with the card rather than measured against the real thing. If it reads wrong, say
-      so — moving it means moving the card too, and that is a decision rather than a fix.
+- [ ] **`/effort` in main chat, then `/model`.** Both should read as the same family as `⌃F`'s box: the
+      frame, the filter line, the rule, the key line. The palette is the same, so any difference is layout.
+- [ ] **Where the menu sits.** Over the composer, as `⌃F`'s box does, in the pane that holds the keys.
 - [ ] **`/effort max` typed by hand, with no menu.** It must reach the agent unchanged. This is the
       whole fence, and it is the thing a regression here would take away silently.
 - [ ] **`@all /effort` with several agents up.** The header should say *how many*, and confirming
       should retune all of them. Watch the cost of doing it at 15–30.
-- [ ] **`/model`, then the last row (`type one…`).** The composer should be left holding `/model `
-      with the cursor after the space, ready to finish. Nothing should have been sent.
-- [ ] **A menu, then start typing.** The menu should get out of the way, and `↵` should send what you
-      typed rather than confirming the menu.
 - [ ] **`wake manager --effort max --model opus`**, then look at the manager's status bar. It should
       report opus. Then `⌃C` and `/resume manager`: it should come back on opus, because the park
       book carries it.

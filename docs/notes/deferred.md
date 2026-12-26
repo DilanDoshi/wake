@@ -38,6 +38,76 @@ and the 2026-09-29 audit found over forty entries still reading as open that wer
 
 ---
 
+## FROM `fix/usage-figures-fit` (#315), 2026-12-25 — what `/usage`'s figures work left out
+
+- **No test draws a Sonnet 5.6 or Opus 5.6 by-model row.** #314 put `claude-sonnet-5-6` and `claude-opus-5-6` in
+  `modelDisplay` after #315 was written, so `/usage`'s by-model table draws them by name, but nothing asserts it: the
+  owner's 2026-12-22 screenshot showed the unnamed id cut to `claude-sonn…`. Extend
+  `TestAModelIsOneRowHoweverItsIDIsSpelled` (`internal/ui/usagemenu_test.go`) with a `claude-sonnet-5-6` spend.
+- **Known limits the reviews found and the PR left** (each is in #315's body): the total row's `(N not counted)` clips
+  below about 52 columns of pane; `humanTokens` reads `1000.0b` for 999.95 to 999.99 billion; a bare `/usage` on a fleet
+  longer than the pane opens at the top by design, and the scroll-to-row centring ignores the aimed listing's height; a
+  hyphen-free model id wider than the pane is cut; `—` is two cells wide in East-Asian-ambiguous terminals, as the
+  existing dash and ellipsis are.
+
+## FROM `feat/search-conversations`, 2026-12-23 — what `/search` left out
+
+Each is a small change with its seam named; none is owed until the owner asks.
+
+- **Tool input and output.** A kind set in one place (`isProse`): tool input would be the one-line argument (a command, a path), never a result (megabytes
+  of stdout). The decode cost of a tool line is the reason it is out.
+- **One agent.** `/search @who words`: a target filter in `searchTargets`, one word in the box.
+- **A conversation from before a `/clear`, and sessions parked in an earlier run.** The first is no pane's to show; both are `/resume`'s.
+- **Newer pages from a landed window.** A reader at the bottom of a landed page is taken to the newest page, whatever lies between; a `FrameHistory` that pages *after* a record would
+  close it.
+- **Hits on a rewound branch** are found and cannot be opened: the scan does not read the tree (`activeBranchOf` is 740 ms for 50 MB by `server.dispatch`'s own measure: about 19 s for the largest transcript on the owner's machine). Dropping them would
+  be a tree pass per file with hits, cached by (file, size, mtime).
+- **A landing is one history read of its file** (two passes: the tree, then the page), which is what a reopen and a scroll to the top already cost - slow on a transcript of a gigabyte.
+  A read from the hit's byte offset would skip both, and has to know the tree.
+- **Subagent and workflow files**, and the manager's relays of `@"session"` text.
+- *Closes with:* the owner asking for any of them.
+
+## FROM `feat/fold-long-replies`, 2026-12-23 — what the fold and its switch left out
+
+- **`/groupchat-fold` is not remembered.** It is this window's, set again after a restart. A kept setting needs a file, and
+  `friends.json` is the friend's by the owner's 2026-10-27 OK, so a setting kept there or anywhere else is a state file; the owner's word first.
+  *Closes with:* a setting in a file the owner names, read where `friendsFor` reads the friend.
+- **No split between main chat and team chats.** "On in main chat, off in a team chat" (they are quieter) is one more word on the
+  command and one `Room` predicate; nothing asks for it yet. *Closes with:* the owner's ask.
+- **The plan card still counts words and keeps `cardPlanLines`** (`collapsed`): it is a decision to approve, not a reply to skim, and
+  was not part of the ask. *Closes with:* a report that a plan's pointer reads too short.
+
+## FOLLOW-UP, 2026-12-23 — `/new` has no `--team`, and a channel is not a team chat
+
+`/new` typed in a team chat starts the agent on that team (`decisions.md`, 2026-12-23); the way out is `/new` in main chat,
+or `/team leave <team>` after. If an explicit opt-out is wanted: a `--team <name|none>` entry in `newFlagTable`, where the
+explicit value replaces the chat's team and `none` starts the agent on none, resolved in the UI so the wire still carries
+only the result. It would also work in main chat, and `/new` would then take a flag `wake new` does not (`--team` is
+`wake status`'s at the shell). A `main chat / <team>` channel is not a team chat, so `/new` there starts on no team; making a
+channel follow the same rule is a separate ruling. And `/new backend` typed in the backend chat names an agent like its team,
+which the daemon still does not refuse (the 2026-11-09 entry below): `@backend` keeps reaching the agent, as before.
+
+---
+
+## FROM `feat/session-state-events`, 2026-12-23 — what claude's state frames left out
+
+- **The states claude sends in an API retry, a usage limit, a compaction, a loop wakeup and a stop mid-turn are unobserved**, as are
+  whether a `rewind_*` request or the handshake's `mcp_reconnect`/`mcp_toggle` send one; the probe could not provoke them (no connector). A claude that never sends `idle` after one would leave the agent reading working, with no silence timer on
+  claude's word to say so. *Closes with:* a recording of each, or the first report of an agent stuck working.
+- **A background subagent's tail reads working, so it blocks the rewind picker (`esc esc` interrupts again), a file restore and a fork,
+  and `/pause` interrupts it**, which a probe saw stop the subagent and its shell (no `result`, `idle` 50 ms later; not recorded). Right by the
+  reading, but a way to lose background work with `/pause`. *Closes with:* the owner's call whether `/pause` should spare an agent whose
+  only activity is a background subagent, and a recording of a rewind picker during a tail.
+- **`requires_action` with no ask Wake holds** (a dialog request, `initialize`'s `pending_user_dialog_requests`) reads working, not
+  blocked: nothing can answer it from here. *Closes with:* a recording of one.
+- **A message written during a tail and then cancelled by an interrupt leaves `owed` set**: the interrupt ends the session `idle` with
+  no `result`, and `idle` clears nothing, so the agent reads working and then silent while claude is idle. A reachable sequence of the
+  class below, not recorded. *Closes with:* a recording of it, and the `cancelled` lifecycle settling it if claude sends one.
+- **A stuck probe counter degrades that agent to the old reading without a log line** (`absorbProbe` admits a reply it never matches can
+  leave one standing). *Closes with:* a log when a counter is above zero across an `idle`, if it is ever seen.
+- **`idle` does not settle a turn Wake thinks it is still owed.** A lost `result` would leave the agent working until the silence
+  limit; claude's `idle` could end that early, but it can arrive after Wake wrote the next message. Nothing was seen stuck.
+
 ## FROM `fix/login-resume-waits-for-login`, 2026-12-21 — what the login-resume wait left out
 
 - **Why the new login took 15-43 s to read is unobserved.** Either the credential is written after the config file names the account,
@@ -153,6 +223,7 @@ typing `payments` finds nobody unless a name says so - and a session parked in a
 is `/resume`'s, not offered. It is also not read in a `/workflows` or `/wake-help` view, which take every key in
 their pane until closed. *Closes with:* the owner asking for the first two, and a `⌃F` read above those views if
 the third bites.
+**2026-12-23:** what an agent said is `/search`'s (above), not this box's.
 
 ## FOLLOW-UP, 2026-11-18 — the room draws one "↻ resumed" line per resume, and an agent can have many
 
@@ -462,7 +533,8 @@ off `rate_limit_event`. Consciously left out:
   week's is the top-level one draws uncoloured.
 - **Usage outside Wake.** The figure is as of the fleet's last API response; the operator's own `claude`, or
   another machine on the account, moves it with no event, and an idle fleet hears nothing.
-- **The status at the limit itself** is unrecorded; anything past `allowed_warning` draws as the limit.
+- **The status at the limit itself** is unrecorded; anything past `allowed_warning` draws as the limit, and the strip's
+  warning line says `usage limit reached` for it (2026-12-22).
 - **A switch to an account whose window resets at the same instant** with less used keeps the higher figure
   until the new one passes it or the window resets: a lower figure for the same reset is read as a reading
   that arrived late (`daemon/usage.go`'s `older`).
@@ -7065,3 +7137,119 @@ transcript's start (`decisions.md`, 2026-12-17). Left out on purpose:
   and `key NAME esc esc enter` would exit 0 having delivered part of it. Nothing here can make that path answer: on macOS a write to the
   master of a pty whose client has exited succeeds, so a test for the fix could not go red. *Closes with:* `send` exiting on `ok: false`,
   once a platform or a failure that returns it can be reproduced.
+
+- **`TestACardKeepsItsWallsOnARealScreen`'s preview-panel subtest is load-sensitive** (`cmd/wake/cardwallscreen_unix_test.go`): its
+  20 s `await` of the question's first option timed out once in `make cover`, at a load of 22 to 43 with four packages running together
+  (2026-12-24, the gate of #329), with the card half-drawn on the screen dump. It passed in the same run's `-race` lane and 3 of 3
+  isolated on that tree; nothing in that branch touches cards. *Closes with:* hardening the wait, as the other pty waits were
+  (`decisions.md`, the load-flake rounds).
+- **A `!cmd` can print `failed to reclaim what the command started: operation not permitted` for a command that already finished** (bug
+  candidate; `internal/ui/bang.go`'s `bangCleanupFailed`, from `bangKillGroup`). Seen once, as the output of `echo bang-marker-7` in
+  `TestABangsOutputReachesTheAgentItWasTypedTo` (plain lane, load 15 to 25, 2026-12-24, the gate of #329); 200 of 200 isolated. The
+  note is user-visible: the operator sees a cleanup failure for a command that exited cleanly. `core.KillGroup` maps only `ESRCH` to "already
+  finished" (`killGroupError`), so an `EPERM` from `kill(2)` on a group that has just exited is reported as a failure; macOS answers
+  `EPERM` for a group of zombies, which is the likely cause but not confirmed here. *Closes with:* treating `EPERM` on an empty group as gone
+  (the same answer `ESRCH` gets), once a reproduction shows which groups answer it.
+- **A `/model` switch to a model whose reply names no effort leaves the previous model's confirmed level** (`confirmModelLocked` keeps the level
+  "as it was" for a reply with no `(effort: …)` clause, `bare-model-no-effort.jsonl`). The `/effort auto` case is fixed (`noteEffort` drops the
+  confirmation); a model that supports no effort does the same quiet thing, and the `/model` menu makes switching to one easy. Found by the review of
+  the `/model` and `/effort` menus (2026-12-24); no recording shows which models answer without a clause besides the account's default.
+  *Closes with:* a recording of a switch to such a model, then clearing the confirmed level on a clause-less reply that follows a `/model <id>` send.
+
+## FROM `fix/pr-repo-kept`, 2026-12-23 — what keeping a PR's repository left out
+
+- **A fork's session owns none of the upstream's PRs.** `own` is the `origin` remote only. A contributor whose origin is their fork and who
+  opens a PR to the upstream sees it drawn as `widgets#412`, the upstream's name, not `#412`. *Closes with:* reading the `upstream` remote
+  too, if anyone works that way here.
+- **A remote git rewrites is not read as rewritten.** `url.<base>.insteadOf` (`gh:acme/widgets`), `include` and `includeIf`, `config.worktree`
+  and the global config are not followed: the answer is "no own" and a PR is drawn by its repository, which is the safe side. The ssh
+  aliases read are `github.com-<alias>` and `ssh.github.com`; any other alias of the host names none.
+- **A GitHub Enterprise host is not read**, in the remote or in an address: `prURL` has only ever matched `github.com`, and that includes the
+  data-residency hosts (`*.ghe.com`).
+- **The own repository is read when the session's directory changes, not when its remote changes under it.** A `git remote set-url` in a
+  session's own repository is seen the next time the session's directory changes.
+- **Two other repositories with the same short name and number draw alike**: `a/widgets#7` and `b/widgets#7` are both `widgets#7`. *Closes with:*
+  the owner in the label when two on one bar share a name.
+- **A hung mount under a session's directory stalls the read.** A regular-file check keeps a FIFO out, but `os.Stat` of a path on an
+  unresponsive network mount blocks, and `Origin` runs under the agent's lock. *Closes with:* resolving the origin outside `observe`.
+- **A GitHub username can carry more than the characters read** (an Enterprise Managed User's `handle_SHORTCODE` is read; anything else
+  outside `[A-Za-z0-9_-]` is not): a PR in such an owner is not scraped at all.
+- **Create versus view is still not told.** A PR in the session's own repository that it only read is drawn as `#412`, as one it created.
+
+## FROM `feat/sidebar-ask-lines`, 2026-12-23 — what the sidebar's status rows left out
+
+- **`↗ PR #N` is the turn's own-repository PR, not necessarily one the turn opened.** The scrape cannot tell `gh pr create` from `gh pr view`
+  or a file that names a PR (`daemon/prs.go`), so a turn that only read an own-repository PR shows it. *Closes with:* the daemon marking an
+  address printed by a `gh pr create` result, which needs the call correlated to its result.
+- **A PR printed in a turn this window did not watch start is never named**: one found at attach, or in a turn already running when this
+  window attached, has no stamp to match (`prSet.arrived` is zero). A window that opens after the turn ended shows no row for it either.
+  A manager-spawned agent's first turn is one: no window watched its start, so a PR it opens there shows no row. *Closes with:* the daemon
+  naming a turn's PRs on the report, not the window inferring them.
+- **A report that stops listing a PR makes it forget its stamp**: the 50-PR cap, or a woken agent whose daemon-side list starts empty,
+  replaces the window's set. A later turn that prints that PR again names it, which is the create-versus-view gap above and no new one.
+- **A turn that opens on a blocked report can miss a PR that report names**: `openBlockedTurns` opens the clock after the fold that stamps,
+  so the stamp is the turn before's and never matches. The row is missing, never wrong.
+- **A multi-question ask stays on its first question in the sidebar** while the pane's wizard is on the second or third; the row reads
+  `Card.firstQuestion`. A first-unanswered lookup would read `Card.Choice` and `Typed` on every frame for every blocked row.
+- **A blocked agent whose report names no tool draws no `?` row, whatever its card says.** `rowsFor` cannot read a card, so a row that
+  only a card could make would be counted wrong. Claude emits the tool call before it asks, so this needs an ask whose tool the fold
+  never saw; none has been seen. *Closes with:* the cards in `rosterWindow`'s height count, if one is.
+
+## FROM `feat/workflow-relaunch-key`, 2026-12-22 — what the workflow relaunch key left out
+
+- **A run from before a `/clear` offers no `p`.** Claude resumes a run only in the session that made it, and a `/clear` starts a new session id; the
+  record stays under the old conversation's directory, which `WorkflowRuns` does not read for the new one (inferred, not probed). *Closes with:* a probe
+  of a relaunch across a `/clear`, then reading the earlier conversations' records or saying why `p` is missing.
+- **Closing the view mid-relaunch forgets that the run was asked for.** The memory that withholds `p` while a relaunch runs is the view's own
+  (`workflowState.relaunched`), so a view opened again before the relaunch ends offers `p` on the stopped row once more (the record on disk still
+  names it); a second ↵ then costs the agent a turn in which claude, which will not resume a run whose agents have not exited, says so. *Closes with:*
+  the memory moved to the App, if anyone is seen to do it.
+- **A record not yet on disk when the ending lands leaves no `p` until the next ending or a reopen.** Claude wrote it in the same millisecond as the
+  ending frames in both recordings, and the ask goes over a socket and a disk read, so none was seen to miss; the ask is one per drain, and a stop sends
+  two ending frames. *Closes with:* an ask on `p` pressed with no run id, if a miss is ever seen.
+- **`p` can be silently absent.** An older daemon sends no `run`, and a run id outside `wf_` and letters, digits and dashes (a future claude's) is read
+  as none; neither says so. *Closes with:* a notice naming the cause on a stopped run with no id, if either is ever met.
+- **The message says "the same script" and leans on the agent still holding it.** After a `/compact`, or in a long conversation, claude may no longer
+  have the script from its earlier `Workflow` call; the record's `scriptPath` could be named instead, but it is a path off disk that would need its own
+  fence, and the recording was made in a fresh context. *Closes with:* a probe of a relaunch after a `/compact`.
+- **Only a stopped run was recorded live.** A failed one is relaunched by the same message on claude's documented route (stopped, paused or failed
+  runs resume alike) and `p` is offered for it; no recording shows it. *Closes with:* a failed workflow's relaunch in the next live QA.
+
+## FROM `feat/prs-menu`, 2026-12-24 — what `/prs` left out
+
+- **A PR the agent only read is listed until `d` hides it, in each window, every time.** The dismissal is window memory (the owner's
+  ruling); nothing remembers it across a restart. *Closes with:* the daemon marking an address printed by a `gh pr create` result.
+- **gh is the daemon's `PATH`'s.** A fleet started before `gh` was installed, or from a terminal whose `PATH` lacked it, never finds it;
+  the menu says to `⌃Q` and start a new `wake`. *Closes with:* the window sending its own `PATH` with the ask, which hands whoever
+  can write a frame to the socket the choice of which `gh` runs, so it is not done.
+- **A fork's upstream is not asked about.** A PR in the upstream repository of a fork clone is `Own`-less and listed, but the sidebar
+  asks only own-repository PRs at a turn end; `/prs` asks it.
+- **The sidebar's word is the last answer, however old.** A PR merged on GitHub reads `review` until a `/prs` or `r`; this is the
+  owner's ruling (nothing polls) and the help line says so.
+- **A window whose queue overflowed can miss an answer** (`client.enqueue` drops a frame it cannot hold): the row then reads
+  "not asked" once the ask ends, and `r` asks again.
+- **Two repositories with one short name draw alike in `/prs`** (`a/site#2`, `b/site#2` are both `site#2`), as in the status bar.
+- **A hundred and one PRs are listed and a hundred asked**; the rest say "not asked".
+- **`o` runs the window's opener, not the daemon's**: a window over ssh opens a browser on the remote machine, if it has one.
+- **A `closed` PR that is reopened stays `closed`** until the daemon restarts, `r` included: closed is final by the owner's ruling
+  (`decisions.md` 2026-12-24, 3). *Closes with:* asking a closed PR again on `r` alone.
+- **A window newer than its daemon's build sends a frame the daemon does not know**, which answers with an error frame, and the menu
+  sits at "asking GitHub…" until it is closed. The stale-daemon notice (`staledaemon.go`) says when the builds differ.
+- **A PR printed in an interrupted turn is asked about at the next turn end that ends**, not at the interrupt: only a result frame
+  ends a turn.
+
+## FROM `feat/catch-up-main-chat`, 2026-12-24 — what the catch-up build left out
+
+- **No automatic offer without focus reports.** A terminal that sends none (DECSET 1004) gets the pointer row, the rule and `/away`, never the picker on its own. A
+  fallback keyed on "the first key after three idle minutes" was refused: it would swallow that key.
+- **The pointer row is not clickable.** `/since` is the way; a click on the banner at the bottom is.
+- **Unread stepping (mockup C)** is dropped, not deferred: see `decisions.md` (2026-12-24).
+- **A rule in a conversation after a long idle** is still only the conversation's own (a pane leaving the screen). Main chat's idle/blur rule is not drawn there.
+- **`/sent` in a conversation steps only through the events the window holds**; a paged-out first message is not "the first you sent". Loading older pages to find it was left out.
+- **The away picker's rows are the first line of each agent's newest message.** A prose "needs your eyes" is not classified, and a PR the agent opened is named only where it says so.
+
+## FROM `chore/bump-version-0.1.23`, 2026-12-25 — what v0.1.23's QA left out
+
+- **`scripts/qa-term.py` has no named `Home` or `End` key.** Its `KEYS` table stops at the arrows, `pgup`/`pgdn` and the `ctrl-` letters, so a run that presses either sends the raw escape sequence. The catch-up keys (`Home` the last message you sent, `End` the newest line) are on the human-only list for it.
+- **The `/away` row can read as nothing.** It shows the first line of an agent's newest message since the rule, so a reply that opens with a list reads `zed · - 41` for bullets 41 to 80. Skipping a bare bullet, or showing the message's last line, is the follow-up.
+- **A signed-out `gh` leaves `/prs` with no answers it had.** Opening the box or `r` clears this window's answers before `gh` is asked (`prsUI.answers`, `prsmenu.go`), and a signed-out `gh` answers none, so a pull request that was answered on the last ask reads `status unavailable`. Keeping the last known answer, drawn as stale, is the follow-up.

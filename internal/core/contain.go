@@ -285,7 +285,7 @@ func containedWorkflowSnapshot(s *WorkflowSnapshot) *WorkflowSnapshot {
 // containedTask's fields for TaskID and containedWorkflow's for the rest,
 // reusing containedWorkflowSnapshot rather than walking the progress twice.
 func containedRun(r WorkflowRun) WorkflowRun {
-	r.TaskID, r.Name, r.Summary = Contained(r.TaskID), Contained(r.Name), Contained(r.Summary)
+	r.TaskID, r.RunID, r.Name, r.Summary = Contained(r.TaskID), Contained(r.RunID), Contained(r.Name), Contained(r.Summary)
 	r.Error, r.Script = Contained(r.Error), Contained(r.Script)
 	r.Progress = containedWorkflowSnapshot(r.Progress)
 	return r
@@ -445,6 +445,10 @@ var notAuthoredByTheChild = map[string]string{
 	// name. Cron beside it is the child's own cron expression and is contained;
 	// DelaySeconds, Noop and Stop are not strings, so the walk never reaches them.
 	"Event.Tool.Loop.Kind": "Wake's own vocabulary, resolved by toolLoopOp",
+
+	// Wake's own name for the plan window a warning is about, resolved by
+	// namedWindow from rateLimitType's recorded values; any other is empty.
+	"Event.SessionUsage.Named.Which": "Wake's own vocabulary, resolved by namedWindow",
 
 	// Set by the daemon after the airlock, never decoded from a frame: a send's
 	// recipient as the session registry names it, contained where a record is

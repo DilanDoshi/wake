@@ -555,13 +555,11 @@ type SessionStatus struct {
 	// reason: the report is the only way a client that attached late learns them.
 	Agents []string `json:"agents,omitempty"`
 
-	// PRs is the GitHub pull-request numbers this session has opened, in
-	// first-seen order. Here for Commands' reason and by the same route: the
-	// daemon scrapes them from the tool result `gh pr create` prints (no frame on
-	// Claude's wire names a PR), and the report is the only way a client that
-	// attached after the PR was opened learns of it. The status bar draws them as
-	// `PR #29` or `PR #29, #30`. Empty for a session that has opened none.
-	PRs []int `json:"prs,omitempty"`
+	// PRs is the GitHub pull requests this session's tools printed, the newest last, each with its
+	// repository and whether that is the session's own (daemon/prs.go). Here for Commands' reason: the
+	// report is the only way a client that attached later learns them. A key of its own: the list of
+	// numbers this replaced was `prs`, and one shape read as the other fails the whole report.
+	PRs []PR `json:"pull_requests,omitempty"`
 
 	// Goal is the native /goal this session has active, or nil for none. Here for
 	// Commands' reason and by the same route: the daemon folds the KindGoal events

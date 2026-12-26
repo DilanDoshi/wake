@@ -41,8 +41,11 @@ func plantedTurns(n int) []string {
 var turnOnScreen = regexp.MustCompile(`turn (\d{4}) of the long conversation`)
 
 // topTurn is the number of the first turn drawn on the screen, and -1 for none.
-func topTurn(s *screen) int {
-	for _, row := range s.lines() {
+func topTurn(s *screen) int { return topTurnIn(s.lines()) }
+
+// topTurnIn is topTurn over the rows of one frame.
+func topTurnIn(rows []string) int {
+	for _, row := range rows {
 		if m := turnOnScreen.FindStringSubmatch(row); m != nil {
 			var n int
 			_, _ = fmt.Sscanf(m[1], "%d", &n)

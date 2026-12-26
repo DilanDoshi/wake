@@ -159,7 +159,20 @@ type App struct {
 	daemon   daemonFacts // the last report's daemon and account facts; see report.go
 	statusUI StatusView  // /status's view; see statuscmd.go
 	usageUI  UsageView   // /usage's view; see usagemenu.go
-	corner   corner      // the friend on the usage bar; see friends.go
+	prsUI    PRsView     // /prs's view, and the ask ids it has used; see prsmenu.go
+	prsSeq   int
+	prsStop  string     // the ask a close left running, stopped at Update's seam (takePRsStop)
+	corner   corner     // the friend on the usage bar; see friends.go
+	stamps   stampStyle // whether a head wears the time, and where its clock is; see stamps.go
+
+	// presence is whether the reader is at the window and awayAfter how long with
+	// no input makes them away (0 is the default); every room is handed both as
+	// lines arrive and at the draw. See presence.go, roomrule.go.
+	presence  presence
+	awayAfter time.Duration
+
+	// stampSave remembers a change of stamps for the next window; nil keeps nothing.
+	stampSave func(on bool, zone string) error
 
 	room       Room
 	teamChats  map[string]Room // the team chats open, by pane id; see teamchat.go
@@ -179,6 +192,10 @@ type App struct {
 	help         helpState     // /wake-help's view and the shell usage it lists; see help.go
 	jumpPicker   JumpPicker    // ⌃F and /jump: a few letters of a name, ↵ opens the agent; see jumppicker.go
 	sideSearch   SideSearch    // the sidebar's search bar: its filter and whether it holds the keys; see sidebarsearch.go
+	searchBox    SearchBox     // /search: words to find in any agent's conversation; see searchbox.go
+	searchAsk    *searchAsk    // what the box queued for Update's next drain
+	searchReqs   uint64        // searches asked, so no two requests share an id
+	searchSeq    uint64        // edits made to any search box, so a pause is never taken for another box's
 
 	// rewindAfterRestore is the session whose both just restored its files, until
 	// its conversation rewind answers. See rewindmenu.go's restoreReported.
@@ -369,8 +386,10 @@ type App struct {
 	// A set rather than one slot because two presses are the feature rather
 	// than a slip, and one slot lost the first fork. Copied on write, like dms;
 	// awaitingStart and startSettled are its only two writers and a
-	// guard derives that. **One set for both verbs** and why: starts.go.
-	pendingStarts map[string]struct{}
+	// guard derives that. **One set for both verbs** and why: starts.go. Each
+	// maps to the pane a `/new` was typed in, or "" for a start that has none to
+	// remember (a fork, an import, the manager): where the arrival's mention goes.
+	pendingStarts map[string]string
 
 	// parking are the sessions this client asked to park and has not yet seen
 	// parked. pendingStarts' shape, for pendingStarts' reason - see parkArrived.
@@ -441,9 +460,9 @@ type App struct {
 	// touch; nothing about it belongs in this file's line count.
 	mention MentionMode
 
-	// lastMessaged is the session id of the agent this window last messaged, or ""
-	// before the first: set by withMessaged and rekeyed, read by addressees.
-	lastMessaged string
+	// messaged is the session ids of the agents this window has messaged, newest
+	// first and each once: set by withMessaged and rekeyed, read by addressees.
+	messaged []string
 
 	// detachArmed is a ⌃O pressed once and not yet confirmed. detach.go is why
 	// leaving takes two, and App.disarmed takes this back with the card's arm.
@@ -599,8 +618,12 @@ func (a App) apply(f rpc.Frame) App {
 		return a.rewindTargetsArrived(f)
 	case rpc.FramePeersReply:
 		return a.peersArrived(f)
+	case rpc.FrameSearchReply:
+		return a.searchArrived(f)
 	case rpc.FrameUsageReply:
 		return a.usageArrived(f)
+	case rpc.FramePRStatusReply:
+		return a.prsArrived(f)
 	case rpc.FrameSubagentReply:
 		return a.subagentArrived(f)
 	case rpc.FrameWorkflowsReply, rpc.FrameWorkflowAgentReply, rpc.FrameWorkflowSaved:
@@ -616,7 +639,7 @@ func (a App) apply(f rpc.Frame) App {
 		if f.Dropped > 0 {
 			return a.notedGap(f.Dropped)
 		}
-		a = a.olderAbandoned(f.SessionID) // a refused read is an older page that will not come
+		a = a.olderAbandoned(f.SessionID).landingAbandoned(f.SessionID).searchRefused(f) // a refused read is a page that will not come
 
 		// A refused spawn arrives this way rather than as a dropped connection, so a client that
 		// ignored these would show an empty conversation for a session that never started.
@@ -633,7 +656,7 @@ func (a App) apply(f rpc.Frame) App {
 		//
 		// The text says when it could be forked instead; that is the daemon's
 		// sentence and it is reported below unchanged.
-		a = a.startSettled(f.SessionID).mcpRefused(f.SessionID, f.Text).wakeRefused(f.SessionID).rewindRefused(f.SessionID)
+		a = a.startSettled(f.SessionID).mcpRefused(f.SessionID, f.Text).wakeRefused(f.SessionID).resumeRefused(f.SessionID).rewindRefused(f.SessionID)
 		notice.Report("%s", a.errorText(f))
 		return a
 
