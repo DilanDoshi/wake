@@ -160,6 +160,12 @@ func (a *agent) apply(p pending) {
 			a.refuse(p, errors.New("this session is stopped on a permission request; answer or withdraw it before changing its permissions"))
 			return
 		}
+		// Bypass is reachable only for an agent the operator opted in, and claude
+		// would refuse it anyway in words about a flag Wake never offers.
+		if p.frame.Mode == core.PermissionModeBypass && !a.currentBypass() {
+			a.refuse(p, errors.New("this agent was not started allowing bypass permissions: start it with --bypass-permissions"))
+			return
+		}
 		// The minted request_id is discarded for FrameInterrupt's reason: the
 		// receipt reaches every attached client on the event stream carrying
 		// that id, and a client that wants to correlate one has it. Holding it

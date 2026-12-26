@@ -37,6 +37,7 @@ func TestEverySpawnOptReachesTheSpawnFrame(t *testing.T) {
 	var opts spawnOpts
 	v := reflect.ValueOf(&opts).Elem()
 	marks := make(map[string]string, v.NumField())
+	switches := []string{} // a bool carries no mark of its own: it is matched by name
 	for i := range v.NumField() {
 		name := v.Type().Field(i).Name
 		mark := "mark-" + name
@@ -45,8 +46,12 @@ func TestEverySpawnOptReachesTheSpawnFrame(t *testing.T) {
 			f.SetString(mark)
 		case f.Kind() == reflect.Slice && f.Type().Elem().Kind() == reflect.String:
 			f.Set(reflect.ValueOf([]string{mark}))
+		case f.Kind() == reflect.Bool:
+			f.SetBool(true)
+			switches = append(switches, name)
+			continue
 		default:
-			t.Fatalf("spawnOpts.%s is a %s: this test marks strings and string slices, so a field of another kind is one it silently skips", name, f.Kind())
+			t.Fatalf("spawnOpts.%s is a %s: this test marks strings, string slices and switches, so a field of another kind is one it silently skips", name, f.Kind())
 		}
 		marks[name] = mark
 	}
@@ -63,6 +68,11 @@ func TestEverySpawnOptReachesTheSpawnFrame(t *testing.T) {
 	for name, mark := range marks {
 		if !present[mark] {
 			t.Errorf("spawnOpts.%s does not reach the spawn frame: the flag is parsed, validated and named in the usage text, and then dropped before the socket", name)
+		}
+	}
+	for _, name := range switches {
+		if got := reflect.ValueOf(frame).FieldByName(name); !got.IsValid() || got.Kind() != reflect.Bool || !got.Bool() {
+			t.Errorf("spawnOpts.%s is a switch and the spawn frame carries no true %s: the flag is parsed and then dropped before the socket", name, name)
 		}
 	}
 }

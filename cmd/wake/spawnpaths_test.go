@@ -70,16 +70,29 @@ func TestADebugFilterWithNoLogNameIsRefused(t *testing.T) {
 	}
 }
 
-// Exactly one of into and onto, on every entry. The table's comment says so and
-// nothing enforced it: a flag with neither panics in take on the first use, and
-// a flag with both silently drops one of the two destinations.
+// Exactly one of into, onto and set, on every entry. The table's comment says so
+// and nothing enforced it: a flag with none panics in take on the first use, and
+// a flag with two silently drops one of the destinations. A switch (set) takes no
+// value, so it has no validator and nothing to say about what it accepts.
 func TestEveryKnownFlagHasExactlyOneDestination(t *testing.T) {
 	for _, flag := range knownFlags {
+		destinations := 0
+		for _, held := range []bool{flag.into != nil, flag.onto != nil, flag.set != nil} {
+			if held {
+				destinations++
+			}
+		}
 		switch {
-		case flag.into == nil && flag.onto == nil:
+		case destinations == 0:
 			t.Errorf("%s has no destination: take would dereference a nil function the first time it is used", flag.name)
-		case flag.into != nil && flag.onto != nil:
-			t.Errorf("%s has both a single and a repeatable destination, so one of them is dead", flag.name)
+		case destinations > 1:
+			t.Errorf("%s has more than one of a single, a repeatable and a switch destination, so one of them is dead", flag.name)
+		}
+		if flag.set != nil {
+			if flag.valid != nil || flag.legal != nil {
+				t.Errorf("%s is a switch and names a validator: a value is never read for it", flag.name)
+			}
+			continue
 		}
 		if flag.valid == nil || flag.legal == nil {
 			t.Errorf("%s cannot say what it accepts, so its refusal names nothing", flag.name)
@@ -101,6 +114,7 @@ func TestChoseAnswersForEveryField(t *testing.T) {
 		{Effort: "max"}, {Model: "opus"}, {Worktree: "fix"},
 		{MaxBudgetUSD: "5"}, {FallbackModel: "sonnet"},
 		{AddDir: []string{"/repo"}}, {Debug: "api"}, {DebugFile: "alex"},
+		{AllowBypass: true},
 	} {
 		if !opts.chose() {
 			t.Errorf("%+v reports that it configured nothing", opts)
