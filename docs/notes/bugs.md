@@ -2143,7 +2143,7 @@ the hand-over is the one path in the tree that switches the mouse modes off and 
 
 **Cause.** Bubble Tea v1.3.10's `ReleaseTerminal` (what `tea.Exec` runs first) calls `restoreTerminalState`, which disables the cell-motion,
 all-motion and SGR mouse modes. `RestoreTerminal` puts back the alt screen, bracketed paste and focus reports (`altScreenWasActive`,
-`bpWasActive`, `reportFocus`) and nothing for the mouse; Bubble Tea keeps no mouse flag outside Windows. v1.3.11 is the same, so an upgrade
+`bpWasActive`, `reportFocus`) and nothing for the mouse; Bubble Tea acts on no mouse flag outside Windows (`Program.mouseMode` is set, and only Windows reads it). v1.3.11 is the same, so an upgrade
 does not fix it. The only `tea.Exec` is /mcp's Authenticate (`mcpauth.go`), so every sign-in, finished or not, left the window taking no
 click or wheel notch until it was reopened. What the hand-over gives back was pinned for XTSHIFTESCAPE, the friends' images, the title and
 focus reports; the mouse was not on that list.
@@ -2154,5 +2154,5 @@ tool's output and a pull request's text are held by `core.Contained`, `stylingOn
 
 **Fixed:** `mcpSignedIn` returns `tea.EnableMouseCellMotion` in both of its batches, after Bubble Tea's restore (the exec runs on the event
 loop and only then sends the callback). `TestTheMouseReportsComeBackWithTheTerminalAfterAHandOver` (both paths, through `Update`; taking
-the enable out of either path turns its own case red) and the pty `TestTheWindowTakesClicksAgainAfterTheSignIn` (red without the fix: after
-the sign-in the terminal's mouse bits are gone, mode `0x10209`).
+the enable out of either path turns its own case red) and the pty `TestTheWindowTakesClicksAgainAfterTheSignIn` and
+`...AfterACancelledSignIn` (red without the fix: after the hand-over the terminal's mouse bits are gone, mode `0x10209`).

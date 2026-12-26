@@ -8942,3 +8942,14 @@ optional time and is still the one rule; `bannerRow` is the one banner row; `App
 **Accepted edges.** The count of agents is the distinct speakers among the lines below the view, peers' senders included. A rule is not drawn in a board tile. A window that
 is only hovered (a wheel over a blurred window) counts as input, since the terminal delivers it. `/since` and `/away` in a conversation refuse with a notice rather than
 passing to the agent.
+
+## 2026-12-26 — a hand-over gives the mouse reports back, in `mcpSignedIn` (BUG-86)
+
+**Amends 2026-11-18's "a hand-over needs no code of its own", which holds for focus reports only.** Bubble Tea's release switches the
+mouse modes off for the child and its restore does not switch them on (v1.3.10 and v1.3.11 alike), so `mcpSignedIn` returns
+`tea.EnableMouseCellMotion` in both of its batches, a finished sign-in's and a cancelled one's, beside the friends' images and the
+title it already asks for. Bubble Tea's own command, not an escape of Wake's: it sets the cell-motion and SGR modes as the program's
+start does, and asking twice costs nothing. Held by `TestTheMouseReportsComeBackWithTheTerminalAfterAHandOver` and the pty
+`TestTheWindowTakesClicksAgainAfterTheSignIn` / `...AfterACancelledSignIn`. **Not done, on purpose:** re-asserting the mouse on every
+`tea.FocusMsg`, which would cover a terminal that resets its own modes; there is no evidence yet that one does, and the owner's window
+that lost its clicks is not shown to be this bug.
