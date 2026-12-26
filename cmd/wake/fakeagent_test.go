@@ -80,6 +80,12 @@ const scriptPlans = "plans"
 // screen test of the mode needs an agent that sends one.
 const scriptModes = "modes"
 
+// scriptBypass is scriptModes with claude's own rule about bypass: it answers a
+// request for bypassPermissions with a refusal (error_code bypass_not_launched,
+// mode-bypass-refused.jsonl) unless it was started with the allow flag, and says
+// on its first line whether it was, so a screen can show what a wake carried.
+const scriptBypass = "bypass"
+
 // scriptLoops reproduces Claude's native /loop headless: each turn ends with a
 // ScheduleWakeup tool call (a self-paced iteration) and then goes idle, so a DM
 // shows the loop-waiting line between iterations. The only end-to-end source of
@@ -244,6 +250,8 @@ func runFakeAgent() int {
 		return fakeAgentLongQuestions(sid)
 	case scriptModes:
 		return fakeAgentModes(sid)
+	case scriptBypass:
+		return fakeAgentBypass(sid)
 	case scriptRewinds:
 		return fakeAgentRewinds(sid)
 	case scriptPlans:
@@ -734,6 +742,34 @@ func fakeAgentModes(sid string) int {
 	sayResult(sid)
 	for line := range agentStdin() {
 		if id, mode, ok := modeRequested(line); ok {
+			fmt.Printf(`{"type":"control_response","response":{"subtype":"success","request_id":%q,"response":{"mode":%q}}}`+"\n", id, mode)
+			continue
+		}
+		text, ok := userTextOf(line)
+		if !ok {
+			continue
+		}
+		sayText(sid, heardPrefix+text)
+		sayResult(sid)
+	}
+	return 0
+}
+
+// fakeAgentBypass is fakeAgentModes with the allow flag's rule. A refusal is
+// subtype error carrying claude's words and its own code, as the recording has
+// it; an accepted request is answered with the mode, as every other is.
+func fakeAgentBypass(sid string) int {
+	allowed := slices.Contains(os.Args, "--allow-dangerously-skip-permissions")
+	sayText(sid, fmt.Sprintf("ready, bypass allowed: %v", allowed))
+	sayResult(sid)
+	for line := range agentStdin() {
+		if id, mode, ok := modeRequested(line); ok {
+			if mode == "bypassPermissions" && !allowed {
+				fmt.Printf(`{"type":"control_response","response":{"subtype":"error","request_id":%q,`+
+					`"error":"Cannot set permission mode to bypassPermissions because the session was not launched with --dangerously-skip-permissions",`+
+					`"error_code":"bypass_not_launched"}}`+"\n", id)
+				continue
+			}
 			fmt.Printf(`{"type":"control_response","response":{"subtype":"success","request_id":%q,"response":{"mode":%q}}}`+"\n", id, mode)
 			continue
 		}

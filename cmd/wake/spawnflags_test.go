@@ -2,6 +2,7 @@ package main
 
 import (
 	"io"
+	"slices"
 	"strings"
 	"testing"
 
@@ -198,7 +199,13 @@ func TestASpawnFlagIsAcceptedOnEveryVerbThatStartsASession(t *testing.T) {
 	for _, verb := range spawningVerbs {
 		for _, flag := range knownFlags {
 			args := append([]string{verb}, legalArgsFor(t, flag)...)
-			if _, _, err := spawnFlags(args); err != nil {
+			_, _, err := spawnFlags(args)
+			switch refused := slices.Contains(flag.notFor, verb); {
+			case refused && err == nil:
+				t.Errorf("%s never takes %s and accepted %v", verb, flag.name, args)
+			case refused && !strings.Contains(err.Error(), flag.name):
+				t.Errorf("the refusal for %v does not name the flag: %v", args, err)
+			case !refused && err != nil:
 				t.Errorf("%s starts a session and refused %v: %v", verb, args, err)
 			}
 		}
@@ -226,10 +233,17 @@ func legalArgsFor(t *testing.T, flag spawnFlag) []string {
 		addDirFlag:    {addDirFlag, "/repo/lib"},
 		debugFlag:     {debugFlag, "api", debugFileFlag, "alex"},
 		debugFileFlag: {debugFileFlag, "alex"},
+		bypassFlag:    {bypassFlag},
 	}
 	args, ok := legal[flag.name]
 	if !ok {
 		t.Fatalf("%s is in knownFlags and legalArgsFor has no invocation for it: the loops that derive from knownFlags would test it with something it refuses, which proves nothing about the verb", flag.name)
+	}
+	if flag.set != nil {
+		if len(args) != 1 || args[0] != flag.name {
+			t.Fatalf("legalArgsFor gives the switch %s the invocation %v, want the bare flag", flag.name, args)
+		}
+		return args
 	}
 	if args[0] != flag.name || !flag.valid(args[1]) {
 		t.Fatalf("legalArgsFor gives %s the invocation %v, which does not start with the flag and a value its own validator accepts", flag.name, args)

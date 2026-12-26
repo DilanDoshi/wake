@@ -119,6 +119,12 @@ type parkedRecord struct {
 	MaxBudgetUSD  string `json:"max_budget_usd,omitempty"`
 	FallbackModel string `json:"fallback_model,omitempty"`
 
+	// AllowBypass is the operator's opt-in to bypassPermissions, here for the
+	// budget's reason: it is a property of the process, with no runtime command
+	// to restore it, so the record is the only thing that carries it across a
+	// park. Never written for the manager, and never read for one.
+	AllowBypass bool `json:"allow_bypass,omitempty"`
+
 	// Color is the identity hue this session was set to, here for the display
 	// halves' reason rather than the configuration ones: a colour an operator
 	// chose is operator intent, and a wake that dropped it would bring the session

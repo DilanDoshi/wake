@@ -24,9 +24,10 @@ var rowMemoGeneration = rpc.MaxAgentsCeiling * (len(heartbeatFrames) + 1)
 // Agent or Roster that is not is a compile error here.
 type rowLinesKey struct {
 	item    rosterItem
-	roster  Roster // less the two pointers the draw hands it anew every time
+	roster  Roster // less the three pointers the draw hands it anew every time
 	width   int
 	glyph   string // the heartbeat, or the retry mark
+	bypass  bool   // the agent is believed in bypass: its row wears the marker
 	dark    bool   // the terminal's background, which resolves every adaptive colour
 	profile int
 }
@@ -38,7 +39,8 @@ var rowLinesMemo = newMemoTable[rowLinesKey, []string](rowMemoGeneration)
 func rowLinesKeyOf(r Roster, item rosterItem, width int, glyph string) rowLinesKey {
 	key := rowLinesKey{item: item, roster: r, width: width, glyph: glyph,
 		dark: lipgloss.HasDarkBackground(), profile: int(lipgloss.ColorProfile())}
-	key.roster.retrying, key.roster.asks = nil, nil
+	key.roster.retrying, key.roster.modes, key.roster.asks = nil, nil, nil
+	key.bypass = r.bypassing(item.agent.ID) && markable(item.agent.State)
 	key.item.agent.QuietMS = 0
 	return key
 }

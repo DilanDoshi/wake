@@ -22,7 +22,7 @@ func everyWakeInput() parkedRecord {
 	return parkedRecord{
 		ID: idBeta, Name: "alex", Label: "dev", Dir: "/tmp/repo", Parked: time.Now(),
 		Effort: "max", Model: "opus", MaxBudgetUSD: "5", FallbackModel: "sonnet",
-		Color: "blue", Team: "api", ClaudeName: "manager-ops",
+		Color: "blue", Team: "api", ClaudeName: "manager-ops", AllowBypass: true,
 	}
 }
 
@@ -55,7 +55,10 @@ func TestTheParkReadyFileIsTheShapeAnotherBuildWouldRead(t *testing.T) {
 		keys = append(keys, k)
 	}
 	slices.Sort(keys)
-	want := []string{"claude_name", "color", "dir", "effort", "fallback_model", "id", "label",
+	// allow_bypass is a wake input beside the budget: the operator's opt-in is a
+	// property of the process, so a crash that dropped it would make a crash the way
+	// out of the choice. A boolean, never a pid.
+	want := []string{"allow_bypass", "claude_name", "color", "dir", "effort", "fallback_model", "id", "label",
 		"max_budget_usd", "model", "name", "parked", "session", "team"}
 	if !slices.Equal(keys, want) {
 		t.Errorf("the on-disk keys are %v, want %v: a missing one is a wake input that does not survive a crash, "+

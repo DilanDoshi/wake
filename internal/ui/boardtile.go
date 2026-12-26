@@ -162,6 +162,9 @@ func (a App) tile(ag Agent, width, height int, mark rowMark) string {
 		name = lipgloss.NewStyle().Foreground(border)
 	}
 	head := rowGlyph(ag, a.fleet.done(ag.ID)) + " " + ag.Name
+	if a.inBypass(ag.ID) && markable(ag.State) {
+		head += " " + bypassGlyph
+	}
 	body := a.tileBody(ag, width, max(height-2, 1))
 	return titledBox(body, width, boxStyle, oneLine(head), "", name, name)
 }

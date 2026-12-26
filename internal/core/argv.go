@@ -178,6 +178,11 @@ func (s *Session) buildArgs() ([]string, error) {
 	if s.cfg.PermissionMode != "" {
 		args = append(args, "--permission-mode", s.cfg.PermissionMode)
 	}
+	// Only the allow form is ever spelled: the flag that would start a session
+	// in bypass is not (TestTheBypassFlagsAreSpelledOnlyInArgvAndOnlyAsTheAllowForm).
+	if s.cfg.AllowBypass {
+		args = append(args, "--allow-dangerously-skip-permissions")
+	}
 	if s.cfg.Model != "" {
 		args = append(args, "--model", s.cfg.Model)
 	}

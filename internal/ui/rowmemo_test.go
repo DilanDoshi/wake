@@ -159,6 +159,9 @@ func TestAnItemsRowsAreDrawnAgainWhenAnythingTheyReadChanges(t *testing.T) {
 		{"the picked channel", nil, func(in *rowInputs) { in.r.channel = "backend" }},
 		{"the channel header the cursor is on", nil, func(in *rowInputs) { in.r.Header = "backend" }},
 		{"the column's width", nil, func(in *rowInputs) { in.width = 31 }},
+		{"the agent being in bypass", nil, func(in *rowInputs) {
+			in.r = in.r.WithModes(map[string]string{in.item.agent.ID: core.PermissionModeBypass})
+		}},
 		{"claude retrying its request", nil, func(in *rowInputs) {
 			in.r = in.r.WithRetrying(map[string]apiRetry{in.item.agent.ID: {since: in.at}})
 		}},
@@ -192,7 +195,7 @@ func TestARosterHandedNewPointersAtEveryDrawStillAnswersFromTheTable(t *testing.
 	in := memoBase("pointers")
 	in.set(t)
 	draw := func() {
-		r := in.r.WithRetrying(map[string]apiRetry{"someone-else": {since: in.at}}).WithAsks(Cards{})
+		r := in.r.WithRetrying(map[string]apiRetry{"someone-else": {since: in.at}}).WithAsks(Cards{}).WithModes(map[string]string{"someone-else": core.PermissionModeBypass})
 		r.rowLines(in.item, noSubsOf, in.width)
 	}
 	draw()
@@ -398,7 +401,7 @@ func TestEveryReferenceAnAgentOrARosterHoldsIsAccountedForByTheRowKey(t *testing
 		}
 		return out
 	}
-	if got, want := refs(Roster{}), []string{"retrying", "asks"}; !slices.Equal(got, want) {
+	if got, want := refs(Roster{}), []string{"retrying", "modes", "asks"}; !slices.Equal(got, want) {
 		t.Errorf("Roster holds references %v, want %v: clear a new one in rowLinesKeyOf or key what it reads", got, want)
 	}
 	if got, want := refs(Agent{}), []string{"advertised", "subagentTypes", "prs"}; !slices.Equal(got, want) {

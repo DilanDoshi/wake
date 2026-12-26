@@ -310,6 +310,8 @@ var notCarriedOntoAnAgent = map[string]string{
 	"Teams":      "every team a session is on. Carried, but folded into Agent.teams (a space-joined string read via Agent.TeamList and OnTeam, rpc.JoinTeams) rather than a same-named field - Commands' shape and reason: Agent must stay comparable, so a slice is a string here",
 	"Credential": "where the session's login came from. Carried, but folded into Agent.login (a one-byte loginKind the status row, the notice and the failed turn's hint read) via withCredential rather than a same-named field: an Agent is copied into every retained room line, so a word here would cost every event (TestRoomBeforeMetadataAllocationStaysBoundedAtTheCap)",
 	"Loop":       "the native /loop a session has active. Carried, but folded into Agent.loop (a value LoopState the ↻ marker reads via Agent.Loop()) via loopFromReport rather than a same-named field - Goal's own shape and reason, the report being *rpc.LoopStatus and this guard comparing by name",
+
+	"PermissionMode": "the mode the daemon last saw the session in. Carried, but folded into App.modes (the belief every receipt and init writes) by modesFromReport when this window has none, rather than onto an Agent: the mode is the window's belief about a session, kept beside the asks that have not been answered, and an Agent copied into every retained room line is the wrong place for a word that changes under ⇧⇥",
 }
 
 // A fleet report is folded onto an Agent field by field, and this derives that
@@ -372,6 +374,8 @@ func everyFieldSet(t *testing.T) rpc.SessionStatus {
 			f.SetString(rt.Field(i).Name + "-value")
 		case reflect.Int, reflect.Int64:
 			f.SetInt(int64(i) + 1)
+		case reflect.Bool:
+			f.SetBool(true) // BypassAvailable: false on both sides would compare equal
 		case reflect.Slice:
 			// []string (RequestIDs, Commands) and []rpc.PR (PRs). A zero slice compares
 			// equal on both sides, so fill it for the same reason the strings are.

@@ -57,6 +57,13 @@ func TestCtrlWClosesThePaneWhateverMenuIsOverIt(t *testing.T) {
 		"/workflows":                     {func(t *testing.T) App { return inConversation(t, "/workflows") }, func(a App) bool { return a.workflow.view.Open() }},
 		"/friends (a picker)":            {func(t *testing.T) App { return inConversation(t, "/friends") }, func(a App) bool { return a.picker.Open() }},
 		"nothing":                        {func(t *testing.T) App { return inConversation(t, "") }, func(App) bool { return true }},
+		// The ⇧⇥ confirms are pickers, so they hand ⌃W back and the pane closes with them.
+		"the plan confirm (a picker)": {func(t *testing.T) App {
+			return noAskOver(t, core.PermissionModeAcceptEdits)
+		}, func(a App) bool { return a.picker.Open() && a.picker.Mode == core.PermissionModePlan }},
+		"the bypass confirm (a picker)": {func(t *testing.T) App {
+			return noAskOver(t, core.PermissionModePlan)
+		}, func(a App) bool { return a.picker.Open() && a.picker.Mode == core.PermissionModeBypass }},
 	} {
 		t.Run(name, func(t *testing.T) {
 			a := sf.open(t)
@@ -180,4 +187,19 @@ func TestOnlyCtrlWClosesTheMenusOverAPane(t *testing.T) {
 	if !a.mcpUI.menu.Open() || !b.usageUI.Up || !c.workflow.view.Open() {
 		t.Errorf("a key other than ⌃W closed a menu: mcp %v, usage %v, workflows %v", a.mcpUI.menu.Open(), b.usageUI.Up, c.workflow.view.Open())
 	}
+}
+
+// noAskOver is alex's conversation, opted in to bypass and in mode from, with ⇧⇥
+// pressed: the confirm for the next step is up over its pane.
+func noAskOver(t *testing.T, from string) App {
+	t.Helper()
+	a := inConversation(t, "")
+	a = a.applyFrame(rpc.Frame{Kind: rpc.FrameStatusPush, Status: &rpc.Status{Running: true, Sessions: []rpc.SessionStatus{
+		{ID: "s1", Name: "alex", State: rpc.StateIdle, BypassAvailable: true},
+		{ID: "s2", Name: "bea", State: rpc.StateIdle},
+		{ID: "s3", Name: "cy", State: rpc.StateIdle},
+	}}})
+	a = a.applyFrame(modeReceipt("s1", from))
+	next, _ := pressKey(a, tea.KeyMsg{Type: tea.KeyShiftTab})
+	return next
 }
