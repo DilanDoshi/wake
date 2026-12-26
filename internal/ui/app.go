@@ -634,6 +634,9 @@ func (a App) apply(f rpc.Frame) App {
 		if f.Dropped > 0 {
 			return a.notedGap(f.Dropped)
 		}
+		if next, ok := a.commandNotesRefused(f); ok {
+			return next
+		}
 		a = a.olderAbandoned(f.SessionID).landingAbandoned(f.SessionID).searchRefused(f) // a refused read is a page that will not come
 
 		// A refused spawn arrives this way rather than as a dropped connection, so a client that

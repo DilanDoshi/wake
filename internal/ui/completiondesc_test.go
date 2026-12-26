@@ -342,3 +342,120 @@ func shownName(a App, offer string) string {
 	w, _, _ := a.paneSize(a.focus)
 	return ansi.Truncate(offer, noteCol(w)-utf8.RuneCountInString(cardCursor)-1, ellipsis)
 }
+
+// Wake's line wins where Wake answers the word, and only there. `/clear` is Wake's in
+// main chat and a team's chat alone: in a conversation, and as `@who /clear`, it reaches
+// the agent and clears its context, so "no agent is touched" would be a lie about the one
+// destructive pass-through. `/model` is Wake's everywhere, and `@who /fork` is Wake's
+// aimed command while `@who /review` is the agent's.
+func TestWakesLineWinsOnlyWhereWakeAnswersTheWord(t *testing.T) {
+	const claudesClear, claudesFork = "Start a new conversation with empty context", "Claude's words for fork"
+	notes := []core.CommandNote{noteFor("clear", claudesClear), noteFor("model", "Claude's words for model"), noteFor("fork", claudesFork)}
+	words := func(a App) string {
+		rows, _ := menuRows(t, a)
+		return strings.Join(rows, "\n")
+	}
+
+	conv := words(descApp(t, 100, 60, []string{"clear", "model"}, notes...))
+	if !strings.Contains(conv, claudesClear) || strings.Contains(conv, menuLine(clearCommand)) {
+		t.Errorf("in a conversation /clear reaches the agent, so the menu says claude's words, not Wake's:\n%s", conv)
+	}
+	if !strings.Contains(conv, menuLine(modelCommand)) {
+		t.Errorf("/model is Wake's in a conversation too:\n%s", conv)
+	}
+
+	room := newRoomApp(t).withAgents("alex").withSize(120, 60).applyGeometry().advertising("s1", "clear")
+	room = room.applyFrame(notesReply("s1", notes...)).withDraft("/")
+	if got := words(room); !strings.Contains(got, menuLine(clearCommand)) || strings.Contains(got, claudesClear) {
+		t.Errorf("in main chat /clear is Wake's, and says so:\n%s", got)
+	}
+
+	aimed := newRoomApp(t).withAgents("alex").withSize(120, 60).applyGeometry().advertising("s1", "clear", "fork", "review")
+	aimed = aimed.applyFrame(notesReply("s1", append(notes, noteFor("review", "Review the branch"))...)).withDraft("@alex /")
+	got := words(aimed)
+	if !strings.Contains(got, claudesClear) || strings.Contains(got, menuLine(clearCommand)) {
+		t.Errorf("`@alex /clear` clears alex's own context, so the menu says claude's words:\n%s", got)
+	}
+	if !strings.Contains(got, menuLine(forkCommand)) || strings.Contains(got, claudesFork) {
+		t.Errorf("`@alex /fork` is Wake's aimed command, so the menu says Wake's line:\n%s", got)
+	}
+	if !strings.Contains(got, "Review the branch") {
+		t.Errorf("`@alex /review` is the agent's, so the menu says claude's words:\n%s", got)
+	}
+}
+
+// An empty answer is not kept: the session may not have been held yet (a parked agent from
+// an earlier run, answered empty at once), and a window that took that for all of its words
+// would show the skills it wakes up with nameless for as long as it lives.
+func TestAnEmptyAnswerIsNotKeptSoTheNextOpeningAsksAgain(t *testing.T) {
+	fresh(t)
+	a := dmApp(newRecorder(t), Stream{}, "s1", "alex").withAgents("alex").withSize(100, 50).applyGeometry().
+		advertising("s1", "deploy")
+	a, asks := typedAskingNotes(t, a, runes("/")...)
+	if len(asks) != 1 {
+		t.Fatalf("the first opening wrote %d asks, want one", len(asks))
+	}
+	a = a.applyFrame(notesReply("s1")) // the daemon did not hold the session
+	a, _ = typedAskingNotes(t, a, backspace)
+	if _, asks = typedAskingNotes(t, a, runes("/")...); len(asks) != 1 {
+		t.Errorf("an opening after an empty answer wrote %d asks, want one: the empty answer was kept", len(asks))
+	}
+}
+
+// A reply that arrives while the menu is open gives its entries their words without
+// moving the cursor off the offer it was on.
+func TestAReplyMidOpeningKeepsTheCursorOnItsOffer(t *testing.T) {
+	fresh(t)
+	a := dmApp(newRecorder(t), Stream{}, "s1", "alex").withAgents("alex").withSize(100, 50).applyGeometry().
+		advertising("s1", "alpha", "bravo", "charlie").withDraft("/")
+	a = walk(a, downKey, 2)
+	want := a.completion.offers[a.completion.cursor]
+	if _, asks := typedAskingNotes(t, a); len(asks) != 0 {
+		t.Fatalf("no keystroke, no ask: %+v", asks)
+	}
+	a = a.applyFrame(notesReply("s1", noteFor("charlie", shortWords)))
+	if got := a.completion.offers[a.completion.cursor]; got != want {
+		t.Errorf("the reply moved the cursor from %q to %q", want, got)
+	}
+	rows, _ := menuRows(t, a)
+	if !strings.Contains(strings.Join(rows, "\n"), shortWords[:20]) {
+		t.Errorf("the reply's words were not drawn:\n%s", strings.Join(rows, "\n"))
+	}
+}
+
+// A daemon from before this frame answers it with an error naming the kind. The window
+// stops asking for good and draws no notice: the stale-daemon cue already says why.
+func TestADaemonThatCannotAnswerIsAskedOnce(t *testing.T) {
+	fresh(t)
+	a := dmApp(newRecorder(t), Stream{}, "s1", "alex").withAgents("alex").withSize(100, 50).applyGeometry().
+		advertising("s1", "deploy")
+	a, asks := typedAskingNotes(t, a, runes("/")...)
+	if len(asks) != 1 {
+		t.Fatalf("the first opening wrote %d asks", len(asks))
+	}
+	a = a.applyFrame(rpc.Frame{Kind: rpc.FrameError, SessionID: "s1", Text: `unknown frame kind "` + rpc.FrameCommandNotes + `"`})
+	a, _ = typedAskingNotes(t, a, backspace)
+	if _, asks = typedAskingNotes(t, a, runes("/")...); len(asks) != 0 {
+		t.Errorf("a window whose daemon refused the frame asked again: %+v", asks)
+	}
+}
+
+// The line between the two forms is the rows three two-row entries and the blanks
+// between them take, and not a row fewer: pinned by what fits, not by the pane.
+func TestTheFullFormNeedsExactlyTheRowsForThreeTwoRowEntries(t *testing.T) {
+	names := commandNames(10)
+	var notes []core.CommandNote
+	for _, n := range names {
+		notes = append(notes, noteFor(n, longWords))
+	}
+	c := descApp(t, 100, 60, names, notes...).completion
+	if c.desc.compact {
+		t.Fatal("a tall pane drew the compact form")
+	}
+	if got := c.fits(0, fullRowsMin); got != 3 {
+		t.Errorf("%d rows hold %d two-row entries, want three", fullRowsMin, got)
+	}
+	if got := c.fits(0, fullRowsMin-1); got != 2 {
+		t.Errorf("%d rows hold %d two-row entries, want two: the form would show fewer than three", fullRowsMin-1, got)
+	}
+}

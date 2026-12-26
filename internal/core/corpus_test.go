@@ -39,6 +39,7 @@ package core
 
 import (
 	"encoding/json"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -431,11 +432,53 @@ func replyCommands(line string) []map[string]json.RawMessage {
 // name, and an operator's own skill writes those itself. Core decodes the name and
 // the two texts the `/` menu draws, description and menuDescription, so those are
 // kept - but never as claude wrote them: scripts/scrub-fixtures.py's scrub_command
-// replaces each with a made-up sentence, and every other key is stripped. A text
-// that is not the scrubber's is an operator's words on a public repository.
+// replaces each with its own sentence for that command, and every other key is
+// stripped. The guard compares each text to that exact sentence, so a prefix an
+// operator's words happen to share with it, or a sentence for another command, fails.
+// replyNameShape is a reply's command name as the corpus keeps it: command-shaped, but claude's
+// own internal `__remote-workflow` leads with underscores, which commandShaped does not take.
+// scripts/scrub-fixtures.py's REPLY_COMMAND is the same pattern (TestTheScrubberAndThisGuardAgreeOnAReplysCommandName).
+const replyNameShape = `^[a-z0-9_][a-z0-9_.:-]*$`
+
+var replyNameShaped = regexp.MustCompile(replyNameShape)
+
+const (
+	madeUpDescription = "Made-up description for /%s: the scrubber wrote this where the command's own " +
+		"words were, and it runs long enough to wrap onto a second row in a narrow pane."
+	madeUpMenuLine = "Made-up menu line for /%s"
+)
+
+// replyCommandProblems is what is wrong with the commands entries of an initialize
+// reply on one corpus line: a key core does not decode, or a text that is not the
+// scrubber's sentence for that entry's own command - empty, not a string, spelled
+// with look-alike characters, or somebody's words.
+func replyCommandProblems(line string) []string {
+	var problems []string
+	for _, entry := range replyCommands(line) {
+		var name string
+		if json.Unmarshal(entry["name"], &name) != nil || !replyNameShaped.MatchString(name) {
+			problems = append(problems, "a command whose name is not a command-shaped string")
+			continue
+		}
+		for key, raw := range entry {
+			want := map[string]string{
+				"description":     fmt.Sprintf(madeUpDescription, name),
+				"menuDescription": fmt.Sprintf(madeUpMenuLine, name),
+			}[key]
+			var text string
+			switch {
+			case key == "name":
+			case want == "":
+				problems = append(problems, fmt.Sprintf("/%s carries %q, which core does not decode", name, key))
+			case json.Unmarshal(raw, &text) != nil || text != want:
+				problems = append(problems, fmt.Sprintf("/%s keeps %s words that are not the scrubber's", name, key))
+			}
+		}
+	}
+	return problems
+}
+
 func TestAReplyCommandCarriesOnlyWhatIsDecodedAndMadeUp(t *testing.T) {
-	const madeUp = "Made-up "
-	decoded := map[string]bool{"name": true, "description": true, "menuDescription": true}
 	var checked int
 	for _, path := range corpusFiles(t) {
 		body, err := os.ReadFile(path)
@@ -446,26 +489,65 @@ func TestAReplyCommandCarriesOnlyWhatIsDecodedAndMadeUp(t *testing.T) {
 			continue
 		}
 		for i, line := range strings.Split(string(body), "\n") {
-			for _, entry := range replyCommands(line) {
-				checked++
-				rel, _ := filepath.Rel(repoRoot, path)
-				for key, raw := range entry {
-					if !decoded[key] {
-						t.Errorf("%s:%d is an initialize reply whose command still carries %q. "+
-							"Run scripts/scrub-fixtures.py", rel, i+1, key)
-						continue
-					}
-					var text string
-					if key != "name" && (json.Unmarshal(raw, &text) != nil || !strings.HasPrefix(text, madeUp)) {
-						t.Errorf("%s:%d is an initialize reply whose command keeps %s words that are not made up. "+
-							"Run scripts/scrub-fixtures.py", rel, i+1, key)
-					}
-				}
+			checked += len(replyCommands(line))
+			rel, _ := filepath.Rel(repoRoot, path)
+			for _, problem := range replyCommandProblems(line) {
+				t.Errorf("%s:%d is an initialize reply and %s. Run scripts/scrub-fixtures.py", rel, i+1, problem)
 			}
 		}
 	}
 	if checked == 0 {
 		t.Fatal("no reply command was checked: the corpus lost its initialize reply or the walk missed it")
+	}
+}
+
+// The guard above has to go red on each way an operator's words could get past a check
+// that was written for the scrubber's own output: the walk over the corpus only proves the
+// corpus is clean today, and a guard that cannot fail proves nothing.
+func TestTheCommandGuardFailsAnythingTheScrubberDidNotWrite(t *testing.T) {
+	reply := func(entry string) string {
+		return `{"type":"control_response","response":{"subtype":"success","request_id":"r1","response":{"commands":[` + entry + `]}}}`
+	}
+	good := fmt.Sprintf(`{"name":"alpha","description":%q,"menuDescription":%q}`,
+		fmt.Sprintf(madeUpDescription, "alpha"), fmt.Sprintf(madeUpMenuLine, "alpha"))
+	if got := replyCommandProblems(reply(good)); len(got) != 0 {
+		t.Fatalf("the scrubber's own entry is refused: %v", got)
+	}
+	if got := replyCommandProblems(reply(`{"name":"alpha"}`)); len(got) != 0 {
+		t.Fatalf("a name alone is refused: %v", got)
+	}
+	if got := replyCommandProblems(`{"type":"assistant"}`); len(got) != 0 {
+		t.Fatalf("a line that is no reply is refused: %v", got)
+	}
+	for name, entry := range map[string]string{
+		"a real-looking description":                 `{"name":"alpha","description":"Deploy the billing service to production"}`,
+		"a real-looking menu line":                   `{"name":"alpha","menuDescription":"Deploy billing"}`,
+		"the prefix with the operator's words after": `{"name":"alpha","description":"Made-up of the billing deploy steps and the staging token"}`,
+		"the scrubber's menu line for another name":  `{"name":"alpha","menuDescription":"Made-up menu line for /bravo"}`,
+		"the right words in the wrong key":           `{"name":"alpha","description":"Made-up menu line for /alpha"}`,
+		"an extra key, the hint":                     `{"name":"alpha","argumentHint":"<ticket>"}`,
+		"an extra key, the ending":                   `{"name":"alpha","descriptionEnding":" (user)"}`,
+		"an extra key, aliases":                      `{"name":"alpha","aliases":["a"]}`,
+		"a key spelled in another case":              `{"name":"alpha","Description":"Made-up menu line for /alpha"}`,
+		"a key spelled in snake case":                `{"name":"alpha","menu_description":"Made-up menu line for /alpha"}`,
+		"an empty text":                              `{"name":"alpha","description":""}`,
+		"a null text":                                `{"name":"alpha","description":null}`,
+		"a text that is not a string":                `{"name":"alpha","description":{"nested":"Made-up menu line for /alpha"}}`,
+		"a list for a text":                          `{"name":"alpha","menuDescription":["Made-up menu line for /alpha"]}`,
+		"a look-alike hyphen in the prefix":          "{\"name\":\"alpha\",\"menuDescription\":\"Made\u2011up menu line for /alpha\"}",
+		"a trailing operator sentence":               `{"name":"alpha","menuDescription":"Made-up menu line for /alpha. Also deploys billing."}`,
+		"a name that is not a string":                `{"name":7,"description":"Made-up menu line for /7"}`,
+		"a nameless entry":                           `{"description":"Made-up menu line for /"}`,
+		"a name with a space, an operator's skill":   `{"name":"My Private Skill"}`,
+		"a name in capitals":                         `{"name":"BillingDeploy","menuDescription":"Made-up menu line for /BillingDeploy"}`,
+		"a name with a path in it":                   `{"name":"plugin:billing/secret"}`,
+		"a name in unicode":                          "{\"name\":\"d\u00e9ploie\"}",
+	} {
+		t.Run(name, func(t *testing.T) {
+			if got := replyCommandProblems(reply(entry)); len(got) == 0 {
+				t.Errorf("the guard let %s through:\n%s", name, entry)
+			}
+		})
 	}
 }
 
@@ -480,5 +562,16 @@ func TestTheScrubberReadsTheSharedSlashAllowlist(t *testing.T) {
 	if !strings.Contains(string(body), "slash-allowlist.json") {
 		t.Error("scrub-fixtures.py no longer names slash-allowlist.json: the scrubber and " +
 			"TestNoInitFrameAdvertisesAnUnlistedCommand have stopped sharing one list")
+	}
+}
+
+func TestTheScrubberAndThisGuardAgreeOnAReplysCommandName(t *testing.T) {
+	body := readSource(t, filepath.Join(repoRoot, "scripts", "scrub-fixtures.py"))
+	m := regexp.MustCompile(`REPLY_COMMAND = re\.compile\(r"([^"]+)"\)`).FindSubmatch(body)
+	if m == nil {
+		t.Fatal("read no REPLY_COMMAND out of the scrubber: the literal moved and this check is passing over nothing")
+	}
+	if got := string(m[1]); got != replyNameShape {
+		t.Errorf("scrub-fixtures.py's REPLY_COMMAND is %q and replyNameShape is %q; one was edited without the other", got, replyNameShape)
 	}
 }

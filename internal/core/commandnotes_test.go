@@ -99,3 +99,26 @@ func TestTheRecordedHandshakeCarriesBothMenuTexts(t *testing.T) {
 		t.Errorf("/compact has only a description; the note is %q", got)
 	}
 }
+
+// One row's text in a shape this build does not expect costs that row's words and never
+// the list: the names are what a fresh agent's menu is made of before its first turn.
+func TestAnUnexpectedTextCostsItsRowAndNotTheNames(t *testing.T) {
+	for _, payload := range []string{
+		`{"commands":[{"name":"a","description":{"x":1}},{"name":"b","description":"fine"}]}`,
+		`{"commands":[{"name":"a","menuDescription":["x"]},{"name":"b","description":"fine"}]}`,
+		`{"commands":[{"name":"a","description":7},{"name":"b","description":"fine"}]}`,
+	} {
+		evs, err := DecodeLine([]byte(handshakeReply(payload)))
+		if err != nil || len(evs) != 1 || evs[0].Session == nil {
+			t.Errorf("%s: decoded to %v (%v)", payload, evs, err)
+			continue
+		}
+		s := evs[0].Session
+		if !slices.Equal(s.SlashCommands, []string{"a", "b"}) {
+			t.Errorf("%s: names = %v, want both", payload, s.SlashCommands)
+		}
+		if !slices.Equal(s.CommandNotes, []CommandNote{{"b", "fine"}}) {
+			t.Errorf("%s: notes = %v, want only b's", payload, s.CommandNotes)
+		}
+	}
+}

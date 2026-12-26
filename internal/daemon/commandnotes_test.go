@@ -2,6 +2,7 @@ package daemon
 
 import (
 	"slices"
+	"sync"
 	"testing"
 
 	"github.com/DilanDoshi/wake/internal/core"
@@ -101,5 +102,66 @@ func TestAnAskAboutNoSessionIsAnsweredEmpty(t *testing.T) {
 	f := gotNotes(t, c)
 	if f.Kind != rpc.FrameCommandNotesReply || f.SessionID != "nobody" || len(f.CommandNotes) != 0 {
 		t.Errorf("answer = %+v, want an empty reply for nobody", f)
+	}
+}
+
+// Over the real socket: a window that asks is answered with the words the agent's handshake
+// carried, a command it gave none for is absent, and a window that never asked is not told.
+func TestAWindowAsksForACommandsWordsOverTheSocket(t *testing.T) {
+	fakeClaudeOnPath(t, "handshake")
+	d := startDaemon(t)
+	asker, bystander := attach(t, d.socket), attach(t, d.socket)
+	asker.spawn(idAlpha, "sydney")
+	asker.pushedCommands(idAlpha, handshakeCommands)
+
+	asker.send(rpc.Frame{Kind: rpc.FrameCommandNotes, SessionID: idAlpha})
+	f := asker.await("the answer to its ask", func(f rpc.Frame) bool { return f.Kind == rpc.FrameCommandNotesReply })
+	want := []core.CommandNote{{Name: handshakeCommands[0], Text: "words of " + handshakeCommands[0]}}
+	if f.SessionID != idAlpha || !slices.Equal(f.CommandNotes, want) {
+		t.Errorf("answer = %q %v, want %q %v", f.SessionID, f.CommandNotes, idAlpha, want)
+	}
+	bystander.send(rpc.Frame{Kind: rpc.FrameStatus})
+	bystander.await("the status it asked for", func(f rpc.Frame) bool { return f.Kind == rpc.FrameStatusReply })
+	for _, seen := range bystander.seen {
+		if seen.Kind == rpc.FrameCommandNotesReply {
+			t.Errorf("a window that never asked was answered: %+v", seen)
+		}
+	}
+}
+
+// A session whose handshake was refused answers its window empty, once the refusal is read.
+func TestAWindowAskingAboutARefusedHandshakeIsAnsweredEmpty(t *testing.T) {
+	fakeClaudeOnPath(t, "handshakerefused")
+	d := startDaemon(t)
+	c := attach(t, d.socket)
+	c.spawn(idAlpha, "sydney")
+	c.awaitEvent(idAlpha, "refused")
+
+	c.send(rpc.Frame{Kind: rpc.FrameCommandNotes, SessionID: idAlpha})
+	f := c.await("the answer to its ask", func(f rpc.Frame) bool { return f.Kind == rpc.FrameCommandNotesReply })
+	if len(f.CommandNotes) != 0 {
+		t.Errorf("a refused handshake answered with words: %v", f.CommandNotes)
+	}
+}
+
+// Askers arriving while the handshake lands are each answered exactly once, whichever
+// side of it they fall: the check of handshook and the append to noteAskers are one lock.
+func TestAskersRacingTheHandshakeAreEachAnsweredOnce(t *testing.T) {
+	for range 50 {
+		a := freshNotesAgent()
+		clients := make([]*client, 8)
+		var wg sync.WaitGroup
+		for i := range clients {
+			clients[i] = notesClient()
+			wg.Add(1)
+			go func() { defer wg.Done(); a.askCommandNotes(clients[i]) }()
+		}
+		a.handshakeAnswered(handshakeReplyWith(handshakeNotes))
+		wg.Wait()
+		for i, c := range clients {
+			if got := len(c.out); got != 1 {
+				t.Fatalf("client %d was answered %d times, want once", i, got)
+			}
+		}
 	}
 }

@@ -748,7 +748,7 @@ func (s *server) dispatch(ctx context.Context, c *client, f rpc.Frame) {
 	default:
 		// Unrecognized rather than guessed at. The whole reason stop, kill
 		// and quit are separate kinds is that no default is safe.
-		c.enqueue(errorFrame(f.SessionID, fmt.Sprintf("unknown frame kind %q", f.Kind)))
+		c.enqueue(errorFrame(f.SessionID, rpc.UnknownKind(f.Kind)))
 	}
 }
 

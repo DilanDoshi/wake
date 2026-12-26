@@ -935,6 +935,8 @@ var notNamedByTheAirlock = map[string]string{
 // 289 → 291: "bypassPermissions", the one mode a process started with the allow
 // flag accepts, and "error_code", a refusal's own name (bypass_not_launched).
 // mode-bypass-allowed.jsonl, mode-bypass-refused.jsonl.
+// 291 → 292: "menuDescription", an initialize reply's short menu line for a command, which
+// control.go reads for the `/` menu's second column (initialize-command-notes-2-1-358.jsonl).
 const policedWordCount = 292
 
 // notWireVocabulary is every remaining string the airlock names: Wake's own

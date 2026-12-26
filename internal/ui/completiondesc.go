@@ -1,24 +1,16 @@
 package ui
 
 // The second column of a session's `/` menu, in Claude Code's look (the owner's
-// 2026-12-26 picks, mock-up /tmp/wake-mockups/slash-desc.html): an entry is its
-// name at the left and, from a third of the way across, what it does, wrapped onto a
-// second row and cut with an ellipsis after two. A blank row stands between entries
-// and the cursored one is drawn in the accent, with Wake's `›` mark.
+// 2026-12-26 picks, decisions.md): the name, and from a third of the pane across what it
+// does - two rows cut with an ellipsis, a blank row between entries, the cursored one in the
+// accent with Wake's `›`. At most six entries with words at once; ↑↓ walk the rest through a
+// window counted in rows (an entry is one to three) that moves the least that shows the
+// cursor. A name with no words is a row, as in a flat menu. A pane that cannot hold three
+// full entries draws one row each (compact); the form is a function of the pane's rows, so it
+// does not flicker as the window scrolls.
 //
-// **At most six entries with words at once** (menuEntries), ↑↓ walking the rest
-// through a window that moves the least that shows the cursor, counted in rows now
-// that an entry is one to three. A name with no words is a row, as in a flat menu,
-// so a session that gave none keeps a window of names the rows bound. **A pane that cannot hold three of them in full draws one row each**
-// instead (compact): the words cut to one row, no blank row, as many entries as the
-// pane has rows - never fewer than three entries in a pane that draws a menu at all.
-// The form is a function of the pane's rows, fixed by fullRowsMin, so it does not
-// flicker as the window scrolls.
-//
-// **Laid out on a change, never per frame.** The wrapped rows of every offer that has
-// words are made when the offers, the draft or the pane's geometry change
-// (completion.windowed), and a draw only reads them; View lays out again only for a
-// width it was not laid for, which a pane drawn at its own width never meets.
+// Laid out on a change of offers, draft or geometry, never per frame: a draw reads the rows
+// made by completion.windowed, and lays out again only for a width it was not made for.
 
 import (
 	"strings"
@@ -67,6 +59,14 @@ type descMenu struct {
 	lines map[string][]string
 	fit   int
 	tall  int
+
+	// tallFor is what tall was made for, so a re-size with the same rows and layout is free.
+	tallFor tallKey
+}
+
+type tallKey struct {
+	rows int
+	laid laidFor
 }
 
 type laidFor struct {
@@ -82,12 +82,10 @@ func noteCol(width int) int { return max(width/3, minNoteCol) }
 func (c completion) sized(avail, width int) completion {
 	c.desc.compact = avail < fullRowsMin
 	c = c.laidOut(width)
-	budget := fullRowsMax
-	if c.desc.compact {
-		budget = completionRows
+	rows := clamp(avail, 1, fullRowsMax)
+	if key := (tallKey{rows, c.desc.laid}); c.desc.tallFor != key { // a message re-sizes a menu on screen
+		c.desc.tall, c.desc.tallFor = c.tallest(rows), key
 	}
-	rows := clamp(avail, 1, budget)
-	c.desc.tall = c.tallest(rows)
 	return c.windowedTo(rows)
 }
 

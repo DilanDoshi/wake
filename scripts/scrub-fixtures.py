@@ -181,6 +181,22 @@ def reply_body(frame):
 MADE_UP = "Made-up "
 
 
+# A reply's command name as the corpus keeps it: command-shaped, but claude's own internal
+# `__remote-workflow` may lead with underscores, which COMMAND (a name to placeholder) does
+# not take. Kept in step with replyNameShape in internal/core/corpus_test.go.
+REPLY_COMMAND = re.compile(r"^[a-z0-9_][a-z0-9_.:-]*$")
+
+
+def keeps_name(name, slash_mapping):
+    """Whether a reply's command can be kept: its name, once placeholdered, is command-shaped.
+
+    A name that is not (a space, a capital, unicode, a path) is mapped by nothing and
+    spelled in the made-up sentence too, so it is private text the scrubber cannot take
+    out of one place only; the entry is dropped.
+    """
+    return bool(REPLY_COMMAND.match(slash_mapping.get(name, name)))
+
+
 def scrub_command(entry, slash_mapping):
     """Return an initialize reply's command entry reduced to what core decodes.
 
@@ -221,7 +237,7 @@ def scrub_reply(body, slash_mapping):
         body["commands"] = [
             scrub_command(c, slash_mapping)
             for c in cmds
-            if isinstance(c, dict) and isinstance(c.get("name"), str)
+            if isinstance(c, dict) and isinstance(c.get("name"), str) and keeps_name(c["name"], slash_mapping)
         ]
     return bool(held) or isinstance(cmds, list)
 

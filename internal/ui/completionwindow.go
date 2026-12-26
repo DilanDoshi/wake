@@ -23,7 +23,7 @@ func (a App) windowed() App {
 		if !a.grid.Has(id) { // the room is in the grid as its first column's top
 			// Its pane is gone (⌃W, a /quit): a menu for a draft nobody holds any more,
 			// and nothing to measure it against.
-			a.completion = completion{pane: a.focus}
+			a.completion = completion{pane: a.focus}.carried(a.completion) // the words stay
 			return a
 		}
 		if w, h, ok := a.paneSize(id); ok {

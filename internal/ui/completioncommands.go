@@ -23,19 +23,26 @@ import (
 
 const notesFailed = "asking for a session's command descriptions"
 
-// noteBook is the words each session gave its commands, by session id then by
-// command name. Replaced, never written into, so App copies may share it; a
-// session is present once its ask was answered, whatever it said (an empty answer
-// is an answer).
-type noteBook map[string]map[string]string
+// noteBook is the words each session gave its commands, by session id then by command
+// name. Replaced, never written into, so App copies may share it. A session is present once
+// it answered with words: an empty answer says nothing (the daemon may not have held the
+// session yet), so the next opening asks again. refused is a daemon that does not know the
+// frame, which is asked no more.
+type noteBook struct {
+	byID    map[string]map[string]string
+	refused bool
+}
 
-func (b noteBook) has(id string) bool { _, ok := b[id]; return ok }
+func (b noteBook) has(id string) bool { _, ok := b.byID[id]; return ok }
 
-// with is b with id's answer, and no entry for a session the fleet no longer
-// holds, so the book cannot outlive the sessions it describes.
+// with is b with id's answer, and no entry for a session the fleet no longer holds, so the
+// book cannot outlive the sessions it describes. An answer with no words changes nothing.
 func (b noteBook) with(id string, notes []core.CommandNote, held func(string) bool) noteBook {
-	next := make(noteBook, len(b)+1)
-	for k, v := range b {
+	if len(notes) == 0 {
+		return b
+	}
+	next := make(map[string]map[string]string, len(b.byID)+1)
+	for k, v := range b.byID {
 		if held(k) {
 			next[k] = v
 		}
@@ -45,7 +52,8 @@ func (b noteBook) with(id string, notes []core.CommandNote, held func(string) bo
 		words[n.Name] = n.Text
 	}
 	next[id] = words
-	return next
+	b.byID = next
+	return b
 }
 
 // commandMenu is the session's advertised commands and skills, and then Wake's
@@ -93,13 +101,19 @@ func (a App) commandMenu(draft, head, word string) completion {
 	if !aimed {
 		agent = a.completionAgent()
 	}
-	known := a.completion.notes[agent.ID]
+	known := a.completion.notes.byID[agent.ID]
+	wakes := func(name string) string { // Wake's line, where Wake answers the word
+		if answeredHere(name, a.inRoom(), aimed) {
+			return menuLine(name)
+		}
+		return ""
+	}
 	for name := range agent.advertised.words() {
-		add(name, cmp.Or(menuLine(name), known[name])) // Wake's line wins for a word both answer
+		add(name, cmp.Or(wakes(name), known[name]))
 	}
 	if !aimed {
 		for _, name := range wakeWords() {
-			add(name, menuLine(name))
+			add(name, wakes(name))
 		}
 	}
 	return completion{pane: a.focus, draft: draft, head: head, names: matched,
@@ -111,7 +125,7 @@ func (a App) commandMenu(draft, head, word string) completion {
 // only a keystroke asks, as askingPeers does.
 func (a App) askingNotes() (App, tea.Cmd) {
 	d := a.completion.desc
-	if !d.on || d.agent == "" || d.asked || a.completion.notes.has(d.agent) {
+	if !d.on || d.agent == "" || d.asked || a.completion.notes.refused || a.completion.notes.has(d.agent) {
 		return a, nil
 	}
 	a.completion.desc.asked = true
@@ -126,4 +140,14 @@ func (a App) commandNotesArrived(f rpc.Frame) App {
 		return ok
 	})
 	return a.recompleted()
+}
+
+// commandNotesRefused is a daemon from before this frame saying so: it is asked no more,
+// and says nothing - the stale-daemon cue already tells the operator why a menu is plain.
+func (a App) commandNotesRefused(f rpc.Frame) (App, bool) {
+	if f.Text != rpc.UnknownKind(rpc.FrameCommandNotes) {
+		return a, false
+	}
+	a.completion.notes.refused = true
+	return a, true
 }

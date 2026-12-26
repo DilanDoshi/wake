@@ -515,8 +515,8 @@ func handshakeFacts(b wireControlBody) *SessionFacts {
 func commandsOf(raw json.RawMessage) (names []string, notes []CommandNote) {
 	var rows []struct {
 		Name            string `json:"name"`
-		Description     string `json:"description"`
-		MenuDescription string `json:"menuDescription"`
+		Description     any    `json:"description"`
+		MenuDescription any    `json:"menuDescription"`
 	}
 	if json.Unmarshal(raw, &rows) != nil {
 		return nil, nil
@@ -526,11 +526,18 @@ func commandsOf(raw json.RawMessage) (names []string, notes []CommandNote) {
 			continue
 		}
 		names = append(names, r.Name)
-		if text := commandNoteText(cmp.Or(r.MenuDescription, r.Description)); text != "" {
+		if text := commandNoteText(cmp.Or(textOf(r.MenuDescription), textOf(r.Description))); text != "" {
 			notes = append(notes, CommandNote{Name: r.Name, Text: text})
 		}
 	}
 	return names, notes
+}
+
+// textOf is v as a string, and nothing for any other shape: a text this build does not
+// expect costs its command's words, never the list of names beside it.
+func textOf(v any) string {
+	s, _ := v.(string)
+	return s
 }
 
 // commandNoteText is a menu line on one line, cut to CommandNoteMax runes.
