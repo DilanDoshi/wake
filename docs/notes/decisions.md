@@ -8942,3 +8942,44 @@ optional time and is still the one rule; `bannerRow` is the one banner row; `App
 **Accepted edges.** The count of agents is the distinct speakers among the lines below the view, peers' senders included. A rule is not drawn in a board tile. A window that
 is only hovered (a wheel over a blurred window) counts as input, since the terminal delivers it. `/since` and `/away` in a conversation refuse with a notice rather than
 passing to the agent.
+
+## 2026-12-23 — `/ping`: one signal when an agent starts waiting on you, or an agent's turn ends (the owner's trial)
+
+The owner (2026-12-23, "we can try the ping thing", after worrying about three agents spamming him) asked for a trial whose videos decide whether it
+stays. It lifts spec §17's "native notifications" for this branch only, and `deferred.md`'s 2026-08-28 request is its source. Nothing here is settled
+until the owner says so.
+
+- **A window's first report is its baseline, and a seed is that report** (`NewRoomApp`): a window opened on a fleet with nobody waiting rings for the first block after it; an ask the seed already held is not news.
+- **The edge is an agent joining the waiting set, at most one ping a minute** (the owner's 2026-12-23 revision of "the count back at nothing"): an agent
+  in `rpc.StateBlocked` on this report that was not on the last (`App.pinged`, `pinger.needYouWords`, the strip's and `⌃X`'s set) rings, naming it and
+  counting everyone waiting: `iris needs you`, `kai and 2 more need you`. **The cooldown is `pingCooldown`, 60 s, measured at the event**: one that
+  would ring less than that after the last ping for a block rings nothing and is **never rung for later** - no timer, no queue; the first agent to
+  start waiting after it rings and counts whoever is still waiting, so a block inside the minute is told by the next ping if one comes. A minute
+  because a burst of agents reaching one wall (a team's asks land within seconds) must be one ping, a person away that long has had their ping, and
+  a block an hour on must never be inside it. The first rule, "the count back at nothing", failed at fleet size: one agent left waiting silences
+  every ping after it, and with 30 agents something always waits, so the feature would read as dead. A block this window saw while focused is in the
+  last report's set, so it is never owed later; ping off keeps watching, so turning it on over a waiting agent rings nothing. The window's first
+  report (or seed) is the baseline: nothing in it started waiting. `/ping @who`'s ping is not a block and is not held to the cooldown.
+- **Only while the window is blurred, and a terminal that reports no focus is never pinged on its own.** Unknown is read as focused, which is the
+  2026-11-18 ruling's zero value; the other reading rings in the window being looked at, in every terminal that cannot say. The cost is real:
+  Terminal.app and tmux without `focus-events` get no automatic ping, and `/ping @who` is how they reach one. A typed key heals a missed blur
+  (`Update`), so it cannot ring behind a window that has the keyboard.
+  **Ping reads the blur flag (`windowBlurred`), not `presence`** (#328's away picker and "you left off here"): presence also counts a window idle
+  for `awayAfter` as away, and keeps its own times in `noticed`; a ping is for a window that said it lost focus. They read the same `BlurMsg`
+  and `FocusMsg` and neither handles a report for the other. A ping that also fired on idle would reach the terminals that report no focus, at the
+  cost of ringing a window someone is reading slowly: one change to `pinged`'s gate, left to the owner.
+- **One signal per ping, by terminal, from `cmd/wake/ping.go`:** an OSC 9 notification (`wake: iris needs you`) for iTerm2, Ghostty, cmux, WezTerm
+  and Kitty, a bell for everything else, and a bell inside tmux, screen, zellij or an editor's terminal, which keep OSC 9 to themselves (the
+  friend's rules, shared as `underAnotherTerminal`, read once from the environment; a Kitty variable that leaked is not enough, nor a `TERM_PROGRAM` that leaked past another terminal's own marker - `ALACRITTY_*`, `VTE_VERSION`, `KONSOLE_VERSION`, `TERMINAL_EMULATOR` get a bell; Kitty is told by `TERM=xterm-kitty`). OSC 9 because one sequence
+  covers all five from their own documentation (iTerm2's escape codes, Ghostty's OSC 9 page, Kitty's desktop-notifications page, cmux's
+  notifications page, which reads OSC 9, 99 and 777); it has no title, so the text leads with `wake: `. OSC 777 (a title and a body: Ghostty, cmux,
+  WezTerm) and Kitty's own OSC 99 are the richer choices if a terminal shows 9 badly, and one line of `pingSequence` each. **Not measured:** the suite
+  asserts the bytes on a pty; what each terminal draws is `live-testing.md`'s "A ping". cmux's treatment of a plain bell is not in its docs.
+- **`/ping @who` is one ping at the working→idle edge `Fleet.WithStatus` reads for the done line** (`turnInFlight` before, idle now), not at
+  `turnDone`: a loop, a subagent or a shell still running does not hold it, and a turn that ended failed or interrupted still ended. It rings focused
+  or not (the operator asked by name, and it is the one way a terminal with no focus reports is pinged), is armed by session id, refused for an agent
+  not in a turn or with ping off, spent when it rings and forgotten with an agent that parks or ends, and by `/ping off` and a confirmed `⌃Q`, whose interrupts end every turn; `@who /ping` aims it, as `@who /status` does. One report is one write, so a block and an
+  ending in the same report are one ping with both facts.
+- **On by default, per window, never kept**: a machine file like `friends.json` needs the owner's OK. The words carry the agent's name and nothing
+  else (a name sanitised as a title is, `printable`), never a question's text: a notification leaves Wake's window.
+- **Never a process or a timer**: the write is a command through the terminal writer, as the title's is; no `osascript`, no notifier.

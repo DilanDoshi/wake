@@ -40,6 +40,7 @@ func (a App) applyStatus(st *rpc.Status) App {
 	prev := a.fleet
 	a = a.settleGone(st)
 	a.fleet = a.fleet.WithStatus(st)
+	a = a.pinged(prev)
 	a = a.openBlockedTurns() // a turn this window sent, blocked before any report says working
 	a.daemon = a.daemon.with(st)
 	a = a.withFleetName(st).withUsageRows()

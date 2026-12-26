@@ -54,15 +54,16 @@ func (a App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	next, prsStop := next.takePRsStop()
 	next, upgrade := next.dueUpdateCheck(msg)
 	next, title := next.dueTitle()
+	next, ping := next.duePing()
 	next = next.helpLaidOut()
 	next = next.rosterSettled(a)
 	next = next.left(a.drawnIDs(), next.drawnIDs()).unseenTold()
 	next = next.rewindowed()
 	next = next.awayOffered(msg, was)
-	if ask == nil && roomAsk == nil && searchAsk == nil && blink == nil && linger == nil && upgrade == nil && title == nil && prsStop == nil {
+	if ask == nil && roomAsk == nil && searchAsk == nil && blink == nil && linger == nil && upgrade == nil && title == nil && prsStop == nil && ping == nil {
 		return next, cmd
 	}
-	return next, tea.Batch(cmd, ask, roomAsk, searchAsk, blink, linger, upgrade, title, prsStop)
+	return next, tea.Batch(cmd, ask, roomAsk, searchAsk, blink, linger, upgrade, title, prsStop, ping)
 }
 
 func (a App) update(msg tea.Msg) (tea.Model, tea.Cmd) {

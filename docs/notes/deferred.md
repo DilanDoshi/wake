@@ -1159,7 +1159,11 @@ What was actually unbuilt was one of two things:
 `/terminal-setup` (as before) or through Wake's own, with no dependency on the operator having run the
 other one first.
 
-## OWNER REQUEST, 2026-08-28 — a ping other platforms can pick up when an agent needs the operator
+## OWNER REQUEST, 2026-08-28 — a ping other platforms can pick up when an agent needs the operator — TRIAL BUILT 2026-12-23 (`/ping`, `decisions.md`), awaiting the owner's decision
+
+**The trial built the "likely right layer" below, with one change: Wake does read the window's focus** (the 2026-11-18 report it already had), so a ping fires only while
+the window is blurred, instead of leaving that to the host. Open here still: a ping that names what was asked (content crossing the boundary), a setting that is kept
+(a machine file like `friends.json` needs the owner's OK).
 
 **Asked for in this version.** A notification/ping — something cmux, tmux, iTerm2 or any host terminal
 already knows how to surface — emitted when an agent needs the operator: it asked a question, hit a
