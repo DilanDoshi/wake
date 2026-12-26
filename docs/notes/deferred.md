@@ -7242,4 +7242,10 @@ transcript's start (`decisions.md`, 2026-12-17). Left out on purpose:
 - **Unread stepping (mockup C)** is dropped, not deferred: see `decisions.md` (2026-12-24).
 - **A rule in a conversation after a long idle** is still only the conversation's own (a pane leaving the screen). Main chat's idle/blur rule is not drawn there.
 - **`/sent` in a conversation steps only through the events the window holds**; a paged-out first message is not "the first you sent". Loading older pages to find it was left out.
-- **The away picker's rows are the agents' own last words.** A prose "needs your eyes" is not classified, and a PR the agent opened is named only where it says so.
+- **The away picker's rows are the first line of each agent's newest message.** A prose "needs your eyes" is not classified, and a PR the agent opened is named only where it says so.
+
+## FROM `chore/bump-version-0.1.23`, 2026-12-25 — what v0.1.23's QA left out
+
+- **`scripts/qa-term.py` has no named `Home` or `End` key.** Its `KEYS` table stops at the arrows, `pgup`/`pgdn` and the `ctrl-` letters, so a run that presses either sends the raw escape sequence. The catch-up keys (`Home` the last message you sent, `End` the newest line) are on the human-only list for it.
+- **The `/away` row can read as nothing.** It shows the first line of an agent's newest message since the rule, so a reply that opens with a list reads `zed · - 41` for bullets 41 to 80. Skipping a bare bullet, or showing the message's last line, is the follow-up.
+- **A signed-out `gh` leaves `/prs` with no answers it had.** Opening the box or `r` clears this window's answers before `gh` is asked (`prsUI.answers`, `prsmenu.go`), and a signed-out `gh` answers none, so a pull request that was answered on the last ask reads `status unavailable`. Keeping the last known answer, drawn as stale, is the follow-up.

@@ -281,7 +281,7 @@ pressed anything since, the first row of the chat says `↑ 32 new since 3:25pm 
 draws the rule above the first line it still shows. It is all this window's, in memory: nothing is written.
 
 **What happened.** `/away` — and, when the window returns after three minutes out, on its own — lists one row per agent that spoke since
-the rule, with its last words, blocked agents first. See chapter 6.
+the rule, with the first line of its newest message, blocked agents first. See chapter 6.
 
 `Home` on an empty box is for your own place: the last message you sent in this pane, and again the one before.
 

@@ -268,7 +268,8 @@ click, the wheel, a drag or a paste) with two rows of what you had read above it
 the rule is above the view and you have pressed nothing since it was drawn, the transcript's first row says so: `↑ 32 new since
 3:25pm · /since jumps there`. Nothing new since you left: it says so and moves nothing.
 
-`/away` opens a box over the composer: one row per agent that spoke since the rule, with its own last words, an agent waiting on
+`/away` opens a box over the composer: one row per agent that spoke since the rule, with the first line of its newest message (`asked you` after a question, `turn ended, nothing said` when a turn ended
+without a word), an agent waiting on
 you first (`⚠ rhea · waiting on you`), and the agents' talk among themselves as one row (`↪ 8 peer messages (luca→nora, …)`).
 `↑↓` move, `↵` opens that agent, `l` goes to the rule, `esc` closes. It opens by itself when the window gets focus back after
 being blurred three minutes or more, in main chat or a team's chat with nothing typed and nothing else open over it — never over
