@@ -2,11 +2,11 @@ package ui
 
 // The away picker: what happened while the reader was out, in the shape /jump is -
 // a titled box over the composer - one row per agent that spoke since the "you
-// left off here" rule (roomrule.go), with its own last words, blocked ones first,
+// left off here" rule (roomrule.go), with the first line of its last message, blocked ones first,
 // and the peers' talk collapsed into one row. `/away` opens it; a refocus after
 // the window was blurred for awayAfter opens it too (awayOffered).
 //
-// Nothing here is classified or parsed: a row is what the agent last said and the
+// Nothing here is classified or parsed: a row is the first line of what the agent last said and the
 // state Wake already holds, so "needs your eyes" is only an agent's own words.
 // Nothing is stored either - the rows are read off the lines after the rule when
 // the box opens, and it is the picker Wake already has (Picker), not a new
@@ -69,8 +69,8 @@ func (a App) awayPicker() (App, bool) {
 	return a, true
 }
 
-// awayTallies is each agent that spoke in lines, in the order it first did, with its last
-// words, and the peers' messages as how many and between whom.
+// awayTallies is each agent that spoke in lines, in the order it first did, with the first
+// line of its last message, and the peers' messages as how many and between whom.
 func awayTallies(lines []roomLine) (order []*awayTally, peers int, pairs []string) {
 	by := map[string]*awayTally{}
 	for i, l := range lines {
