@@ -2133,3 +2133,17 @@ stopped trying), `- and stopped again` when the turn failed some other way. Deci
 Held by `loginwait_e2e_test.go` and `logincheck_test.go` (the wait, the cap, one look for the fleet and none for a config write, the schedule, each condition that ends or holds a look, the environment), `usagelimit_e2e_test.go`'s
 `TestAFailedLoginResumeSaysWhenItWillTryAgain`, `roomresumestate_test.go` and the screen test `loginresumescreen_unix_test.go`. Red
 before: the daemon resumed at once and never asked.
+
+## BUG-87 — a draft put in the query box by a recall, an accepted completion or a rewind was drawn from its top, with its caret out of view
+
+**Found 2026-12-26** reading why typing into a long draft was slow, **on `main` too** (99aa5495): a conversation whose box is at its
+ten-row bound, handed a longer draft by `Composer.WithDraft` (an `↑` recall over a draft with its caret on the top row, an
+accepted `@` or `/` completion, a rewind's prefill, a reopened conversation's bookmark), draws the draft's first rows and not the
+end the caret is at, until the next key. `SetValue` resets the text area's view to the top and nothing put it back: a box that
+grew would have been re-laid by `DM.drawnLayout`, but one already at its bound has no chrome that moved. Main chat hid it, because its
+layout went stale after any multi-row key and so every frame laid it out again, reposition included.
+
+**Fixed:** `WithDraft` ends in `fit().reposition()`, so the view is over the caret whoever calls it, and main chat now settles its
+layout on a key (`App.withComposer`) instead of on every frame, which needed that. `TestWithDraftDrawsTheDraftOverItsCaret` is red
+without it, and so is `TestAcceptingACompletionInALongDraftShowsTheMention` in a conversation (the real accept path; the `↑` recall was
+not driven: from an empty box it grows the box and is re-laid, and the draft-already-at-its-bound case is read from the code).

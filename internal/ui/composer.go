@@ -49,6 +49,11 @@ const (
 	// transcript always keeps minTranscriptHeight.
 	maxComposerRows = 10
 
+	// settleScrolls is how many wheel steps reposition takes to bring a view that is past the
+	// caret's row back to it: a step is three rows, and a view is never more than the box's
+	// rows past where the caret wants it.
+	settleScrolls = maxComposerRows/3 + 1
+
 	// textAreaFrameWidth is the border plus BoxStyle's side padding, which is
 	// what the text area inside it does not get to use.
 	textAreaFrameWidth = 4
@@ -388,8 +393,11 @@ func (c Composer) Update(msg tea.Msg) (Composer, tea.Cmd) {
 // message the text area forwards to its viewport - and then repositionView
 // (run at the end of every Update) re-shows the cursor: the tail when the draft
 // overflows the box, the top when it fits. The wheel never touches the cursor.
-// It runs at the bound for the phantom-row reason above, is bounded by the cap,
-// and exits the moment the box stops changing - one Update on an unscrolled box.
+// It runs at the bound for the phantom-row reason above. **It scrolls a fixed number of
+// times and does not look at what the box drew**: it used to stop when two draws read the
+// same, which a window of rows that read alike (blank lines, a repeated line) says before
+// the view is up, and left the box short of the caret's row. The scrolls are Updates and
+// draw nothing; settleScrolls reaches the caret's row from the deepest a view can be.
 func (c Composer) reposition() Composer {
 	// The wheel's view stands while it still fills the box (composerscroll.go): one
 	// grown past the draft's last row would draw blank rows under it.
@@ -401,14 +409,8 @@ func (c Composer) reposition() Composer {
 	c.ta.SetHeight(c.bound())
 	_ = c.ta.View()
 	up := tea.MouseMsg{Action: tea.MouseActionPress, Button: tea.MouseButtonWheelUp}
-	prev := ""
-	for range maxComposerRows + 1 {
+	for range settleScrolls {
 		c.ta, _ = c.ta.Update(up)
-		now := c.ta.View()
-		if now == prev {
-			break
-		}
-		prev = now
 	}
 	c.ta.SetHeight(fitted)
 	return c
@@ -598,33 +600,14 @@ func (c Composer) bound() int {
 // away and never drawn), making every typed row distinguishable from padding.
 // The sentinel is one cell, so a blank line still measures its one row, and the
 // count holds for any mix of blank and wrapped lines.
+//
+// Only the start of the draft is laid out - the rows counted are its first bound (headRows).
 func (c Composer) draftRows(bound int) int {
 	value := c.ta.Value()
 	if value == "" {
 		return 1
 	}
-	lines := strings.Split(value, "\n")
-	for i, ln := range lines {
-		if ln == "" {
-			lines[i] = blankLineProbe
-		}
-	}
-
-	probe := textarea.New()
-	probe.Prompt = c.ta.Prompt
-	probe.ShowLineNumbers = false
-	probe.SetWidth(c.taWidth)
-	probe.SetHeight(bound)
-	probe.SetValue(strings.Join(lines, "\n"))
-
-	bare := strings.TrimRight(c.ta.Prompt, " ")
-	last := 0
-	for i, row := range strings.Split(ansi.Strip(probe.View()), "\n") {
-		if strings.TrimRight(row, " ") != bare {
-			last = i + 1
-		}
-	}
-	return max(last, 1)
+	return c.headRows(value, bound)
 }
 
 // WithTitle names the pane this composer belongs to.
@@ -756,8 +739,9 @@ func (c Composer) WithDraft(text string) Composer {
 	c.ta.SetValue(text)
 	c.ta.CursorEnd()
 	c.hist = promptWalk{}
-	c.scroll = draftScroll{} // SetValue moved the view, even onto the same draft
-	return c
+	c.scroll = draftScroll{}
+	// SetValue moved the view, even onto the same draft, and left it at the draft's top.
+	return c.fit().reposition()
 }
 
 // WithTarget says where ↵ will send, and how many turns that costs.
