@@ -81,7 +81,7 @@ func (a App) assembleFrame() string {
 		}
 	}
 	if r.Roster > 0 {
-		listed, roster := a.rosterOf(agents), a.rosterDrawn().WithRetrying(a.retrying).WithAsks(a.cards)
+		listed, roster := a.rosterOf(agents), a.rosterDrawn().WithRetrying(a.retrying).WithAsks(a.cards).WithModes(a.modes)
 		if len(listed) == 0 && a.activeQuery() != "" {
 			roster.none = searchNoMatch
 		}
@@ -477,7 +477,7 @@ func (a App) pickerView(width, height int, id, card string) string {
 		return ""
 	}
 	p := a.picker
-	if p.Word == quitCommand || p.Word == awayCommand || p.choice() {
+	if p.Word == quitCommand || p.Word == awayCommand || p.Word == noAskCommand || p.choice() {
 		// Told the rows the pane has, as resumeView is: the pane clips a menu from the
 		// bottom, which would take the quit row and the key line first.
 		room := a.menuRoom(id, width, height)

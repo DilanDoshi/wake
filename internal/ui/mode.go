@@ -111,9 +111,8 @@ const (
 // dontAsk on the grounds that both loosen permissions and a key with no
 // confirmation should not reach a fourth and fifth way of doing that. What
 // changed is evidence: ⇧⇥ is the one key this build and Claude Code agree on,
-// and Claude Code's `chat:cycleMode` was matched against 2.1.233 - the
-// switch is in testdata/claude-mode-cycle.json and the note beside it. With
-// bypassPermissions unavailable, which every Wake session is, it walks
+// and Claude Code's cycle was matched, since observed in 2.1.354
+// (testdata/claude-mode-cycle.json). An agent that did not opt in to bypass walks
 // default → acceptEdits → plan → auto → default. Walking a different order
 // under the same keystroke is the disagreement worth more than the ruling was.
 //
@@ -122,9 +121,12 @@ const (
 // way round. The old ruling and the shipped product reached that independently,
 // which is the argument for keeping it.
 //
-// bypassPermissions is refused by the CLI outright for a session not launched
-// with --dangerously-skip-permissions (§7), which nothing here passes, so it is
-// unreachable by construction rather than by a check.
+// **bypassPermissions is a position only for an agent the operator opted in**
+// (bypassCycle, Agent.BypassAvailable): Claude Code's own order when bypass is
+// available is default → acceptEdits → plan → bypassPermissions → auto, observed
+// in claude 2.1.354 (the fixture's second cycle). Every other agent keeps the
+// cycle above and is never walked into it, and its steps into plan and into
+// bypass open a confirm (bypass.go) rather than writing a frame.
 //
 // The order costs half of what it replaced and the half kept is the one that
 // matters. Every session spawns `auto`, so the first press is auto → default and
@@ -140,7 +142,17 @@ var modeCycle = []string{
 	core.PermissionModeAuto,
 }
 
-// nextMode is the position after this one, wrapping.
+// bypassCycle is modeCycle for an agent started allowing bypass.
+var bypassCycle = []string{
+	core.PermissionModeDefault,
+	core.PermissionModeAcceptEdits,
+	core.PermissionModePlan,
+	core.PermissionModeBypass,
+	core.PermissionModeAuto,
+}
+
+// nextModeFor is the position after this one, wrapping, on the cycle this agent
+// walks: bypassCycle when it was started allowing bypass, modeCycle otherwise.
 //
 // A mode not on the cycle - dontAsk, or a Claude that grew a seventh - lands on
 // the first position rather than being left where it is, so the key always does
@@ -152,14 +164,18 @@ var modeCycle = []string{
 // "default", and `auto` sits last here so wrapping gives the same answer its
 // unlisted `auto` does. Every mode a Wake session can be in gets Claude Code's
 // answer out of one list and no branch - see
-// TestTheCycleIsClaudeCodesOwnCycle, which holds that against the recording.
-func nextMode(current string) string {
-	for i, mode := range modeCycle {
+// TestBothCyclesAreClaudeCodesOwnCycles, which holds that against the recording.
+func nextModeFor(current string, bypass bool) string {
+	cycle := modeCycle
+	if bypass {
+		cycle = bypassCycle
+	}
+	for i, mode := range cycle {
 		if mode == current {
-			return modeCycle[(i+1)%len(modeCycle)]
+			return cycle[(i+1)%len(cycle)]
 		}
 	}
-	return modeCycle[0]
+	return cycle[0]
 }
 
 // cycleMode asks for the next permission mode for the agent ⇧⇥ acts on.
@@ -180,12 +196,17 @@ func (a App) cycleMode() (tea.Model, tea.Cmd, bool) {
 		// park make: nothing was lost and the roster already says so.
 		return a, nil, true
 	}
-	if a.blockedAgent(id) {
+	if a.askOutstanding(id) {
 		notice.Report(modeWouldRaceAnAsk, agentPrefix, a.agentName(id))
 		return a, nil, true
 	}
 
-	want := nextMode(a.cyclingFrom(id))
+	want := nextModeFor(a.cyclingFrom(id), a.bypassAvailable(id))
+	if a.stepNeedsConfirm(id, want) {
+		// A position that asks nothing is never written on a keystroke: the confirm
+		// is, and it holds the agent it was opened for.
+		return a.confirmNoAsk(id, want), nil, true
+	}
 	if a.focus != id {
 		notice.Report(modeAsked, agentPrefix, a.agentName(id), want)
 	}
@@ -334,7 +355,11 @@ func (a App) forgotModes() App {
 // accepted, or says the session was not launched dangerously enough.
 func (a App) observedMode(sessionID string, ev core.Event) App {
 	if ev.Kind == core.KindControlReceipt && ev.Control != nil && ev.Control.Error != "" {
-		notice.Report(modeRefusedFormat, agentPrefix, a.agentName(sessionID), ev.Control.Error)
+		reason := ev.Control.Error
+		if code := ev.Control.RefusalCode; code != "" {
+			reason += " (" + code + ")" // claude's own name for it, beside its words
+		}
+		notice.Report(modeRefusedFormat, agentPrefix, a.agentName(sessionID), reason)
 		return a.answered(sessionID)
 	}
 	if ev.PermissionMode == "" {

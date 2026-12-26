@@ -41,6 +41,11 @@ const (
 	// life, which is deferred.md's 2026-08-20 entry.
 	budgetNewFlag   = "--max-budget-usd"
 	fallbackNewFlag = "--fallback-model"
+
+	// bypassNewFlag opts the agent in to bypassPermissions, as the shell verb's
+	// own switch does: ⇧⇥ can reach it, with a confirm before plan and bypass, and
+	// it starts in auto.
+	bypassNewFlag = "--bypass-permissions"
 )
 
 // newFlags is what `/new` collected out of the draft.
@@ -51,6 +56,7 @@ type newFlags struct {
 	DebugFile     string
 	MaxBudgetUSD  string
 	FallbackModel string
+	AllowBypass   bool
 }
 
 // takeNewFlags strips the flags out of the words and returns the rest, so the
@@ -66,6 +72,10 @@ func takeNewFlags(fields []string) (rest []string, flags newFlags, err error) {
 		flag := newFlagNamed(fields[i])
 		if flag == nil {
 			rest = append(rest, fields[i])
+			continue
+		}
+		if flag.set != nil {
+			flag.set(&flags)
 			continue
 		}
 		if i+1 >= len(fields) {
@@ -98,6 +108,8 @@ func takeNewFlags(fields []string) (rest []string, flags newFlags, err error) {
 type newFlag struct {
 	name string
 	take func(*newFlags, string) error
+	// set is a switch: it takes no value, so the word after it stays a word.
+	set func(*newFlags)
 }
 
 // newFlagNamed is the flag this word is, or nil for a word that is not one.
@@ -159,6 +171,7 @@ var newFlagTable = []newFlag{
 		}
 		return once(&f.FallbackModel, v)
 	}},
+	{name: bypassNewFlag, set: func(f *newFlags) { f.AllowBypass = true }},
 }
 
 // once takes a value that may be given at most one way, refusing a second that

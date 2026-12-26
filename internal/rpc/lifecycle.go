@@ -531,6 +531,19 @@ type SessionStatus struct {
 	// that already says what is in use.
 	Budget string `json:"budget,omitempty"`
 
+	// BypassAvailable is whether this session's process was started allowing
+	// bypassPermissions, so ⇧⇥ may offer it. Wake's own memory of the opt-in:
+	// nothing on claude's wire reports it, and a late client learns it only here.
+	BypassAvailable bool `json:"bypass_available,omitempty"`
+
+	// PermissionMode is the mode the daemon last saw this session in, off a
+	// receipt, a status frame or an init, for a client that has no belief of its
+	// own: one that attached late, or lost frames. In memory only and "" for a
+	// parked or ended session, whose next process starts in auto. A client fills a
+	// belief it lacks from it and never replaces one it holds - a report built
+	// before a receipt can arrive after it.
+	PermissionMode string `json:"permission_mode,omitempty"`
+
 	// Commands is every slash command this session advertised on its init - what
 	// the completion menu offers. Here for Effort's reason and by the same route:
 	// it rides the init *event*, which keeps a connected client current but tells

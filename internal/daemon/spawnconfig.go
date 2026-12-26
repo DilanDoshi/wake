@@ -41,6 +41,13 @@ import (
 	"github.com/DilanDoshi/wake/internal/rpc"
 )
 
+// managerBypassRefusal is said for a manager asked to be started able to reach
+// bypassPermissions. The manager has tools on the fleet and no operator typing
+// at it, so it is never started able to reach a mode that asks nothing: refused
+// at the spawn frame, before anything is made, and again at launch, the one door
+// every path to a process passes.
+const managerBypassRefusal = "the manager can never be started able to bypass permissions: it acts on the fleet without an operator at its keyboard"
+
 // configRefusal is why this frame's configuration cannot start a session, or ""
 // for one that can.
 //
@@ -77,6 +84,11 @@ func (s *server) configRefusal(f rpc.Frame) string {
 	// afterwards would report it.
 	case f.FallbackModel != "" && !core.ValidFallbackModel(f.FallbackModel):
 		return fmt.Sprintf("%q is not a failover chain: --fallback-model takes models separated by commas, and every one of them has to name something", f.FallbackModel)
+
+	// Before the name is claimed and before a worktree is added: launch refuses the
+	// same thing, but a refusal that cost a git worktree would not be free.
+	case f.AllowBypass && f.Role == rpc.RoleManager:
+		return managerBypassRefusal
 	}
 
 	// The two path fields, which do not fit the switch's shape: one is a list
@@ -137,6 +149,14 @@ func debugPairing(filter, file string) string {
 // configRefusal no DebugFile - by then it is a resolved, claimed path and the
 // frame's fence describes a name.
 func (s *server) launchRefusal(cfg core.Config) string {
+	if cfg.AllowBypass && cfg.Name == core.ManagerName {
+		return managerBypassRefusal
+	}
+	// A session never starts in bypass: it is reached from a running one, behind a
+	// confirm, and every path here starts in spawnPermissionMode.
+	if cfg.PermissionMode == core.PermissionModeBypass {
+		return "a session never starts in bypass permissions: it starts in " + spawnPermissionMode + " and reaches it only from a running one"
+	}
 	if cfg.Dir != "" && !filepath.IsAbs(cfg.Dir) {
 		return "a session directory must be absolute, got " + cfg.Dir
 	}
@@ -201,6 +221,7 @@ func (s *server) configFor(f rpc.Frame) (core.Config, error) {
 		Model:         f.Model,
 		MaxBudgetUSD:  f.MaxBudgetUSD,
 		FallbackModel: f.FallbackModel,
+		AllowBypass:   f.AllowBypass,
 		AddDir:        f.AddDir,
 		Debug:         f.Debug,
 		DebugFile:     debugFile,

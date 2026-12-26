@@ -157,6 +157,7 @@ func (a App) newAgent(arg string) (App, tea.Cmd) {
 		Team:          a.chatTeam(),
 		MaxBudgetUSD:  req.MaxBudgetUSD,
 		FallbackModel: req.FallbackModel,
+		AllowBypass:   req.AllowBypass,
 	})
 }
 
@@ -275,4 +276,4 @@ func absoluteDir(typed string) (string, error) {
 const newUsage = newVerb + " [name] [" + dirKeyword + " <dir>]" +
 	"; flags: " + worktreeFlag + " <name> · " + addDirFlag + " <dir> (repeatable) · " +
 	debugFileFlag + " <name> · " + debugFlag + " <categories> · " +
-	budgetNewFlag + " <usd> · " + fallbackNewFlag + " <m,m>"
+	budgetNewFlag + " <usd> · " + fallbackNewFlag + " <m,m> · " + bypassNewFlag

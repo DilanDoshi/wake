@@ -116,9 +116,10 @@ type Agent struct {
 	// doneAt and turnDur are when the last turn finished and how long it ran, for a
 	// DM's done line - `✻ Cooked for 1m 59s · done 6:48 PM`. Zero until a witnessed
 	// turn finishes; a park, an end and a gap each forget them. See DM.heartbeat.
-	doneAt  time.Time
-	turnDur time.Duration
-	failed  bool // the API failed the agent's own last turn, so it is not done; a park, an end or a gap forgets it. See turnoutcome.go.
+	doneAt          time.Time
+	turnDur         time.Duration
+	failed          bool // the API failed the agent's own last turn, so it is not done; a park, an end or a gap forgets it. See turnoutcome.go.
+	BypassAvailable bool // started allowing bypass, off the report alone; beside failed it takes that bool's padding
 	// box is the team box a drawn copy of this agent stands in, as a 1-based
 	// position in teams (0 is the block of agents on no team), read through Box. Set
 	// by Fleet.sections on the copies it draws and never by the fold, so an agent on
@@ -363,7 +364,7 @@ func (f Fleet) WithStatus(st *rpc.Status) Fleet {
 		}
 		a.Name, a.Label, a.Color, a.teams, a.Cwd, a.ParentID = f.shown(s.Name), s.Label, s.Color, rpc.JoinTeams(s.TeamList()), runningIn(s), s.ParentID
 		a.Conversation = s.Conversation
-		a.Effort, a.Budget, a.ConfirmedModel = s.Effort, s.Budget, s.ConfirmedModel
+		a.Effort, a.Budget, a.ConfirmedModel, a.BypassAvailable = s.Effort, s.Budget, s.ConfirmedModel, s.BypassAvailable
 		// Only when the report names one, so a report assembled before the daemon
 		// saw an init does not blank a model the event stream already gave. Model
 		// rides both wires now; last-writer-wins keeps them consistent. The event

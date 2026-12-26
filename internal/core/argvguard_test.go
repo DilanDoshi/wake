@@ -411,6 +411,10 @@ func predicatesIn(fn *ast.FuncDecl) []ast.Expr {
 	return out
 }
 
+// argvSwitches are the boolean Config fields the argv path may test as a truth
+// value. Adding one is a decision: see predicateProblem.
+var argvSwitches = []string{"AllowBypass"}
+
 // predicateProblem reports why an expression is not an allowed truth value, or
 // "" if it is. The grammar, and every clause is answering a mutant:
 //
@@ -423,6 +427,9 @@ func predicatesIn(fn *ast.FuncDecl) []ast.Expr {
 //	                               compared against ""
 //	f(s.cfg.A, s.cfg.B)         -> a call to a path function, at least one
 //	                               argument, every argument a Config field
+//	s.cfg.Flag                  -> a bare Config field named in argvSwitches (a bool:
+//	                               AllowBypass), each held to leaving the identity
+//	                               block alone by TestAnOptInNeverChangesTheIdentityBlock
 //
 // Everything else is a build failure. That closes strings.HasPrefix (an
 // unresolvable call), forkModelAllowed() (no arguments to constrain), <, >, len
@@ -442,6 +449,16 @@ func predicateProblem(e ast.Expr, recv string, elems map[string]bool, path []str
 			return ""
 		}
 		return "the bare identifier " + x.Name + " decides something this check cannot read"
+	case *ast.SelectorExpr:
+		// A bare Config field as a truth value compiles only for a bool, and only the
+		// switches named here may be one: a bool is a two-way narrowing, so a switch
+		// that wrapped the identity block would build the silent shapes above. These
+		// are held to that by TestAnOptInNeverChangesTheIdentityBlock, which builds
+		// every identity both ways.
+		if field, isField := cfgField(x, recv); isField && slices.Contains(argvSwitches, field) {
+			return ""
+		}
+		return "a selector that is not a named switch decides something this check cannot read"
 	case *ast.BinaryExpr:
 		return binaryProblem(x, recv, elems, path, funcs)
 	case *ast.CallExpr:

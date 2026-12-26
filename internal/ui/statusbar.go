@@ -108,6 +108,7 @@ type barKey struct {
 	confModel string
 	effort    string
 	mode      string
+	optedIn   bool // plan reads differently for an agent started allowing bypass
 	state     string
 	used      int
 	window    int
@@ -127,7 +128,7 @@ func (d DM) withBar(width int) DM {
 	mode := d.composer.Mode()
 	key := barKey{
 		width: width, dir: d.Agent.Cwd, model: d.Agent.Model, confModel: d.Agent.ConfirmedModel,
-		effort: d.Agent.Effort, mode: mode, state: d.Agent.State,
+		effort: d.Agent.Effort, mode: mode, optedIn: d.Agent.BypassAvailable, state: d.Agent.State,
 		used: d.Agent.ContextTokens, window: d.Agent.ContextWindow, prs: d.Agent.prs,
 		goal: d.Agent.goal, loop: d.Agent.loop,
 	}
@@ -187,7 +188,7 @@ func statusBar(a Agent, mode string, width, rows int) string {
 	for i := range kept {
 		kept[i] = oneRow(kept[i])
 	}
-	modeSeg := oneRow(permissionSegment(mode))
+	modeSeg := styledMode(a, mode, oneRow(permissionSegment(a, mode)))
 
 	// Row 1: the facts joined, then the mode appended after dropping facts
 	// rightmost-first to fit it whole. The mode is drawn whole or not at all -
@@ -285,11 +286,11 @@ func barRows(bar string) int {
 // App.dmFor, and App.modeOf falls back to the spawn mode, so a session that has
 // said nothing yet still names the mode Wake started it in. A pane being
 // re-sized off the stored map can, and the drop is what makes that harmless.
-func permissionSegment(mode string) string {
+func permissionSegment(a Agent, mode string) string {
 	if mode == "" {
 		return ""
 	}
-	return fmt.Sprintf(modeFormat, mode)
+	return fmt.Sprintf(modeFormat, modeWord(a, mode))
 }
 
 // oneRow flattens anything that would open a second line. Control characters

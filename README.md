@@ -155,6 +155,7 @@ Flags on the verbs that start a session (`new`, `manager`):
 --add-dir <dir>           a directory outside its own its tools may reach (repeatable)
 --debug-file <name>       per-session debug log, placed beside the socket
 --debug <categories>      narrow those categories (refused without --debug-file)
+--bypass-permissions      let ⇧⇥ reach bypass for this agent, with a confirm before plan and bypass (`new` only; it still starts in auto)
 ```
 
 ### Inside main chat

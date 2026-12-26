@@ -164,6 +164,8 @@ func helpSurfaces() []helpSurface {
 		{"choiceKey", configureVerb(effortCommand) + " and " + configureVerb(modelCommand) + " also", helpParkKey},
 		{"pickerKey", quitVerb + " " + agentPrefix + "team confirm", quitConfirmKeys},
 		{"pickerKey", quitVerb + " " + agentPrefix + "team confirm also", helpParkKey},
+		{"pickerKey", "plan and bypass confirm (⇧⇥ on an agent started with --bypass-permissions)", noAskKeys},
+		{"pickerKey", "plan and bypass confirm also", helpParkKey},
 		{"rewindKey", "rewind picker", rewindKeys},
 		{"completionKey", "slash and " + agentPrefix + " menu", completionKeys + hintSep + completionAliases},
 		{"helpKey", wakeHelpVerb, helpKeys},

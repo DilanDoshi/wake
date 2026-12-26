@@ -96,34 +96,34 @@ var taskStatuses = map[string]TaskStatus{
 
 // The permission modes Wake sets a running session to.
 //
-// They live here for the reason everything else in this file does: a mode word
-// is Claude's, it travels as JSON in a set_permission_mode request and comes
-// back in that request's receipt, and a file above the airlock that spelled one
-// would be comparing its own state against Claude's English. internal/ui holds
-// a Mode of its own and resolves it through these.
+// A mode word is Claude's: it travels as JSON in a set_permission_mode request
+// and comes back in that request's receipt, so a file above the airlock that
+// spelled one would be comparing its own state against Claude's English.
+// internal/ui holds a Mode of its own and resolves it through these.
 //
-// This is a *subset*, and deliberately not the whole accepted set. The CLI
-// names six - acceptEdits, auto, bypassPermissions, default, dontAsk, plan
-// (permission-mode-findings.md §6) - and five are spelled here.
-// bypassPermissions is not, because it is refused outright unless the process
-// was launched with --dangerously-skip-permissions (§7), a floor Wake gets for
-// free because nothing in this tree passes that flag. A word for a mode no
-// session can be in is a word nothing may send.
+// The CLI names six - acceptEdits, auto, bypassPermissions, default, dontAsk,
+// plan (permission-mode-findings.md §6) - and all six are spelled here.
 //
-// Which of the five ⇧⇥ walks is internal/ui/mode.go's ruling and not this
-// file's: four are cycle positions and PermissionModeDontAsk is an exit.
+// PermissionModeBypass is the one a session reaches only if its process was
+// started allowing it (Config.AllowBypass, recorded accepted in
+// mode-bypass-allowed.jsonl and then left and re-entered). From any other
+// process the request is refused with error_code bypass_not_launched
+// (mode-bypass-refused.jsonl), so Wake sends the word only for an agent whose
+// operator opted in.
+//
+// Which words ⇧⇥ walks is internal/ui/mode.go's ruling: four cycle positions,
+// bypass a fifth for an opted-in agent alone, and dontAsk an exit.
 //
 // PermissionModeDefault is spelled the way the *receipt* spells it. `manual` is
 // accepted and silently normalizes to `default`, so a cycle that sent `manual`
-// would get back a word its own label could not match - I7's defect wearing a
-// new hat. Sending the receipt's own word is what dissolves that rather than
-// handling it.
+// would get back a word its own label could not match.
 const (
 	PermissionModePlan        = "plan"
 	PermissionModeAuto        = "auto"
 	PermissionModeDefault     = "default"
 	PermissionModeAcceptEdits = "acceptEdits"
 	PermissionModeDontAsk     = "dontAsk"
+	PermissionModeBypass      = "bypassPermissions"
 )
 
 // subtypeInit is the system frame that opens a session and is the only one
