@@ -251,7 +251,10 @@ CARD_GROUPS = [
                 "Find any session with /resume",
                 "<code>/resume</code> opens a picker of your parked and past sessions that "
                 "you can search by typing. A session you resume comes back under the name it "
-                "had.",
+                "had. Tick several with <code>⇥</code>, or every row the search shows with "
+                "<code>⌃A</code>, and <code>↵</code> brings them all back at once; a fleet at "
+                "its cap wakes every parked one and gives the slots that are left to saved "
+                "conversations, and what is left stays in the picker, named.",
             ),
             card(
                 "Named fleets",

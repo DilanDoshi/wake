@@ -41,7 +41,8 @@ Bring it back with **`/resume sydney`** typed into the composer, or **`/resume a
 **`/resume`**, which opens a picker over what is parked and the conversations saved on this
 machine: type to search, `⇥` ticks a row, `⌃A` ticks every row the search shows (again, takes them back)
 and `↵` brings the ticked ones back, or the row under the cursor when none is ticked. A fleet at its
-`--max-agents` cap gets the ones that fit; the rest stay in the picker, named.
+`--max-agents` cap wakes every ticked parked session (a wake is not a new one) and gives the slots that are left to the
+conversations saved on disk; the rest stay in the picker, named.
 
 **`⌃C` is refused on a blocked agent**, and the refusal points you at `⎋`. That is not fussiness:
 parking closes the agent's stdin, and closing stdin while it is waiting on a permission question is

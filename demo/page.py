@@ -453,8 +453,8 @@ def built_section() -> str:
         note(
             "Wake owns almost no state",
             "Claude keeps the transcripts, and Wake reads one back when a conversation opens. Wake "
-            "itself keeps only the list of agents, the parked sessions, team groups and "
-            "the friend you picked, so it can crash and lose nothing.",
+            "itself keeps only the list of agents, the parked sessions, team groups, "
+            "the friend you picked and your message-time setting, so it can crash and lose nothing.",
         )
     }
     </div>

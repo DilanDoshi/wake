@@ -219,6 +219,16 @@ with no error, which is why the guard is over *what Wake must not claim* rather 
 is the form a headless `claude` does nothing with. **With an argument** — `/effort max`, `/model
 opus` — they reach the agent byte for byte like anything else.
 
+The menu is a box over the composer in the jump box's shape: a head naming what is chosen and who it is for
+(`choose model · @maya · 8 of 8`), a filter line, fixed-height rows and a key line. `/model` lists the models by
+version, each with the full id it sends beside it: Opus 5.6, Opus 5.5, Sonnet 5.6, Sonnet 5.5, Haiku 5.5 and Fable 5.2, then
+`default` and `opusplan`. The family aliases (`opus`, `sonnet`) and the `[1m]` forms are not rows but stay
+typeable. `/effort` lists claude's seven words, in its order. The agent's own row is ticked and the cursor opens
+on it (aimed at several agents, none is ticked); typing narrows the list, and on `/model` what you typed is also the last row, `as typed`, which sends
+`/model <what you typed>`, so a model released after your Wake needs no update. Like `/jump`, it owns the keys while
+it is up: `esc` closes it, `⌃C` closes it and parks the agent in front of you, and a pane too short to hold it
+refuses to open it. `@maya /model` in main chat aims it at one agent.
+
 `/friends` picks who sits on the session-usage bar — Skip the tug (the default), Ollie the otter, Bo
 the whale, Puff the pufferfish, or none — for this machine: the choice is kept in `~/.wake/friends.json`,
 and a window opened later starts with it. In Kitty, Ghostty and cmux the friend is a picture, moving while an agent works;
@@ -242,24 +252,25 @@ id and the roster follows it.
 
 `/timestamps` puts the time after an agent's name in main chat and a team's chat — `maya <> api · 2:14pm` — and
 after `› you` on your own turn in a conversation, muted, and only where the head has width to spare: a head is
-never cut for its time. Your own lines in main chat, the turn-ended markers, tool rows and notices carry none. A
-message from another day reads `Tue 9:02pm`, and from a week or more back `Dec 16 9:02pm`. Bare `/timestamps`
+never cut for its time. Your own lines in main chat, the turn-ended markers, tool rows, notices, peer-message heads and `!cmd` rows carry none. A
+message from another day reads `Tue 9:02pm`, from a week or more back `Dec 16 9:02pm`, and from another year `Dec 16 2025 9:02pm`. It is on by default, in the machine's own zone. Bare `/timestamps`
 flips it, `/timestamps on` and `/timestamps off` say which, and a zone — `PT`, `MT`, `CT`, `ET` (or `PST`, `PDT`,
 `EST` and the rest of the family, whatever the season), `UTC`, `GMT`, `local` for the machine's own, or an IANA name
 such as `Europe/London` — sets the clock and turns it on: `timestamps on · PT`. The zone is the window's one clock,
-so the done line, a loop's next run and the usage bar's reset read in it too, and turning the times off leaves it be.
+so the done line, a loop's next run, the usage bar's and `/usage`'s resets, the usage warning, the "you left off here" time and `/away`'s title read in it too, and turning the times off leaves it be.
 One setting for every pane in the window; the machine keeps it in `~/.wake/timestamps.json` for the next window.
 
 ## `/since`, `/away` and `/sent` — catching up
 
 `/since` is for main chat and a team's chat, after you have been away: it scrolls to the purple `you left off here · 3:25pm` rule
-(main chat draws one above the first line that comes while you are away — the window blurred, or three minutes without a key or
-click) with two rows of what you had read above it, and a second `/since` from near the rule returns to the newest line. While
+(main chat draws one above the first line that comes while you are away — the window blurred, or three minutes with no input at all: a key, a
+click, the wheel, a drag or a paste) with two rows of what you had read above it, and a second `/since` from near the rule returns to the newest line. While
 the rule is above the view and you have pressed nothing since it was drawn, the transcript's first row says so: `↑ 32 new since
 3:25pm · /since jumps there`. Nothing new since you left: it says so and moves nothing.
 
-`/away` opens a box over the composer: one row per agent that spoke since the rule, with its own last words, an agent waiting on
-you first (`⚠ rhea  waiting on you`), and the agents' talk among themselves as one row (`↪ 8 peer messages (luca→nora, …)`).
+`/away` opens a box over the composer: one row per agent that spoke since the rule, with the first line of its newest message (`asked you` after a question, `turn ended, nothing said` when a turn ended
+without a word), an agent waiting on
+you first (`⚠ rhea · waiting on you`), and the agents' talk among themselves as one row (`↪ 8 peer messages (luca→nora, …)`).
 `↑↓` move, `↵` opens that agent, `l` goes to the rule, `esc` closes. It opens by itself when the window gets focus back after
 being blurred three minutes or more, in main chat or a team's chat with nothing typed and nothing else open over it — never over
 a draft. A terminal that sends no focus reports never gets that; the pointer row and `/away` still work. `WAKE_AWAY_AFTER` (a Go
@@ -323,8 +334,8 @@ short record instead of a row. Nothing polls: `r` asks again, and a pull request
 - **The cursor** is on the top row until you move it, so it stays on what needs you first while the answers sort the list; once
   you have moved it, it stays on the pull request you chose, wherever the list puts it.
 - **`gh`.** The daemon runs it, with your login, from the `PATH` the fleet started with. With it missing or signed out the box
-  says so and lists what the agents printed; run `gh auth login` and press `r`. A fleet started before `gh` was installed
-  needs `⌃Q` and a new `wake` to find it.
+  says so and lists what the agents printed; run `gh auth login` and press `r`. `gh` is looked for on every ask, so `r` finds one installed into a
+  directory already on that `PATH`; one in a directory that was not on it needs `⌃Q` and a new `wake`.
 - **The sidebar.** A finished agent's `↗ PR #412` row takes one word once GitHub has answered for that pull request:
   `merged` or `closed` (dim), `checks ✘`, `changes`, `approved`, or else `review`. The daemon asks again at the end of the turn
   that printed the address (at most once per pull request in five minutes) and on every `/prs` and `r`; a merge made on
@@ -365,9 +376,8 @@ parked in an earlier run is still `/resume`'s.
 box's shape: a filter line, a rule, and up to eight hits under it, each with the agent in its colour, how long
 ago, and a window of the message with the words that matched marked (`›` begins something you said). Type
 words and pause: the words are asked about a quarter of a second after the last key, not on every key, and
-**every word must be in one message** (the first eight count), in any order and in any case. One letter asks nothing. The box fills
-in as the conversations are read (`reading 7/31` in its top edge) and starts with the newest message of
-every agent; it keeps an agent's newest twenty hits and says `newest of each agent` when it left some out.
+**every word must be in one message** (the first eight count), in any order and in any case. A query needs at least one word of two letters or more. The box fills
+in as the conversations are read (`reading 7/31` in its top edge) and each conversation is read newest message first; it keeps an agent's newest twenty hits and says `newest of each agent` when it left some out.
 
 What it reads is each agent's **current** conversation, as its pane shows it - one from before a `/clear` is
 `/resume`'s - for every agent on the sidebar: live, blocked or parked in this run, the manager too. It looks at what
@@ -390,6 +400,25 @@ no longer in it.
 
 `/fork` is what `⌃F` was before it became the finder. It branches the conversation you are in, `/fork @alex` branches
 that agent's from anywhere, and `@alex /fork` is the same aimed from main chat; see [chapter 5](05-forking.md).
+
+## `/workflows` — a Workflow run, drawn by Wake
+
+```
+/workflows         every agent's runs, from main chat; this agent's, in a conversation
+/workflows @maya   one agent's
+```
+
+A headless claude cannot draw its own `/workflows` menu, so Wake draws a view in the pane: the runs, then one run's
+phases or its agents, then one agent's prompt, what it did (read off its own transcript on disk) and how it ended.
+`f` filters, `x` then `↵` stops the run, and `s` saves its script as a command, in this project or for you. `p` then
+`↵` asks the run's agent to **relaunch** a run that stopped or failed. Headless has no resume request, so this is one
+ordinary message to that agent that has it call `Workflow` again with the run's id: the agents that had finished keep their
+results, the rest run, and it costs that agent a model turn, which is why the cue names it
+(`↵ ask otto to relaunch tally · any key cancels`). `p` is offered only for a run that ended stopped or failed, whose run id Wake could read and that you have not already
+asked about. A busy agent is not refused: the message is written at once and read at its next tool boundary, as a typed one
+is; a parked or ended agent is refused, with the usual advice. The relaunch is a new task under the same run id. Wake has
+no pause and no per-agent stop or restart of its own, because headless refuses or ignores them; `p` asks the agent for a
+new run instead.
 
 ## `/wake-help` — the list, inside Wake
 

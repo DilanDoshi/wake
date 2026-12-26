@@ -74,7 +74,7 @@ screen-scrapes** — all state comes from structured JSON on stdout.
   claude.ai login; an agent whose credential came from the environment is named once in main chat, its `/status`
   Login row says so, and a rejected one gets a hint to restart the fleet without it. `cmd/wake/noapikey.go`,
   `internal/ui/envcredential.go`.
-- **Spawn flags** (`new`, `manager`, `/new`): `--effort`, `--model`, `--max-budget-usd`,
+- **Spawn flags** (`new`, `manager`; `/new` takes all but `--effort` and `--model`, which `/effort` and `/model` set after the spawn): `--effort`, `--model`, `--max-budget-usd`,
   `--fallback-model` (all four survive a park), `--worktree <name>` (Wake runs `git worktree add`; never
   passes claude's `--worktree`), `--add-dir` (repeatable), `--debug-file <name>` / `--debug`
   (the daemon owns the directory; `--debug` without a file is refused; a name already ending in `.log` is the
@@ -942,7 +942,7 @@ One line each; the full argument is in the named file or `docs/notes/decisions.m
   `/clear`, a merge or a re-wrap re-derives it. The time is `stampTime` in the window's zone (#323). `↑ N new since 3:25pm ·
   /since jumps there` stands on the transcript's first row while the rule is above the view **and no key or click has come since it was drawn**
   (a refocus is no input, and nor is a wheel notch, a drag or a paste: they only keep the reader from being idle); `/since` goes to the rule and, from near it, back to the newest line; both rows cover a transcript row and add none.
-  **B:** the away picker, a `Picker` over the composer - a row per agent since the rule (its last words, `⚠ … waiting on you` first, the peers' talk
+  **B:** the away picker, a `Picker` over the composer - a row per agent since the rule (the first line of its newest message, `⚠ … waiting on you` first, the peers' talk
   in one row), ↵ opens the agent through `openedBy`, `l` goes to the rule - opened by `/away`, or by a `FocusMsg` after a blur of `awayAfter` or more
   over a free pane (`paneFree`: main chat or a team's chat, a box with nothing in it, no card, none of `closeModalsExcept`'s menus, neither the board nor the
   sidebar's search bar) and only when the newest rule was drawn during that blur, never over a draft; a typed key that healed a missed report is not a refocus. **`End` and `Home` on an empty box** are `App.toNewest` and `App.jumpSent` (`/sent` too): the last

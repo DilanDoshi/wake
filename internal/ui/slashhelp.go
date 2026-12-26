@@ -58,7 +58,7 @@ var commandHelp = map[string]commandHelpLine{
 	friendsCommand:         {"[" + strings.Join(friendOptions(), "|") + "]", "the friend on the usage bar; bare opens a picker that previews in the corner"},
 	sinceCommand:           {"", "jump to the \"you left off here\" rule, where the lines that came while you were away begin, and again to come back to the newest line (" + helpRoomOnly + ")"},
 	sentCommand:            {"", "jump to the last message you sent in this pane - main chat, a team chat or a conversation - and again to the one before; Home does the same on an empty box"},
-	awayCommand:            {"", "what happened while you were away: a row per agent with its last words, blocked ones first; offered on its own when the window comes back after " + awayAfter.String() + " out; l goes to the rule (" + helpRoomOnly + ")"},
+	awayCommand:            {"", "what happened while you were away: a row per agent with the first line of its last message, blocked ones first; offered on its own when the window comes back after " + awayAfter.String() + " out; l goes to the rule (" + helpRoomOnly + ")"},
 	clearCommand:           {"", "empty main chat in this window (a team chat empties itself); no agent is touched"},
 	effortCommand:          {"", "pick a reasoning level in a box you can filter"},
 	modelCommand:           {"", "pick a model by version in a box you can filter, or type an id"},
