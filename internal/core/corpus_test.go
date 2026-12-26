@@ -119,7 +119,7 @@ var environmentKeys = []string{
 // lists the machine's agents - the operator's own among them - and the organization
 // its stored login belongs to, and nothing decodes either. Its `commands` is not
 // here: controlResponseEvent decodes it into SessionFacts.SlashCommands, so it
-// stays, reduced to each entry's name - see TestAReplyCommandCarriesNothingButItsName.
+// stays, reduced to each entry's name and made-up text - see TestAReplyCommandCarriesOnlyWhatIsDecodedAndMadeUp.
 var replyEnvironmentKeys = []string{"agents", "stored_login_organization_uuid"}
 
 // corpusFiles is every file the repository tracks *or* would track, as a path
@@ -428,10 +428,14 @@ func replyCommands(line string) []map[string]json.RawMessage {
 }
 
 // A reply's commands entry carries a description, a hint and aliases beside its
-// name, and an operator's own skill writes those itself. Only the name is
-// decoded, so only the name is kept; scripts/scrub-fixtures.py's scrub_reply
-// strips the rest.
-func TestAReplyCommandCarriesNothingButItsName(t *testing.T) {
+// name, and an operator's own skill writes those itself. Core decodes the name and
+// the two texts the `/` menu draws, description and menuDescription, so those are
+// kept - but never as claude wrote them: scripts/scrub-fixtures.py's scrub_command
+// replaces each with a made-up sentence, and every other key is stripped. A text
+// that is not the scrubber's is an operator's words on a public repository.
+func TestAReplyCommandCarriesOnlyWhatIsDecodedAndMadeUp(t *testing.T) {
+	const madeUp = "Made-up "
+	decoded := map[string]bool{"name": true, "description": true, "menuDescription": true}
 	var checked int
 	for _, path := range corpusFiles(t) {
 		body, err := os.ReadFile(path)
@@ -444,10 +448,16 @@ func TestAReplyCommandCarriesNothingButItsName(t *testing.T) {
 		for i, line := range strings.Split(string(body), "\n") {
 			for _, entry := range replyCommands(line) {
 				checked++
-				for key := range entry {
-					if key != "name" {
-						rel, _ := filepath.Rel(repoRoot, path)
+				rel, _ := filepath.Rel(repoRoot, path)
+				for key, raw := range entry {
+					if !decoded[key] {
 						t.Errorf("%s:%d is an initialize reply whose command still carries %q. "+
+							"Run scripts/scrub-fixtures.py", rel, i+1, key)
+						continue
+					}
+					var text string
+					if key != "name" && (json.Unmarshal(raw, &text) != nil || !strings.HasPrefix(text, madeUp)) {
+						t.Errorf("%s:%d is an initialize reply whose command keeps %s words that are not made up. "+
 							"Run scripts/scrub-fixtures.py", rel, i+1, key)
 					}
 				}

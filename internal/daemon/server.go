@@ -706,6 +706,8 @@ func (s *server) dispatch(ctx context.Context, c *client, f rpc.Frame) {
 		s.askPeers(ctx, c) // never blocks: joins or starts a run, or answers at once
 	case rpc.FrameUsage:
 		s.askUsage(ctx, c) // askPeers' shape: answers at once, runs off this goroutine
+	case rpc.FrameCommandNotes:
+		s.askCommandNotes(c, f) // from memory, or when the handshake answers; never blocks
 	case rpc.FrameSearch:
 		s.askSearch(ctx, c, f) // answers off this goroutine: it starts a read and returns
 	case rpc.FramePRStatus:
@@ -713,21 +715,19 @@ func (s *server) dispatch(ctx context.Context, c *client, f rpc.Frame) {
 	case rpc.FramePRStatusStop:
 		c.stopPRRun(f.RequestID)
 	case rpc.FrameHistory:
-		// On its own goroutine: dispatch is serial per connection and this
-		// reads a file off disk - measured at 740ms for a 50MB transcript -
-		// during which that client's kill, interrupt and answer frames are
-		// undispatched. The runaway agent an operator is trying to stop would
-		// keep running while the daemon read somebody else's conversation.
-		// client.enqueue is a non-blocking send and is already called from
-		// every session's fan-out goroutine.
+		// On its own goroutine: dispatch is serial per connection and this reads
+		// a file off disk - measured at 740ms for a 50MB transcript - during
+		// which that client's kill, interrupt and answer frames are undispatched.
+		// The runaway agent an operator is trying to stop would keep running while
+		// the daemon read somebody else's conversation. client.enqueue is a
+		// non-blocking send, already called from every session's fan-out goroutine.
 		//
-		// Through s.start rather than a bare go, so shutdown's Wait accounts
-		// for it. The Add cannot race a Wait at zero: dispatch itself runs on
-		// a tracked goroutine, so the counter is above zero here.
+		// Through s.start rather than a bare go, so shutdown's Wait accounts for
+		// it. The Add cannot race a Wait at zero: dispatch itself runs on a
+		// tracked goroutine, so the counter is above zero here.
 		s.start(func() { s.sendHistory(c, f.SessionID, f.MessageID, f.Around) })
 	case rpc.FrameRoomHistory:
-		// The room's ask, on its own goroutine for the reason above and
-		// answered under its own kind for rpc.FrameRoomHistory's.
+		// The room's ask: its own goroutine for the reason above, its own kind of answer.
 		s.start(func() { s.sendRoomHistory(c, f.SessionID) })
 	case rpc.FrameRewindTargets:
 		// The same file read as FrameHistory, on its own goroutine for the
