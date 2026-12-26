@@ -8942,3 +8942,47 @@ optional time and is still the one rule; `bannerRow` is the one banner row; `App
 **Accepted edges.** The count of agents is the distinct speakers among the lines below the view, peers' senders included. A rule is not drawn in a board tile. A window that
 is only hovered (a wheel over a blurred window) counts as input, since the terminal delivers it. `/since` and `/away` in a conversation refuse with a notice rather than
 passing to the agent.
+
+## 2026-12-26 — a roster item's rows and a one-row composer box are kept between ticks (the owner, via wake-orch, after the C1 measurement)
+
+**The ask.** "Wake is starting to lag under load" on windows of 16-36 agents. The audit (`docs/notes/perf-audit-2026-12.md` (on the `perf/large-fleet-audit` branch)) found the 20-a-second heartbeat redraws the
+whole frame for as long as any one agent works, at about 2 ms a frame at fleet scale; the owner ruled the tick stays at 20 a second, so the frame has to be cheaper.
+
+**What was measured** (the real binary in a pty on a scratch socket, 30 scripted agents: 4 working, 2 chatty, the rest idle; window CPU off `ps`). Before any code: in
+that mix **only 5.7% of the frames a tick draws are byte-identical** - the shimmer line moves every tick - so a whole-frame memo is worth nothing, but **only 11% of a
+frame's rows differ from the last one** (5.7 of 50), and what does change is cheap (the shimmer line is 0.7% of the window's CPU). What does not change is expensive:
+`Roster.View` was half of `App.View`, a composer box several percent. With this code, interleaved with origin/main three rounds each at a load of 64-112 (CPU
+time, so the load shifts both sides alike): idle fleet **1.40% to 1.12%**, the mix **5.80% to 4.25%**, the mix with two conversations open **7.12% to 5.17%**
+(-20%, -27%, -27%; every pair within 1.5 points of those). Per tick, `BenchmarkRosterTickAtTheFleetCeiling` goes from about 0.9 ms and 1,953 allocations to 0.22 ms
+and 91, `BenchmarkComposerBoxTick` from about 0.55 ms and 789 to 0.03 ms and 31 (best cases: the benchmark's working agents share one start, so they step in lockstep, and
+no tokens arrive). The scheduler's wake-ups, 43-52% of the window's CPU, are not touched by any of it.
+
+**Rulings.**
+- **A kept thing is keyed on every input its drawing reads, and the key is a typed, comparable struct** (`rowLinesKey`, `boxKey`): a field added to `Agent` or `Roster` that is
+  not comparable is a compile error, and one that is a reference must be accounted for (`TestEveryReferenceAnAgentOrARosterHoldsIsAccountedForByTheRowKey`). An item is kept
+  under its whole `Agent` (less `QuietMS`, which moves with every report and no row draws: `TestARosterRowDoesNotDrawHowLongAnAgentHasBeenQuiet` is the guard that says so),
+  the roster's own state (less the two pointers the draw hands it anew every time: the retrying set, which the glyph carries, and the cards, which a blocked row reads and is
+  never kept), the column, the glyph, the terminal's background and the colour profile. A composer's box is kept under its draft, caret column and blink, focus, height,
+  prompt, placeholder, name, colour, both blurs, the width, the background and the profile; its fields are accounted for by a reflection guard as the roster's are.
+- **The glyph is the one place a roster row reads the clock**, and it is read once, before the lookup, and handed down to the drawing (`rowGlyphOf`, `drawnRowLinesAt`), so a
+  working agent's row still steps every 120 ms and a stored row is the row of the glyph it is stored under even when a glyph step falls between two reads. A future `clock()` in a row
+  turns `TestARosterRowReadsTheClockOnlyThroughItsGlyph` red: it draws every kind of row at clocks from a tick to a day apart and holds each to the plain drawing.
+- **Only what is a function of its key is kept.** A row with a dispatch under it or a pending question is drawn every time (it reads the tasks and the cards). A composer's box
+  is kept only for a draft of one row: the text area scrolls a taller or wrapped draft by an offset it does not give out, so no key can name it.
+- **Bounded, with no clock.** `memoTable` holds two generations of `rowMemoGeneration` (`MaxAgentsCeiling` × the glyphs a working row shows, plus one for an idle one;
+  `boxMemoGeneration`, a pane per agent at most with its caret lit and dark, for the boxes): a result
+  asked for again moves up, and one nobody asks for goes within two generations. The table cannot grow with uptime.
+- **The suite checks every hit.** `TestMain` sets `verifyMemo`: a hit is drawn again and compared, and a difference panics at the draw that read a stale result. So every UI
+  test is a check of the keys, not only the ones written for them (the prototype's first cut missed the colour profile, and only this found it). Under a benchmark the
+  check is off, since a benchmark measures the drawing. The keys and the table were mutated by hand (each field dropped one at a time, each guard removed, a second clock read, a field added to `Agent` or `Composer`):
+  every mutant that changes what is drawn turns a named test red. The ones that survive are equivalent: a field another key field already carries (`State`, `failed` and `doneAt`
+  through the glyph) or one no caller changes (the cursor's mode).
+
+**Rejected.** A whole-frame memo (5.7% of ticks); a memo of the pane strings keyed on a model version (an App is a value copied per message, so a version counter is a stale
+result waiting for the one path that forgets to bump it); keeping a kept row shared with the caller (a caller's write would reach every later draw).
+
+**Accepted edges.** A scroll of the roster or a cursor move re-keys every visible row once (the roster's `view` and the cursor are in each key; an unselected row ignores the
+cursor, which a later change can use). A fleet whose agents have dispatches or sit blocked draws those rows every time, and a fleet whose agents all stream tokens draws every working row anew
+(a key built and a result stored for nothing: unmeasured, small against the draw it saves). A draft of several rows draws its box every time. A frame is not made
+cheaper in its other parts (`JoinHorizontal`, the column's final render, the roster's ranking and sectioning, about 17% of the allocations), which are next. The window's
+remaining CPU is mostly the Go scheduler waking for timers; whether fewer cores' worth of runtime threads (`GOMAXPROCS`) cuts it is a measurement for the battery work, not here.

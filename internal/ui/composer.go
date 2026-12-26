@@ -456,7 +456,7 @@ func (c Composer) showsCue() bool {
 	return c.arms != legendArms{}
 }
 
-// box is the bordered input with the pane's name set into its top edge, the
+// paintBox is the bordered input with the pane's name set into its top edge, the
 // way Claude Code labels its own.
 //
 // The top line is drawn here rather than by lipgloss because a border cannot
@@ -465,7 +465,7 @@ func (c Composer) showsCue() bool {
 // column in from the corner, and dropped entirely when the box is too narrow to
 // hold it with a segment of border either side - a title that eats its own
 // frame is worse than no title.
-func (c Composer) box(width int) string {
+func (c Composer) paintBox(width int) string {
 	body := c.boxStyle().BorderTop(false).Width(width - boxFrameWidth).Render(c.ta.View())
 	b := lipgloss.RoundedBorder()
 	edge := width - boxFrameWidth // the run of border between the two corners
