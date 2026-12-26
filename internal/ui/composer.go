@@ -249,6 +249,9 @@ type Composer struct {
 	// scroll is where the wheel left a draft taller than the box. See composerscroll.go.
 	scroll draftScroll
 
+	// settled is where reposition last left the view. See composersettle.go.
+	settled settledAt
+
 	// measures remembers how many rows a draft measured, shared by every copy.
 	// See composermeasure.go.
 	measures *draftMeasures
@@ -333,6 +336,9 @@ func (c Composer) Update(msg tea.Msg) (Composer, tea.Cmd) {
 	if c.wordLeftStuck(msg) {
 		return c.fit().reposition(), nil // bubbles' wordLeft would never return
 	}
+	if _, wheel := msg.(tea.MouseMsg); wheel {
+		c.settled = settledAt{} // bubbles' viewport scrolls on it
+	}
 	// Grown to the bound *before* the update, then fitted back down after.
 	//
 	// bubbles repositions its view at the end of every Update, against the
@@ -379,8 +385,8 @@ func (c Composer) Update(msg tea.Msg) (Composer, tea.Cmd) {
 // lines - and the lines are only ever set by rendering. So a reposition with
 // nothing rendered since the last keystroke is silently a no-op, and the draft
 // stays pinned to its first row however far the cursor has gone. It is one
-// render per keystroke, which is work per change; View renders it again per
-// frame either way.
+// render of the draft on a key that moves the caret's row and none on one that
+// does not (composersettle.go), and View renders it again per frame either way.
 //
 // **It also pulls the view back to the top, which is what settles a resize.**
 // fit changes the box height without moving the cursor, and bubbles only ever
@@ -405,6 +411,10 @@ func (c Composer) reposition() Composer {
 		return c
 	}
 	c.scroll = draftScroll{}
+	at := settledAt{line: c.ta.Line(), row: c.ta.LineInfo().RowOffset, width: c.taWidth, bound: c.bound()}
+	if c.settled == at {
+		return c // the caret is on the row the view was settled for, in the box it was settled for
+	}
 	fitted := c.ta.Height()
 	c.ta.SetHeight(c.bound())
 	_ = c.ta.View()
@@ -413,6 +423,7 @@ func (c Composer) reposition() Composer {
 		c.ta, _ = c.ta.Update(up)
 	}
 	c.ta.SetHeight(fitted)
+	c.settled = at
 	return c
 }
 
@@ -715,7 +726,7 @@ func (c Composer) WithArms(arms legendArms) Composer {
 // A sent or cleared draft ends a prompt walk: the position counts back from the
 // newest prompt, and sending adds one.
 func (c Composer) Reset() Composer {
-	c.ta.Reset()
+	c.setValue("")
 	c.hist = promptWalk{}
 	c.attachments = nil
 	c.nextImageID = 0
@@ -736,7 +747,7 @@ func (c Composer) Reset() Composer {
 // not a position in the history - and Composer.walked writes the position back
 // after calling it.
 func (c Composer) WithDraft(text string) Composer {
-	c.ta.SetValue(text)
+	c.setValue(text)
 	c.ta.CursorEnd()
 	c.hist = promptWalk{}
 	c.scroll = draftScroll{}
