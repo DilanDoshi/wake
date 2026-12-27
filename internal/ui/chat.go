@@ -577,7 +577,7 @@ func (r Room) View(width, height int) string {
 	}
 	// What this chat sent and claude has not read, where the conversation's own
 	// pin is: under the working line, over the box; baseChrome counts its rows.
-	if pin := queuedPinOf(r.queued, w, r.height); pin != "" {
+	if pin := queuedPinOf(r.queued, w, r.height, true); pin != "" {
 		rows = append(rows, pin)
 	}
 	// Last before the composer: the card, picker or completion menu is answered

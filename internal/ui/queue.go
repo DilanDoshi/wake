@@ -69,10 +69,15 @@ const queuedGlyph = "⧗"
 // the hint row included - between minQueuedPinRows and maxQueuedPinRows message
 // rows, and past that the oldest fold into one `+N earlier queued` row, so the
 // message just typed is never the one hidden.
+//
+// A pane too short to spare rows draws no pin at all (queuedPinMinPane): its layout
+// without one is already at its floor, and a frame one row too tall scrolls the alt
+// screen away on every draw. TestNoPaneDrawsTallerBecauseOfItsPin holds the number.
 const (
 	maxQueuedPinRows = 6
 	minQueuedPinRows = 2
 	queuedPinShare   = 4
+	queuedPinMinPane = 11
 )
 
 // queuedHint is the row under the pin: how to take the messages back, or send
@@ -235,8 +240,13 @@ func (a App) withInflightSet(id string, edit func(map[string]bool)) App {
 // go out on the next idle.
 func (a App) forgetInflight() App {
 	a.inflight = map[string]map[string]bool{}
+	var written []queuedMsg
+	for _, q := range a.queued {
+		written = append(written, q...)
+	}
+	a = a.releaseLinesOf(written) // together, so the chat reads them in the order sent
 	for id, q := range a.queued {
-		a = a.releaseLinesOf(q).withQueue(id, slices.DeleteFunc(slices.Clone(q), func(m queuedMsg) bool { return !m.held }))
+		a = a.withQueue(id, slices.DeleteFunc(slices.Clone(q), func(m queuedMsg) bool { return !m.held }))
 	}
 	for id := range a.recalls {
 		a = a.dropRecall(id)
@@ -346,6 +356,13 @@ func (a App) reconcileInflight(prev Fleet) App {
 // ended or parked.
 func (a App) flushQueued() (App, tea.Cmd) {
 	var frames []rpc.Frame
+	var gone []queuedMsg // the lines of every agent that is gone enter the chat together, in order
+	for id, q := range a.queued {
+		if agent, ok := a.fleet.Agent(id); !ok || agent.State == rpc.StateEnded || agent.State == rpc.StateParked {
+			gone = append(gone, q...)
+		}
+	}
+	a = a.releaseLinesOf(gone)
 	for id, q := range a.queued {
 		agent, ok := a.fleet.Agent(id)
 		if !ok || agent.State == rpc.StateEnded || agent.State == rpc.StateParked {
@@ -416,48 +433,72 @@ func (a App) queuedTexts(id string) []string {
 }
 
 // queuedPinCap is how many rows the pin may spend on messages in a pane h rows
-// tall: a share of the pane, never fewer than minQueuedPinRows or more than
-// maxQueuedPinRows.
+// tall: none in a pane under queuedPinMinPane, else a share of the pane, never
+// fewer than minQueuedPinRows or more than maxQueuedPinRows.
 func queuedPinCap(h int) int {
+	if h < queuedPinMinPane {
+		return 0
+	}
 	return min(maxQueuedPinRows, max(minQueuedPinRows, h/queuedPinShare-1))
 }
 
 // queuedPinRowCount is how many rows a pin of n messages draws in a pane h rows
-// tall: its messages, bounded, and the hint. Counted rather than drawn, for the
-// chrome that runs on every re-lay; exact because each message is one cut line
-// and the fold of the oldest is one row standing in for the cap's first.
-func queuedPinRowCount(n, h int) int {
-	if n == 0 {
+// tall: its messages, bounded, and the hint when keys can act on them. Counted
+// rather than drawn, for the chrome that runs on every re-lay; exact because each
+// message is one cut line and the fold of the oldest is one row standing in for
+// the cap's first.
+func queuedPinRowCount(n, h int, hint bool) int {
+	limit := queuedPinCap(h)
+	if n == 0 || limit == 0 {
 		return 0
 	}
-	return min(n, queuedPinCap(h)) + 1
+	rows := min(n, limit)
+	if hint {
+		rows++
+	}
+	return rows
 }
 
-func (d DM) queuedRows() int { return queuedPinRowCount(len(d.queued), d.height) }
+func (d DM) queuedRows() int { return queuedPinRowCount(len(d.queued), d.height, d.queuedHint) }
 
-func (d DM) queuedPin(width int) string { return queuedPinOf(d.queued, width, d.height) }
+func (d DM) queuedPin(width int) string {
+	return queuedPinOf(d.queued, width, d.height, d.queuedHint)
+}
+
+// queuedTakeable is whether ↑ and ⌃] have a message of this agent's to act on: not
+// a /rename held for the turn to end, which is never taken back.
+func (a App) queuedTakeable(id string) bool {
+	return slices.ContainsFunc(a.queued[id], func(m queuedMsg) bool { return !m.held && m.rename == "" })
+}
 
 // queuedPinOf is the waiting messages above a composer, oldest first, each a dim
-// ⧗ row cut to the width, then the hint. "" for none. Past the cap the oldest
-// fold into one `+N earlier queued` row that takes the cap's first place. Where
-// Claude Code shows a queued message: in the conversation, moving into the
-// transcript when claude takes it up (takenUp appends the real echo then).
-func queuedPinOf(texts []string, width, height int) string {
-	if len(texts) == 0 {
+// ⧗ row cut to the width, then the hint when hint is set. "" for none, or for a
+// pane with no room. Past the cap the oldest fold into one `+N earlier queued` row
+// that takes the cap's first place. Where Claude Code shows a queued message: in the
+// conversation, moving into the transcript when claude takes it up (takenUp appends
+// the real echo then).
+func queuedPinOf(texts []string, width, height int, hint bool) string {
+	limit := queuedPinCap(height)
+	if len(texts) == 0 || limit == 0 {
 		return ""
 	}
 	w := max(width, 1)
 	row := func(s string) string { return HintStyle.Render(ansi.Truncate(s, w, ellipsis)) }
 	shown := texts
 	var rows []string
-	if limit := queuedPinCap(height); len(texts) > limit {
-		earlier := len(texts) - (limit - 1)
-		rows = append(rows, row(fmt.Sprintf("%s +%d earlier queued", queuedGlyph, earlier)))
+	if len(texts) > limit {
+		earlier := len(texts) - limit
+		if limit >= 2 { // the fold takes a row, so one fewer message shows
+			earlier++
+			rows = append(rows, row(fmt.Sprintf("%s +%d earlier queued", queuedGlyph, earlier)))
+		}
 		shown = texts[earlier:]
 	}
 	for _, s := range shown {
 		rows = append(rows, row(queuedGlyph+" "+oneLine(s)))
 	}
-	rows = append(rows, row(queuedHintIndent+queuedHint))
+	if hint {
+		rows = append(rows, row(queuedHintIndent+queuedHint))
+	}
 	return strings.Join(rows, "\n")
 }

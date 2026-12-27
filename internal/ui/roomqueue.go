@@ -18,10 +18,12 @@ package ui
 // drawn at once.
 //
 // What ends a hold: claude taking the message up (takenUp, with its lost-started
-// backstops) draws the line; a take-back gives it back and frees the hold, since it
-// never entered the chat (recordTakenBack); and anything that makes claude's read
-// unknowable - an agent that ended or parked, a reattach, a hurry that sends the
-// words now - draws it as sent. The hold lives in memory per window, like the queue.
+// backstops) draws the line; a take-back gives it back and frees the hold once no
+// agent holds a copy, since it never entered the chat (recordTakenBack); and anything
+// that makes claude's read unknowable - an agent that ended or parked, a reattach, a
+// lost frame, a hurry that sends the words now, a team chat closing - draws it as
+// sent, lines released together in the order sent. The hold lives in memory per
+// window, like the queue. A chat's pin shows only the lines that chat would draw.
 
 import (
 	"cmp"
@@ -140,13 +142,15 @@ func (a App) releaseWhere(pred func(heldLine) bool) App {
 	return a
 }
 
-// releaseHeldBy releases the lines any of ids still holds: a send-now takes those
-// agents' whole queues back and writes them again with the draft, so they are
-// sent now, ahead of it.
+// releaseHeldBy releases the lines any of ids holds that a send-now takes back: it
+// asks for those agents' messages and writes them again with the draft, so they are
+// sent now, ahead of it. A command stays where it is (recallable), and so does its line.
 func (a App) releaseHeldBy(ids []string) App {
 	return a.releaseWhere(func(h heldLine) bool {
 		return slices.ContainsFunc(ids, func(id string) bool {
-			return slices.ContainsFunc(a.queued[id], func(m queuedMsg) bool { return m.sendKey() == h.key })
+			return slices.ContainsFunc(a.queued[id], func(m queuedMsg) bool {
+				return m.sendKey() == h.key && recallable(m, recall{now: true})
+			})
 		})
 	})
 }
@@ -157,14 +161,18 @@ func (a App) releaseAllLines() App {
 	return a.releaseWhere(func(heldLine) bool { return true })
 }
 
-// releaseLinesOf releases the line of each room send among msgs.
+// releaseLinesOf releases the line of each room send among msgs, oldest first.
 func (a App) releaseLinesOf(msgs []queuedMsg) App {
+	keys := map[string]bool{}
 	for _, m := range msgs {
 		if m.fromRoom {
-			a = a.releaseLine(m.sendKey())
+			keys[m.sendKey()] = true
 		}
 	}
-	return a
+	if len(keys) == 0 {
+		return a
+	}
+	return a.releaseWhere(func(h heldLine) bool { return keys[h.key] })
 }
 
 // roomQueuedTexts is the pin of the chat in pane: a row per line typed there that
@@ -220,4 +228,4 @@ func (r Room) WithQueued(rows []string) Room {
 }
 
 // queuedRows is what the chat's chrome reserves for its pin.
-func (r Room) queuedRows() int { return queuedPinRowCount(len(r.queued), r.height) }
+func (r Room) queuedRows() int { return queuedPinRowCount(len(r.queued), r.height, true) }

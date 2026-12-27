@@ -9030,7 +9030,8 @@ wake-orch, took the recommendation on every open question:
    chat, and the chat reads in the order the agents took things up, as a Claude Code transcript does.
 2. **Up to six rows, then `+N earlier queued`, bounded by the pane**: a quarter of it, between two and six message rows. The oldest
    fold, never the newest. A short pane gets fewer rows.
-3. **The hint `↑ take back · ⌃] send now` whenever anything is queued**, under the list, in both panes. It names two keys already in
+3. **The hint `↑ take back · ⌃] send now` whenever a message `↑` can take back is queued**, under the list, in both panes (a lone
+   held `/rename` shows its row and no hint, since neither key acts on it). It names two keys already in
    the legend; it is not the armed legend (which stays drawn only while an arm is live).
 4. **A two-line message is one row** (as before: newlines joined, cut with `…`).
 5. **A line to several agents enters the chat when the first agent reads it**; the pin row (naming the holders while none has) ends
@@ -9040,8 +9041,12 @@ wake-orch, took the recommendation on every open question:
    opened later cannot be seeded with it.
 
 Edges decided with it, each held by a test: a line that reached a free agent as well is read at once and drawn now, once; a held
-`/rename` and a send-now are drawn at once; a take-back frees the hold and leaves the `took back` record; an agent that ends or
-parks, a reattach, a hurry that writes the words now, and a message that disappeared with no recall asking each **draw the line as sent**
-(claude's read is unknowable, and a line must never be lost from the chat). Not built: a taken-back line's mark in the chat (option B's).
+`/rename` and a send-now are drawn at once (and taken out of a conversation's seed while its pin shows them); a take-back frees the
+hold once no agent still holds a copy and leaves the `took back` record; an agent that ends or parks, a reattach, a lost frame, a hurry
+that writes the words now (the lines it recalls first, except a command), a team chat closing, and a message that disappeared with no
+recall asking each **draw the line as sent**, together and in the order sent (claude's read is unknowable, and a line must never be
+lost from the chat); a chat's pin shows only what that chat would draw (narrowing, channel); a pane under 11 rows draws no pin, which the
+guard test derives. Not built: a taken-back line's mark in the chat (option B's). A failed send write leaves the line in its pin with the
+write's own notice, as a conversation's pin does, until a reattach, a lost frame or an end releases it.
 Unchanged: the queue's wire (`started`, the `completed` and `Answered` backstops), `↑` and `⌃]`, and everything `recall.go` and
 `recallchat.go` decide.

@@ -379,3 +379,19 @@ func TestThePaneStaysInBoundsWithPinAndDraft(t *testing.T) {
 		t.Errorf("the pane drew %d rows into a %d-row terminal: the pin and draft overflow", got, h)
 	}
 }
+
+// ↑ and ⌃] take back messages, not a /rename held for the agent's turn to end: with
+// only that queued the pin shows its row and no hint advertising keys that do
+// nothing.
+func TestTheHintIsNotDrawnForAQueueNothingCanTakeBack(t *testing.T) {
+	a := idleDM(t).withSize(100, 40).applyFrame(oneAgent("s1", "alex", rpc.StateWorking))
+	m, _ := typeAndSubmit(a, "/rename bob")
+	a = m.(App)
+	if got := pinLines(a, 100, 40); len(got) != 1 || got[0] != queuedGlyph+" /rename bob" {
+		t.Fatalf("a held /rename draws %q, want its row and no hint", got)
+	}
+	m, _ = typeAndSubmit(a, "and one more")
+	if got := pinLines(m.(App), 100, 40); got[len(got)-1] != queuedHintRow {
+		t.Errorf("with a message queued beside it the pin is %q, want the hint", got)
+	}
+}

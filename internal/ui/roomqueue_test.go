@@ -386,3 +386,102 @@ func TestANarrowedChatsPinShowsOnlyItsOwnThreadsLines(t *testing.T) {
 		t.Errorf("the chat narrowed to @alex pins a line that is sydney's thread:\n%s", narrowed)
 	}
 }
+
+// A pane too short to spare rows gives its pin none, so the pin never makes a pane
+// taller than the same pane without it: a frame one row too tall scrolls the alt
+// screen away on every draw. Asserts queuedPinMinPane for the conversation and for
+// a chat, at every depth.
+func TestNoPaneDrawsTallerBecauseOfItsPin(t *testing.T) {
+	rows := func(s string) int { return strings.Count(s, "\n") + 1 }
+	for h := 5; h <= 40; h++ {
+		baseDM, baseChat := rows(queueN(t, 0, 100, h).dmFor("s1").View(100, h)), rows(queueRoom(t).withSize(200, h).roomFor("").View(200, h))
+		chat := queueRoom(t).withSize(200, h)
+		for n := 1; n <= maxQueuedPinRows+2; n++ {
+			if got, limit := rows(queueN(t, n, 100, h).dmFor("s1").View(100, h)), max(h, baseDM); got > limit {
+				t.Errorf("conversation h=%d n=%d: %d rows, want at most %d", h, n, got, limit)
+			}
+			chat, _ = roomSends(t, chat, "@alex m"+string(rune('0'+n)))
+			if got, limit := rows(chat.roomFor("").View(200, h)), max(h, baseChat); got > limit {
+				t.Errorf("chat h=%d n=%d: %d rows, want at most %d", h, n, got, limit)
+			}
+		}
+	}
+}
+
+// A team chat that closes with a line still held lets it go to the chats that
+// remain: nothing would show it pending, and ↑ in main chat does not take it back.
+func TestAClosedTeamChatsHeldLineEntersTheChatsThatRemain(t *testing.T) {
+	sessions := channelSessions()
+	sessions[0].State = rpc.StateWorking
+	sessions[1].State = rpc.StateWorking
+	a := newRoomApp(t).withSize(200, 40).applyStatus(channelReport(sessions...))
+	a = a.openInNewPane(teamChatID("backend"), "backend")
+	a, _ = roomSends(t, a, "stand down")
+	a = a.closeChat(teamChatID("backend"))
+	if !roomSays(a, "@backend stand down") {
+		t.Errorf("the closed chat's line is in no chat:\n%s", chatPin(a, ""))
+	}
+	if len(a.held) != 0 {
+		t.Errorf("a closed chat's line is still held: %+v", a.held)
+	}
+}
+
+// Lines released together enter the chat in the order they were sent, whichever
+// order the agents' queues are walked in.
+func TestHeldLinesAreReleasedInTheOrderSent(t *testing.T) {
+	a, _ := roomSends(t, queueRoom(t), "@alex first")
+	a, _ = roomSends(t, a, "@sydney second")
+	for range 40 { // a map's order is random, so one try proves little
+		view := ansi.Strip(a.forgetInflight().room.View(200, 40))
+		if i, j := strings.Index(view, "@alex first"), strings.Index(view, "@sydney second"); i < 0 || j < 0 || i > j {
+			t.Fatalf("the lines entered main chat out of order:\n%s", view)
+		}
+	}
+}
+
+// A send-now takes back messages, not commands: a command claude still holds keeps
+// its line in the pin.
+func TestASendNowLeavesAHeldCommandsLineInThePin(t *testing.T) {
+	a, _ := roomSends(t, queueRoom(t), "@alex /compact")
+	a, _ = hit(t, a.withDraft("@alex hello"), tea.KeyCtrlCloseBracket)
+	if got := pinRowsOf(a, ""); !slices.Contains(got, queuedGlyph+" @alex /compact") {
+		t.Errorf("the pin is %q after a send-now: the queued /compact lost its row", got)
+	}
+}
+
+// A line drawn at once - a held /rename, a send-now - is not seeded into a
+// conversation opened while its pin row shows it: it would be drawn twice.
+func TestAConversationIsNotSeededWithALineItsPinShows(t *testing.T) {
+	a, _ := hit(t, queueRoom(t).withDraft("@alex /rename bob"), tea.KeyEnter) // held, not written
+	a, _ = hit(t, a.withDraft("@alex now"), tea.KeyCtrlCloseBracket)          // pinned until claude starts it
+	for _, ev := range a.roomSeedFor("s2") {
+		if strings.Contains(ev.Text, "rename bob") || strings.Contains(ev.Text, "now") {
+			t.Errorf("the seed holds %q, which alex's pin shows", ev.Text)
+		}
+	}
+	if len(a.queued["s2"]) != 2 {
+		t.Fatalf("precondition: alex's queue is %+v, want the rename and the send-now", a.queued["s2"])
+	}
+}
+
+// A message cancelled with no take-back asking is gone without an answer: its line
+// enters the chat as sent.
+func TestAMessageCancelledUnaskedDrawsItsLine(t *testing.T) {
+	a, ids := roomSends(t, queueRoom(t), "@alex ship it")
+	a = a.applyFrame(lifecycleFrame("s2", ids["s2"], "cancelled"))
+	if !roomSays(a, "@alex ship it") || len(pinRowsOf(a, "")) != 0 {
+		t.Errorf("a cancel nobody asked for left the line held:\n%s", chatPin(a, ""))
+	}
+}
+
+// A chat in a channel pins the line typed in it to someone outside the channel, as
+// it draws it: an operator's own line always shows in the channel it was typed in.
+func TestAChannelsPinShowsALineTypedInItToSomeoneOutsideIt(t *testing.T) {
+	sessions := channelSessions()
+	sessions[3].State = rpc.StateWorking // iris, on no team
+	a := newRoomApp(t).withSize(200, 40).applyStatus(channelReport(sessions...)).selectChannel("backend")
+	a, _ = roomSends(t, a, "@iris hello")
+	if got := pinRowsOf(a, ""); !slices.Contains(got, queuedGlyph+" @iris hello") {
+		t.Errorf("the backend channel's pin is %q, want the line typed in it", got)
+	}
+}

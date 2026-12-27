@@ -2160,6 +2160,7 @@ included; the seed is cleared when the on-disk read folds in, and a read that ra
 file's own header calls that the ordinary case for an active agent). With a transcript on disk and a clean read it did not draw twice
 (a scripted agent that writes one); **not reproduced with a real claude**, which was not run.
 **Fixed** in `internal/ui/roomqueue.go` (`decisions.md`, 2026-12-27): a line to working agents waits in its chat's pin and enters the chat
-when the first agent reads it, so main chat's memory never holds an unread line and there is nothing to seed. Tests: `roomqueue_test.go`
+when the first agent reads it, so main chat's memory never holds an unread line and there is nothing to seed; the two lines main chat does
+draw at once but an agent still holds pinned (a held `/rename`, a send-now) are taken out of the seed (`roomSeedFor`). Tests: `roomqueue_test.go`
 (`TestAConversationOpenedLaterIsNotSeededWithAnUnreadLine` and the hold, release and free cases) and the pty
 `cmd/wake/queuedpinscreen_unix_test.go`.

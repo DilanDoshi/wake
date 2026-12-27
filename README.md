@@ -118,7 +118,7 @@ A team's header can also be opened as a **chat of its own**, a pane that shows t
 Shift-click or Ctrl-click it for a new column, or type `/chat backend`. A plain click on the header still picks the channel in main chat. `/new` typed in a team's chat starts the agent on that team.
 
 A message to a working agent is read at its next tool boundary and listed above the box, one `⧗` row each, until then; `↑` takes
-queued messages back, and `⌃]` takes them back and sends them now, with your draft. In main chat or a team's chat the line you typed waits in the same kind of list, naming the agents that hold it, and enters the chat when an agent reads it; `↑` and `⌃]` work on the lines there that no agent has read yet. On an idle
+queued messages back, and `⌃]` takes them back and sends them now, with your draft. In main chat or a team's chat the line you typed waits in the same kind of list (naming the agents that hold it when it reached several) and enters the chat when an agent reads it; `↑` and `⌃]` work on the lines there that no agent has read yet. On an idle
 conversation with no draft, `⎋⎋` opens the rewind picker: restore the conversation, the code, or both.
 
 Full reference: [Keyboard shortcuts](docs/user_manual/03-keyboard.md). Or type `/wake-help` in Wake: every key and

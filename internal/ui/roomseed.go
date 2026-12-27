@@ -17,7 +17,27 @@ package ui
 // lane above the transcript (dmtranscript.go). core.Event carries no uuid, so a
 // dedup-merge is impossible; provisional-then-superseded is the shape that fits.
 
-import "github.com/DilanDoshi/wake/internal/core"
+import (
+	"slices"
+
+	"github.com/DilanDoshi/wake/internal/core"
+)
+
+// roomSeedFor is main chat's account of id's turns without the lines id's own pin
+// still shows: a held /rename and a send-now are drawn in main chat at once but
+// unread, so the seed would draw each beside its pin row.
+func (a App) roomSeedFor(id string) []core.Event {
+	seed := a.room.turnsFor(id)
+	for _, m := range a.queued[id] {
+		if !m.fromRoom {
+			continue
+		}
+		if i := slices.IndexFunc(seed, func(ev core.Event) bool { return ev.Text == m.echo }); i >= 0 {
+			seed = slices.Delete(seed, i, i+1)
+		}
+	}
+	return seed
+}
 
 // turnsFor is the conversation this agent has had in the room: the agent's own
 // replies, and the operator's turns routed to it. Chronological, the append

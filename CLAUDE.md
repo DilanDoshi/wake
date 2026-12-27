@@ -848,23 +848,31 @@ One line each; the full argument is in the named file or `docs/notes/decisions.m
   (backstops: `completed`, the result's `Event.Answered`), then drawn where the model read it. A `/rename`
   to a busy agent is still held, one per turn, for `renamesync.go`'s hold. **The pin lists every queued message**
   (owner's 2026-12-27 pick, BUG-89): one dim `⧗` row each, oldest first, the newest always in view, and under them the
-  hint `↑ take back · ⌃] send now` whenever anything is queued. It may spend a quarter of the pane, `minQueuedPinRows`
-  (2) to `maxQueuedPinRows` (6) message rows (`queuedPinCap`); past that the oldest fold into one `⧗ +N earlier queued`
-  row, never the newest. A two-line message is one row, cut with `…`. The rows are counted for the chrome, not drawn
-  (`queuedPinRowCount`), and the pane's height is read where the chrome is. `internal/ui/queue.go`.
+  hint `↑ take back · ⌃] send now` while a message `↑` can take back is queued (a lone held `/rename` draws its row and no
+  hint). It may spend a quarter of the pane, `minQueuedPinRows` (2) to `maxQueuedPinRows` (6) message rows
+  (`queuedPinCap`); past that the oldest fold into one `⧗ +N earlier queued` row, never the newest; **a pane under
+  `queuedPinMinPane` (11) rows draws no pin**, since its layout is at its floor already and a frame one row too tall scrolls
+  the alt screen (`TestNoPaneDrawsTallerBecauseOfItsPin` holds the number). A two-line message is one row, cut with `…`. The
+  rows are counted for the chrome, not drawn (`queuedPinRowCount`), and the pane's height is read where the chrome is.
+  `internal/ui/queue.go`.
 - **Main chat and a team's chat hold the line they sent in a pin until an agent reads it** (owner's 2026-12-27 pick, option
   A of the mockups, BUG-90): a plain or `@who` line to a working agent is **not** in the chat; it is one row of that chat's
   pin above its box (`⧗ @maya fix it`, `⧗ stand down · sydney, thea` naming the holders when it reached several), the same
-  look as a conversation's, and it enters every chat, where claude read it, when the **first** agent takes it up (`started`
-  or a backstop; `takenUp`). The pin never repeats a line that is in the chat. **A line is held only while every agent it
+  look as a conversation's, shown only if that chat would draw the line (a chat narrowed to one agent, or in a channel, pins
+  its own thread's: `Room.admitsHeld`), and it enters every chat, where claude read it, when the **first** agent takes it up
+  (`started` or a backstop; `takenUp`). The pin never repeats a line that is in the chat. **A line is held only while every agent it
   reached has it queued as a message**: a send that reached a free agent too is read at once and drawn now, once, with no
-  pin row; a held `/rename` (not written) and a send-now are drawn at once. A take-back **frees** the hold - the line never
-  entered the chat, the box gets it and a `took back a message` record stays (`recordTakenBack`); anything that makes claude's
-  read unknowable **draws it as sent** - an agent that ended or parked (`dropQueue`), a reattach (`forgetInflight`), a
-  `⌃]` hurry that writes the words now (`sendRecalled`), a message that went without a recall asking (`withdrawn`). The hold
+  pin row; a held `/rename` (not written) and a send-now are drawn at once. A take-back **frees** the hold once no agent holds a
+  copy - the line never entered the chat, the box gets it and a `took back a message` record stays (`recordTakenBack`; a
+  conversation's `↑` gives back only its own agent's copy, so the others' hold stands); anything that makes claude's read
+  unknowable **draws it as sent**, lines released together in the order sent - an agent that ended or parked (`dropQueue`), a
+  reattach (`forgetInflight`), a lost frame (`notedGap`), a `⌃]` hurry that writes the words now (`sendRecalled`; and a draft
+  sent now first draws the lines its targets held, except a command, which claude keeps queued), a message that went without a
+  recall asking (`withdrawn`), a team chat closing with a line held (`withoutChat`). The hold
   is `App.held` (by send key, copy-on-write, in memory, never written) and only a send's pin row is derived from it, per
   draw, at no cost with nothing held. Because an unread line is not in main chat's memory, a conversation opened later is
-  not seeded with it (`roomseed.go`). `internal/ui/roomqueue.go`.
+  not seeded with it, and one drawn at once but still pinned at that agent (a held `/rename`, a send-now) is taken out of the
+  seed (`roomSeedFor`, `roomseed.go`). `internal/ui/roomqueue.go`.
 - **`↑` takes queued messages back** (`FrameRecall` → `cancel_async_message`); each one's lifecycle, or
   the receipt for its request id (an error receipt too), says whether it was in time. **`⌃]` takes them back, then sends them with the draft as one
   `priority:"now"` + human-origin message** — a `now` behind a queued message ends the turn instead of
