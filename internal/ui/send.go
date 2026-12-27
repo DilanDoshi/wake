@@ -277,7 +277,7 @@ func (a App) sendRoom(text string, images []core.ImageBlock, now bool) (tea.Mode
 	// /model` in open mode aims the picker at thea alone rather than the fleet.
 	if cr := r.configureRoute(); len(cr.Targets) > 0 {
 		if next, cmd, ok := a.configure(cr.Targets, cr.Text); ok {
-			return next, cmd
+			return next.aimed(r, wire, cr.Text), cmd
 		}
 	}
 	// A team fan-out carries claude's own command as an explicit N-way send
@@ -323,21 +323,13 @@ func (a App) sendRoom(text string, images []core.ImageBlock, now bool) (tea.Mode
 	// and from a turn aimed elsewhere. Open mode and @all to several agents are
 	// broadcasts (to == "") - open mode widens the message, not the view. It
 	// always draws in the channel it was typed in; a broadcast says nothing.
-	to := r.thread()
-	if to == "" && len(r.Targets) == 1 {
-		to = r.Targets[0]
-	}
-	echo, sentIn := core.Event{Kind: core.KindUserText, Text: text}, a.roomAt(a.focus).channel
+	to := r.sentTo()
+	echo := core.Event{Kind: core.KindUserText, Text: text}
 	told := echo // what every other room records of a line typed in a team's chat: whose it was
 	if wire != typed {
 		told.Text = agentPrefix + chat + " " + text
 	}
-	a = a.eachRoom(func(r Room) Room {
-		if r.chat != chat {
-			return r.appendUser(told, to, sentIn)
-		}
-		return r.appendUser(echo, to, sentIn)
-	})
+	a = a.echoInRooms(echo, told, chat, to)
 	if !r.Broadcast { // after withRoom, whose trim notice would otherwise replace it
 		a.noteOutside(to, r.Resolved)
 	}

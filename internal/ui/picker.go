@@ -75,6 +75,10 @@ type Picker struct {
 	Options []string
 	Cursor  int
 
+	// aim is how main chat or a team's chat aimed the draft the menu answers, so its
+	// pick is drawn with who it went to (pickerecho.go); zero in a conversation.
+	aim pickerAim
+
 	// Title heads the away picker's box (awaypicker.go).
 	Title string
 }
@@ -233,7 +237,7 @@ func (a App) confirmPicker() (App, tea.Cmd) {
 	if !a.inRoom() {
 		a = a.withDM(a.focus, a.dms[a.focus].Append(core.Event{Kind: core.KindUserText, SessionID: a.focus, Text: text}))
 	} else {
-		a = a.eachRoom(func(r Room) Room { return r.Append(core.Event{Kind: core.KindUserText, Text: text}, Agent{}) })
+		a = a.echoPick(p, text)
 	}
 	for _, id := range p.Targets {
 		a.fleet = a.fleet.sending(id, !a.inRoom())
