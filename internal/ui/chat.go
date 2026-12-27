@@ -645,6 +645,18 @@ func (r Room) Composer() Composer { return r.composer }
 // WithComposer returns a Room carrying c.
 func (r Room) WithComposer(c Composer) Room { r.composer = c; return r }
 
+// drawnLayout lays the room out again when its chrome moved without a resize - the box grew
+// or shrank with a key - so the layout held is the one drawn and a frame has nothing to lay
+// out (View re-lays only a copy). DM.drawnLayout's twin, which DM.WithComposer applies itself;
+// the room's setter is the draw's too (roomFor), so App.withComposer applies it for the keys.
+// A no-op when the chrome held.
+func (r Room) drawnLayout() Room {
+	if r.width <= 0 || r.height <= 0 || r.chromeHeight() == r.chrome {
+		return r
+	}
+	return r.SetSize(r.width, r.height)
+}
+
 // blockWidth is the width block renderers are asked for.
 func (r Room) blockWidth() int { return max(r.width, minBlockWidth) }
 
@@ -674,7 +686,7 @@ func (r Room) chromeHeight() int { return r.baseChrome() + r.menuRows() }
 // allowance is measured against. Split from chromeHeight so menuRows can ask
 // for it without asking for itself.
 func (r Room) baseChrome() int {
-	return lipgloss.Height(r.composer.View(max(r.width, minComposerWidth))) + r.aboveComposerExtra()
+	return r.composer.drawnRows(r.width) + r.aboveComposerExtra()
 }
 
 // aboveComposerExtra is the rows above the composer that are not transcript: the
