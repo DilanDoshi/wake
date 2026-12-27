@@ -116,7 +116,7 @@ func TestEveryNewFlagReachesTheSpawnFrame(t *testing.T) {
 	// --debug needs --debug-file beside it, which is why this is a draft rather
 	// than a value per field.
 	const draft = "/new --worktree fix-42 --add-dir /repos/lib --debug api,hooks --debug-file syd" +
-		" --max-budget-usd 7.50 --fallback-model opus,sonnet"
+		" --max-budget-usd 7.50 --fallback-model opus,sonnet --bypass-permissions"
 	want := map[string]string{
 		"Worktree":      "fix-42",
 		"AddDir":        "/repos/lib",
@@ -124,6 +124,7 @@ func TestEveryNewFlagReachesTheSpawnFrame(t *testing.T) {
 		"DebugFile":     "syd",
 		"MaxBudgetUSD":  "7.50",
 		"FallbackModel": "opus,sonnet",
+		"AllowBypass":   "true", // a switch: the frame's own true bool is what carries it
 	}
 
 	fields := reflect.TypeOf(newFlags{})
@@ -149,6 +150,8 @@ func TestEveryNewFlagReachesTheSpawnFrame(t *testing.T) {
 			for j := range f.Len() {
 				carried[f.Index(j).String()] = true
 			}
+		case f.Kind() == reflect.Bool && f.Bool():
+			carried["true"] = true
 		}
 	}
 	for name, value := range want {

@@ -202,9 +202,8 @@ const (
 	//
 	// A refusal arrives the same way: subtype "error" with the reason in
 	// Event.Control.Error. An unknown mode is refused, and so is
-	// bypassPermissions unless the process was launched with
-	// --dangerously-skip-permissions - which nothing in this tree passes, so
-	// that mode is unreachable by construction rather than by a check here.
+	// bypassPermissions unless the process was started allowing it
+	// (AllowBypass on its spawn frame), which the daemon checks before claude does.
 	FrameMode = "mode" // client → daemon: change a running session's permission mode
 )
 
@@ -597,6 +596,13 @@ type Frame struct {
 	// Effort and Model.
 	MaxBudgetUSD  string `json:"max_budget_usd,omitempty"`
 	FallbackModel string `json:"fallback_model,omitempty"`
+
+	// AllowBypass is the operator's per-agent opt-in to bypassPermissions
+	// (`wake new --bypass-permissions`): the process is started with claude's allow
+	// flag, so a later mode change can reach bypass, and it still starts in auto.
+	// A spawn frame only - never a fork or an import, and refused on the manager's.
+	// It survives a park (parkedRecord).
+	AllowBypass bool `json:"allow_bypass,omitempty"`
 
 	// Status is the fleet report, carried by FrameStatusReply (an answer) and
 	// FrameStatusPush (unasked) - lifecycle.go explains the distinction. Nil

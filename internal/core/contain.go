@@ -296,7 +296,7 @@ func containedControl(r *ControlResult) *ControlResult {
 		return nil
 	}
 	c := *r
-	c.Error = Contained(c.Error)
+	c.Error, c.RefusalCode = Contained(c.Error), Contained(c.RefusalCode)
 	c.StillQueued, c.Cancelled = containedAll(c.StillQueued), containedAll(c.Cancelled)
 	return &c
 }
