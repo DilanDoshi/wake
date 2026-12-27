@@ -1174,6 +1174,7 @@ yet says so in bold.**
 | Release QA | `docs/release-qa.md` (the brief) · `.claude/skills/release-qa/SKILL.md` (`/release-qa <sha>`) · the screen driver `scripts/qa-term.py`, `qa-start.sh`, `qa-wake.sh`, `qa-guard.sh` (tests `scripts/test_qa_term.py`, not in `make ci`) · the scenarios `cmd/wake/livegate_*_unix_test.go` · the scenarios' prompts and what holds them `cmd/wake/liveprompts_unix_test.go` (not live-tagged, so `make ci` runs it) |
 | Demo film, landing site | `demo/` (Python stand-in agent, VHS tapes) · the site generator `demo/page.py` (`--pages-only`: every page and icon, no clips), its words `demo/pagecopy.py`, its CSS and JS `demo/sitestyle.py`, its filming tools `demo/film.sh`, `takecheck.py` and `sweep.py`, its features cards `demo/cardcopy.py`, the keys page `demo/keyspage.py`, its words `demo/keycopy.py`, the keys it lists `demo/keys.py` (read from `internal/ui/legend.go`) → the wake-landing repo · the site's icon `demo/favicon.py`, read from `internal/ui/banner.go` and `theme.go` and held to a golden by `demo/test_favicon.py` · tests `demo/test_*.py` (run `python3 -m unittest discover -s demo`; not part of `make ci`) |
 | Fixture scrubber | `scripts/scrub-fixtures.py` · guard `internal/core/corpus_test.go` |
+| Profile-guided build | `cmd/wake/default.pgo` · `make pgo` · the recording hook `cmd/wake/pgorecord_unix.go` (tag `pgorecord`) · its driver `cmd/wake/pgorecord_unix_test.go` · its agent `cmd/wake/fakeagentpgo_test.go` · guard `internal/core/pgoprofile_test.go` |
 | Design mockups | `docs/mockups.md` (the rules: real renders, the page, its look, privacy, the tape's traps) · `docs/mockups/template.html` (the page skeleton and its CSS; no images) |
 
 ## Toolchain
@@ -1192,12 +1193,26 @@ make quick     # build, lint and a cached plain suite, for iterating; NOT the ga
 make soak      # 20 fake sessions replaying fixtures; SOAK_DURATION=1h for the long one
 make drift     # this machine's own transcripts against the corpus's rulings; free, not a gate
 make live      # SPENDS MONEY: real claude on a scratch fleet: the wire probe, the release-gate scenarios, the journey; not a merge gate
+make pgo       # re-record cmd/wake/default.pgo (about 6 minutes, no claude); see below
 make run       # build and start
 ```
 
 glamour's greedy-wrap defect (a word stranded after a hyphen) is fixed wake-side in
 `internal/render`'s `reflowProse`, not via a `replace` — a `replace` breaks `go install`. Guard:
 `TestProseWrapsGreedily`.
+
+**Profile-guided build.** `cmd/wake/default.pgo` (a merged CPU profile) is applied by `go build`, `go install`
+(`@version` too, since the module zip carries it) and goreleaser alike - `-pgo=auto` reads a main package's
+`default.pgo` - and `go version -m` shows it as the `-pgo=` build setting. `make pgo` re-records it: the real binary and a
+scripted fleet (`fakeagentpgo_test.go`, no claude) work through a session's mix - streamed answers, tool runs, a draft
+typed, main chat scrolled, conversations opened and closed - while the window and the daemon each write a profile
+(`pgorecord_unix.go`, built only under the `pgorecord` tag), merged by `pgorecord_unix_test.go`. It builds with
+`-trimpath`, `-pgo=off` and `TMPDIR=/tmp`, so a public file names no home directory and no per-user temp directory
+(`TestTheCommittedProfileNamesNobodysMachine`). **Judge a profile on a workload other than the one it was recorded on**
+(the battery audit's real-window mix, `docs/reports/2026-12-27-battery-and-performance.html`), never on the recording's own.
+**Refresh it** when the work Wake does while open changes shape - a new pane or surface that draws or streams, a rewrite of
+the transcript, composer or renderer path, a Bubble Tea, lipgloss or glamour bump, a Go release (its standard-library lines move) - and before a release when
+`git log <the profile's commit>..` shows many such changes; a stale profile costs only part of the saving.
 
 ## Testing
 
