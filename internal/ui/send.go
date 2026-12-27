@@ -311,6 +311,12 @@ func (a App) sendRoom(text string, images []core.ImageBlock, now bool) (tea.Mode
 		}
 	}
 	a = a.clearDraft().withMessaged(r.messaged(wire))
+	// A hurry takes its targets' queues back and writes them again with the draft, so
+	// the lines they held enter the chat first, in the order sent - asked before
+	// roomSends marks those messages as being recalled, which a recall cannot repeat.
+	if now && !leadingCommand(r.Text) {
+		a = a.releaseHeldBy(r.Targets)
+	}
 	since := a.queueSeq // what this send queues is what is newer than this
 	a, frames, mirror := a.roomSends(r, text, images, now)
 	// Echoed as it was typed, mention and all: the room is the record of who you
@@ -334,9 +340,6 @@ func (a App) sendRoom(text string, images []core.ImageBlock, now bool) (tea.Mode
 	// Drawn now, or - when every agent it reached has it queued at claude - held
 	// in the chat's pin until the first of them reads it (roomqueue.go). Either way
 	// it is drawn by echoInRooms, the one place a line enters the chats.
-	if now && !leadingCommand(r.Text) { // a hurry sends what its targets held again: those lines come first
-		a = a.releaseHeldBy(r.Targets)
-	}
 	a = a.sendLine(heldLine{text: text, pane: a.focus, echo: echo, told: told, to: to, sentIn: sentIn, chat: chat}, len(r.Targets), since, now)
 	if !r.Broadcast { // after withRoom, whose trim notice would otherwise replace it
 		a.noteOutside(to, r.Resolved)
