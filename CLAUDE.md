@@ -184,7 +184,7 @@ screen-scrapes** — all state comes from structured JSON on stdout.
   `TERM` is Kitty's or Ghostty's, or cmux, draws a picture; every other terminal, a multiplexer, an editor's
   terminal and `WAKE_FRIEND_ART=blocks` draw a hand-drawn half-block sprite in the same cells. Original art drawn for Wake. `internal/ui/friends.go`, `friendsmenu.go`, `kittyplace.go`,
   `cmd/wake/friends.go`, `decisions.md` (2026-10-27, 2026-10-29).
-- **`/ping [on|off|@who]`** (the owner's 2026-12-23 trial, `decisions.md`): one signal through the terminal writer, from a command,
+- **`/ping [on|off|@who]`** (the owner's 2026-12-23 ask; he tried it on his own fleet and said to ship it, `decisions.md`): one signal through the terminal writer, from a command,
   never in a frame and never a process: **an OSC 9 notification** where the terminal is known to show one (iTerm2, Ghostty, cmux,
   WezTerm, Kitty), **a bell** everywhere else, inside tmux, screen, zellij or an editor's terminal included (`cmd/wake/ping.go`).
   It rings **when an agent starts waiting (blocked now, not on the last report), while the window is blurred**, naming it and counting

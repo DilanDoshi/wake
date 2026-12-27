@@ -1,6 +1,6 @@
 package ui
 
-// /ping (the owner's 2026-12-23 trial): one signal when an agent starts waiting on you
+// /ping (the owner's 2026-12-23 ask): one signal when an agent starts waiting on you
 // while this window is away (at most one a minute), or when an agent named by
 // `/ping @who` ends its turn. Decided where a report is folded, written from a command
 // like the title: never in a frame, no process, no timer.

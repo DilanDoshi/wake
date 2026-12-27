@@ -9018,11 +9018,12 @@ the operator's own file. Claude's refusals for root, managed `disableBypassPermi
 reproduced (none applies to this machine); they reach the operator as the notice above, or as an agent that fails to start if
 claude refuses the allow flag itself.
 
-## 2026-12-23 — `/ping`: one signal when an agent starts waiting on you, or an agent's turn ends (the owner's trial)
+## 2026-12-23 — `/ping`: one signal when an agent starts waiting on you, or an agent's turn ends (the owner's ask; shipped 2026-12-27)
 
-The owner (2026-12-23, "we can try the ping thing", after worrying about three agents spamming him) asked for a trial whose videos decide whether it
-stays. It lifts spec §17's "native notifications" for this branch only, and `deferred.md`'s 2026-08-28 request is its source. Nothing here is settled
-until the owner says so.
+The owner (2026-12-23, "we can try the ping thing", after worrying about three agents spamming him) asked for it as a trial whose videos would decide.
+He tried it on one of his own fleets and said it was ready to merge (relayed by wake-orch, 2026-12-27), so it ships as written below. It takes spec §17's
+"native notifications" out of the v1 non-goals for this one feature (the spec line says so; Wake still raises no desktop notification itself, the terminal does),
+and `deferred.md`'s 2026-08-28 request is its source.
 
 - **A window's first report is its baseline, and a seed is that report** (`NewRoomApp`): a window opened on a fleet with nobody waiting rings for the first block after it; an ask the seed already held is not news.
 - **The edge is an agent joining the waiting set, at most one ping a minute** (the owner's 2026-12-23 revision of "the count back at nothing"): an agent
@@ -9042,7 +9043,7 @@ until the owner says so.
   **Ping reads the blur flag (`windowBlurred`), not `presence`** (#328's away picker and "you left off here"): presence also counts a window idle
   for `awayAfter` as away, and keeps its own times in `noticed`; a ping is for a window that said it lost focus. They read the same `BlurMsg`
   and `FocusMsg` and neither handles a report for the other. A ping that also fired on idle would reach the terminals that report no focus, at the
-  cost of ringing a window someone is reading slowly: one change to `pinged`'s gate, left to the owner.
+  cost of ringing a window someone is reading slowly: one change to `pinged`'s gate, not built (`deferred.md`, 2026-12-27).
 - **One signal per ping, by terminal, from `cmd/wake/ping.go`:** an OSC 9 notification (`wake: iris needs you`) for iTerm2, Ghostty, cmux, WezTerm
   and Kitty, a bell for everything else, and a bell inside tmux, screen, zellij or an editor's terminal, which keep OSC 9 to themselves (the
   friend's rules, shared as `underAnotherTerminal`, read once from the environment; a Kitty variable that leaked is not enough, nor a `TERM_PROGRAM` that leaked past another terminal's own marker - `ALACRITTY_*`, `VTE_VERSION`, `KONSOLE_VERSION`, `TERMINAL_EMULATOR` get a bell; Kitty is told by `TERM=xterm-kitty`). OSC 9 because one sequence

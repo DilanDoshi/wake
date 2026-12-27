@@ -1,6 +1,6 @@
 package ui
 
-// /ping (the owner's 2026-12-23 trial): one signal through the terminal writer when
+// /ping (the owner's 2026-12-23 ask): one signal through the terminal writer when
 // an agent starts waiting on you while this window is in the background (at most one
 // a minute), and one when an agent named by `/ping @who` ends its turn. Never per
 // frame, never a process, and a terminal that reports no focus is never pinged on its own.

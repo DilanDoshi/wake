@@ -253,7 +253,7 @@ and a window opened later starts with it. In Kitty, Ghostty and cmux the friend 
 in other terminals, and under tmux or an editor's terminal, it is a small block drawing in the same cells.
 `WAKE_FRIEND_ART=blocks` asks for the block drawing anywhere.
 
-`/ping` is a trial. While this window is in the background (the terminal says so: it has to report focus), an
+`/ping` rings your terminal when you are not looking. While this window is in the background (the terminal says so: it has to report focus), an
 agent that starts waiting on you rings your terminal: a desktop notification in iTerm2, Ghostty, cmux, WezTerm and Kitty, a bell
 in every other terminal, naming the agent and counting everyone waiting. It rings at most once a minute, so three agents asking in
 a row are one ping, and an agent still waiting never silences the next. `/ping @who` asks for one ping when that agent's

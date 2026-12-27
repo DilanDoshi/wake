@@ -165,7 +165,7 @@ const prsVerb = SlashPrefix + prsCommand
 const friendsCommand = "friends"
 const friendsVerb = SlashPrefix + friendsCommand
 
-// pingCommand is the trial ping (ping.go).
+// pingCommand is the terminal ping (ping.go).
 const pingCommand = "ping"
 const pingVerb = SlashPrefix + pingCommand
 
