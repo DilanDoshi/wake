@@ -311,6 +311,7 @@ func (a App) sendRoom(text string, images []core.ImageBlock, now bool) (tea.Mode
 		}
 	}
 	a = a.clearDraft().withMessaged(r.messaged(wire))
+	since := a.queueSeq // what this send queues is what is newer than this
 	a, frames, mirror := a.roomSends(r, text, images, now)
 	// Echoed as it was typed, mention and all: the room is the record of who you
 	// said it to, chips included, while the agents get r.Text - already routed
@@ -334,7 +335,10 @@ func (a App) sendRoom(text string, images []core.ImageBlock, now bool) (tea.Mode
 	}
 	// Drawn now, or - when every agent it reached has it queued at claude - held
 	// in the chat's pin until the first of them reads it (roomqueue.go).
-	a = a.sendLine(heldLine{text: text, pane: a.focus, echo: echo, told: told, to: to, sentIn: sentIn, chat: chat}, len(r.Targets), now)
+	if now && !leadingCommand(r.Text) { // a hurry sends what its targets held again: those lines come first
+		a = a.releaseHeldBy(r.Targets)
+	}
+	a = a.sendLine(heldLine{text: text, pane: a.focus, echo: echo, told: told, to: to, sentIn: sentIn, chat: chat}, len(r.Targets), since, now)
 	if !r.Broadcast { // after withRoom, whose trim notice would otherwise replace it
 		a.noteOutside(to, r.Resolved)
 	}

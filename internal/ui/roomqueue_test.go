@@ -317,3 +317,72 @@ func TestTheChatPinsRowsAreCountedForTheChrome(t *testing.T) {
 		}
 	}
 }
+
+// A conversation's ↑ takes back its own agent's copy of a broadcast; the other
+// agent still holds hers, so the line stays held and enters the chat when she
+// reads it - never lost (the code review's finding).
+func TestAConversationsTakeBackLeavesAnotherHoldersLineHeld(t *testing.T) {
+	a := queueRoom(t).WithOpenDM("s2", "alex")
+	a, ids := roomSends(t, a.refocus(""), "@all stop")
+	a = a.refocus("s2")
+	a, cmd := hit(t, a, tea.KeyUp)
+	sentFrames(t, a, cmd)
+	a = cancelled(a, ids, "s2")
+	if roomSays(a, "@all stop") {
+		t.Fatalf("the line is in main chat before sydney read it:\n%s", chatPin(a, ""))
+	}
+	if got := pinRowsOf(a, ""); len(got) == 0 {
+		t.Fatalf("the hold went with alex's copy while sydney still holds hers:\n%s", chatPin(a, ""))
+	}
+	a = readBy(a, "s1", ids)
+	if n := strings.Count(ansi.Strip(a.room.View(200, 40)), "@all stop"); n != 1 {
+		t.Errorf("after sydney read it the line is in main chat %d times, want once", n)
+	}
+}
+
+// ⌃] with a draft sends the draft now and hurries the lines the agent still held:
+// they enter the chat first, in the order sent, as claude is given them.
+func TestAHurriedDraftIsDrawnAfterTheHeldLinesItRecalls(t *testing.T) {
+	a, _ := roomSends(t, queueRoom(t), "@alex first")
+	a, _ = hit(t, a.withDraft("@alex second"), tea.KeyCtrlCloseBracket)
+	view := ansi.Strip(a.room.View(200, 40))
+	i, j := strings.Index(view, "@alex first"), strings.Index(view, "@alex second")
+	if i < 0 || j < 0 || i > j {
+		t.Errorf("main chat reads second before first (or lacks one), as claude is given first then second:\n%s", view)
+	}
+}
+
+// A send is told from older ones with the same words by the copies it made, not by
+// guessing: when it queued nothing (it reached only free agents) there is nothing to
+// hold, however many older copies of the same words wait.
+func TestASendThatQueuedNothingIsNotMistakenForAnOlderLineWithTheSameWords(t *testing.T) {
+	a, _ := roomSends(t, queueRoom(t), "@all stop")
+	since := a.queueSeq
+	if _, _, ok := a.waitingSend("", since, 2); ok {
+		t.Error("a send that queued no copy was matched to an older line with the same words")
+	}
+}
+
+// A gap means frames, perhaps a `started`, were lost: the held lines enter the chat
+// rather than wait for a lifecycle that will not come.
+func TestAGapReleasesHeldLines(t *testing.T) {
+	a, _ := roomSends(t, queueRoom(t), "@alex ship it")
+	a = a.notedGap(3)
+	if !roomSays(a, "@alex ship it") || len(pinRowsOf(a, "")) != 0 {
+		t.Errorf("a gap left the line held:\n%s", chatPin(a, ""))
+	}
+}
+
+// A chat narrowed to one agent draws that agent's thread and no other, and its pin
+// is no exception: a line held for someone else is not shown beside it.
+func TestANarrowedChatsPinShowsOnlyItsOwnThreadsLines(t *testing.T) {
+	a, _ := roomSends(t, queueRoom(t), "@alex for alex")
+	a, _ = roomSends(t, a, "@sydney for sydney")
+	narrowed := chatPin(a.withDraft("@alex "), "")
+	if !strings.Contains(narrowed, "for alex") {
+		t.Errorf("the chat narrowed to @alex lost alex's own pinned line:\n%s", narrowed)
+	}
+	if strings.Contains(narrowed, "for sydney") {
+		t.Errorf("the chat narrowed to @alex pins a line that is sydney's thread:\n%s", narrowed)
+	}
+}

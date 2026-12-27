@@ -43,10 +43,12 @@ type heldLine struct {
 }
 
 // sendLine puts a room send's line in the chat: now, or in the pin when each of
-// its targets has it queued at claude. targets is how many agents it reached.
-func (a App) sendLine(h heldLine, targets int, now bool) App {
+// its targets has it queued at claude. targets is how many agents it reached and
+// since the queue's sequence before its copies were made, so its copies are told
+// from older ones with the same words by number and not by guess.
+func (a App) sendLine(h heldLine, targets int, since uint64, now bool) App {
 	if !now {
-		if key, seq, ok := a.waitingSend(h.pane, h.text, targets); ok {
+		if key, seq, ok := a.waitingSend(h.pane, since, targets); ok {
 			h.key, h.seq = key, seq
 			return a.withHeldLine(h, true)
 		}
@@ -54,35 +56,27 @@ func (a App) sendLine(h heldLine, targets int, now bool) App {
 	return a.drawLine(h)
 }
 
-// waitingSend is the send just made in pane with these words, when each of its
-// targets holds a copy claude will read as a message - none free (read at once),
-// none a held /rename (not written) - so there is a pin row to show it by.
-func (a App) waitingSend(pane, text string, targets int) (key string, seq uint64, ok bool) {
-	var newest queuedMsg
+// waitingSend is the send whose copies were queued after since in pane, when each
+// of its targets holds one claude will read as a message - none free (read at
+// once, so no copy), none a held /rename (not written) - so there is a pin row to
+// show it by.
+func (a App) waitingSend(pane string, since uint64, targets int) (key string, seq uint64, ok bool) {
+	copies := 0
 	for _, q := range a.queued {
 		for _, m := range q {
-			if m.fromRoom && m.pane == pane && m.echo == text && m.seq > newest.seq {
-				newest = m
-			}
-		}
-	}
-	if newest.seq == 0 {
-		return "", 0, false
-	}
-	key, seq, copies := newest.sendKey(), newest.seq, 0
-	for _, q := range a.queued {
-		for _, m := range q {
-			if m.sendKey() != key {
+			if m.seq <= since || !m.fromRoom || m.pane != pane {
 				continue
 			}
 			if m.held || m.rename != "" {
 				return "", 0, false
 			}
+			if copies == 0 || m.seq < seq {
+				key, seq = m.sendKey(), m.seq
+			}
 			copies++
-			seq = min(seq, m.seq)
 		}
 	}
-	return key, seq, copies == targets
+	return key, seq, copies > 0 && copies == targets
 }
 
 // withHeldLine adds or removes one held line, copy-on-write like withQueue.
@@ -119,13 +113,48 @@ func (a App) releaseLine(key string) App {
 	return a.withHeldLine(h, false).drawLine(h)
 }
 
-// freeLine ends a hold without drawing the line: claude gave it back, so it never
-// entered the chat.
+// freeLine ends a hold without drawing the line: claude gave every copy back, so it
+// never entered the chat. While another agent still holds a copy - a conversation's
+// ↑ gives back only its own agent's - the line stays held and enters the chat when
+// that agent reads it.
 func (a App) freeLine(key string) App {
-	if h, ok := a.held[key]; ok {
+	if h, ok := a.held[key]; ok && len(a.holders(key)) == 0 {
 		return a.withHeldLine(h, false)
 	}
 	return a
+}
+
+// releaseWhere releases every held line pred picks, oldest first, so they enter the
+// chat in the order they were sent.
+func (a App) releaseWhere(pred func(heldLine) bool) App {
+	var lines []heldLine
+	for _, h := range a.held {
+		if pred(h) {
+			lines = append(lines, h)
+		}
+	}
+	slices.SortFunc(lines, func(x, y heldLine) int { return cmp.Compare(x.seq, y.seq) })
+	for _, h := range lines {
+		a = a.releaseLine(h.key)
+	}
+	return a
+}
+
+// releaseHeldBy releases the lines any of ids still holds: a send-now takes those
+// agents' whole queues back and writes them again with the draft, so they are
+// sent now, ahead of it.
+func (a App) releaseHeldBy(ids []string) App {
+	return a.releaseWhere(func(h heldLine) bool {
+		return slices.ContainsFunc(ids, func(id string) bool {
+			return slices.ContainsFunc(a.queued[id], func(m queuedMsg) bool { return m.sendKey() == h.key })
+		})
+	})
+}
+
+// releaseAllLines releases every held line: frames were lost, perhaps the `started`
+// that would have moved them, and nothing says which.
+func (a App) releaseAllLines() App {
+	return a.releaseWhere(func(heldLine) bool { return true })
 }
 
 // releaseLinesOf releases the line of each room send among msgs.
@@ -139,15 +168,18 @@ func (a App) releaseLinesOf(msgs []queuedMsg) App {
 }
 
 // roomQueuedTexts is the pin of the chat in pane: a row per line typed there that
-// is held, oldest first - the words as typed, then the agents that hold it when it
-// reached several. nil when nothing is held, the ordinary case, at no cost.
+// is held and that chat would draw - a chat narrowed to one agent or in a channel
+// shows only its own thread's, as its transcript does - oldest first, the words as
+// typed, then the agents that hold it when it reached several. nil when nothing
+// is held, the ordinary case, at no cost.
 func (a App) roomQueuedTexts(pane string) []string {
 	if len(a.held) == 0 {
 		return nil
 	}
 	var lines []heldLine
+	room := a.roomAt(pane)
 	for _, h := range a.held {
-		if h.pane == pane {
+		if h.pane == pane && room.admitsHeld(h) {
 			lines = append(lines, h)
 		}
 	}
@@ -172,6 +204,13 @@ func (a App) holders(key string) []string {
 	}
 	slices.Sort(names)
 	return names
+}
+
+// admitsHeld is admits for a line still held: whether this chat, in its channel and
+// narrowed as it is, would draw it once it entered.
+func (r Room) admitsHeld(h heldLine) bool {
+	l := roomLine{ev: h.echo, to: h.to}
+	return (h.sentIn == r.channel || focusAdmits(l, r.channelKey)) && focusAdmits(l, r.effectiveFocus())
 }
 
 // WithQueued is the pin this chat draws, for the draw only.
