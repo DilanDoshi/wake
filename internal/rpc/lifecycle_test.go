@@ -81,6 +81,8 @@ var frameKinds = map[string]string{
 	"FrameSearchReply":        FrameSearchReply,
 	"FrameUsage":              FrameUsage,
 	"FrameUsageReply":         FrameUsageReply,
+	"FrameCommandNotes":       FrameCommandNotes,
+	"FrameCommandNotesReply":  FrameCommandNotesReply,
 	"FramePRStatus":           FramePRStatus,
 	"FramePRStatusStop":       FramePRStatusStop,
 	"FramePRStatusReply":      FramePRStatusReply,

@@ -27,9 +27,11 @@
 package core
 
 import (
+	"cmp"
 	"encoding/json"
 	"fmt"
 	"strings"
+	"unicode/utf8"
 )
 
 // outControlRequest is the envelope for a control_request Wake sends - the
@@ -477,7 +479,7 @@ type wireControlBody struct {
 	// An initialize receipt's commands, the session's slash commands before any
 	// turn has sent an init. Raw so a shape this build cannot read costs the
 	// facts and never the receipt: the handshake's reply must always reach the
-	// daemon. See commandNames.
+	// daemon. See commandsOf.
 	Commands json.RawMessage `json:"commands"`
 
 	// An initialize receipt's account, read only for where its login came from
@@ -499,29 +501,56 @@ func handshakeFacts(b wireControlBody) *SessionFacts {
 	if json.Unmarshal(b.Account, &account) != nil {
 		account.APIKeySource, account.TokenSource = "", ""
 	}
-	names := commandNames(b.Commands)
+	names, notes := commandsOf(b.Commands)
 	if len(names) == 0 && account.APIKeySource == "" && account.TokenSource == "" {
 		return nil
 	}
-	return &SessionFacts{SlashCommands: names, KeySource: account.APIKeySource, TokenSource: account.TokenSource}
+	return &SessionFacts{SlashCommands: names, CommandNotes: notes, KeySource: account.APIKeySource, TokenSource: account.TokenSource}
 }
 
-// commandNames is a receipt's `commands` reduced to each entry's name, the only
-// field read, and nil for anything that is not a list of named entries.
-func commandNames(raw json.RawMessage) []string {
+// commandsOf is a receipt's `commands` reduced to each entry's name and menu line,
+// the only fields read, and nothing for anything that is not a list of named
+// entries. The menu line is claude's short one when it wrote one, else its
+// description; the hint and the ending a source appends are never read.
+func commandsOf(raw json.RawMessage) (names []string, notes []CommandNote) {
 	var rows []struct {
-		Name string `json:"name"`
+		Name            string `json:"name"`
+		Description     any    `json:"description"`
+		MenuDescription any    `json:"menuDescription"`
 	}
 	if json.Unmarshal(raw, &rows) != nil {
-		return nil
+		return nil, nil
 	}
-	var names []string
 	for _, r := range rows {
-		if r.Name != "" {
-			names = append(names, r.Name)
+		if r.Name == "" {
+			continue
+		}
+		names = append(names, r.Name)
+		if text := commandNoteText(cmp.Or(textOf(r.MenuDescription), textOf(r.Description))); text != "" {
+			notes = append(notes, CommandNote{Name: r.Name, Text: text})
 		}
 	}
-	return names
+	return names, notes
+}
+
+// textOf is v as a string, and nothing for any other shape: a text this build does not
+// expect costs its command's words, never the list of names beside it.
+func textOf(v any) string {
+	s, _ := v.(string)
+	return s
+}
+
+// commandNoteText is a menu line on one line, cut to CommandNoteMax runes.
+func commandNoteText(s string) string {
+	words := strings.Fields(s)
+	if len(words) == 0 {
+		return ""
+	}
+	line := strings.Join(words, " ")
+	if utf8.RuneCountInString(line) <= CommandNoteMax {
+		return line
+	}
+	return strings.TrimSpace(string([]rune(line)[:CommandNoteMax]))
 }
 
 // wireCancelled is an interrupt receipt's uuid list, or the bool a

@@ -167,7 +167,9 @@ func (a App) authenticate(menu MCPMenu, s core.MCPServerStatus) (App, tea.Cmd) {
 
 // mcpSignedIn is the terminal coming back. A sign-in that finished reconnects
 // the asking agent and starts the sweep; one that did not says so and changes
-// nothing.
+// nothing. Either way the mouse reports are asked for again: Bubble Tea's
+// release switched them off for the child and its restore does not switch them
+// on (BUG-86).
 func (a App) mcpSignedIn(m mcpSignedInMsg) (App, tea.Cmd) {
 	a.corner.sent = false // the alt screen came back without the friends' images
 	menu := a.mcpUI.menu
@@ -182,7 +184,7 @@ func (a App) mcpSignedIn(m mcpSignedInMsg) (App, tea.Cmd) {
 		}
 		// The terminal came back to a cleared alt screen, under whatever title
 		// the child left.
-		return a, tea.Batch(a.transmitFriends(), a.retitle())
+		return a, tea.Batch(tea.EnableMouseCellMotion, a.transmitFriends(), a.retitle())
 	}
 	if mine {
 		menu.Busy, menu.Result, menu.AfterSignIn = core.MCPAskReconnect, "", true
@@ -197,7 +199,7 @@ func (a App) mcpSignedIn(m mcpSignedInMsg) (App, tea.Cmd) {
 		}
 	}
 	a.mcpUI.sweep = sw
-	return a, tea.Batch(a.write(mcpFailed, frames...), a.transmitFriends(), a.retitle())
+	return a, tea.Batch(tea.EnableMouseCellMotion, a.write(mcpFailed, frames...), a.transmitFriends(), a.retitle())
 }
 
 // mcpSweep is a finished sign-in's reconnect across the fleet: the agents asked

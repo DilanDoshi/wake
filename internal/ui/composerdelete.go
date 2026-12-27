@@ -79,7 +79,7 @@ func (c Composer) deleteSelected(m marked, d drawnDraft, boxWidth int) (Composer
 		return c, false
 	}
 	newVal := string(r[:start]) + string(r[end:])
-	c.ta.SetValue(newVal)
+	c.setValue(newVal)
 	c = c.placeCursor(newVal, start)
 	return c.fit().reposition(), true
 }

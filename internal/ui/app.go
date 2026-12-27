@@ -611,6 +611,8 @@ func (a App) apply(f rpc.Frame) App {
 		return a.rewindTargetsArrived(f)
 	case rpc.FramePeersReply:
 		return a.peersArrived(f)
+	case rpc.FrameCommandNotesReply:
+		return a.commandNotesArrived(f)
 	case rpc.FrameSearchReply:
 		return a.searchArrived(f)
 	case rpc.FrameUsageReply:
@@ -631,6 +633,9 @@ func (a App) apply(f rpc.Frame) App {
 		// notedGap. (This frame carries no SessionID, so nothing below is owed it.)
 		if f.Dropped > 0 {
 			return a.notedGap(f.Dropped)
+		}
+		if next, ok := a.commandNotesRefused(f); ok {
+			return next
 		}
 		a = a.olderAbandoned(f.SessionID).landingAbandoned(f.SessionID).searchRefused(f) // a refused read is a page that will not come
 

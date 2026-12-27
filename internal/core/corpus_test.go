@@ -119,7 +119,7 @@ var environmentKeys = []string{
 // lists the machine's agents - the operator's own among them - and the organization
 // its stored login belongs to, and nothing decodes either. Its `commands` is not
 // here: controlResponseEvent decodes it into SessionFacts.SlashCommands, so it
-// stays, reduced to each entry's name - see TestAReplyCommandCarriesNothingButItsName.
+// stays, reduced to each entry's name and made-up text - see TestAReplyCommandCarriesOnlyWhatIsDecodedAndMadeUp.
 var replyEnvironmentKeys = []string{"agents", "stored_login_organization_uuid"}
 
 // corpusFiles is every file the repository tracks *or* would track, as a path
@@ -351,10 +351,12 @@ func slashAllowlist(t *testing.T) map[string]bool {
 // commandShaped tells a real slash-command token from the elisions and
 // annotations a findings note leaves inside a pasted frame ("...ELIDED (133
 // entries)..."). Every real command, plugin and neutral is lowercase kebab or
-// colon; an elision starts with a dot or carries a space or paren, so it fails
-// this and is not a command name to hold to the list. A personal-name leak is
-// command-shaped, so it is still caught.
-var commandShaped = regexp.MustCompile(`^[a-z0-9][a-z0-9_.:-]*$`)
+// colon (claude's own internal `__remote-workflow` leads with underscores); an elision
+// starts with a dot or carries a space or paren, so it fails this and is not a command
+// name to hold to the list. A personal-name leak is command-shaped, so it is still
+// caught, and scripts/scrub-fixtures.py's COMMAND is the same pattern
+// (TestTheScrubberAndThisGuardAgreeOnWhatACommandNameLooksLike).
+var commandShaped = regexp.MustCompile(`^[a-z0-9_][a-z0-9_.:-]*$`)
 
 func TestNoInitFrameAdvertisesAnUnlistedCommand(t *testing.T) {
 	allow := slashAllowlist(t)
@@ -368,18 +370,14 @@ func TestNoInitFrameAdvertisesAnUnlistedCommand(t *testing.T) {
 			continue
 		}
 		for i, line := range strings.Split(string(body), "\n") {
-			for _, c := range advertisedNames(line) {
-				if !commandShaped.MatchString(c) {
-					continue // an elision or annotation in a pasted frame, not a command
-				}
-				checked++
-				if !allow[c] {
-					rel, _ := filepath.Rel(repoRoot, path)
-					t.Errorf("%s:%d advertises %q, which is not a Claude built-in, a public "+
-						"plugin, a Wake verb or a known placeholder - an operator's own command "+
-						"name in the corpus. Fix it with scripts/scrub-fixtures.py, never by "+
-						"adding it to slash-allowlist.json", rel, i+1, c)
-				}
+			listed, unlisted := commandsAgainst(line, allow)
+			checked += listed
+			for _, c := range unlisted {
+				rel, _ := filepath.Rel(repoRoot, path)
+				t.Errorf("%s:%d advertises %q, which is not a Claude built-in, a public "+
+					"plugin, a Wake verb or a known placeholder - an operator's own command "+
+					"name in the corpus. Fix it with scripts/scrub-fixtures.py, never by "+
+					"adding it to slash-allowlist.json", rel, i+1, c)
 			}
 		}
 	}
@@ -388,6 +386,22 @@ func TestNoInitFrameAdvertisesAnUnlistedCommand(t *testing.T) {
 	if checked == 0 {
 		t.Fatal("no slash_commands entry was checked: the corpus lost its init frames or the walk missed them")
 	}
+}
+
+// commandsAgainst is how many command-shaped names one corpus line advertises, and which
+// of them are not on the allowlist. A token that is not command-shaped is an elision or
+// annotation in a pasted frame, not a command.
+func commandsAgainst(line string, allow map[string]bool) (checked int, unlisted []string) {
+	for _, c := range advertisedNames(line) {
+		if !commandShaped.MatchString(c) {
+			continue
+		}
+		checked++
+		if !allow[c] {
+			unlisted = append(unlisted, c)
+		}
+	}
+	return checked, unlisted
 }
 
 // advertisedNames is the command names one corpus line lists: an init frame's
@@ -410,14 +424,14 @@ func advertisedNames(line string) []string {
 	return names
 }
 
-// replyCommands is the entries of an initialize reply's `commands` on one
-// corpus line, and nil for any other line.
-func replyCommands(line string) []map[string]json.RawMessage {
+// replyCommandEntries is the raw entries of an initialize reply's `commands` on one corpus
+// line, and nil for any other line.
+func replyCommandEntries(line string) []json.RawMessage {
 	var frame struct {
 		Type     string `json:"type"`
 		Response struct {
 			Response struct {
-				Commands []map[string]json.RawMessage `json:"commands"`
+				Commands []json.RawMessage `json:"commands"`
 			} `json:"response"`
 		} `json:"response"`
 	}
@@ -427,36 +441,16 @@ func replyCommands(line string) []map[string]json.RawMessage {
 	return frame.Response.Response.Commands
 }
 
-// A reply's commands entry carries a description, a hint and aliases beside its
-// name, and an operator's own skill writes those itself. Only the name is
-// decoded, so only the name is kept; scripts/scrub-fixtures.py's scrub_reply
-// strips the rest.
-func TestAReplyCommandCarriesNothingButItsName(t *testing.T) {
-	var checked int
-	for _, path := range corpusFiles(t) {
-		body, err := os.ReadFile(path)
-		if err != nil {
-			t.Fatalf("reading %s: %v", path, err)
-		}
-		if !utf8.Valid(body) {
-			continue
-		}
-		for i, line := range strings.Split(string(body), "\n") {
-			for _, entry := range replyCommands(line) {
-				checked++
-				for key := range entry {
-					if key != "name" {
-						rel, _ := filepath.Rel(repoRoot, path)
-						t.Errorf("%s:%d is an initialize reply whose command still carries %q. "+
-							"Run scripts/scrub-fixtures.py", rel, i+1, key)
-					}
-				}
-			}
+// replyCommands is those entries as maps; an entry that is not an object is not one.
+func replyCommands(line string) []map[string]json.RawMessage {
+	var entries []map[string]json.RawMessage
+	for _, raw := range replyCommandEntries(line) {
+		var entry map[string]json.RawMessage
+		if json.Unmarshal(raw, &entry) == nil {
+			entries = append(entries, entry)
 		}
 	}
-	if checked == 0 {
-		t.Fatal("no reply command was checked: the corpus lost its initialize reply or the walk missed it")
-	}
+	return entries
 }
 
 // The slash allowlist is only a single source of truth while both readers point

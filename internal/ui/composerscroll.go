@@ -92,6 +92,7 @@ func (c Composer) movedTop(top rowStart, lines, h int) rowStart {
 // caret is walked to the window's last row and then its first, each followed by
 // an Update - whichever side the view was on, the pair leaves it starting at top.
 func (c Composer) showFrom(top rowStart) Composer {
+	c.settled = settledAt{} // the walk below leaves the view off the caret
 	info := c.ta.LineInfo()
 	home := rowStart{line: c.ta.Line(), col: info.StartColumn + info.ColumnOffset}
 	rows := c.rowsFrom(top, c.ta.Height())
@@ -149,7 +150,7 @@ func (a App) scrollDraft(id string, col, top, height, lines, y int) (App, bool) 
 	if !took {
 		return a, false
 	}
-	held.ta, held.scroll = next.ta, next.scroll
+	held.ta, held.scroll, held.settled = next.ta, next.scroll, next.settled
 	a = a.withComposerFor(id, held.fit())
 	if next.scroll != c.scroll {
 		a = a.droppedComposerSelection(id)
