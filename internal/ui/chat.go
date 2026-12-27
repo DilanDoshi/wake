@@ -136,6 +136,10 @@ type Room struct {
 	// and the room has no roster of its own. See roomWorkingLine.
 	beat string
 
+	// queued is this chat's pin, one row per line it sent that claude has not read,
+	// set for the draw by App.roomFor the way beat is (roomqueue.go).
+	queued []string
+
 	// focus narrows the transcript to one thread, an agent's or a team's (the
 	// key joinIDs makes of its members); "" is the unfocused room. focusName
 	// rides with it - the header needs the focused agent's or team's name.
@@ -571,6 +575,11 @@ func (r Room) View(width, height int) string {
 	if r.menu == "" {
 		rows = append(rows, "")
 	}
+	// What this chat sent and claude has not read, where the conversation's own
+	// pin is: under the working line, over the box; baseChrome counts its rows.
+	if pin := queuedPinOf(r.queued, w, r.height); pin != "" {
+		rows = append(rows, pin)
+	}
 	// Last before the composer: the card, picker or completion menu is answered
 	// by typing, so it belongs at the query bar. Clipped to the same count
 	// chromeHeight took out of the transcript, so the two cannot disagree.
@@ -692,7 +701,7 @@ func (r Room) aboveComposerExtra() int {
 	if r.menu == "" {
 		n += composerGap
 	}
-	n += barRows(r.bar)
+	n += barRows(r.bar) + r.queuedRows()
 	return n
 }
 

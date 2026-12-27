@@ -28,7 +28,9 @@ import "github.com/DilanDoshi/wake/internal/core"
 // live DM shows). A broadcast (to == "") and the manager's own lines are left
 // out: seeding either could show a turn the disk read would not, and the seed
 // must never claim more than the authoritative read will. FromRoom is stamped
-// on the user turn so the DM heads it "from chat", the way the live echo is.
+// on the user turn so the DM heads it "from chat", the way the live echo is. A line a chat
+// holds in its pin because no agent has read it is not in said, so it is never seeded
+// (roomqueue.go, BUG-90).
 func (r Room) turnsFor(id string) []core.Event {
 	if id == "" {
 		return nil

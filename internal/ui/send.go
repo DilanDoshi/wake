@@ -332,12 +332,9 @@ func (a App) sendRoom(text string, images []core.ImageBlock, now bool) (tea.Mode
 	if wire != typed {
 		told.Text = agentPrefix + chat + " " + text
 	}
-	a = a.eachRoom(func(r Room) Room {
-		if r.chat != chat {
-			return r.appendUser(told, to, sentIn)
-		}
-		return r.appendUser(echo, to, sentIn)
-	})
+	// Drawn now, or - when every agent it reached has it queued at claude - held
+	// in the chat's pin until the first of them reads it (roomqueue.go).
+	a = a.sendLine(heldLine{text: text, pane: a.focus, echo: echo, told: told, to: to, sentIn: sentIn, chat: chat}, len(r.Targets), now)
 	if !r.Broadcast { // after withRoom, whose trim notice would otherwise replace it
 		a.noteOutside(to, r.Resolved)
 	}

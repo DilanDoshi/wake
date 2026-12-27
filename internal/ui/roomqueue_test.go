@@ -1,0 +1,319 @@
+package ui
+
+// A line main chat or a team's chat sends to a working agent is not in the chat
+// until claude reads it (owner's 2026-12-27 pick, the mockups' option A): until
+// then it waits in a pin above that chat's box, one row per send, and it enters
+// the chat where claude took it up - as a Claude Code conversation moves a queued
+// message into the transcript. Before, it was drawn at once like a delivered line,
+// looked the same after the agent read it, and was seeded into a conversation
+// opened later next to the same line in its pin (BUG-90). queue.go, roomqueue.go.
+
+import (
+	"slices"
+	"strings"
+	"testing"
+
+	tea "github.com/charmbracelet/bubbletea"
+	"github.com/charmbracelet/x/ansi"
+
+	"github.com/DilanDoshi/wake/internal/core"
+	"github.com/DilanDoshi/wake/internal/rpc"
+)
+
+// chatPin is the chat in pane as drawn with its pin: what a person sees.
+func chatPin(a App, pane string) string { return ansi.Strip(a.roomFor(pane).View(200, 40)) }
+
+// pinRowsOf is the pin rows of a chat's drawn view, markers and hint included.
+func pinRowsOf(a App, pane string) []string { return pinRowsIn(a, pane, 40) }
+
+func pinRowsIn(a App, pane string, h int) []string {
+	var out []string
+	for _, l := range strings.Split(ansi.Strip(a.roomFor(pane).View(200, h)), "\n") {
+		l = strings.TrimRight(l, " ")
+		if strings.Contains(l, queuedGlyph) || strings.Contains(l, queuedHint) {
+			out = append(out, l)
+		}
+	}
+	return out
+}
+
+func readBy(a App, s string, ids map[string]string) App {
+	return a.applyFrame(lifecycleFrame(s, ids[s], "started"))
+}
+
+// A line sent to a working agent is in the pin and not in the chat: claude has
+// not read it.
+func TestAMainChatLineToAWorkingAgentWaitsInAPinNotInTheChat(t *testing.T) {
+	a, _ := roomSends(t, queueRoom(t), "@alex ship it")
+	if roomSays(a, "ship it") {
+		t.Errorf("the line is in main chat before claude read it:\n%s", ansi.Strip(a.room.View(200, 40)))
+	}
+	want := []string{queuedGlyph + " @alex ship it", queuedHintRow}
+	if got := pinRowsOf(a, ""); !slices.Equal(got, want) {
+		t.Errorf("the pin is %q, want %q", got, want)
+	}
+}
+
+// claude's `started` moves it: the line enters the chat and leaves the pin.
+func TestTheLineEntersMainChatWhenClaudeStartsIt(t *testing.T) {
+	a, ids := roomSends(t, queueRoom(t), "@alex ship it")
+	a = readBy(a, "s2", ids)
+	if !roomSays(a, "@alex ship it") {
+		t.Errorf("the line did not enter main chat when claude started it:\n%s", ansi.Strip(a.room.View(200, 40)))
+	}
+	if got := pinRowsOf(a, ""); len(got) != 0 {
+		t.Errorf("the pin still draws %q after claude read the line", got)
+	}
+}
+
+// The lost-`started` backstops move it too: the message's own `completed`, and
+// the turn end naming it.
+func TestTheBackstopsMoveALineIntoTheChatToo(t *testing.T) {
+	a, ids := roomSends(t, queueRoom(t), "@alex first")
+	a = a.applyFrame(lifecycleFrame("s2", ids["s2"], "completed"))
+	if !roomSays(a, "@alex first") || len(pinRowsOf(a, "")) != 0 {
+		t.Errorf("`completed` did not move the line:\n%s", chatPin(a, ""))
+	}
+
+	a, ids = roomSends(t, queueRoom(t), "@alex second")
+	a = a.applyFrame(rpc.Frame{Kind: rpc.FrameEvent, SessionID: "s2", Event: &core.Event{Kind: core.KindTurnEnd, SessionID: "s2", Answered: []string{ids["s2"]}}})
+	if !roomSays(a, "@alex second") || len(pinRowsOf(a, "")) != 0 {
+		t.Errorf("the turn end naming the line did not move it:\n%s", chatPin(a, ""))
+	}
+}
+
+// A line taken back never reached claude, so it never enters the chat: the box
+// holds it and the chat says it did not arrive. The pin empties.
+func TestATakenBackLineNeverEntersTheChat(t *testing.T) {
+	a, ids := roomSends(t, queueRoom(t), "@alex ship it")
+	a, _ = recallAsked(t, a)
+	a = cancelled(a, ids, "s2")
+	// The box holds it as typed; the chat itself must not.
+	if n := strings.Count(ansi.Strip(a.room.View(200, 40)), "@alex ship it"); n != 1 {
+		t.Errorf("the line is on screen %d times, want once (the box):\n%s", n, ansi.Strip(a.room.View(200, 40)))
+	}
+	if !roomSays(a, "took back a message to alex") {
+		t.Error("the chat was not told the line never reached alex")
+	}
+	if got := pinRowsOf(a, ""); len(got) != 0 {
+		t.Errorf("the pin draws %q after the take-back", got)
+	}
+	if len(a.held) != 0 {
+		t.Errorf("a freed line is still held: %+v", a.held)
+	}
+}
+
+// A send to a free agent and a busy one is read by the free one at once: the line
+// enters the chat once, now, and the busy one's copy has no pin row to repeat it.
+func TestALineToSomeBusyAndSomeFreeAgentsIsDrawnOnce(t *testing.T) {
+	a := queueRoom(t).applyFrame(rpc.Frame{Kind: rpc.FrameStatusPush, Status: &rpc.Status{
+		Running: true,
+		Sessions: []rpc.SessionStatus{
+			{ID: "s1", Name: "sydney", State: rpc.StateIdle},
+			{ID: "s2", Name: "alex", State: rpc.StateWorking},
+			{ID: "s6", Name: core.ManagerName, State: rpc.StateIdle},
+		},
+	}})
+	a, _ = roomSends(t, a, "@all hold on")
+	if n := strings.Count(ansi.Strip(a.room.View(200, 40)), "@all hold on"); n != 1 {
+		t.Errorf("the line is in main chat %d times, want once", n)
+	}
+	if got := pinRowsOf(a, ""); len(got) != 0 {
+		t.Errorf("the pin repeats a line that is in the chat: %q", got)
+	}
+}
+
+// A line to several agents is one pin row naming who holds it, and enters the
+// chat when the first of them reads it.
+func TestABroadcastIsOnePinRowNamingItsHoldersAndEntersAtTheFirstRead(t *testing.T) {
+	a, ids := roomSends(t, queueRoom(t), "@all stop")
+	want := []string{queuedGlyph + " @all stop · alex, sydney", queuedHintRow}
+	if got := pinRowsOf(a, ""); !slices.Equal(got, want) {
+		t.Fatalf("the pin is %q, want %q", got, want)
+	}
+	a = readBy(a, "s1", ids)
+	if n := strings.Count(ansi.Strip(a.room.View(200, 40)), "@all stop"); n != 1 {
+		t.Errorf("after the first read the line is in the chat %d times, want once", n)
+	}
+	if got := pinRowsOf(a, ""); len(got) != 0 {
+		t.Errorf("after the first read the pin still draws %q", got)
+	}
+	a = readBy(a, "s2", ids)
+	if n := strings.Count(ansi.Strip(a.room.View(200, 40)), "@all stop"); n != 1 {
+		t.Errorf("after the second read the line is in the chat %d times, want once", n)
+	}
+}
+
+// Rows come in the order sent, one per send, across agents.
+func TestThePinHoldsOneRowPerSendInTheOrderSent(t *testing.T) {
+	a, _ := roomSends(t, queueRoom(t), "@alex first")
+	a, _ = roomSends(t, a, "@sydney second")
+	a, _ = roomSends(t, a, "@alex third")
+	want := []string{queuedGlyph + " @alex first", queuedGlyph + " @sydney second", queuedGlyph + " @alex third", queuedHintRow}
+	if got := pinRowsOf(a, ""); !slices.Equal(got, want) {
+		t.Errorf("the pin is %q, want %q", got, want)
+	}
+}
+
+// Every one of them is listed, the newest always: the pin folds its oldest, as a
+// conversation's does.
+func TestTheChatPinFoldsItsOldestAndKeepsTheNewest(t *testing.T) {
+	a := queueRoom(t)
+	for i := 1; i <= maxQueuedPinRows+2; i++ {
+		a, _ = roomSends(t, a, "@alex m"+string(rune('0'+i)))
+	}
+	got := pinRowsOf(a, "")
+	if len(got) != maxQueuedPinRows+1 {
+		t.Fatalf("the pin drew %d rows, want the cap %d and the hint:\n%q", len(got), maxQueuedPinRows, got)
+	}
+	if !strings.Contains(got[0], "+3 earlier queued") {
+		t.Errorf("first row %q, want the fold of the three oldest", got[0])
+	}
+	if last := got[len(got)-2]; !strings.HasSuffix(last, "@alex m"+string(rune('0'+maxQueuedPinRows+2))) {
+		t.Errorf("the newest row is %q, want the last line sent", last)
+	}
+}
+
+// An agent that ended or parked will read nothing: its line enters the chat
+// rather than wait in a pin forever.
+func TestAnAgentThatEndsOrParksReleasesItsHeldLine(t *testing.T) {
+	for _, state := range []string{rpc.StateEnded, rpc.StateParked} {
+		a, _ := roomSends(t, queueRoom(t), "@alex ship it")
+		a = a.applyFrame(rpc.Frame{Kind: rpc.FrameStatusPush, Status: &rpc.Status{
+			Running: true,
+			Sessions: []rpc.SessionStatus{
+				{ID: "s1", Name: "sydney", State: rpc.StateWorking},
+				{ID: "s2", Name: "alex", State: state},
+				{ID: "s6", Name: core.ManagerName, State: rpc.StateIdle},
+			},
+		}})
+		a, _ = a.settle() // the batch's own step, which drops the queue of an agent that is gone
+		if !roomSays(a, "@alex ship it") || len(pinRowsOf(a, "")) != 0 {
+			t.Errorf("%s: the line is not in the chat, or the pin still holds it:\n%s", state, chatPin(a, ""))
+		}
+	}
+}
+
+// A reattach cannot say what claude read while this window was gone: the line
+// enters the chat as sent, as the written queue is forgotten.
+func TestAReattachReleasesHeldLines(t *testing.T) {
+	a, _ := roomSends(t, queueRoom(t), "@alex ship it")
+	a = a.forgetInflight()
+	if !roomSays(a, "@alex ship it") || len(pinRowsOf(a, "")) != 0 {
+		t.Errorf("a reattach left the line held:\n%s", chatPin(a, ""))
+	}
+}
+
+// ⌃] hurries what main chat sent: the line is being sent now, so it enters the
+// chat then, not after claude reads the new message.
+func TestAHurriedLineEntersTheChat(t *testing.T) {
+	a, ids := roomSends(t, queueRoom(t), "@alex first")
+	a, cmd := hit(t, a, tea.KeyCtrlCloseBracket)
+	batchFrames(t, a, cmd)
+	m, c := a.Update(streamMsg{gen: a.gen, batch: batch{frames: []rpc.Frame{lifecycleFrame("s2", ids["s2"], "cancelled")}}})
+	a = m.(App)
+	batchFrames(t, a, c)
+	if !roomSays(a, "@alex first") {
+		t.Errorf("the hurried line is not in main chat:\n%s", chatPin(a, ""))
+	}
+	if got := pinRowsOf(a, ""); len(got) != 0 {
+		t.Errorf("the pin still draws %q for a line sent now", got)
+	}
+}
+
+// ⌃] with a draft sends the draft now: its own line is in the chat at once.
+func TestASendNowLineIsInTheChatAtOnce(t *testing.T) {
+	a, _ := hit(t, queueRoom(t).withDraft("@alex now"), tea.KeyCtrlCloseBracket)
+	if !roomSays(a, "@alex now") {
+		t.Errorf("a send-now line is not in main chat:\n%s", chatPin(a, ""))
+	}
+}
+
+// A /rename to a busy agent is held, not written: it is not at claude to be read,
+// so its line is drawn at once and there is no pin row for it.
+func TestARenameHeldForABusyAgentIsDrawnAtOnce(t *testing.T) {
+	a, _ := hit(t, queueRoom(t).withDraft("@alex /rename bob"), tea.KeyEnter) // nothing is written: it is held
+	if !roomSays(a, "@alex /rename bob") {
+		t.Errorf("a held /rename is not in main chat:\n%s", chatPin(a, ""))
+	}
+	if got := pinRowsOf(a, ""); len(got) != 0 {
+		t.Errorf("a held /rename drew the pin rows %q", got)
+	}
+}
+
+// A conversation opened after main chat queued a line to that agent is not seeded
+// with the line: claude has not read it, and the pin shows it (BUG-90).
+func TestAConversationOpenedLaterIsNotSeededWithAnUnreadLine(t *testing.T) {
+	a, _ := roomSends(t, queueRoom(t), "@alex ship it")
+	for _, ev := range a.room.turnsFor("s2") {
+		if strings.Contains(ev.Text, "ship it") {
+			t.Fatalf("the seed holds the unread line %+v", ev)
+		}
+	}
+	a = a.WithOpenDM("s2", "alex")
+	d := a.dmFor("s2")
+	if n := strings.Count(stripANSI(d.View(100, 40)), "ship it"); n != 1 {
+		t.Errorf("alex's conversation draws the line %d times, want once (its pin row):\n%s", n, stripANSI(d.View(100, 40)))
+	}
+}
+
+// A line read after the conversation opened is in the transcript once.
+func TestALineReadAfterTheConversationOpenedIsInItsTranscriptOnce(t *testing.T) {
+	a := queueRoom(t).WithOpenDM("s2", "alex")
+	a, ids := roomSends(t, a.refocus(""), "@alex ship it")
+	a = readBy(a, "s2", ids)
+	if n := strings.Count(stripANSI(a.dmFor("s2").View(100, 40)), "ship it"); n != 1 {
+		t.Errorf("alex's conversation draws the line %d times, want once", n)
+	}
+}
+
+// A team chat's pin is its own: a plain line typed there waits in that chat's pin,
+// naming the members that hold it, and enters every chat when one of them reads it.
+func TestATeamChatsPlainLineWaitsInItsPinNamingTheHolders(t *testing.T) {
+	sessions := channelSessions()
+	sessions[0].State = rpc.StateWorking
+	sessions[1].State = rpc.StateWorking
+	a := newRoomApp(t).withSize(200, 40).applyStatus(channelReport(sessions...))
+	a = a.openInNewPane(teamChatID("backend"), "backend")
+	a, ids := roomSends(t, a, "stand down")
+
+	chat := teamChatID("backend")
+	want := []string{queuedGlyph + " stand down · sydney, thea", queuedHintRow}
+	if got := pinRowsOf(a, chat); !slices.Equal(got, want) {
+		t.Fatalf("the team chat's pin is %q, want %q", got, want)
+	}
+	if got := pinRowsOf(a, ""); len(got) != 0 {
+		t.Errorf("main chat's pin draws %q for a line typed in the team chat", got)
+	}
+	if ansi.Strip(a.roomAt(chat).View(200, 40)) != "" && strings.Contains(ansi.Strip(a.roomAt(chat).View(200, 40)), "stand down") {
+		t.Error("the line is in the team chat before claude read it")
+	}
+	a = readBy(a, "s1", ids)
+	if !strings.Contains(ansi.Strip(a.roomAt(chat).View(200, 40)), "stand down") {
+		t.Error("the line did not enter the team chat when sydney read it")
+	}
+	if !roomSays(a, "@backend stand down") {
+		t.Error("the line did not enter main chat, headed with the team, when sydney read it")
+	}
+	if got := pinRowsOf(a, chat); len(got) != 0 {
+		t.Errorf("the team chat's pin still draws %q", got)
+	}
+}
+
+// The pin costs the chat's pane its rows exactly: rows counted for the chrome are
+// the rows drawn, and the pane stays inside its height.
+func TestTheChatPinsRowsAreCountedForTheChrome(t *testing.T) {
+	for _, h := range []int{14, 20, 40} {
+		a := queueRoom(t).withSize(200, h)
+		for i := 1; i <= maxQueuedPinRows+2; i++ {
+			a, _ = roomSends(t, a, "@alex m"+string(rune('0'+i)))
+			r := a.roomFor("").laidOut(200, h)
+			if got := len(pinRowsIn(a, "", h)); got != r.queuedRows() {
+				t.Errorf("h=%d n=%d: queuedRows %d, the pin drew %d", h, i, r.queuedRows(), got)
+			}
+			if rows := strings.Count(r.View(200, h), "\n") + 1; rows > h {
+				t.Errorf("h=%d n=%d: the chat drew %d rows", h, i, rows)
+			}
+		}
+	}
+}

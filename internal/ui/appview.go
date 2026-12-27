@@ -269,7 +269,7 @@ func (a App) roomFor(id string) Room {
 	// whether there is one is stored too (withRoomWorking), for the layout.
 	return room.WithComposer(room.Composer().
 		WithMode(a.hintMode()).
-		WithArms(a.armsFor(id))).WithWorking(a.working(room), a.retrying).WithWriting(a.answerTitle(id))
+		WithArms(a.armsFor(id))).WithWorking(a.working(room), a.retrying).WithWriting(a.answerTitle(id)).WithQueued(a.roomQueuedTexts(id))
 }
 
 // dmFor is one conversation as dmPane draws it: its agent's own facts, and a

@@ -9017,3 +9017,31 @@ opt-in, which it keeps in its own memory and the park book. The manager's `send`
 the operator's own file. Claude's refusals for root, managed `disableBypassPermissionsMode` and `--restricted` were not
 reproduced (none applies to this machine); they reach the operator as the notice above, or as an agent that fails to start if
 claude refuses the allow flag itself.
+
+## 2026-12-27 — queued messages are listed in full, and a chat holds a line in a pin until an agent reads it (the owner, via wake-orch, from the mockups; BUG-89, BUG-90)
+
+The owner's ask: "multiple queued messages should show in the chat like claude does as well". Claude Code's public docs say queued
+entries are listed in the conversation until it sends them, gray until it starts on them, and that `↑` takes them all back one per
+line; they give no position, cap or count wording. The owner approved the mockups ("queued message mockups look good") and, with
+wake-orch, took the recommendation on every open question:
+
+1. **Main chat and a team's chat: option A, a pin** (not the line dimmed in place, option B). A line sent to working agents waits in a
+   pin above that chat's box and enters the chat where claude read it. It gives one look in a conversation, main chat and a team
+   chat, and the chat reads in the order the agents took things up, as a Claude Code transcript does.
+2. **Up to six rows, then `+N earlier queued`, bounded by the pane**: a quarter of it, between two and six message rows. The oldest
+   fold, never the newest. A short pane gets fewer rows.
+3. **The hint `↑ take back · ⌃] send now` whenever anything is queued**, under the list, in both panes. It names two keys already in
+   the legend; it is not the armed legend (which stays drawn only while an arm is live).
+4. **A two-line message is one row** (as before: newlines joined, cut with `…`).
+5. **A line to several agents enters the chat when the first agent reads it**; the pin row (naming the holders while none has) ends
+   then, so the line is never in both.
+6. **The list sits above the box**, where the conversation's pin always was.
+7. **The double-draw (BUG-90) is fixed in the same change**, by the hold: an unread line is not in main chat's memory, so a conversation
+   opened later cannot be seeded with it.
+
+Edges decided with it, each held by a test: a line that reached a free agent as well is read at once and drawn now, once; a held
+`/rename` and a send-now are drawn at once; a take-back frees the hold and leaves the `took back` record; an agent that ends or
+parks, a reattach, a hurry that writes the words now, and a message that disappeared with no recall asking each **draw the line as sent**
+(claude's read is unknowable, and a line must never be lost from the chat). Not built: a taken-back line's mark in the chat (option B's).
+Unchanged: the queue's wire (`started`, the `completed` and `Answered` backstops), `↑` and `⌃]`, and everything `recall.go` and
+`recallchat.go` decide.

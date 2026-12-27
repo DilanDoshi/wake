@@ -7,6 +7,7 @@ package ui
 // model read it. A /rename to a busy agent is still held here. See queue.go.
 
 import (
+	"slices"
 	"strings"
 	"testing"
 
@@ -260,24 +261,107 @@ func TestAQueuedMessageShowsInThePin(t *testing.T) {
 	}
 }
 
-// A deep queue does not take the transcript's rows without limit: the pin is
-// bounded and counts the rest, so the pane can never grow past the terminal.
-func TestTheQueuedPinIsBounded(t *testing.T) {
-	a := idleDM(t).applyFrame(oneAgent("s1", "alex", rpc.StateWorking))
-	for range maxQueuedPinRows + 3 {
-		m, _ := typeAndSubmit(a, "message")
+// queuedHintRow is the hint as drawn: indented under the markers' column.
+const queuedHintRow = "  " + queuedHint
+
+// pinLines are the rows of a conversation's pin as drawn: each queued message
+// and the hint under them, in order, markers kept.
+func pinLines(a App, w, h int) []string {
+	var out []string
+	for _, l := range strings.Split(stripANSI(a.dmFor("s1").View(w, h)), "\n") {
+		l = strings.TrimRight(l, " ")
+		if strings.Contains(l, queuedGlyph) || strings.Contains(l, queuedHint) {
+			out = append(out, l)
+		}
+	}
+	return out
+}
+
+// queueN is a working DM with n messages queued, "m1" to "mN", oldest first.
+func queueN(t *testing.T, n, w, h int) App {
+	t.Helper()
+	a := idleDM(t).withSize(w, h).applyFrame(oneAgent("s1", "alex", rpc.StateWorking))
+	for i := 1; i <= n; i++ {
+		m, _ := typeAndSubmit(a, "m"+string(rune('0'+i)))
 		a = m.(App)
 	}
+	return a
+}
 
-	d := a.dmFor("s1")
-	if d.queuedRows() != maxQueuedPinRows {
-		t.Errorf("a deep queue draws %d rows, want it capped at %d", d.queuedRows(), maxQueuedPinRows)
+// Every queued message is listed, oldest first, one row each, and a hint under
+// them says how to take them back or send them now - Claude Code lists what is
+// queued in the conversation, and the old pin folded all but two behind the
+// third (BUG-89).
+func TestTheQueuedPinListsEveryMessageInOrderWithAHint(t *testing.T) {
+	got := pinLines(queueN(t, 5, 100, 40), 100, 40)
+	want := []string{
+		queuedGlyph + " m1", queuedGlyph + " m2", queuedGlyph + " m3", queuedGlyph + " m4", queuedGlyph + " m5",
+		queuedHintRow,
 	}
-	if got := strings.Count(d.queuedPin(200), "\n") + 1; got != maxQueuedPinRows {
-		t.Errorf("the pin drew %d rows, want the cap %d", got, maxQueuedPinRows)
+	if !slices.Equal(got, want) {
+		t.Errorf("five queued messages drew\n%q\nwant\n%q", got, want)
 	}
-	if !strings.Contains(shown(a), "more queued") {
-		t.Errorf("a queue past the cap does not count the rest:\n%s", shown(a))
+}
+
+// Past the cap the oldest fold into one row and the newest stays in view: the
+// message just typed is the one that must never be the one hidden.
+func TestAQueueDeeperThanTheCapFoldsItsOldestAndKeepsTheNewest(t *testing.T) {
+	n := maxQueuedPinRows + 3
+	a := queueN(t, n, 100, 40)
+	got := pinLines(a, 100, 40)
+	if len(got) != maxQueuedPinRows+1 {
+		t.Fatalf("%d queued drew %d pin rows, want the cap %d and the hint:\n%q", n, len(got), maxQueuedPinRows, got)
+	}
+	if want := queuedGlyph + " +" + string(rune('0'+n-(maxQueuedPinRows-1))) + " earlier queued"; got[0] != want {
+		t.Errorf("first row %q, want %q", got[0], want)
+	}
+	if last := got[len(got)-2]; last != queuedGlyph+" m"+string(rune('0'+n)) {
+		t.Errorf("the newest message is %q on screen, want m%d", last, n)
+	}
+	if strings.Contains(strings.Join(got, "\n"), "more queued") {
+		t.Error("the old `+N more queued` wording is still drawn")
+	}
+}
+
+// A short pane gives the pin fewer rows - the cap is a share of the pane - and
+// still keeps the newest message and the hint.
+func TestTheQueuedPinTakesFewerRowsInAShortPane(t *testing.T) {
+	got := pinLines(queueN(t, 4, 100, 15), 100, 15)
+	want := []string{queuedGlyph + " +3 earlier queued", queuedGlyph + " m4", queuedHintRow}
+	if !slices.Equal(got, want) {
+		t.Errorf("four queued in a 15-row pane drew\n%q\nwant\n%q", got, want)
+	}
+}
+
+// Nothing queued, no hint; anything queued, the hint, in whatever state the
+// queue is in.
+func TestTheHintIsDrawnWheneverAnythingIsQueuedAndOtherwiseNot(t *testing.T) {
+	if got := pinLines(queueN(t, 0, 100, 40), 100, 40); len(got) != 0 {
+		t.Errorf("an empty queue drew %q", got)
+	}
+	for n := 1; n <= maxQueuedPinRows+2; n++ {
+		got := pinLines(queueN(t, n, 100, 40), 100, 40)
+		if got[len(got)-1] != queuedHintRow {
+			t.Errorf("%d queued: the last pin row is %q, want the hint", n, got[len(got)-1])
+		}
+	}
+}
+
+// queuedRows is what the chrome reserves for the pin, counted without drawing it:
+// it must equal the rows the pin draws, at every depth and pane height, or the
+// pane draws taller than it was given (the alt-screen overflow).
+func TestTheQueuedRowsCountedForTheChromeAreTheRowsDrawn(t *testing.T) {
+	for _, h := range []int{12, 15, 20, 30, 40} {
+		for n := 0; n <= maxQueuedPinRows+4; n++ {
+			a := queueN(t, n, 100, h)
+			d := a.dmFor("s1").laidOut(100, h)
+			if got := len(pinLines(a, 100, h)); got != d.queuedRows() {
+				t.Errorf("h=%d n=%d: queuedRows %d, the pin drew %d", h, n, d.queuedRows(), got)
+			}
+			if rows := strings.Count(d.View(100, h), "\n") + 1; rows > h {
+				t.Errorf("h=%d n=%d: the pane drew %d rows", h, n, rows)
+			}
+		}
 	}
 }
 
@@ -287,11 +371,7 @@ func TestTheQueuedPinIsBounded(t *testing.T) {
 // caught: measured on the DM's own View, before any frame-level clip.
 func TestThePaneStaysInBoundsWithPinAndDraft(t *testing.T) {
 	const w, h = 80, 14
-	a := idleDM(t).withSize(w, h).applyFrame(oneAgent("s1", "alex", rpc.StateWorking))
-	for range maxQueuedPinRows {
-		m, _ := typeAndSubmit(a, "a queued follow-up")
-		a = m.(App)
-	}
+	a := queueN(t, maxQueuedPinRows, w, h)
 	a = a.withDraft(strings.Repeat("line\n", 20)) // a draft that wants far more rows than fit
 
 	got := strings.Count(a.dmFor("s1").View(w, h), "\n") + 1

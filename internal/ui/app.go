@@ -406,6 +406,11 @@ type App struct {
 	// come back in the order they were sent (recallchat.go).
 	queueSeq uint64
 
+	// held is what main chat and a team's chat sent that claude has not read yet,
+	// by send: its line waits in a pin and is not in the chat (roomqueue.go).
+	// Copy-on-write like queued.
+	held map[string]heldLine
+
 	// authFailed are sessions whose last turn failed on the API - an expired
 	// login, a rejected key, an overload (core.KindAPIError). observe marks each
 	// instead of letting the error render as agent speech; /reauth (reauth.go)

@@ -2133,3 +2133,33 @@ stopped trying), `- and stopped again` when the turn failed some other way. Deci
 Held by `loginwait_e2e_test.go` and `logincheck_test.go` (the wait, the cap, one look for the fleet and none for a config write, the schedule, each condition that ends or holds a look, the environment), `usagelimit_e2e_test.go`'s
 `TestAFailedLoginResumeSaysWhenItWillTryAgain`, `roomresumestate_test.go` and the screen test `loginresumescreen_unix_test.go`. Red
 before: the daemon resumed at once and never asked.
+
+## BUG-89 — a conversation hid every queued message past its second, the newest first
+
+**Found 2026-12-27** (the owner, via wake-orch: "multiple queued messages should show in the chat like claude does as well"),
+by recording what a conversation draws with one to five messages queued to a working agent. One to three are listed as `⧗` rows;
+the fourth makes the pin `⧗ first`, `⧗ second`, `⧗ +2 more queued`, so **the message just typed, and the third, are not on screen**,
+and the count grows with each one (`+3` at five). Claude Code lists what is queued in the conversation, one entry each, gray until
+claude starts on it, and `↑` takes them all back.
+**Cause:** `maxQueuedPinRows = 3` (`internal/ui/queue.go`) bounded the pin by a constant and spent its last row on the count, so the
+overflow was the *newest* messages; a take-back still returned all of them, so the loss was only from view.
+**Fixed** in `queue.go` (`decisions.md`, 2026-12-27): every message is listed, oldest first, bounded by the pane (`queuedPinCap`: a
+quarter of it, between 2 and 6 message rows), the oldest folding into one `+N earlier queued` row so the newest is always in view,
+and a hint row `↑ take back · ⌃] send now` under whatever is queued. Tests: `queue_test.go` (`TestTheQueuedPinListsEveryMessageInOrderWithAHint`,
+`TestAQueueDeeperThanTheCapFoldsItsOldestAndKeepsTheNewest`, `TestTheQueuedPinTakesFewerRowsInAShortPane`, the rows-counted guards) and the
+pty `cmd/wake/queuedpinscreen_unix_test.go`.
+
+## BUG-90 — main chat and a team's chat drew a queued line as delivered, and a conversation opened later drew it twice
+
+**Found 2026-12-27**, with BUG-89. A line sent from main chat or a team's chat to a working agent was drawn in the chat at once, in the
+look of a delivered line, and nothing changed when the agent read it, so the chat could not say which lines an agent had not read.
+**Seen once in the screen harness** (a fake agent with no transcript on disk): queue three lines from main chat, then open that agent's
+conversation - each was in its transcript, `› you · from chat`, **and** in its pin. **Cause:** `roomseed.go`'s `Room.turnsFor` seeds a
+conversation opened after main chat already spoke to the agent with every line the operator sent that agent alone, the unread ones
+included; the seed is cleared when the on-disk read folds in, and a read that races an event is dropped and leaves it standing (the
+file's own header calls that the ordinary case for an active agent). With a transcript on disk and a clean read it did not draw twice
+(a scripted agent that writes one); **not reproduced with a real claude**, which was not run.
+**Fixed** in `internal/ui/roomqueue.go` (`decisions.md`, 2026-12-27): a line to working agents waits in its chat's pin and enters the chat
+when the first agent reads it, so main chat's memory never holds an unread line and there is nothing to seed. Tests: `roomqueue_test.go`
+(`TestAConversationOpenedLaterIsNotSeededWithAnUnreadLine` and the hold, release and free cases) and the pty
+`cmd/wake/queuedpinscreen_unix_test.go`.
