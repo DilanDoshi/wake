@@ -2134,6 +2134,29 @@ Held by `loginwait_e2e_test.go` and `logincheck_test.go` (the wait, the cap, one
 `TestAFailedLoginResumeSaysWhenItWillTryAgain`, `roomresumestate_test.go` and the screen test `loginresumescreen_unix_test.go`. Red
 before: the daemon resumed at once and never asked.
 
+## BUG-86 — the window took no click or wheel notch after /mcp's Authenticate hand-over
+
+**Found 2026-12-26** (the owner, a `sing-dev` window opened the evening before with about 16 agents: it stopped taking clicks, the
+pointer turned to an I-beam over it - the terminal had stopped reporting the mouse - and ⌃Q⌃Q with a reopen cured it). **That window's
+trigger is not confirmed**: nothing records a sign-in, and the daemon logs none. The mechanism below was measured on the real binary, and
+the hand-over is the one path in the tree that switches the mouse modes off and keeps the program running.
+
+**Cause.** Bubble Tea v1.3.10's `ReleaseTerminal` (what `tea.Exec` runs first) calls `restoreTerminalState`, which disables the cell-motion,
+all-motion and SGR mouse modes. `RestoreTerminal` puts back the alt screen, bracketed paste and focus reports (`altScreenWasActive`,
+`bpWasActive`, `reportFocus`) and nothing for the mouse; Bubble Tea acts on no mouse flag outside Windows (`Program.mouseMode` is set, and only Windows reads it). v1.3.11 is the same, so an upgrade
+does not fix it. The only `tea.Exec` is /mcp's Authenticate (`mcpauth.go`), so every sign-in, finished or not, left the window taking no
+click or wheel notch until it was reopened. What the hand-over gives back was pinned for XTSHIFTESCAPE, the friends' images, the title and
+focus reports; the mouse was not on that list.
+
+**Ruled out.** Wake's own writes: the only `?1002l` outside tests is the emergency restore, which ends the program. Claude's words, a
+tool's output and a pull request's text are held by `core.Contained`, `stylingOnly` and `TestNoSurfaceDrawsAControlCharacterItWasHanded`
+(not widened here). A terminal-side reset cannot be seen from the tree.
+
+**Fixed:** `mcpSignedIn` returns `tea.EnableMouseCellMotion` in both of its batches, after Bubble Tea's restore (the exec runs on the event
+loop and only then sends the callback). `TestTheMouseReportsComeBackWithTheTerminalAfterAHandOver` (both paths, through `Update`; taking
+the enable out of either path turns its own case red) and the pty `TestTheWindowTakesClicksAgainAfterTheSignIn` and
+`...AfterACancelledSignIn` (red without the fix: after the hand-over the terminal's mouse bits are gone, mode `0x10209`).
+
 ## BUG-87 — a draft put in the query box by a recall, an accepted completion or a rewind was drawn from its top, with its caret out of view
 
 **Found 2026-12-26** reading why typing into a long draft was slow, **on `main` too** (99aa5495): a conversation whose box is at its

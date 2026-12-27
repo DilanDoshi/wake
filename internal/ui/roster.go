@@ -312,7 +312,20 @@ func (r Roster) At(agents []Agent, subs subsOf, width, height, y int) (rosterSpo
 	return rosterSpot{}, false
 }
 
-// rows is one agent: its liveness and name, and under it what it is inside.
+// rowGlyphOf is the glyph a row opens with. **It is the one place a roster row reads the
+// clock** (rowmemo.go keeps a row's lines under it).
+func (r Roster) rowGlyphOf(a Agent, subRunning bool) string {
+	glyph := rowGlyph(a, turnDone(a, subRunning))
+	// Only a working row, as the DM and the room draw it: a turn the daemon reads
+	// as idle (a peer's message, a background task's note) is pruned on the next
+	// report, and a glyph drawn meanwhile would come and go with the frames.
+	if a.State == rpc.StateWorking && r.retried(a.ID) {
+		glyph = retryGlyph
+	}
+	return glyph
+}
+
+// rowsAt is one agent, its glyph read by the caller: its liveness and name, and under it what it is inside.
 //
 // Two lines rather than one, because twenty columns cannot hold
 // "◐ sydney Edit(auth/token.go)" and the alternative to choosing is wrapping.
@@ -328,14 +341,7 @@ func (r Roster) At(agents []Agent, subs subsOf, width, height, y int) (rosterSpo
 // two separate bounds would mean one of them could be deleted with every test
 // in this package still green - a bound whose failure nothing reaches, sitting
 // beside the one thing this file must not get wrong.
-func (r Roster) rows(a Agent, subs []Task, width int) []string {
-	glyph := rowGlyph(a, turnDone(a, len(subs) > 0))
-	// Only a working row, as the DM and the room draw it: a turn the daemon reads
-	// as idle (a peer's message, a background task's note) is pruned on the next
-	// report, and a glyph drawn meanwhile would come and go with the frames.
-	if a.State == rpc.StateWorking && r.retried(a.ID) {
-		glyph = retryGlyph
-	}
+func (r Roster) rowsAt(a Agent, subs []Task, width int, glyph string) []string {
 	out := []string{r.headStyle(a).Render(headLine(a, glyph, r.bypassing(a.ID) && markable(a.State), width))}
 	if a.Tool != "" {
 		// Indented to sit under the name rather than under the glyph: the glyph

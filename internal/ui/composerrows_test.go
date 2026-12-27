@@ -18,7 +18,7 @@ import (
 // fewer than it was budgeted scrolls the alt screen (DM.chrome). drawnRows is held to what
 // View draws over every state that adds or takes a row: the draft's height, the bound, the
 // target line, the armed cue, a bar of one or two rows, a title, and the width it is asked
-// at being other than the one it was laid out at.
+// at being the one it was resized to from another.
 func TestDrawnRowsIsTheHeightViewDraws(t *testing.T) {
 	drafts := []string{
 		"", "a", " ", "\n", strings.Repeat("word ", 40), strings.Repeat("x", 200), "日本語のテキスト " + strings.Repeat("日本", 30),
@@ -36,7 +36,8 @@ func TestDrawnRowsIsTheHeightViewDraws(t *testing.T) {
 						{title: "@alex", arms: legendArms{detach: true}},
 						{target: "→ @alex", bar: "bar", title: "@alex", arms: legendArms{detach: true}},
 					} {
-						c := NewComposer().SetWidth(laidAt).WithDraft(draft).WithMaxRows(bound)
+						// laid out at one width and then resized to the one it is drawn at, as a pane does
+						c := NewComposer().SetWidth(laidAt).WithDraft(draft).WithMaxRows(bound).SetWidth(asked).WithMaxRows(bound)
 						c.target, c.title, c.arms = extra.target, extra.title, extra.arms
 						c = c.WithBar(extra.bar)
 						if got, want := c.drawnRows(asked), lipgloss.Height(c.View(asked)); got != want {
