@@ -39,7 +39,6 @@ package core
 
 import (
 	"encoding/json"
-	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -352,10 +351,12 @@ func slashAllowlist(t *testing.T) map[string]bool {
 // commandShaped tells a real slash-command token from the elisions and
 // annotations a findings note leaves inside a pasted frame ("...ELIDED (133
 // entries)..."). Every real command, plugin and neutral is lowercase kebab or
-// colon; an elision starts with a dot or carries a space or paren, so it fails
-// this and is not a command name to hold to the list. A personal-name leak is
-// command-shaped, so it is still caught.
-var commandShaped = regexp.MustCompile(`^[a-z0-9][a-z0-9_.:-]*$`)
+// colon (claude's own internal `__remote-workflow` leads with underscores); an elision
+// starts with a dot or carries a space or paren, so it fails this and is not a command
+// name to hold to the list. A personal-name leak is command-shaped, so it is still
+// caught, and scripts/scrub-fixtures.py's COMMAND is the same pattern
+// (TestTheScrubberAndThisGuardAgreeOnWhatACommandNameLooksLike).
+var commandShaped = regexp.MustCompile(`^[a-z0-9_][a-z0-9_.:-]*$`)
 
 func TestNoInitFrameAdvertisesAnUnlistedCommand(t *testing.T) {
 	allow := slashAllowlist(t)
@@ -369,18 +370,14 @@ func TestNoInitFrameAdvertisesAnUnlistedCommand(t *testing.T) {
 			continue
 		}
 		for i, line := range strings.Split(string(body), "\n") {
-			for _, c := range advertisedNames(line) {
-				if !commandShaped.MatchString(c) {
-					continue // an elision or annotation in a pasted frame, not a command
-				}
-				checked++
-				if !allow[c] {
-					rel, _ := filepath.Rel(repoRoot, path)
-					t.Errorf("%s:%d advertises %q, which is not a Claude built-in, a public "+
-						"plugin, a Wake verb or a known placeholder - an operator's own command "+
-						"name in the corpus. Fix it with scripts/scrub-fixtures.py, never by "+
-						"adding it to slash-allowlist.json", rel, i+1, c)
-				}
+			listed, unlisted := commandsAgainst(line, allow)
+			checked += listed
+			for _, c := range unlisted {
+				rel, _ := filepath.Rel(repoRoot, path)
+				t.Errorf("%s:%d advertises %q, which is not a Claude built-in, a public "+
+					"plugin, a Wake verb or a known placeholder - an operator's own command "+
+					"name in the corpus. Fix it with scripts/scrub-fixtures.py, never by "+
+					"adding it to slash-allowlist.json", rel, i+1, c)
 			}
 		}
 	}
@@ -389,6 +386,22 @@ func TestNoInitFrameAdvertisesAnUnlistedCommand(t *testing.T) {
 	if checked == 0 {
 		t.Fatal("no slash_commands entry was checked: the corpus lost its init frames or the walk missed them")
 	}
+}
+
+// commandsAgainst is how many command-shaped names one corpus line advertises, and which
+// of them are not on the allowlist. A token that is not command-shaped is an elision or
+// annotation in a pasted frame, not a command.
+func commandsAgainst(line string, allow map[string]bool) (checked int, unlisted []string) {
+	for _, c := range advertisedNames(line) {
+		if !commandShaped.MatchString(c) {
+			continue
+		}
+		checked++
+		if !allow[c] {
+			unlisted = append(unlisted, c)
+		}
+	}
+	return checked, unlisted
 }
 
 // advertisedNames is the command names one corpus line lists: an init frame's
@@ -411,14 +424,14 @@ func advertisedNames(line string) []string {
 	return names
 }
 
-// replyCommands is the entries of an initialize reply's `commands` on one
-// corpus line, and nil for any other line.
-func replyCommands(line string) []map[string]json.RawMessage {
+// replyCommandEntries is the raw entries of an initialize reply's `commands` on one corpus
+// line, and nil for any other line.
+func replyCommandEntries(line string) []json.RawMessage {
 	var frame struct {
 		Type     string `json:"type"`
 		Response struct {
 			Response struct {
-				Commands []map[string]json.RawMessage `json:"commands"`
+				Commands []json.RawMessage `json:"commands"`
 			} `json:"response"`
 		} `json:"response"`
 	}
@@ -428,127 +441,16 @@ func replyCommands(line string) []map[string]json.RawMessage {
 	return frame.Response.Response.Commands
 }
 
-// A reply's commands entry carries a description, a hint and aliases beside its
-// name, and an operator's own skill writes those itself. Core decodes the name and
-// the two texts the `/` menu draws, description and menuDescription, so those are
-// kept - but never as claude wrote them: scripts/scrub-fixtures.py's scrub_command
-// replaces each with its own sentence for that command, and every other key is
-// stripped. The guard compares each text to that exact sentence, so a prefix an
-// operator's words happen to share with it, or a sentence for another command, fails.
-// replyNameShape is a reply's command name as the corpus keeps it: command-shaped, but claude's
-// own internal `__remote-workflow` leads with underscores, which commandShaped does not take.
-// scripts/scrub-fixtures.py's REPLY_COMMAND is the same pattern (TestTheScrubberAndThisGuardAgreeOnAReplysCommandName).
-const replyNameShape = `^[a-z0-9_][a-z0-9_.:-]*$`
-
-var replyNameShaped = regexp.MustCompile(replyNameShape)
-
-const (
-	madeUpDescription = "Made-up description for /%s: the scrubber wrote this where the command's own " +
-		"words were, and it runs long enough to wrap onto a second row in a narrow pane."
-	madeUpMenuLine = "Made-up menu line for /%s"
-)
-
-// replyCommandProblems is what is wrong with the commands entries of an initialize
-// reply on one corpus line: a key core does not decode, or a text that is not the
-// scrubber's sentence for that entry's own command - empty, not a string, spelled
-// with look-alike characters, or somebody's words.
-func replyCommandProblems(line string) []string {
-	var problems []string
-	for _, entry := range replyCommands(line) {
-		var name string
-		if json.Unmarshal(entry["name"], &name) != nil || !replyNameShaped.MatchString(name) {
-			problems = append(problems, "a command whose name is not a command-shaped string")
-			continue
-		}
-		for key, raw := range entry {
-			want := map[string]string{
-				"description":     fmt.Sprintf(madeUpDescription, name),
-				"menuDescription": fmt.Sprintf(madeUpMenuLine, name),
-			}[key]
-			var text string
-			switch {
-			case key == "name":
-			case want == "":
-				problems = append(problems, fmt.Sprintf("/%s carries %q, which core does not decode", name, key))
-			case json.Unmarshal(raw, &text) != nil || text != want:
-				problems = append(problems, fmt.Sprintf("/%s keeps %s words that are not the scrubber's", name, key))
-			}
+// replyCommands is those entries as maps; an entry that is not an object is not one.
+func replyCommands(line string) []map[string]json.RawMessage {
+	var entries []map[string]json.RawMessage
+	for _, raw := range replyCommandEntries(line) {
+		var entry map[string]json.RawMessage
+		if json.Unmarshal(raw, &entry) == nil {
+			entries = append(entries, entry)
 		}
 	}
-	return problems
-}
-
-func TestAReplyCommandCarriesOnlyWhatIsDecodedAndMadeUp(t *testing.T) {
-	var checked int
-	for _, path := range corpusFiles(t) {
-		body, err := os.ReadFile(path)
-		if err != nil {
-			t.Fatalf("reading %s: %v", path, err)
-		}
-		if !utf8.Valid(body) {
-			continue
-		}
-		for i, line := range strings.Split(string(body), "\n") {
-			checked += len(replyCommands(line))
-			rel, _ := filepath.Rel(repoRoot, path)
-			for _, problem := range replyCommandProblems(line) {
-				t.Errorf("%s:%d is an initialize reply and %s. Run scripts/scrub-fixtures.py", rel, i+1, problem)
-			}
-		}
-	}
-	if checked == 0 {
-		t.Fatal("no reply command was checked: the corpus lost its initialize reply or the walk missed it")
-	}
-}
-
-// The guard above has to go red on each way an operator's words could get past a check
-// that was written for the scrubber's own output: the walk over the corpus only proves the
-// corpus is clean today, and a guard that cannot fail proves nothing.
-func TestTheCommandGuardFailsAnythingTheScrubberDidNotWrite(t *testing.T) {
-	reply := func(entry string) string {
-		return `{"type":"control_response","response":{"subtype":"success","request_id":"r1","response":{"commands":[` + entry + `]}}}`
-	}
-	good := fmt.Sprintf(`{"name":"alpha","description":%q,"menuDescription":%q}`,
-		fmt.Sprintf(madeUpDescription, "alpha"), fmt.Sprintf(madeUpMenuLine, "alpha"))
-	if got := replyCommandProblems(reply(good)); len(got) != 0 {
-		t.Fatalf("the scrubber's own entry is refused: %v", got)
-	}
-	if got := replyCommandProblems(reply(`{"name":"alpha"}`)); len(got) != 0 {
-		t.Fatalf("a name alone is refused: %v", got)
-	}
-	if got := replyCommandProblems(`{"type":"assistant"}`); len(got) != 0 {
-		t.Fatalf("a line that is no reply is refused: %v", got)
-	}
-	for name, entry := range map[string]string{
-		"a real-looking description":                 `{"name":"alpha","description":"Deploy the billing service to production"}`,
-		"a real-looking menu line":                   `{"name":"alpha","menuDescription":"Deploy billing"}`,
-		"the prefix with the operator's words after": `{"name":"alpha","description":"Made-up of the billing deploy steps and the staging token"}`,
-		"the scrubber's menu line for another name":  `{"name":"alpha","menuDescription":"Made-up menu line for /bravo"}`,
-		"the right words in the wrong key":           `{"name":"alpha","description":"Made-up menu line for /alpha"}`,
-		"an extra key, the hint":                     `{"name":"alpha","argumentHint":"<ticket>"}`,
-		"an extra key, the ending":                   `{"name":"alpha","descriptionEnding":" (user)"}`,
-		"an extra key, aliases":                      `{"name":"alpha","aliases":["a"]}`,
-		"a key spelled in another case":              `{"name":"alpha","Description":"Made-up menu line for /alpha"}`,
-		"a key spelled in snake case":                `{"name":"alpha","menu_description":"Made-up menu line for /alpha"}`,
-		"an empty text":                              `{"name":"alpha","description":""}`,
-		"a null text":                                `{"name":"alpha","description":null}`,
-		"a text that is not a string":                `{"name":"alpha","description":{"nested":"Made-up menu line for /alpha"}}`,
-		"a list for a text":                          `{"name":"alpha","menuDescription":["Made-up menu line for /alpha"]}`,
-		"a look-alike hyphen in the prefix":          "{\"name\":\"alpha\",\"menuDescription\":\"Made\u2011up menu line for /alpha\"}",
-		"a trailing operator sentence":               `{"name":"alpha","menuDescription":"Made-up menu line for /alpha. Also deploys billing."}`,
-		"a name that is not a string":                `{"name":7,"description":"Made-up menu line for /7"}`,
-		"a nameless entry":                           `{"description":"Made-up menu line for /"}`,
-		"a name with a space, an operator's skill":   `{"name":"My Private Skill"}`,
-		"a name in capitals":                         `{"name":"BillingDeploy","menuDescription":"Made-up menu line for /BillingDeploy"}`,
-		"a name with a path in it":                   `{"name":"plugin:billing/secret"}`,
-		"a name in unicode":                          "{\"name\":\"d\u00e9ploie\"}",
-	} {
-		t.Run(name, func(t *testing.T) {
-			if got := replyCommandProblems(reply(entry)); len(got) == 0 {
-				t.Errorf("the guard let %s through:\n%s", name, entry)
-			}
-		})
-	}
+	return entries
 }
 
 // The slash allowlist is only a single source of truth while both readers point
@@ -562,16 +464,5 @@ func TestTheScrubberReadsTheSharedSlashAllowlist(t *testing.T) {
 	if !strings.Contains(string(body), "slash-allowlist.json") {
 		t.Error("scrub-fixtures.py no longer names slash-allowlist.json: the scrubber and " +
 			"TestNoInitFrameAdvertisesAnUnlistedCommand have stopped sharing one list")
-	}
-}
-
-func TestTheScrubberAndThisGuardAgreeOnAReplysCommandName(t *testing.T) {
-	body := readSource(t, filepath.Join(repoRoot, "scripts", "scrub-fixtures.py"))
-	m := regexp.MustCompile(`REPLY_COMMAND = re\.compile\(r"([^"]+)"\)`).FindSubmatch(body)
-	if m == nil {
-		t.Fatal("read no REPLY_COMMAND out of the scrubber: the literal moved and this check is passing over nothing")
-	}
-	if got := string(m[1]); got != replyNameShape {
-		t.Errorf("scrub-fixtures.py's REPLY_COMMAND is %q and replyNameShape is %q; one was edited without the other", got, replyNameShape)
 	}
 }

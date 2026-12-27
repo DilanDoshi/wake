@@ -34,10 +34,15 @@ column's place were unanswered; the defaults are the recommendation's.
   (`/name`). `TestEveryCommandWakeOwnsHasAMenuLine` fails a command with neither.
 - **The layout** (`completiondesc.go`): the words begin at a third of the pane (never under 18 columns, a long name cut
   there with `…`), wrap onto a second row and are cut after two; a blank row stands between entries unless both are a
-  name alone; at most six entries with words at once (an entry with none is a row, as in a flat menu, bounded by the
-  rows); the window is counted in rows and moves the least that shows the cursor. A pane under `fullRowsMin` (8) draws
-  the compact form: one row each, no blank, as many as it has rows, so never fewer than three entries in a pane that
+  name alone; at most six entries with words at once, in either form (an entry with none is a row, as in a flat menu,
+  bounded by the rows); the window is counted in rows and moves the least that shows the cursor. A pane under
+  `fullRowsMin` (8) draws the compact form: one row each, no blank, so never fewer than three entries in a pane that
   draws a menu. **The form is a function of the pane's rows, not of the window**, so it never flickers as ↓ scrolls.
+- **Wake's line is only claimed where Wake answers the word** (`answeredHere`, in `slashtables.go` beside the tables
+  that decide it; the adversarial review of this change found it): `/clear` is Wake's in main chat and a team's chat
+  alone, so from a conversation, or as `@who /clear`, it reaches the agent and empties its context - the menu says
+  claude's words there, never "no agent is touched". Behind `@who` only a target command and `/model`/`/effort` are
+  Wake's. A session that gave no words for a word Wake does not answer here draws its name alone.
 - **The drawn height rule changed (2026-11-12's "unchanged").** A flat menu is as tall at every cursor as at rest. A
   two-column menu has entries of different heights, so a window of long entries and one of short ones differ; it is drawn as tall
   as the tallest window the offers make (`desc.tall`, padded above the entries and below the transcript), so a walk moves
@@ -47,10 +52,32 @@ column's place were unanswered; the defaults are the recommendation's.
   (an agent's state, a team's count, `@agent-<type>`'s own) were mocked and are deferred (`deferred.md`).
 - **The scrubber keeps the shape and none of the words** (`scrub_command`): an entry's `description` and `menuDescription`
   become made-up sentences naming the command, the hint and aliases go, and `TestAReplyCommandCarriesOnlyWhatIsDecodedAndMadeUp`
-  (the old name-only guard, widened to the two decoded keys) fails any text that is not the scrubber's. Fixture:
-  `testdata/stream/initialize-command-notes-2-1-358.jsonl`; `menuDescription` joined the policed vocabulary (292 words).
-- Tests: `completiondesc_test.go` (the layout, the ask, the other menus), `commandnotes_test.go` (core, daemon), the old
-  completion tests widened to read described rows (`drawn`, `shownName`), pty `cmd/wake/completiondescscreen_unix_test.go`.
+  (the old name-only guard, widened to the two decoded keys) compares each text to **the scrubber's exact sentence for that
+  command**, so a prefix an operator's words share with it, or another command's sentence, fails. **The guard changed, on
+  purpose** (the owner approves the PR it is in): it asserted a reply's command carried only `name`; core now decodes the
+  two texts, so it asserts `name`, `description` and `menuDescription`, each text the scrubber's, a name command-shaped,
+  no key said twice (a map decode would hide the earlier value). It is held red on every mutation of an entry in
+  the table of `TestTheCommandGuardFailsAnythingTheScrubberDidNotWrite`, on a planted file through the real walk
+  (`TestTheCorpusWalkFindsAPlantedReplyCommand`) and on an operator's command name of any shape
+  (`TestTheAllowlistGuardFailsAnOperatorsCommandWhateverItsShape`); the scrubber has its own tests
+  (`scripts/test_scrub_fixtures.py`, not in `make ci`). The command-name pattern, scrubber `COMMAND` and guard
+  `commandShaped`, now allows a leading underscore (claude's own `__remote-workflow`, on the allowlist): an operator's
+  `_skill` was kept verbatim by the scrubber and by every guard until the adversarial review planted one. A name that is
+  not command-shaped (a space, a capital, unicode, a path) drops its entry from a reply, since the made-up sentence
+  would spell it. Fixture: `testdata/stream/initialize-command-notes-2-1-358.jsonl`, recorded under the real `HOME`
+  (a scratch one raises keychain dialogs, wake-orch's ruling), reduced to eleven entries and scrubbed; `menuDescription`
+  joined the policed vocabulary (292 words).
+- **Known limits, not new** (the adversarial review's list; the old guard and scrubber had the same line-oriented reach):
+  both read only a line that is one JSON object whose `commands` is a list, so a pretty-printed frame in a `.md`, a frame
+  after prose on a line, a BOM-prefixed line, a capitalised envelope or a non-UTF-8 file keeps its words, and a reply's other
+  keys (`models[].description`, `available_output_styles`, `output_style`) are policed only where listed. The new fixture
+  was reduced to `commands` so it carries none of them. Also: a skill added mid-session never gets words in a window that
+  already holds that session's (`/reload-skills` shows names alone until the window is reopened), and a window whose daemon
+  refused the frame stays plain after the daemon is upgraded under it. See `deferred.md`.
+- Tests: `completiondesc_test.go` (the layout, the ask, the other menus, the routing rule, the mutations the review found
+  alive), `commandnotes_test.go` (core, daemon over a real socket, askers racing the handshake), `corpuscommands_test.go`
+  (the guard and its red cases), the old completion tests widened to read described rows (`drawn`, `shownName`), pty
+  `cmd/wake/completiondescscreen_unix_test.go`.
 
 ---
 

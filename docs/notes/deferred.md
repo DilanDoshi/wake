@@ -254,6 +254,18 @@ menu that builds one, so a second user is one builder away; the `@` rows would a
 
 ---
 
+## FOLLOW-UP, 2026-12-26 — what the corpus scrub does not reach (found, not caused, by the menu's adversarial review)
+
+`scripts/scrub-fixtures.py` and `internal/core/corpus_test.go` read one JSON object per line and decode an initialize
+reply's `commands` and its listed dead keys. They do not reach: a pretty-printed frame in a findings note, a frame after
+prose on the same line, a BOM-prefixed line, a capitalised envelope, a non-UTF-8 file, or a reply's other keys
+(`models[].description`, `available_output_styles`, `output_style`, a future `skills`). A recording made today into a real
+`HOME` and pasted whole would keep those. Every recorded reply is reduced to `commands` first; the guard for the rest is
+that habit. *Revisit if:* a full reply is ever kept: make the guard an allowlist over the whole reply, as the `commands`
+entries now are.
+
+---
+
 ## FOLLOW-UP, 2026-11-12 — a click on a completion offer, the wheel over the menu, and bigger steps
 
 The completion menu now walks every offer with ↑↓, ⌃N/⌃P, ⇥ and ↵ (`decisions.md`, 2026-11-12). The mouse does

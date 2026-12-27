@@ -159,14 +159,10 @@ func (c completion) gapAbove(i, top int) bool {
 	return len(c.desc.lines[c.offers[i]]) > 0 || len(c.desc.lines[c.offers[i-1]]) > 0
 }
 
-// fits is how many entries rows rows hold from top: in the full form at most
-// menuEntries of them with words (a name alone is a row, drawn like today's flat
-// list, and bounded by the rows), in the compact form as many as there are rows,
-// and always one.
+// fits is how many entries rows rows hold from top, and none for no offers: at most
+// menuEntries of them with words, in either form (a name alone is a row, drawn like today's
+// flat list, and bounded by the rows). The compact form is the same count over rows of one.
 func (c completion) fits(top, rows int) int {
-	if c.desc.compact {
-		return max(min(rows, len(c.offers)-top), 1)
-	}
 	used, n, worded := 0, 0, 0
 	for i := top; i < len(c.offers); i++ {
 		h := c.height(i)

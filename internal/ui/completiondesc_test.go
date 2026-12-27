@@ -7,6 +7,7 @@ package ui
 // the words come from the daemon, asked once, or from Wake's own table.
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 	"unicode/utf8"
@@ -213,8 +214,8 @@ func TestAShortPaneFallsBackToOneRowEntries(t *testing.T) {
 		for _, r := range rows {
 			blank = blank || r == ""
 		}
-		if len(got) < 3 {
-			t.Errorf("height %d draws %d entries, want at least three:\n%s", h, len(got), strings.Join(rows, "\n"))
+		if len(got) < 3 || len(got) > menuEntries {
+			t.Errorf("height %d draws %d entries, want three to %d, every one with words:\n%s", h, len(got), menuEntries, strings.Join(rows, "\n"))
 		}
 		if len(rows) > 0 && rowWith([]string{key}, "complete") == "" {
 			t.Errorf("height %d lost the key line: %q", h, key)
@@ -457,5 +458,221 @@ func TestTheFullFormNeedsExactlyTheRowsForThreeTwoRowEntries(t *testing.T) {
 	}
 	if got := c.fits(0, fullRowsMin-1); got != 2 {
 		t.Errorf("%d rows hold %d two-row entries, want two: the form would show fewer than three", fullRowsMin-1, got)
+	}
+}
+
+// The form is chosen by exactly fullRowsMin rows: one fewer is compact, and the full form
+// holds three whole entries in the rows it was chosen for.
+func TestTheFormIsChosenByExactlyFullRowsMin(t *testing.T) {
+	names := commandNames(10)
+	var notes []core.CommandNote
+	for _, n := range names {
+		notes = append(notes, noteFor(n, longWords))
+	}
+	c := descApp(t, 100, 60, names, notes...).completion
+	if got := c.sized(fullRowsMin, 100); got.desc.compact || got.desc.fit != 3 {
+		t.Errorf("%d rows: compact=%v, %d entries; want the full form holding three", fullRowsMin, got.desc.compact, got.desc.fit)
+	}
+	if got := c.sized(fullRowsMin-1, 100); !got.desc.compact || got.desc.fit < 3 {
+		t.Errorf("%d rows: compact=%v, %d entries; want the compact form, at least three", fullRowsMin-1, got.desc.compact, got.desc.fit)
+	}
+}
+
+// Whatever the words - none, one row, two, a mix - a menu is as tall at every cursor as at
+// rest, never taller than the rows its pane gave it, and draws its cursor within the pane's
+// width. The words are a fixed pseudo-random mix so a failure is the same every run.
+func TestTheMenuKeepsItsHeightWhateverTheWords(t *testing.T) {
+	words := []string{"", shortWords, longWords, "Two words"}
+	names := commandNames(30)
+	var notes []core.CommandNote
+	for i, n := range names {
+		if w := words[(i*7+i/3)%len(words)]; w != "" {
+			notes = append(notes, noteFor(n, w))
+		}
+	}
+	for _, w := range []int{70, 100, 160} {
+		for _, h := range []int{14, 18, 24, 32, 50} {
+			a := descApp(t, w, h, names, notes...)
+			pane, _, _ := a.paneSize(a.focus)
+			want := a.completion.desc.tall + 1
+			if want > a.completion.rows+1 {
+				t.Fatalf("%dx%d: the tallest window is %d rows past the %d the pane gave", w, h, want, a.completion.rows)
+			}
+			for i := range 2 * len(a.completion.offers) {
+				view := a.completionView(pane, a.focus)
+				if got := strings.Count(view, "\n") + 1; got != want {
+					t.Fatalf("%dx%d, step %d: the menu is %d rows, want %d", w, h, i, got, want)
+				}
+				for _, row := range strings.Split(ansi.Strip(view), "\n") {
+					if ansi.StringWidth(row) > pane {
+						t.Fatalf("%dx%d: a row is %d wide in a %d pane: %q", w, h, ansi.StringWidth(row), pane, row)
+					}
+				}
+				seen(t, a, fmt.Sprintf("%dx%d, step %d", w, h, i))
+				key := downKey
+				if i >= len(a.completion.offers)-1 {
+					key = upKey
+				}
+				a, _ = pressKey(a, key)
+			}
+		}
+	}
+}
+
+// A list that shrinks under a window at its end pulls the window back to a full one.
+func TestAShrunkenListRefillsTheWindowAtItsEnd(t *testing.T) {
+	names := commandNames(50)
+	var notes []core.CommandNote
+	for _, n := range names {
+		notes = append(notes, noteFor(n, shortWords))
+	}
+	c := descApp(t, 100, 60, names, notes...).completion
+	c.top, c.cursor = 44, 44
+	c.offers = c.offers[:47]
+	c = c.windowedTo(c.rows)
+	if end := c.top + c.desc.fit; end != 47 || c.desc.fit != menuEntries {
+		t.Errorf("the window is %d from %d to %d of 47, want a full %d ending at the last offer", c.desc.fit, c.top, end, menuEntries)
+	}
+}
+
+// The words cached for a session the fleet no longer holds go with it.
+func TestTheNoteBookDropsASessionTheFleetNoLongerHolds(t *testing.T) {
+	notes := []core.CommandNote{noteFor("deploy", shortWords)}
+	b := noteBook{}.with("s1", notes, func(string) bool { return true })
+	b = b.with("s2", notes, func(id string) bool { return id != "s1" })
+	if b.has("s1") || !b.has("s2") {
+		t.Errorf("after s1 left the fleet the book holds s1=%v s2=%v, want s2 alone", b.has("s1"), b.has("s2"))
+	}
+	if kept := b.with("s3", nil, func(string) bool { return false }); !kept.has("s2") {
+		t.Error("an answer with no words dropped what the book held")
+	}
+}
+
+// A menu whose pane is gone is dropped, and the words every session gave stay with the window.
+func TestAMenuWhosePaneIsGoneKeepsTheWindowsWords(t *testing.T) {
+	a := descApp(t, 100, 50, []string{"deploy"}, noteFor("deploy", shortWords))
+	a.completion.pane = "a pane that is not in the grid"
+	a = a.windowed()
+	if a.completion.open() || !a.completion.notes.has("s1") {
+		t.Errorf("open=%v, words kept=%v: want the menu gone and the words kept", a.completion.open(), a.completion.notes.has("s1"))
+	}
+}
+
+// An ask carries across a rebuild only while it is the same opening: the same pane, the same
+// session, still a `/` menu.
+func TestAnAskCarriesOnlyAcrossTheSameOpening(t *testing.T) {
+	prev := completion{pane: "p", desc: descMenu{on: true, agent: "s1", asked: true}}
+	for name, next := range map[string]completion{
+		"the same opening":    {pane: "p", desc: descMenu{on: true, agent: "s1"}},
+		"another session":     {pane: "p", desc: descMenu{on: true, agent: "s2"}},
+		"another pane":        {pane: "q", desc: descMenu{on: true, agent: "s1"}},
+		"no longer a command": {pane: "p", desc: descMenu{agent: "s1"}},
+	} {
+		want := name == "the same opening"
+		if got := next.carried(prev).desc.asked; got != want {
+			t.Errorf("%s: asked=%v, want %v", name, got, want)
+		}
+	}
+}
+
+// Wake's line is true where Wake answers the word and nowhere else.
+func TestWhereWakeAnswersAWord(t *testing.T) {
+	for _, tc := range []struct {
+		word          string
+		inRoom, aimed bool
+		answered      bool
+	}{
+		{clearCommand, true, false, true},
+		{clearCommand, false, false, false}, // a conversation's /clear reaches the agent
+		{clearCommand, true, true, false},   // so does @who /clear
+		{modelCommand, false, false, true},
+		{modelCommand, true, true, true}, // the room's addressed configure path
+		{effortCommand, true, true, true},
+		{forkCommand, true, true, true}, // a target command
+		{resumeCommand, true, true, false},
+		{resumeCommand, true, false, true},
+		{"review", true, true, false},
+	} {
+		if got := answeredHere(tc.word, tc.inRoom, tc.aimed); got != tc.answered {
+			t.Errorf("answeredHere(%s, inRoom=%v, aimed=%v) = %v, want %v", tc.word, tc.inRoom, tc.aimed, got, tc.answered)
+		}
+	}
+}
+
+// A menu drawn at a width it was not laid for is laid again, not cut: no row is wider
+// than the width asked, and the cursor's row is there.
+func TestAMenuDrawnAtAnotherWidthIsLaidAgain(t *testing.T) {
+	a := descApp(t, 100, 50, []string{"deploy", "triage"}, noteFor("deploy", longWords), noteFor("triage", longWords))
+	pane, _, _ := a.paneSize(a.focus)
+	narrower := pane - 24
+	view := ansi.Strip(a.completionView(narrower, a.focus))
+	for _, row := range strings.Split(view, "\n") {
+		if ansi.StringWidth(row) > narrower {
+			t.Errorf("a row is %d wide at %d: %q", ansi.StringWidth(row), narrower, row)
+		}
+	}
+	if !strings.Contains(view, cardCursor+"/deploy") {
+		t.Errorf("the cursor's row is not drawn:\n%s", view)
+	}
+	rows := strings.Split(view, "\n")
+	cursorRow := -1
+	for i, row := range rows {
+		if strings.HasPrefix(row, cardCursor+"/deploy") {
+			cursorRow = i
+		}
+	}
+	// longWords is longer than two rows at this width, so laid again it ends its second row
+	// in an ellipsis; words laid for the wider pane and cut at the edge would not.
+	if cursorRow < 0 || cursorRow+1 >= len(rows) || !strings.HasSuffix(strings.TrimRight(rows[cursorRow+1], " "), "…") {
+		t.Errorf("the second row of words was not wrapped and cut for the narrower width:\n%s", view)
+	}
+	for _, row := range rows {
+		if i := strings.Index(row, "Deploy the API"); i >= 0 && ansi.StringWidth(row[:i]) != noteCol(narrower) {
+			t.Errorf("the words begin at column %d, want the third of %d, %d", ansi.StringWidth(row[:i]), narrower, noteCol(narrower))
+		}
+	}
+}
+
+// Under minNoteRoom columns of words a pane draws names alone, and the name column never
+// goes under minNoteCol.
+func TestNarrowPanesDrawNamesAlone(t *testing.T) {
+	for _, tc := range []struct {
+		width      int
+		withWords  bool
+		wantNoteAt int
+	}{
+		{minNoteCol + minNoteRoom - 1, false, minNoteCol},
+		{minNoteCol + minNoteRoom, true, minNoteCol},
+		{3 * minNoteCol, true, minNoteCol},
+		{3*minNoteCol + 30, true, minNoteCol + 10},
+	} {
+		if got := noteCol(tc.width); got != tc.wantNoteAt {
+			t.Errorf("noteCol(%d) = %d, want %d", tc.width, got, tc.wantNoteAt)
+		}
+		c := completion{offers: []string{"/deploy"}, desc: descMenu{on: true, texts: map[string]string{"/deploy": shortWords}}}
+		if got := len(c.laidOut(tc.width).desc.lines["/deploy"]) > 0; got != tc.withWords {
+			t.Errorf("width %d draws words = %v, want %v", tc.width, got, tc.withWords)
+		}
+	}
+}
+
+// A blank row stands between entries unless both are a name alone.
+func TestABlankRowSeparatesAnEntryWithWordsFromItsNeighbours(t *testing.T) {
+	a := descApp(t, 100, 60, []string{"first", "nameone", "nametwo", "last"}, noteFor("first", shortWords), noteFor("last", shortWords))
+	rows, _ := menuRows(t, a)
+	at := map[string]int{}
+	for i, r := range rows {
+		if n := nameOf(r); n != "" {
+			at[n] = i
+		}
+	}
+	if rows[at["/nameone"]-1] != "" || rows[at["/last"]-1] != "" {
+		t.Errorf("an entry with words has no blank row above it:\n%s", strings.Join(rows, "\n"))
+	}
+	if at["/nametwo"] != at["/nameone"]+1 {
+		t.Errorf("two names alone are not on consecutive rows:\n%s", strings.Join(rows, "\n"))
+	}
+	if at["/nameone"] != at["/first"]+2 {
+		t.Errorf("a blank row does not stand between an entry with words and a name:\n%s", strings.Join(rows, "\n"))
 	}
 }

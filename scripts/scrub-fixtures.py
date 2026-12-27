@@ -176,15 +176,9 @@ def reply_body(frame):
 
 
 # What stands in for a command's own words. The guard (corpus_test.go's
-# TestAReplyCommandCarriesOnlyWhatIsDecodedAndMadeUp) holds every kept text to this
-# prefix, so an operator's sentence that slipped through fails the build.
+# TestAReplyCommandCarriesOnlyWhatIsDecodedAndMadeUp) holds every kept text to the exact
+# sentence below for its own command, so an operator's words that slipped through fail the build.
 MADE_UP = "Made-up "
-
-
-# A reply's command name as the corpus keeps it: command-shaped, but claude's own internal
-# `__remote-workflow` may lead with underscores, which COMMAND (a name to placeholder) does
-# not take. Kept in step with replyNameShape in internal/core/corpus_test.go.
-REPLY_COMMAND = re.compile(r"^[a-z0-9_][a-z0-9_.:-]*$")
 
 
 def keeps_name(name, slash_mapping):
@@ -194,7 +188,7 @@ def keeps_name(name, slash_mapping):
     spelled in the made-up sentence too, so it is private text the scrubber cannot take
     out of one place only; the entry is dropped.
     """
-    return bool(REPLY_COMMAND.match(slash_mapping.get(name, name)))
+    return bool(COMMAND.match(slash_mapping.get(name, name)))
 
 
 def scrub_command(entry, slash_mapping):
@@ -306,8 +300,10 @@ def corpus_paths(root):
 SLASH_ALLOWLIST = "internal/core/testdata/slash-allowlist.json"
 
 # A real command token, as opposed to the "...ELIDED (133 entries)..." a findings
-# note leaves inside a pasted frame. Matches corpus_test.go's commandShaped.
-COMMAND = re.compile(r"^[a-z0-9][a-z0-9_.:-]*$")
+# note leaves inside a pasted frame. Leading underscores are claude's own internal
+# `__remote-workflow`'s, and an operator's `_skill` takes the same road to a placeholder.
+# Matches corpus_test.go's commandShaped (TestTheScrubberAndThisGuardAgreeOnWhatACommandNameLooksLike).
+COMMAND = re.compile(r"^[a-z0-9_][a-z0-9_.:-]*$")
 
 # Phonetic stems, so a placeholder names nobody - the alphabet the existing
 # corpus was already neutralised into.

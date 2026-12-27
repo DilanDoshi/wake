@@ -60,6 +60,16 @@ class CommandEntries(unittest.TestCase):
         self.assertIn("/alpha25:", entry["description"])
         self.assertNotIn("deploy", json.dumps(entry))
 
+    def test_an_operators_underscore_name_is_placeholdered_like_any_other(self):
+        text = json.dumps({"type": "control_response", "response": {"response": {
+            "commands": [{"name": "_acme-skill", "description": "x"}, {"name": "__remote-workflow"}]}}})
+        names = set(scrub.slash_names(text))
+        self.assertEqual(names, {"_acme-skill", "__remote-workflow"})
+        mapping = scrub.build_slash_mapping({"_acme-skill"}, {"__remote-workflow"})
+        [entry] = scrubbed({"name": "_acme-skill", "description": "x"}, mapping=mapping)
+        self.assertNotIn("acme", json.dumps(entry))
+        self.assertEqual(scrubbed({"name": "__remote-workflow"}, mapping=mapping), [{"name": "__remote-workflow"}])
+
     def test_scrubbing_twice_changes_nothing(self):
         once = scrubbed({"name": "deploy", "description": "x", "menuDescription": "y"})
         self.assertEqual(scrubbed(*once), once)
