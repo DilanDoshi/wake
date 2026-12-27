@@ -470,6 +470,10 @@ func shortRoom(t *testing.T, height int) App {
 func TestTheWheelUnderAMenuScrollsTheBoxAsDrawn(t *testing.T) {
 	draft := tallDraft(20) + " @a"
 	a := shortRoom(t, 14).withDraft(draft)
+	// Main chat settles its layout on every key, so the box it holds is the box it draws. What
+	// laidOut is for is chrome that moved with no key to settle it, and that is the state this
+	// puts the room in: held as it was before the menu came up, drawn with the gap above it gone.
+	a.room.chrome = 0
 	if a.menuBlock("", a.regions().Room(), a.paneHeight()) == "" {
 		t.Fatal("no completion menu is open over the draft")
 	}

@@ -619,6 +619,10 @@ type Frame struct {
 	Usage    *UsageReport   `json:"plan_usage,omitempty"` // FrameUsageReply's; see usage.go
 	Search   *SearchFrame   `json:"search,omitempty"`     // FrameSearchReply's snapshot; see search.go
 
+	// CommandNotes is FrameCommandNotesReply's answer: the menu line of each command
+	// of SessionID's that claude gave words for; see commandnotes.go.
+	CommandNotes []core.CommandNote `json:"command_notes,omitempty"`
+
 	// PRAsk is the pull requests a FramePRStatus asks about, and PRAnswer one of its replies; see pr.go.
 	PRAsk    []PR      `json:"pr_ask,omitempty"`
 	PRAnswer *PRAnswer `json:"pr_answer,omitempty"`

@@ -276,6 +276,7 @@ var managerVerbs = map[string]verdict{
 
 	rpc.FrameUsage:        {why: "the operator's own account: how much of the plan's five-hour and weekly limits is used and what every agent has spent. No tool here returns any of it, the manager needs none of it to send, interrupt, spawn or group, and asking starts a claude process - FramePeers' reason, with a credential"},
 	rpc.FramePRStatus:     {why: "asks GitHub, as the operator and with the operator's own login, about any pull request it is handed: one gh process per PR, spent against the operator's rate limit, and what GitHub answers (titles, reviews, checks) is in no row list_agents or roll_up returns. No tool here reads a pull request, the manager needs none of it to send, interrupt, spawn or group, and a manager that could ask would hold the operator's GitHub credential for the price of a list - FrameUsage's reason, with a process for each"},
+	rpc.FrameCommandNotes: {why: "a window's own menu: the words claude gives each of a session's commands, which only the `/` menu's second column draws. No tool here draws a menu, the manager needs none of it to send, interrupt, spawn or group, and the lines name the operator's own skills (and so what they do) - FrameUsage's reason, without the process: the daemon answers from memory"},
 	rpc.FramePRStatusStop: {why: "ends an ask only a window makes - FramePRStatus is refused above - so there is nothing of the manager's here to stop"},
 
 	rpc.FrameMCPList: {why: "an agent's MCP servers are the operator's own machine: each row carries the command line or URL a server is reached at, its config scope and its error text, none of which any reading tool here returns and none of which the manager needs to send, interrupt, spawn or group. Its answer is also a KindMCPReply on the event stream, in no row list_agents or roll_up returns - the same reason FrameRewind's cell gives for a verb whose outcome the manager could not see. And it exists to aim the three refused below"},
@@ -317,6 +318,7 @@ var notAClientVerb = map[string]string{
 	rpc.FramePeersReply:         "daemon to client: the machine's other Claude sessions, as a bare one-shot claude listed them",
 	rpc.FrameSearchReply:        "daemon to client: the newest messages that held a window's query, and how far the read has got",
 	rpc.FrameUsageReply:         "daemon to client: the account's plan limits and each agent's tokens",
+	rpc.FrameCommandNotesReply:  "daemon to client: one session's slash commands, each with what claude says it does",
 	rpc.FramePRStatusReply:      "daemon to client: what GitHub said of one pull request, or that the ask is over",
 }
 

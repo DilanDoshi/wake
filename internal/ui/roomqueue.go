@@ -94,15 +94,9 @@ func (a App) withHeldLine(h heldLine, keep bool) App {
 	return a
 }
 
-// drawLine draws a line in every chat: as typed in the chat it was typed in, and
-// headed with the team in every other (what each records of whose it was).
+// drawLine draws a line in every chat, through echoInRooms.
 func (a App) drawLine(h heldLine) App {
-	return a.eachRoom(func(r Room) Room {
-		if r.chat != h.chat {
-			return r.appendUser(h.told, h.to, h.sentIn)
-		}
-		return r.appendUser(h.echo, h.to, h.sentIn)
-	})
+	return a.echoInRooms(h.echo, h.told, h.chat, h.to, h.sentIn)
 }
 
 // releaseLine draws a held line - claude read it, or can no longer be asked - and

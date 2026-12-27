@@ -237,6 +237,35 @@ agent's thread is not the screenful the fleet's room was.
 
 ---
 
+## FOLLOW-UP, 2026-12-26 — descriptions in the menus that are not a session's `/` menu
+
+The owner picked "only affect the menu for skills right now" (`decisions.md`, 2026-12-26). Mocked and left out:
+
+- **The `@` menus' second column**: an agent's state and teams (`working · backend`), `team · 2 live`, `every live agent`,
+  `agents on no team`, a machine session's directory moving out of its `(dir)` tag, `@agent-<type>`'s own description (the
+  `initialize` reply's `agents` entries carry one, 71 to 2,039 characters, and the scrubber deletes `agents` today).
+  Files and paths get none, as in Claude Code.
+- **The `/team` and `/resume` argument menus** stay names only.
+- **The description column at the longest name** instead of a third of the pane, which is tighter for a short list and never cuts a
+  name; the owner's screenshot is a third, so that is what is built.
+
+*Revisit if:* the owner asks for any of them. The layout (`completiondesc.go`) is the menu's own and takes a `texts` map from any
+menu that builds one, so a second user is one builder away; the `@` rows would also want an ask for what claude says of an agent type.
+
+---
+
+## FOLLOW-UP, 2026-12-26 — what the corpus scrub does not reach (found, not caused, by the menu's adversarial review)
+
+`scripts/scrub-fixtures.py` and `internal/core/corpus_test.go` read one JSON object per line and decode an initialize
+reply's `commands` and its listed dead keys. They do not reach: a pretty-printed frame in a findings note, a frame after
+prose on the same line, a BOM-prefixed line, a capitalised envelope, a non-UTF-8 file, or a reply's other keys
+(`models[].description`, `available_output_styles`, `output_style`, a future `skills`). A recording made today into a real
+`HOME` and pasted whole would keep those. Every recorded reply is reduced to `commands` first; the guard for the rest is
+that habit. *Revisit if:* a full reply is ever kept: make the guard an allowlist over the whole reply, as the `commands`
+entries now are.
+
+---
+
 ## FOLLOW-UP, 2026-11-12 — a click on a completion offer, the wheel over the menu, and bigger steps
 
 The completion menu now walks every offer with ↑↓, ⌃N/⌃P, ⇥ and ↵ (`decisions.md`, 2026-11-12). The mouse does
@@ -7249,3 +7278,18 @@ transcript's start (`decisions.md`, 2026-12-17). Left out on purpose:
 - **`scripts/qa-term.py` has no named `Home` or `End` key.** Its `KEYS` table stops at the arrows, `pgup`/`pgdn` and the `ctrl-` letters, so a run that presses either sends the raw escape sequence. The catch-up keys (`Home` the last message you sent, `End` the newest line) are on the human-only list for it.
 - **The `/away` row can read as nothing.** It shows the first line of an agent's newest message since the rule, so a reply that opens with a list reads `zed · - 41` for bullets 41 to 80. Skipping a bare bullet, or showing the message's last line, is the follow-up.
 - **A signed-out `gh` leaves `/prs` with no answers it had.** Opening the box or `r` clears this window's answers before `gh` is asked (`prsUI.answers`, `prsmenu.go`), and a signed-out `gh` answers none, so a pull request that was answered on the last ask reads `status unavailable`. Keeping the last known answer, drawn as stale, is the follow-up.
+
+## FROM `fix/show-every-queued-message`, 2026-12-27 — what listing every queued message left out
+
+- **A menu pick to a working agent is not queued, so it is not pinned or held.** `/model` and `/effort` picked from the menu write
+  `sendFrames(p.Targets, text, nil)` straight to the daemon (`confirmPicker`, `picker.go`): no stamped message uuid, no `queuedMsg`, no
+  lifecycle to follow. Neither a conversation's pin nor a chat's can list it, and main chat draws its line at once, once, through
+  `echoInRooms` (`TestAMenuPickToAWorkingAgentIsDrawnOnceAtOnceWithNoPinRow`), as the typed `@who /model opus` does not (that goes through
+  `roomSends`, is queued and is held in the pin until claude reads it). Making a pick queue like the typed form means giving it a stamped
+  message and `toBusy` (so `started` moves it), and re-checking the `/model` probe's confirmation that follows a pick - a change of its own,
+  not filed as a ticket.
+- **A failed send write leaves a chat's line in its pin** with the write's own notice (`send.go`'s `errMsg{Unsent}` is handled only for a
+  recall's frames, `unrecalled`), as a conversation's pin always did; a reattach, a lost frame, the agent ending or a take-back lets it go.
+- **A line typed in a team chat is taken back only from that chat** (`queuedMsg.pane`, unchanged): once the chat closes its held line is
+  drawn in the chats that remain (`withoutChat`) and cannot be pulled back to a box.
+- **A pane under 11 rows draws no pin** (`queuedPinMinPane`): a short split pane shows no queue at all, only the agent's working line.

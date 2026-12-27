@@ -485,3 +485,32 @@ func TestAChannelsPinShowsALineTypedInItToSomeoneOutsideIt(t *testing.T) {
 		t.Errorf("the backend channel's pin is %q, want the line typed in it", got)
 	}
 }
+
+// A menu pick is written to the daemon untracked - no stamped message, nothing queued,
+// no lifecycle - so there is no queued state for a hold to key on: a pick to a working
+// agent is drawn in main chat at once, once, through echoInRooms as before, with no pin
+// row. (Routing a pick through the queue is a separate change.)
+func TestAMenuPickToAWorkingAgentIsDrawnOnceAtOnceWithNoPinRow(t *testing.T) {
+	a := modelMenuApp(t, 140, 44)
+	a = modelMenuWith(a,
+		rpc.SessionStatus{ID: "s1", Name: "maya", State: rpc.StateIdle},
+		rpc.SessionStatus{ID: "s2", Name: "quinn", State: rpc.StateWorking, Model: "claude-sonnet-5-6", ConfirmedModel: "Sonnet 5.6 (default)"},
+		rpc.SessionStatus{ID: "s3", Name: "rhea", State: rpc.StateIdle})
+	m, _ := typeAndSubmit(a, "@quinn "+SlashPrefix+modelCommand)
+	got := m.(App)
+	if !got.picker.Open() {
+		t.Fatal("the menu did not open")
+	}
+	got, _ = pressKey(got, kmsg(tea.KeyUp))
+	after, cmd := pressKey(got, kmsg(tea.KeyEnter))
+	if f := sentFrame(t, after, cmd); f.SessionID != "s2" || !strings.HasPrefix(f.Text, "/model ") {
+		t.Fatalf("↵ wrote %q to %q, want a /model to quinn", f.Text, f.SessionID)
+	}
+	view := strings.Join(modelMenuRows(after), "\n")
+	if n := strings.Count(view, "@quinn /model claude-"); n != 1 {
+		t.Errorf("the pick is in main chat %d times, want once:\n%s", n, view)
+	}
+	if got := pinRowsOf(after, ""); len(got) != 0 {
+		t.Errorf("a pick drew the pin rows %q", got)
+	}
+}
