@@ -85,8 +85,8 @@ func (m MCPMenu) detailLines(width int) ([]string, int) {
 			lines = append(lines, mutedLine(row, width))
 		}
 	}
-	if line := m.outcome(width); line != "" {
-		lines = append(lines, "", line)
+	if rows := m.outcome(width); len(rows) > 0 {
+		lines = append(append(lines, ""), rows...)
 	}
 	lines = append(lines, "")
 	focus := len(lines)
@@ -127,20 +127,29 @@ var mcpBusy = map[string]string{
 	core.MCPAskReconnect: "reconnecting…",
 	core.MCPAskEnable:    "switching it on…",
 	core.MCPAskDisable:   "switching it off…",
-	mcpAskSignIn:         "signing in…",
-	mcpAskClear:          "clearing authentication…",
+	core.MCPAskSignIn:    "signing in…",
+	core.MCPAskSignOut:   "clearing authentication…",
+	core.MCPAskCallback:  "sending the address…",
 }
 
 // outcome is the action in flight, or why the last one did not work: the ones
-// that worked leave the page (a line, or the list), as in Claude Code.
-func (m MCPMenu) outcome(width int) string {
+// that worked leave the page (a line, or the list), as in Claude Code. What an
+// action left that is no failure (a stopped wait) is muted and wraps, since the
+// whole of it matters; a failure is one row, cut to the box.
+func (m MCPMenu) outcome(width int) []string {
 	switch {
 	case m.Busy != "":
-		return mutedLine(mcpBusy[m.Busy], width)
+		return []string{mutedLine(mcpBusy[m.Busy], width)}
+	case m.Result == "" && m.Note != "":
+		var rows []string
+		for _, row := range strings.Split(ansi.Wrap(m.Note, width, ""), "\n") {
+			rows = append(rows, mutedLine(row, width))
+		}
+		return rows
 	case m.Result == "":
-		return ""
+		return nil
 	}
-	return ansi.Truncate(ErrorStyle.Render("✘ "+collapseWhitespaceOneLine(m.Result)), width, ellipsis)
+	return []string{ansi.Truncate(ErrorStyle.Render("✘ "+collapseWhitespaceOneLine(m.Result)), width, ellipsis)}
 }
 
 // toolLines is the server's tools. The session reports names and whether a tool

@@ -44,13 +44,19 @@ var queryKeys = textinput.KeyMap{
 // caret under typedAt's rules, any other key is the text input's, built for the key with a
 // static cursor and its commands dropped, so no blink timer starts.
 func editedQuery(query string, back int, m tea.KeyMsg) (string, int) {
+	return editedLine(query, back, m, queryMax)
+}
+
+// editedLine is editedQuery for a line with a limit of its own: the sign-in page's paste box
+// takes a whole redirect address, which no filter line's cap allows.
+func editedLine(query string, back int, m tea.KeyMsg, limit int) (string, int) {
 	n := utf8.RuneCountInString(query)
 	back = clamp(back, 0, n)
 	switch {
 	case m.Type == tea.KeyRunes && !m.Alt:
-		return typedAt(query, back, string(m.Runes)), back
+		return typedAtMost(query, back, string(m.Runes), limit), back
 	case m.Type == tea.KeySpace && !m.Alt:
-		return typedAt(query, back, " "), back
+		return typedAtMost(query, back, " ", limit), back
 	case m.Type == tea.KeyRunes || m.Type == tea.KeySpace:
 		// The input types the runes of any key it has no binding for, an Alt chord included.
 		if !key.Matches(m, queryKeys.WordBackward, queryKeys.WordForward) {
@@ -70,6 +76,11 @@ func editedQuery(query string, back int, m tea.KeyMsg) (string, int) {
 // typedAt is text typed into query at the caret, back runes from its end: one space
 // between words, none leading, nothing unprintable, and no more than queryMax runes.
 func typedAt(query string, back int, text string) string {
+	return typedAtMost(query, back, text, queryMax)
+}
+
+// typedAtMost is typedAt with a limit of its own.
+func typedAtMost(query string, back int, text string, limit int) string {
 	r := []rune(query)
 	at := len(r) - clamp(back, 0, len(r))
 	for _, c := range text {
@@ -79,7 +90,7 @@ func typedAt(query string, back int, text string) string {
 		switch {
 		case unicode.IsControl(c) || c == utf8.RuneError: // the input's sanitizer drops both
 		case c == ' ' && (at == 0 || r[at-1] == ' ' || (at < len(r) && r[at] == ' ')):
-		case len(r) >= queryMax:
+		case len(r) >= limit:
 		default:
 			r = slices.Insert(r, at, c)
 			at++

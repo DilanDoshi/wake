@@ -1024,8 +1024,6 @@ The tests replay recorded receipts and a scripted agent. In a scratch git reposi
       unicode placeholders, and that ×4 nearest-neighbour stays crisp at this screen's density.
 - [ ] **Run an agent's turn and watch the friend.** Skip's smoke, Ollie's steam, Bo's spout or Puff's puff
       (its eyes and mouth opening at the biggest) moves while an agent works and stops when the fleet is idle.
-- [ ] **Sign an MCP server in from `/mcp`** (the terminal hand-over). When main chat comes back, so does the
-      friend's picture.
 - [ ] **In iTerm2, VS Code or Terminal.app** the friend is the half-block sprite, and the same cells.
 
 ## A usage limit — what only a real plan shows
@@ -1092,8 +1090,8 @@ terminal *sends* them, and when, is the terminal's to say.
       and accent in the Wake pane and shows them on return; with `focus-events off` nothing changes.
 - [ ] **`⌃C⌃C` and `⌃Q⌃Q` after switching windows.** The shell afterwards is sent no `^[[I` or `^[[O`
       when you switch windows again.
-- [ ] **`/mcp` → a server that needs sign-in.** While `claude mcp login` has the terminal, switching
-      windows prints no `^[[I`/`^[[O` at its prompt; when Wake returns it is drawn focused.
+- [ ] **`/mcp` → a server that needs sign-in.** The page is drawn inside Wake; switching windows while it
+      waits prints no `^[[I`/`^[[O` anywhere, and the caret returns when the window does.
 - [ ] **Leave the window blurred during a long turn** (another app in front, an agent working): the
       window draws no caret and nothing else about main chat changes.
 
@@ -1111,6 +1109,25 @@ The suite drives the pin against a fake claude and a rewritten config file
 - [ ] **Sign out and in again as the same account** (`claude auth logout`, then `claude auth login`) with
       a window open and the pin showing. Does the pin go by itself, or only on `/login`? If claude rewrites
       no byte of its config for the same account, the watch never fires (`deferred.md`).
+
+## An MCP server's sign-in from `/mcp` — what only a real claude and a real browser show
+
+The suite answers `mcp_authenticate`, `mcp_oauth_callback_url` and `mcp_clear_auth` with a fake in the shapes
+`mcp-authenticate-2-1-358.jsonl` holds, reconstructed from what 2.1.358 answered on 2026-12-26; no real claude
+has been driven by the build (a real sign-in stores a token in the keychain, so it is run only under the real
+home, on the owner's word).
+
+- [ ] **`/mcp` → a remote server that needs sign-in → Authenticate.** The page shows the link, the browser opens
+      by itself, and when you approve it the page closes on `Signed in and connected to X.` within a few
+      seconds, with Wake never leaving the screen. Say how long after the approval it closed.
+- [ ] **Deny it in the browser instead.** Nothing comes back (the page says so); `esc` goes back to the server's
+      page. Say whether the server's page then reads `needs sign-in` still.
+- [ ] **Approve it after `esc`.** Claude has no cancel, so it should still sign in: open `/mcp` and read
+      `connected`.
+- [ ] **Re-authenticate a connected server** (it is signed out first, then signed in). Does the page reach
+      connected, or does the sign-out leave it asking for ever?
+- [ ] **Over SSH** (no browser on the box): the page says the browser did not open and keeps the link; paste the
+      address from a browser elsewhere and ↵. The server connects.
 
 ## A new user's terminal — what only a real cmux window shows
 

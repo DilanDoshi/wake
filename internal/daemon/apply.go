@@ -218,7 +218,8 @@ func (a *agent) apply(p pending) {
 			return
 		}
 		_, err = a.sess.StopTask(id)
-	case rpc.FrameMCPList, rpc.FrameMCPReconnect, rpc.FrameMCPEnable, rpc.FrameMCPDisable:
+	case rpc.FrameMCPList, rpc.FrameMCPReconnect, rpc.FrameMCPEnable, rpc.FrameMCPDisable,
+		rpc.FrameMCPSignIn, rpc.FrameMCPCallback, rpc.FrameMCPSignOut:
 		err = a.askMCP(p)
 		if p.from == nil { // the daemon's own ask has nobody to tell; see handshake
 			if err != nil {

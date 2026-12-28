@@ -29,6 +29,7 @@ package core
 import (
 	"encoding/json"
 	"fmt"
+	"net/url"
 	"strings"
 )
 
@@ -322,6 +323,42 @@ func EncodeMCPToggle(requestID, server string, enabled bool) ([]byte, error) {
 		Request: outMCPToggleRequest{Subtype: "mcp_toggle", ServerName: server, Enabled: enabled}}, "encode mcp toggle")
 }
 
+// outMCPCallbackRequest hands claude the redirect address an operator copied from
+// the browser, for a sign-in whose own loopback listener never heard the redirect.
+type outMCPCallbackRequest struct {
+	Subtype     string `json:"subtype"`
+	ServerName  string `json:"serverName"`
+	CallbackURL string `json:"callbackUrl"`
+}
+
+// EncodeMCPAuthenticate starts one server's OAuth sign-in. The reply names the
+// address to sign in at (an undocumented request, seen on 2.1.358).
+func EncodeMCPAuthenticate(requestID, server string) ([]byte, error) {
+	return encodeMCPServerRequest(requestID, server, "mcp_authenticate")
+}
+
+// EncodeMCPClearAuth forgets one server's stored sign-in.
+func EncodeMCPClearAuth(requestID, server string) ([]byte, error) {
+	return encodeMCPServerRequest(requestID, server, "mcp_clear_auth")
+}
+
+func encodeMCPServerRequest(requestID, server, subtype string) ([]byte, error) {
+	if requestID == "" || server == "" {
+		return nil, fmt.Errorf("%w: encode %s: empty request id or server", ErrNotWritten, subtype)
+	}
+	return marshalLine(outControlRequest{Type: "control_request", RequestID: requestID,
+		Request: outMCPReconnectRequest{Subtype: subtype, ServerName: server}}, "encode "+subtype)
+}
+
+// EncodeMCPCallbackURL gives a sign-in in progress the redirect address pasted back.
+func EncodeMCPCallbackURL(requestID, server, callbackURL string) ([]byte, error) {
+	if requestID == "" || server == "" || callbackURL == "" {
+		return nil, fmt.Errorf("%w: encode mcp callback: empty request id, server or address", ErrNotWritten)
+	}
+	return marshalLine(outControlRequest{Type: "control_request", RequestID: requestID,
+		Request: outMCPCallbackRequest{Subtype: "mcp_oauth_callback_url", ServerName: server, CallbackURL: callbackURL}}, "encode mcp callback")
+}
+
 // The two states the init roster never showed, beside vocabulary.go's three.
 const (
 	MCPFailed   = "failed"
@@ -384,6 +421,40 @@ func mcpStatusReply(ev Event, r *wireControlResp) (Event, bool) {
 	ev.Text = r.Subtype
 	ev.MCP = &MCPResult{Ask: MCPAskServers, Servers: servers, Error: r.Error}
 	return ev, true
+}
+
+// mcpSignInReply is a control_response that carries authUrl, known by the key as a
+// status reply is by mcpServers. The address is the MCP server's own metadata, so it
+// is untrusted text Wake draws and hands to an opener: a reply whose address is not
+// a plain web address comes through as a refusal, never as the address.
+func mcpSignInReply(ev Event, r *wireControlResp) (Event, bool) {
+	raw := r.Response.AuthURL
+	if raw == "" {
+		return ev, false
+	}
+	ev.Kind = KindMCPReply
+	ev.Text = r.Subtype
+	res := &MCPResult{Ask: MCPAskSignIn, Error: r.Error}
+	if webAddress(raw) {
+		res.AuthURL = raw
+	} else {
+		res.Error = MCPUnopenableAddress
+	}
+	ev.MCP = res
+	return ev, true
+}
+
+// webAddress is an http or https address with a host, in printable ASCII only: no
+// space, control, format or non-ASCII character a terminal or a command line could
+// read as more than the address, and nothing an opener could take for a flag.
+func webAddress(s string) bool {
+	for _, r := range s {
+		if r < 0x21 || r > 0x7e {
+			return false
+		}
+	}
+	u, err := url.Parse(s)
+	return err == nil && (u.Scheme == "http" || u.Scheme == "https") && u.Host != ""
 }
 
 // hasHeaders is whether a config's headers are an object with something in it. An
@@ -474,6 +545,10 @@ type wireControlBody struct {
 	// list, is the discriminator. See mcpStatusReply.
 	MCPServers *[]wireMCPStatus `json:"mcpServers"`
 
+	// An mcp_authenticate receipt's payload, known by the address's presence. Only
+	// the address is read: the listener port and the state are claude's own.
+	AuthURL string `json:"authUrl"`
+
 	// An initialize receipt's commands, the session's slash commands before any
 	// turn has sent an init. Raw so a shape this build cannot read costs the
 	// facts and never the receipt: the handshake's reply must always reach the
@@ -563,6 +638,9 @@ func controlResponseEvent(f wireFrame, raw json.RawMessage) Event {
 	// Rewind and MCP status receipts are known by a payload key's presence, and
 	// are checked first so neither falls through to the mode/generic path.
 	if ev, ok := mcpStatusReply(ev, f.Response); ok {
+		return ev
+	}
+	if ev, ok := mcpSignInReply(ev, f.Response); ok {
 		return ev
 	}
 	if ev, ok := filesRewindReply(ev, f.Response); ok {

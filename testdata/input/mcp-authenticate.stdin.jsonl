@@ -1,0 +1,6 @@
+{"type":"control_request","request_id":"auth-01","request":{"subtype":"mcp_authenticate","serverName":"scratch"}}
+{"type":"control_request","request_id":"auth-02","request":{"subtype":"mcp_authenticate","serverName":"nosuch"}}
+{"type":"control_request","request_id":"auth-03","request":{"subtype":"mcp_authenticate","serverName":"plain"}}
+{"type":"control_request","request_id":"auth-04","request":{"subtype":"mcp_oauth_callback_url","serverName":"scratch","callbackUrl":"http://localhost:1/callback?code=x\u0026state=y"}}
+{"type":"control_request","request_id":"auth-05","request":{"subtype":"mcp_oauth_callback_url","serverName":"scratch","callbackUrl":"http://localhost:51539/callback?code=pasted\u0026state=qvasPGhxfiAd3CGMEHwX7vmuhw9loPM-n4fMeT0wp2w"}}
+{"type":"control_request","request_id":"auth-06","request":{"subtype":"mcp_clear_auth","serverName":"scratch"}}

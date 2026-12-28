@@ -6,7 +6,6 @@ package ui
 // in it. See title.go.
 
 import (
-	"errors"
 	"strings"
 	"sync"
 	"testing"
@@ -162,29 +161,9 @@ func TestTheTitleIsWrittenOncePerChangeNeverPerFrame(t *testing.T) {
 	}
 }
 
-// A hand-over gives the terminal to a child for as long as it runs, and the
-// child may have titled it; the title is written again when it comes back,
-// whether or not the sign-in finished.
-func TestTheTitleIsWrittenAgainAfterAHandOver(t *testing.T) {
-	for _, m := range []mcpSignedInMsg{
-		{Session: "s1", Server: "x", Err: errors.New("cancelled")},
-		{Session: "s1", Server: "x"},
-	} {
-		out := &syncBuffer{}
-		a := nudged(t, titledRoom(t, out, "atlas"))
-		_, cmd := a.mcpSignedIn(m)
-		var wg sync.WaitGroup
-		runAll(cmd, &wg)
-		allFinished(t, &wg)
-		if got, want := out.String(), titleSet("atlas")+titleSet("atlas"); !strings.HasPrefix(got, want) {
-			t.Errorf("after a hand-over (err %v) the terminal got %q, want it to begin %q", m.Err, got, want)
-		}
-	}
-}
-
-// Two title commands can run at once - a rename's behind a hand-over's
-// re-assert - and the terminal must keep the newer: an older write that would
-// land after it is skipped, in the order the commands were asked for.
+// Two title commands can run at once and the terminal must keep the newer: an
+// older write that would land after it is skipped, in the order the commands
+// were asked for.
 func TestAnOlderTitleNeverLandsAfterANewerOne(t *testing.T) {
 	out := &syncBuffer{}
 	older := writeTitle(out, "atlas")
@@ -193,18 +172,6 @@ func TestAnOlderTitleNeverLandsAfterANewerOne(t *testing.T) {
 	_ = older()
 	if got := out.String(); got != titleSet("dev") {
 		t.Errorf("the terminal got %q, want only %q", got, titleSet("dev"))
-	}
-	out = &syncBuffer{}
-	a := nudged(t, titledRoom(t, out, "dev"))
-	_, cmd := a.mcpSignedIn(mcpSignedInMsg{Session: "s1", Server: "x", Err: errors.New("cancelled")})
-	a = a.applyFrame(fleetReport("ops"))
-	notice.Reset()
-	nudged(t, a) // the rename's write lands first
-	var wg sync.WaitGroup
-	runAll(cmd, &wg) // then the hand-over's older re-assert
-	allFinished(t, &wg)
-	if got, want := out.String(), titleSet("dev")+titleSet("ops"); got != want {
-		t.Errorf("after a re-assert and a rename the terminal got %q, want %q", got, want)
 	}
 }
 

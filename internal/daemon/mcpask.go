@@ -29,6 +29,12 @@ func (a *agent) askMCP(p pending) error {
 		err = a.sess.MCPServers(id)
 	case rpc.FrameMCPReconnect:
 		err = a.sess.MCPReconnect(id, f.Text)
+	case rpc.FrameMCPSignIn:
+		err = a.sess.MCPAuthenticate(id, f.Text)
+	case rpc.FrameMCPCallback:
+		err = a.sess.MCPCallbackURL(id, f.Text, f.URL)
+	case rpc.FrameMCPSignOut:
+		err = a.sess.MCPClearAuth(id, f.Text)
 	default:
 		err = a.sess.MCPSetEnabled(id, f.Text, f.Kind == rpc.FrameMCPEnable)
 	}

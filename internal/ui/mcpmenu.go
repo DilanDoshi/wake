@@ -23,7 +23,8 @@ package ui
 // parks (its first press stays visible for the kill switch's invariant). The
 // keys are intercepted above App.key's switch, so it adds no legend entry.
 //
-// Signing in is mcpauth.go's: the one action the session cannot do headless.
+// Signing in is mcpauth.go's and mcpsigninview.go's: the session answers with the address to sign
+// in at, and the page waits there - no terminal is handed over.
 
 import (
 	"fmt"
@@ -51,6 +52,7 @@ const (
 	mcpDetail
 	mcpTools
 	mcpTool
+	mcpSignIn // the sign-in page, over a server's own
 )
 
 // mcpAction is one row of a server's page, in Claude Code's words.
@@ -65,14 +67,6 @@ const (
 	actEnable    mcpAction = "Enable"
 	actDisable   mcpAction = "Disable in this project"
 	actBack      mcpAction = "Back"
-)
-
-// The busy words of the two actions no daemon reply answers - a sign-in holds the
-// terminal, a sign-out runs claude once - beside the core.MCPAsk* words the
-// others wait on.
-const (
-	mcpAskSignIn = "sign-in"
-	mcpAskClear  = "sign-out"
 )
 
 // What a finished action says, in Claude Code's words (2.1.354), as a notice.
@@ -95,31 +89,36 @@ type MCPMenu struct {
 	Action  int    // the detail view's action, or the tools view's row
 	Busy    string // the ask in flight on Server, until its reply lands
 	Result  string // why the last action did not work, shown under the page's rows
+	Note    string // what the last action left that is no failure, muted under the page's rows
 
-	// AfterSignIn is the reconnect Busy waits on being a finished sign-in's, which
-	// the sweep's notice answers rather than "Reconnected to".
-	AfterSignIn bool
+	// ThenSignIn is a sign-out Busy waits on being the first half of a re-authentication:
+	// a connected server has no change of state to show a sign-in finishing, so it is
+	// signed out first and signed in when that is done.
+	ThenSignIn bool
+
+	// Page is the sign-in page's own state while Level is mcpSignIn.
+	Page mcpSignInPage
 }
 
 func (m MCPMenu) Open() bool { return m.Session != "" }
 
 // idle is the menu with nothing in flight: Busy, and what rides on it, go together.
-func (m MCPMenu) idle() MCPMenu { m.Busy, m.AfterSignIn = "", false; return m }
+func (m MCPMenu) idle() MCPMenu { m.Busy, m.ThenSignIn = "", false; return m }
 
 // waitsOnDaemon is an ask in flight that a daemon reply will answer, and so a
-// gap may have eaten: a sign-in or a sign-out is the terminal's or a process's.
-func (m MCPMenu) waitsOnDaemon() bool {
-	return m.Busy != "" && m.Busy != mcpAskSignIn && m.Busy != mcpAskClear
-}
+// gap may have eaten.
+func (m MCPMenu) waitsOnDaemon() bool { return m.Busy != "" }
 
-// mcpState is everything /mcp keeps on the App: the menu, cmd/wake's terminal
-// hand-off, a sign-in's fleet sweep, and the asks a reply owes the daemon -
-// written by mcpFollowUp, because observe returns only an App.
+// mcpState is everything /mcp keeps on the App: the menu, a sign-in's fleet sweep, the
+// asks a reply owes the daemon and the commands it owes the window (the browser to open,
+// the next check) - written by mcpFollowUp, because observe returns only an App - and
+// how many sign-in pages have been opened, so a tick knows which page it belongs to.
 type mcpState struct {
 	menu     MCPMenu
-	handOver HandOver
 	sweep    mcpSweep
 	owed     []rpc.Frame
+	cmds     []tea.Cmd
+	attempts int
 }
 
 // mcp opens the menu for the agent the command names and asks it for its
@@ -219,6 +218,10 @@ func (a App) mcpMenuKey(m tea.KeyMsg) (App, tea.Cmd, bool) {
 	if !menu.Open() || menu.Pane != a.focus {
 		return a, nil, false
 	}
+	if menu.Level == mcpSignIn {
+		next, cmd := a.mcpSignInKey(menu, m)
+		return next, cmd, true
+	}
 	if m.Type == tea.KeyCtrlC {
 		model, cmd, _ := a.closeMCP().park()
 		return model.(App), cmd, true
@@ -311,7 +314,7 @@ func (a App) mcpRun(menu MCPMenu, i int) (App, tea.Cmd) {
 		a.mcpUI.menu = menu
 		return a, nil
 	}
-	menu.Action, menu.Result = i, ""
+	menu.Action, menu.Result, menu.Note = i, "", ""
 	s, _ := menu.server()
 	kind, ask := "", ""
 	switch acts[i] {
@@ -323,10 +326,15 @@ func (a App) mcpRun(menu MCPMenu, i int) (App, tea.Cmd) {
 		menu.Level, menu.Action = mcpList, 0
 		a.mcpUI.menu = menu
 		return a, nil
-	case actAuth, actReauth:
-		return a.authenticate(menu, s)
+	case actAuth:
+		kind, ask = rpc.FrameMCPSignIn, core.MCPAskSignIn
+	case actReauth:
+		kind, ask = rpc.FrameMCPSignIn, core.MCPAskSignIn
+		if s.State == core.MCPConnected { // see MCPMenu.ThenSignIn
+			kind, ask, menu.ThenSignIn = rpc.FrameMCPSignOut, core.MCPAskSignOut, true
+		}
 	case actClear:
-		return a.clearAuthentication(menu, s)
+		kind, ask = rpc.FrameMCPSignOut, core.MCPAskSignOut
 	case actReconnect:
 		kind, ask = rpc.FrameMCPReconnect, core.MCPAskReconnect
 	case actEnable:
@@ -350,20 +358,21 @@ func (a App) observedMCP(sessionID string, ev core.Event) App {
 	a = a.sweepSaw(sessionID, r)
 	menu := a.mcpUI.menu
 	if !menu.Open() || menu.Session != sessionID {
-		return a
+		return a.lateSignOut(sessionID, r)
 	}
 	if r.Ask == core.MCPAskServers {
 		on := menu.selected()
 		menu.Loaded, menu.Servers = true, r.Servers
+		menu.Page.Asked = false
 		menu.Cursor = clamp(menu.Cursor, 0, max(len(r.Servers)-1, 0))
 		if _, still := menu.server(); menu.Level != mcpList && !still {
 			menu.Level = mcpList
 		}
 		a.mcpUI.menu = menu.keptOn(on)
-		return a
+		return a.pageChecked()
 	}
 	if r.Server != menu.Server || r.Ask != menu.Busy {
-		return a
+		return a.lateSignOut(sessionID, r)
 	}
 	return a.mcpActionLanded(menu, r)
 }
@@ -404,9 +413,20 @@ func (m MCPMenu) keptOn(was mcpAction) MCPMenu {
 // reconnect that worked closes the menu on a line, one that did not stays on
 // the page saying so, and a switch on or off goes back to the list. Every
 // outcome but a closed menu asks for a fresh list, so the page shows the live state.
+// A sign-in's, a pasted address's and a sign-out's answers are mcpauth.go's.
 func (a App) mcpActionLanded(menu MCPMenu, r core.MCPResult) App {
-	afterSignIn := menu.AfterSignIn
+	then := menu.ThenSignIn
 	menu = menu.idle()
+	switch {
+	case r.Ask == core.MCPAskSignIn:
+		return a.signInAnswered(menu, r)
+	case r.Ask == core.MCPAskCallback:
+		return a.pasteAnswered(menu, r)
+	case r.Ask == core.MCPAskSignOut:
+		return a.signOutAnswered(menu, r, then)
+	case menu.Level == mcpSignIn: // the reconnect an accepted paste asked for
+		return a.pageReconnected(menu, r)
+	}
 	list := rpc.Frame{Kind: rpc.FrameMCPList, SessionID: menu.Session}
 	switch {
 	case r.Error != "" && r.Ask == core.MCPAskReconnect:
@@ -415,9 +435,7 @@ func (a App) mcpActionLanded(menu MCPMenu, r core.MCPResult) App {
 	case r.Error != "":
 		menu.Result = r.Error
 	case r.Ask == core.MCPAskReconnect:
-		if !afterSignIn { // a sign-in's own closing line comes from its sweep
-			notice.Report(mcpReconnected, r.Server)
-		}
+		notice.Report(mcpReconnected, r.Server)
 		return a.closeMCP()
 	default:
 		menu.Level, menu.Action = mcpList, 0
@@ -433,14 +451,15 @@ func (a App) oweMCP(f rpc.Frame) App {
 }
 
 // mcpFollowUp writes what the folds owed the daemon: a fresh list after an
-// action landed, and a sweep's reconnects. Run from settle.
+// action landed, and a sweep's reconnects - and runs what they owed the window.
+// Run from settle.
 func (a App) mcpFollowUp() (App, tea.Cmd) {
-	if len(a.mcpUI.owed) == 0 {
+	if len(a.mcpUI.owed) == 0 && len(a.mcpUI.cmds) == 0 {
 		return a, nil
 	}
-	owed := a.mcpUI.owed
-	a.mcpUI.owed = nil
-	return a, a.write(mcpFailed, owed...)
+	owed, cmds := a.mcpUI.owed, a.mcpUI.cmds
+	a.mcpUI.owed, a.mcpUI.cmds = nil, nil
+	return a, tea.Batch(append(cmds, a.write(mcpFailed, owed...))...)
 }
 
 // reconciledMCP closes a menu whose agent has stopped running and drops a
@@ -463,9 +482,10 @@ func (a App) forgotMCP() App {
 	if menu.Open() {
 		if menu.waitsOnDaemon() {
 			menu = menu.idle()
-			menu.Result = mcpNoAnswer
-			a.mcpUI.menu = menu
+			menu = menu.saying(mcpNoAnswer)
 		}
+		menu.Page.Asked = false
+		a.mcpUI.menu = menu
 		a = a.oweMCP(rpc.Frame{Kind: rpc.FrameMCPList, SessionID: menu.Session})
 	}
 	// Not reported as failing: their answers are unknown, not refusals.
@@ -489,10 +509,10 @@ func (a App) mcpRefused(id, why string) App {
 	case !menu.Open() || menu.Session != id:
 	case !menu.Loaded:
 		a = a.closeMCP()
-	case menu.waitsOnDaemon():
+	case menu.waitsOnDaemon() || menu.Level == mcpSignIn:
 		menu = menu.idle()
-		menu.Result = why
-		a.mcpUI.menu = menu
+		menu.Page.Asked = false
+		a.mcpUI.menu = menu.saying(why)
 	}
 	sw := a.mcpUI.sweep
 	if sw.asked[id] || sw.redial[id] {

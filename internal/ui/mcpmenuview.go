@@ -165,6 +165,11 @@ func (m MCPMenu) View(width, maxRows int) string {
 	if maxRows < 3 {
 		return HintStyle.Render(ansi.Truncate(m.title(), w, ellipsis))
 	}
+	// The key line is under the page whatever its height: only the page scrolls.
+	hint := []string{""}
+	for _, row := range strings.Split(ansi.Wrap(m.keyHint(), inner, ""), "\n") {
+		hint = append(hint, mutedLine(row, inner))
+	}
 	var lines []string
 	focus := 0
 	switch m.Level {
@@ -174,13 +179,10 @@ func (m MCPMenu) View(width, maxRows int) string {
 		lines, focus = m.toolLines(inner)
 	case mcpTool:
 		lines, focus = m.toolPage(inner), 0
+	case mcpSignIn:
+		lines, focus = m.signInLines(inner, maxRows-2-len(hint)), 0
 	default:
 		lines, focus = m.listLines(inner)
-	}
-	// The key line is under the page whatever its height: only the page scrolls.
-	hint := []string{""}
-	for _, row := range strings.Split(ansi.Wrap(m.keyHint(), inner, ""), "\n") {
-		hint = append(hint, mutedLine(row, inner))
 	}
 	lines = append(windowed(lines, focus, maxRows-2-len(hint)), hint...)
 	body := lipgloss.NewStyle().PaddingLeft(1).Render(strings.Join(lines, "\n"))
@@ -189,7 +191,7 @@ func (m MCPMenu) View(width, maxRows int) string {
 
 // mcpAliasKeys are the keys the menu binds and its key line leaves off: ↵, which
 // the lines write as enter, and ⌃C, which closes it and parks.
-const mcpAliasKeys = "↵ is the enter the lines above name · ⌃C closes the menu and parks the agent in front of you"
+const mcpAliasKeys = "↵ is the enter the lines above name · ⌃C closes the menu and parks the agent in front of you, except on the sign-in page, where it stops waiting and parks nobody"
 
 // The key lines, in Claude Code's words, under the page as Claude's are.
 func (m MCPMenu) keyHint() string {
@@ -200,6 +202,8 @@ func (m MCPMenu) keyHint() string {
 		return "↑/↓ to navigate · enter to view · esc to go back"
 	case mcpTool:
 		return "esc to go back"
+	case mcpSignIn:
+		return mcpSignInKeys
 	}
 	return "↑/↓ to navigate · enter to view · esc to close"
 }

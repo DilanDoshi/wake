@@ -4,18 +4,15 @@ package main
 
 // The terminal's focus reports (DECSET 1004, asked for by tea.WithReportFocus)
 // through the kill switch's pipe: whole, never as keys, never in the way of the
-// emergency exit, and off around a child that owns the terminal.
+// emergency exit.
 
 import (
-	"errors"
-	"io"
 	"os"
-	"os/exec"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
-	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/x/term"
 	"github.com/creack/pty"
 )
@@ -166,7 +163,7 @@ func TestAFocusReportNeitherStartsNorStopsTheEmergencyExit(t *testing.T) {
 // Mutation check: a pump that held the report (alignedCut treating its final
 // byte as unfinished) fails the first wait; one that dropped it, the second.
 func TestTheKillSwitchPassesFocusReportsThroughAndStillFires(t *testing.T) {
-	r := newHandOverRig(t)
+	r := newKillSwitchRig(t)
 	for _, report := range []string{reportLost, reportGained} {
 		r.type_(t, report)
 		r.awaitForwarded(t, report)
@@ -182,56 +179,21 @@ func TestTheKillSwitchPassesFocusReportsThroughAndStillFires(t *testing.T) {
 	}
 }
 
-// markedHandOver brackets the hand-over's Run with markers in the bytes Bubble Tea
-// wrote, so their order against the mode switches is readable.
-type markedHandOver struct {
-	tea.ExecCommand
-	out *syncBuffer
+// killSwitchRig is a kill switch reading a real pty in raw mode, the way armKillSwitch leaves one, with what
+// it forwards to Bubble Tea collected.
+type killSwitchRig struct {
+	ptmx, tty *os.File
+	k         *killSwitch
+	forwarded chan string
+	exits     *atomic.Int32
 }
 
-func (m markedHandOver) Run() error {
-	_, _ = io.WriteString(m.out, "<RUN>")
-	err := m.ExecCommand.Run()
-	_, _ = io.WriteString(m.out, "</RUN>")
-	return err
-}
-
-type handedBack struct{ err error }
-
-type handOverModel struct{ run tea.ExecCommand }
-
-func (m handOverModel) Init() tea.Cmd {
-	return tea.Exec(m.run, func(err error) tea.Msg { return handedBack{err} })
-}
-
-func (m handOverModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
-	if _, ok := msg.(handedBack); ok {
-		return m, tea.Quit
-	}
-	return m, nil
-}
-
-func (handOverModel) View() string { return "" }
-
-// A child that owns the terminal gets it with focus reporting off, and Wake gets
-// it back with the reporting on: otherwise `claude mcp login` is sent `^[[I` and
-// `^[[O` whenever the window moves, at a prompt that echoes them.
-//
-// It is Bubble Tea's release and restore that do it, around the hand-over's Run;
-// this pins that they keep doing so across the kill switch's own suspend and
-// resume, which is what a Bubble Tea upgrade could change. It reads Bubble Tea's
-// writes, not the tty the child is handed, so it cannot see what Wake's own
-// hand-over might write there.
-//
-// Mutation check: a Bubble Tea that skipped the release (or the restore) fails the
-// second (or fifth) wait.
-func TestTheHandOverSwitchesFocusReportingOffForTheChildAndBackOn(t *testing.T) {
+func newKillSwitchRig(t *testing.T) killSwitchRig {
+	t.Helper()
 	ptmx, tty, err := pty.Open()
 	if err != nil {
 		t.Fatalf("open a pty: %v", err)
 	}
-	t.Cleanup(func() { _ = ptmx.Close(); _ = tty.Close() })
-	go func() { _, _ = io.Copy(io.Discard, ptmx) }() // what the child prints has somewhere to go
 	cooked, err := term.MakeRaw(tty.Fd())
 	if err != nil {
 		t.Fatalf("raw mode: %v", err)
@@ -240,44 +202,49 @@ func TestTheHandOverSwitchesFocusReportingOffForTheChildAndBackOn(t *testing.T) 
 	if err != nil {
 		t.Fatalf("input pipe: %v", err)
 	}
-	t.Cleanup(func() { _ = pipe.Close(); _ = feed.Close() })
-	k := newKillSwitch(tty, tty, cooked, pipe, feed)
-	k.exit = func() {}
-	k.startReading()
-	go k.pump()
-	go k.forward()
-	t.Cleanup(func() { stopPump(k) })
-
-	out := &syncBuffer{}
-	run := markedHandOver{ExecCommand: k.handOver(exec.Command("true"), "Signing in"), out: out}
-	p := tea.NewProgram(handOverModel{run: run}, tea.WithInput(k.Input()), tea.WithOutput(out),
-		tea.WithReportFocus(), tea.WithoutSignalHandler())
-	done := make(chan error, 1)
-	go func() { _, err := p.Run(); done <- err }()
-	select {
-	case err := <-done:
-		if err != nil && !errors.Is(err, tea.ErrProgramKilled) {
-			t.Fatalf("the program ended with %v", err)
+	r := killSwitchRig{ptmx: ptmx, tty: tty, forwarded: make(chan string, 64), exits: &atomic.Int32{}}
+	r.k = newKillSwitch(tty, tty, cooked, pipe, feed)
+	r.k.exit = func() { r.exits.Add(1) }
+	go r.k.pump()
+	go r.k.forward()
+	go func() {
+		buf := make([]byte, 256)
+		for {
+			n, err := pipe.Read(buf)
+			if n > 0 {
+				r.forwarded <- string(buf[:n])
+			}
+			if err != nil {
+				return
+			}
 		}
-	case <-time.After(testTimeout):
-		p.Kill()
-		t.Fatalf("the hand-over never came back; wrote %q", out.String())
+	}()
+	// The master closes first: that ends the pump's read, and the pipe's reader after it.
+	t.Cleanup(func() {
+		_ = ptmx.Close()
+		_ = tty.Close()
+		_ = pipe.Close()
+	})
+	return r
+}
+
+func (r killSwitchRig) type_(t *testing.T, s string) {
+	t.Helper()
+	if _, err := r.ptmx.Write([]byte(s)); err != nil {
+		t.Fatalf("typing %q: %v", s, err)
 	}
+}
 
-	written := out.String()
-	at := 0
-	for _, want := range []struct{ what, mark string }{
-		{"asks the terminal to report focus", "\x1b[?1004h"},
-		{"switches it off for the child", "\x1b[?1004l"},
-		{"runs the child", "<RUN>"},
-		{"takes the child back", "</RUN>"},
-		{"switches it back on", "\x1b[?1004h"},
-		{"leaves it off on exit", "\x1b[?1004l"},
-	} {
-		i := strings.Index(written[at:], want.mark)
-		if i < 0 {
-			t.Fatalf("the program never %s (%q) after byte %d of %q", want.what, want.mark, at, written)
+func (r killSwitchRig) awaitForwarded(t *testing.T, want string) {
+	t.Helper()
+	deadline := time.After(testTimeout)
+	got := ""
+	for !strings.Contains(got, want) {
+		select {
+		case s := <-r.forwarded:
+			got += s
+		case <-deadline:
+			t.Fatalf("Bubble Tea never received %q (got %q)", want, got)
 		}
-		at += i + len(want.mark)
 	}
 }

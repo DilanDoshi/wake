@@ -62,7 +62,7 @@ The owner's real fleet runs on `~/.wake`, and the owner's login and usage allowa
   batch (it only moves when a turn's `rate_limit_event` lands). **At about 70% stop and tell the
   orchestrator; at 95% never continue.** Tiny turns cost almost nothing, so it is the other sessions that
   move it.
-- **Do not touch the operator's login or MCP state**: no `/login`, `/reauth`, `claude mcp login`, Authenticate
+- **Do not touch the operator's login or MCP state**: no `/login`, `/reauth`, Authenticate
   or `mcp toggle`. Viewing `/mcp` is fine.
 - **No `make ci`, no `go test ./...`.** A targeted `go test -run` is fine. No `ScheduleWakeup` fallback timers.
 - **Kill only PIDs you started, by literal PID**, then confirm with `ps -p`. No `pkill`, no `killall`: `ps`

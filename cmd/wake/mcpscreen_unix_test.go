@@ -4,8 +4,13 @@ package main
 
 import (
 	"fmt"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
+	"time"
+
+	"github.com/hinshun/vt10x"
 )
 
 // /mcp on a real terminal draws the agent's own servers, grouped and marked.
@@ -54,8 +59,7 @@ func TestAServersPageIsClaudeCodesAtTwoWidths(t *testing.T) {
 }
 
 // A remote server offers both ways to change its sign-in; Clear authentication
-// runs claude's sign-out, closes the menu on Claude's sentence and has the agent
-// reconnect, with no terminal given away.
+// asks the session to sign out and closes the menu on Claude's sentence.
 func TestClearAuthenticationOnScreen(t *testing.T) {
 	withScriptedAgent(t, scriptMCP)
 	t.Setenv("WAKE_SOCKET", tempSocket(t))
@@ -92,48 +96,124 @@ func TestReconnectOnScreen(t *testing.T) {
 	}
 }
 
-// openHiggsfield opens the menu and the needs-auth server's detail view.
-func openHiggsfield(t *testing.T) *screen {
+// openHiggsfield opens the menu and the needs-auth server's detail view, with a browser that opens
+// nothing (the fake `open`, whose log is returned) and a file that, once it exists, is the operator
+// approving the sign-in. A real `open` must never be on a sign-in test's PATH: the page asks for one.
+func openHiggsfield(t *testing.T) (s *screen, opened, approve string) {
 	t.Helper()
 	withScriptedAgent(t, scriptMCP)
+	g := withFakeGh(t)
+	approve = filepath.Join(t.TempDir(), "approved")
+	t.Setenv(approveEnv, approve)
 	t.Setenv("WAKE_SOCKET", tempSocket(t))
-	s := startWakeInAConversation(t, 120, 36)
+	s = startWakeInAConversation(t, 120, 36)
 	s.await("ready")
 	s.send("/mcp\r")
 	s.await("needs sign-in")
 	s.send("\x1b[B\r") // down to higgsfield (second by name), open it
 	s.await("Authenticate")
-	return s
+	return s, g.log, approve
 }
 
-// Authenticate hands the real terminal to claude's own sign-in: what is typed
-// reaches it (a pipe would have been refused), Wake comes back afterwards, and
-// the agent is reconnected on the new login.
-func TestAuthenticateHandsTheTerminalToTheSignInAndComesBack(t *testing.T) {
-	s := openHiggsfield(t)
+// mouseReporting is whether the terminal the screen emulates is being asked for mouse reports.
+func mouseReporting(s *screen) bool {
+	s.term.Lock()
+	defer s.term.Unlock()
+	return s.term.Mode()&vt10x.ModeMouseMask != 0
+}
+
+// awaitOpened waits for the fake browser opener to have been handed an address with want in it.
+func awaitOpened(t *testing.T, log, want string) {
+	t.Helper()
+	deadline := time.Now().Add(testTimeout)
+	for time.Now().Before(deadline) {
+		if raw, _ := os.ReadFile(log); strings.Contains(string(raw), want) {
+			return
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+	raw, _ := os.ReadFile(log)
+	t.Fatalf("the browser was never asked to open %q (asked: %q)", want, raw)
+}
+
+// Authenticate signs in on Wake's own screen: the page shows the link, the browser is asked to open it, the
+// window is never handed away - and when the browser approves, success appears on its own and the page
+// closes on Claude's sentence.
+func TestAuthenticateSignsInOnWakesOwnScreen(t *testing.T) {
+	s, opened, approve := openHiggsfield(t)
+	if !mouseReporting(s) {
+		t.Fatal("the terminal is not being asked for mouse reports before the sign-in")
+	}
 	s.send("\r")
-	s.await("Signing in to higgsfield for Wake")
-	s.await("Paste the redirect URL here")
-	s.send("hello\r")
-	// Wake has the terminal back, the agent reconnected, and the refreshed
-	// detail view shows the server connected.
+	s.await("Waiting for you to sign in")
+	s.await("http://127.0.0.1:18931/authorize")
+	awaitOpened(t, opened, "http://127.0.0.1:18931/authorize")
+	for _, want := range []string{"Authenticate with higgsfield", "esc to cancel", "paste the URL"} {
+		if !strings.Contains(s.text(), want) {
+			t.Errorf("the sign-in page does not show %q:\n%s", want, s.dump())
+		}
+	}
+	if err := os.WriteFile(approve, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
 	s.await("Signed in and connected to higgsfield.")
-	if got := s.text(); strings.Contains(got, "stdin isn't a terminal") {
-		t.Fatalf("the sign-in was handed a pipe, not the terminal:\n%s", s.dump())
+	if got := s.text(); strings.Contains(got, "Signing in to higgsfield for Wake") || strings.Contains(got, "MCP · higgsfield") {
+		t.Errorf("the screen was handed away, or the page stayed:\n%s", s.dump())
+	}
+	if !mouseReporting(s) {
+		t.Error("the terminal stopped being asked for mouse reports after the sign-in")
 	}
 }
 
-// ⌃C at the sign-in's prompt is the sign-in's: it cancels that, and Wake - which
-// the same two bytes would close outright once it has the terminal back - stays.
-func TestCtrlCAtTheSignInCancelsItAndNotWake(t *testing.T) {
-	s := openHiggsfield(t)
+// esc stops waiting: back on the server's page with what stopping leaves, the window still Wake's.
+func TestEscStopsTheSignInWait(t *testing.T) {
+	s, _, _ := openHiggsfield(t)
 	s.send("\r")
-	s.await("Paste the redirect URL here")
-	s.send("\x03\x03")
-	s.await("did not finish")
-	// A fragment: the whole line is wider than the screen and would wrap.
-	if got := s.text(); strings.Contains(got, "closed without parking anything") {
-		t.Fatalf("⌃C⌃C at the child's prompt fired Wake's emergency exit:\n%s", s.dump())
+	s.await("Waiting for you to sign in")
+	s.send("\x1b")
+	s.await("Stopped waiting.")
+	if got := s.text(); strings.Contains(got, "Waiting for you to sign in") || !strings.Contains(got, "❯ Authenticate") || !strings.Contains(got, "later approval") {
+		t.Errorf("esc did not go back to the server's page:\n%s", s.dump())
+	}
+	if !mouseReporting(s) {
+		t.Error("mouse reporting went with the sign-in page")
+	}
+}
+
+// ⌃C on the page is the page's: it stops waiting, parks nobody, and Wake - which two of them in a row would
+// close outright - stays.
+func TestCtrlCOnTheSignInPageCancelsItAndParksNobody(t *testing.T) {
+	s, _, _ := openHiggsfield(t)
+	s.send("\r")
+	s.await("Waiting for you to sign in")
+	s.send("\x03")
+	s.await("Stopped waiting.")
+	if got := s.text(); strings.Contains(got, "parked") || strings.Contains(got, "closed without parking anything") {
+		t.Fatalf("⌃C on the sign-in page parked an agent or closed Wake:\n%s", got)
+	}
+}
+
+// A pasted redirect address claude accepts is followed by a reconnect, and that is the sign-in.
+func TestAPastedAddressSignsIn(t *testing.T) {
+	s, _, _ := openHiggsfield(t)
+	s.send("\r")
+	s.await("Waiting for you to sign in")
+	s.send("http://localhost:51539/callback?code=good&state=fakestate\r")
+	s.await("Signed in and connected to higgsfield.")
+	if got := s.text(); strings.Contains(got, "MCP · higgsfield") {
+		t.Errorf("the page stayed after the paste was accepted:\n%s", s.dump())
+	}
+}
+
+// One claude refuses stays on the page in claude's own words, and the box takes another.
+func TestARefusedPasteStaysOnThePage(t *testing.T) {
+	s, _, _ := openHiggsfield(t)
+	s.send("\r")
+	s.await("Waiting for you to sign in")
+	s.send("http://localhost:1/callback?code=bad&state=x\r")
+	s.await("Callback URL not accepted")
+	if got := s.text(); !strings.Contains(got, "Waiting for you to sign in") {
+		t.Errorf("a refused paste left the page:\n%s", s.dump())
 	}
 }
 

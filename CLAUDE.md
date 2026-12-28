@@ -112,9 +112,17 @@ screen-scrapes** — all state comes from structured JSON on stdout.
 - **`/mcp`** draws Claude Code 2.1.354's own pages for one agent (matched by hand): the list, a server's page, its tools
   and a tool's page, live from the running session
   (`mcp_status`/`mcp_reconnect`/`mcp_toggle`, replies sent only to the asking window). Reconnect closes the menu on
-  `Reconnected to X.`; Enable/Disable return to the list; Authenticate hands the real terminal to `claude mcp login <server>`,
-  then reconnects every live agent stuck on that server; Clear authentication runs `claude mcp logout -- <name>` and
-  reconnects the asking agent. Re-authenticate and Clear authentication go only to a connected or failed remote server (a URL target) that has no static
+  `Reconnected to X.`; Enable/Disable return to the list. **Authenticate signs in on Wake's own screen** (owner's 2026-12-28
+  go; no terminal is handed over): the session answers `mcp_authenticate` with the address to sign in at, Wake opens it
+  (`openurl.go`, the web fence) and draws a sign-in page over the server's - the link in full, a paste box for the redirect
+  address (`mcp_oauth_callback_url`, then a reconnect), `c` copy and `o` open again while the box is empty, `esc` or `⌃C` stop
+  waiting (`⌃C` parks nobody). A headless claude sends **no event when a sign-in finishes or fails**, so the page asks that one agent
+  for its servers every 2 s, up to 5 min, and the server turning connected is the finish (a ruled exception to "no poll", see the
+  non-negotiables); **a denial in the browser is never reported** and the page says so. A finish closes the menu on
+  `Signed in and connected to X.` and reconnects every other live agent stuck on that server. Re-authenticate on a connected server
+  signs it out first (no change of state would show the sign-in finishing). Clear authentication is `mcp_clear_auth`: the menu closes on
+  `Authentication cleared for X…` with nothing reconnected (the session already reads the server as wanting a sign-in).
+  `internal/ui/mcpauth.go`, `mcpsigninview.go`. Re-authenticate and Clear authentication go only to a connected or failed remote server (a URL target) that has no static
   headers and is not a connector or a `--mcp-config` server; Authenticate goes to any server that needs sign-in but a connector. The daemon fills `Location` from the scope and the agent's start directory. The status
   carries no protocol, auth state or tool descriptions, so none are drawn. **Every agent opens with Claude's `initialize` handshake**, which is what makes a
   headless session load the operator's claude.ai connectors; the daemon then reconnects each one
@@ -122,7 +130,7 @@ screen-scrapes** — all state comes from structured JSON on stdout.
   The reply also names the agent's slash commands, which feed the `/` menu before its first turn; a report leaves a
   parked or ended session's list out (`agent.snapshot`), and a window folds an empty list as no news.
   A connector not signed in points at claude.ai, and the banner's count leaves connectors out.
-  `internal/ui/mcpmenu.go`, `mcpdetailview.go`, `mcpauth.go`.
+  `internal/ui/mcpmenu.go`, `mcpdetailview.go`, `mcpauth.go`, `mcpsigninview.go`.
 - **`/wake-name <name>`** renames a running named fleet (the owner's 2026-10-24 ask): the daemon moves
   `~/.wake/fleets/<old>` to `<new>` and leaves a link at `<old>`, through which everything started before
   the rename still reaches the fleet - agents' `WAKE_SOCKET`, the manager's tools, the daemon's own files.
@@ -152,7 +160,7 @@ screen-scrapes** — all state comes from structured JSON on stdout.
   titles its terminal `sing-dev`; the unnamed fleet reads `default`, a hand-set socket outside
   `~/.wake/fleets` reads `wake`, and a `/wake-name` retitles every window. One OSC 2 per change through the
   terminal writer from a command, never in a frame (`App.dueTitle`: one string compare per message, the
-  name sanitised where it is folded), written again after a hand-over. The shell's title is kept on the
+  name sanitised where it is folded). The shell's title is kept on the
   xterm title stack: `converseModel` pushes before Bubble Tea and `handBack` pops past the seal, the
   emergency exit pops too; which terminals honour the pop is `decisions.md`'s (2026-11-01).
   `internal/ui/title.go`.
@@ -321,7 +329,7 @@ Violating one is a design regression, not a style nit.
 | Rule | Why |
 |---|---|
 | **Not a terminal emulator or multiplexer.** No PTY, no VT100, no browser panes, no arbitrary shells. | Chasing it is how this project dies at 40%. |
-| **Cheap to leave open.** No per-frame work that could be per-change, no poll where a wait will do, no process on a timer. | A per-agent cost multiplies by 30. |
+| **Cheap to leave open.** No per-frame work that could be per-change, no poll where a wait will do, no process on a timer. **One ruled exception** (the owner's 2026-12-28 go, `decisions.md`): the `/mcp` sign-in page's 2-second check, because a headless claude reports no sign-in finishing, so there is nothing to wait on; it runs only while the operator's own page is up, asks one agent, takes no model turn and stops at success, 5 minutes or `esc`. | A per-agent cost multiplies by 30. |
 | **Only `internal/core`'s nine airlock files know Claude's JSON** — `protocol.go`, `wire.go`, `vocabulary.go`, `encode.go`, `localreply.go` for the text replies of local commands (owner's 2026-09-27 ruling), `control.go` for the control requests Wake writes and their receipts (2026-10-02), `ask.go` for an interactive ask's kind and payload (2026-10-07), `account.go` for the signed-in account in Claude's config file, a usage limit's reset (2026-10-17), the session window (2026-10-24) and whether claude is signed in at all, `claude auth status`'s answer (2026-12-12), and `state.go` for claude's own word on whether a session is running, idle or asking (2026-12-23). | Stays Codex-ready. Enforced by `airlock_test.go`, which also pins the file set. |
 | **Claude's CLI identity flags are spelled only in `internal/core/argv.go`** — `--session-id`, `--resume`, `--fork-session`, `--continue`. Use `core.SessionArgvMarkers`. | Enforced by `argv_test.go` tree-wide. |
 | **`attention.go` stays a pure function.** | Hardest logic; testable without spawning. |
@@ -565,9 +573,8 @@ One line each; the full argument is in the named file or `docs/notes/decisions.m
   (`escprobe_test.go`). Idle+empty → rewind picker, gated fresh on every `esc`. `internal/ui/escape.go`.
 - **The emergency exit is `⌃C⌃C`, read off the tty before Bubble Tea** (`cmd/wake/killswitch.go`),
   because a wedged renderer swallows SIGINT/SIGTERM. ⌃Q is deliberately not watched (it collided with
-  the armed park). **It pauses for a terminal hand-over** (`cmd/wake/handover.go`): while
-  `claude mcp login` owns the tty, the pump stops, cooked mode is restored and signals are muted —
-  all or nothing. Handing the terminal over (like `git commit` to an editor) is not a PTY.
+  the armed park). **Nothing hands the terminal over**: the `/mcp` sign-in used to give it to `claude mcp login`
+  (pausing this pump, BUG-86's mouse reports lost with Bubble Tea's release), and now stays on Wake's own screen.
 - **A pane that holds the keys is always drawn**; every focus change goes through `App.refocus`.
 - **A window the terminal reports blurred draws no caret and no focus colour** (owner's 2026-11-18 ask).
   `tea.WithReportFocus` (DECSET 1004) delivers `BlurMsg`/`FocusMsg`; the zero value is focused, so a
@@ -579,8 +586,7 @@ One line each; the full argument is in the named file or `docs/notes/decisions.m
   either over a window without focus). Bubble Tea decodes a report only as all that is left of a read,
   so the kill switch moves one that shares a read with a click's mouse reports to its end (`focusLast`:
   those and nothing else, and never inside an open bracketed paste), and **ignores reports for ⌃C⌃C** — they are the terminal's, not the
-  operator's; the emergency restore writes `?1004l`; a hand-over has Bubble Tea's release and restore
-  around it and starts from a key, which has already healed the window. `internal/ui/windowfocus.go`,
+  operator's; the emergency restore writes `?1004l`. `internal/ui/windowfocus.go`,
   `decisions.md` (2026-11-18).
 
 **Rewind**
@@ -704,7 +710,7 @@ One line each; the full argument is in the named file or `docs/notes/decisions.m
   drawing stale), nothing re-lays out until the drop, and a frame with no live drag is untouched. An agent's **Shift-click**
   opens below the focused pane as `⌃B` does; Wake asks the terminal to deliver one with XTSHIFTESCAPE
   (`CSI > 1 s`, in the title stack's push) and gives it back (`CSI > 0 s`) on the ordinary exit, the
-  emergency exit and around a hand-over - not after a SIGKILL or a panic Bubble Tea does not recover, as with
+  emergency exit - not after a SIGKILL or a panic Bubble Tea does not recover, as with
   the mouse modes and the title stack - which costs a Shift-drag native selection in the terminals that hold
   Shift back. Ten clicks make ten columns in a window that carries more than one: nothing caps them and the window slides. `internal/ui/agentdrag.go`,
   `agentdragdraw.go`, `cmd/wake/shiftescape.go`.
@@ -846,7 +852,7 @@ One line each; the full argument is in the named file or `docs/notes/decisions.m
   in `resetText`'s clock. Claude's status word is never drawn; a status past the warning reads `usage limit reached`; a
   window type Wake has no name for is left unnamed. `internal/ui/ratelimit.go`, `decisions.md` (2026-12-22).
 - **A friend's picture is sent once, never in a frame**: every frame as a quiet Kitty virtual placement from
-  `Init` (after the alt screen is entered) and again after a hand-over re-enters it (`mcpSignedIn`); after that
+  `Init` (after the alt screen is entered); after that
   it is unicode-placeholder text, each cell carrying its own colour (the image id), so a selection leaves it as
   drawn and a copy drops it; until it is written the corner draws the sprite (`friendsSentMsg`). Its 3 frames
   step every 400ms off the wall clock while an agent works, on beat.go's heartbeat; no timer.
@@ -1068,7 +1074,7 @@ One line each; the full argument is in the named file or `docs/notes/decisions.m
   is recorded in the tool's answer (`core.ManagerStart`) and drawn in main chat, live and on a restore; at an effort and
   model when the operator asks, a prompt rule), and group
   (`set_team`, which adds, or with `leave: true` removes one team, or `none` clears all, and `set_color`)** — nothing else on the fleet. Rename, label, park, wake, fork, import,
-  stop, allow/deny, mode and the four MCP frames are refused, each argued in
+  stop, allow/deny, mode and the seven MCP frames are refused, each argued in
   `cmd/wake/mcpguard_test.go`. All tool output goes through `mcp.oneLine`.
 - **It relays the operator's `@"session" …` with `SendMessage`, its one built-in, unfenced** (owner's
   2026-10-03 ruling, the accepted risk in `decisions.md`): a room draft whose leading mention names
@@ -1135,7 +1141,7 @@ yet says so in bold.**
 |---|---|
 | Entrypoint, verbs | `cmd/wake/main.go` · `fleets.go` (`--fleet`, `wake fleets`) · `fleetend.go` (what a stop's removal came to) · bare `wake`: `openroom.go` · `--max-agents`: `maxagents.go` · the reopen frame: `reopen.go` (pty tests `reopenscreen_unix_test.go`) · attach/detach: `attach.go` · `match.go` · `fork.go` · `import.go` · `status.go` · `statusteam.go` · `stop.go` · `manager.go` · `mcp.go` · `ensuremanager.go` · `setupterminal.go` · `termsetupprompt.go` · `signin.go` (the room's wait on Claude's config file) · `internal/termsetup/` · `--no-api-key`: `noapikey.go` · where a login came from: `internal/core/credential.go`, `internal/ui/envcredential.go` (pty test `cmd/wake/envcredentialscreen_unix_test.go`) |
 | Click setup and check | `internal/termsetup/clicks.go` (kinds, statuses, what each click is for and its keys) · `knowledge_clicks.go` (each terminal's answer) · `clicks_audit.go` (Ghostty's refusing settings) · `clicks_probe.go` (the check's state) · `clicks_report.go` (the report, and the section `setup-terminal` prints) · `cmd/wake/setupclicks.go` (the verb's half) · `clickcheck.go` (the program) · pty test `cmd/wake/clickcheckscreen_unix_test.go` · `internal/termsetup/wrap.go` (`Wrap`, `Fit`, `snippet`, `MinWrapWidth`) · `cmd/wake/setupwidth.go` (the width and the prose printers) · pty test `cmd/wake/setupterminalwidthscreen_unix_test.go` |
-| Emergency exit, terminal hand-over | `cmd/wake/killswitch.go` (and `alignedPipe`, the pipe Bubble Tea reads, and `focusLast`; `pipequeue_unix.go`/`_other.go`) · `handover.go` · `shiftescape.go` (Shift-clicks asked for, and given back on every way out) |
+| Emergency exit | `cmd/wake/killswitch.go` (and `alignedPipe`, the pipe Bubble Tea reads, and `focusLast`; `pipequeue_unix.go`/`_other.go`) · `shiftescape.go` (Shift-clicks asked for, and given back on every way out) |
 | Window focus (blur hides the caret and accent) | `internal/ui/windowfocus.go` · `Composer.windowBlurred` (`composer.go`) · `composersFocused` (`panes.go`) · `ResumePicker.windowBlurred` · tests `internal/ui/windowfocus_test.go`, `cmd/wake/focusreport_unix_test.go`, `focuslastprop_unix_test.go` (50,000 random reads), `focuspaste_unix_test.go`, pty `cmd/wake/focusscreen_unix_test.go` |
 | Claude JSON airlock | `internal/core/protocol.go` · `wire.go` · `vocabulary.go` · `encode.go` · `localreply.go` (`/model`, `/list-agents`, `/rename` replies, bash mode's `!cmd` records, a skill call's record read back as typed, a local command's invocation record, a peer's relays-others trailer (`peerEvent`); Wake's `Peer` is `peers.go`) · `control.go` (interrupt, mode, rewind, stop, MCP requests and their receipts) · `ask.go` (what a permission request asks: kind, questions, plan) · `account.go` (the signed-in account, a usage limit's reset, the session window, `claude auth status`'s answer) · `state.go` (claude's own word on a session: running, idle or requires_action) |
 | One agent | `internal/core/session.go` · write path `write.go` · argv `argv.go` · ending `ending.go` · process `process.go` · the `/list-agents` one-shot: `process.go`'s `ListAgentsCommand`, `argv.go`'s `listAgentsArgv` |
@@ -1150,7 +1156,7 @@ yet says so in bold.**
 | Mouse, selection, clipboard | `internal/ui/mouse.go` · `agentdrag.go` (a sidebar agent's click, drag, drop zones and Shift-click) · `agentdragdraw.go` (the tag and the outline) · `selection.go` · `copytext.go` · `composersel.go` · `screensel.go` · `multiclick.go` · `edgescroll.go` · `composercursor.go` · `composerdelete.go` · `composerscroll.go` (the wheel over a tall draft) · `composerwordmove.go` (⌥←/⌥B with no word to move to) · `clipboard.go` · `cmd/wake/output.go` · pty tests `cmd/wake/draftwheelscreen_unix_test.go`, `sidebardragscreen_unix_test.go`, `shiftescapescreen_unix_test.go` |
 | Ping | `internal/ui/ping.go` (the edge, the arms, the write) · `cmd/wake/ping.go` (which signal this terminal gets) · tests `internal/ui/ping_test.go`, `cmd/wake/ping_test.go`, pty `cmd/wake/pingscreen_unix_test.go` (the raw bytes; `asTerminal` makes the binary believe it runs in a given terminal) |
 | Terminal title | `internal/ui/title.go` · the stack push and pop around the program in `cmd/wake/attach.go`'s `converseModel`, the emergency exit's in `killswitch.go`'s `restoreTerminal` · pty test `cmd/wake/titlescreen_unix_test.go` |
-| `/mcp` menu | `internal/core/mcpcontrol.go` · `mcpask.go` · `encode.go`'s `EncodeMCP*` · `internal/rpc/mcp.go` · `internal/daemon/mcpask.go` · `internal/ui/mcpmenu.go` · `mcpmenuview.go` · `mcpdetailview.go` (a server's page, its tools, a tool's page) · `mcpauth.go` · `ctrlw.go` (⌃W over a menu) · `internal/daemon/mcplocation.go` (a server's config location) · `cmd/wake/handover.go` · `testdata/stream/mcp-control.jsonl`, `initialize.jsonl`, `mcp-connectors.jsonl`, `mcp-status-2-1-354.jsonl` |
+| `/mcp` menu | `internal/core/mcpcontrol.go` · `mcpask.go` · `encode.go`'s `EncodeMCP*` · `internal/rpc/mcp.go` · `internal/daemon/mcpask.go` · `internal/ui/mcpmenu.go` · `mcpmenuview.go` · `mcpdetailview.go` (a server's page, its tools, a tool's page) · `mcpauth.go` (sign-in, sign-out, the check, the sweep) · `mcpsigninview.go` (the sign-in page) · `openurl.go` · `ctrlw.go` (⌃W over a menu) · `internal/daemon/mcplocation.go` (a server's config location) · `testdata/stream/mcp-authenticate-2-1-358.jsonl`, `testdata/input/mcp-authenticate.stdin.jsonl`, `mcp-control.jsonl`, `initialize.jsonl`, `mcp-connectors.jsonl`, `mcp-status-2-1-354.jsonl` |
 | Sending | `internal/ui/send.go` · `queue.go` (what claude has queued) · `recall.go` (take back, send now) · `recallchat.go` (`↑` and `⌃]` in a group chat; pty test `cmd/wake/takebackchatscreen_unix_test.go`) · `mention.go` (what a leading `@` means, `blank`: a mention with nothing after it is held, and `mentionedTarget`: a target-command aimed at a name nobody live answers to; pty test `cmd/wake/barementionscreen_unix_test.go`) · `imagedrop.go` · findings `docs/superpowers/notes/2026-10-02-mid-turn-delivery-findings.md` |
 | Slash commands | `internal/ui/slash.go` · `slashtables.go` (the room's, target and bare-only command tables) · `slashhelp.go` (each command's help line) · `help.go`/`helpcontent.go`/`helpdraw.go` (`/wake-help`) · `statuscmd.go` · `friendsmenu.go` (`/friends`) · `fleetname.go` (`/wake-name`) · `new.go`/`newflags.go` · `resume.go`/`resumepicker.go`/`resumefill.go` (the picker's rows read behind it)/`resumeticks.go` (its ticks, `⌃A`, the cap; pty test `cmd/wake/resumeticksscreen_unix_test.go`) · `jumppicker.go` (`⌃F` and `/jump`; pty test `cmd/wake/jumpscreen_unix_test.go`) · `searchbox.go`, `searchboxdraw.go`, `searchland.go` (`/search`: the box, its rows, and landing on a hit; pty test `cmd/wake/searchscreen_unix_test.go`) · `queryedit.go` (the jump box's and `/resume`'s filter line: caret, edit keys, paste at the caret) · `fork.go` (`/fork`) · `chatcmd.go` (`/chat`) · `agentfind.go` (finding an agent by its name) · `quit.go` · `teamverbs.go` (a team's park, quit and resume; pty test `cmd/wake/teamverbsscreen_unix_test.go`) · `quitconfirm.go` (the team-quit confirm, drawn as a card) · `choicepicker.go` (`/model` and `/effort`: rows, filter, tick, keys; pty tests `cmd/wake/modelmenuscreen_unix_test.go`, `pickerscreen_unix_test.go`) · `querybox.go` (the frame `⌃F` and those menus share) · `service.go` · `adopt.go` · `color.go` · `team.go` (`/team`, `leave`; pty test `cmd/wake/severalteamsscreen_unix_test.go`) · `board.go` · `authapp.go` (`core.AuthStatusArgs` is shared by its check and the daemon's one-shot) · `signin.go` (the not-signed-in pin; pty test `cmd/wake/signinscreen_unix_test.go`) · `reauth.go` · `apirecover.go` · `picker.go` · `statusmemory.go` (`/status`'s memory rows) · `teampause.go` (`/pause`; pty test `cmd/wake/teampausescreen_unix_test.go`) · `prsmenu.go`, `prsrows.go`, `prsdraw.go`, `openurl.go` (`/prs`; pty test `cmd/wake/prsmenuscreen_unix_test.go`, its fake gh `fakegh_test.go`) · `usagemenu.go`, `usagedraw.go` (`/usage`; daemon `spend.go`, `usageask.go`; rpc `usage.go`; core `plan.go`; pty test `cmd/wake/usagemenuscreen_unix_test.go`) |
 | Legend, arms, escape, rewind | `internal/ui/legend.go` · `detach.go` · `escape.go` · `rewind.go` · `rewindmenu.go` (the code/conversation step) · `prompts.go` · `mode.go` · `bypass.go` (the confirm before plan and bypass for an opted-in agent, its marker; pty test `cmd/wake/bypassscreen_unix_test.go`, fixtures `testdata/stream/mode-bypass-*.jsonl`) · frames `internal/rpc/rewind.go` · daemon `rewindtargets.go`, `rewindfiles.go`, `rewindmarker.go` · findings `docs/superpowers/notes/2026-10-02-file-rewind-findings.md` |
@@ -1280,6 +1286,7 @@ corpus captured at 2.1.226–2.1.329. A fixture's `init` names its version. Find
 | Plan limits | `--print --safe-mode --tools "" --no-session-persistence --name wake-usage --settings '{"crossSessionInbound":"refuse"}'` + stream-json, one `/usage` line (verified 2.1.353) |
 | Mid-turn delivery | a user line written mid-turn needs no flag; `priority:"now"` + `origin:{kind:"human"}` for send-now; `cancel_async_message` takes one back (verified 2.1.288; the cancel re-checked on 2.1.347, 2026-12-16) |
 | Session state | no flag: the env var `CLAUDE_CODE_EMIT_SESSION_STATE_EVENTS=1` (set by `core.agentEnv` unless the operator names it) makes a headless claude send `system/session_state_changed` (verified 2.1.357) |
+| MCP sign-in | no flag, no terminal: the control requests `mcp_authenticate`, `mcp_oauth_callback_url` and `mcp_clear_auth` (undocumented; seen on 2.1.358, shapes in `mcp-authenticate-2-1-358.jsonl`) |
 | File checkpoints | no flag: the env var `CLAUDE_CODE_ENABLE_SDK_FILE_CHECKPOINTING=true` (`-p` ignores the setting); restored by the `rewind_files` control request (verified 2.1.288) |
 
 ### Traps
@@ -1439,8 +1446,17 @@ corpus captured at 2.1.226–2.1.329. A fixture's `init` names its version. Find
 - **`/clear` leaves running background work running** (2.1.319+): `task_updated` and `task_notification` arrive
   under the new session id (`testdata/stream/clear-keeps-background.jsonl`). A claude older than that killed it
   and may have sent no ending, so its row would stay until the agent ends - the corpus has no such recording.
-- `claude mcp login` refuses a non-terminal stdin and has no headless control request — hence the
-  hand-over.
+- **A headless claude signs an MCP server in and out itself** (2.1.358, undocumented: the Agent SDK's types list none of
+  these): `mcp_authenticate {serverName}` answers in about 0.2 s with `authUrl` (and a loopback port claude listens on; it
+  opens **no browser**, Wake does), `mcp_oauth_callback_url {serverName, callbackUrl}` is the paste fallback (an accepted one
+  stores the token but the status stays needs-auth until `mcp_reconnect`), `mcp_clear_auth {serverName}` forgets one (the status
+  reads needs-auth at once). **No frame says a sign-in finished or failed** - only `mcp_status` turning `connected`, a few
+  seconds after the browser approves; a denial in the browser or a server refusing the code leaves it needs-auth with no message
+  (`claude mcp login` printed `OAuth error: access_denied`; this route cannot). There is no cancel request, each call listens on
+  a new port, and a late approval still signs in. An unsupported subtype answers `Unsupported control request subtype: …`.
+  `testdata/stream/mcp-authenticate-2-1-358.jsonl` (reconstructed from the shapes probed 2026-12-26 and scrubbed; **not** a raw
+  recording: a real claude under a scratch HOME is banned since the keychain dialogs of 2026-12-26),
+  `docs/superpowers/notes/2026-12-28-mcp-signin-findings.md`.
 - **A line written mid-turn is read at the next tool boundary** with no priority at all; during a text-only
   reply it waits for the turn's end, and a command always does. `now` backgrounds running work only with
   `origin:{kind:"human"}` and only with nothing queued ahead of it; otherwise it ends the turn at the
@@ -1475,7 +1491,7 @@ corpus captured at 2.1.226–2.1.329. A fixture's `init` names its version. Find
 - **Nothing parallel. No dead code.** A guard's domain is what can *arrive*.
 - **Immutable by default**, especially `attention` and `router`.
 - **Small files: 200–400 typical, 800 hard max.** The two largest non-test files are
-  `internal/core/vocabulary.go` at 798 and `internal/daemon/server.go` at 795 — derived by
+  `internal/core/vocabulary.go` at 798 and `internal/daemon/server.go` at 796 — derived by
   `TestCLAUDEmdNamesTheTwoLargestNonTestFiles`. Split by subject, never by line count.
 - **Functions under 50 lines. Nesting under 4 levels.**
 - **Handle every error explicitly.** A malformed JSON line logs and skips. Under a TUI, failures go

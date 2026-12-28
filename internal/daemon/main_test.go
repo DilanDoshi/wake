@@ -763,6 +763,16 @@ func fakeMCP(sid string) int {
 			fmt.Printf(`{"type":"control_response","response":{"subtype":"error","request_id":%q,"error":"Server status: needs-auth"}}`+"\n", id)
 		case strings.Contains(line, `"subtype":"mcp_toggle"`):
 			fmt.Printf(`{"type":"control_response","response":{"subtype":"success","request_id":%q}}`+"\n", id)
+		case strings.Contains(line, `"subtype":"mcp_authenticate"`): // the shapes of mcp-authenticate-2-1-358.jsonl
+			fmt.Printf(`{"type":"control_response","response":{"subtype":"success","request_id":%q,"response":{"authUrl":"http://127.0.0.1:18931/authorize?response_type=code\u0026state=s","requiresUserAction":true,"callbackExpected":true,"redirectScheme":"localhost","state":"s","callbackPort":51539}}}`+"\n", id)
+		case strings.Contains(line, `"subtype":"mcp_oauth_callback_url"`):
+			if strings.Contains(line, "code=good") {
+				fmt.Printf(`{"type":"control_response","response":{"subtype":"success","request_id":%q}}`+"\n", id)
+			} else {
+				fmt.Printf(`{"type":"control_response","response":{"subtype":"error","request_id":%q,"error":"Callback URL not accepted: it belongs to a different sign-in attempt"}}`+"\n", id)
+			}
+		case strings.Contains(line, `"subtype":"mcp_clear_auth"`):
+			fmt.Printf(`{"type":"control_response","response":{"subtype":"success","request_id":%q,"response":{}}}`+"\n", id)
 		default:
 			emitText(sid, "echo: "+line)
 			emitResult(sid)
