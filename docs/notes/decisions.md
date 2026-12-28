@@ -9068,7 +9068,7 @@ and `deferred.md`'s 2026-08-28 request is its source.
 ## 2026-12-28 — `/mcp` signs a server in on Wake's own screen, with no terminal handed over (the owner, via wake-orch; mockups approved the same day)
 
 The owner's ask (2026-12-26): sign in as Claude Code's own `/mcp` does, without leaving Wake. His picks from the mockups
-(`/tmp/wake-mockups/mcp-signin.html`): a 2-second check while the page is open, a page that says plainly that a denial in the
+(real renders of the real binary with a throwaway prototype, 2026-12-28): a 2-second check while the page is open, a page that says plainly that a denial in the
 browser does not come back, the menu closing on the one `Signed in and connected to X.` line, `⌃C` on the page cancelling the wait
 without parking anyone, and the paste box kept.
 
@@ -9098,7 +9098,7 @@ without parking anyone, and the paste box kept.
   reconnect of the asking agent, since an accepted paste stores the token but connects nothing.
 - **What this deletes:** `cmd/wake/handover.go` and the kill switch's pause (a cancellable pump read, cooked mode, muted signals,
   `exitAfterHandOver`), `ui.HandOver`, `mcpSignedIn` and the repaints that followed it (the friends' images, the title, XTSHIFTESCAPE), and
-  the `claude mcp login`/`logout` argv. **BUG-86 (PR #332, the window losing its mouse reports after a sign-in) goes with it**: it was Bubble
+  the `claude mcp login`/`logout` argv. **The bug PR #332 fixes (BUG-86 there: the window losing its mouse reports after a sign-in) goes with it**: it was Bubble
   Tea's `ReleaseTerminal` inside `tea.Exec`, which no longer runs; `TestAuthenticateSignsInOnWakesOwnScreen` reads the terminal's mouse
   mode before and after instead.
 - **Not proved by a real claude.** A real sign-in stores a token in the operator's keychain and a real claude under a scratch `HOME` is

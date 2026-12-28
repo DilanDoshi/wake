@@ -949,21 +949,29 @@ What only a person can see:
 
 ## The /mcp menu — a real sign-in is owed
 
-The menu's data and actions are recorded (`testdata/stream/mcp-control.jsonl`) and the terminal
-hand-off is proven on a pty (`cmd/wake/mcpscreen_unix_test.go`) — against a fake `claude mcp
-login`. What only a real server and a real browser can settle:
+The menu's data and actions are recorded (`testdata/stream/mcp-control.jsonl`), and the sign-in page is proven on a
+pty (`cmd/wake/mcpscreen_unix_test.go`) against a scripted agent that answers `mcp_authenticate`,
+`mcp_oauth_callback_url` and `mcp_clear_auth` in the shapes `testdata/stream/mcp-authenticate-2-1-358.jsonl`
+holds - reconstructed from a probe of 2.1.358 on 2026-12-26, since no real claude has been driven by the build (a
+real sign-in stores a token in the keychain, so it runs only under the real home, on the owner's word). What only a
+real claude, a real server and a real browser can settle:
 
-- [ ] **Authenticate a server that needs it** (`/mcp`, open the page of a `⚠ needs sign-in`
-      server, `↵` on Authenticate). Wake steps aside, `Signing in to <server> for Wake` heads
-      Claude's own sign-in, the browser opens, and approving it brings Wake back with the menu
-      closed on `Signed in and connected to <server>.` on the notice row (` · reconnected on
-      <agents>` follows it when more than one agent was stuck on the server); `/mcp` again shows
-      the server `✔ connected`. **The unverified half:** that a *running* agent picks the fresh
-      token up on `mcp_reconnect` rather than needing a restart — the reconnect after a sign-in
-      rests on it. If the page stays up with `✘ Couldn't reconnect to <server>`, or `/mcp` still
-      shows `⚠ needs sign-in`, park and resume the agent and report it.
-- [ ] **⌃C at the sign-in** cancels the sign-in only: Wake comes back on the server's page with
-      `✘ sign-in did not finish: …` under its rows, the fleet untouched.
+- [ ] **Authenticate a server that needs it** (`/mcp`, open the page of a `⚠ needs sign-in` server, `↵` on
+      Authenticate). The sign-in page shows the link, the browser opens by itself, and approving it closes the menu
+      on `Signed in and connected to <server>.` on the notice row within a few seconds, Wake never leaving the
+      screen (` · reconnected on <agents>` follows when more than one agent was stuck on the server); `/mcp` again
+      shows `✔ connected`. Say how long after the approval it closed. **The unverified half:** that a *running*
+      agent picks the fresh token up on `mcp_reconnect` rather than needing a restart - the sweep of the other
+      agents rests on it. If one stays `⚠ needs sign-in`, park and resume it and report it.
+- [ ] **Deny it in the browser instead.** Nothing comes back (the page says so); `esc` goes back to the server's
+      page. Does it read `needs sign-in` still?
+- [ ] **Approve it after `esc`.** Claude has no cancel, so it should still sign in: `/mcp` reads `connected`.
+- [ ] **⌃C on the page** stops waiting and parks nobody; the agent in front of you keeps running.
+- [ ] **Re-authenticate a connected server** (it is signed out first, then signed in). Does the page reach
+      connected, or does the sign-out leave it asking for ever? (`mcp_authenticate` on a server that is already
+      connected was never probed.)
+- [ ] **Over SSH** (no browser on the box): the page says the browser did not open and keeps the link; paste the
+      address from a browser elsewhere and `↵`. The server connects.
 - [ ] **Two agents stuck on the same server**: signing in from one reconnects both.
 - [ ] **claude.ai connectors reach a new agent.** With a connector signed in on claude.ai (Gmail,
       say), start an agent and open `/mcp` on it: the **claude.ai** section lists it `✔ connected`
@@ -1109,25 +1117,6 @@ The suite drives the pin against a fake claude and a rewritten config file
 - [ ] **Sign out and in again as the same account** (`claude auth logout`, then `claude auth login`) with
       a window open and the pin showing. Does the pin go by itself, or only on `/login`? If claude rewrites
       no byte of its config for the same account, the watch never fires (`deferred.md`).
-
-## An MCP server's sign-in from `/mcp` — what only a real claude and a real browser show
-
-The suite answers `mcp_authenticate`, `mcp_oauth_callback_url` and `mcp_clear_auth` with a fake in the shapes
-`mcp-authenticate-2-1-358.jsonl` holds, reconstructed from what 2.1.358 answered on 2026-12-26; no real claude
-has been driven by the build (a real sign-in stores a token in the keychain, so it is run only under the real
-home, on the owner's word).
-
-- [ ] **`/mcp` → a remote server that needs sign-in → Authenticate.** The page shows the link, the browser opens
-      by itself, and when you approve it the page closes on `Signed in and connected to X.` within a few
-      seconds, with Wake never leaving the screen. Say how long after the approval it closed.
-- [ ] **Deny it in the browser instead.** Nothing comes back (the page says so); `esc` goes back to the server's
-      page. Say whether the server's page then reads `needs sign-in` still.
-- [ ] **Approve it after `esc`.** Claude has no cancel, so it should still sign in: open `/mcp` and read
-      `connected`.
-- [ ] **Re-authenticate a connected server** (it is signed out first, then signed in). Does the page reach
-      connected, or does the sign-out leave it asking for ever?
-- [ ] **Over SSH** (no browser on the box): the page says the browser did not open and keeps the link; paste the
-      address from a browser elsewhere and ↵. The server connects.
 
 ## A new user's terminal — what only a real cmux window shows
 

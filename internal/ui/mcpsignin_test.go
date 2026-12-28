@@ -200,6 +200,7 @@ func TestAStaleTickDoesNothing(t *testing.T) {
 	}
 	_ = m
 	a = pressMenu(a, keyEsc)
+	rec.taken(t) // esc's own fresh list ask
 	_, cmd = a.Update(mcpSignInTickMsg{Session: "s1", Server: "higgsfield", Gen: 1})
 	if msgs := drainBatch(cmd); len(msgs) != 0 || len(rec.taken(t)) != 0 {
 		t.Errorf("a tick for a cancelled page did something: %v", msgs)
@@ -292,6 +293,7 @@ func TestThePageGivesUpAfterFiveMinutes(t *testing.T) {
 func TestEscStopsWaitingAndSaysWhatThatLeaves(t *testing.T) {
 	a, rec, _ := signingIn(t)
 	a = pressMenu(a, keyEsc)
+	rec.taken(t) // esc's own fresh list ask (TestEscAsksForAFreshListOnTheWayOut)
 	if a.mcpUI.menu.Level != mcpDetail {
 		t.Fatalf("level = %v, want the server's page", a.mcpUI.menu.Level)
 	}
@@ -670,5 +672,73 @@ func TestThePageFitsANarrowAndAShortPane(t *testing.T) {
 	}
 	if !linkWhole(stripANSI(strings.Join(menu.signInLines(44, 40), "\n")), signInLink) {
 		t.Error("the link is cut in a narrow pane that has the rows for it")
+	}
+}
+
+// The page's paste box is text being typed: ⌃W is a dead key there, as it is over the jump box, so a
+// delete-a-word reflex does not close the conversation and throw the half-typed address away.
+func TestCtrlWOnTheSignInPageIsADeadKey(t *testing.T) {
+	a, _, _ := signingIn(t)
+	a = pasteInto(a, "http://localhost:51539/callback?code=ab")
+	next, _ := pressKey(a, keyCtrlW)
+	if next.focus != "s1" || !next.grid.Has("s1") {
+		t.Errorf("⌃W closed the pane under the paste box (focus %q)", next.focus)
+	}
+	if menu := next.mcpUI.menu; menu.Level != mcpSignIn || menu.Page.Draft != "http://localhost:51539/callback?code=ab" {
+		t.Errorf("⌃W changed the page: level %v, draft %q", menu.Level, menu.Page.Draft)
+	}
+}
+
+// An answer to a sign-in the operator already left (esc back to the list within the moment claude takes)
+// opens no page and no browser: the menu is where they put it.
+func TestALateSignInAnswerDoesNotOpenAPageOverTheList(t *testing.T) {
+	opened := quietSignIn(t)
+	a, rec := loadedMenu(t)
+	a = pressMenu(openDetail(t, a, 3), keyEnter) // Authenticate, in flight
+	rec.taken(t)
+	a = pressMenu(a, keyEsc) // back to the list before the answer
+	a = deliver(a, signInReply("s1", "higgsfield", signInLink, ""))
+	if a.mcpUI.menu.Level == mcpSignIn || len(*opened) != 0 {
+		t.Errorf("a late answer opened the page (level %v) or the browser %v", a.mcpUI.menu.Level, *opened)
+	}
+	if a.mcpUI.menu.Busy != "" {
+		t.Errorf("the menu still waits on %q after the answer", a.mcpUI.menu.Busy)
+	}
+}
+
+// Re-authenticate signs out first; when the sign-in then fails the server's page must say what claude now
+// reads (signed out), not what it did before.
+func TestARefusedSignInAfterTheSignOutAsksForAFreshList(t *testing.T) {
+	quietSignIn(t)
+	a, rec := remoteMenu(t, 1) // View tools, Re-authenticate
+	a = pressMenu(a, keyEnter)
+	a = deliver(a, mcpReplyFrame("s1", core.MCPResult{Ask: core.MCPAskSignOut, Server: "linear"}))
+	rec.taken(t)
+	deliver(a, signInReply("s1", "linear", "", "Server not found: linear"))
+	if got := sentKinds(rec.taken(t)); !contains(got, rpc.FrameMCPList+" s1 ") {
+		t.Errorf("a refused sign-in wrote %v, want a fresh list", got)
+	}
+}
+
+// esc leaves the page with one fresh list ask, so an approval that landed since the last check shows on the
+// server's page instead of waiting for the operator to reopen it.
+func TestEscAsksForAFreshListOnTheWayOut(t *testing.T) {
+	a, rec, _ := signingIn(t)
+	pressMenu(a, keyEsc)
+	if got := sentKinds(rec.taken(t)); !contains(got, rpc.FrameMCPList+" s1 ") {
+		t.Errorf("esc wrote %v, want a fresh list ask", got)
+	}
+}
+
+// A gap under the paste box says no answer came back; there is no list below it to call fresh.
+func TestAGapSaysItsOwnWordsUnderThePasteBox(t *testing.T) {
+	a, _, _ := signingIn(t)
+	a = pressMenu(pasteInto(a, "http://localhost:1/cb?code=x"), keyEnter) // a paste in flight
+	a = a.notedGap(3)
+	a, cmd := a.settle()
+	drainBatch(cmd)
+	text := pageText(a)
+	if !strings.Contains(text, "no answer came back") || strings.Contains(text, "list below") {
+		t.Errorf("the page's gap line is wrong:\n%s", text)
 	}
 }

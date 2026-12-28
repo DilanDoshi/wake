@@ -963,8 +963,8 @@ var notWireVocabulary = wordSet([]string{
 	" <",
 	"encode ", "encode mcp reconnect", "encode mcp toggle", "encode mcp callback",
 	"%w: encode %s: empty request id or server", "%w: encode mcp callback: empty request id, server or address",
-	// The two schemes a sign-in address may have (webAddress): Wake's own rule.
-	"http", "https",
+	// The two schemes a sign-in address may begin with (webAddress): Wake's own rule.
+	"http://", "https://",
 	// account.go: where Claude's config file lives (named outside core too),
 	// the reset clause of a usage-limit message, and the parse of its date.
 	"CLAUDE_CONFIG_DIR", ".claude.json",

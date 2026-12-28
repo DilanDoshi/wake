@@ -158,6 +158,9 @@ func (s *Session) answeredMCP(ev Event) Event {
 	if ev.Control != nil {
 		ask.Error = ev.Control.Error
 	}
+	if ask.Ask == MCPAskSignIn && ask.Error == "" && ask.AuthURL == "" {
+		ask.Error = MCPNoAddress
+	}
 	ev.Kind = KindMCPReply
 	ev.Control = nil
 	ev.MCP = &ask

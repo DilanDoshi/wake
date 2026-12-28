@@ -574,7 +574,8 @@ One line each; the full argument is in the named file or `docs/notes/decisions.m
 - **The emergency exit is `⌃C⌃C`, read off the tty before Bubble Tea** (`cmd/wake/killswitch.go`),
   because a wedged renderer swallows SIGINT/SIGTERM. ⌃Q is deliberately not watched (it collided with
   the armed park). **Nothing hands the terminal over**: the `/mcp` sign-in used to give it to `claude mcp login`
-  (pausing this pump, BUG-86's mouse reports lost with Bubble Tea's release), and now stays on Wake's own screen.
+  (pausing this pump, and leaving the window without its mouse reports after Bubble Tea's release: the bug of PR #332),
+  and now stays on Wake's own screen.
 - **A pane that holds the keys is always drawn**; every focus change goes through `App.refocus`.
 - **A window the terminal reports blurred draws no caret and no focus colour** (owner's 2026-11-18 ask).
   `tea.WithReportFocus` (DECSET 1004) delivers `BlurMsg`/`FocusMsg`; the zero value is focused, so a

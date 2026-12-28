@@ -140,6 +140,9 @@ func TestAnAddressWakeWillNotOpenNeverLeavesTheAirlock(t *testing.T) {
 		"a C1 control":      "http://127.0.0.1/a\u009bb",
 		"a bidi override":   "http://127.0.0.1/a\u202eb",
 		"an uppercase flag": "-X http://127.0.0.1/",
+		"a capital scheme":  "HTTP://127.0.0.1/authorize",
+		"a mixed scheme":    "Https://127.0.0.1/authorize",
+		"far too long":      "http://127.0.0.1/" + strings.Repeat("a", 9000),
 	}
 	for name, addr := range cases {
 		body, _ := json.Marshal(map[string]any{"authUrl": addr})
@@ -236,6 +239,26 @@ func TestAReceiptForASignInRequestIsLabelledByTheAsk(t *testing.T) {
 		}
 		if ev.Control != nil {
 			t.Errorf("%s: an MCP reply still carries a generic receipt: %+v", c.name, ev.Control)
+		}
+	}
+}
+
+// A sign-in that claude answers with success and no address has nowhere to send the operator, so it is a
+// refusal and never a page with an empty link (an unprobed shape, which the code must not trust to be absent).
+func TestASignInAnsweredWithNoAddressIsARefusal(t *testing.T) {
+	for name, reply := range map[string]string{
+		"no body":       `{"type":"control_response","response":{"subtype":"success","request_id":"ID"}}`,
+		"an empty body": `{"type":"control_response","response":{"subtype":"success","request_id":"ID","response":{}}}`,
+		"an empty one":  `{"type":"control_response","response":{"subtype":"success","request_id":"ID","response":{"authUrl":""}}}`,
+	} {
+		s, buf := mcpSession(t)
+		if err := s.MCPAuthenticate("ID", "scratch"); err != nil {
+			t.Fatal(err)
+		}
+		id, _ := sentRequest(t, buf)
+		ev := s.attribute(onlyEvent(t, strings.Replace(reply, "ID", id, 1), 0))
+		if ev.MCP == nil || ev.MCP.Ask != MCPAskSignIn || ev.MCP.AuthURL != "" || ev.MCP.Error != MCPNoAddress {
+			t.Errorf("%s: MCP = %+v, want a refusal saying there was no address", name, ev.MCP)
 		}
 	}
 }

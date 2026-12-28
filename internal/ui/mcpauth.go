@@ -19,8 +19,8 @@ package ui
 // the sweep asks every other live agent for its servers and reconnects each one stuck on the same
 // server: one sign-in fixes the fleet.
 //
-// This replaced a hand-over of the operator's terminal to `claude mcp login` (BUG-86 was that
-// hand-over leaving the window without its mouse reports): nothing here gives the terminal away.
+// This replaced a hand-over of the operator's terminal to `claude mcp login` (which left the window
+// without its mouse reports, PR #332): nothing here gives the terminal away.
 
 import (
 	"fmt"
@@ -133,7 +133,8 @@ func (a App) signInAnswered(menu MCPMenu, r core.MCPResult) App {
 	if r.Error != "" {
 		menu.Result = r.Error
 		a.mcpUI.menu = menu
-		return a
+		// A re-authentication signed the server out first: the page must say what it is now.
+		return a.oweMCP(rpc.Frame{Kind: rpc.FrameMCPList, SessionID: menu.Session})
 	}
 	a.mcpUI.attempts++
 	menu.Level, menu.Note, menu.Result = mcpSignIn, "", ""
@@ -214,7 +215,8 @@ func (a App) mcpSignInKey(menu MCPMenu, m tea.KeyMsg) (App, tea.Cmd) {
 	switch {
 	case m.Type == tea.KeyEsc || m.Type == tea.KeyCtrlC:
 		a.mcpUI.menu = menu.leavePage(mcpStopped, "")
-		return a, nil
+		// One fresh list on the way out: an approval since the last check shows on the page left to.
+		return a, a.write(mcpFailed, rpc.Frame{Kind: rpc.FrameMCPList, SessionID: menu.Session})
 	case m.Type == tea.KeyEnter:
 		return a.pasteSend(menu)
 	case pg.Draft == "" && m.Type == tea.KeyRunes && !m.Alt && string(m.Runes) == "c":

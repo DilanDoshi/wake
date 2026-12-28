@@ -20,6 +20,10 @@ const (
 // claude named is not a plain web address (see webAddress).
 const MCPUnopenableAddress = "claude sent a sign-in address Wake will not open"
 
+// MCPNoAddress is the refusal a sign-in answered with success and no address becomes: there is nowhere to
+// send the operator.
+const MCPNoAddress = "claude answered the sign-in with no address to open"
+
 // MCPTool is one tool a connected server offers. The session reports no
 // description (recorded against 2.1.281, with tool search on and off), so a
 // name and whether it only reads are all there is to show.

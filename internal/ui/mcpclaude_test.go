@@ -474,7 +474,7 @@ func TestSignInActionsFollowTheKindOfRemoteServer(t *testing.T) {
 		{"needs sign-in, user scope", remote(core.MCPScopeUser, core.MCPNeedsAuth, url, false), []mcpAction{actAuth, actDisable, actBack}},
 		{"needs sign-in, local scope", remote(core.MCPScopeLocal, core.MCPNeedsAuth, url, false), []mcpAction{actAuth, actDisable, actBack}},
 		{"needs sign-in, project scope", remote(core.MCPScopeProject, core.MCPNeedsAuth, url, false), []mcpAction{actAuth, actDisable, actBack}},
-		{"given on the command line (claude mcp cannot find it)", remote(core.MCPScopeDynamic, core.MCPConnected, url, false), plain},
+		{"given on the command line (in no config file: not offered)", remote(core.MCPScopeDynamic, core.MCPConnected, url, false), plain},
 		{"a connector (signed in on claude.ai)", remote(core.MCPScopeClaudeAI, core.MCPConnected, url, false), plain},
 		{"stdio that names a URL", remote(core.MCPScopeUser, core.MCPConnected, "npx -y mcp-remote https://host.example/mcp", false), plain},
 		{"stdio, local scope", remote(core.MCPScopeLocal, core.MCPConnected, "/usr/local/bin/server", false), plain},

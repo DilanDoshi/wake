@@ -176,11 +176,12 @@ func mcpByURL(s core.MCPServerStatus) bool {
 	return false
 }
 
-// mcpSignsIn is a server claude's own sign-in and sign-out can reach, and Claude
-// offers them: a remote one whose sign-in is OAuth, in a config the CLI reads. A
-// static header is its own sign-in (Claude shows it "authenticated" and offers
-// neither action), a connector is signed in on claude.ai, and a --mcp-config server
-// lives in no file `claude mcp` could look it up in.
+// mcpSignsIn is a server the sign-in and sign-out are offered for, as Claude offers
+// them: a remote one whose sign-in is OAuth, in a config file. A static header is its
+// own sign-in (Claude shows it "authenticated" and offers neither action), a connector
+// is signed in on claude.ai, and a --mcp-config server lives in no config file: the
+// route this once took could not find one, and whether a session would sign one in is
+// untested, so it is not offered.
 func mcpSignsIn(s core.MCPServerStatus) bool {
 	return mcpByURL(s) && !s.Headers && s.Scope != core.MCPScopeClaudeAI && s.Scope != core.MCPScopeDynamic
 }
@@ -418,6 +419,9 @@ func (a App) mcpActionLanded(menu MCPMenu, r core.MCPResult) App {
 	then := menu.ThenSignIn
 	menu = menu.idle()
 	switch {
+	case r.Ask == core.MCPAskSignIn && menu.Level != mcpDetail: // the operator left before claude answered
+		a.mcpUI.menu = menu
+		return a
 	case r.Ask == core.MCPAskSignIn:
 		return a.signInAnswered(menu, r)
 	case r.Ask == core.MCPAskCallback:
@@ -471,8 +475,19 @@ func (a App) reconciledMCP() App {
 	return a.prunedSweep()
 }
 
-// mcpNoAnswer is a menu action whose answer may have been lost in a gap.
-const mcpNoAnswer = "no answer came back; the list below is fresh - try again"
+// mcpNoAnswer is a menu action whose answer may have been lost in a gap; mcpNoAnswerHere is the sign-in
+// page's, which has no list under it.
+const (
+	mcpNoAnswer     = "no answer came back; the list below is fresh - try again"
+	mcpNoAnswerHere = "no answer came back - try again"
+)
+
+func (m MCPMenu) noAnswer() string {
+	if m.Level == mcpSignIn {
+		return mcpNoAnswerHere
+	}
+	return mcpNoAnswer
+}
 
 // forgotMCP settles every MCP ask whose answer may have been lost - a frame gap
 // or a reattach - so nothing waits forever on it: the menu stops waiting and
@@ -482,7 +497,7 @@ func (a App) forgotMCP() App {
 	if menu.Open() {
 		if menu.waitsOnDaemon() {
 			menu = menu.idle()
-			menu = menu.saying(mcpNoAnswer)
+			menu = menu.saying(menu.noAnswer())
 		}
 		menu.Page.Asked = false
 		a.mcpUI.menu = menu

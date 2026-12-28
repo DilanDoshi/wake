@@ -444,17 +444,24 @@ func mcpSignInReply(ev Event, r *wireControlResp) (Event, bool) {
 	return ev, true
 }
 
+// maxSignInAddress bounds an address: the page draws it whole, row by row, on every frame.
+const maxSignInAddress = 8 << 10
+
 // webAddress is an http or https address with a host, in printable ASCII only: no
 // space, control, format or non-ASCII character a terminal or a command line could
-// read as more than the address, and nothing an opener could take for a flag.
+// read as more than the address, and nothing an opener could take for a flag. The
+// scheme is lower case, as the opener's own fence (internal/ui's signInArgv) reads it.
 func webAddress(s string) bool {
+	if len(s) > maxSignInAddress || !strings.HasPrefix(s, "http://") && !strings.HasPrefix(s, "https://") {
+		return false
+	}
 	for _, r := range s {
 		if r < 0x21 || r > 0x7e {
 			return false
 		}
 	}
 	u, err := url.Parse(s)
-	return err == nil && (u.Scheme == "http" || u.Scheme == "https") && u.Host != ""
+	return err == nil && u.Host != ""
 }
 
 // hasHeaders is whether a config's headers are an object with something in it. An

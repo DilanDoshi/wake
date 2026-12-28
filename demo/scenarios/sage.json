@@ -1,0 +1,81 @@
+{
+  "_note": "The agent the /mcp sign-in clips run. Its \"mcp\" object is what demo/agent/mcpctl.py answers: harbor-docs needs a sign-in, harbor-db is connected, local-files is a stdio server that is connected, legacy-bridge one that wants a sign-in it cannot have. A sign-in is approved when the file named by WAKE_DEMO_MCP_APPROVE appears (the clip's `open` shim makes it).",
+  "model": "claude-opus-5",
+  "slash_commands": [
+    "compact",
+    "clear",
+    "context",
+    "cost",
+    "model",
+    "effort"
+  ],
+  "opening": {
+    "tokens": 260,
+    "steps": [
+      {
+        "after": 0.4,
+        "text": "Ready. The docs server needs a sign-in; `/mcp` shows it."
+      }
+    ]
+  },
+  "default": {
+    "tokens": 200,
+    "steps": [
+      {
+        "after": 0.5,
+        "text": "Noted."
+      }
+    ]
+  },
+  "mcp": {
+    "authorize": "https://auth.harbor.example/authorize?response_type=code&client_id=wake-demo",
+    "servers": [
+      {
+        "name": "harbor-docs",
+        "url": "https://docs.harbor.example/mcp",
+        "scope": "user",
+        "state": "needs-auth",
+        "tools": [
+          "search_docs",
+          "read_page"
+        ]
+      },
+      {
+        "name": "harbor-db",
+        "url": "https://db.harbor.example/mcp",
+        "scope": "user",
+        "state": "connected",
+        "tools": [
+          "query",
+          "describe_table",
+          "list_tables"
+        ]
+      },
+      {
+        "name": "local-files",
+        "command": "npx",
+        "args": [
+          "-y",
+          "files-mcp"
+        ],
+        "scope": "user",
+        "state": "connected",
+        "tools": [
+          "read_file"
+        ]
+      },
+      {
+        "name": "legacy-bridge",
+        "command": "legacy-bridge",
+        "args": [
+          "--stdio"
+        ],
+        "scope": "user",
+        "state": "needs-auth",
+        "tools": [
+          "call"
+        ]
+      }
+    ]
+  }
+}
