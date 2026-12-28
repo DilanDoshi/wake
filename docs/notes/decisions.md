@@ -9081,7 +9081,7 @@ without parking anyone, and the paste box kept.
 - **A ruled exception to "no poll where a wait will do".** A headless claude sends no frame when a sign-in finishes or fails; the only
   sign is `mcp_status` turning `connected`. So the sign-in page, and only while it is up, asks that one agent for its servers every
   `mcpSignInEvery` (2 s) until the server is connected, `mcpSignInLimit` (5 min, `claude mcp login`'s own limit) or `esc`/`⌃C`: at most
-  150 asks per attempt, no model turn, one at a time (the next tick waits for the last answer), chained from one tick and stopped by the
+  149 asks per attempt (the 150th tick is the limit, and asks nothing), no model turn, one at a time (the next tick waits for the last answer), chained from one tick and stopped by the
   page leaving (a tick carries its page's generation, so a stale one does nothing). The alternative the owner declined was a `↵` "I
   approved it, check now" with no timer.
 - **A denial is not reported, so the page says so** (`A sign-in you deny in the browser does not come back here: esc stops waiting.`):
