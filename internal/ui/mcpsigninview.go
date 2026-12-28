@@ -18,10 +18,11 @@ const (
 	mcpPasteShort  = "Redirect page shows an error? Paste its URL:"
 	mcpPastePrompt = "> "
 
-	mcpOpening   = "Opening your browser. If it does not open, use this link (c to copy · o to open it again):"
-	mcpOpened    = "Opened your browser. If it did not open, use this link (c to copy · o to open it again):"
-	mcpCopied    = "Opened your browser. The link is copied; o opens it again:"
-	mcpNoBrowser = "Wake could not open a browser here (%s). Open this link to sign in (c to copy):"
+	mcpOpening         = "Opening your browser. If it does not open, use this link (c to copy · o to open it again):"
+	mcpOpened          = "Opened your browser. If it did not open, use this link (c to copy · o to open it again):"
+	mcpCopied          = "Opened your browser. The link is copied; o opens it again:"
+	mcpNoBrowser       = "Wake could not open a browser here (%s). Open this link to sign in (c to copy):"
+	mcpNoBrowserCopied = "Wake could not open a browser here (%s). The link is copied; open it to sign in (o tries again):"
 
 	mcpSignInKeys = "↵ submit the pasted URL · c copy link · o open again · esc to cancel"
 )
@@ -45,6 +46,8 @@ func (m MCPMenu) waitRow(width int) string {
 // signInLead is the line above the link: what opening it came to.
 func (m MCPMenu) signInLead() string {
 	switch pg := m.Page; {
+	case pg.OpenErr != "" && pg.Copied:
+		return fmt.Sprintf(mcpNoBrowserCopied, pg.OpenErr)
 	case pg.OpenErr != "":
 		return fmt.Sprintf(mcpNoBrowser, pg.OpenErr)
 	case pg.Copied && pg.Opened:

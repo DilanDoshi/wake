@@ -742,3 +742,14 @@ func TestAGapSaysItsOwnWordsUnderThePasteBox(t *testing.T) {
 		t.Errorf("the page's gap line is wrong:\n%s", text)
 	}
 }
+
+// With no browser the link is the way through, so copying it must show it worked.
+func TestCopyingTheLinkWithNoBrowserSaysSo(t *testing.T) {
+	a, _, _ := signingIn(t)
+	m, _ := a.Update(mcpBrowserMsg{Session: "s1", Server: "higgsfield", Gen: a.mcpUI.menu.Page.Gen, Err: errors.New("none of open is installed")})
+	a, _ = pressKey(m.(App), tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("c")})
+	text := pageText(a)
+	if !strings.Contains(text, "link is copied") || !strings.Contains(text, "none of open is installed") || !linkWhole(text, signInLink) {
+		t.Errorf("copying the link without a browser is not shown:\n%s", text)
+	}
+}
