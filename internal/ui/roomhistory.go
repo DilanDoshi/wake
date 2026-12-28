@@ -166,7 +166,7 @@ func (a App) roomHistoryArrived(f rpc.Frame) App {
 	if a.room.linesFor(f.SessionID) != ask.lines {
 		return a
 	}
-	lines := roomHistoryLines(a.managerStarts(f.SessionID, f.Events), ask.cutoff, a.agentFor)
+	lines := a.withManagerSender(roomHistoryLines(a.managerStarts(f.SessionID, f.Events), ask.cutoff, a.agentFor))
 	return a.eachRoom(func(r Room) Room { return r.Before(lines) })
 }
 
@@ -306,7 +306,12 @@ func roomHistoryLines(events []core.Event, cutoff time.Time, agentOf func(string
 		scratch[ev.SessionID] = next
 		for _, e := range out {
 			by, to := agentOf(ev.SessionID), Agent{}
-			if e.Kind == core.KindCrossSession {
+			switch {
+			case isManagerSend(e):
+				// Sent by the manager (App.withManagerSender names it), read by the
+				// session whose transcript this is.
+				e, to, by = asPeer(e), by, Agent{}
+			case e.Kind == core.KindCrossSession:
 				// Head "sender → recipient". The receiving session is the
 				// transcript this frame came off (by, before the override); the
 				// sender is the from-name. agentOf is keyed by id and a peer's id
@@ -362,9 +367,11 @@ func trimRoomRaw(lines []roomLine) []roomLine {
 //
 // What *is* decidable is multiplicity. One broadcast to N agents is the same
 // text, at the same moment, in N files. So a turn found in two or more
-// transcripts within broadcastWindow comes back once, attributed to nobody -
-// which is how the room draws a turn you typed - and a turn found in one is
-// dropped.
+// transcripts within broadcastWindow comes back once, addressed to the sessions
+// that hold it - and attributed to nobody, which is how the room draws a turn you
+// typed, unless the turn is from after the operator's own sends carried a mark
+// and has none: then it is a message from a sender unknown (managersend.go) - and
+// a turn found in one is dropped.
 //
 // It errs toward silence, which is the safe direction of the two: what it costs
 // is that `@noah do this` does not come back, and what the other direction
@@ -444,7 +451,12 @@ func collapseBroadcasts(lines []roomLine, nextID *uint64) []roomLine {
 			// A peer's message is a first-class room line, not agent prose gated
 			// by an open broadcast: it was drawn in the room when it arrived, so
 			// it comes back on any restore. Its speaker is the sender, set in
-			// roomHistoryLines, not the receiving session's open-turn state.
+			// roomHistoryLines, not the receiving session's open-turn state. The
+			// manager's is public too, and so is the reply it got: live both are drawn.
+			// One taken up mid-turn starts no turn: the turn it joined keeps its own.
+			if managerSent(l.ev.MessageID) && !l.ev.Absorbed {
+				open[l.ev.SessionID] = true
+			}
 			out = append(out, l)
 			continue
 		}
@@ -470,9 +482,9 @@ func collapseBroadcasts(lines []roomLine, nextID *uint64) []roomLine {
 			l = addressedAsSent(l, lines, clusters[i])
 			// The operator's own turn has no speaker, the same way a live echo
 			// into the room does not. Under one agent's name it would read as
-			// that agent quoting you.
+			// that agent quoting you. A turn no mark vouches for is not theirs.
 			l.by = Agent{}
-			out = append(out, l)
+			out = append(out, unsigned(l, lines, clusters[i]))
 		}
 	}
 	return out
@@ -666,35 +678,43 @@ func broadcastRuns(lines []roomLine, copied map[int]int) [][]int {
 // send marked as reaching one session is addressed to the transcript that holds
 // it - a lone direct @name drawn `@name ...` (claude received it with the
 // mention stripped), or the manager's default turn - and a team send is
-// addressed to the members whose transcripts hold it. A broadcast, a turn proved
-// by multiplicity and a send that is not marked solo stay unaddressed: one
-// retained record of an unmarked send may be all that came back of a broadcast.
+// addressed to the members whose transcripts hold it. So is a broadcast found in
+// two or more: it reached the sessions that hold it, and an agent spawned after
+// it has not read it. A turn that one retained record of an unmarked send may be
+// all that came back of stays unaddressed, as does a marked one-session send held
+// by several.
 func addressedAsSent(l roomLine, lines []roomLine, members []int) roomLine {
 	_, direct, room := roomSendOf(l.ev.MessageID)
-	if !room {
-		return l
-	}
-	if roomSendTeam(l.ev.MessageID) {
-		held := make([]string, 0, len(members))
-		for _, k := range members {
-			held = append(held, lines[k].ev.SessionID)
-		}
+	held := heldBy(lines, members)
+	switch {
+	case room && roomSendTeam(l.ev.MessageID):
 		l.to = joinIDs(held)
-		return l
-	}
-	if !direct && !roomSendSolo(l.ev.MessageID) {
-		return l
-	}
-	for _, k := range members {
-		if lines[k].ev.SessionID != l.ev.SessionID {
+	case room && (direct || roomSendSolo(l.ev.MessageID)):
+		if len(held) != 1 {
 			return l
 		}
-	}
-	l.to = l.ev.SessionID
-	if name := l.by.Name; direct && name != "" {
-		l.ev.Text = agentPrefix + name + " " + l.ev.Text
+		l.to = l.ev.SessionID
+		if name := l.by.Name; direct && name != "" {
+			l.ev.Text = agentPrefix + name + " " + l.ev.Text
+		}
+	case len(held) > 1:
+		l.to = joinIDs(held)
 	}
 	return l
+}
+
+// heldBy is the sessions whose transcripts hold a run of lines, once each, in
+// order of first appearance.
+func heldBy(lines []roomLine, members []int) []string {
+	seen := make(map[string]bool, len(members))
+	held := make([]string, 0, len(members))
+	for _, k := range members {
+		if id := lines[k].ev.SessionID; !seen[id] {
+			seen[id] = true
+			held = append(held, id)
+		}
+	}
+	return held
 }
 
 // forkCopies is every restored line that is a fork's copy of a record another

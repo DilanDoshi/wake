@@ -11,7 +11,8 @@ package rpc
 //
 //	bytes 0-3    "wake"           recognises it
 //	byte  4      flags            MessageDirect, MessageResumed, MessageTeam, MessageSolo,
-//	                              MessageReconnected, MessageShell, MessageReopened
+//	                              MessageReconnected, MessageShell, MessageReopened,
+//	                              MessageManager
 //	bytes 5-10   send             shared by every target of one room send
 //	bytes 11-15  target           per target, so a broadcast's copies stay
 //	                              distinct records and only a fork shares one
@@ -56,6 +57,10 @@ const (
 	// MessageReopened rides MessageResumed on a "continue" to an agent that was
 	// mid-turn when its fleet's daemon quit, sent once the fleet is reopened.
 	MessageReopened
+	// MessageManager is a message the manager's send tools wrote, so a restore
+	// and the live echo can draw it as the manager's and never as a turn the
+	// operator typed.
+	MessageManager
 )
 
 // MessageSend is one send: its flags and send bytes, shared by the uuid of
@@ -91,6 +96,21 @@ func (s MessageSend) ID() string {
 	u[6] = u[6]&0x0f | messageVersion<<4
 	u[8] = u[8]&0x3f | 0x80
 	return u.String()
+}
+
+// SendOf is the send a Wake uuid belongs to, so a message written again - a
+// take-back sent now - is one more target of it and a restore reads it as it read
+// the first. False for a uuid that is not Wake's.
+func SendOf(id string) (MessageSend, bool) {
+	send, flags, ok := MessageOf(id)
+	if !ok {
+		return MessageSend{}, false
+	}
+	var s MessageSend
+	copy(s.head[:4], messageMark[:])
+	s.head[4] = flags
+	copy(s.head[5:], send[:])
+	return s, true
 }
 
 // MessageOf reads a uuid as Wake's: which send, its flags, and whether it is

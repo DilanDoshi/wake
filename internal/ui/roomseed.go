@@ -25,7 +25,7 @@ import "github.com/DilanDoshi/wake/internal/core"
 //
 // Deliberately narrow - an assistant reply the agent produced, and a user turn
 // the operator addressed to this agent alone (l.to == id, the FromRoom echo the
-// live DM shows). A broadcast (to == "") and the manager's own lines are left
+// live DM shows). A broadcast (to naming several sessions, or none) and the manager's own lines are left
 // out: seeding either could show a turn the disk read would not, and the seed
 // must never claim more than the authoritative read will. FromRoom is stamped
 // on the user turn so the DM heads it "from chat", the way the live echo is.

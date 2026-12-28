@@ -29,7 +29,9 @@ func splitIDs(key string) iter.Seq[string] { return strings.SplitSeq(key, focusS
 //
 // focus == "" is the unfocused room and admits everything, so the filter is the
 // identity until a target resolves. A user line (the operator's own turn) is
-// admitted when it is a broadcast (to == "") or addressed to a member; the
+// admitted when it is a broadcast no one's reach is known of (to == "") or
+// addressed to a member - a broadcast is addressed to the sessions that got it,
+// so an agent spawned later does not show one it never read; the
 // daemon's resume of an agent (core.NoticeAutoResumed), which has no addressee
 // and is Wake's, when it is a member's; an agent-produced line (prose, turn-end,
 // permission ask) when it is a member's.
@@ -56,8 +58,9 @@ func focusAdmits(l roomLine, focus string) bool {
 			// resolved at Append) and the receiver's (l.ev.SessionID). Either
 			// narrowing shows it. l.by.ID is empty for an outside sender or a
 			// restore, which leaves it in the receiver's thread only - still an
-			// id comparison.
-			admit = l.by.ID == id || l.ev.SessionID == id
+			// id comparison. One several sessions read (a proved broadcast no
+			// mark vouches for) is addressed to each of them.
+			admit = l.by.ID == id || l.ev.SessionID == id || addressedTo(l.to, id)
 		default:
 			// `to` is set for an operator-made record that names several threads (/pause).
 			admit = l.ev.SessionID == id || addressedTo(l.to, id)

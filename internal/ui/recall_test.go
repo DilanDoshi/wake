@@ -13,6 +13,7 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/x/ansi"
+	"github.com/google/uuid"
 
 	"github.com/DilanDoshi/wake/internal/core"
 	"github.com/DilanDoshi/wake/internal/notice"
@@ -166,6 +167,36 @@ func TestSendNowTakesTheQueueBackThenSendsItWithTheDraft(t *testing.T) {
 	}
 	if a.composer().Value() != "" {
 		t.Errorf("the draft %q was left in the composer", a.composer().Value())
+	}
+}
+
+// A conversation's queue can hold the room's message and the operator's own words
+// to that agent. ⌃] sends them again as one, and that one is no room send: the
+// room's stamp on it would restore the private words, and the reply, into main chat.
+func TestSendNowOfAMixedQueueIsNoRoomSend(t *testing.T) {
+	roomID := newRoomSend(true).ID()
+	a := idleDM(t).
+		enqueue("s1", newQueued(roomID, "ship it", "@alex ship it", nil, true)).
+		enqueue("s1", newQueued(uuid.NewString(), "PRIVATE-DM-NOTE", "PRIVATE-DM-NOTE", nil, false)).
+		applyFrame(oneAgent("s1", "alex", rpc.StateWorking))
+	a, cmd := hit(t, a, tea.KeyCtrlCloseBracket)
+	asked := recallsOf(sentFrames(t, a, cmd))
+	if len(asked) != 2 {
+		t.Fatalf("⌃] recalled %v, want both queued messages", asked)
+	}
+	a = a.applyFrame(lifecycleFrame("s1", asked[0], "cancelled"))
+	m, c := a.Update(streamMsg{gen: a.gen, batch: batch{frames: []rpc.Frame{lifecycleFrame("s1", asked[1], "cancelled")}}})
+	var sent []rpc.Frame
+	for _, f := range batchFrames(t, m.(App), c) {
+		if f.Kind == rpc.FrameSend {
+			sent = append(sent, f)
+		}
+	}
+	if len(sent) != 1 || !strings.Contains(sent[0].Text, "PRIVATE-DM-NOTE") {
+		t.Fatalf("⌃] wrote %+v, want one message carrying both", sent)
+	}
+	if _, _, room := roomSendOf(sent[0].MessageID); room {
+		t.Errorf("the resend %q carries a room send's mark over the operator's own words", sent[0].MessageID)
 	}
 }
 

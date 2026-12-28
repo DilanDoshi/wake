@@ -12,6 +12,8 @@ package ui
 // every report; a team left with no header returns the window to all. The
 // manager has a seat in every channel (the owner, 2026-10-24; spec §12): its
 // prose and the turns you sent it - an unaddressed draft is its - draw in each.
+// What it sent an agent does not: that is in the channel only when a member read
+// it (the owner, 2026-12-28; channelAdmits).
 
 import (
 	"maps"
@@ -41,12 +43,24 @@ func (r Room) filter() roomFilter { return roomFilter{r.channelKey, r.effectiveF
 // empty key admits everything.
 func (r Room) admits(l roomLine) bool {
 	// typedIn holds the operator's own lines typed in a channel; all ("") admits anyway.
-	inChannel := r.typedIn[l.id] == r.channel || focusAdmits(l, r.channelKey)
+	inChannel := r.typedIn[l.id] == r.channel || r.channelAdmits(l)
 	return inChannel && focusAdmits(l, r.effectiveFocus())
 }
 
+// channelAdmits is whether a line is in the channel's thread: focusAdmits over its
+// key, whose last seat is the manager's. A message the manager sent is the one
+// line that seat does not carry in, since the manager is its sender and not who
+// read it: it is in when the agent it reached is in the key.
+func (r Room) channelAdmits(l roomLine) bool {
+	if isManagerLine(l) {
+		return r.channelKey == "" || addressedTo(r.channelKey, l.ev.SessionID)
+	}
+	return focusAdmits(l, r.channelKey)
+}
+
 // appendUser draws the operator's own room echo, stamped with the thread it was
-// addressed to (or "" for a broadcast) and the channel it was typed in. Only this
+// addressed to (the sessions it reached, for a broadcast) and the channel it was
+// typed in. Only this
 // path carries either - an agent's own lines are told apart by session id. The
 // channel is kept beside the lines (Room.typedIn), not on them, because the
 // cap's worth of lines prices every byte a line carries; copied on write, pruned with

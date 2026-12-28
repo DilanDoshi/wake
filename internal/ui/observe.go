@@ -111,6 +111,13 @@ func (a App) observe(sessionID string, ev core.Event) App {
 	}
 
 	for _, e := range forRoom {
+		if isManagerSend(e) {
+			// Not the operator's turn and no DM's: the manager's message to this
+			// agent, from the manager, whichever pane is open (managersend.go).
+			from := a.fleet.managerSender()
+			a = a.eachRoom(func(r Room) Room { return r.appendPeer(asPeer(e), from, agent) })
+			continue
+		}
 		switch e.Kind {
 		case core.KindPermissionRequest, core.KindRequestWithdrawn:
 			// Add promotes an ask and retires a withdrawn one, so both go

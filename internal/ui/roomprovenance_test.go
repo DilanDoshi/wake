@@ -163,7 +163,8 @@ func TestARoomSendToOneSessionIsMarkedSolo(t *testing.T) {
 }
 
 // One send in two transcripts is still one broadcast, drawn once - the send the
-// uuids carry, not the text, decides it.
+// uuids carry, not the text, decides it - and it is addressed to the two sessions
+// that hold it: an agent that was not there has not read it.
 func TestARoomSendInTwoTranscriptsIsOneBroadcast(t *testing.T) {
 	send := newRoomSend(false)
 	r := restored(
@@ -171,8 +172,8 @@ func TestARoomSendInTwoTranscriptsIsOneBroadcast(t *testing.T) {
 		[]core.Event{roomTyped("s2", "@all stop", base.Add(80*time.Millisecond), send)},
 	)
 	got := r.said.slice(0, r.said.len())
-	if len(got) != 1 || got[0].ev.Text != "@all stop" || got[0].to != "" {
-		t.Errorf("one room send to two agents came back as %v, want it once, unaddressed", texts(r))
+	if len(got) != 1 || got[0].ev.Text != "@all stop" || got[0].to != "s1,s2" {
+		t.Errorf("one room send to two agents came back as %v, want it once, addressed to s1 and s2", texts(r))
 	}
 }
 

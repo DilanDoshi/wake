@@ -294,6 +294,61 @@ func TestAHurriedBroadcastTakenBackReturnsOnce(t *testing.T) {
 	}
 }
 
+// What ⌃] sends again is still the room's send: each copy keeps the send its
+// original carried, so a restore draws one broadcast and not a turn nobody vouches
+// for ("sender unknown"), however far apart the agents answered.
+func TestAHurriedBroadcastIsResentUnderItsOwnSend(t *testing.T) {
+	a, ids := roomSends(t, queueRoom(t), "@all stop")
+	a, cmd := hit(t, a, tea.KeyCtrlCloseBracket)
+	if got := recallsOf(batchFrames(t, a, cmd)); len(got) != 2 {
+		t.Fatalf("⌃] recalled %v, want both copies", got)
+	}
+	sent := map[string]string{}
+	for _, s := range []string{"s1", "s2"} {
+		m, c := a.Update(streamMsg{gen: a.gen, batch: batch{frames: []rpc.Frame{lifecycleFrame(s, ids[s], "cancelled")}}})
+		a = m.(App)
+		for _, f := range batchFrames(t, a, c) {
+			if f.Kind == rpc.FrameSend {
+				sent[f.SessionID] = f.MessageID
+			}
+		}
+	}
+	for _, s := range []string{"s1", "s2"} {
+		was, _, wasRoom := roomSendOf(ids[s])
+		now, _, nowRoom := roomSendOf(sent[s])
+		if !wasRoom || !nowRoom || was != now {
+			t.Errorf("%s: the resend %q is not the original's send %q", s, sent[s], ids[s])
+		}
+	}
+}
+
+// Two room messages joined are two sends and one new message: no send is its own.
+func TestAHurriedPairOfRoomMessagesIsResentUnmarked(t *testing.T) {
+	a, _ := roomSends(t, queueRoom(t), "@alex first")
+	a, _ = roomSends(t, a, "@alex second")
+	a, cmd := hit(t, a, tea.KeyCtrlCloseBracket)
+	asked := recallsOf(batchFrames(t, a, cmd))
+	if len(asked) != 2 {
+		t.Fatalf("⌃] recalled %v, want both messages", asked)
+	}
+	var sent []rpc.Frame
+	for _, id := range asked {
+		m, c := a.Update(streamMsg{gen: a.gen, batch: batch{frames: []rpc.Frame{lifecycleFrame("s2", id, "cancelled")}}})
+		a = m.(App)
+		for _, f := range batchFrames(t, a, c) {
+			if f.Kind == rpc.FrameSend {
+				sent = append(sent, f)
+			}
+		}
+	}
+	if len(sent) != 1 || sent[0].Text != "first\nsecond" {
+		t.Fatalf("⌃] wrote %+v, want one message carrying both", sent)
+	}
+	if _, _, room := roomSendOf(sent[0].MessageID); room {
+		t.Errorf("the resend %q carries one of the two sends' marks", sent[0].MessageID)
+	}
+}
+
 // While claude is still being asked for the line - by a hurry or a conversation's
 // take-back - ↑ in a chat waits. The line is at claude, so the prompt history must
 // not draw it as if it had come back.
