@@ -16,8 +16,8 @@ const approveEnv = "WAKE_E2E_APPROVE"
 const fakeSignInAddress = "http://127.0.0.1:18931/authorize?response_type=code\\u0026client_id=fake\\u0026state=fakestate"
 
 // scriptMCP answers the MCP control requests in the shapes
-// testdata/stream/mcp-control.jsonl, mcp-status-2-1-354.jsonl and
-// mcp-authenticate-2-1-358.jsonl recorded: three user-scope servers - a local
+// testdata/stream/mcp-control.jsonl and mcp-status-2-1-354.jsonl recorded and
+// mcp-authenticate-2-1-358.jsonl holds (reconstructed from a probe, not a recording): three user-scope servers - a local
 // one, a remote one signed in, and a remote one that needs signing in until a
 // reconnect succeeds, a pasted address is accepted or the approval file appears.
 const scriptMCP = "mcp"

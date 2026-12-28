@@ -136,6 +136,7 @@ func TestAnAddressWakeWillNotOpenNeverLeavesTheAirlock(t *testing.T) {
 		"a space":           "http://127.0.0.1/a b",
 		"a tab":             "http://127.0.0.1/a\tb",
 		"a bell":            "http://127.0.0.1/a\u0007b",
+		"a DEL":             "http://127.0.0.1/a\x7fb",
 		"empty":             "",
 		"a C1 control":      "http://127.0.0.1/a\u009bb",
 		"a bidi override":   "http://127.0.0.1/a\u202eb",

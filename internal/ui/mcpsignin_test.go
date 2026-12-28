@@ -594,15 +594,22 @@ func TestASignOutThatFailsAfterThePageWasReopenedIsANotice(t *testing.T) {
 }
 
 // No hand-over, no process: the terminal is never given away, so a sign-in cannot leave the
-// window without its mouse, its title or its friend.
+// window without its mouse, its title or its friend. Every key of the whole journey - the
+// press of Authenticate itself included - is read for the command that would have done it.
 func TestNothingInTheUIHandsTheTerminalOver(t *testing.T) {
-	a, _, _ := signingIn(t)
-	for _, k := range []tea.KeyMsg{keyEnter, keyEsc, keyEsc} {
-		_, cmd := pressKey(a, k)
-		for _, m := range drainBatch(cmd) {
-			if name := strings.ToLower(fmt.Sprintf("%T", m)); strings.Contains(name, "exec") {
+	quietSignIn(t)
+	a, _ := loadedMenu(t)
+	a = openDetail(t, a, 3)
+	for _, k := range []tea.KeyMsg{keyEnter, keyEnter, keyEsc, keyEsc} { // Authenticate (and nothing else to press), then out
+		m, cmd := pressKey(a, k)
+		a = m
+		for _, msg := range drainBatch(cmd) {
+			if name := strings.ToLower(fmt.Sprintf("%T", msg)); strings.Contains(name, "exec") {
 				t.Errorf("key %v produced %s", k, name)
 			}
+		}
+		if k.Type == tea.KeyEnter && a.mcpUI.menu.Busy == core.MCPAskSignIn {
+			a = deliver(a, signInReply("s1", "higgsfield", signInLink, ""))
 		}
 	}
 }
@@ -630,7 +637,7 @@ func TestAGapSettlesTheSweepOfAFinishedSignIn(t *testing.T) {
 	}
 }
 
-// An agent that fails to reconnect is named in the line, and one that stopped meanwhile is not waited on.
+// An agent that fails to reconnect is named in the line.
 func TestASweepNamesTheAgentThatCouldNotReconnect(t *testing.T) {
 	a, _, _ := signingIn(t)
 	connected := mcpHiggsfield
@@ -751,5 +758,185 @@ func TestCopyingTheLinkWithNoBrowserSaysSo(t *testing.T) {
 	text := pageText(a)
 	if !strings.Contains(text, "link is copied") || !strings.Contains(text, "none of open is installed") || !linkWhole(text, signInLink) {
 		t.Errorf("copying the link without a browser is not shown:\n%s", text)
+	}
+}
+
+// esc while a pasted address is in flight must not lose it: claude took it, the token is stored, and a
+// session only connects on a reconnect - so the late answer still asks for one, and a fresh list.
+func TestAnAcceptedPasteAfterEscStillReconnects(t *testing.T) {
+	a, rec, _ := signingIn(t)
+	a = pressMenu(pasteInto(a, "http://localhost:1/cb?code=x"), keyEnter)
+	a = pressMenu(a, keyEsc)
+	if a.mcpUI.menu.Busy != "" {
+		t.Errorf("leaving the page left the menu waiting on %q", a.mcpUI.menu.Busy)
+	}
+	rec.taken(t)
+	deliver(a, mcpReplyFrame("s1", core.MCPResult{Ask: core.MCPAskCallback, Server: "higgsfield"}))
+	got := sentKinds(rec.taken(t))
+	for _, want := range []string{rpc.FrameMCPReconnect + " s1 higgsfield", rpc.FrameMCPList + " s1 "} {
+		if !contains(got, want) {
+			t.Errorf("the late accepted paste wrote %v, missing %q", got, want)
+		}
+	}
+}
+
+// Re-authenticate signs out first; leaving for the list before that lands means nothing is being signed in
+// to any more, but the list still has to learn the server is signed out.
+func TestEscBeforeTheReauthSignOutLandsDoesNotSignIn(t *testing.T) {
+	quietSignIn(t)
+	a, rec := remoteMenu(t, 1) // View tools, Re-authenticate
+	a = pressMenu(a, keyEnter)
+	a = pressMenu(a, keyEsc) // to the list, the sign-out still out
+	rec.taken(t)
+	deliver(a, mcpReplyFrame("s1", core.MCPResult{Ask: core.MCPAskSignOut, Server: "linear"}))
+	got := sentKinds(rec.taken(t))
+	if contains(got, rpc.FrameMCPSignIn+" s1 linear") {
+		t.Errorf("a sign-in was asked for after the operator left: %v", got)
+	}
+	if !contains(got, rpc.FrameMCPList+" s1 ") {
+		t.Errorf("the list was not refreshed after the sign-out: %v", got)
+	}
+}
+
+// The owner's pick: the page says plainly that a denial in the browser does not come back.
+func TestThePageSaysADenialDoesNotComeBack(t *testing.T) {
+	a, _, _ := signingIn(t)
+	if text := pageText(a); !strings.Contains(text, "does not come back here") || !strings.Contains(text, "esc stops waiting") {
+		t.Errorf("the page does not say a denial is not reported:\n%s", text)
+	}
+}
+
+// A tick belongs to the attempt that armed it: after esc and a second Authenticate, the first attempt's tick
+// does nothing to the new page.
+func TestAnOldAttemptsTickDoesNothingToTheNewPage(t *testing.T) {
+	a, rec, _ := signingIn(t)
+	first := a.mcpUI.menu.Page.Gen
+	a = pressMenu(a, keyEsc)
+	a = pressMenu(a, keyEnter) // Authenticate again
+	a = deliver(a, signInReply("s1", "higgsfield", signInLink, ""))
+	rec.taken(t)
+	if a.mcpUI.menu.Page.Gen == first {
+		t.Fatalf("the second attempt reused generation %d", first)
+	}
+	m, cmd := a.Update(mcpSignInTickMsg{Session: "s1", Server: "higgsfield", Gen: first})
+	if msgs := drainBatch(cmd); len(msgs) != 0 || len(rec.taken(t)) != 0 || m.(App).mcpUI.menu.Page.Waited != 0 {
+		t.Errorf("the first attempt's tick moved the new page: %v", msgs)
+	}
+}
+
+// The opener's answer belongs to the attempt that asked too.
+func TestAnOldAttemptsBrowserAnswerIsIgnored(t *testing.T) {
+	a, _, _ := signingIn(t)
+	m, _ := a.Update(mcpBrowserMsg{Session: "s1", Server: "higgsfield", Gen: a.mcpUI.menu.Page.Gen + 1, Err: errors.New("none of open is installed")})
+	if pg := m.(App).mcpUI.menu.Page; pg.OpenErr != "" || pg.Opened {
+		t.Errorf("another attempt's answer reached the page: %+v", pg)
+	}
+}
+
+// Two ↵ are one paste, and what the box said before is gone the moment the next is sent.
+func TestASecondEnterSendsNothingAndASendClearsTheOldRefusal(t *testing.T) {
+	a, rec, _ := signingIn(t)
+	a = pressMenu(pasteInto(a, "http://localhost:1/cb?code=x"), keyEnter)
+	a = pressMenu(a, keyEnter)
+	if got := rec.taken(t); len(got) != 1 {
+		t.Errorf("a second ↵ while one was out wrote %v, want only the first", sentKinds(got))
+	}
+	a = deliver(a, mcpReplyFrame("s1", core.MCPResult{Ask: core.MCPAskCallback, Server: "higgsfield", Error: "Callback URL not accepted: x"}))
+	if !strings.Contains(pageText(a), "✘ Callback URL not accepted") {
+		t.Fatal("the refusal is not on the page")
+	}
+	a = pressMenu(a, keyEnter)
+	if text := pageText(a); strings.Contains(text, "✘") {
+		t.Errorf("the old refusal stayed under the box once the next try was sent:\n%s", text)
+	}
+}
+
+// A refused check (the queue was full) is shown, and the next tick asks again.
+func TestARefusedCheckIsShownAndTheNextTickAsksAgain(t *testing.T) {
+	a, rec, _ := signingIn(t)
+	a, _, _ = ticked(t, a, rec)
+	a = deliver(a, rpc.Frame{Kind: rpc.FrameError, SessionID: "s1", Text: "session s1 queue is full"})
+	if text := pageText(a); !strings.Contains(text, "queue is full") {
+		t.Errorf("the refused check is not shown:\n%s", text)
+	}
+	if _, got, _ := ticked(t, a, rec); !contains(got, rpc.FrameMCPList+" s1 ") {
+		t.Errorf("after the refusal the next tick wrote %v, want a fresh ask", got)
+	}
+}
+
+// A sweep waits on agents that may stop: it stops waiting on the ones that did, in either of its two waits
+// (asked for their servers, and asked to reconnect), and a gap settles the second too.
+func TestASweepStopsWaitingOnAgentsThatEnd(t *testing.T) {
+	connected := mcpHiggsfield
+	connected.State, connected.Tools = core.MCPConnected, manyTools(1)
+	finished := func(t *testing.T) App {
+		a, _, _ := signingIn(t)
+		return deliver(a, serversReply("s1", mcpFirecrawl, connected, mcpGithub, mcpEcho))
+	}
+	ended := func(a App, ids ...string) App {
+		for _, id := range ids {
+			a = a.withRoster(rpc.SessionStatus{ID: id, Name: map[string]string{"s2": "bea", "s3": "cy"}[id], State: rpc.StateEnded})
+		}
+		return a
+	}
+	t.Run("asked for their servers", func(t *testing.T) {
+		a := ended(finished(t), "s2", "s3")
+		if a.mcpUI.sweep.active() {
+			t.Errorf("the sweep still waits on agents that ended: %+v", a.mcpUI.sweep)
+		}
+	})
+	t.Run("asked to reconnect", func(t *testing.T) {
+		a := finished(t)
+		a = deliver(a, serversReply("s2", mcpHiggsfield)) // bea is stuck: a reconnect is out
+		a = deliver(a, serversReply("s3", mcpFirecrawl))
+		if !a.mcpUI.sweep.redial["s2"] {
+			t.Fatalf("bea was not asked to reconnect: %+v", a.mcpUI.sweep)
+		}
+		if a = ended(a, "s2"); a.mcpUI.sweep.active() {
+			t.Errorf("the sweep still waits on a reconnect for an agent that ended: %+v", a.mcpUI.sweep)
+		}
+	})
+	t.Run("a gap", func(t *testing.T) {
+		a := finished(t)
+		a = deliver(a, serversReply("s2", mcpHiggsfield))
+		a = deliver(a, serversReply("s3", mcpFirecrawl))
+		a = a.notedGap(3)
+		a, cmd := a.settle()
+		drainBatch(cmd)
+		if a.mcpUI.sweep.active() {
+			t.Errorf("a gap left the sweep waiting on a reconnect: %+v", a.mcpUI.sweep)
+		}
+	})
+}
+
+// A refused ask of the sweep is a failure it names, not a silence.
+func TestARefusedSweepAskIsNamedInTheClosingLine(t *testing.T) {
+	a, _, _ := signingIn(t)
+	connected := mcpHiggsfield
+	connected.State, connected.Tools = core.MCPConnected, manyTools(1)
+	a = deliver(a, serversReply("s1", mcpFirecrawl, connected, mcpGithub, mcpEcho))
+	a = deliver(a, serversReply("s3", mcpFirecrawl))
+	notice.Reset()
+	deliver(a, rpc.Frame{Kind: rpc.FrameError, SessionID: "s2", Text: "session s2 is not accepting input"})
+	const closing = "Signed in and connected to higgsfield. · reconnected on alex · still failing on bea"
+	if notice.Count(closing) != 1 { // the refusal's own notice follows it, so it is counted, not read as the latest
+		t.Errorf("the closing line %q was not reported", closing)
+	}
+}
+
+// /wake-help lists the sign-in page's keys and its paste box's, since nothing else says that ⌃C there stops
+// waiting instead of parking.
+func TestTheHelpListsTheSignInPagesKeys(t *testing.T) {
+	want := map[string]string{
+		mcpVerb + " sign in":                MCPMenu{Level: mcpSignIn}.keyHint(),
+		mcpVerb + " sign in, the paste box": queryEditKeys,
+	}
+	for _, s := range helpSurfaces() {
+		if s.via == "mcpMenuKey" && want[s.name] == s.keys {
+			delete(want, s.name)
+		}
+	}
+	for name := range want {
+		t.Errorf("the help has no %q row with the page's keys", name)
 	}
 }

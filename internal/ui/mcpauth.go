@@ -273,6 +273,10 @@ func (a App) signOutAnswered(menu MCPMenu, r core.MCPResult, then bool) App {
 	switch {
 	case r.Error != "":
 		menu.Result = r.Error
+	case then && menu.Level != mcpDetail:
+		// The operator left before the sign-out landed: no sign-in follows, but the list must learn the server is out.
+		a.mcpUI.menu = menu
+		return a.oweMCP(rpc.Frame{Kind: rpc.FrameMCPList, SessionID: menu.Session})
 	case then:
 		menu.Busy = core.MCPAskSignIn
 		a.mcpUI.menu = menu
@@ -286,10 +290,15 @@ func (a App) signOutAnswered(menu MCPMenu, r core.MCPResult, then bool) App {
 	return a
 }
 
-// lateSignOut is a sign-out's answer the menu is no longer waiting on - it moved on, or closed. A
-// sign-out is not undone by leaving, so it is still told: a notice, and a fresh list if the menu is
-// still up on that agent. Every other answer nobody waits on changes nothing.
-func (a App) lateSignOut(session string, r core.MCPResult) App {
+// lateAnswer is an answer the menu is no longer waiting on - it moved on, or closed. A sign-out is not
+// undone by leaving, so it is still told: a notice, and a fresh list if the menu is still up on that agent.
+// A pasted address claude took is likewise kept (the token is stored) and the server only connects on a
+// reconnect, so one is asked for, with a fresh list. Every other answer nobody waits on changes nothing.
+func (a App) lateAnswer(session string, r core.MCPResult) App {
+	if r.Ask == core.MCPAskCallback && r.Error == "" && a.mcpLive(session) {
+		a = a.oweMCP(rpc.Frame{Kind: rpc.FrameMCPReconnect, SessionID: session, Text: r.Server})
+		return a.oweMCP(rpc.Frame{Kind: rpc.FrameMCPList, SessionID: session})
+	}
 	if r.Ask != core.MCPAskSignOut {
 		return a
 	}

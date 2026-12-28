@@ -4,8 +4,8 @@ A scenario's "mcp" object lists the servers this session has and names a file wh
 operator approving a sign-in in the browser (the clip's `open` shim creates it). Its "token_dir", if it has
 one, is the credential store every session shares, as a keychain is: a sign-in stores a token there, but a
 session that was already running reads it only when it reconnects. The shapes are the
-recorded ones (testdata/stream/mcp-status-2-1-354.jsonl, mcp-authenticate-2-1-358.jsonl), and so is
-what is NOT said: nothing announces a sign-in finishing - the server just reads connected the next time
+fixtures' (testdata/stream/mcp-status-2-1-354.jsonl recorded; mcp-authenticate-2-1-358.jsonl reconstructed
+from a probe, not a recording), and so is what is NOT said: nothing announces a sign-in finishing - the server just reads connected the next time
 it is asked - and an accepted pasted address connects nothing until a reconnect.
 """
 

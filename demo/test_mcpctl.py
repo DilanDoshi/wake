@@ -4,7 +4,7 @@
 
 A clip of /mcp's sign-in runs the scripted agent, never a real claude (a real sign-in stores a token in
 the keychain), so what the scripted one answers has to be what testdata/stream/mcp-authenticate-2-1-358.jsonl
-and mcp-status-2-1-354.jsonl recorded: an address for mcp_authenticate, nothing said when a sign-in finishes,
+(reconstructed from a probe) and mcp-status-2-1-354.jsonl (recorded) hold: an address for mcp_authenticate, nothing said when a sign-in finishes,
 a server that reads connected once the browser approved it.
 """
 

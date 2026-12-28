@@ -359,7 +359,7 @@ func (a App) observedMCP(sessionID string, ev core.Event) App {
 	a = a.sweepSaw(sessionID, r)
 	menu := a.mcpUI.menu
 	if !menu.Open() || menu.Session != sessionID {
-		return a.lateSignOut(sessionID, r)
+		return a.lateAnswer(sessionID, r)
 	}
 	if r.Ask == core.MCPAskServers {
 		on := menu.selected()
@@ -373,7 +373,7 @@ func (a App) observedMCP(sessionID string, ev core.Event) App {
 		return a.pageChecked()
 	}
 	if r.Server != menu.Server || r.Ask != menu.Busy {
-		return a.lateSignOut(sessionID, r)
+		return a.lateAnswer(sessionID, r)
 	}
 	return a.mcpActionLanded(menu, r)
 }

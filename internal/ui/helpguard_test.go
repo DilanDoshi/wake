@@ -380,6 +380,7 @@ var surfaceHandlers = map[string][][2]string{
 	"dragKey":         {{"agentdrag.go", "dragKey"}},
 	"mcpMenuKey": {
 		{"mcpmenu.go", "mcpMenuKey"}, {"mcpmenu.go", "mcpListKey"}, {"mcpmenu.go", "mcpDetailKey"}, {"mcpmenu.go", "mcpToolsKey"},
+		{"mcpauth.go", "mcpSignInKey"},
 	},
 	"workflowKey": {
 		{"workflowview.go", "workflowKey"}, {"workflowview.go", "listKey"}, {"workflowview.go", "runKey"},
