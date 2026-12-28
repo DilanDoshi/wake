@@ -185,6 +185,9 @@ func TestAPingIsABellOnATerminalThatShowsNoNotificationAndAnArmedAgentRingsWhenI
 
 	s.send("@w2 hold the line\r")
 	s.await("hold the line")
+	// The echo of the line is not the window knowing the agent is in a turn: /ping @w2
+	// is refused until the report says so, and the strip is the window's own count.
+	s.await("1 working")
 	s.send("/ping @w2\r")
 	s.await("one ping when @w2's turn ends")
 	s.settle()

@@ -12,6 +12,9 @@ import (
 // a turn is open waits for it to end, as claude queues one.
 const scriptPauses = "pauses"
 
+// wakeModelProbe is the bare /model the daemon sends an agent to read its model and effort.
+const wakeModelProbe = "/model"
+
 // askGateEnv names the file "late ask …" waits for before it asks, so a test can
 // leave the window first: a typed key says the window has the keyboard again.
 const askGateEnv = "WAKE_E2E_ASK_GATE"
@@ -77,6 +80,10 @@ func fakeAgentPauses(sid string) int {
 		text, ok := userTextOf(line)
 		switch {
 		case !ok:
+		case text == wakeModelProbe:
+			// Wake's own probe, which real claude answers as a local command the daemon swallows.
+			// An ordinary answer's result would end a held turn the daemon reads as owed, and under
+			// load that reply can land after "hold …" was written: the turn then ends by itself.
 		case open:
 			waiting = append(waiting, text)
 		default:
