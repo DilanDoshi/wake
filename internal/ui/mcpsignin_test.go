@@ -336,13 +336,13 @@ func TestCopyAndOpenAgainAreForAnEmptyBox(t *testing.T) {
 	if len(*opened) != 2 {
 		t.Errorf("o opened %v, want the link opened again", *opened)
 	}
-	m = pasteInto(m, "ho")
+	m = pasteInto(pasteInto(m, "h"), "o") // two single letters: the second is an o, and with a letter typed it is no command
 	if len(*opened) != 2 || m.mcpUI.menu.Page.Draft != "ho" {
 		t.Errorf("typing into the box opened %v, draft %q", *opened, m.mcpUI.menu.Page.Draft)
 	}
-	_, cmd = pressKey(m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("c")})
-	if cmd != nil && len(drainBatch(cmd)) > 0 && m.mcpUI.menu.Page.Draft != "ho" {
-		t.Error("c with something typed was taken for a copy")
+	m, cmd = pressKey(m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("c")})
+	if cmd != nil || m.mcpUI.menu.Page.Draft != "hoc" {
+		t.Errorf("a c with letters in the box was taken for a copy: draft %q", m.mcpUI.menu.Page.Draft)
 	}
 }
 
