@@ -6608,7 +6608,7 @@ inbox slot for the next frame that does.
 - **Four error notices wait for the next message.** A clipboard write, a title write, a `/friends` save and a
   Kitty send report their failure from a command goroutine that returns no message (`clipboard.go`, `title.go`,
   `friendsmenu.go`, `kittyplace.go`), so the notice row draws it at the next View. A streaming fleet used to
-  draw one within a millisecond; now it is the next heartbeat (every 50 ms while any agent works), the cursor's
+  draw one within a millisecond; now it is the next heartbeat (every 50 ms while any agent works, once a second in a blurred window), the cursor's
   blink or the next frame, as an idle fleet always did. *Closes with:* each failure returning a message, as
   `kittyplace.go`'s success already does.
 - **A few clock-read words wait for the next draw too.** With no agent the daemon reports working - a `--brief`

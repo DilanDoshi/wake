@@ -9059,3 +9059,35 @@ and `deferred.md`'s 2026-08-28 request is its source.
 - **On by default, per window, never kept**: a machine file like `friends.json` needs the owner's OK. The words carry the agent's name and nothing
   else (a name sanitised as a title is, `printable`), never a question's text: a notification leaves Wake's window.
 - **Never a process or a timer**: the write is a command through the terminal writer, as the title's is; no `osascript`, no notifier.
+
+## 2026-12-27 — a blurred window's heartbeat ticks once a second, and a refocus brings the fast tick back at once (the owner, via wake-orch, item 1 of the battery report)
+
+The ask: the owner read `docs/reports/2026-12-27-battery-and-performance.html` and picked item 1 ("try 1 and 3"): slow the
+working animation in a window the terminal says lacks the keyboard. The report measured a busy blurred window at 62.9 → 14.8 mW
+with a test hook; this is the shipped form. The pick was to slow it the moment the window loses the keyboard, not after a delay.
+
+- **One ticker, two periods.** `beat()` schedules `shimmerStep` (50 ms, 20 a second) while `App.windowBlurred` is false and
+  `blurredBeatStep` (1 s) while it is true. Nothing is added: the same `beating` guard, the same stop when no agent works or
+  compacts. A blur needs no code of its own - the fast tick already in flight lands within 50 ms and reschedules at 1 s.
+- **Only what the tick draws slows**: the shimmer, the spinner glyph, the compacting bar, the friend's frames, the elapsed
+  clock and the API-retry countdown, all of which read the wall clock when drawn (`beat.go`'s header), so a slow tick loses
+  frames and never position. Anything a message brings - a frame, a token, an ask, a notice, a report - is drawn when it arrives,
+  as Bubble Tea draws after every message.
+- **Refocus is instant, and the slow tick is dropped, not waited out.** `Update` captures `windowBlurred` before it heals
+  anything and, when the window has the keyboard after the message and lacked it before, `beatRegained` bumps `App.beatGen`,
+  clears `beating` and calls `beat()`: a fresh 50 ms tick is scheduled in that Update. The slow tick still asleep carries the old
+  generation (`heartbeatMsg.gen`, the pattern `geometrySettledMsg` uses) and is ignored when it lands: one live ticker at any
+  time, and a stale timer still asleep (`tea.Tick` cannot be cancelled) costs one `Update` for under a second. It sits in
+  `Update`'s seam, not in the `FocusMsg` case, so it covers a report and a typed key that heals a missed one alike; a paste or
+  a wheel still heals nothing (the 2026-11-18 ruling, unchanged).
+- **Unchanged.** `windowBlurred`'s meaning and its one setter (`withWindowFocus`); the zero value is focused, so a terminal
+  that never reports ticks at 20 a second as before; the hand-over (a key starts it, which has healed the window) and the
+  emergency exit.
+- **Accepted.** A window that is visible but unfocused (a tmux pane, a second monitor) is a blurred one and ticks once a
+  second: the pick was the moment the window loses the keyboard. A blurred window's elapsed seconds can skip one now and then,
+  since a 1 s timer drifts against the turn's start; a refocus draws the true age at once. The friend steps once a second, not
+  every 400 ms.
+- **Held by** `internal/ui/beatblur_test.go` (the period per state, the next tick after a blur, the refocus and its stale
+  tick, a typed key and a paste, repeated reports, a quiet fleet, a blur and refocus before a tick lands), each
+  mutation-checked, and by two tests that guard the design rather than the new code (a frame drawn at once, the clock read
+  at draw time), plus the pty `blurtickscreen_unix_test.go` (bytes drawn blurred against focused).

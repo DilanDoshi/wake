@@ -16,6 +16,9 @@ package ui
 // The animation reads wall-clock elapsed rather than counting ticks, so the
 // tick rate decides only how smooth the line looks, never where the sweep is.
 // A dropped or late tick loses a frame; it never desynchronises anything.
+//
+// So a blurred window ticks once a second (owner's 2026-12-27 pick), on the same
+// one ticker; whatever a message brings still draws on arrival.
 
 import (
 	"fmt"
@@ -30,8 +33,13 @@ import (
 	"github.com/DilanDoshi/wake/internal/rpc"
 )
 
-// heartbeatMsg is one redraw of every working agent's line.
-type heartbeatMsg struct{}
+// blurredBeatStep is the tick's period while the terminal says the window lacks
+// the keyboard; shimmerStep is its period otherwise.
+const blurredBeatStep = time.Second
+
+// heartbeatMsg is one redraw of every working agent's line. gen is the tick's
+// generation: a refocus replaces a slow tick, which then lands stale.
+type heartbeatMsg struct{ gen uint64 }
 
 // heartbeatTimer is the seam the tick is scheduled through, for the same
 // reason settleTimer is one: a test that hand-delivers the message never runs
@@ -55,7 +63,22 @@ func (a App) beat() (App, tea.Cmd) {
 		return a, nil
 	}
 	a.beating = true
-	return a, heartbeatTimer(shimmerStep, func(time.Time) tea.Msg { return heartbeatMsg{} })
+	gen, every := a.beatGen, shimmerStep
+	if a.windowBlurred {
+		every = blurredBeatStep
+	}
+	return a, heartbeatTimer(every, func(time.Time) tea.Msg { return heartbeatMsg{gen: gen} })
+}
+
+// beatRegained starts the fast tick the moment a blurred window has the keyboard
+// again, and the slow one still asleep lands stale. A quiet fleet starts nothing.
+func (a App) beatRegained(wasBlurred bool) (App, tea.Cmd) {
+	if !wasBlurred || a.windowBlurred {
+		return a, nil
+	}
+	a.beatGen++
+	a.beating = false
+	return a.beat()
 }
 
 // beatArrived is one tick landing: the frame is already drawn by the time this
