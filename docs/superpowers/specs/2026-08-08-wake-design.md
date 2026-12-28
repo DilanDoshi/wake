@@ -660,7 +660,7 @@ built-in slash commands survive stream-json mode. Roughly 80 lines, one day.
 **Out:**
 
 - Pixel sprites (block glyphs stand in)
-- Native notifications, pop-out-to-split
+- Native notifications, pop-out-to-split (a terminal ping, `/ping`, shipped on the owner's 2026-12-23 ask: `decisions.md`; Wake raises no desktop notification itself)
 - `.app` wrapper
 - SwiftUI frontend
 - Codex / model-agnostic support

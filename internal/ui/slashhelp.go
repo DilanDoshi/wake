@@ -54,6 +54,7 @@ var commandHelp = map[string]commandHelpLine{
 	searchCommand:          {"[<words>]", "find words in any agent's conversation, newest first, and open the message in a new pane; every word must be in one message"},
 	chatCommand:            {"<team|none>", "open that team's group chat in a new column, or none for the agents with no team; a plain line typed in it goes to the whole group"},
 	forkCommand:            {"", "branch a conversation: a new agent with its history so far, as `wake fork` does; bare is the one with the keys, or in main chat the one the sidebar has picked"},
+	pingCommand:            {"[on|off]", "a ping when an agent starts waiting on you while this window is in the background (at most one a minute), or, aimed at an agent, when its turn ends, even with this window in front; bare says its state"},
 	timestampsCommand:      {"[on|off|<zone>]", "the time on each message head, in this window; a zone (PT, MT, CT, ET, UTC, local, or an IANA name) sets the clock and turns it on; the setting is kept for this machine"},
 	friendsCommand:         {"[" + strings.Join(friendOptions(), "|") + "]", "the friend on the usage bar; bare opens a picker that previews in the corner"},
 	sinceCommand:           {"", "jump to the \"you left off here\" rule, where the lines that came while you were away begin, and again to come back to the newest line (" + helpRoomOnly + ")"},

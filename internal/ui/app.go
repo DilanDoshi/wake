@@ -269,6 +269,10 @@ type App struct {
 	// reports say; false until told. See windowfocus.go.
 	windowBlurred bool
 
+	// pinger is /ping's: whether it is on, when it last rang, the agents waited
+	// on. See ping.go.
+	pinger pinger
+
 	// sessionID is the session this client attached to: the one a hang-up
 	// reattaches to, and the one whose ending closes its composer. It is not
 	// "the session this App is about" - the room is about all of them - which
@@ -515,6 +519,9 @@ func NewRoomApp(conn net.Conn, stream Stream, seed *rpc.Status) App {
 	// that was not there when the ask went past.
 	a.cards = a.cards.Reconcile(seed)
 	a.daemon = a.daemon.with(seed)
+	if seed != nil { // the seed is this window's first report: what it holds is no news to ping
+		a.pinger.seen = true
+	}
 	// The room over a fleet that has been talking since before this window
 	// existed opens with nothing in it. This is where it asks; see
 	// roomhistory.go for the other moment and for why there are only two.

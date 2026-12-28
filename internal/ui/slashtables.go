@@ -36,6 +36,7 @@ var roomTargetCommands = map[string]struct{}{
 	forkCommand:      {},
 	usageCommand:     {},
 	prsCommand:       {},
+	pingCommand:      {},
 }
 
 // teamTargetCommands are the roomTargetCommands whose `@who` may be a team, so

@@ -1159,7 +1159,11 @@ What was actually unbuilt was one of two things:
 `/terminal-setup` (as before) or through Wake's own, with no dependency on the operator having run the
 other one first.
 
-## OWNER REQUEST, 2026-08-28 — a ping other platforms can pick up when an agent needs the operator
+## OWNER REQUEST, 2026-08-28 — a ping other platforms can pick up when an agent needs the operator — BUILT 2026-12-23 as `/ping`, shipped 2026-12-27 (`decisions.md`)
+
+**`/ping` built the "likely right layer" below, with one change: Wake does read the window's focus** (the 2026-11-18 report it already had), so a ping fires only while
+the window is blurred, instead of leaving that to the host. Open here still: a ping that names what was asked (content crossing the boundary), a setting that is kept
+(a machine file like `friends.json` needs the owner's OK).
 
 **Asked for in this version.** A notification/ping — something cmux, tmux, iTerm2 or any host terminal
 already knows how to surface — emitted when an agent needs the operator: it asked a question, hit a
@@ -7249,3 +7253,7 @@ transcript's start (`decisions.md`, 2026-12-17). Left out on purpose:
 - **`scripts/qa-term.py` has no named `Home` or `End` key.** Its `KEYS` table stops at the arrows, `pgup`/`pgdn` and the `ctrl-` letters, so a run that presses either sends the raw escape sequence. The catch-up keys (`Home` the last message you sent, `End` the newest line) are on the human-only list for it.
 - **The `/away` row can read as nothing.** It shows the first line of an agent's newest message since the rule, so a reply that opens with a list reads `zed · - 41` for bullets 41 to 80. Skipping a bare bullet, or showing the message's last line, is the follow-up.
 - **A signed-out `gh` leaves `/prs` with no answers it had.** Opening the box or `r` clears this window's answers before `gh` is asked (`prsUI.answers`, `prsmenu.go`), and a signed-out `gh` answers none, so a pull request that was answered on the last ask reads `status unavailable`. Keeping the last known answer, drawn as stale, is the follow-up.
+
+## FROM `feat/ping-when-away`, 2026-12-27 — what `/ping` left out
+
+- **A ping does not ring a window that is only idle.** It is gated on `windowBlurred`, the terminal's own focus report (the 2026-11-18 ruling), so a terminal that never reports focus (Terminal.app, tmux without `focus-events`) is pinged only by `/ping @who`. #328's `presence.left` also counts a window with no key or click for `awayAfter` (3 minutes) as away; reading it in `pinged`'s gate (`App.pinged`, `internal/ui/ping.go`) beside `windowBlurred` would reach those terminals, at the cost of ringing a window someone is reading slowly. Not built when `/ping` shipped (wake-orch, 2026-12-27); `decisions.md` (2026-12-23) says why ping and presence read the same `BlurMsg`/`FocusMsg` and handle nothing twice. *Closes with:* the gate change and a test that an idle window rings and a window with the keyboard does not.
