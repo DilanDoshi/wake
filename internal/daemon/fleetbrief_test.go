@@ -205,6 +205,7 @@ func TestAWokenAgentNamesItsTeamAndItsLiveTeammatesOnly(t *testing.T) {
 // where to look and nothing about a team it is not on.
 func TestAForkCarriesNoTeamLine(t *testing.T) {
 	fakeClaudeOnPath(t, "argv")
+	plantTranscript(t, idAlpha) // a fork needs the parent's first turn on disk (forkturn.go); the fake claude writes none
 	d := startDaemon(t)
 	c := attach(t, d.socket)
 

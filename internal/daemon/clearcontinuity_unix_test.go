@@ -137,6 +137,7 @@ func TestAForkOfAClearedParentCopiesTheConversationItIsWriting(t *testing.T) {
 	c.pollState(idAlpha, rpc.StateIdle)
 	conv := clearSession(c, idAlpha)
 	c.pollState(idAlpha, rpc.StateIdle)
+	plantTranscript(t, conv) // the new conversation's first turn, which a fork of it needs on disk
 
 	forkOf(c, idAlpha, idGamma, "")
 	c.awaitEvent(idGamma, "--resume "+conv+" --fork-session --session-id "+idGamma)

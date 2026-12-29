@@ -165,6 +165,7 @@ func TestATakenNameOpensItsHolderOnThisFleet(t *testing.T) {
 		if !s.register(p) {
 			t.Fatal("could not put the fork's parent in the fleet")
 		}
+		plantTranscript(t, parent) // a fork needs the parent's first turn on disk (forkturn.go)
 		c = newClient(nil)
 		s.fork(ctx, c, rpc.Frame{SessionID: testSessionID("e11e"), ParentID: parent, Text: "alex"})
 		says(t, "a fork", firstRefusal(t, c).Text, flag, "wake attach alex")

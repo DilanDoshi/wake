@@ -322,6 +322,10 @@ func TestEscapeInterruptsATurn(t *testing.T) {
 func TestForkOpensTheForkAndSaysWhatItIs(t *testing.T) {
 	withScriptedAgent(t, "")
 	t.Setenv("WAKE_SOCKET", tempSocket(t))
+	// A projects tree the daemon and its agent share, plus the opt-in that has the
+	// fake agent leave a transcript there: a fork needs its parent's on disk (BUG-92).
+	t.Setenv("WAKE_PROJECTS", t.TempDir())
+	t.Setenv(fakeTranscriptEnv, "1")
 
 	s := startWakeInAConversation(t, 100, 30)
 	s.await("ready")

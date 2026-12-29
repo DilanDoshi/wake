@@ -179,6 +179,7 @@ func TestAForkInTheGapAfterAClearIsRefused(t *testing.T) {
 		t.Errorf("a fork between a reset and its successor gave %v, want a refusal naming the /clear", err)
 	}
 	a.observe(core.Event{Kind: core.KindSystem, SessionID: idBeta})
+	plantTranscript(t, idBeta) // the successor's first turn, which a fork of it needs on disk
 	if _, err := s.forkSource(idAlpha); err != nil {
 		t.Errorf("once the successor is known the fork is still refused: %v", err)
 	}

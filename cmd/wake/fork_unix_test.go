@@ -54,7 +54,11 @@ import (
 // parent's directory rather than a Dir the client never sent, and if
 // identityArgs emitted the triple around the id this client minted.
 func TestAForkTheClientAsksForReachesARealAgent(t *testing.T) {
+	// A projects tree the daemon shares, set before it starts, and the parent's first
+	// turn planted in it once its id is known: a fork needs that on disk (BUG-92).
+	t.Setenv("WAKE_PROJECTS", t.TempDir())
 	f := startForkedFleet(t)
+	plantTranscript(t, f.sessionID)
 
 	// Resolved through the client's own matcher, against the daemon's own
 	// report - not from f.sessionID directly, because "which session did they

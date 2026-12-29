@@ -87,6 +87,7 @@ func TestTwoConcurrentSubagentsAreTrackedIndependently(t *testing.T) {
 // and forkable again the moment the subagent ends.
 func TestAForkIsRefusedWhileABackgroundSubagentRuns(t *testing.T) {
 	s := newServer(tempSocket(t))
+	plantTranscript(t, idAlpha) // a fork needs the parent's first turn on disk (forkturn.go); the fake claude writes none
 	a := newAgent(idAlpha, "alex", "dev", "/repo/api", "", core.NewSession(core.Config{SessionID: idAlpha}), func() {})
 	s.agents[idAlpha] = a
 

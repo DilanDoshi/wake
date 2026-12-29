@@ -50,8 +50,6 @@ func TestAForksRoomHistoryIsItsOwnTurnsOnly(t *testing.T) {
 	c := attach(t, d.socket)
 	spawnFor(c, idAlpha, "alex", t.TempDir())
 	c.pollState(idAlpha, rpc.StateIdle)
-	forkOf(c, idAlpha, idGamma, "")
-	c.pollState(idGamma, rpc.StateIdle)
 
 	dir := filepath.Join(projects, "-repo")
 	if err := os.MkdirAll(dir, 0o700); err != nil {
@@ -62,8 +60,11 @@ func TestAForksRoomHistoryIsItsOwnTurnsOnly(t *testing.T) {
 		recordLine("assistant", "u-2", "u-1", "the parent answered"),
 	}
 	// The parent's file holds the records the fork copied, however far its own
-	// history has moved on since: the filter reads the file, not a tail.
+	// history has moved on since: the filter reads the file, not a tail. It is on
+	// disk before the fork, which needs it (forkturn.go).
 	writeTranscriptLines(t, dir, idAlpha, inherited...)
+	forkOf(c, idAlpha, idGamma, "")
+	c.pollState(idGamma, rpc.StateIdle)
 	writeTranscriptLines(t, dir, idGamma, append(inherited,
 		recordLine("user", "u-3", "u-2", "the fork was asked"),
 		recordLine("assistant", "u-4", "u-3", "the fork answered"))...)

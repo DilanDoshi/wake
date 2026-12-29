@@ -328,6 +328,7 @@ func TestTheManagerCannotBeForked(t *testing.T) {
 // that would notice.
 func TestAnOrdinaryAgentIsStillForkableWithTheManagerRunning(t *testing.T) {
 	fakeClaudeOnPath(t, "")
+	plantTranscript(t, idBeta) // a fork needs the parent's first turn on disk (forkturn.go); the fake claude writes none
 	d := startDaemon(t)
 	c := attach(t, d.socket)
 

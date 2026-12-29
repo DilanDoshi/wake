@@ -102,6 +102,7 @@ func TestAForksInheritedRecordsAreItsSourcesHitsAndCountOnce(t *testing.T) {
 	c := attach(t, d.socket)
 	spawnFor(c, idAlpha, "alex", t.TempDir())
 	c.pollState(idAlpha, rpc.StateIdle)
+	writeTranscriptLines(t, dir, idAlpha, recordLine("user", "u-0", "", "the parent's first turn")) // a fork needs it on disk
 	forkOf(c, idAlpha, idGamma, "")
 	c.pollState(idGamma, rpc.StateIdle)
 	inherited := []string{
@@ -317,6 +318,7 @@ func TestAForkOfAnEndedSourceKeepsWhatItInherited(t *testing.T) {
 	c := attach(t, d.socket)
 	spawnFor(c, idAlpha, "alex", t.TempDir())
 	c.pollState(idAlpha, rpc.StateIdle)
+	writeTranscriptLines(t, dir, idAlpha, recordLine("user", "u-0", "", "the parent's first turn")) // a fork needs it on disk
 	forkOf(c, idAlpha, idGamma, "")
 	c.pollState(idGamma, rpc.StateIdle)
 	inherited := []string{
