@@ -527,6 +527,64 @@ func TestAParkedAgentsRowWearsNoBypassMarker(t *testing.T) {
 	}
 }
 
+// A parked or ended agent has no process, and the one a wake starts is in auto, so
+// its bar names no mode: `permissions: bypass` beside it claimed a mode it will not
+// have (BUG-93). The belief stays - the wake's notice is built on it, above.
+func TestAParkedOrEndedAgentsBarNamesNoMode(t *testing.T) {
+	for _, state := range []string{rpc.StateParked, rpc.StateEnded} {
+		bar := stripANSI(statusBar(Agent{Cwd: "/repos/one", State: state}, core.PermissionModeBypass, 120, 1))
+		if strings.Contains(bar, "permissions") {
+			t.Errorf("the bar of a %s agent names a mode: %q", state, bar)
+		}
+		if !strings.Contains(bar, "/repos/one") {
+			t.Errorf("the bar of a %s agent lost its other facts: %q", state, bar)
+		}
+	}
+	if bar := stripANSI(statusBar(Agent{Cwd: "/repos/one", State: rpc.StateIdle}, core.PermissionModeBypass, 120, 1)); !strings.Contains(bar, "permissions: bypass") {
+		t.Errorf("the bar of a live agent no longer names its mode: %q", bar)
+	}
+}
+
+// Under a colour profile the warning style renders even an empty segment as escape codes,
+// so a mode that asks nothing (bypass; plan for an agent that opted in) left a separator and
+// a coloured nothing at the end of a parked agent's bar.
+func TestAParkedAgentsBarLeavesNoEmptyModeSegmentUnderColour(t *testing.T) {
+	prev := lipgloss.ColorProfile()
+	lipgloss.SetColorProfile(0) // termenv.TrueColor, as TestTheStatusBarSaysBypassInWarningColour does
+	t.Cleanup(func() { lipgloss.SetColorProfile(prev) })
+
+	for _, mode := range []string{core.PermissionModeBypass, core.PermissionModePlan} {
+		bar := statusBar(Agent{Cwd: "/repos/one", State: rpc.StateParked, BypassAvailable: true}, mode, 120, 1)
+		if plain := stripANSI(bar); plain != "/repos/one" {
+			t.Errorf("a parked agent believed to be in %s draws %q, want its path alone", mode, plain)
+		}
+		if strings.Contains(bar, warnStyle.Render("")) {
+			t.Errorf("a parked agent believed to be in %s draws an empty warning-coloured segment: %q", mode, bar)
+		}
+	}
+}
+
+// The same through the fleet: the tile on the board draws the agent's own bar from
+// the window's belief, which a park leaves standing.
+func TestAParkedAgentsTileBarNamesNoMode(t *testing.T) {
+	a, id := bypassRoom(t, true)
+	a = a.moved(id, core.PermissionModeBypass)
+	ag, _ := a.fleet.Agent(id)
+	if !strings.Contains(stripANSI(a.tile(ag, 70, 8, markNone)), "permissions: bypass") {
+		t.Fatalf("the live tile does not name bypass, so this test would assert nothing:\n%s", stripANSI(a.tile(ag, 70, 8, markNone)))
+	}
+	a = a.applyFrame(rpc.Frame{Kind: rpc.FrameStatusPush, Status: &rpc.Status{Running: true, Sessions: []rpc.SessionStatus{
+		{ID: id, Name: ag.Name, State: rpc.StateParked, Dir: "/repos/one", BypassAvailable: true},
+	}}})
+	ag, _ = a.fleet.Agent(id)
+	if ag.State != rpc.StateParked || ag.Cwd == "" {
+		t.Fatalf("the report left the agent as %q in %q, so this test would assert nothing", ag.State, ag.Cwd)
+	}
+	if tile := stripANSI(a.tile(ag, 70, 8, markNone)); strings.Contains(tile, "permissions") {
+		t.Errorf("the tile of a parked agent names a mode:\n%s", tile)
+	}
+}
+
 // plan mode in a session started allowing bypass does not ask before most edits
 // or commands (claude says so itself), so the bar says so for as long as it holds,
 // in the warning colour, and says nothing of the kind for an agent that did not opt in.

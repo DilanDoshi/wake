@@ -69,6 +69,7 @@ func forkOf(c *testClient, parentID, forkID, requested string) rpc.SessionStatus
 // fork is taken (2026-08-10 findings §6).
 func TestAForkIsAnOrdinarySessionThatRemembersItsParent(t *testing.T) {
 	fakeClaudeOnPath(t, "")
+	plantTranscript(t, idAlpha) // a fork needs the parent's first turn on disk (forkturn.go); the fake claude writes none
 	d := startDaemon(t)
 	c := attach(t, d.socket)
 
@@ -95,6 +96,7 @@ func TestAForkIsAnOrdinarySessionThatRemembersItsParent(t *testing.T) {
 // the triple has to survive Config, launch and exec, in order and adjacent.
 func TestAForkedAgentIsStartedWithTheRecordedTriple(t *testing.T) {
 	fakeClaudeOnPath(t, "argv")
+	plantTranscript(t, idAlpha) // a fork needs the parent's first turn on disk (forkturn.go); the fake claude writes none
 	d := startDaemon(t)
 	c := attach(t, d.socket)
 
@@ -151,6 +153,7 @@ func TestForkingAParentThatIsMidTurnIsRefusedAndSaysWhen(t *testing.T) {
 // forkable, for as long as this daemon still remembers the session at all.
 func TestAnEndedParentCanStillBeForked(t *testing.T) {
 	fakeClaudeOnPath(t, "")
+	plantTranscript(t, idAlpha) // a fork needs the parent's first turn on disk (forkturn.go); the fake claude writes none
 	d := startDaemon(t)
 	c := attach(t, d.socket)
 
@@ -188,6 +191,7 @@ func TestAnEndedParentCanStillBeForked(t *testing.T) {
 // parents are evidence about this at all.
 func TestAParkedParentCanStillBeForked(t *testing.T) {
 	fakeClaudeOnPath(t, "")
+	plantTranscript(t, idAlpha) // a fork needs the parent's first turn on disk (forkturn.go); the fake claude writes none
 	d := startDaemon(t)
 	c := attach(t, d.socket)
 
@@ -268,6 +272,7 @@ func TestAForkFrameWithNoParentIsRefusedRatherThanSpawningFresh(t *testing.T) {
 // parent's own is the only one with a recording behind it.
 func TestAForkRunsWhereItsParentRan(t *testing.T) {
 	fakeClaudeOnPath(t, "cwd")
+	plantTranscript(t, idAlpha) // a fork needs the parent's first turn on disk (forkturn.go); the fake claude writes none
 	d := startDaemon(t)
 	c := attach(t, d.socket)
 

@@ -141,6 +141,12 @@ type roomRoute struct {
 	// sent exactly as it was before the mode existed.
 	mentioned bool
 
+	// viaService is set when a leading @name matched the service - the manager,
+	// which is not in live, so mentioned stays false for it - and never for a line
+	// that merely defaults to it. Read only by the direct mark (BUG-94): open mode
+	// has nothing to widen for the manager.
+	viaService bool
+
 	// mode is the reading this route was resolved under. Carried rather than
 	// re-read at the point of drawing, so the line the composer shows is a
 	// property of the route that was computed and not of the App as it stands
@@ -246,13 +252,13 @@ func (a App) mentionedTarget(r roomRoute, wire string) (App, tea.Cmd, bool) {
 // mode" is written against, and it is invisible to any test that drives only
 // one of the two. See TestNothingRoutesARoomDraftExceptTheOneFunctionThatDoes.
 func (a App) route(text string) roomRoute {
-	live := a.live()
-	r := core.Resolve(text, live, a.service())
+	live, service := a.live(), a.service()
+	r := core.Resolve(text, live, service)
 	if !fleetMention(r, live) {
 		if br, ok := a.bangRoute(r, text); ok {
 			return br
 		}
-		return roomRoute{Route: r, mode: a.mention}
+		return roomRoute{Route: r, mode: a.mention, viaService: mentionedService(r, text, service)}
 	}
 	// **Open mode widens a message; it does not widen a knob.** `@john hello` in
 	// open mode reaches the whole fleet and keeps the name in the text, so the
@@ -291,6 +297,13 @@ func fleetMention(r core.Route, live []core.Addressee) bool {
 		}
 	}
 	return false
+}
+
+// mentionedService reports whether a route to the service came of a leading @name and
+// not of the default: core takes the mention off the text it routes, so a route that
+// went to the service with its text unchanged was never addressed to it.
+func mentionedService(r core.Route, typed string, service core.Addressee) bool {
+	return r.Text != typed && len(r.Targets) == 1 && r.Targets[0] == service.ID
 }
 
 // openRoute is the open reading: every live agent receives the draft, and the

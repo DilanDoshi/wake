@@ -9342,3 +9342,7 @@ without parking anyone, and the paste box kept.
 - **Not proved by a real claude.** A real sign-in stores a token in the operator's keychain and a real claude under a scratch `HOME` is
   banned (2026-12-26), so the suite and the videos run a scripted agent that answers in the recorded shapes; the fixtures are reconstructed
   and say so. The first real run is `live-testing.md`'s, on the owner's word.
+
+## 2026-12-29 — a typed `@manager` is marked direct on the wire, so a restore draws its mention (the owner's rule via wake-orch: QA findings are fixed before the release; BUG-94)
+
+- A room send to the manager by name now carries `rpc.MessageDirect` beside `MessageSolo` (`roomRoute.viaService`); no new flag bit, and a turn sent before it has no mark and restores bare.

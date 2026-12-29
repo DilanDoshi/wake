@@ -76,6 +76,9 @@ Both check things first, and both name the condition:
 
 - **"mid-turn / running a tool / blocked"** — only an idle agent whose turn has finished is recorded
   as safe to fork. Wait for it, or `⎋` to interrupt first.
+- **"… has no conversation to fork yet: send it a message first."** — claude writes a session's conversation on its first turn, so a
+  fresh agent nobody has messaged, a fork before its first turn and a `/clear`'s successor before its first turn have none to copy.
+  Send it a message, then fork.
 - **"this daemon does not know where session … ran"** — Wake will not resume a session without
   knowing its directory. Claude locates a transcript by the directory it started in, so resuming in
   the wrong one produces an *empty* session under the right id with nothing saying the history is
@@ -174,6 +177,15 @@ Starting Wake again will reap them on the way up. Their conversations are on dis
 That is a bug, not tuning. Wake is meant to be cheap to leave open next to 15–30 `claude` processes;
 anything that costs per frame rather than per change is a design regression. Report it with what was
 on screen.
+
+## The spinner and the seconds step slowly in a window I am not looking at
+
+By design. A window whose terminal says it lost focus (a tmux pane you switched away from counts when tmux has `focus-events on`; a window on a second monitor counts when its terminal
+reports losing focus) steps the working line's shimmer and spinner, the friend and the counting seconds once a
+second instead of twenty times, which is most of what a window with agents working, left in the background, would cost. Messages
+are not delayed: a reply, a question or a notice draws when it arrives. A refocus, or a key typed in the
+window, brings the fast steps back at once and the elapsed time reads true again; a terminal that never
+reports focus is always drawn as in front.
 
 ## There is no key legend under the box
 

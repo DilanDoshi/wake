@@ -2257,3 +2257,45 @@ in two or more transcripts with no mark, from v0.1.8's tag (2026-10-01 04:33 UTC
 no room send of the operator's, so it is drawn `↪ sender unknown → kit, lee` and never as theirs; before that date it reads as it always
 did. Held by `managersend_test.go` (each rule mutation-checked red), `roomprovenance_test.go`, `rpc`'s `TestAManagerSendKeepsItsMark` and
 `cmd/wake`'s `TestSendToAgentStampsTheManagersMark`. Decided in `decisions.md` (2026-12-28).
+
+## BUG-92 — forking a session that had taken no turn started a process that ended at once, and left a blank pane
+
+**Found 2026-12-29** in the v0.1.24 live QA (candidate 7315d8c7): `/fork` on a fork that had had no turn yet. The daemon logged "No conversation
+found", the new fork (`marco`) ended at once and its pane was blank. **Cause, read in the code:** `forkSource` checked the parent's state, a
+`/clear`'s gap, a running subagent and its directory, and never whether claude had a conversation to resume. A fork is `--resume <parent>
+--fork-session`, and claude exits 1 on an id with no transcript (CLAUDE.md's trap); it writes one on a session's first turn, a fork's
+included, so a fork of a fork that has taken none - and just as well a fresh agent nobody has spoken to, or a `/clear`'s successor before its
+first turn - forks a conversation that is not on disk. The existing tests never met it: their fake claude writes no transcript.
+**Fixed:** `forkSource` refuses it up front, naming who and what to do (`noConversationYet`, `daemon/forkturn.go`): `<name> has no
+conversation to fork yet: send it a message first.` It asks `transcriptPath` for the conversation the fork would copy (`cmp.Or(Conversation, ID)`),
+the one lookup (the reopen's check asks it directly, the park book's index through its `lookup`), after the mid-turn, `/clear` and subagent refusals; the UI repeats nothing (`fork.go`'s
+header). A fork of a fork that has taken a turn still forks. Tests: `forknoturn_test.go` (a session with no turn, a fork with none, then its
+first turn) and `forknoturnclear_unix_test.go` (a `/clear`'s successor, whatever the old conversation left on disk); the 19 existing tests that forked a parent the fake never gave a transcript now plant one (`plantTranscript`) and assert what
+they asserted before.
+
+## BUG-93 — a parked agent's status bar still read `permissions: bypass`
+
+**Found 2026-12-29** in the v0.1.24 live QA. A parked agent has no process and a wake starts it in `auto` (PR #313's rule), but its pane's bar
+and its board tile's bar kept naming the mode this window last heard. **Cause, read in the code:** `permissionSegment` drew whatever mode the
+window believed (`App.modeOf`), and the belief is kept across a park on purpose, for the notice a wake says (`modeReverted`); only the roster's
+marker asked whether the agent was `markable`. **Fixed:** `permissionSegment` drops the segment for a parked or ended agent, by the roster's
+own predicate (`markable`); the belief stays, and `statusBar` is the one place both the pane and the tile draw it. An ended agent has no
+process either, so it reads the same. `styledMode` styles a segment only when there is one: under a colour profile an empty one drew escape
+codes and a separator (found by the review, held by `TestAParkedAgentsBarLeavesNoEmptyModeSegmentUnderColour`; the other bar tests run
+without colour). **Not changed:** `/status` still names the belief for a parked agent, as "(as this window last heard)".
+Tests: `TestAParkedOrEndedAgentsBarNamesNoMode`, `TestAParkedAgentsTileBarNamesNoMode` (`bypassmode_test.go`).
+
+## BUG-94 — a restored `@manager <text>` came back as `<text>`, without the `@manager`
+
+**Found 2026-12-29** in the v0.1.24 live QA's final report (main chat after a reopen). **Older than #340**: `v0.1.23` has the same code. **Cause, read in the
+code:** a room send is marked direct (`rpc.MessageDirect`) when `r.mentioned && r.mode == MentionDirect`, and a restore puts the `@name ` back
+only on a turn marked direct (`addressedAsSent`: the mention is stripped before claude receives it). `App.route` sets `mentioned` only for a
+leading `@name` that matched a live agent; the manager reaches `core.Resolve` as the service, not among them (`fleetMention`'s own comment), so a
+typed `@manager` was marked solo and not direct and restored bare. **Fixed:** `roomRoute.viaService` (`mentionedService`, `mention.go`) is set when
+a leading mention matched the service - `core` takes the mention off the text it routes, so a route to the service whose text is unchanged is the
+default and not a mention - and the send marks such a line direct too (`send.go`'s `roomSends`). The restore then draws `@<the name the fleet shows>`,
+`@manager-dev` where the report names the manager. A bare line to the manager stays solo-only and restores bare; open mode never widened the
+manager and still does not; `#340`'s thread rules hold (the manager's own thread shows the turn, a narrowed `@kit` thread does not). **Old transcripts
+stay as they are**: a turn sent before this has no direct mark and the mention is on no disk, so it still restores bare. Tests:
+`managermention_test.go` (the `r.Text != typed` and `Targets[0] == service.ID` terms, the send's use of `viaService` and the route's setting it
+were each mutation-checked red).

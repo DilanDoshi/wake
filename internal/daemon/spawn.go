@@ -422,6 +422,9 @@ func (s *server) forkSource(parentID string) (rpc.SessionStatus, error) {
 			return rpc.SessionStatus{}, fmt.Errorf("this daemon does not know where session %s ran, and a fork has to run there: "+
 				"claude locates a transcript by the directory it was started in", parentID)
 		}
+		if why := noConversationYet(p); why != "" {
+			return rpc.SessionStatus{}, errors.New(why)
+		}
 		return p, nil
 	}
 	return rpc.SessionStatus{}, fmt.Errorf("this daemon is not holding session %s, so there is nothing to fork", parentID)

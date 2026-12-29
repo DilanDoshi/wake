@@ -214,7 +214,7 @@ func wontAsk(a Agent, mode string) bool {
 // warning colour, every other as it was. Applied after oneRow, which would turn
 // the escape into a space.
 func styledMode(a Agent, mode, segment string) string {
-	if wontAsk(a, mode) {
+	if segment != "" && wontAsk(a, mode) { // an empty one is no segment: styled, it is escape codes and a separator
 		return warnStyle.Render(segment)
 	}
 	return segment

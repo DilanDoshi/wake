@@ -69,7 +69,7 @@ SHOTS = [
         "Mention one agent, and the chat shows only that agent. Open it, and it looks and works like Claude Code.",
         (
             "Start a message with <code>@omar</code> and main chat shows only omar's "
-            "conversation: what omar has said, every broadcast, what you have said to omar, and "
+            "conversation: what omar has said, every broadcast that reached omar, what you have said to omar, and "
             "anything sent to or from omar. Use a team name instead and the chat shows that "
             "team's live members. Delete the name, or send the message, and the full chat "
             "returns. Select an agent in the sidebar with <code>⇧↓</code> and press "

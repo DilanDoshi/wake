@@ -152,6 +152,7 @@ func TestTheOptInComesBackFromAParkBookAfterARestart(t *testing.T) {
 // started claude: neither inherits what the operator chose for another process.
 func TestAForkOfAnOptedInAgentIsNotOptedIn(t *testing.T) {
 	fakeClaudeOnPath(t, "argv")
+	plantTranscript(t, idAlpha) // a fork needs the parent's first turn on disk (forkturn.go); the fake claude writes none
 	d := startDaemon(t)
 	c := attach(t, d.socket)
 
@@ -323,6 +324,7 @@ func TestLaunchRefusesAStartInBypassWhateverBuiltTheConfig(t *testing.T) {
 // it, and the fork starts in the spawn mode like every other agent.
 func TestAForkWhoseFrameAsksForTheOptInStartsInAutoWithNone(t *testing.T) {
 	fakeClaudeOnPath(t, "argv")
+	plantTranscript(t, idAlpha) // a fork needs the parent's first turn on disk (forkturn.go); the fake claude writes none
 	d := startDaemon(t)
 	c := attach(t, d.socket)
 
