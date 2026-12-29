@@ -175,6 +175,15 @@ That is a bug, not tuning. Wake is meant to be cheap to leave open next to 15–
 anything that costs per frame rather than per change is a design regression. Report it with what was
 on screen.
 
+## The spinner and the seconds step slowly in a window I am not looking at
+
+By design. A window whose terminal says it lost focus (a tmux pane you switched away from counts when tmux has `focus-events on`; a window on a second monitor counts when its terminal
+reports losing focus) steps the working line's shimmer and spinner, the friend and the counting seconds once a
+second instead of twenty times, which is most of what a window with agents working, left in the background, would cost. Messages
+are not delayed: a reply, a question or a notice draws when it arrives. A refocus, or a key typed in the
+window, brings the fast steps back at once and the elapsed time reads true again; a terminal that never
+reports focus is always drawn as in front.
+
 ## There is no key legend under the box
 
 By design. The line under the box shows a cue only while a key is armed (`↵ detach` / `⌃O cancel`, `esc clear draft`,

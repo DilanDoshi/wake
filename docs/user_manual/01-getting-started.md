@@ -101,7 +101,7 @@ come back tomorrow, run `wake --fleet <name>` — the work is done and waiting.
 
 **3. Every agent starts in `auto` permission mode.** It will act without asking for most things, and
 ask you when it genuinely needs a decision. `⇧⇥` cycles it — `default` → `acceptEdits` → `plan` →
-`auto` — for the agent the roster has selected. Auto mode is Claude Code's, and it is not offered on
+`auto` — for the agent the roster has selected (an agent started with `--bypass-permissions` also walks `bypass`; see [chapter 6](06-commands.md)). Auto mode is Claude Code's, and it is not offered on
 every account or model. Claude Code's own documentation says that where it is not, the session starts
 in `default` instead, in which case each tool use arrives as a question card you answer (its page on
 permission modes has the rules; Wake has not yet seen this happen on an account without auto mode).

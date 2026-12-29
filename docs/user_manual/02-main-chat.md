@@ -50,19 +50,28 @@ Live names win, and Wake shows you what it resolved to.
 
 ### Narrowing main chat to one agent
 
-Type a lone `@name` and main chat **narrows to that agent's thread** — their lines, every broadcast,
+Type a lone `@name` and main chat **narrows to that agent's thread** — their lines, the broadcasts that reached them,
 your own messages to them, and the messages sent to or from them — for as long as it is what the
-composer is addressing. The manager's own lines, and what you said to the manager, are not in it. It is a view filter, not a mode: `@sydney hi` still routes to sydney, and main chat widens
+composer is addressing. The manager's own words, and what you said to the manager, are not in it; what the manager sent that agent is (below). It is a view filter, not a mode: `@sydney hi` still routes to sydney, and main chat widens
 again when you change or clear the target. `⌃A` **shows all** — it widens a narrowed main chat back to
 every agent while still addressing `@sydney`, and a second `⌃A` re-narrows. `/groupchat-filter off`
 flips the default so a lone `@name` no longer narrows (`⌃A` then narrows on demand); `on` restores
 it, and a bare `/groupchat-filter` reports which is set.
 
+A thread holds what its agent read. A message you sent to several agents (`@all`, a team) is
+addressed to the agents that received it, so an agent started afterwards shows none of it when you
+narrow to it (a broadcast restored from a single surviving record cannot say who got it and still shows in every thread). What the manager sends is its own line, `↪ manager → kit`, headed like any message one
+session sends another, in main chat and in the thread of the agent that got it; a team send is one line per
+agent. After a reopen the same words are read back from the agents' transcripts: a manager's send is
+drawn the same way, and a turn from 1 October 2026 or later that is found in two or more conversations and that nothing vouches for (a manager's
+message to several agents from before 0.1.24, a script's, a multi-agent message of yours that `⌃]` resent on an older Wake) is drawn
+`↪ sender unknown → kit, lee`, never as one of yours.
+
 ### Channels: one team's view
 
 The roster's team headers are **channels**. Put the cursor on one with `⇧↑↓` and press `↵`, or click
 it, and main chat shows only that team's thread — its members' lines, the turns you sent them, the
-messages sent to or from them, every broadcast, and the manager, which has a seat in every channel —
+messages sent to or from them, the broadcasts that reached a member, and the manager's own words, which have a seat in every channel (what the manager sent an agent shows only when a member of the team read it; its relays to sessions outside the fleet keep the seat) —
 titled `main chat / backend` — still the main chat, with the team it shows after it (an agent on several teams is in every one of its teams' channels). It lasts until you pick another team or
 `all`, the first row of the sidebar's list, which is where every window starts. `all` scrolls away with the list like any
 row; the channel you picked stands while it is out of view.

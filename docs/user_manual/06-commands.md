@@ -255,9 +255,9 @@ in other terminals, and under tmux or an editor's terminal, it is a small block 
 
 `/ping` rings your terminal when you are not looking. While this window is in the background (the terminal says so: it has to report focus), an
 agent that starts waiting on you rings your terminal: a desktop notification in iTerm2, Ghostty, cmux, WezTerm and Kitty, a bell
-in every other terminal, naming the agent and counting everyone waiting. It rings at most once a minute, so three agents asking in
+in every other terminal and inside tmux, screen, zellij or an editor's terminal, naming the agent and counting everyone waiting. It rings at most once a minute, so three agents asking in
 a row are one ping, and an agent still waiting never silences the next. `/ping @who` asks for one ping when that agent's
-current turn ends, whether or not the window is in front, and is
+current turn ends, whether or not the window is in front (refused for an agent that is not in a turn, and while ping is off), and is
 forgotten once it rings; `/ping off` switches both off and `/ping on` back, for this window only (nothing is kept).
 A terminal that never says when its window loses focus - Terminal.app, tmux without `focus-events` - is never pinged
 on its own, and `/ping @who` is how to reach it. Bare `/ping` says where it stands.
@@ -312,7 +312,7 @@ Wake draws Claude Code's own MCP pages for one agent, read from its running sess
 
 - **The list** groups the servers by where each is configured: project, local and user ones under a heading that names their config file, then plugin, claude.ai and managed ones, then `Other MCPs`, where a `--mcp-config` server lands. Names are sorted inside a group. Each row has a status mark, and the server's tool count once it is connected with tools, or `needs sign-in`.
 - **A server's page** shows its `Status`, an `Issue` when claude reported an error, the `Command` it runs or its `URL`, its `Config location` and, once it is connected, its `Capabilities` (the tool count), then its actions.
-- **The actions** follow Claude Code's and fit the server's state, in this order: `View tools` (connected, with tools; it opens the tool list and a tool's own page), `Re-authenticate` and `Clear authentication` (a connected or failed remote server, one reached by a URL, that has no static headers), `Reconnect`, `Disable in this project` and `Back`. A server that needs sign-in offers `Authenticate`, `Disable in this project` and `Back` instead (a `--mcp-config` one too). A claude.ai connector that needs sign-in offers `Reconnect`, `Disable in this project` and `Back`, and says it is signed in on claude.ai. A disabled server offers `Enable` and `Back`.
+- **The actions** follow Claude Code's and fit the server's state, in this order: `View tools` (connected, with tools; it opens the tool list and a tool's own page), `Re-authenticate` and `Clear authentication` (a connected or failed remote server, one reached by a URL, that has no static headers and is neither a claude.ai connector nor a `--mcp-config` server), `Reconnect`, `Disable in this project` and `Back`. A server that needs sign-in offers `Authenticate`, `Disable in this project` and `Back` instead (a `--mcp-config` one too). A claude.ai connector that needs sign-in offers `Reconnect`, `Disable in this project` and `Back`, and says it is signed in on claude.ai. A disabled server offers `Enable` and `Back`.
 - **What an action does.** `Reconnect` closes the menu on `Reconnected to X.`, or stays on the page with `✘ Couldn't reconnect to X` and says why under `Issue`. `Enable` and `Disable` go back to the list. `Authenticate` and `Re-authenticate` sign in on Wake's own screen: a page shows the link, Wake opens your browser, and a paste box takes the redirect address if the browser's page shows a connection error (`c` copies the link, `o` opens it again, while the box is empty). Wake asks that one agent for its servers every two seconds while the page is open, for up to five minutes, and when the server reads connected the menu closes on `Signed in and connected to X.` and every other agent stuck on that server is reconnected. A sign-in you deny in the browser does not come back to Wake (the page says so); `esc` or `⌃C` stops waiting, and `⌃C` there parks nobody. `Re-authenticate` on a connected server signs it out first. `Clear authentication` signs the server out and closes the menu on `Authentication cleared for X.`
 - **Keys.** `↑↓` move, `↵` selects, `esc` goes back a page and closes the menu from the list, `⌃C` closes it and parks the agent in front of you (in main chat, the one the roster has picked; on the sign-in page it stops waiting instead), and `⌃W` closes it along with the conversation it is over (over main chat, which no key closes, it does nothing; on the sign-in page, whose paste box is typed into, it does nothing either).
 
@@ -485,8 +485,8 @@ Start a draft with `/` or `@` and a menu appears above the conversation with wha
 | `↓` `↑` (or `⌃N` `⌃P`) | Walk the whole list; it stops at each end |
 | anything else | Narrows it — the menu follows what you type |
 
-The menu draws as many rows as the pane has and the list scrolls under the highlight, one row at a
-time, so every match can be reached; the line under it says how many lie `+N above` and `+M below`.
+A flat menu (`@`, `/team`, `/resume`) draws as many rows as the pane has and scrolls under the highlight one row at a
+time; a `/` menu scrolls by entry (below). Either way every match can be reached; the line under it says how many lie `+N above` and `+M below`.
 Past 512 matches the rest are not kept: it adds `+K more - keep typing`. A directory with more than
 512 entries lists the first 512 the filesystem returns and says `listing cut at 512`.
 
@@ -498,11 +498,24 @@ that nothing matches does nothing, as it does on any draft with no menu. The men
 about the word **under your cursor**, so moving off that word closes it and hands `⌃N`/`⌃P` back to
 the draft as line keys.
 
-**The `/` list is real, not a guess.** Every `claude` session tells Wake its whole command set when a
+**The `/` list is real, not a guess.** Every `claude` session tells Wake its whole command set when it starts, in the handshake Wake opens it with, and again when each
 turn starts — its own, every `.md` file in your `.claude/commands/`, and your Claude Code **skills**
 (they ride in the same list) — so the menu shows what *that agent* actually answers to, with the
-session's own commands and skills **first** and Wake's own commands after. An agent that has not taken
-a turn yet has told Wake nothing, so you get Wake's commands and no more until it does.
+session's own commands and skills **first** and Wake's own commands after. A session that has not answered
+yet (the moment after it starts, or a claude that refuses the handshake) has told Wake nothing, so you get Wake's commands and no more until it does.
+
+**The `/` menu says what each one does.** A session's `/` menu is two columns, as Claude Code's is: the
+name at the left and, from a third of the pane across (at least 18 columns), a line of words (two rows at most, cut with `…`),
+a blank row between entries that have words, and the highlighted entry in purple with a `›`, the others muted. At most six entries with
+words are drawn at once; `↓` and `↑` walk the rest and the key line still counts `+N above` and `+M below`.
+A pane too short to show three full entries draws one row each, with no blank rows. The menu is drawn as tall
+as its tallest window, so walking from long entries to short ones moves nothing above it. The words for
+Wake's own commands are Wake's; for everything else they are the description the session gave, asked for
+the first time you open a `/` menu on that session in this window, so a menu opened before the answer
+shows the session's commands as names alone and they gain their words when it comes (Wake's own have theirs at once; a fleet on
+an older daemon keeps names alone until `⌃Q⌃Q` and a reopen). In a conversation the words are that pane's agent's; in main chat
+and a team's chat they are those of the agent a leading `@name` addresses, else the one the roster has picked. The `@` menus and the
+`/team` and `/resume` menus are unchanged.
 
 **The `@` list is names first, then paths**, which is the same order the router reads them in: a live
 agent wins, and anything else is a file. Paths are relative to the session's own directory, one
