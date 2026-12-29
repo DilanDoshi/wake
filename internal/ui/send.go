@@ -386,7 +386,7 @@ func (a App) roomSends(r roomRoute, text string, images []core.ImageBlock, now b
 	// One send for every target, so the restore can draw it once; marked direct
 	// (a lone @name), a team's or solo (one session), which is what a restore
 	// addresses a turn by.
-	send := newRoomSend(r.mentioned && r.mode == MentionDirect && len(r.Targets) > 0)
+	send := newRoomSend(r.mentioned && r.mode == MentionDirect && len(r.Targets) > 0 || r.viaService)
 	if r.Team != "" {
 		send = send.ForTeam()
 	}
