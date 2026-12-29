@@ -360,7 +360,8 @@ type App struct {
 
 	fleetNamed func(string) // told each name the fleet is reported under; see fleetname.go
 
-	beating bool // a heartbeat tick is already scheduled; see beat.go
+	beating bool   // a heartbeat tick is already scheduled; see beat.go
+	beatGen uint64 // the generation of the tick that counts; an older one is stale
 
 	notices noticeState // the notice row's linger and pins; see noticelinger.go
 	signIn  signInState // whether claude is signed in, as a pin; see signin.go

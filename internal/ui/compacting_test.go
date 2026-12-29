@@ -182,8 +182,8 @@ func TestTheTickerBeatsWhileCompacting(t *testing.T) {
 	if _, cmd := a.beat(); cmd == nil {
 		t.Fatal("beat scheduled nothing while a session was compacting")
 	}
-	if *ticks != 1 {
-		t.Errorf("a compacting session scheduled %d ticks, want 1", *ticks)
+	if ticks.n() != 1 {
+		t.Errorf("a compacting session scheduled %d ticks, want 1", ticks.n())
 	}
 }
 
