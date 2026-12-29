@@ -545,6 +545,25 @@ func TestAParkedOrEndedAgentsBarNamesNoMode(t *testing.T) {
 	}
 }
 
+// Under a colour profile the warning style renders even an empty segment as escape codes,
+// so a mode that asks nothing (bypass; plan for an agent that opted in) left a separator and
+// a coloured nothing at the end of a parked agent's bar.
+func TestAParkedAgentsBarLeavesNoEmptyModeSegmentUnderColour(t *testing.T) {
+	prev := lipgloss.ColorProfile()
+	lipgloss.SetColorProfile(0) // termenv.TrueColor, as TestTheStatusBarSaysBypassInWarningColour does
+	t.Cleanup(func() { lipgloss.SetColorProfile(prev) })
+
+	for _, mode := range []string{core.PermissionModeBypass, core.PermissionModePlan} {
+		bar := statusBar(Agent{Cwd: "/repos/one", State: rpc.StateParked, BypassAvailable: true}, mode, 120, 1)
+		if plain := stripANSI(bar); plain != "/repos/one" {
+			t.Errorf("a parked agent believed to be in %s draws %q, want its path alone", mode, plain)
+		}
+		if strings.Contains(bar, warnStyle.Render("")) {
+			t.Errorf("a parked agent believed to be in %s draws an empty warning-coloured segment: %q", mode, bar)
+		}
+	}
+}
+
 // The same through the fleet: the tile on the board draws the agent's own bar from
 // the window's belief, which a park leaves standing.
 func TestAParkedAgentsTileBarNamesNoMode(t *testing.T) {
