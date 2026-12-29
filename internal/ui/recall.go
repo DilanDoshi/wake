@@ -332,12 +332,33 @@ func joined(parts []queuedMsg, draft *queuedMsg) queuedMsg {
 		wire, echo = append(wire, m.wire), append(echo, m.echo)
 		images = append(images, m.images...)
 	}
-	msg := newQueued(uuid.NewString(), strings.Join(wire, "\n"), strings.Join(echo, "\n"), images, parts[0].fromRoom)
+	id := uuid.NewString()
+	if send, ok := sameRoomSend(parts); ok {
+		id = send.ID()
+	}
+	msg := newQueued(id, strings.Join(wire, "\n"), strings.Join(echo, "\n"), images, parts[0].fromRoom)
 	msg.pane = parts[0].pane
 	if draft != nil {
 		msg.id, msg.fromRoom, msg.pane = draft.id, draft.fromRoom, draft.pane
 	}
 	return msg
+}
+
+// sameRoomSend is the send these messages are all copies of, when each is a
+// message the room sent: written again it is one more target of that send, so the
+// operator's own broadcast stays theirs when a restore reads it. A queue that also
+// holds the words typed in a conversation is no room send (its uuid is none), nor
+// the room's own words from two sends; those go out unmarked.
+func sameRoomSend(parts []queuedMsg) (rpc.MessageSend, bool) {
+	var first [6]byte
+	for i, m := range parts {
+		send, _, ok := roomSendOf(m.id)
+		if !ok || i > 0 && send != first {
+			return rpc.MessageSend{}, false
+		}
+		first = send
+	}
+	return rpc.SendOf(parts[0].id)
 }
 
 // sendNow is ⌃]: the draft as a send-now, or with no draft, what is queued for

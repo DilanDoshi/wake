@@ -9252,3 +9252,45 @@ with a test hook; this is the shipped form. The pick was to slow it the moment t
   tick, a typed key and a paste, repeated reports, a quiet fleet, a blur and refocus before a tick lands), each
   mutation-checked, and by two tests that guard the design rather than the new code (a frame drawn at once, the clock read
   at draw time), plus the pty `blurtickscreen_unix_test.go` (bytes drawn blurred against focused).
+
+## 2026-12-28 — the manager's sends are its own lines, and a thread holds only what its agent read (the owner, via wake-orch)
+
+The owner, on a reopened main chat (v0.1.23): lines the manager had sent other agents drew as his own, with no sender, and showed in the
+thread of an agent that did not exist when they were sent. His words: "The filter should only show messages that the agent has read."
+Cause and fix in `bugs.md` (BUG-91). Rulings, and what each reverses:
+
+- **The manager's `send_to_agent` and `send_to_team` stamp the uuid with `rpc.MessageManager`** (the flags byte's last free bit; `cmd/wake/mcp.go`
+  mints it per send, so a team send is one send per member). A turn so marked is drawn as the manager's message to the session that holds it,
+  `↪ manager → kit`, the line `withSend` draws for the manager's `SendMessage`, live (the replayed turn on the receiver's stream, which
+  `fold` used to drop) and restored. It becomes a peer line before any room-send reader sees it, so it is never a room send or a broadcast
+  candidate, and the turn it opens is public as it was live - except a message claude took up mid-turn (`Event.Absorbed`), which starts none, so
+  the rest of a turn typed in the conversation stays private (an operator's absorbed room send still opens its turn; `deferred.md`). **A team send is N lines**, one per recipient, as its `SendMessage` relays are, and a long one folds at three rows.
+- **A broadcast is addressed to the sessions that got it** - reverses 2026-10-21's "a broadcast that reached several sessions stays `""`",
+  on the owner's newer word above. Live, the echo's `to` is `joinIDs(r.Targets)` when `@all` or open mode reached several (`""` only when it
+  reached none); restored, a proved broadcast - marked or found in two or more transcripts - is addressed to the sessions whose transcripts
+  hold it. `focusAdmits` already read `addressedTo`, so an agent spawned later shows none of it, and a team's channel shows it only through a
+  member. **What it costs:** a restore knows only the transcripts that came back, so an agent whose history read was dropped whole (it spoke
+  since the ask) is left out of its own broadcast's thread; **a lone surviving record of an unmarked send stays unaddressed, as before, so a
+  broadcast restored from one record still shows in every thread, an agent spawned later's included** (nothing but recipients in the uuid
+  could fix that, and it has no room for them); `to` holds every recipient's id, about 1.8 KB on a 50-agent line, bounded by the room's
+  3,000-line cap. **A `⌃]` with an empty box in main chat writes each recalled message again under the same send** (`rpc.SendOf`: a
+  new target of it), so the operator's own broadcast still restores as theirs and not as `sender unknown`.
+- **A turn no mark vouches for is never drawn as the operator's after the marks began.** The operator's room sends carry Wake's uuid
+  from `e4a0a6bb` (committed 2026-09-30 00:38 PDT; first in v0.1.8, tagged 2026-09-30 21:33 PDT = 2026-10-01 04:33 UTC; `git log -S` and
+  `git tag --contains`). From the tag (`roomSendsMarkedFrom`, held between the two instants by a test) an unmarked turn found in two or more
+  transcripts is not their room send, so `unsigned` draws it `↪ sender unknown → kit, lee` (the sessions that held it), as a peer line addressed
+  to them; it still opens its turn, so the replies come back. Before the date the same words were the only evidence a broadcast left and read as it
+  always did, addressed to who held them. **What is not proved:** an operator on a Wake older than v0.1.8 after that date, the same words
+  pasted by hand into two conversations within five seconds, and a `⌃]` resend of a multi-agent broadcast written by v0.1.9 to v0.1.23 (under a
+  plain uuid; new ones keep their send, `sameRoomSend`) would read as unknown - the safe side, since "you" is never claimed without
+  proof. `roomSendsMarkedFrom` is the date; `TestAnUnmarkedTurnFromBeforeTheMarkIsStillTheOperators` and its sibling hold both sides of it.
+- **Sends the manager made before this change carry no mark**, so they restore as `sender unknown`, not as the manager's. Nothing can say
+  otherwise and none is guessed.
+- **In a team channel or a team's chat, a manager's message shows only when an agent of that team read it** (found in review; the owner's pick of
+  three, via wake-orch, 2026-12-28): a send to a member is in, a team send is in through each member's line, a send to an agent outside the team is
+  not. This narrows 2026-10-24's seat for what the manager *sent* alone: its prose, its turn ends and the turns you sent it keep the seat, its
+  `SendMessage` relays to outside sessions keep it too, and `@manager` still shows everything it sent. `Room.channelAdmits` is the one place; the
+  other options were keeping the seat for these lines (a channel showing the manager's sends to outsiders) and drawing them with no sender id (out of the
+  channels, and out of `@manager`'s own thread).
+- **Left as it was (`deferred.md`):** a reopened conversation of the receiving agent still reads the manager's message off disk as a
+  turn of the operator's.

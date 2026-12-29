@@ -8,6 +8,7 @@ package ui
 // moves, and a name resolved at ↵ could be somebody else's.
 
 import (
+	"cmp"
 	"strings"
 
 	"github.com/DilanDoshi/wake/internal/core"
@@ -23,12 +24,10 @@ type pickerAim struct {
 }
 
 // sentTo is the thread the room's own line is stamped with: the one a lone direct
-// @name or @team addressed, else the one session it reached; "" for a broadcast.
+// @name or @team addressed, else the sessions it reached (every agent, for @all or
+// open mode), so an agent that appears afterwards does not show a line it never read.
 func (r roomRoute) sentTo() string {
-	if to := r.thread(); to != "" || len(r.Targets) != 1 {
-		return to
-	}
-	return r.Targets[0]
+	return cmp.Or(r.thread(), joinIDs(r.Targets))
 }
 
 // aimed is a just-opened menu told how its draft was aimed: wire is the routed

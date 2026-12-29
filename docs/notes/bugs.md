@@ -2229,3 +2229,26 @@ when the first agent reads it, so main chat's memory never holds an unread line 
 draw at once but an agent still holds pinned (a held `/rename`, a send-now) are taken out of the seed (`roomSeedFor`). Tests: `roomqueue_test.go`
 (`TestAConversationOpenedLaterIsNotSeededWithAnUnreadLine` and the hold, release and free cases) and the pty
 `cmd/wake/queuedpinscreen_unix_test.go`.
+
+## BUG-91 — the manager's messages to several agents were drawn as the operator's own lines, and showed in the thread of an agent spawned after them
+
+**Found 2026-12-28** from the owner's report on v0.1.23 (his other fleet): he typed `@name …` to an agent he had never messaged, main chat
+narrowed to its thread, and the thread held several long notices the manager had sent other agents before that agent existed, drawn in the
+operator's own style with no sender. "The filter should only show messages that the agent has read." **On `main` too** (3245b5b8).
+
+**Cause, two parts, read in the code.** (1) The manager's `send_to_agent` and `send_to_team` wrote a `FrameSend` with no `MessageID`
+(`cmd/wake/mcp.go`), so the turn is on disk under a random uuid, the same bytes as a typed one. A restore proves a broadcast by the same
+words in two or more transcripts inside five seconds (`broadcastRuns`), and a manager's team send is exactly that: it came back as one
+line of the operator's own, with no speaker (`collapseBroadcasts` sets `by` to nothing), and opened the turn so the agents' replies came
+back too. Live, the same message arrives on the receiver's stream as a replayed user frame, which `fold` drops, so a manager's send was in
+main chat nowhere (`deferred.md`, 2026-10-21's note, "true of the room unfocused too"). (2) A line with `to == ""` is a broadcast and
+`focusAdmits` shows it in every narrowed thread, an agent that did not exist yet included - for the operator's own marked broadcasts too.
+
+**Fixed:** the manager's sends carry a mark (`rpc.MessageManager`, the uuid's eighth flag) and are drawn as the manager's message to
+that agent, `↪ manager → kit`, live and restored (`managersend.go`: the turn becomes a peer line before any room-send reader sees it, and the turn it opens is public unless the message was taken up mid-turn). A proved broadcast is
+addressed to the sessions that held it (restored, `addressedAsSent`) or reached (live, the echo's `to`), so an agent that came after it
+does not show it; a peer line addressed to several is in each of their threads (`focusAdmits`). **An old send has no mark:** a turn found
+in two or more transcripts with no mark, from v0.1.8's tag (2026-10-01 04:33 UTC; the operator's room sends began carrying one in `e4a0a6bb`), is
+no room send of the operator's, so it is drawn `↪ sender unknown → kit, lee` and never as theirs; before that date it reads as it always
+did. Held by `managersend_test.go` (each rule mutation-checked red), `roomprovenance_test.go`, `rpc`'s `TestAManagerSendKeepsItsMark` and
+`cmd/wake`'s `TestSendToAgentStampsTheManagersMark`. Decided in `decisions.md` (2026-12-28).

@@ -78,3 +78,41 @@ func TestAReopenedResumeKeepsItsOtherFlags(t *testing.T) {
 		t.Error("the reopen flag shares a bit with another flag")
 	}
 }
+
+// A send the manager's tools wrote carries a mark of its own, which survives the
+// uuid and shares no bit, so a restore can tell it from the operator's.
+func TestAManagerSendKeepsItsMark(t *testing.T) {
+	_, flags, ok := MessageOf(NewMessageSend(MessageManager).ID())
+	if !ok || flags != MessageManager {
+		t.Errorf("a manager's send reads as flags %b, ok %v; want the manager flag", flags, ok)
+	}
+	others := MessageDirect | MessageResumed | MessageTeam | MessageSolo | MessageReconnected | MessageShell | MessageReopened
+	if MessageManager&others != 0 {
+		t.Error("the manager flag shares a bit with another flag")
+	}
+	if _, flags, _ := MessageOf(NewMessageSend(MessageDirect).ID()); flags&MessageManager != 0 {
+		t.Error("an operator's send reads as the manager's")
+	}
+}
+
+// A message written again is one more target of the send it was: the same send
+// and flags, a uuid of its own.
+func TestSendOfMintsAnotherTargetOfTheSameSend(t *testing.T) {
+	first := NewMessageSend(MessageDirect).ForTeam().ID()
+	send, ok := SendOf(first)
+	if !ok {
+		t.Fatal("a Wake uuid has no send")
+	}
+	again := send.ID()
+	if again == first {
+		t.Error("the new target has the old uuid")
+	}
+	was, wasFlags, _ := MessageOf(first)
+	now, nowFlags, ok := MessageOf(again)
+	if !ok || was != now || wasFlags != nowFlags {
+		t.Errorf("the new target reads as send %x flags %b, want %x flags %b", now, nowFlags, was, wasFlags)
+	}
+	if _, ok := SendOf(uuid.NewString()); ok {
+		t.Error("a random uuid has a send")
+	}
+}

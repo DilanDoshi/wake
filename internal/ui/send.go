@@ -325,11 +325,11 @@ func (a App) sendRoom(text string, images []core.ImageBlock, now bool) (tea.Mode
 	// their markers.
 	//
 	// The echo is stamped with the thread a lone direct @name or @team
-	// addressed, or else the one session it reached (the manager, by @manager or
-	// as the default addressee), so the view filter can tell it from a broadcast
-	// and from a turn aimed elsewhere. Open mode and @all to several agents are
-	// broadcasts (to == "") - open mode widens the message, not the view. It
-	// always draws in the channel it was typed in; a broadcast says nothing.
+	// addressed, or else the sessions it reached (the manager, by @manager or
+	// as the default addressee; every agent, for @all or open mode, which widen
+	// the message and not the view), so the view filter can tell it from a turn
+	// aimed elsewhere, and an agent that appears afterwards does not show a
+	// broadcast it never read. It always draws in the channel it was typed in.
 	to := r.sentTo()
 	echo := core.Event{Kind: core.KindUserText, Text: text}
 	told := echo // what every other room records of a line typed in a team's chat: whose it was
