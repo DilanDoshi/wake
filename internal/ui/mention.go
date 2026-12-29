@@ -303,7 +303,7 @@ func fleetMention(r core.Route, live []core.Addressee) bool {
 // not of the default: core takes the mention off the text it routes, so a route that
 // went to the service with its text unchanged was never addressed to it.
 func mentionedService(r core.Route, typed string, service core.Addressee) bool {
-	return service.ID != "" && r.Text != typed && len(r.Targets) == 1 && r.Targets[0] == service.ID
+	return r.Text != typed && len(r.Targets) == 1 && r.Targets[0] == service.ID
 }
 
 // openRoute is the open reading: every live agent receives the draft, and the

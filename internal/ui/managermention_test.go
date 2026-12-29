@@ -68,10 +68,13 @@ func TestATypedAtManagerIsMarkedDirectAndSolo(t *testing.T) {
 }
 
 func TestABareLineToTheManagerIsMarkedSoloAlone(t *testing.T) {
-	f := sentByTyping(t, roomOverNamedManager, "rebuild the index")
-	if _, direct, ok := roomSendOf(f.MessageID); f.SessionID != "m1" || !ok || direct || !roomSendSolo(f.MessageID) {
-		t.Errorf("an unaddressed line wrote to %s (room %v, direct %v, solo %v), want the manager, marked solo and not direct",
-			f.SessionID, ok, direct, roomSendSolo(f.MessageID))
+	// A path after the @ is no mention of anyone: the line goes to the manager as typed.
+	for _, draft := range []string{"rebuild the index", "@src/index.go rebuild it"} {
+		f := sentByTyping(t, roomOverNamedManager, draft)
+		if _, direct, ok := roomSendOf(f.MessageID); f.SessionID != "m1" || f.Text != draft || !ok || direct || !roomSendSolo(f.MessageID) {
+			t.Errorf("%q wrote %q to %s (room %v, direct %v, solo %v), want the manager, the words as typed, marked solo and not direct",
+				draft, f.Text, f.SessionID, ok, direct, roomSendSolo(f.MessageID))
+		}
 	}
 }
 

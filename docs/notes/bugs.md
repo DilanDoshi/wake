@@ -2268,9 +2268,9 @@ included, so a fork of a fork that has taken none - and just as well a fresh age
 first turn - forks a conversation that is not on disk. The existing tests never met it: their fake claude writes no transcript.
 **Fixed:** `forkSource` refuses it up front, naming who and what to do (`noConversationYet`, `daemon/forkturn.go`): `<name> has no
 conversation to fork yet: send it a message first.` It asks `transcriptPath` for the conversation the fork would copy (`cmp.Or(Conversation, ID)`),
-the one lookup the reopen's check and the park book use, after the mid-turn, `/clear` and subagent refusals; the UI repeats nothing (`fork.go`'s
+the one lookup (the reopen's check asks it directly, the park book's index through its `lookup`), after the mid-turn, `/clear` and subagent refusals; the UI repeats nothing (`fork.go`'s
 header). A fork of a fork that has taken a turn still forks. Tests: `forknoturn_test.go` (a session with no turn, a fork with none, then its
-first turn); the 19 existing tests that forked a parent the fake never gave a transcript now plant one (`plantTranscript`) and assert what
+first turn) and `forknoturnclear_unix_test.go` (a `/clear`'s successor, whatever the old conversation left on disk); the 19 existing tests that forked a parent the fake never gave a transcript now plant one (`plantTranscript`) and assert what
 they asserted before.
 
 ## BUG-93 — a parked agent's status bar still read `permissions: bypass`
@@ -2280,7 +2280,9 @@ and its board tile's bar kept naming the mode this window last heard. **Cause, r
 window believed (`App.modeOf`), and the belief is kept across a park on purpose, for the notice a wake says (`modeReverted`); only the roster's
 marker asked whether the agent was `markable`. **Fixed:** `permissionSegment` drops the segment for a parked or ended agent, by the roster's
 own predicate (`markable`); the belief stays, and `statusBar` is the one place both the pane and the tile draw it. An ended agent has no
-process either, so it reads the same. **Not changed:** `/status` still names the belief for a parked agent, as "(as this window last heard)".
+process either, so it reads the same. `styledMode` styles a segment only when there is one: under a colour profile an empty one drew escape
+codes and a separator (found by the review, held by `TestAParkedAgentsBarLeavesNoEmptyModeSegmentUnderColour`; the other bar tests run
+without colour). **Not changed:** `/status` still names the belief for a parked agent, as "(as this window last heard)".
 Tests: `TestAParkedOrEndedAgentsBarNamesNoMode`, `TestAParkedAgentsTileBarNamesNoMode` (`bypassmode_test.go`).
 
 ## BUG-94 — a restored `@manager <text>` came back as `<text>`, without the `@manager`
@@ -2295,4 +2297,5 @@ default and not a mention - and the send marks such a line direct too (`send.go`
 `@manager-dev` where the report names the manager. A bare line to the manager stays solo-only and restores bare; open mode never widened the
 manager and still does not; `#340`'s thread rules hold (the manager's own thread shows the turn, a narrowed `@kit` thread does not). **Old transcripts
 stay as they are**: a turn sent before this has no direct mark and the mention is on no disk, so it still restores bare. Tests:
-`managermention_test.go` (each term of the predicate mutation-checked red).
+`managermention_test.go` (the `r.Text != typed` and `Targets[0] == service.ID` terms, the send's use of `viaService` and the route's setting it
+were each mutation-checked red).
