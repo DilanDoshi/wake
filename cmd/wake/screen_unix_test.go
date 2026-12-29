@@ -22,6 +22,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -94,6 +95,19 @@ type screen struct {
 	configHome string // the scratch XDG_CONFIG_HOME the binary ran under
 }
 
+// screenTerminalEnv is the terminal a test makes the binary believe it runs in,
+// added after the detection variables startWakeIn strips; empty (a terminal wake
+// cannot tell) for every test but the ones that need one: see asTerminal.
+var screenTerminalEnv []string
+
+// asTerminal runs the next binaries a test starts in a terminal named by env
+// entries such as "TERM_PROGRAM=ghostty".
+func asTerminal(t *testing.T, env ...string) {
+	t.Helper()
+	screenTerminalEnv = env
+	t.Cleanup(func() { screenTerminalEnv = nil })
+}
+
 // screenConfigHomeTold is whether startWakeIn marks the first-run notice seen in
 // the scratch config home. True for every test but the one about the notice itself.
 var screenConfigHomeTold = true
@@ -106,11 +120,16 @@ var screenConfigHomeTold = true
 type rawTail struct {
 	mu sync.Mutex
 	b  []byte
+
+	// total is every byte ever written, trimmed or not: how much a window drew
+	// in a span is the difference of two reads (blurtickscreen_unix_test.go).
+	total atomic.Int64
 }
 
 const rawTailKeep = 1 << 20
 
 func (r *rawTail) Write(p []byte) (int, error) {
+	r.total.Add(int64(len(p)))
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	r.b = append(r.b, p...)
@@ -190,6 +209,7 @@ func startWakeIn(t *testing.T, dir string, cols, rows int, args ...string) *scre
 		}
 	}
 	cmd.Env = append(withoutTerminalDetectionEnv(os.Environ()), "TERM=xterm-256color", "XDG_CONFIG_HOME="+configHome)
+	cmd.Env = append(cmd.Env, screenTerminalEnv...)
 	cmd.Env = append(cmd.Env, screenColourEnv...)
 	cmd.Env = append(cmd.Env, home...)
 	if testParentLeaseRead != nil {
@@ -323,6 +343,7 @@ var terminalDetectionVars = []string{
 	"TERM_PROGRAM", "WEZTERM_PANE", "KITTY_WINDOW_ID",
 	"ALACRITTY_WINDOW_ID", "ALACRITTY_SOCKET", "ALACRITTY_LOG",
 	"TMUX", "STY",
+	"ZELLIJ", "NVIM", "VIM_TERMINAL", // cmd/wake's own reads (friends.go's embeddedTerminals)
 }
 
 // hostClipboardVars name the host's display, which picks the Linux clipboard tool

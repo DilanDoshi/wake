@@ -25,7 +25,7 @@ import (
 // spawn arriving, and cmd/wake building the model - and only two are in a
 // position to return a tea.Cmd. One seam instead of seven signatures.
 func (a App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
-	was := a.presence
+	was, wasBlurred := a.presence, a.windowBlurred
 	a = a.noticed(msg)
 	// A typed key proves the window has the keyboard, so it heals a focus report
 	// that never arrived. A paste can land in a window without focus, and so can the
@@ -46,6 +46,11 @@ func (a App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	// below, so the reply comes back on the same round trip. A no-op off the tiled
 	// board (ensureBoardDMs' own gate), so every other Update pays nothing.
 	next = next.ensureBoardDMs()
+	// A window that has the keyboard again ticks fast now, by a FocusMsg or a typed key.
+	next, regain := next.beatRegained(wasBlurred)
+	if regain != nil {
+		cmd = tea.Batch(cmd, regain)
+	}
 	next, ask := next.takeHistoryAsks()
 	next, roomAsk := next.takeRoomHistoryAsks()
 	next, searchAsk := next.takeSearchAsk()
@@ -54,15 +59,16 @@ func (a App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	next, prsStop := next.takePRsStop()
 	next, upgrade := next.dueUpdateCheck(msg)
 	next, title := next.dueTitle()
+	next, ping := next.duePing()
 	next = next.helpLaidOut()
 	next = next.rosterSettled(a)
 	next = next.left(a.drawnIDs(), next.drawnIDs()).unseenTold()
 	next = next.rewindowed()
 	next = next.awayOffered(msg, was)
-	if ask == nil && roomAsk == nil && searchAsk == nil && blink == nil && linger == nil && upgrade == nil && title == nil && prsStop == nil {
+	if ask == nil && roomAsk == nil && searchAsk == nil && blink == nil && linger == nil && upgrade == nil && title == nil && prsStop == nil && ping == nil {
 		return next, cmd
 	}
-	return next, tea.Batch(cmd, ask, roomAsk, searchAsk, blink, linger, upgrade, title, prsStop)
+	return next, tea.Batch(cmd, ask, roomAsk, searchAsk, blink, linger, upgrade, title, prsStop, ping)
 }
 
 func (a App) update(msg tea.Msg) (tea.Model, tea.Cmd) {
@@ -124,6 +130,9 @@ func (a App) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return next, tea.Batch(cmd, next.closing())
 
 	case heartbeatMsg:
+		if m.gen != a.beatGen {
+			return a, nil // a slow tick a refocus replaced
+		}
 		return a.beatArrived()
 
 	case noticeExpiredMsg:

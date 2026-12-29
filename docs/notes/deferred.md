@@ -1188,7 +1188,11 @@ What was actually unbuilt was one of two things:
 `/terminal-setup` (as before) or through Wake's own, with no dependency on the operator having run the
 other one first.
 
-## OWNER REQUEST, 2026-08-28 — a ping other platforms can pick up when an agent needs the operator
+## OWNER REQUEST, 2026-08-28 — a ping other platforms can pick up when an agent needs the operator — BUILT 2026-12-23 as `/ping`, shipped 2026-12-27 (`decisions.md`)
+
+**`/ping` built the "likely right layer" below, with one change: Wake does read the window's focus** (the 2026-11-18 report it already had), so a ping fires only while
+the window is blurred, instead of leaving that to the host. Open here still: a ping that names what was asked (content crossing the boundary), a setting that is kept
+(a machine file like `friends.json` needs the owner's OK).
 
 **Asked for in this version.** A notification/ping — something cmux, tmux, iTerm2 or any host terminal
 already knows how to surface — emitted when an agent needs the operator: it asked a question, hit a
@@ -6633,7 +6637,7 @@ inbox slot for the next frame that does.
 - **Four error notices wait for the next message.** A clipboard write, a title write, a `/friends` save and a
   Kitty send report their failure from a command goroutine that returns no message (`clipboard.go`, `title.go`,
   `friendsmenu.go`, `kittyplace.go`), so the notice row draws it at the next View. A streaming fleet used to
-  draw one within a millisecond; now it is the next heartbeat (every 50 ms while any agent works), the cursor's
+  draw one within a millisecond; now it is the next heartbeat (every 50 ms while any agent works, once a second in a blurred window), the cursor's
   blink or the next frame, as an idle fleet always did. *Closes with:* each failure returning a message, as
   `kittyplace.go`'s success already does.
 - **A few clock-read words wait for the next draw too.** With no agent the daemon reports working - a `--brief`
@@ -7293,3 +7297,7 @@ transcript's start (`decisions.md`, 2026-12-17). Left out on purpose:
 - **A line typed in a team chat is taken back only from that chat** (`queuedMsg.pane`, unchanged): once the chat closes its held line is
   drawn in the chats that remain (`withoutChat`) and cannot be pulled back to a box.
 - **A pane under 11 rows draws no pin** (`queuedPinMinPane`): a short split pane shows no queue at all, only the agent's working line.
+
+## FROM `feat/ping-when-away`, 2026-12-27 — what `/ping` left out
+
+- **A ping does not ring a window that is only idle.** It is gated on `windowBlurred`, the terminal's own focus report (the 2026-11-18 ruling), so a terminal that never reports focus (Terminal.app, tmux without `focus-events`) is pinged only by `/ping @who`. #328's `presence.left` also counts a window with no key or click for `awayAfter` (3 minutes) as away; reading it in `pinged`'s gate (`App.pinged`, `internal/ui/ping.go`) beside `windowBlurred` would reach those terminals, at the cost of ringing a window someone is reading slowly. Not built when `/ping` shipped (wake-orch, 2026-12-27); `decisions.md` (2026-12-23) says why ping and presence read the same `BlurMsg`/`FocusMsg` and handle nothing twice. *Closes with:* the gate change and a test that an idle window rings and a window with the keyboard does not.

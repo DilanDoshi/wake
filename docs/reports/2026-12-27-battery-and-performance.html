@@ -1,0 +1,229 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Wake: battery and performance</title>
+<style>
+:root{color-scheme:dark}
+body{background:#121212;color:#d8d8d8;font:16px/1.55 -apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif;margin:0}
+main{max-width:1240px;margin:0 auto;padding:32px 24px 96px}
+h1{font-size:28px;margin:0 0 4px;color:#fff}
+h2{font-size:21px;margin:48px 0 8px;color:#fff;border-top:1px solid #2c2c2c;padding-top:24px}
+h3{font-size:16px;margin:22px 0 6px;color:#e8e8e8}
+.sub{color:#9a9a9a;margin:0 0 20px}
+code,.k{font:13.5px ui-monospace,SFMono-Regular,Menlo,monospace;background:#1f1f1f;border:1px solid #2d2d2d;border-radius:4px;padding:1px 5px;color:#e6c9bd}
+td code{white-space:nowrap}
+.box{background:#171717;border:1px solid #2d2d2d;border-left:3px solid #d77757;border-radius:6px;padding:14px 18px;margin:18px 0}
+.box p{margin:6px 0}
+.tradeoff{border-left:3px solid #2c2c2c;padding-left:12px;margin:10px 0}
+figure{margin:18px 0 8px}
+figure img{width:100%;height:auto;border:1px solid #2a2a2a;border-radius:6px;display:block;background:#171717;cursor:zoom-in}
+figure.full img{width:2000px;max-width:none;cursor:zoom-out}
+figure.scroll{overflow-x:auto}
+figcaption{color:#a8a8a8;font-size:14px;margin-top:6px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+.grid2 figure,.grid3 figure{margin:6px 0}
+.grid3 img{cursor:default}
+.tag{display:inline-block;font:600 12px/1 ui-monospace,Menlo,monospace;letter-spacing:.04em;text-transform:uppercase;padding:4px 7px;border-radius:4px;margin-right:6px}
+.today{background:#2b2b2b;color:#b9b9b9}
+.new{background:#3b2218;color:#f0a98a}
+.placeholder{aspect-ratio:3/2;display:flex;align-items:center;justify-content:center;background:#171717;border:1px dashed #3a3a3a;border-radius:6px;color:#6f6f6f;font:13px ui-monospace,Menlo,monospace;text-align:center;padding:12px}
+ul,ol{padding-left:22px}
+li{margin:5px 0}
+.q li{margin:10px 0}
+.pick{color:#4eba65;font-weight:600}
+.warn{color:#ffc107}
+small,.note{color:#8d8d8d;font-size:13.5px}
+table{border-collapse:collapse;margin:10px 0;font-size:14px}
+td,th{border:1px solid #2c2c2c;padding:5px 10px;text-align:left;vertical-align:top}
+th{background:#1b1b1b}
+a{color:#b1b9f9}
+/* this report only: charts, wide tables, number columns */
+svg{display:block;width:100%;max-width:860px;min-width:620px;height:auto}
+svg text{font:14px -apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif;fill:#d8d8d8}
+svg .dim{fill:#a8a8a8}
+.wide{overflow-x:auto}
+.key{color:#a8a8a8;font-size:14px;margin:6px 0}
+.key i{display:inline-block;width:11px;height:11px;border-radius:3px;margin:0 6px 0 0;vertical-align:-1px}
+.key span{margin-right:18px}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+tr.us td{background:#2a1c16;color:#fff}
+p,li{max-width:860px}
+.box{max-width:860px}
+</style>
+</head>
+<body>
+<main>
+<h1>Battery and performance: is there a 10x?</h1>
+<p class="sub">Report, 2026-12-27. Research and measurements only. None of the changes below is in Wake yet.</p>
+
+<div class="box"><p><b>The short answer.</b> We were told Wake could be 10x faster and much lighter on battery. We found no such claim about Wake. The most likely source is Bubble Tea v2, a newer version of the library Wake draws its screen with. Our tests say that moving to it today would make Wake use <b>more</b> power while agents work, not less. What is true is that a few changes to Wake itself would cut a busy window you are not looking at by about <b>8x</b>, and the window you are using by <b>1.7 to 1.8x</b>. What is not true is that your battery would last 8x longer. In our sample Wake was only about <b>3.5%</b> of the power we could account for.</p></div>
+
+<h2>1. Where the power goes</h2>
+<p>This is the operator's machine during three busy minutes, with three Wake windows and 58 agents open. Power is in milliwatts (mW); 1,000 mW is one watt.</p>
+<div class="wide"><svg viewBox="0 0 860 164" role="img" aria-label="Average power by part, in milliwatts. Wake itself is 212 of 6,131.">
+<path d="M270.5 0V164" stroke="#3a3a3a"/>
+<text x="258" y="21" text-anchor="end">Programs the agents were running</text>
+<path fill="#6a6a6a" d="M271 8.0h506.0a4 4 0 0 1 4 4v8a4 4 0 0 1 -4 4h-506.0z"><title>Programs the agents were running: average power, 4,579 mW</title></path>
+<text class="dim" x="789.0" y="21">4,579 mW</text>
+<text x="258" y="53" text-anchor="end">The terminal (cmux)</text>
+<path fill="#6a6a6a" d="M271 40.0h103.9a4 4 0 0 1 4 4v8a4 4 0 0 1 -4 4h-103.9z"><title>The terminal (cmux): average power, 969 mW</title></path>
+<text class="dim" x="386.9" y="53">969</text>
+<text x="258" y="85" text-anchor="end">Tool servers (MCP)</text>
+<path fill="#6a6a6a" d="M271 72.0h20.2a4 4 0 0 1 4 4v8a4 4 0 0 1 -4 4h-20.2z"><title>Tool servers (MCP): average power, 217 mW</title></path>
+<text class="dim" x="303.2" y="85">217</text>
+<text x="258" y="117" text-anchor="end">Wake itself</text>
+<path fill="#d77757" d="M271 104.0h19.6a4 4 0 0 1 4 4v8a4 4 0 0 1 -4 4h-19.6z"><title>Wake itself: average power, 212 mW</title></path>
+<text class="dim" x="302.6" y="117">212</text>
+<text x="258" y="149" text-anchor="end">The claude sessions</text>
+<path fill="#6a6a6a" d="M271 136.0h13.2a4 4 0 0 1 4 4v8a4 4 0 0 1 -4 4h-13.2z"><title>The claude sessions: average power, 154 mW</title></path>
+<text class="dim" x="296.2" y="149">154</text>
+</svg></div>
+<div class="wide"><table>
+<tr><th>Part</th><th>What it is</th><th class=n>Average power</th><th class=n>Share</th></tr>
+<tr><td>Programs the agents were running</td><td>shell commands and everything they started (162 processes)</td><td class=n>4,579 mW</td><td class=n>74.7%</td></tr>
+<tr><td>The terminal (cmux)</td><td>one app, for everything open in it, not only Wake</td><td class=n>969 mW</td><td class=n>15.8%</td></tr>
+<tr><td>Tool servers (MCP)</td><td>helper programs the agents connect to (129)</td><td class=n>217 mW</td><td class=n>3.5%</td></tr>
+<tr class=us><td>Wake itself</td><td>3 windows, their 3 background processes and the agent starters</td><td class=n>212 mW</td><td class=n>3.5%</td></tr>
+<tr><td>The claude sessions</td><td>58 sessions, none of them busy at the time</td><td class=n>154 mW</td><td class=n>2.5%</td></tr>
+<tr><td>Total</td><td></td><td class=n>6,131 mW</td><td class=n>100%</td></tr>
+</table></div>
+<ul>
+<li><b>If Wake used nothing at all, this total would drop by 3.5%.</b> That is the most any change to Wake's own programs could save here.</li>
+<li>Most of the power went to the programs the agents were running.</li>
+<li>Some of the terminal's share is spent drawing Wake. We do not know how much (see section 6).</li>
+<li>The total covers only Wake, its agents and the terminal. The screen, macOS itself and other apps are not in it.</li>
+<li>A second look the next day agreed: the three Wake windows used 250 to 280 mW together, and the terminal 600 to 2,700 mW.</li>
+</ul>
+
+<h2>2. What works, ranked</h2>
+<p>Ranked by how much each saves for its risk. "Focused" means the window you are typing in.</p>
+<div class="wide"><table>
+<tr><th class=n></th><th>Change</th><th>Saving</th><th>What you would notice</th><th>Risk</th></tr>
+<tr><td class=n>1</td><td><b>Slow the "working" animation in windows you are not in</b>, from 20 steps a second to 1</td><td>A busy window that is not focused: 62.9 to 14.8 mW, <b>about 4x less</b>. No change anywhere else.</td><td>The animation steps once a second in those windows. New text still arrives at full speed.</td><td><span class="pick">Low</span></td></tr>
+<tr><td class=n>2</td><td><b>Reuse rows that have not changed</b> instead of building them again (the idea in PR #333)</td><td><b>27 to 31% less</b>, measured on top of 1 and 4</td><td>Nothing expected</td><td>Low to medium. A row wrongly judged unchanged would show old text.</td></tr>
+<tr><td class=n>3</td><td><b>Build Wake with a newer Go (1.27.5) and a tuning profile</b></td><td><b>12 to 20% less</b> while agents work, 18 to 19% less idle and focused. No clear change when idle and not focused.</td><td>Nothing. The program file is about 1.5 MB bigger.</td><td><span class="pick">Low</span></td></tr>
+<tr><td class=n>4</td><td><b>Draw only when something changed</b>, instead of checking 60 times a second</td><td>Idle and not focused: 3.4 mW <b>to 0</b>. Idle and focused: about 21% less. Working: 3 to 7% less.</td><td>Nothing, if done right</td><td><span class="warn">Highest.</span> Wake would take over writing to the terminal, and a mistake could leave the terminal in a bad state on exit.</td></tr>
+<tr><td class=n>5</td><td><b>Let Wake use a little more memory</b> before it cleans up</td><td><b>9 to 15% less</b>, measured on top of 1, 2 and 4</td><td>7 to 8 MB more memory per window</td><td><span class="pick">Low</span></td></tr>
+</table></div>
+
+<h2>3. The changes together</h2>
+<p>Changes 1, 2, 4 and 5 in one window, against Wake as it is today. Change 3 was not measured with the others.</p>
+<p class="key"><span><i style="background:#6a6a6a"></i>Today</span><span><i style="background:#d77757"></i>Four changes together</span></p>
+<div class="wide"><svg viewBox="0 0 860 254" role="img" aria-label="Power of one Wake window today and with four changes together">
+<path d="M270.5 0V254" stroke="#3a3a3a"/>
+<text x="258" y="30" text-anchor="end">Idle, focused</text>
+<path fill="#6a6a6a" d="M271 8.0h129.9a4 4 0 0 1 4 4v8a4 4 0 0 1 -4 4h-129.9z"><title>Idle, focused: today, 17.8 mW</title></path>
+<text class="dim" x="412.9" y="21">17.8 mW</text>
+<path fill="#d77757" d="M271 26.0h70.5a4 4 0 0 1 4 4v8a4 4 0 0 1 -4 4h-70.5z"><title>Idle, focused: four changes together, 9.9 mW</title></path>
+<text class="dim" x="353.5" y="39">9.9 mW</text>
+<text x="258" y="80" text-anchor="end">Idle, not focused</text>
+<path fill="#6a6a6a" d="M271 58.0h26.8a4 4 0 0 1 4 4v8a4 4 0 0 1 -4 4h-26.8z"><title>Idle, not focused: today, 4.1 mW</title></path>
+<text class="dim" x="309.8" y="71">4.1</text>
+<text class="dim" x="279.0" y="89">0</text>
+<text x="258" y="130" text-anchor="end">Working, main chat</text>
+<path fill="#6a6a6a" d="M271 108.0h396.9a4 4 0 0 1 4 4v8a4 4 0 0 1 -4 4h-396.9z"><title>Working, main chat: today, 53.3 mW</title></path>
+<text class="dim" x="679.9" y="121">53.3</text>
+<path fill="#d77757" d="M271 126.0h216.4a4 4 0 0 1 4 4v8a4 4 0 0 1 -4 4h-216.4z"><title>Working, main chat: four changes together, 29.3 mW</title></path>
+<text class="dim" x="499.4" y="139">29.3</text>
+<text x="258" y="180" text-anchor="end">Working, plus 2 conversations</text>
+<path fill="#6a6a6a" d="M271 158.0h506.0a4 4 0 0 1 4 4v8a4 4 0 0 1 -4 4h-506.0z"><title>Working, plus 2 conversations: today, 67.8 mW</title></path>
+<text class="dim" x="789.0" y="171">67.8</text>
+<path fill="#d77757" d="M271 176.0h294.6a4 4 0 0 1 4 4v8a4 4 0 0 1 -4 4h-294.6z"><title>Working, plus 2 conversations: four changes together, 39.7 mW</title></path>
+<text class="dim" x="577.6" y="189">39.7</text>
+<text x="258" y="230" text-anchor="end">The same, not focused</text>
+<path fill="#6a6a6a" d="M271 208.0h491.7a4 4 0 0 1 4 4v8a4 4 0 0 1 -4 4h-491.7z"><title>The same, not focused: today, 65.9 mW</title></path>
+<text class="dim" x="774.7" y="221">65.9</text>
+<path fill="#d77757" d="M271 226.0h57.7a4 4 0 0 1 4 4v8a4 4 0 0 1 -4 4h-57.7z"><title>The same, not focused: four changes together, 8.2 mW</title></path>
+<text class="dim" x="340.7" y="239">8.2</text>
+</svg></div>
+<div class="wide"><table>
+<tr><th>Window</th><th class=n>Today</th><th class=n>Four changes together</th><th>Difference</th></tr>
+<tr><td>Idle, focused</td><td class=n>17.8 mW</td><td class=n>9.9 mW</td><td>1.8x less</td></tr>
+<tr><td>Idle, not focused</td><td class=n>4.1 mW</td><td class=n>0 mW</td><td>nothing left to measure</td></tr>
+<tr><td>Working, main chat</td><td class=n>53.3 mW</td><td class=n>29.3 mW</td><td>1.8x less</td></tr>
+<tr><td>Working, plus 2 conversations</td><td class=n>67.8 mW</td><td class=n>39.7 mW</td><td>1.7x less</td></tr>
+<tr><td>The same, not focused</td><td class=n>65.9 mW</td><td class=n>8.2 mW</td><td><b>8x less</b> (7.9 to 8.1)</td></tr>
+</table></div>
+
+<h2>4. Why not Bubble Tea v2</h2>
+<p>We recorded the frames a real Wake window draws and played them back through each version of the library. These numbers are <b>the drawing step alone</b>, not a whole Wake window.</p>
+<p class="key"><span><i style="background:#6a6a6a"></i>v1.3.10, used today</span><span><i style="background:#6a9bcc"></i>v2.4.1, the newest</span></p>
+<div class="wide"><svg viewBox="0 0 860 254" role="img" aria-label="Power of the drawing step alone: the version Wake uses against the newest v2">
+<path d="M270.5 0V254" stroke="#3a3a3a"/>
+<text x="258" y="30" text-anchor="end">Idle, focused</text>
+<path fill="#6a6a6a" d="M271 8.0h78.4a4 4 0 0 1 4 4v8a4 4 0 0 1 -4 4h-78.4z"><title>Idle, focused: v1.3.10, used today, 2.7 mW</title></path>
+<text class="dim" x="361.4" y="21">2.7 mW</text>
+<path fill="#6a9bcc" d="M271 26.0h91.1a4 4 0 0 1 4 4v8a4 4 0 0 1 -4 4h-91.1z"><title>Idle, focused: v2.4.1, the newest, 3.2 mW</title></path>
+<text class="dim" x="374.1" y="39">3.2 mW</text>
+<text x="258" y="80" text-anchor="end">Idle, not focused</text>
+<path fill="#6a6a6a" d="M271 58.0h57.3a4 4 0 0 1 4 4v8a4 4 0 0 1 -4 4h-57.3z"><title>Idle, not focused: v1.3.10, used today, 2.0 mW</title></path>
+<text class="dim" x="340.3" y="71">2.0</text>
+<text class="dim" x="279.0" y="89">0</text>
+<text x="258" y="130" text-anchor="end">Working, main chat</text>
+<path fill="#6a6a6a" d="M271 108.0h135.4a4 4 0 0 1 4 4v8a4 4 0 0 1 -4 4h-135.4z"><title>Working, main chat: v1.3.10, used today, 4.6 mW</title></path>
+<text class="dim" x="418.4" y="121">4.6</text>
+<path fill="#6a9bcc" d="M271 126.0h484.9a4 4 0 0 1 4 4v8a4 4 0 0 1 -4 4h-484.9z"><title>Working, main chat: v2.4.1, the newest, 16.2 mW</title></path>
+<text class="dim" x="767.9" y="139">16.2</text>
+<text x="258" y="180" text-anchor="end">Working, plus 2 conversations</text>
+<path fill="#6a6a6a" d="M271 158.0h152.6a4 4 0 0 1 4 4v8a4 4 0 0 1 -4 4h-152.6z"><title>Working, plus 2 conversations: v1.3.10, used today, 5.2 mW</title></path>
+<text class="dim" x="435.6" y="171">5.2</text>
+<path fill="#6a9bcc" d="M271 176.0h506.0a4 4 0 0 1 4 4v8a4 4 0 0 1 -4 4h-506.0z"><title>Working, plus 2 conversations: v2.4.1, the newest, 16.9 mW</title></path>
+<text class="dim" x="789.0" y="189">16.9</text>
+<text x="258" y="230" text-anchor="end">The same, not focused</text>
+<path fill="#6a6a6a" d="M271 208.0h145.7a4 4 0 0 1 4 4v8a4 4 0 0 1 -4 4h-145.7z"><title>The same, not focused: v1.3.10, used today, 5.0 mW</title></path>
+<text class="dim" x="428.7" y="221">5.0</text>
+<path fill="#6a9bcc" d="M271 226.0h474.3a4 4 0 0 1 4 4v8a4 4 0 0 1 -4 4h-474.3z"><title>The same, not focused: v2.4.1, the newest, 15.9 mW</title></path>
+<text class="dim" x="757.3" y="239">15.9</text>
+</svg></div>
+<div class="wide"><table>
+<tr><th>Window</th><th class=n>v1.3.10 (today)</th><th class=n>v1.3.10 with change 4</th><th class=n>v2.0.10</th><th class=n>v2.1.3</th><th class=n>v2.4.1 (newest)</th></tr>
+<tr><td>Idle, focused</td><td class=n>2.7</td><td class=n>0.9</td><td class=n>5.5</td><td class=n>5.6</td><td class=n>3.2</td></tr>
+<tr><td>Idle, not focused</td><td class=n>2.0</td><td class=n>0.6</td><td class=n>3.9</td><td class=n>0</td><td class=n>0</td></tr>
+<tr><td>Working, main chat</td><td class=n>4.6</td><td class=n>3.2</td><td class=n>38.6</td><td class=n>42.2</td><td class=n>16.2</td></tr>
+<tr><td>Working, plus 2 conversations</td><td class=n>5.2</td><td class=n>3.8</td><td class=n>39.5</td><td class=n>43.3</td><td class=n>16.9</td></tr>
+<tr><td>The same, not focused</td><td class=n>5.0</td><td class=n>3.5</td><td class=n>37.1</td><td class=n>41.0</td><td class=n>15.9</td></tr>
+</table></div>
+<p class="note">All values in mW.</p>
+<ul>
+<li><b>It costs more while agents work.</b> The newest v2 used 3.2 to 3.5x the power of today's version for this step. That is about 11 to 12 mW more per window. Our estimate is that a whole working window would use roughly 17 to 23% more.</li>
+<li><b>Its real battery gain is one we can have without it.</b> <a href="https://github.com/charmbracelet/bubbletea/pull/1832">A fix in v2</a> stops the 60-times-a-second timer when nothing changes. Change 4 does the same for Wake on today's version.</li>
+<li><b>It is a big move.</b> 104 of Wake's source files use the library directly. We have not checked that v2 draws Wake's screen correctly.</li>
+<li><b>The "10x" has no measurement behind it</b> that we could find. <a href="https://byteiota.com/bubble-tea-v2-10x-faster-terminal-uis-for-go-developers/">The article</a> that uses the number shows no benchmark.</li>
+<li><b>One point in its favour:</b> while agents work, v2 sends the terminal 4.5 to 6.4x less data. That might save power in the terminal. We have not measured it, so v2 is "not now" rather than "never".</li>
+</ul>
+
+<h2>5. How it was measured</h2>
+<ul>
+<li><b>The real Wake program</b>, with 14 scripted agents that stand in for claude, on mains power.</li>
+<li><b>Side by side.</b> Every version ran at the same moment as the one it is compared with, three rounds each. The tables show the middle result.</li>
+<li><b>Power per program</b>, as macOS reports it. The numbers for changes cover Wake's window only, not the terminal that shows it.</li>
+<li><b>The machine was busy</b>, with a load of about 65 to 175. Trust the ratios more than the exact milliwatts. This is also why "today" differs a little between tables (62.9 and 65.9 mW for the same window).</li>
+<li><b>These were test hooks, not product code.</b> The finished versions still have to be written and measured again.</li>
+<li><b>Change 3 may look better than it is.</b> Its tuning profile came partly from the same test it was judged on. The newer Go alone saved about 5 to 15% while agents worked, and the profile alone about 4 to 12%.</li>
+</ul>
+
+<h2>6. What is not tested</h2>
+<ul>
+<li>How much of the terminal's power is spent drawing Wake. This is the biggest open question, because the terminal used over four times as much as Wake.</li>
+<li>Whether updating the terminal helps. Newer cmux releases list fixes for power use when idle.</li>
+<li>All five changes together.</li>
+<li>Change 4 in a form that can ship. The test used a modified copy of the library, which would break installing Wake with <code>go install</code>.</li>
+<li>Claude's own settings, such as streaming replies word by word. That needs real claude sessions.</li>
+<li>Hours of battery life. Everything here is power, measured on mains.</li>
+<li>Other machines, other terminals and Linux.</li>
+</ul>
+
+<h2>7. Recommended order</h2>
+<ol>
+<li><span class="pick">Start with change 1, and finish PR #333 (change 2).</span> Together they give the largest saving for the least risk.</li>
+<li><b>Then change 3</b>, on its own, with a tuning profile recorded from different work than the test.</li>
+<li><b>Then change 4</b>, on its own, with tests for every way out of Wake.</li>
+<li><b>Change 5 last.</b> It trades memory for power, and there may be little left to save by then.</li>
+<li><b>Separately, update the terminal</b> and compare before and after. It is a bigger share of the power than Wake is.</li>
+</ol>
+</main>
+</body>
+</html>

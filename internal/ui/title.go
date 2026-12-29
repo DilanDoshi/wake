@@ -35,17 +35,23 @@ const (
 // payload, so a character that would end it or open another - a control, a
 // byte that is not UTF-8 - is dropped whatever the daemon sent.
 func tabTitle(fleet string) string {
+	if title := printable(fleet); title != "" {
+		return title
+	}
+	return wakeTitle
+}
+
+// printable is s without a control character or a byte that is not UTF-8: all an
+// escape sequence's payload may carry (a title's, a ping's).
+func printable(s string) string {
 	var b strings.Builder
-	for i := 0; i < len(fleet); {
-		r, n := utf8.DecodeRuneInString(fleet[i:])
+	for i := 0; i < len(s); {
+		r, n := utf8.DecodeRuneInString(s[i:])
 		i += n
 		if unicode.IsControl(r) || (r == utf8.RuneError && n == 1) {
 			continue
 		}
 		b.WriteRune(r)
-	}
-	if b.Len() == 0 {
-		return wakeTitle
 	}
 	return b.String()
 }

@@ -9178,3 +9178,77 @@ guard test derives. Not built: a taken-back line's mark in the chat (option B's)
 write's own notice, as a conversation's pin does, until a reattach, a lost frame or an end releases it.
 Unchanged: the queue's wire (`started`, the `completed` and `Answered` backstops), `↑` and `⌃]`, and everything `recall.go` and
 `recallchat.go` decide.
+
+## 2026-12-23 — `/ping`: one signal when an agent starts waiting on you, or an agent's turn ends (the owner's ask; shipped 2026-12-27)
+
+The owner (2026-12-23, "we can try the ping thing", after worrying about three agents spamming him) asked for it as a trial whose videos would decide.
+He tried it on one of his own fleets and said it was ready to merge (relayed by wake-orch, 2026-12-27), so it ships as written below. It takes spec §17's
+"native notifications" out of the v1 non-goals for this one feature (the spec line says so; Wake still raises no desktop notification itself, the terminal does),
+and `deferred.md`'s 2026-08-28 request is its source.
+
+- **A window's first report is its baseline, and a seed is that report** (`NewRoomApp`): a window opened on a fleet with nobody waiting rings for the first block after it; an ask the seed already held is not news.
+- **The edge is an agent joining the waiting set, at most one ping a minute** (the owner's 2026-12-23 revision of "the count back at nothing"): an agent
+  in `rpc.StateBlocked` on this report that was not on the last (`App.pinged`, `pinger.needYouWords`, the strip's and `⌃X`'s set) rings, naming it and
+  counting everyone waiting: `iris needs you`, `kai and 2 more need you`. **The cooldown is `pingCooldown`, 60 s, measured at the event**: one that
+  would ring less than that after the last ping for a block rings nothing and is **never rung for later** - no timer, no queue; the first agent to
+  start waiting after it rings and counts whoever is still waiting, so a block inside the minute is told by the next ping if one comes. A minute
+  because a burst of agents reaching one wall (a team's asks land within seconds) must be one ping, a person away that long has had their ping, and
+  a block an hour on must never be inside it. The first rule, "the count back at nothing", failed at fleet size: one agent left waiting silences
+  every ping after it, and with 30 agents something always waits, so the feature would read as dead. A block this window saw while focused is in the
+  last report's set, so it is never owed later; ping off keeps watching, so turning it on over a waiting agent rings nothing. The window's first
+  report (or seed) is the baseline: nothing in it started waiting. `/ping @who`'s ping is not a block and is not held to the cooldown.
+- **Only while the window is blurred, and a terminal that reports no focus is never pinged on its own.** Unknown is read as focused, which is the
+  2026-11-18 ruling's zero value; the other reading rings in the window being looked at, in every terminal that cannot say. The cost is real:
+  Terminal.app and tmux without `focus-events` get no automatic ping, and `/ping @who` is how they reach one. A typed key heals a missed blur
+  (`Update`), so it cannot ring behind a window that has the keyboard.
+  **Ping reads the blur flag (`windowBlurred`), not `presence`** (#328's away picker and "you left off here"): presence also counts a window idle
+  for `awayAfter` as away, and keeps its own times in `noticed`; a ping is for a window that said it lost focus. They read the same `BlurMsg`
+  and `FocusMsg` and neither handles a report for the other. A ping that also fired on idle would reach the terminals that report no focus, at the
+  cost of ringing a window someone is reading slowly: one change to `pinged`'s gate, not built (`deferred.md`, 2026-12-27).
+- **One signal per ping, by terminal, from `cmd/wake/ping.go`:** an OSC 9 notification (`wake: iris needs you`) for iTerm2, Ghostty, cmux, WezTerm
+  and Kitty, a bell for everything else, and a bell inside tmux, screen, zellij or an editor's terminal, which keep OSC 9 to themselves (the
+  friend's rules, shared as `underAnotherTerminal`, read once from the environment; a Kitty variable that leaked is not enough, nor a `TERM_PROGRAM` that leaked past another terminal's own marker - `ALACRITTY_*`, `VTE_VERSION`, `KONSOLE_VERSION`, `TERMINAL_EMULATOR` get a bell; Kitty is told by `TERM=xterm-kitty`). OSC 9 because one sequence
+  covers all five from their own documentation (iTerm2's escape codes, Ghostty's OSC 9 page, Kitty's desktop-notifications page, cmux's
+  notifications page, which reads OSC 9, 99 and 777); it has no title, so the text leads with `wake: `. OSC 777 (a title and a body: Ghostty, cmux,
+  WezTerm) and Kitty's own OSC 99 are the richer choices if a terminal shows 9 badly, and one line of `pingSequence` each. **Not measured:** the suite
+  asserts the bytes on a pty; what each terminal draws is `live-testing.md`'s "A ping". cmux's treatment of a plain bell is not in its docs.
+- **`/ping @who` is one ping at the working→idle edge `Fleet.WithStatus` reads for the done line** (`turnInFlight` before, idle now), not at
+  `turnDone`: a loop, a subagent or a shell still running does not hold it, and a turn that ended failed or interrupted still ended. It rings focused
+  or not (the operator asked by name, and it is the one way a terminal with no focus reports is pinged), is armed by session id, refused for an agent
+  not in a turn or with ping off, spent when it rings and forgotten with an agent that parks or ends, and by `/ping off` and a confirmed `⌃Q`, whose interrupts end every turn; `@who /ping` aims it, as `@who /status` does. One report is one write, so a block and an
+  ending in the same report are one ping with both facts.
+- **On by default, per window, never kept**: a machine file like `friends.json` needs the owner's OK. The words carry the agent's name and nothing
+  else (a name sanitised as a title is, `printable`), never a question's text: a notification leaves Wake's window.
+- **Never a process or a timer**: the write is a command through the terminal writer, as the title's is; no `osascript`, no notifier.
+
+## 2026-12-27 — a blurred window's heartbeat ticks once a second, and a refocus brings the fast tick back at once (the owner, via wake-orch, item 1 of the battery report)
+
+The ask: the owner read `docs/reports/2026-12-27-battery-and-performance.html` and picked item 1 ("try 1 and 3"): slow the
+working animation in a window the terminal says lacks the keyboard. The report measured a busy blurred window at 62.9 → 14.8 mW
+with a test hook; this is the shipped form. The pick was to slow it the moment the window loses the keyboard, not after a delay.
+
+- **One ticker, two periods.** `beat()` schedules `shimmerStep` (50 ms, 20 a second) while `App.windowBlurred` is false and
+  `blurredBeatStep` (1 s) while it is true. Nothing is added: the same `beating` guard, the same stop when no agent works or
+  compacts. A blur needs no code of its own - the fast tick already in flight lands within 50 ms and reschedules at 1 s.
+- **Only what the tick draws slows**: the shimmer, the spinner glyph, the compacting bar, the friend's frames, the elapsed
+  clock and the API-retry countdown, all of which read the wall clock when drawn (`beat.go`'s header), so a slow tick loses
+  frames and never position. Anything a message brings - a frame, a token, an ask, a notice, a report - is drawn when it arrives,
+  as Bubble Tea draws after every message.
+- **Refocus is instant, and the slow tick is dropped, not waited out.** `Update` captures `windowBlurred` before it heals
+  anything and, when the window has the keyboard after the message and lacked it before, `beatRegained` bumps `App.beatGen`,
+  clears `beating` and calls `beat()`: a fresh 50 ms tick is scheduled in that Update. The slow tick still asleep carries the old
+  generation (`heartbeatMsg.gen`, the pattern `geometrySettledMsg` uses) and is ignored when it lands: one live ticker at any
+  time, and a stale timer still asleep (`tea.Tick` cannot be cancelled) costs one `Update` for under a second. It sits in
+  `Update`'s seam, not in the `FocusMsg` case, so it covers a report and a typed key that heals a missed one alike; a paste or
+  a wheel still heals nothing (the 2026-11-18 ruling, unchanged).
+- **Unchanged.** `windowBlurred`'s meaning and its one setter (`withWindowFocus`); the zero value is focused, so a terminal
+  that never reports ticks at 20 a second as before; the hand-over (a key starts it, which has healed the window) and the
+  emergency exit.
+- **Accepted.** A window that is visible but unfocused (a tmux pane, a second monitor) is a blurred one and ticks once a
+  second: the pick was the moment the window loses the keyboard. A blurred window's elapsed seconds can skip one now and then,
+  since a 1 s timer drifts against the turn's start; a refocus draws the true age at once. The friend steps once a second, not
+  every 400 ms.
+- **Held by** `internal/ui/beatblur_test.go` (the period per state, the next tick after a blur, the refocus and its stale
+  tick, a typed key and a paste, repeated reports, a quiet fleet, a blur and refocus before a tick lands), each
+  mutation-checked, and by two tests that guard the design rather than the new code (a frame drawn at once, the clock read
+  at draw time), plus the pty `blurtickscreen_unix_test.go` (bytes drawn blurred against focused).
