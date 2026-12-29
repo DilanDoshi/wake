@@ -286,8 +286,12 @@ func barRows(bar string) int {
 // App.dmFor, and App.modeOf falls back to the spawn mode, so a session that has
 // said nothing yet still names the mode Wake started it in. A pane being
 // re-sized off the stored map can, and the drop is what makes that harmless.
+//
+// Dropped for a parked or ended agent too, as the roster's marker is: it has no
+// process, and the one a wake starts is in auto, so the window's belief (kept for
+// the wake's notice) is no mode it will have (BUG-93).
 func permissionSegment(a Agent, mode string) string {
-	if mode == "" {
+	if mode == "" || !markable(a.State) {
 		return ""
 	}
 	return fmt.Sprintf(modeFormat, modeWord(a, mode))
