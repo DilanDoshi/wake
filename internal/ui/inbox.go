@@ -396,6 +396,7 @@ func (b *inbox) take(limit int) batch {
 func (a App) notedGap(n int) App {
 	notice.Report("dropped %d frames: this window fell behind, so the conversation above has a gap", n)
 	a = a.forgotModes().unsyncedAll().forgetRetries()
+	a = a.releaseAllLines() // a lost `started` will not come: no chat line waits for one
 	a.fleet = a.fleet.ForgetTurns()
 	for id := range a.dms { // a reply the gap dropped will not come
 		a = a.olderAbandoned(id).landingAbandoned(id)

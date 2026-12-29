@@ -68,8 +68,8 @@ func fakeHandshake(sid string, refuse bool) int {
 			fmt.Printf(`{"type":"control_response","response":{"subtype":"error","request_id":%q,"error":"not now"}}`+"\n", id)
 			emitText(sid, "refused")
 		case strings.Contains(line, `"subtype":"initialize"`):
-			fmt.Printf(`{"type":"control_response","response":{"subtype":"success","request_id":%q,"response":{"commands":[{"name":%q},{"name":%q}]}}}`+"\n",
-				id, handshakeCommands[0], handshakeCommands[1])
+			fmt.Printf(`{"type":"control_response","response":{"subtype":"success","request_id":%q,"response":{"commands":[{"name":%q,"description":"words of %s"},{"name":%q}]}}}`+"\n",
+				id, handshakeCommands[0], handshakeCommands[0], handshakeCommands[1])
 		case strings.Contains(line, `"subtype":"mcp_status"`):
 			fmt.Printf(`{"type":"control_response","response":{"subtype":"success","request_id":%q,"response":{"mcpServers":[]}}}`+"\n", id)
 		default:

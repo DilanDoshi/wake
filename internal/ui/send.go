@@ -277,7 +277,7 @@ func (a App) sendRoom(text string, images []core.ImageBlock, now bool) (tea.Mode
 	// /model` in open mode aims the picker at thea alone rather than the fleet.
 	if cr := r.configureRoute(); len(cr.Targets) > 0 {
 		if next, cmd, ok := a.configure(cr.Targets, cr.Text); ok {
-			return next, cmd
+			return next.aimed(r, wire, cr.Text), cmd
 		}
 	}
 	// A team fan-out carries claude's own command as an explicit N-way send
@@ -311,6 +311,13 @@ func (a App) sendRoom(text string, images []core.ImageBlock, now bool) (tea.Mode
 		}
 	}
 	a = a.clearDraft().withMessaged(r.messaged(wire))
+	// A hurry takes its targets' queues back and writes them again with the draft, so
+	// the lines they held enter the chat first, in the order sent - asked before
+	// roomSends marks those messages as being recalled, which a recall cannot repeat.
+	if now && !leadingCommand(r.Text) {
+		a = a.releaseHeldBy(r.Targets)
+	}
+	since := a.queueSeq // what this send queues is what is newer than this
 	a, frames, mirror := a.roomSends(r, text, images, now)
 	// Echoed as it was typed, mention and all: the room is the record of who you
 	// said it to, chips included, while the agents get r.Text - already routed
@@ -323,21 +330,17 @@ func (a App) sendRoom(text string, images []core.ImageBlock, now bool) (tea.Mode
 	// and from a turn aimed elsewhere. Open mode and @all to several agents are
 	// broadcasts (to == "") - open mode widens the message, not the view. It
 	// always draws in the channel it was typed in; a broadcast says nothing.
-	to := r.thread()
-	if to == "" && len(r.Targets) == 1 {
-		to = r.Targets[0]
-	}
-	echo, sentIn := core.Event{Kind: core.KindUserText, Text: text}, a.roomAt(a.focus).channel
+	to := r.sentTo()
+	echo := core.Event{Kind: core.KindUserText, Text: text}
 	told := echo // what every other room records of a line typed in a team's chat: whose it was
 	if wire != typed {
 		told.Text = agentPrefix + chat + " " + text
 	}
-	a = a.eachRoom(func(r Room) Room {
-		if r.chat != chat {
-			return r.appendUser(told, to, sentIn)
-		}
-		return r.appendUser(echo, to, sentIn)
-	})
+	sentIn := a.roomAt(a.focus).channel // where it was typed, kept with a held line: focus may move before it is read
+	// Drawn now, or - when every agent it reached has it queued at claude - held
+	// in the chat's pin until the first of them reads it (roomqueue.go). Either way
+	// it is drawn by echoInRooms, the one place a line enters the chats.
+	a = a.sendLine(heldLine{text: text, pane: a.focus, echo: echo, told: told, to: to, sentIn: sentIn, chat: chat}, len(r.Targets), since, now)
 	if !r.Broadcast { // after withRoom, whose trim notice would otherwise replace it
 		a.noteOutside(to, r.Resolved)
 	}

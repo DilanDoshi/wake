@@ -102,7 +102,7 @@ func (a App) composer() Composer {
 // the pane it was computed for.
 func (a App) withComposer(c Composer) App {
 	if a.inRoom() {
-		return a.withRoomAt(a.focus, a.roomAt(a.focus).WithComposer(c))
+		return a.withRoomAt(a.focus, a.roomAt(a.focus).WithComposer(c).drawnLayout())
 	}
 	a = a.draftSeen(a.focus, c)
 	return a.withDM(a.focus, a.dm().WithComposer(c))

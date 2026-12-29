@@ -55,3 +55,20 @@ var bareOnlyCommands = map[string]string{
 // reason and one sharper: every entry is a claim on a word claude owns, so one
 // cannot be added without the recording rule being looked at.
 const bareOnlyCommandCount = 2
+
+// answeredHere reports whether Wake itself answers word where the draft is typed, which
+// is when its own menu line is true of it: everywhere for most of its words; in main chat
+// and a team's chat alone for those in roomCommands (`/clear` from a conversation reaches
+// the agent and empties its context); and behind `@who` only for a target command and the
+// two configure paths, since every other `@who /word` is the agent's.
+func answeredHere(word string, inRoom, aimed bool) bool {
+	switch {
+	case aimed:
+		_, target := roomTargetCommands[word]
+		return target || word == effortCommand || word == modelCommand
+	case !inRoom:
+		_, roomOnly := roomCommands[word]
+		return !roomOnly
+	}
+	return true
+}
