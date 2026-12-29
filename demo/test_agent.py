@@ -137,6 +137,45 @@ class AutostartAsk(unittest.TestCase):
         )
 
 
+MCP_SCENARIO = {
+    "model": "claude-opus-5",
+    "default": {"steps": [{"text": "ok", "after": 0.01}]},
+    "mcp": {
+        "authorize": "https://auth.harbor.example/authorize?response_type=code",
+        "servers": [{"name": "harbor-docs", "url": "https://mcp.harbor.example/mcp", "state": "needs-auth", "tools": ["search_docs"]}],
+    },
+}
+
+
+def answers(request_id: str):
+    def match(frame: dict) -> bool:
+        return frame.get("type") == "control_response" and frame.get("response", {}).get("request_id") == request_id
+
+    return match
+
+
+class McpControl(unittest.TestCase):
+    """A session with an "mcp" scenario answers /mcp's control requests, the way a real one does."""
+
+    def test_it_answers_the_status_and_the_sign_in_over_the_pipe(self) -> None:
+        agent = Agent(MCP_SCENARIO, "probe")
+        self.addCleanup(agent.close)
+        agent.send({"type": "control_request", "request_id": "q1", "request": {"subtype": "mcp_status"}})
+        status = agent.until(answers("q1"))
+        self.assertIsNotNone(status, "the agent never answered mcp_status")
+        self.assertEqual(status["response"]["response"]["mcpServers"][0]["name"], "harbor-docs")
+        agent.send({"type": "control_request", "request_id": "q2", "request": {"subtype": "mcp_authenticate", "serverName": "harbor-docs"}})
+        auth = agent.until(answers("q2"))
+        self.assertIsNotNone(auth, "the agent never answered mcp_authenticate")
+        self.assertTrue(auth["response"]["response"]["authUrl"].startswith("https://auth.harbor.example/authorize?"))
+
+    def test_a_session_with_no_mcp_scenario_still_ignores_them(self) -> None:
+        agent = Agent(SCENARIO, "probe")
+        self.addCleanup(agent.close)
+        agent.send({"type": "control_request", "request_id": "q1", "request": {"subtype": "mcp_status"}})
+        self.assertIsNone(agent.until(answers("q1"), seconds=1.0))
+
+
 HANDSHAKE_SCENARIO = {
     "model": "claude-opus-5",
     "commands": [

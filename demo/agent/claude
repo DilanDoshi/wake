@@ -881,6 +881,8 @@ def reader():
         if sub == "stop_task":
             stop_task(rid, f.get("request", {}).get("task_id", ""))
             continue
+        if MCP[0] and MCP[0].handle(sub, rid, f.get("request", {})):
+            continue
         if sub == "initialize":
             # What every host opens a session with: the commands, and what each does,
             # which no init carries. A scenario with no `commands` names none.
@@ -1080,6 +1082,9 @@ def pick_turn(sc, text, used):
 
 SCENARIO = [None]
 
+# The session's answers to /mcp's control requests, present only when its scenario has an "mcp" object.
+MCP = [None]
+
 
 def saved_turn(sc, text):
     """`/<name>` for a saved workflow: claude resolves the file to a command
@@ -1098,6 +1103,11 @@ def saved_turn(sc, text):
 def main():
     sc = load_scenario()
     SCENARIO[0] = sc
+    if sc.get("mcp"):
+        sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+        import mcpctl
+
+        MCP[0] = mcpctl.McpControl(sc["mcp"], emit)
     CONTEXT["model"] = sc.get("model", "claude-opus-5")
     # A busier session starts fuller, so the fleet's ctx figures differ on
     # camera rather than all reading the same number.

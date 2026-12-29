@@ -66,18 +66,9 @@ func (a App) dueTitle() (App, tea.Cmd) {
 	return a, writeTitle(a.out, a.titled)
 }
 
-// retitle writes the title again whatever it was: after a hand-over, where the
-// child owned the terminal and may have titled it.
-func (a App) retitle() tea.Cmd {
-	if a.out == nil {
-		return nil
-	}
-	return writeTitle(a.out, a.daemon.title)
-}
-
 // titleAsked numbers the titles in the order asked for, on the Update
 // goroutine, and titleOrder keeps the writes in it: two commands can run at
-// once (a rename's behind a hand-over's), and the newer is the one to keep.
+// once (two renames in a row), and the newer is the one to keep.
 var (
 	titleAsked atomic.Uint64
 	titleOrder inOrder

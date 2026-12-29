@@ -112,10 +112,10 @@ func (a App) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		// sessions parked for the dead login are owed their wake as well.
 		return a.loginAnswered().signInProved().autoWakeRecovered()
 
-	case mcpSignedInMsg:
-		return a.mcpSignedIn(m)
-	case mcpSignedOutMsg:
-		return a.mcpSignedOut(m)
+	case mcpSignInTickMsg:
+		return a.mcpSignInTicked(m)
+	case mcpBrowserMsg:
+		return a.mcpBrowserOpened(m)
 
 	case tea.BlurMsg:
 		a = a.withWindowFocus(false) // and on to the composer, whose caret stops blinking

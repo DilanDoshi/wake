@@ -17,4 +17,11 @@ const (
 	FrameMCPReconnect = "mcp_redial"  // client → daemon: reconnect one server
 	FrameMCPEnable    = "mcp_enable"  // client → daemon: switch one server on
 	FrameMCPDisable   = "mcp_disable" // client → daemon: switch one server off
+
+	// Signing in and out, which a headless session does itself (no terminal): the
+	// address to sign in at comes back in the reply, and a pasted redirect address
+	// rides in Frame.URL beside the server's name in Text.
+	FrameMCPSignIn   = "mcp_signin"   // client → daemon: start one server's sign-in
+	FrameMCPCallback = "mcp_callback" // client → daemon: hand a sign-in the redirect address pasted back
+	FrameMCPSignOut  = "mcp_signout"  // client → daemon: forget one server's sign-in
 )

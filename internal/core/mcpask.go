@@ -67,6 +67,27 @@ func (s *Session) MCPSetEnabled(id, server string, enabled bool) error {
 	})
 }
 
+// MCPAuthenticate starts one server's sign-in; the reply carries the address.
+func (s *Session) MCPAuthenticate(id, server string) error {
+	return s.askMCP(id, MCPResult{Ask: MCPAskSignIn, Server: server}, func(id string) ([]byte, error) {
+		return EncodeMCPAuthenticate(id, server)
+	})
+}
+
+// MCPCallbackURL hands a sign-in in progress the redirect address pasted back.
+func (s *Session) MCPCallbackURL(id, server, callbackURL string) error {
+	return s.askMCP(id, MCPResult{Ask: MCPAskCallback, Server: server}, func(id string) ([]byte, error) {
+		return EncodeMCPCallbackURL(id, server, callbackURL)
+	})
+}
+
+// MCPClearAuth forgets one server's stored sign-in.
+func (s *Session) MCPClearAuth(id, server string) error {
+	return s.askMCP(id, MCPResult{Ask: MCPAskSignOut, Server: server}, func(id string) ([]byte, error) {
+		return EncodeMCPClearAuth(id, server)
+	})
+}
+
 func (s *Session) askMCP(id string, ask MCPResult, encode func(string) ([]byte, error)) error {
 	return s.ask(id, sentAsk{kind: KindMCPReply, mcp: ask}, encode)
 }
@@ -131,10 +152,14 @@ func (s *Session) answeredMCP(ev Event) Event {
 	ask := sent.mcp
 	if ev.MCP != nil {
 		ask.Servers = ev.MCP.Servers
+		ask.AuthURL = ev.MCP.AuthURL
 		ask.Error = ev.MCP.Error
 	}
 	if ev.Control != nil {
 		ask.Error = ev.Control.Error
+	}
+	if ask.Ask == MCPAskSignIn && ask.Error == "" && ask.AuthURL == "" {
+		ask.Error = MCPNoAddress
 	}
 	ev.Kind = KindMCPReply
 	ev.Control = nil

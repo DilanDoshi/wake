@@ -1,9 +1,6 @@
 package ui
 
 import (
-	"errors"
-	"io"
-	"os/exec"
 	"strings"
 	"testing"
 
@@ -325,117 +322,6 @@ func TestAParkedAgentHasNoServersToAsk(t *testing.T) {
 	}
 }
 
-// fakeHandOver stands in for cmd/wake's terminal hand-off: it records what
-// would have been run and runs nothing.
-type fakeHandOver struct{ cmds *[]*exec.Cmd }
-
-func (f fakeHandOver) handOver(cmd *exec.Cmd, header string) tea.ExecCommand {
-	*f.cmds = append(*f.cmds, cmd)
-	return stubExec{}
-}
-
-type stubExec struct{}
-
-func (stubExec) Run() error          { return nil }
-func (stubExec) SetStdin(io.Reader)  {}
-func (stubExec) SetStdout(io.Writer) {}
-func (stubExec) SetStderr(io.Writer) {}
-
-// Authenticate hands the terminal to Claude's own sign-in for that server, in
-// the agent's directory - the same flow Claude Code's /mcp runs, on the
-// operator's real terminal.
-func TestAuthenticateHandsTheTerminalToClaudesSignIn(t *testing.T) {
-	a, _ := loadedMenu(t)
-	var ran []*exec.Cmd
-	a = a.WithHandOver(fakeHandOver{&ran}.handOver)
-	_, cmd := pressKey(openDetail(t, a, 3), keyEnter) // higgsfield: Authenticate
-	if cmd == nil || len(ran) != 1 {
-		t.Fatalf("Authenticate handed nothing over (cmd %v, %d commands)", cmd, len(ran))
-	}
-	if args := strings.Join(ran[0].Args, " "); args != "claude mcp login higgsfield" {
-		t.Errorf("ran %q, want claude's own sign-in for higgsfield", args)
-	}
-}
-
-// Once signed in, every agent stuck on that server is reconnected - not only
-// the one whose menu asked - and one line says which.
-func TestASignInReconnectsEveryAgentStuckOnThatServer(t *testing.T) {
-	a, rec := loadedMenu(t)
-	var ran []*exec.Cmd
-	a = a.WithHandOver(fakeHandOver{&ran}.handOver)
-	a, _ = pressKey(openDetail(t, a, 3), keyEnter)
-	rec.taken(t)
-
-	m, cmd := a.Update(mcpSignedInMsg{Session: "s1", Server: "higgsfield"})
-	drainBatch(cmd)
-	a = m.(App)
-	got := sentKinds(rec.taken(t))
-	for _, want := range []string{rpc.FrameMCPReconnect + " s1 higgsfield", rpc.FrameMCPList + " s2 ", rpc.FrameMCPList + " s3 "} {
-		if !contains(got, want) {
-			t.Errorf("after the sign-in the client wrote %v, missing %q", got, want)
-		}
-	}
-
-	// bea is stuck on it too; cy never had it.
-	a = deliver(a, serversReply("s2", mcpHiggsfield))
-	if got := sentKinds(rec.taken(t)); !contains(got, rpc.FrameMCPReconnect+" s2 higgsfield") {
-		t.Errorf("bea was stuck on higgsfield and was not reconnected: %v", got)
-	}
-	a = deliver(a, serversReply("s3", mcpFirecrawl))
-	if got := rec.taken(t); len(got) != 0 {
-		t.Errorf("cy has no higgsfield and was asked for %v", sentKinds(got))
-	}
-
-	a = deliver(a, mcpReplyFrame("s1", core.MCPResult{Ask: core.MCPAskReconnect, Server: "higgsfield"}))
-	deliver(a, mcpReplyFrame("s2", core.MCPResult{Ask: core.MCPAskReconnect, Server: "higgsfield"}))
-	if n := latestNotice(t); !strings.Contains(n, "higgsfield") || !strings.Contains(n, "alex") || !strings.Contains(n, "bea") {
-		t.Errorf("the closing line = %q, want higgsfield reconnected on alex and bea", n)
-	}
-}
-
-func TestASignInThatDidNotFinishSaysSo(t *testing.T) {
-	a, rec := loadedMenu(t)
-	var ran []*exec.Cmd
-	a = a.WithHandOver(fakeHandOver{&ran}.handOver)
-	a, _ = pressKey(openDetail(t, a, 3), keyEnter)
-	rec.taken(t)
-	m, cmd := a.Update(mcpSignedInMsg{Session: "s1", Server: "higgsfield", Err: errors.New("exit status 1")})
-	drainBatch(cmd)
-	if got := rec.taken(t); len(got) != 0 {
-		t.Errorf("a failed sign-in still reconnected: %v", sentKinds(got))
-	}
-	if view := shown(m); !strings.Contains(view, "did not finish") {
-		t.Errorf("the detail view does not say the sign-in failed:\n%s", view)
-	}
-}
-
-// With no terminal to hand over there is still a way through: the command,
-// in the directory it has to run in.
-func TestWithoutATerminalAuthenticateSaysWhatToRun(t *testing.T) {
-	a, _ := loadedMenu(t)
-	_, cmd := pressKey(openDetail(t, a, 3), keyEnter)
-	if cmd != nil {
-		drainBatch(cmd)
-	}
-	if n := latestNotice(t); !strings.Contains(n, "claude mcp login higgsfield") {
-		t.Errorf("notice = %q, want the command to run", n)
-	}
-}
-
-// A name that reads as a flag is not handed to claude's argument parser.
-func TestASignInRefusesANameThatReadsAsAFlag(t *testing.T) {
-	a, _ := mcpDM(t)
-	odd := mcpHiggsfield
-	odd.Name = "--help"
-	a = deliver(a, serversReply("s1", odd))
-	var ran []*exec.Cmd
-	a = a.WithHandOver(fakeHandOver{&ran}.handOver)
-	pressKey(pressMenu(a, keyEnter), keyEnter)
-	if len(ran) != 0 {
-		t.Errorf("ran %v for a server named like a flag", ran[0].Args)
-	}
-}
-
 // An action the daemon refused is never going to be answered, so the menu
 // stops waiting on it and says why, and the next action is not blocked.
 func TestARefusedActionStopsWaiting(t *testing.T) {
@@ -452,39 +338,10 @@ func TestARefusedActionStopsWaiting(t *testing.T) {
 	}
 }
 
-// A gap may have eaten the answer: the menu stops waiting, re-asks for its
-// list, and a sweep reports what it has rather than waiting forever.
-func TestAGapSettlesEveryWaitingMCPAsk(t *testing.T) {
-	a, rec := loadedMenu(t)
-	var ran []*exec.Cmd
-	a = a.WithHandOver(fakeHandOver{&ran}.handOver)
-	a = pressMenu(openDetail(t, a, 1), keyEnter) // reconnect github: busy
-	m, cmd := a.Update(mcpSignedInMsg{Session: "s1", Server: "higgsfield"})
-	drainBatch(cmd)
-	a = m.(App)
-	rec.taken(t)
-
-	a = a.notedGap(3)
-	a, cmd = a.settle()
-	drainBatch(cmd)
-	if got := sentKinds(rec.taken(t)); !contains(got, rpc.FrameMCPList+" s1 ") {
-		t.Errorf("after the gap the menu did not re-ask for its list: %v", got)
-	}
-	if view := shown(a); strings.Contains(view, "reconnecting") {
-		t.Errorf("the menu still waits on an answer the gap may have eaten:\n%s", view)
-	}
-	if a.mcpUI.sweep.active() {
-		t.Error("the sign-in's sweep still waits after the gap")
-	}
-	if n := latestNotice(t); !strings.Contains(n, "higgsfield signed in") || strings.Contains(n, "failing") || strings.Contains(n, "connected") {
-		t.Errorf("the sweep's line = %q; after a gap it may not claim a failure it never saw", n)
-	}
-}
-
 // A claude.ai connector: signed in on claude.ai it is connected (the daemon
 // reconnects it as the session starts), and one that is not is signed in to on
 // claude.ai itself, so the menu offers a reconnect and says where - never the
-// terminal hand-off, which is claude mcp login's, for the operator's own servers.
+// sign-in page, which is for the operator's own servers.
 var (
 	mcpDocs  = core.MCPServerStatus{Name: "claude.ai Claude Docs", State: core.MCPConnected, Scope: core.MCPScopeClaudeAI, Target: "https://api.anthropic.com/v1/x", Tools: []core.MCPTool{{Name: "search"}}}
 	mcpSlack = core.MCPServerStatus{Name: "claude.ai Slack", State: core.MCPNeedsAuth, Scope: core.MCPScopeClaudeAI, Target: "https://api.anthropic.com/v1/x"}
@@ -509,8 +366,7 @@ func TestClaudeAIConnectorsHaveTheirOwnSection(t *testing.T) {
 
 func TestAConnectorNotSignedInPointsAtClaudeAI(t *testing.T) {
 	a, _ := mcpDM(t)
-	var ran []*exec.Cmd
-	a = deliver(a, serversReply("s1", mcpSlack)).WithHandOver(fakeHandOver{&ran}.handOver)
+	a = deliver(a, serversReply("s1", mcpSlack))
 	view := shown(pressMenu(a, keyEnter))
 	for _, want := range []string{"needs sign-in", "Reconnect", "Disable in this project", "Back", "sign in on claude.ai"} {
 		if !strings.Contains(view, want) {
@@ -518,7 +374,7 @@ func TestAConnectorNotSignedInPointsAtClaudeAI(t *testing.T) {
 		}
 	}
 	if strings.Contains(view, "Authenticate") {
-		t.Errorf("a connector offers the terminal sign-in, which is for the operator's own servers:\n%s", view)
+		t.Errorf("a connector offers a sign-in, which is for the operator's own servers:\n%s", view)
 	}
 }
 

@@ -6,8 +6,8 @@ package ui
 // `claude auth status --json`, run through the bounded shell (authapp.go),
 // decoded by core.DecodeAuthStatus, and drawn here as a transcript block. Wake does not run the account
 // login itself - the flow wants a terminal and a browser - so the panel hands the
-// command over. (An MCP server's sign-in is different: /mcp hands the terminal
-// itself to `claude mcp login`, see mcpauth.go.)
+// command over. (An MCP server's sign-in is different: the session does it and /mcp
+// draws it, see mcpauth.go.)
 
 import (
 	"strings"

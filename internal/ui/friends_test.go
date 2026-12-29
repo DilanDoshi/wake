@@ -417,7 +417,7 @@ func awaitWritten(t *testing.T, out *syncBuffer, want string) {
 	}
 }
 
-func TestTheFriendsAreSentAtStartAndAfterAHandOverAndNeverInAFrame(t *testing.T) {
+func TestTheFriendsAreSentAtStartAndNeverInAFrame(t *testing.T) {
 	seq := transmission(t)
 	out := &syncBuffer{}
 	a := friendRoom(t, true, "skip", &keptFriends{}).WithOutput(out).withUsageReport(aReading, "sydney")
@@ -430,14 +430,6 @@ func TestTheFriendsAreSentAtStartAndAfterAHandOverAndNeverInAFrame(t *testing.T)
 	}
 	if strings.Contains(a.View(), "\x1b_G") {
 		t.Error("a frame carries an image escape; only the transmission may")
-	}
-	for _, m := range []mcpSignedInMsg{{Session: "s1", Server: "x", Err: errors.New("cancelled")}, {Session: "s1", Server: "x"}} {
-		out := &syncBuffer{}
-		_, cmd := a.WithOutput(out).mcpSignedIn(m)
-		var wg sync.WaitGroup
-		runAll(cmd, &wg)
-		allFinished(t, &wg)
-		awaitWritten(t, out, seq)
 	}
 	if cmd := friendRoom(t, false, "skip", &keptFriends{}).WithOutput(out).transmitFriends(); cmd != nil {
 		t.Error("a terminal without Kitty graphics is sent the images")
@@ -531,9 +523,8 @@ func TestClicksFollowThePreviewWhileTheFriendsMenuIsOpen(t *testing.T) {
 }
 
 // A placeholder may only name an image the terminal already has, so until the
-// transmission has been written - at start, and again after a hand-over cleared
-// the screen's images - the corner draws the half-block sprite; once it has, the
-// rows change to placeholders, which is what makes Bubble Tea redraw them.
+// transmission has been written, at start, the corner draws the half-block sprite;
+// once it has, the rows change to placeholders, which is what makes Bubble Tea redraw them.
 func TestTheCornerNamesImagesOnlyOnceTheyHaveBeenSent(t *testing.T) {
 	fresh(t)
 	out := &syncBuffer{}
@@ -552,10 +543,6 @@ func TestTheCornerNamesImagesOnlyOnceTheyHaveBeenSent(t *testing.T) {
 	a = m.(App)
 	if got := friendIDs(sidebarRows(a)); !slices.Equal(got, allOf(friendImage(2, 0), friendCells9x5)) {
 		t.Fatalf("after the images were sent the corner drew %v, want Bo's", firstOf(got))
-	}
-	a, _ = a.mcpSignedIn(mcpSignedInMsg{Session: "s1", Server: "x", Err: errors.New("cancelled")})
-	if ids := friendIDs(sidebarRows(a)); len(ids) != 0 {
-		t.Errorf("after a hand-over cleared the screen's images the corner still names %v", firstOf(ids))
 	}
 }
 

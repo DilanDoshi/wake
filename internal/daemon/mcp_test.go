@@ -33,6 +33,12 @@ func TestEachMCPFrameWritesItsControlRequest(t *testing.T) {
 			[]string{`"subtype":"mcp_toggle"`, `"serverName":"echo"`, `"enabled":false`}},
 		{rpc.Frame{Kind: rpc.FrameMCPEnable, SessionID: idAlpha, Text: "echo"},
 			[]string{`"subtype":"mcp_toggle"`, `"enabled":true`}},
+		{rpc.Frame{Kind: rpc.FrameMCPSignIn, SessionID: idAlpha, Text: "linear"},
+			[]string{`"subtype":"mcp_authenticate"`, `"serverName":"linear"`}},
+		{rpc.Frame{Kind: rpc.FrameMCPCallback, SessionID: idAlpha, Text: "linear", URL: "http://localhost:1/cb?code=x"},
+			[]string{`"subtype":"mcp_oauth_callback_url"`, `"serverName":"linear"`, `"callbackUrl":"http://localhost:1/cb?code=x"`}},
+		{rpc.Frame{Kind: rpc.FrameMCPSignOut, SessionID: idAlpha, Text: "linear"},
+			[]string{`"subtype":"mcp_clear_auth"`, `"serverName":"linear"`}},
 	} {
 		c.send(tc.frame)
 		line := c.awaitEvent(idAlpha, tc.want[0]).Event.Text
@@ -57,6 +63,64 @@ func TestAnMCPFrameWithoutAServerIsRefused(t *testing.T) {
 	f := c.await("an error", func(f rpc.Frame) bool { return f.Kind == rpc.FrameError })
 	if !strings.Contains(f.Text, "server") {
 		t.Errorf("refusal %q does not say what was missing", f.Text)
+	}
+}
+
+// A pasted redirect address with no address, or a sign-in with no server, is refused
+// to the client that sent it, with nothing written.
+func TestASignInFrameWithoutWhatItNeedsIsRefused(t *testing.T) {
+	fakeClaudeOnPath(t, "")
+	d := startDaemon(t)
+	c := attach(t, d.socket)
+	c.spawn(idAlpha, "sydney")
+	c.awaitEvent(idAlpha, "ready")
+
+	for _, f := range []rpc.Frame{
+		{Kind: rpc.FrameMCPSignIn, SessionID: idAlpha},
+		{Kind: rpc.FrameMCPSignOut, SessionID: idAlpha},
+		{Kind: rpc.FrameMCPCallback, SessionID: idAlpha, Text: "linear"},
+		{Kind: rpc.FrameMCPCallback, SessionID: idAlpha, URL: "http://localhost:1/cb"},
+	} {
+		c.send(f)
+		got := c.await("an error", func(g rpc.Frame) bool { return g.Kind == rpc.FrameError })
+		if !strings.Contains(got.Text, "server") && !strings.Contains(got.Text, "address") {
+			t.Errorf("%s with %+v: refusal %q does not say what was missing", f.Kind, f, got.Text)
+		}
+	}
+}
+
+// The sign-in answers come back as MCP replies too: the address for the sign-in,
+// a verdict for a pasted address and for a sign-out - each saying what was asked of
+// which server, and only to the window that asked.
+func TestTheSignInAnswersArriveAsMCPReplies(t *testing.T) {
+	fakeClaudeOnPath(t, "mcp")
+	d := startDaemon(t)
+	c := attach(t, d.socket)
+	c.spawn(idAlpha, "sydney")
+	c.awaitEvent(idAlpha, "ready")
+
+	reply := func() *core.MCPResult {
+		t.Helper()
+		f := c.await("an MCP reply", func(f rpc.Frame) bool {
+			return f.Kind == rpc.FrameEvent && f.Event != nil && f.Event.Kind == core.KindMCPReply
+		})
+		return f.Event.MCP
+	}
+	c.send(rpc.Frame{Kind: rpc.FrameMCPSignIn, SessionID: idAlpha, Text: "linear"})
+	if r := reply(); r.Ask != core.MCPAskSignIn || r.Server != "linear" || r.Error != "" || !strings.HasPrefix(r.AuthURL, "http://127.0.0.1:18931/authorize?") {
+		t.Errorf("sign-in reply = %+v", r)
+	}
+	c.send(rpc.Frame{Kind: rpc.FrameMCPCallback, SessionID: idAlpha, Text: "linear", URL: "http://localhost:1/cb?code=bad"})
+	if r := reply(); r.Ask != core.MCPAskCallback || r.Server != "linear" || !strings.HasPrefix(r.Error, "Callback URL not accepted") {
+		t.Errorf("a refused paste's reply = %+v", r)
+	}
+	c.send(rpc.Frame{Kind: rpc.FrameMCPCallback, SessionID: idAlpha, Text: "linear", URL: "http://localhost:1/cb?code=good"})
+	if r := reply(); r.Ask != core.MCPAskCallback || r.Error != "" {
+		t.Errorf("an accepted paste's reply = %+v", r)
+	}
+	c.send(rpc.Frame{Kind: rpc.FrameMCPSignOut, SessionID: idAlpha, Text: "linear"})
+	if r := reply(); r.Ask != core.MCPAskSignOut || r.Server != "linear" || r.Error != "" {
+		t.Errorf("sign-out reply = %+v", r)
 	}
 }
 

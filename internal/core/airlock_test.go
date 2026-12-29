@@ -341,6 +341,11 @@ var claudeWireVocabulary = wordSet([]string{
 	// annotation, which the MCP spec itself calls readOnlyHint).
 	"mcp_status", "mcp_reconnect", "mcp_toggle", "serverName", "readOnly",
 
+	// The three sign-in requests a headless session answers (undocumented, seen on
+	// 2.1.358): start one, hand it the redirect address pasted back, and forget
+	// one; with the two keys they carry and answer. mcp-authenticate-2-1-358.jsonl.
+	"mcp_authenticate", "mcp_oauth_callback_url", "mcp_clear_auth", "callbackUrl", "authUrl",
+
 	// The handshake that makes a headless session load claude.ai connectors,
 	// and the prefix Claude names every connector with.
 	"initialize", "claude.ai ",
@@ -935,9 +940,12 @@ var notNamedByTheAirlock = map[string]string{
 // 289 → 291: "bypassPermissions", the one mode a process started with the allow
 // flag accepts, and "error_code", a refusal's own name (bypass_not_launched).
 // mode-bypass-allowed.jsonl, mode-bypass-refused.jsonl.
-// 291 → 292: "menuDescription", an initialize reply's short menu line for a command, which
+// 291 → 296: the sign-in requests "mcp_authenticate", "mcp_oauth_callback_url" and
+// "mcp_clear_auth", the "callbackUrl" the second carries and the "authUrl" the first
+// is answered with (2026-12-28). mcp-authenticate-2-1-358.jsonl.
+// 296 → 297: "menuDescription", an initialize reply's short menu line for a command, which
 // control.go reads for the `/` menu's second column (initialize-command-notes-2-1-358.jsonl).
-const policedWordCount = 292
+const policedWordCount = 297
 
 // notWireVocabulary is every remaining string the airlock names: Wake's own
 // error text and the formatting constants. Import paths are skipped
@@ -960,7 +968,10 @@ var notWireVocabulary = wordSet([]string{
 	"\n",
 	// What cannot be in a command's name (unwrapSkillCall).
 	" <",
-	"encode ", "encode mcp reconnect", "encode mcp toggle",
+	"encode ", "encode mcp reconnect", "encode mcp toggle", "encode mcp callback",
+	"%w: encode %s: empty request id or server", "%w: encode mcp callback: empty request id, server or address",
+	// The two schemes a sign-in address may begin with (webAddress): Wake's own rule.
+	"http://", "https://",
 	// account.go: where Claude's config file lives (named outside core too),
 	// the reset clause of a usage-limit message, and the parse of its date.
 	"CLAUDE_CONFIG_DIR", ".claude.json",
@@ -1342,6 +1353,10 @@ var notInTheCorpus = map[string]string{
 	"mcp_reconnect":               "outbound only; the corpus holds its receipts, not the requests",
 	"mcp_toggle":                  "outbound only; the corpus holds its receipts, not the requests",
 	"serverName":                  "outbound only; the field the reconnect and toggle requests carry",
+	"mcp_authenticate":            "outbound only; the corpus holds its receipts, not the requests",
+	"mcp_oauth_callback_url":      "outbound only; the corpus holds its receipts, not the requests",
+	"mcp_clear_auth":              "outbound only; the corpus holds its receipts, not the requests",
+	"callbackUrl":                 "outbound only; the field the callback request carries",
 	"stop_task":                   "outbound only; a recording of stdout cannot contain it",
 	"cancel_async_message":        "outbound only; a recording of stdout cannot contain it",
 	"priority":                    "outbound only; the key a send-now carries",

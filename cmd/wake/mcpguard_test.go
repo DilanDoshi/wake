@@ -285,6 +285,10 @@ var managerVerbs = map[string]verdict{
 	rpc.FrameMCPEnable:    {why: mcpToggleIsTheOperators},
 	rpc.FrameMCPDisable:   {why: mcpToggleIsTheOperators},
 
+	rpc.FrameMCPSignIn:   {why: mcpSignInIsTheOperators},
+	rpc.FrameMCPCallback: {why: mcpSignInIsTheOperators},
+	rpc.FrameMCPSignOut:  {why: mcpSignInIsTheOperators},
+
 	rpc.FrameAllow:  {why: permissionsAreAHumans},
 	rpc.FrameDeny:   {why: permissionsAreAHumans},
 	rpc.FrameAnswer: {why: permissionsAreAHumans},
@@ -292,6 +296,16 @@ var managerVerbs = map[string]verdict{
 
 // mcpToggleIsTheOperators is one reason for the two halves of one switch.
 const mcpToggleIsTheOperators = "switching a server on or off is written into the project's disabledMcpServers in ~/.claude.json, so it outlives the session and silently changes what every future agent in that directory can reach - a change to the operator's configuration rather than to one turn, and one no row on this surface shows, which is FrameMode's argument one file over"
+
+// mcpSignInIsTheOperators is one reason for the three halves of one act. A sign-in
+// ends in a credential the operator's own browser approved and the operator's own
+// keychain stores, which every session on the machine then reads; a sign-out deletes
+// one the same way; and the redirect address pasted back is the approval itself. A
+// manager reads agent-authored text and an MCP server writes the address it asks the
+// operator to open, so one that could start a sign-in would choose when an
+// authorization page is put in front of the operator, and one that could clear one
+// would disconnect other agents' tools with no row on this surface showing why.
+const mcpSignInIsTheOperators = "signing a server in stores a credential in the operator's own account, approved in the operator's own browser and read by every session on the machine afterwards; signing one out deletes it for all of them; and the redirect address pasted back is the approval itself. A manager reads agent-authored text and the MCP server writes the address the operator is asked to open, so a manager that could start one would choose when an authorization page is put in front of the operator, and one that could sign a server out would silently cut other agents off from its tools - neither visible on any row this surface returns, which is FrameMCPReconnect's argument and FrameMode's"
 
 // permissionsAreAHumans is one reason for three kinds, which is the one place a
 // shared argument is right: they are the three answers to a single question, and

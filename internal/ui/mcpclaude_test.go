@@ -6,16 +6,11 @@ package ui
 // they are the same words in the same places.
 
 import (
-	"errors"
-	"os"
-	"os/exec"
-	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
 
 	"github.com/DilanDoshi/wake/internal/core"
-	"github.com/DilanDoshi/wake/internal/notice"
 	"github.com/DilanDoshi/wake/internal/rpc"
 )
 
@@ -309,20 +304,6 @@ func TestHomeIsWrittenAsATilde(t *testing.T) {
 var mcpRemote = core.MCPServerStatus{Name: "linear", State: core.MCPConnected, Scope: core.MCPScopeUser,
 	Target: "https://mcp.linear.app/mcp", Location: "~/.claude.json", Tools: manyTools(2)}
 
-// claudeOnPath puts a `claude` first on PATH that records its arguments and
-// directory in a file and exits with code, printing out.
-func claudeOnPath(t *testing.T, code int, out string) (record string) {
-	t.Helper()
-	dir := t.TempDir()
-	record = filepath.Join(dir, "argv")
-	script := "#!/bin/sh\npwd > " + record + ".pwd\necho \"$@\" > " + record + "\necho '" + out + "'\nexit " + string(rune('0'+code)) + "\n"
-	if err := os.WriteFile(filepath.Join(dir, "claude"), []byte(script), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	t.Setenv("PATH", dir+string(os.PathListSeparator)+os.Getenv("PATH"))
-	return record
-}
-
 // remoteMenu is alex's menu on one connected remote server, its page open and the
 // cursor on action n.
 func remoteMenu(t *testing.T, n int) (App, *recorder) {
@@ -335,98 +316,6 @@ func remoteMenu(t *testing.T, n int) (App, *recorder) {
 		a = pressMenu(a, keyDown)
 	}
 	return a, rec
-}
-
-func TestReauthenticateHandsTheTerminalToClaudesSignIn(t *testing.T) {
-	a, _ := remoteMenu(t, 1) // View tools, Re-authenticate
-	var ran []*exec.Cmd
-	a = a.WithHandOver(fakeHandOver{&ran}.handOver)
-	pressKey(a, keyEnter)
-	if len(ran) != 1 || strings.Join(ran[0].Args, " ") != "claude mcp login linear" {
-		t.Fatalf("ran %v, want claude's sign-in for linear", ran)
-	}
-}
-
-// Clear authentication is claude's own sign-out, run once. A session still holds
-// the token it had, so it is told to reconnect, which is what makes the
-// sentence true; the menu closes on Claude's words.
-func TestClearAuthenticationSignsOutAndReconnects(t *testing.T) {
-	record := claudeOnPath(t, 0, "")
-	a, rec := remoteMenu(t, 2) // View tools, Re-authenticate, Clear authentication
-	a, cmd := pressKey(a, keyEnter)
-	if !strings.Contains(shown(a), "clearing authentication") {
-		t.Errorf("nothing says the sign-out is running:\n%s", shown(a))
-	}
-	msg := runCmd(t, cmd)
-	if got, _ := os.ReadFile(record); strings.TrimSpace(string(got)) != "mcp logout -- linear" {
-		t.Fatalf("claude was run as %q, want `mcp logout -- linear`", got)
-	}
-	m, cmd := a.Update(msg)
-	drainBatch(cmd)
-	a = m.(App)
-	if strings.Contains(shown(a), mcpTitle) {
-		t.Errorf("a cleared server left the menu open:\n%s", shown(a))
-	}
-	if n := latestNotice(t); n != "Authentication cleared for linear. linear requires authentication. Use the 'Authenticate' option." {
-		t.Errorf("notice = %q, want Claude's sentence", n)
-	}
-	if got := sentKinds(rec.taken(t)); !contains(got, rpc.FrameMCPReconnect+" s1 linear") {
-		t.Errorf("the session was not told to reconnect: %v", got)
-	}
-}
-
-func TestAClearThatFailedStaysOnThePageAndSaysWhy(t *testing.T) {
-	claudeOnPath(t, 1, "no stored credentials")
-	a, rec := remoteMenu(t, 2)
-	a, cmd := pressKey(a, keyEnter)
-	m, cmd := a.Update(runCmd(t, cmd))
-	drainBatch(cmd)
-	a = m.(App)
-	if view := shown(a); !strings.Contains(view, "✘ no stored credentials") || !strings.Contains(view, "Clear authentication") {
-		t.Errorf("a failed sign-out is not on the page:\n%s", view)
-	}
-	if got := rec.taken(t); len(got) != 0 {
-		t.Errorf("a failed sign-out still reconnected: %v", sentKinds(got))
-	}
-}
-
-// A name that reads as a flag is a name after the dashes, never an option.
-func TestAServerNamedLikeAFlagIsSignedOutAfterTheDashes(t *testing.T) {
-	record := claudeOnPath(t, 0, "")
-	a, _ := mcpDM(t)
-	odd := mcpRemote
-	odd.Name = "--help"
-	a = deliver(a, serversReply("s1", odd))
-	a = pressMenu(a, keyEnter)
-	a = pressMenu(pressMenu(a, keyDown), keyDown)
-	_, cmd := pressKey(a, keyEnter)
-	runCmd(t, cmd)
-	if got, _ := os.ReadFile(record); strings.TrimSpace(string(got)) != "mcp logout -- --help" {
-		t.Errorf("claude was run as %q, want the name after the dashes", got)
-	}
-}
-
-// A sign-in's reconnect closes the menu too, but the line is the sign-in's: the
-// sweep says "Signed in and connected", never "Reconnected".
-func TestASignInThatReconnectedClosesTheMenuOnItsOwnSentence(t *testing.T) {
-	a, rec := loadedMenu(t)
-	var ran []*exec.Cmd
-	a = a.WithHandOver(fakeHandOver{&ran}.handOver)
-	a, _ = pressKey(openDetail(t, a, 3), keyEnter) // higgsfield: Authenticate
-	m, cmd := a.Update(mcpSignedInMsg{Session: "s1", Server: "higgsfield"})
-	drainBatch(cmd)
-	a = m.(App)
-	rec.taken(t)
-	notice.Reset()
-	a = deliver(a, serversReply("s2", mcpFirecrawl)) // bea and cy are not stuck on it
-	a = deliver(a, serversReply("s3", mcpFirecrawl))
-	a = deliver(a, mcpReplyFrame("s1", core.MCPResult{Ask: core.MCPAskReconnect, Server: "higgsfield"}))
-	if strings.Contains(shown(a), mcpTitle) {
-		t.Errorf("the menu stayed open after the sign-in's reconnect:\n%s", shown(a))
-	}
-	if n := latestNotice(t); !strings.HasPrefix(n, "Signed in and connected to higgsfield.") {
-		t.Errorf("notice = %q, want the sign-in's sentence", n)
-	}
 }
 
 func TestBackReturnsToTheList(t *testing.T) {
@@ -476,67 +365,6 @@ func TestARetryAfterAFailedReconnectIsStillAReconnect(t *testing.T) {
 	if got := rec.taken(t); len(got) != 1 || got[0].Kind != rpc.FrameMCPReconnect {
 		t.Fatalf("the retry wrote %v, want another reconnect", sentKinds(got))
 	}
-}
-
-// signedInWaiting is alex's menu on higgsfield just after a finished sign-in: the
-// menu waits on that sign-in's reconnect.
-func signedInWaiting(t *testing.T) (App, *recorder) {
-	t.Helper()
-	a, rec := loadedMenu(t)
-	var ran []*exec.Cmd
-	a = a.WithHandOver(fakeHandOver{&ran}.handOver)
-	a, _ = pressKey(openDetail(t, a, 3), keyEnter) // higgsfield: Authenticate
-	m, cmd := a.Update(mcpSignedInMsg{Session: "s1", Server: "higgsfield"})
-	drainBatch(cmd)
-	rec.taken(t)
-	notice.Reset()
-	return m.(App), rec
-}
-
-// reconnectsAndSays presses Reconnect on the page showing server, at the position
-// pos, and delivers the answer: the notice it left.
-func reconnectsAndSays(t *testing.T, a App, server string, pos int) string {
-	t.Helper()
-	for range pos {
-		a = pressMenu(a, keyDown)
-	}
-	a = pressMenu(a, keyEnter)
-	notice.Reset()
-	deliver(a, mcpReplyFrame("s1", core.MCPResult{Ask: core.MCPAskReconnect, Server: server}))
-	return latestNotice(t)
-}
-
-// A finished sign-in's flag goes with the wait it belongs to, wherever that wait
-// ends: a gap, a refusal, or another server opened. A later reconnect is the
-// operator's own, and says so.
-func TestASignInsFlagDoesNotOutliveItsWait(t *testing.T) {
-	connected := mcpHiggsfield
-	connected.State, connected.Tools = core.MCPConnected, manyTools(1)
-	t.Run("a gap", func(t *testing.T) {
-		a, _ := signedInWaiting(t)
-		a = a.notedGap(3)
-		a, _ = a.settle()
-		a = refreshed(a, mcpFirecrawl, connected) // View tools, Re-authenticate, Clear authentication, Reconnect
-		if n := reconnectsAndSays(t, a, "higgsfield", 3); n != "Reconnected to higgsfield." {
-			t.Errorf("after a gap a manual reconnect said %q", n)
-		}
-	})
-	t.Run("a refusal", func(t *testing.T) {
-		a, _ := signedInWaiting(t)
-		a = a.mcpRefused("s1", "queue full")
-		a = refreshed(a, mcpFirecrawl, connected)
-		if n := reconnectsAndSays(t, a, "higgsfield", 3); n != "Reconnected to higgsfield." {
-			t.Errorf("after a refusal a manual reconnect said %q", n)
-		}
-	})
-	t.Run("another server opened", func(t *testing.T) {
-		a, _ := signedInWaiting(t)
-		a = pressMenu(a, keyEsc)
-		a = pressMenu(pressMenu(a, keyUp), keyEnter) // firecrawl: View tools, Reconnect
-		if n := reconnectsAndSays(t, a, "firecrawl", 1); n != "Reconnected to firecrawl." {
-			t.Errorf("on another server a manual reconnect said %q", n)
-		}
-	})
 }
 
 // A tool stays on the page across a refresh (a gap or a reattach asks for one),
@@ -608,72 +436,6 @@ func twoServerMenu(t *testing.T) (App, *recorder) {
 	return a, rec
 }
 
-// A result for a sign-out the menu no longer waits on settles no other action,
-// and a cleared server still shows up in a list that said otherwise.
-func TestASignOutThatFinishesAfterTheMenuMovedOnLeavesItAlone(t *testing.T) {
-	claudeOnPath(t, 0, "")
-	a, rec := twoServerMenu(t)
-	a = pressMenu(pressMenu(a, keyDown), keyEnter) // linear
-	a, _ = pressKey(pressMenu(pressMenu(a, keyDown), keyDown), keyEnter)
-	if !strings.Contains(shown(a), "clearing authentication") {
-		t.Fatalf("the sign-out is not under way:\n%s", shown(a))
-	}
-	a = pressMenu(a, keyEsc)
-	a = pressMenu(pressMenu(a, keyUp), keyEnter) // atlas: Re-authenticate is not under way
-	a = pressMenu(a, keyEnter)                   // its Reconnect... atlas has no tools: Re-authenticate, Clear, Reconnect
-	rec.taken(t)
-
-	m, cmd := a.Update(mcpSignedOutMsg{Session: "s1", Server: "linear"})
-	drainBatch(cmd)
-	a = m.(App)
-	if !strings.Contains(shown(a), mcpTitle) {
-		t.Errorf("a sign-out the menu had left closed it:\n%s", shown(a))
-	}
-	got := sentKinds(rec.taken(t))
-	for _, want := range []string{rpc.FrameMCPList + " s1 ", rpc.FrameMCPReconnect + " s1 linear"} {
-		if !contains(got, want) {
-			t.Errorf("a late sign-out wrote %v, missing %q", got, want)
-		}
-	}
-	if n := latestNotice(t); !strings.HasPrefix(n, "Authentication cleared for linear.") {
-		t.Errorf("notice = %q", n)
-	}
-}
-
-func TestASignOutForAnEndedSessionWritesNoReconnect(t *testing.T) {
-	a, rec := remoteMenu(t, 2)
-	a = a.withRoster(rpc.SessionStatus{ID: "s1", Name: "alex", State: rpc.StateEnded})
-	rec.taken(t)
-	m, cmd := a.Update(mcpSignedOutMsg{Session: "s1", Server: "linear"})
-	drainBatch(cmd)
-	_ = m
-	if got := rec.taken(t); len(got) != 0 {
-		t.Errorf("an ended session was written %v", sentKinds(got))
-	}
-}
-
-// The page reopened since (the same server, a fresh page) is not the one that
-// started the sign-out, so a late failure is a notice and never lands on it.
-func TestASignOutThatFailsAfterThePageWasReopenedIsANotice(t *testing.T) {
-	claudeOnPath(t, 0, "")
-	a, _ := twoServerMenu(t)
-	a = pressMenu(pressMenu(a, keyDown), keyEnter)                       // linear
-	a, _ = pressKey(pressMenu(pressMenu(a, keyDown), keyDown), keyEnter) // Clear authentication: waiting
-	a = pressMenu(a, keyEsc)
-	a = pressMenu(pressMenu(a, keyUp), keyEnter) // atlas
-	a = pressMenu(a, keyEsc)
-	a = pressMenu(pressMenu(a, keyDown), keyEnter) // linear again, a new page
-	notice.Reset()
-	m, _ := a.Update(mcpSignedOutMsg{Session: "s1", Server: "linear", Text: "late failure", Err: errors.New("exit status 1")})
-	a = m.(App)
-	if text := menuText(a); strings.Contains(text, "late failure") || !strings.Contains(text, "Status:") {
-		t.Errorf("a late failure landed on the reopened page:\n%s", text)
-	}
-	if n := latestNotice(t); n != "linear: late failure" {
-		t.Errorf("notice = %q", n)
-	}
-}
-
 // ---- which remote servers get the sign-in actions: Claude Code 2.1.354's answer, per kind
 
 // Observed in Claude's own pages: a remote server signed in with OAuth, in any scope,
@@ -712,7 +474,7 @@ func TestSignInActionsFollowTheKindOfRemoteServer(t *testing.T) {
 		{"needs sign-in, user scope", remote(core.MCPScopeUser, core.MCPNeedsAuth, url, false), []mcpAction{actAuth, actDisable, actBack}},
 		{"needs sign-in, local scope", remote(core.MCPScopeLocal, core.MCPNeedsAuth, url, false), []mcpAction{actAuth, actDisable, actBack}},
 		{"needs sign-in, project scope", remote(core.MCPScopeProject, core.MCPNeedsAuth, url, false), []mcpAction{actAuth, actDisable, actBack}},
-		{"given on the command line (claude mcp cannot find it)", remote(core.MCPScopeDynamic, core.MCPConnected, url, false), plain},
+		{"given on the command line (in no config file: not offered)", remote(core.MCPScopeDynamic, core.MCPConnected, url, false), plain},
 		{"a connector (signed in on claude.ai)", remote(core.MCPScopeClaudeAI, core.MCPConnected, url, false), plain},
 		{"stdio that names a URL", remote(core.MCPScopeUser, core.MCPConnected, "npx -y mcp-remote https://host.example/mcp", false), plain},
 		{"stdio, local scope", remote(core.MCPScopeLocal, core.MCPConnected, "/usr/local/bin/server", false), plain},

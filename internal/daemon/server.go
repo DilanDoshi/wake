@@ -671,6 +671,7 @@ func (s *server) dispatch(ctx context.Context, c *client, f rpc.Frame) {
 		s.resumeSession(ctx, c, f)
 	case rpc.FrameSend, rpc.FrameRecall, rpc.FrameAllow, rpc.FrameAnswer, rpc.FrameDeny, rpc.FrameInterrupt, rpc.FrameMode, rpc.FrameRewind, rpc.FrameStop, rpc.FramePark, rpc.FrameStopRun,
 		rpc.FrameMCPList, rpc.FrameMCPReconnect, rpc.FrameMCPEnable, rpc.FrameMCPDisable,
+		rpc.FrameMCPSignIn, rpc.FrameMCPCallback, rpc.FrameMCPSignOut,
 		rpc.FrameRewindPreview, rpc.FrameRewindFiles, rpc.FrameRewindBoth:
 		s.submit(c, f)
 	case rpc.FrameWake:

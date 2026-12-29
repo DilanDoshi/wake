@@ -1,0 +1,6 @@
+{"type":"control_response","response":{"subtype":"success","request_id":"auth-01","response":{"authUrl":"http://127.0.0.1:18931/authorize?response_type=code\u0026client_id=cid-88cc7ea9\u0026code_challenge=GAm9GsjQHcQNeJ99Q5urw6fxipSlSG3S-xCB8UbFEP8\u0026code_challenge_method=S256\u0026redirect_uri=http%3A%2F%2Flocalhost%3A51539%2Fcallback\u0026state=qvasPGhxfiAd3CGMEHwX7vmuhw9loPM-n4fMeT0wp2w\u0026resource=http%3A%2F%2F127.0.0.1%3A18931%2Fmcp","requiresUserAction":true,"callbackExpected":true,"redirectScheme":"localhost","state":"qvasPGhxfiAd3CGMEHwX7vmuhw9loPM-n4fMeT0wp2w","callbackPort":51539}}}
+{"type":"control_response","response":{"subtype":"error","request_id":"auth-02","error":"Server not found: nosuch"}}
+{"type":"control_response","response":{"subtype":"error","request_id":"auth-03","error":"Server type \"stdio\" does not support OAuth authentication"}}
+{"type":"control_response","response":{"subtype":"error","request_id":"auth-04","error":"Callback URL not accepted: it belongs to a different sign-in attempt (OAuth state mismatch) or carries no authorization code. The sign-in in progress is still waiting; submit the redirect URL from its own browser page."}}
+{"type":"control_response","response":{"subtype":"success","request_id":"auth-05"}}
+{"type":"control_response","response":{"subtype":"success","request_id":"auth-06","response":{}}}

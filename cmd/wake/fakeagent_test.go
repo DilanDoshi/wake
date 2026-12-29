@@ -206,10 +206,6 @@ func runFakeAgent() int {
 	// spawns, and the trap is cheap enough to close anyway.
 	_ = os.Unsetenv(fakeAgentEnv)
 
-	// `claude mcp …` is a subcommand run from a shell, not a session.
-	if len(os.Args) > 1 && os.Args[1] == "mcp" {
-		return fakeClaudeMCP(os.Args[2:])
-	}
 	if len(os.Args) > 2 && os.Args[1] == "auth" && os.Args[2] == "status" {
 		return fakeClaudeAuth()
 	}

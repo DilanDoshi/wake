@@ -11,7 +11,18 @@ const (
 	MCPAskReconnect = "reconnect"
 	MCPAskEnable    = "enable"
 	MCPAskDisable   = "disable"
+	MCPAskSignIn    = "signin"
+	MCPAskCallback  = "callback"
+	MCPAskSignOut   = "signout"
 )
+
+// MCPUnopenableAddress is the refusal a sign-in reply becomes when the address
+// claude named is not a plain web address (see webAddress).
+const MCPUnopenableAddress = "claude sent a sign-in address Wake will not open"
+
+// MCPNoAddress is the refusal a sign-in answered with success and no address becomes: there is nowhere to
+// send the operator.
+const MCPNoAddress = "claude answered the sign-in with no address to open"
 
 // MCPTool is one tool a connected server offers. The session reports no
 // description (recorded against 2.1.281, with tool search on and off), so a
@@ -58,4 +69,7 @@ type MCPResult struct {
 	Server  string            `json:"server,omitempty"`
 	Servers []MCPServerStatus `json:"servers,omitempty"`
 	Error   string            `json:"error,omitempty"`
+
+	// AuthURL is where a sign-in is approved, on a MCPAskSignIn reply that worked.
+	AuthURL string `json:"auth_url,omitempty"`
 }

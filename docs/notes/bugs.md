@@ -2157,6 +2157,11 @@ loop and only then sends the callback). `TestTheMouseReportsComeBackWithTheTermi
 the enable out of either path turns its own case red) and the pty `TestTheWindowTakesClicksAgainAfterTheSignIn` and
 `...AfterACancelledSignIn` (red without the fix: after the hand-over the terminal's mouse bits are gone, mode `0x10209`).
 
+**Gone with the hand-over (2026-12-28, #341).** `/mcp`'s Authenticate no longer hands the terminal to `claude mcp login`, so the `tea.Exec`
+that caused this no longer runs: `mcpSignedIn`, its `tea.EnableMouseCellMotion` fix and the three tests above were removed with it, and
+`TestAuthenticateSignsInOnWakesOwnScreen` reads the terminal's mouse mode before and after a sign-in instead. The owner's window's trigger was
+never confirmed (above); nothing else in the tree switches the mouse modes off and keeps the program running.
+
 ## BUG-87 — a draft put in the query box by a recall, an accepted completion or a rewind was drawn from its top, with its caret out of view
 
 **Found 2026-12-26** reading why typing into a long draft was slow, **on `main` too** (99aa5495): a conversation whose box is at its

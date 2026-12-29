@@ -5024,6 +5024,9 @@ editor, emulates nothing: Bubble Tea's `ExecProcess` stops drawing and reading, 
 child's keys are the child's and a ⌃C⌃C at its prompt cannot fire the emergency exit. The account
 `/login` is unchanged — it still hands the command over as text.
 
+**Superseded 2026-12-28** — there is a headless control request for it after all (`mcp_authenticate`), found by probing
+2.1.358, and Authenticate no longer hands the terminal over: see the 2026-12-28 entry at the end of this file.
+
 **Ruling 3 — a sign-in reconnects the fleet, not only the asking agent.** The token lands where
 every session reads it, but a running session picks it up only on reconnect. So a finished sign-in
 reconnects the asking agent, asks every other live agent for its servers, and reconnects the ones
@@ -7238,7 +7241,7 @@ colour around the query bar go away?" The terminal says so (DECSET 1004), Bubble
 - **The kill switch ignores reports for ⌃C⌃C.** They are the terminal's, not the operator's; a mouse report
   still disarms, as any input does. The emergency restore writes `?1004l`, or a wedged exit leaves the shell
   sent a report on every window switch.
-- **A hand-over needs no code of its own.** Bubble Tea's release turns reporting off before the child runs and
+- **(Superseded 2026-12-28: there is no hand-over now.) A hand-over needs no code of its own.** Bubble Tea's release turns reporting off before the child runs and
   its restore turns it on after; `TestTheHandOverSwitchesFocusReportingOffForTheChildAndBackOn` pins Bubble
   Tea's order (it reads what Bubble Tea writes, not the tty the child is handed). The hand-over starts from a
   key (`↵` or a digit in the `/mcp` menu), which has already healed a window thought blurred, so there is no
@@ -9102,6 +9105,9 @@ start does, and asking twice costs nothing. Held by `TestTheMouseReportsComeBack
 `tea.FocusMsg`, which would cover a terminal that resets its own modes; there is no evidence yet that one does, and the owner's window
 that lost its clicks is not shown to be this bug.
 
+**Superseded 2026-12-28 (#341):** the hand-over is gone, so `mcpSignedIn` and this fix with its tests went with it; see the entry below that
+signs `/mcp` in on Wake's own screen.
+
 ## 2026-12-26 — a roster item's rows and a one-row composer box are kept between ticks (the owner, via wake-orch, after the C1 measurement)
 
 **The ask.** "Wake is starting to lag under load" on windows of 16-36 agents. The audit (`docs/notes/perf-audit-2026-12.md` (on the `perf/large-fleet-audit` branch)) found the 20-a-second heartbeat redraws the
@@ -9294,3 +9300,45 @@ Cause and fix in `bugs.md` (BUG-91). Rulings, and what each reverses:
   channels, and out of `@manager`'s own thread).
 - **Left as it was (`deferred.md`):** a reopened conversation of the receiving agent still reads the manager's message off disk as a
   turn of the operator's.
+
+---
+
+## 2026-12-28 — `/mcp` signs a server in on Wake's own screen, with no terminal handed over (the owner, via wake-orch; mockups approved the same day)
+
+The owner's ask (2026-12-26): sign in as Claude Code's own `/mcp` does, without leaving Wake. His picks from the mockups
+(real renders of the real binary with a throwaway prototype, 2026-12-28): a 2-second check while the page is open, a page that says plainly that a denial in the
+browser does not come back, the menu closing on the one `Signed in and connected to X.` line, `⌃C` on the page cancelling the wait
+without parking anyone, and the paste box kept.
+
+- **Authenticate is the session's own request, not a child process.** `mcp_authenticate` answers with the address, `mcp_oauth_callback_url`
+  takes a pasted redirect address, `mcp_clear_auth` signs out (`docs/superpowers/notes/2026-12-28-mcp-signin-findings.md`). All three are
+  undocumented (the Agent SDK's types list none) and seen on 2.1.358 only; an unsupported subtype comes back as claude's own
+  `Unsupported control request subtype: …`, which the page shows verbatim. Decoded in `core/control.go` (the airlock), where the address
+  is **untrusted text** - an MCP server's own metadata - and leaves only as a printable-ASCII http(s) address with a host
+  (`webAddress`), then drawn and handed to the opener as one argv element (`openurl.go`, a web fence beside `/prs`'s GitHub one).
+- **A ruled exception to "no poll where a wait will do".** A headless claude sends no frame when a sign-in finishes or fails; the only
+  sign is `mcp_status` turning `connected`. So the sign-in page, and only while it is up, asks that one agent for its servers every
+  `mcpSignInEvery` (2 s) until the server is connected, `mcpSignInLimit` (5 min, `claude mcp login`'s own limit) or `esc`/`⌃C`: at most
+  149 asks per attempt (the 150th tick is the limit, and asks nothing), no model turn, one at a time (the next tick waits for the last answer), chained from one tick and stopped by the
+  page leaving (a tick carries its page's generation, so a stale one does nothing). The alternative the owner declined was a `↵` "I
+  approved it, check now" with no timer.
+- **A denial is not reported, so the page says so** (`A sign-in you deny in the browser does not come back here: esc stops waiting.`):
+  the old route printed claude's reason, this one cannot. Likewise `esc` cannot cancel what claude started (no cancel request exists,
+  and each call leaves a listener until the process ends), so the page it returns to says a later approval still signs in.
+- **Re-authenticate on a connected server signs it out first.** A connected server has no change of state to show a sign-in
+  finishing, so it is `mcp_clear_auth` then `mcp_authenticate` (`MCPMenu.ThenSignIn`). A failed server signs straight in. Untested
+  live (`live-testing.md`).
+- **Clear authentication reconnects nothing now.** The session reads the server as needing sign-in the moment it is cleared (probed);
+  `claude mcp logout` ran in another process, which is why a reconnect was owed. Another agent keeps the token it holds until it next
+  reconnects, as before.
+- **A finished sign-in still reconnects the fleet** (ruling 3 of 2026-09-24): the asking agent connected itself (the check saw it), so the
+  sweep asks every other live agent for its servers and reconnects the ones stuck on that server. A pasted address is followed by one
+  reconnect of the asking agent, since an accepted paste stores the token but connects nothing.
+- **What this deletes:** `cmd/wake/handover.go` and the kill switch's pause (a cancellable pump read, cooked mode, muted signals,
+  `exitAfterHandOver`), `ui.HandOver`, `mcpSignedIn` and the repaints that followed it (the friends' images, the title, XTSHIFTESCAPE), and
+  the `claude mcp login`/`logout` argv. **The bug PR #332 fixes (BUG-86 there: the window losing its mouse reports after a sign-in) goes with it**: it was Bubble
+  Tea's `ReleaseTerminal` inside `tea.Exec`, which no longer runs; `TestAuthenticateSignsInOnWakesOwnScreen` reads the terminal's mouse
+  mode before and after instead.
+- **Not proved by a real claude.** A real sign-in stores a token in the operator's keychain and a real claude under a scratch `HOME` is
+  banned (2026-12-26), so the suite and the videos run a scripted agent that answers in the recorded shapes; the fixtures are reconstructed
+  and say so. The first real run is `live-testing.md`'s, on the owner's word.

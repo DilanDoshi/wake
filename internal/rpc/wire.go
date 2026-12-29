@@ -296,6 +296,9 @@ type Frame struct {
 
 	Text string `json:"text,omitempty"`
 
+	// URL is the redirect address an operator pasted back, on a FrameMCPCallback.
+	URL string `json:"address,omitempty"`
+
 	// MaxAgents is FrameSetMaxAgents' cap.
 	MaxAgents int `json:"max_agents,omitempty"`
 

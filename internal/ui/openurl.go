@@ -1,7 +1,8 @@
 package ui
 
-// The one place Wake asks the machine to open an address: `o` in /prs. There was none before (Wake hands the
-// terminal over for a sign-in, but never opens a page itself), so this is it, and it is deliberately small.
+// Where Wake asks the machine to open an address, and the only place it does: `o` in /prs (a GitHub
+// pull request) and the /mcp sign-in page (the address an MCP server's own sign-in lives at). Both
+// share the opener and differ in the fence an address passes first.
 
 import (
 	"errors"
@@ -23,13 +24,8 @@ func browserCommands(goos string) []string {
 	return nil
 }
 
-// browserArgv is the command that opens url, from the first of the goos's openers lookPath finds.
-func browserArgv(goos, url string, lookPath func(string) (string, error)) ([]string, error) {
-	// Only a GitHub address, which is all Wake records: an opener reads a leading dash as its own flag and a file:
-	// address as a file.
-	if !strings.HasPrefix(url, "https://github.com/") {
-		return nil, fmt.Errorf("not a github.com address: %q", url)
-	}
+// openerArgv is the command that opens url, from the first of the goos's openers lookPath finds.
+func openerArgv(goos, url string, lookPath func(string) (string, error)) ([]string, error) {
 	for _, name := range browserCommands(goos) {
 		if path, err := lookPath(name); err == nil {
 			return []string{path, url}, nil
@@ -41,10 +37,37 @@ func browserArgv(goos, url string, lookPath func(string) (string, error)) ([]str
 	return nil, fmt.Errorf("none of %s is installed", strings.Join(browserCommands(goos), ", "))
 }
 
-// openInBrowser starts the opener and does not wait for the browser: the opener returns once the page is handed
-// over, and is reaped in the background.
+// browserArgv is openerArgv for a pull request: only a GitHub address, which is all Wake records. An
+// opener reads a leading dash as its own flag and a file: address as a file.
+func browserArgv(goos, url string, lookPath func(string) (string, error)) ([]string, error) {
+	if !strings.HasPrefix(url, "https://github.com/") {
+		return nil, fmt.Errorf("not a github.com address: %q", url)
+	}
+	return openerArgv(goos, url, lookPath)
+}
+
+// signInArgv is openerArgv for a sign-in address: any web address. The airlock already refused one that is
+// not (core's webAddress), and this is the second fence, since a leading dash is a flag to the opener.
+func signInArgv(goos, url string, lookPath func(string) (string, error)) ([]string, error) {
+	if !strings.HasPrefix(url, "https://") && !strings.HasPrefix(url, "http://") {
+		return nil, fmt.Errorf("not a web address: %q", url)
+	}
+	return openerArgv(goos, url, lookPath)
+}
+
+// openInBrowser opens a pull request's address.
 func openInBrowser(url string) error {
-	argv, err := browserArgv(runtime.GOOS, url, exec.LookPath)
+	return startOpener(browserArgv(runtime.GOOS, url, exec.LookPath))
+}
+
+// openSignIn opens a sign-in address.
+func openSignIn(url string) error {
+	return startOpener(signInArgv(runtime.GOOS, url, exec.LookPath))
+}
+
+// startOpener starts the opener and does not wait for the browser: the opener returns once the page is handed
+// over, and is reaped in the background.
+func startOpener(argv []string, err error) error {
 	if err != nil {
 		return err
 	}

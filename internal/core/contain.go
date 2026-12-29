@@ -338,6 +338,7 @@ func containedMCP(r *MCPResult) *MCPResult {
 	}
 	c := *r
 	c.Ask, c.Server, c.Error = Contained(c.Ask), Contained(c.Server), Contained(c.Error)
+	c.AuthURL = Contained(c.AuthURL) // already a plain address (webAddress); contained as every string a server authors is
 	if c.Servers != nil {
 		servers := make([]MCPServerStatus, len(c.Servers))
 		for i, s := range c.Servers {

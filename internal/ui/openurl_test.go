@@ -56,3 +56,22 @@ func TestOnlyAGitHubAddressIsHandedToTheOpener(t *testing.T) {
 		}
 	}
 }
+
+// A sign-in address is any web address: the airlock already refused anything else, and this is the second fence, since
+// an opener reads a leading dash as its own flag and a file: address as a file. The opener is the same machine's own.
+func TestASignInOpenerTakesAWebAddressAndNothingElse(t *testing.T) {
+	for _, url := range []string{"http://127.0.0.1:18931/authorize?x=1", "https://auth.example.com/o/authorize?a=1&b=2"} {
+		argv, err := signInArgv("darwin", url, found("open"))
+		if err != nil || len(argv) != 2 || argv[0] != "/usr/bin/open" || argv[1] != url {
+			t.Errorf("%q: %v, %v, want it handed to open as it is", url, argv, err)
+		}
+	}
+	for _, url := range []string{"", "-a /bin/sh", "--help", "file:///etc/passwd", "javascript:alert(1)", "ftp://host/x", "127.0.0.1:18931/authorize", " http://127.0.0.1/x", "HTTP://127.0.0.1/x"} {
+		if argv, err := signInArgv("darwin", url, found("open")); err == nil {
+			t.Errorf("%q was handed to the opener as %v", url, argv)
+		}
+	}
+	if _, err := signInArgv("linux", "https://auth.example.com/x", found()); err == nil || !strings.Contains(err.Error(), "xdg-open") {
+		t.Errorf("with no opener the error is %v, want the openers it looked for", err)
+	}
+}

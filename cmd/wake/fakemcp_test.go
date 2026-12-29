@@ -1,30 +1,46 @@
 package main
 
 import (
-	"bufio"
 	"encoding/json"
 	"fmt"
 	"os"
-
-	"github.com/charmbracelet/x/term"
+	"strings"
 )
 
-// scriptMCP answers the three MCP control requests in the shapes
-// testdata/stream/mcp-control.jsonl and mcp-status-2-1-354.jsonl recorded: three
-// user-scope servers - a local one, a remote one signed in, and a remote one
-// that needs signing in until a reconnect succeeds.
+// approveEnv names the file whose existence is the operator approving a sign-in in the browser: the fake
+// has no browser, so a test drops the file when it would have clicked, and the next mcp_status reads the
+// server connected, as a real session's does once its redirect lands.
+const approveEnv = "WAKE_E2E_APPROVE"
+
+// fakeSignInAddress is what the fake answers mcp_authenticate with, in mcp-authenticate-2-1-358.jsonl's shape.
+const fakeSignInAddress = "http://127.0.0.1:18931/authorize?response_type=code\\u0026client_id=fake\\u0026state=fakestate"
+
+// scriptMCP answers the MCP control requests in the shapes
+// testdata/stream/mcp-control.jsonl and mcp-status-2-1-354.jsonl recorded and
+// mcp-authenticate-2-1-358.jsonl holds (reconstructed from a probe, not a recording): three user-scope servers - a local
+// one, a remote one signed in, and a remote one that needs signing in until a
+// reconnect succeeds, a pasted address is accepted or the approval file appears.
 const scriptMCP = "mcp"
 
 func fakeAgentMCP(sid string) int {
 	sayText(sid, "ready")
 	sayResult(sid)
 	signedIn := false
+	approved := func() bool {
+		path := os.Getenv(approveEnv)
+		if path == "" {
+			return false
+		}
+		_, err := os.Stat(path)
+		return err == nil
+	}
 	for line := range agentStdin() {
 		var f struct {
 			RequestID string `json:"request_id"`
 			Request   struct {
-				Subtype    string `json:"subtype"`
-				ServerName string `json:"serverName"`
+				Subtype     string `json:"subtype"`
+				ServerName  string `json:"serverName"`
+				CallbackURL string `json:"callbackUrl"`
 			} `json:"request"`
 		}
 		if json.Unmarshal([]byte(line), &f) != nil {
@@ -32,6 +48,9 @@ func fakeAgentMCP(sid string) int {
 		}
 		switch f.Request.Subtype {
 		case "mcp_status":
+			if !signedIn && approved() {
+				signedIn = true
+			}
 			higgs := `{"name":"higgsfield","status":"needs-auth","scope":"user","config":{"type":"http","url":"https://mcp.higgsfield.ai/mcp"}}`
 			if signedIn {
 				higgs = `{"name":"higgsfield","status":"connected","scope":"user","config":{"type":"http","url":"https://mcp.higgsfield.ai/mcp"},"tools":[{"name":"generate","annotations":{}}]}`
@@ -44,32 +63,17 @@ func fakeAgentMCP(sid string) int {
 			fmt.Printf(`{"type":"control_response","response":{"subtype":"success","request_id":%q}}`+"\n", f.RequestID)
 		case "mcp_toggle":
 			fmt.Printf(`{"type":"control_response","response":{"subtype":"success","request_id":%q}}`+"\n", f.RequestID)
+		case "mcp_authenticate":
+			fmt.Printf(`{"type":"control_response","response":{"subtype":"success","request_id":%q,"response":{"authUrl":"%s","requiresUserAction":true,"callbackExpected":true,"redirectScheme":"localhost","state":"fakestate","callbackPort":51539}}}`+"\n", f.RequestID, fakeSignInAddress)
+		case "mcp_oauth_callback_url":
+			if strings.Contains(f.Request.CallbackURL, "code=good") {
+				fmt.Printf(`{"type":"control_response","response":{"subtype":"success","request_id":%q}}`+"\n", f.RequestID)
+			} else {
+				fmt.Printf(`{"type":"control_response","response":{"subtype":"error","request_id":%q,"error":"Callback URL not accepted: it belongs to a different sign-in attempt (OAuth state mismatch) or carries no authorization code."}}`+"\n", f.RequestID)
+			}
+		case "mcp_clear_auth":
+			fmt.Printf(`{"type":"control_response","response":{"subtype":"success","request_id":%q,"response":{}}}`+"\n", f.RequestID)
 		}
 	}
-	return 0
-}
-
-// fakeClaudeMCP is `claude mcp login <server>`: it refuses a stdin that is not a
-// terminal, as the real one does, then reads one line and prints it back - so a
-// screen test can see the typed keys reached the child rather than Wake.
-func fakeClaudeMCP(args []string) int {
-	if len(args) == 3 && args[0] == "logout" && args[1] == "--" { // clears stored credentials: no terminal wanted
-		fmt.Printf("Cleared stored credentials for %q\n", args[2])
-		return 0
-	}
-	if len(args) < 2 || args[0] != "login" {
-		return 2
-	}
-	fmt.Printf("Starting authentication for %q…\r\n", args[1])
-	if !term.IsTerminal(os.Stdin.Fd()) {
-		fmt.Println("stdin isn't a terminal, so authentication can't be completed here.")
-		return 1
-	}
-	fmt.Print("Paste the redirect URL here: ")
-	line, err := bufio.NewReader(os.Stdin).ReadString('\n')
-	if err != nil {
-		return 1
-	}
-	fmt.Printf("got:%s\r\nAuthentication successful.\r\n", line[:len(line)-1])
 	return 0
 }

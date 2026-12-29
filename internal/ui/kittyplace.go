@@ -149,10 +149,8 @@ func pixelColor(p byte) (color.NRGBA, error) {
 
 // transmitFriends puts every friend's images on the terminal between frames,
 // when this window draws them: from Init, which runs after Bubble Tea has
-// entered the alt screen, and again whenever a hand-over re-enters it, since
-// that clears the screen's images (mcpauth.go's mcpSignedIn). It answers
-// friendsSentMsg only once they are written, which is when the corner may
-// start naming them; a failed write leaves the sprite.
+// entered the alt screen. It answers friendsSentMsg only once they are written,
+// which is when the corner may start naming them; a failed write leaves the sprite.
 func (a App) transmitFriends() tea.Cmd {
 	if !a.corner.kitty || a.out == nil {
 		return nil

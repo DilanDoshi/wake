@@ -1,29 +1,30 @@
 package ui
 
-// Authenticate: the one /mcp action a headless session cannot do for itself.
+// Signing in and out, from /mcp, without leaving Wake.
 //
-// Claude Code's /mcp signs a server in by opening the browser and listening for
-// the redirect, inside its own interactive process. A Wake agent is headless
-// and has no control request for it, and `claude mcp login <server>` - the same
-// flow from a shell - refuses anything but a terminal on its stdin. So the
-// action hands the operator's real terminal to that command for as long as it
-// runs (cmd/wake's HandOver: Wake stops drawing and reading, nothing emulated),
-// and the browser opens exactly as it does from Claude's own menu.
+// A running (headless) session answers three control requests that Claude's own menu runs
+// in-process: the address to sign a server in at, the redirect address pasted back, and
+// forgetting a server's sign-in (core's MCPAuthenticate, MCPCallbackURL, MCPClearAuth). It opens
+// no browser - Wake does, as it opens a pull request - and says nothing when a sign-in finishes or
+// fails: the one sign of success is the server turning connected in its status, so the sign-in
+// page asks the one agent for its servers every mcpSignInEvery while it is open, up to
+// mcpSignInLimit, and a denial in the browser is never reported at all (the page says so).
 //
-// Clearing a server's authentication is `claude mcp logout <server>`, which needs
-// no terminal: one bounded run of claude, then a reconnect of the session whose
-// menu asked, so that session sees the server wanting a sign-in as the sentence
-// says. Another session keeps the token it holds until it next reconnects.
+// That check is a ruled exception to "no poll where a wait will do" (the owner's 2026-12-28
+// go): there is nothing to wait on, it runs only while the page the operator opened is up, asks
+// one agent and no model turn, and stops at success, the limit or esc (decisions.md, 2026-12-28).
 //
-// Signing in stores the token where every session reads it, but a running
-// session only picks it up when it reconnects. So a finished sign-in reconnects
-// the agent whose menu asked, then asks every other live agent for its servers
-// and reconnects each one stuck on the same server: one sign-in fixes the fleet.
+// A finished sign-in stores its credential where every session reads it, but a running session
+// only picks it up when it reconnects. The asking agent connected itself (the check saw it), so
+// the sweep asks every other live agent for its servers and reconnects each one stuck on the same
+// server: one sign-in fixes the fleet.
+//
+// This replaced a hand-over of the operator's terminal to `claude mcp login` (which left the window
+// without its mouse reports, PR #332): nothing here gives the terminal away.
 
 import (
-	"context"
 	"fmt"
-	"os/exec"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -35,25 +36,15 @@ import (
 	"github.com/DilanDoshi/wake/internal/rpc"
 )
 
-// HandOver runs cmd on the operator's own terminal until it exits, printing
-// header first. cmd/wake supplies it; with none (no terminal) Authenticate says
-// what to run instead.
-type HandOver func(cmd *exec.Cmd, header string) tea.ExecCommand
-
-func (a App) WithHandOver(h HandOver) App { a.mcpUI.handOver = h; return a }
-
-// mcpSignedInMsg is the hand-over returning: the sign-in exited, and Err says
-// whether it finished.
-type mcpSignedInMsg struct {
-	Session, Server string
-	Err             error
-}
-
 const (
-	mcpSignInHeader   = "Signing in to %s for Wake - approve it in your browser. ⌃C cancels."
-	mcpSignInHere     = "sign in to %s from a terminal: %s"
-	mcpFlagName       = "a server named like a flag cannot be signed in to from here"
-	mcpSignInUnfinish = "sign-in did not finish: %v"
+	// mcpSignInEvery is how often the page asks whether the server is connected yet, and
+	// mcpSignInLimit how long it waits: the five minutes `claude mcp login` gave a sign-in.
+	mcpSignInEvery = 2 * time.Second
+	mcpSignInLimit = 5 * time.Minute
+
+	// mcpPasteMax bounds the paste box: a redirect address carries a code and a state, and
+	// nothing near this long is one.
+	mcpPasteMax = 2048
 
 	// mcpSignedInLine is Claude Code's sentence when a sign-in finishes (2.1.354).
 	mcpSignedInLine = "Signed in and connected to %s."
@@ -61,145 +52,265 @@ const (
 	// mcpCleared is Claude Code's sentence when a server's authentication is cleared (2.1.354).
 	mcpCleared = "Authentication cleared for %s. %s requires authentication. Use the 'Authenticate' option."
 
-	// mcpSignOutTimeout bounds `claude mcp logout`, which only deletes stored credentials.
-	mcpSignOutTimeout = 20 * time.Second
+	mcpSignInTimedOut = "Sign-in did not finish within 5 minutes"
+	mcpStopped        = "Stopped waiting. A later approval in the browser still signs in."
 )
 
-// mcpLoginArgs is claude's own sign-in for one server.
-func mcpLoginArgs(server string) []string { return []string{"claude", "mcp", "login", server} }
+// mcpTick and openSignInAddress are the two things a sign-in does outside the window, seams a
+// test replaces so it sees them asked and never waits for them.
+var (
+	mcpTick           = tea.Tick
+	openSignInAddress = openSignIn
+)
 
-// mcpLogoutArgs is claude's own sign-out for one server.
-// The name follows "--", so one that reads as a flag is a name claude looks up
-// and finds missing, not an option.
-func mcpLogoutArgs(server string) []string { return []string{"claude", "mcp", "logout", "--", server} }
-
-// mcpSignedOutMsg is `claude mcp logout` finishing: Text is what it printed, and
-// Err says it did not succeed.
-type mcpSignedOutMsg struct {
-	Session, Server, Text string
-	Err                   error
+// mcpSignInPage is one attempt at one server: the address, what opening it came to, the paste box and
+// how long the page has waited. Gen names the attempt, so a tick or a browser's answer for a page that
+// is gone does nothing.
+type mcpSignInPage struct {
+	Link    string
+	Gen     int
+	Waited  time.Duration
+	Opened  bool   // the opener started
+	OpenErr string // why it did not; the link stays on the page either way
+	Copied  bool
+	Asked   bool   // a list ask is out, so the next tick waits for it
+	Draft   string // the paste box, and the runes between its caret and its end
+	Back    int
+	Note    string // why the last paste or check did not work, under the box
 }
 
-// clearAuthentication runs claude's sign-out for the server off the draw
-// goroutine; the menu waits on it as it waits on a sign-in.
-func (a App) clearAuthentication(menu MCPMenu, s core.MCPServerStatus) (App, tea.Cmd) {
-	agent, _ := a.fleet.Agent(menu.Session)
-	menu.Busy = mcpAskClear
+// mcpSignInTickMsg is the page's check coming due; mcpBrowserMsg is the opener's answer.
+type mcpSignInTickMsg struct {
+	Session, Server string
+	Gen             int
+}
+
+type mcpBrowserMsg struct {
+	Session, Server string
+	Gen             int
+	Err             error
+}
+
+// onPage is whether the menu is still on the sign-in page this message belongs to.
+func (m MCPMenu) onPage(session, server string, gen int) bool {
+	return m.Open() && m.Level == mcpSignIn && m.Session == session && m.Server == server && m.Page.Gen == gen
+}
+
+// saying puts why where the menu's level shows it: under the box on the sign-in page, under the
+// rows on a server's.
+func (m MCPMenu) saying(why string) MCPMenu {
+	if m.Level == mcpSignIn {
+		m.Page.Note = why
+	} else {
+		m.Result = why
+	}
+	return m
+}
+
+// leavePage is the menu back on the server's page, with note (or the failure result) under its rows.
+func (m MCPMenu) leavePage(note, result string) MCPMenu {
+	m.Level, m.Page, m.Busy, m.ThenSignIn = mcpDetail, mcpSignInPage{}, "", false
+	m.Note, m.Result = note, result
+	return m
+}
+
+func mcpSignInTick(m MCPMenu) tea.Cmd {
+	id, name, gen := m.Session, m.Server, m.Page.Gen
+	return mcpTick(mcpSignInEvery, func(time.Time) tea.Msg { return mcpSignInTickMsg{Session: id, Server: name, Gen: gen} })
+}
+
+// mcpOpen opens the page's link, reporting back whether it could.
+func mcpOpen(m MCPMenu) tea.Cmd {
+	id, name, gen, link := m.Session, m.Server, m.Page.Gen, m.Page.Link
+	return func() tea.Msg {
+		return mcpBrowserMsg{Session: id, Server: name, Gen: gen, Err: openSignInAddress(link)}
+	}
+}
+
+// signInAnswered is the session's answer to the sign-in ask. A refusal is claude's words on the
+// server's page; an address opens the page, the browser and the first check.
+func (a App) signInAnswered(menu MCPMenu, r core.MCPResult) App {
+	if r.Error != "" {
+		menu.Result = r.Error
+		a.mcpUI.menu = menu
+		// A re-authentication signed the server out first: the page must say what it is now.
+		return a.oweMCP(rpc.Frame{Kind: rpc.FrameMCPList, SessionID: menu.Session})
+	}
+	a.mcpUI.attempts++
+	menu.Level, menu.Note, menu.Result = mcpSignIn, "", ""
+	menu.Page = mcpSignInPage{Link: r.AuthURL, Gen: a.mcpUI.attempts}
 	a.mcpUI.menu = menu
-	id, name, dir := menu.Session, s.Name, agent.Cwd
-	return a, func() tea.Msg {
-		ctx, cancel := context.WithTimeout(context.Background(), mcpSignOutTimeout)
-		defer cancel()
-		args := mcpLogoutArgs(name)
-		cmd := exec.CommandContext(ctx, args[0], args[1:]...)
-		cmd.Dir = dir
-		cmd.WaitDelay = bangWaitDelay
-		out, err := cmd.CombinedOutput()
-		return mcpSignedOutMsg{Session: id, Server: name, Text: strings.TrimSpace(core.Contained(string(out))), Err: err}
-	}
+	a.mcpUI.cmds = append(slices.Clone(a.mcpUI.cmds), mcpOpen(menu), mcpSignInTick(menu))
+	return a
 }
 
-// mcpSignedOut is the sign-out ending. A cleared server closes the menu on
-// Claude's own sentence and has the session reconnect the server; one that
-// could not be cleared says why where the action was.
-func (a App) mcpSignedOut(m mcpSignedOutMsg) (App, tea.Cmd) {
+// mcpBrowserOpened is the opener's answer: the page says whether the browser took the link.
+func (a App) mcpBrowserOpened(m mcpBrowserMsg) (App, tea.Cmd) {
 	menu := a.mcpUI.menu
-	// Mine only while the menu is still waiting on this very sign-out: one reopened
-	// since, or busy with another action, is not this result's to settle.
-	mine := menu.Open() && menu.Session == m.Session && menu.Server == m.Server && menu.Busy == mcpAskClear
+	if !menu.onPage(m.Session, m.Server, m.Gen) {
+		return a, nil
+	}
+	menu.Page.Opened, menu.Page.OpenErr = m.Err == nil, ""
 	if m.Err != nil {
-		why := m.Text
-		if why == "" {
-			why = m.Err.Error()
-		}
-		if mine {
-			menu = menu.idle()
-			menu.Result = why
-			a.mcpUI.menu = menu
-		} else {
-			notice.Report("%s: %s", m.Server, why)
-		}
-		return a, nil
+		menu.Page.OpenErr = collapseWhitespaceOneLine(core.Contained(m.Err.Error()))
 	}
-	var frames []rpc.Frame
-	switch {
-	case mine:
-		a = a.closeMCP()
-	case menu.Open() && menu.Session == m.Session: // its list shows the server as it was
-		frames = append(frames, rpc.Frame{Kind: rpc.FrameMCPList, SessionID: m.Session})
-	}
-	notice.Report(mcpCleared, m.Server, m.Server)
-	if a.mcpLive(m.Session) {
-		frames = append(frames, rpc.Frame{Kind: rpc.FrameMCPReconnect, SessionID: m.Session, Text: m.Server})
-	}
-	if len(frames) == 0 {
-		return a, nil
-	}
-	return a, a.write(mcpFailed, frames...)
-}
-
-func (a App) authenticate(menu MCPMenu, s core.MCPServerStatus) (App, tea.Cmd) {
-	if strings.HasPrefix(s.Name, "-") {
-		menu.Result = mcpFlagName
-		a.mcpUI.menu = menu
-		return a, nil
-	}
-	agent, _ := a.fleet.Agent(menu.Session)
-	args := mcpLoginArgs(s.Name)
-	if a.mcpUI.handOver == nil {
-		line := strings.Join(args, " ")
-		if agent.Cwd != "" {
-			line = "cd " + shortPath(agent.Cwd) + " && " + line
-		}
-		notice.Report(mcpSignInHere, s.Name, line)
-		a.mcpUI.menu = menu
-		return a, nil
-	}
-	cmd := exec.Command(args[0], args[1:]...)
-	cmd.Dir = agent.Cwd
-	menu.Busy = mcpAskSignIn
 	a.mcpUI.menu = menu
-	id, name := menu.Session, s.Name
-	return a, tea.Exec(a.mcpUI.handOver(cmd, fmt.Sprintf(mcpSignInHeader, name)), func(err error) tea.Msg {
-		return mcpSignedInMsg{Session: id, Server: name, Err: err}
-	})
+	return a, nil
 }
 
-// mcpSignedIn is the terminal coming back. A sign-in that finished reconnects
-// the asking agent and starts the sweep; one that did not says so and changes
-// nothing. Either way the mouse reports are asked for again: Bubble Tea's
-// release switched them off for the child and its restore does not switch them
-// on (BUG-86).
-func (a App) mcpSignedIn(m mcpSignedInMsg) (App, tea.Cmd) {
-	a.corner.sent = false // the alt screen came back without the friends' images
+// mcpSignInTicked is the check coming due: one list ask if the last is answered, the next tick, and
+// at the limit the end of the wait.
+func (a App) mcpSignInTicked(m mcpSignInTickMsg) (App, tea.Cmd) {
 	menu := a.mcpUI.menu
-	mine := menu.Open() && menu.Session == m.Session && menu.Server == m.Server
-	if m.Err != nil {
-		if mine {
-			menu = menu.idle()
-			menu.Result = fmt.Sprintf(mcpSignInUnfinish, m.Err)
-			a.mcpUI.menu = menu
-		} else {
-			notice.Report("%s: "+mcpSignInUnfinish, m.Server, m.Err)
-		}
-		// The terminal came back to a cleared alt screen, under whatever title
-		// the child left.
-		return a, tea.Batch(tea.EnableMouseCellMotion, a.transmitFriends(), a.retitle())
+	if !menu.onPage(m.Session, m.Server, m.Gen) {
+		return a, nil
 	}
-	if mine {
-		menu.Busy, menu.Result, menu.AfterSignIn = core.MCPAskReconnect, "", true
-		a.mcpUI.menu = menu
+	menu.Page.Waited += mcpSignInEvery
+	if menu.Page.Waited >= mcpSignInLimit {
+		a.mcpUI.menu = menu.leavePage("", mcpSignInTimedOut)
+		return a, nil
 	}
-	sw := mcpSweep{server: m.Server, asked: map[string]bool{}, redial: map[string]bool{m.Session: true}}
-	frames := []rpc.Frame{{Kind: rpc.FrameMCPReconnect, SessionID: m.Session, Text: m.Server}}
+	cmds := []tea.Cmd{mcpSignInTick(menu)}
+	if !menu.Page.Asked {
+		menu.Page.Asked = true
+		cmds = append(cmds, a.write(mcpFailed, rpc.Frame{Kind: rpc.FrameMCPList, SessionID: menu.Session}))
+	}
+	a.mcpUI.menu = menu
+	return a, tea.Batch(cmds...)
+}
+
+// pageChecked is a list that arrived while the sign-in page is up: the server connected is the
+// sign-in finished.
+func (a App) pageChecked() App {
+	menu := a.mcpUI.menu
+	if menu.Level != mcpSignIn {
+		return a
+	}
+	if s, ok := menu.server(); ok && s.State == core.MCPConnected {
+		return a.signedIn(menu)
+	}
+	return a
+}
+
+// signedIn closes the menu on a finished sign-in and starts its sweep: the asking agent is in it
+// as reconnected, every other live agent is asked for its servers.
+func (a App) signedIn(menu MCPMenu) App {
+	a = a.closeMCP()
+	sw := mcpSweep{server: menu.Server, asked: map[string]bool{}, redial: map[string]bool{}, done: []string{a.agentName(menu.Session)}}
 	for _, agent := range a.live() {
-		if agent.ID != m.Session {
+		if agent.ID != menu.Session {
 			sw.asked[agent.ID] = true
-			frames = append(frames, rpc.Frame{Kind: rpc.FrameMCPList, SessionID: agent.ID})
+			a = a.oweMCP(rpc.Frame{Kind: rpc.FrameMCPList, SessionID: agent.ID})
 		}
 	}
 	a.mcpUI.sweep = sw
-	return a, tea.Batch(tea.EnableMouseCellMotion, a.write(mcpFailed, frames...), a.transmitFriends(), a.retitle())
+	return a.finishedSweep()
+}
+
+// mcpSignInKey is the sign-in page's keys: esc and ⌃C stop waiting (⌃C parks nobody, as the old
+// screen's "⌃C cancels" said), ↵ sends what was pasted, c and o copy and open the link while the box
+// is empty, and everything else edits the box.
+func (a App) mcpSignInKey(menu MCPMenu, m tea.KeyMsg) (App, tea.Cmd) {
+	pg := menu.Page
+	switch {
+	case m.Type == tea.KeyEsc || m.Type == tea.KeyCtrlC:
+		a.mcpUI.menu = menu.leavePage(mcpStopped, "")
+		// One fresh list on the way out: an approval since the last check shows on the page left to.
+		return a, a.write(mcpFailed, rpc.Frame{Kind: rpc.FrameMCPList, SessionID: menu.Session})
+	case m.Type == tea.KeyEnter:
+		return a.pasteSend(menu)
+	case pg.Draft == "" && m.Type == tea.KeyRunes && !m.Alt && string(m.Runes) == "c":
+		menu.Page.Copied = true
+		a.mcpUI.menu = menu
+		return a, copyToClipboard(pg.Link)
+	case pg.Draft == "" && m.Type == tea.KeyRunes && !m.Alt && string(m.Runes) == "o":
+		return a, mcpOpen(menu)
+	}
+	menu.Page.Draft, menu.Page.Back = editedLine(pg.Draft, pg.Back, m, mcpPasteMax)
+	a.mcpUI.menu = menu
+	return a, nil
+}
+
+// pasteSend hands claude the address in the box, one at a time.
+func (a App) pasteSend(menu MCPMenu) (App, tea.Cmd) {
+	addr := strings.TrimSpace(menu.Page.Draft)
+	if addr == "" || menu.Busy != "" {
+		return a, nil
+	}
+	menu.Busy, menu.Page.Note = core.MCPAskCallback, ""
+	a.mcpUI.menu = menu
+	return a, a.write(mcpFailed, rpc.Frame{Kind: rpc.FrameMCPCallback, SessionID: menu.Session, Text: menu.Server, URL: addr})
+}
+
+// pasteAnswered is claude's verdict on a pasted address: its words under the box if it refused, and
+// a reconnect if it took it - the token is stored, but a session only connects on a reconnect.
+func (a App) pasteAnswered(menu MCPMenu, r core.MCPResult) App {
+	if r.Error != "" {
+		menu.Page.Note = r.Error
+		a.mcpUI.menu = menu
+		return a
+	}
+	menu.Busy, menu.Page.Note = core.MCPAskReconnect, ""
+	a.mcpUI.menu = menu
+	return a.oweMCP(rpc.Frame{Kind: rpc.FrameMCPReconnect, SessionID: menu.Session, Text: menu.Server})
+}
+
+// pageReconnected is the reconnect an accepted paste asked for: connected is the sign-in finished.
+func (a App) pageReconnected(menu MCPMenu, r core.MCPResult) App {
+	if r.Error != "" {
+		menu.Page.Note = fmt.Sprintf(mcpCouldNotReconnect, r.Server)
+		a.mcpUI.menu = menu
+		return a
+	}
+	return a.signedIn(menu)
+}
+
+// signOutAnswered is the session's answer to a sign-out. A cleared server closes the menu on Claude's
+// own sentence - the session already reads the server as wanting a sign-in, so nothing is reconnected;
+// one that could not be cleared says why where the action was; and the first half of a re-authentication
+// goes on to the sign-in.
+func (a App) signOutAnswered(menu MCPMenu, r core.MCPResult, then bool) App {
+	switch {
+	case r.Error != "":
+		menu.Result = r.Error
+	case then && menu.Level != mcpDetail:
+		// The operator left before the sign-out landed: no sign-in follows, but the list must learn the server is out.
+		a.mcpUI.menu = menu
+		return a.oweMCP(rpc.Frame{Kind: rpc.FrameMCPList, SessionID: menu.Session})
+	case then:
+		menu.Busy = core.MCPAskSignIn
+		a.mcpUI.menu = menu
+		return a.oweMCP(rpc.Frame{Kind: rpc.FrameMCPSignIn, SessionID: menu.Session, Text: menu.Server})
+	default:
+		a = a.closeMCP()
+		notice.Report(mcpCleared, r.Server, r.Server)
+		return a
+	}
+	a.mcpUI.menu = menu
+	return a
+}
+
+// lateAnswer is an answer the menu is no longer waiting on - it moved on, or closed. A sign-out is not
+// undone by leaving, so it is still told: a notice, and a fresh list if the menu is still up on that agent.
+// A pasted address claude took is likewise kept (the token is stored) and the server only connects on a
+// reconnect, so one is asked for, with a fresh list. Every other answer nobody waits on changes nothing.
+func (a App) lateAnswer(session string, r core.MCPResult) App {
+	if r.Ask == core.MCPAskCallback && r.Error == "" && a.mcpLive(session) {
+		a = a.oweMCP(rpc.Frame{Kind: rpc.FrameMCPReconnect, SessionID: session, Text: r.Server})
+		return a.oweMCP(rpc.Frame{Kind: rpc.FrameMCPList, SessionID: session})
+	}
+	if r.Ask != core.MCPAskSignOut {
+		return a
+	}
+	if r.Error != "" {
+		notice.Report("%s: %s", r.Server, r.Error)
+		return a
+	}
+	if menu := a.mcpUI.menu; menu.Open() && menu.Session == session {
+		a = a.oweMCP(rpc.Frame{Kind: rpc.FrameMCPList, SessionID: session})
+	}
+	notice.Report(mcpCleared, r.Server, r.Server)
+	return a
 }
 
 // mcpSweep is a finished sign-in's reconnect across the fleet: the agents asked

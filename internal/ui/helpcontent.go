@@ -143,6 +143,8 @@ func helpSurfaces() []helpSurface {
 		{"mcpMenuKey", mcpVerb + " one server", MCPMenu{Level: mcpDetail}.keyHint()},
 		{"mcpMenuKey", mcpVerb + " tools", MCPMenu{Level: mcpTools}.keyHint()},
 		{"mcpMenuKey", mcpVerb + " one tool", MCPMenu{Level: mcpTool}.keyHint()},
+		{"mcpMenuKey", mcpVerb + " sign in", MCPMenu{Level: mcpSignIn}.keyHint()},
+		{"mcpMenuKey", mcpVerb + " sign in, the paste box", queryEditKeys},
 		{"mcpMenuKey", mcpVerb + " also", mcpAliasKeys},
 		{"usageKey", usageVerb, usageKeys},
 		{"usageKey", usageVerb + " also", helpParkKey},
