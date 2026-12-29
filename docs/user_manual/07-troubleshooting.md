@@ -76,6 +76,9 @@ Both check things first, and both name the condition:
 
 - **"mid-turn / running a tool / blocked"** — only an idle agent whose turn has finished is recorded
   as safe to fork. Wait for it, or `⎋` to interrupt first.
+- **"… has no conversation to fork yet: send it a message first."** — claude writes a session's conversation on its first turn, so a
+  fresh agent nobody has messaged, a fork before its first turn and a `/clear`'s successor before its first turn have none to copy.
+  Send it a message, then fork.
 - **"this daemon does not know where session … ran"** — Wake will not resume a session without
   knowing its directory. Claude locates a transcript by the directory it started in, so resuming in
   the wrong one produces an *empty* session under the right id with nothing saying the history is

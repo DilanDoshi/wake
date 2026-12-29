@@ -61,6 +61,9 @@ Fork asks the daemon, and the daemon refuses what has not been proved safe. Ever
 
 - **The agent is mid-turn, running a tool, or blocked.** Only forking an idle agent whose turn has
   finished is recorded as safe. Wait, or `⎋` first.
+- **The agent has no conversation on disk to copy yet.** Claude writes a session's conversation on its first turn, so a fresh agent nobody
+  has messaged, a fork that has not had its first turn, and a `/clear`'s successor before its first turn have nothing to fork:
+  `<name> has no conversation to fork yet: send it a message first.` Send it one, then fork.
 - **The parent is a session this daemon never held.** Wake would not know which directory to run in,
   and a fork in the wrong directory silently produces an *empty* session with nothing saying the
   history is missing.
