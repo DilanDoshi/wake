@@ -100,7 +100,8 @@ func (a App) withoutChat(id string) App {
 	if a.clicks.kept.pane == id {
 		a.clicks.kept = selection{}
 	}
-	return a
+	// What it held for claude has no pin to wait in: the chats that remain draw it.
+	return a.releaseWhere(func(h heldLine) bool { return h.pane == id })
 }
 
 // seededChat is a new team chat: the room as it stands - its lines and its restored

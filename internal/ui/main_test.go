@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"flag"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -26,6 +27,10 @@ var shippedLsFiles = lsFiles
 // the checkout running the tests: a word in a worktree's name was a word on
 // screen ("fork").
 func TestMain(m *testing.M) {
+	// Every hit of a memo table is drawn again and compared (memotable.go) - but not under a
+	// benchmark, which measures the drawing and not the check beside it.
+	flag.Parse()
+	verifyMemo = flag.Lookup("test.bench").Value.String() == ""
 	noticeTimer = func(time.Duration, func(time.Time) tea.Msg) tea.Cmd { return nil }
 	lsFiles = notARepository
 	home, err := os.UserHomeDir()

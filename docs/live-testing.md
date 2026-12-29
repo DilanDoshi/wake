@@ -1095,7 +1095,9 @@ terminal *sends* them, and when, is the terminal's to say.
 - [ ] **`/mcp` → a server that needs sign-in.** While `claude mcp login` has the terminal, switching
       windows prints no `^[[I`/`^[[O` at its prompt; when Wake returns it is drawn focused.
 - [ ] **Leave the window blurred during a long turn** (another app in front, an agent working): the
-      window draws no caret and nothing else about main chat changes.
+      window draws no caret, and the working line's shimmer, the spinner, the friend and the clock step
+      once a second; reply or tool output still lands as it arrives. Come back (a click or a key): all
+      of it is at full speed at once, with no second of waiting.
 
 ## Signing in — what only a real login shows
 

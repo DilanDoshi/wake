@@ -143,9 +143,9 @@ func rowsForRow(item rosterItem, subs subsOf) int {
 	return item.lead() + rowsFor(item.agent, subsFor(subs, item.agent.ID)) + item.trail()
 }
 
-// rowLines is the strings an item draws: the gap and the header's top edge (when it
+// drawnRowLinesAt is, under the glyph its caller read (so it reads no clock), the strings an item draws: the gap and the header's top edge (when it
 // has them), the agent's own rows between the box's walls, and its closing row.
-func (r Roster) rowLines(item rosterItem, subs subsOf, width int) []string {
+func (r Roster) drawnRowLinesAt(item rosterItem, subs subsOf, width int, glyph string) []string {
 	if item.all {
 		return []string{r.allLine(width)}
 	}
@@ -159,7 +159,7 @@ func (r Roster) rowLines(item rosterItem, subs subsOf, width int) []string {
 	rule, _ := r.channelStyles(boxChannel(item.agent.Box())) // the box the agent stands in, and its state
 	left, right := rule.Render(boxBorder.Left+" "), rule.Render(" "+boxBorder.Right)
 	inner := max(width-2*boxInset, 0)
-	for _, line := range r.rows(item.agent, subsFor(subs, item.agent.ID), inner) {
+	for _, line := range r.rowsAt(item.agent, subsFor(subs, item.agent.ID), inner, glyph) {
 		pad := strings.Repeat(" ", max(inner-ansi.StringWidth(line), 0))
 		lines = append(lines, boxFit(left+line+pad+right, width))
 	}

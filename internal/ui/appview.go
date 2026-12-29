@@ -269,7 +269,7 @@ func (a App) roomFor(id string) Room {
 	// whether there is one is stored too (withRoomWorking), for the layout.
 	return room.WithComposer(room.Composer().
 		WithMode(a.hintMode()).
-		WithArms(a.armsFor(id))).WithWorking(a.working(room), a.retrying).WithWriting(a.answerTitle(id))
+		WithArms(a.armsFor(id))).WithWorking(a.working(room), a.retrying).WithWriting(a.answerTitle(id)).WithQueued(a.roomQueuedTexts(id))
 }
 
 // dmFor is one conversation as dmPane draws it: its agent's own facts, and a
@@ -288,7 +288,7 @@ func (a App) dmFor(id string) DM {
 	d = d.WithRunningSub(len(a.fleet.RunningTasks(id)) > 0)
 	// The type-ahead pin, off App.queued so both View and transcriptRows measure
 	// the same chrome (queue.go).
-	d = d.WithQueued(a.queuedTexts(id))
+	d = d.WithQueued(a.queuedTexts(id), a.queuedTakeable(id))
 	// A draw copy, never stored, so there is no layout to settle (View re-lays it).
 	d.composer = d.composer.WithMode(a.modeOf(id)).WithArms(a.armsFor(id))
 	return d

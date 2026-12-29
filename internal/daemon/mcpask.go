@@ -95,8 +95,10 @@ func (a *agent) handshakeAnswered(ev core.Event) bool {
 	case !mine:
 	case ev.Control != nil && ev.Control.Error != "":
 		logf("wake: session %s: handshake refused: %s", a.id, ev.Control.Error)
+		a.handshakeDone(nil)
 	default:
 		a.learnCommands(ev)
+		a.handshakeDone(notesOf(ev))
 		a.learnCredential(ev)
 		a.askOwn(rpc.Frame{Kind: rpc.FrameMCPList, SessionID: a.id})
 	}
@@ -155,4 +157,12 @@ func (a *agent) askOwn(f rpc.Frame) {
 	if err := a.submit(nil, f); err != nil {
 		logf("wake: session %s: %v", a.id, err)
 	}
+}
+
+// notesOf is the menu lines a handshake's reply carried, and none when it carried no facts.
+func notesOf(ev core.Event) []core.CommandNote {
+	if ev.Session == nil {
+		return nil
+	}
+	return ev.Session.CommandNotes
 }

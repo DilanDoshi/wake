@@ -489,7 +489,7 @@ func TestTheMenuCanBeAimedFromMainChat(t *testing.T) {
 	if f := sentFrame(t, after, cmd); f.SessionID != "s2" || f.Text != "/model claude-fable-5-2" {
 		t.Errorf("↵ wrote %q to %q, want /model claude-fable-5-2 to s2", f.Text, f.SessionID)
 	}
-	if rowHaving(modelMenuRows(after), "/model claude-fable-5-2") < 0 {
+	if rowHaving(modelMenuRows(after), "@quinn /model claude-fable-5-2") < 0 {
 		t.Errorf("main chat does not show what was sent:\n%s", strings.Join(modelMenuRows(after), "\n"))
 	}
 }

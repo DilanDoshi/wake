@@ -204,6 +204,14 @@ type agent struct {
 	// agents is the subagent types the last init advertised, commands' way.
 	agents []string
 
+	// commandNotes is the menu line of each command the handshake's reply gave words
+	// for, and handshook that the reply (or a refusal) came: a window's ask before
+	// it waits in noteAskers and is answered by it. Never on the report. See
+	// commandnotes.go.
+	commandNotes []core.CommandNote
+	handshook    bool
+	noteAskers   []*client
+
 	// keySource and tokenSource are where this process's login came from, off its
 	// handshake's reply and its inits; core.Credential reads them together, and
 	// the report carries the result. See rpc.SessionStatus.Credential.

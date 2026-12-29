@@ -166,7 +166,7 @@ func (a App) droppedConversations(before Grid, drawn []string) App {
 // restoredDM is a conversation opening: empty, seeded from main chat, with what
 // was typed in it when it was last closed.
 func (a App) restoredDM(id, name string) DM {
-	d := NewDM(id, name).withRoomSeed(a.room.turnsFor(id))
+	d := NewDM(id, name).withRoomSeed(a.roomSeedFor(id))
 	if b, ok := a.bookmarks[id]; ok && (b.draft != "" || len(b.images) > 0) {
 		d.composer = d.composer.WithDraft(b.draft)
 		d.composer.attachments, d.composer.nextImageID = b.images, b.nextImage

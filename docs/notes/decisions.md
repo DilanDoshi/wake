@@ -8,6 +8,79 @@ that" and the answer is not in a commit message.
 
 ---
 
+## 2026-12-26 — a session's `/` menu says what each command does, in Claude Code's look (the owner's ask, via wake-orch)
+
+The owner, shown Claude Code 2.1.358's menu: "can we update our skills menu to look like this? with the
+description?" Mock-up of real renders, then his picks: **"6 skills by default shown and then arrows for scroll"**,
+**"trim automatically but write short commands for them if it can still have the right text"**, **"this should only
+affect the menu for skills right now"**, **"Keep Wake's `›` marker on the selected row"**. The compact fallback and the
+column's place were unanswered; the defaults are the recommendation's.
+
+- **Where the words come from (probed live, 2.1.358).** An `initialize` reply's `commands` entries carry `name`,
+  `description` and `argumentHint` always, `menuDescription` for some (claude's bundled ones, a one-line version),
+  and a source's `descriptionEnding` (` (user)`, ` (claude.ai sync)`). The menu says `menuDescription`, else
+  `description`; the hint and the ending are not drawn (Claude Code's own menu draws neither). `init`'s
+  `slash_commands` is names only, so only the handshake has them (`core.CommandNote`, decoded in `control.go`, bounded to
+  `CommandNoteMax` runes on one line, put through `Contained` like every child-authored string).
+- **They are asked for, not reported.** One reply is up to 70 KB on a machine with a hundred skills, and a report goes to
+  every window on every push, thirty agents deep. The daemon keeps each agent's notes (`agent.commandNotes`) and a window
+  asks once per session, the first time a `/` menu opens for it (`FrameCommandNotes`); the answer goes to that window
+  alone and **waits for the handshake if it has not come** (an empty answer would be taken for all of it), or comes empty
+  if the handshake was refused or the session is gone. An opening whose ask never answered asks again; a session that
+  answered is never asked again by that window. No `rpc.SessionStatus` field, so the three reflective guards stay quiet.
+- **Wake's lines win.** A word Wake answers says Wake's menu line (`slashhelp.go`, the one table: `menu` beside `what`),
+  claude's own for the same word (`/model`, `/effort`, `/mcp`, `/status`, `/usage`) included. A command's menu line is a
+  short capitalised sentence with no full stop (`menuLineMax`, 80); `menuAsHelp` says the help line already reads as one
+  (`/name`). `TestEveryCommandWakeOwnsHasAMenuLine` fails a command with neither.
+- **The layout** (`completiondesc.go`): the words begin at a third of the pane (never under 18 columns, a long name cut
+  there with `…`), wrap onto a second row and are cut after two; a blank row stands between entries unless both are a
+  name alone; at most six entries with words at once, in either form (an entry with none is a row, as in a flat menu,
+  bounded by the rows); the window is counted in rows and moves the least that shows the cursor. A pane under
+  `fullRowsMin` (8) draws the compact form: one row each, no blank, so never fewer than three entries in a pane that
+  draws a menu. **The form is a function of the pane's rows, not of the window**, so it never flickers as ↓ scrolls.
+- **Wake's line is only claimed where Wake answers the word** (`answeredHere`, in `slashtables.go` beside the tables
+  that decide it; the adversarial review of this change found it): `/clear` is Wake's in main chat and a team's chat
+  alone, so from a conversation, or as `@who /clear`, it reaches the agent and empties its context - the menu says
+  claude's words there, never "no agent is touched". Behind `@who` only a target command and `/model`/`/effort` are
+  Wake's. A session that gave no words for a word Wake does not answer here draws its name alone.
+- **The drawn height rule changed (2026-11-12's "unchanged").** A flat menu is as tall at every cursor as at rest. A
+  two-column menu has entries of different heights, so a window of long entries and one of short ones differ; it is drawn as tall
+  as the tallest window the offers make (`desc.tall`, padded above the entries and below the transcript), so a walk moves
+  nothing above it, and never taller than the rows the pane gave it. Re-made where the offers, the draft or the geometry change.
+- **Only the session's `/` menu.** The room's and a conversation's `@` menus, the `/team` and `/resume` argument menus, and
+  every other `completion` keep their flat names (the owner: "only affect the menu for skills right now"); `@` descriptions
+  (an agent's state, a team's count, `@agent-<type>`'s own) were mocked and are deferred (`deferred.md`).
+- **The scrubber keeps the shape and none of the words** (`scrub_command`): an entry's `description` and `menuDescription`
+  become made-up sentences naming the command, the hint and aliases go, and `TestAReplyCommandCarriesOnlyWhatIsDecodedAndMadeUp`
+  (the old name-only guard, widened to the two decoded keys) compares each text to **the scrubber's exact sentence for that
+  command**, so a prefix an operator's words share with it, or another command's sentence, fails. **The guard changed, on
+  purpose** (the owner approves the PR it is in): it asserted a reply's command carried only `name`; core now decodes the
+  two texts, so it asserts `name`, `description` and `menuDescription`, each text the scrubber's, a name command-shaped,
+  no key said twice (a map decode would hide the earlier value). It is held red on every mutation of an entry in
+  the table of `TestTheCommandGuardFailsAnythingTheScrubberDidNotWrite`, on a planted file through the real walk
+  (`TestTheCorpusWalkFindsAPlantedReplyCommand`) and on an operator's command name of any shape
+  (`TestTheAllowlistGuardFailsAnOperatorsCommandWhateverItsShape`); the scrubber has its own tests
+  (`scripts/test_scrub_fixtures.py`, not in `make ci`). The command-name pattern, scrubber `COMMAND` and guard
+  `commandShaped`, now allows a leading underscore (claude's own `__remote-workflow`, on the allowlist): an operator's
+  `_skill` was kept verbatim by the scrubber and by every guard until the adversarial review planted one. A name that is
+  not command-shaped (a space, a capital, unicode, a path) drops its entry from a reply, since the made-up sentence
+  would spell it. Fixture: `testdata/stream/initialize-command-notes-2-1-358.jsonl`, recorded under the real `HOME`
+  (a scratch one raises keychain dialogs, wake-orch's ruling), reduced to eleven entries and scrubbed; `menuDescription`
+  joined the policed vocabulary (292 words).
+- **Known limits, not new** (the adversarial review's list; the old guard and scrubber had the same line-oriented reach):
+  both read only a line that is one JSON object whose `commands` is a list, so a pretty-printed frame in a `.md`, a frame
+  after prose on a line, a BOM-prefixed line, a capitalised envelope or a non-UTF-8 file keeps its words, and a reply's other
+  keys (`models[].description`, `available_output_styles`, `output_style`) are policed only where listed. The new fixture
+  was reduced to `commands` so it carries none of them. Also: a skill added mid-session never gets words in a window that
+  already holds that session's (`/reload-skills` shows names alone until the window is reopened), and a window whose daemon
+  refused the frame stays plain after the daemon is upgraded under it. See `deferred.md`.
+- Tests: `completiondesc_test.go` (the layout, the ask, the other menus, the routing rule, the mutations the review found
+  alive), `commandnotes_test.go` (core, daemon over a real socket, askers racing the handshake), `corpuscommands_test.go`
+  (the guard and its red cases), the old completion tests widened to read described rows (`drawn`, `shownName`), pty
+  `cmd/wake/completiondescscreen_unix_test.go`.
+
+---
+
 ## 2026-12-23 — `/search`: find words in any agent's conversation, and land on the message (the owner's ask, via wake-orch)
 
 `⌃F` and `/jump` find an agent by its name; the owner, running thirty agents, asked to find *what was said*. Spec §17
@@ -9018,6 +9091,94 @@ the operator's own file. Claude's refusals for root, managed `disableBypassPermi
 reproduced (none applies to this machine); they reach the operator as the notice above, or as an agent that fails to start if
 claude refuses the allow flag itself.
 
+## 2026-12-26 — a hand-over gives the mouse reports back, in `mcpSignedIn` (BUG-86)
+
+**Amends 2026-11-18's "a hand-over needs no code of its own", which holds for focus reports only.** Bubble Tea's release switches the
+mouse modes off for the child and its restore does not switch them on (v1.3.10 and v1.3.11 alike), so `mcpSignedIn` returns
+`tea.EnableMouseCellMotion` in both of its batches, a finished sign-in's and a cancelled one's, beside the friends' images and the
+title it already asks for. Bubble Tea's own command, not an escape of Wake's: it sets the cell-motion and SGR modes as the program's
+start does, and asking twice costs nothing. Held by `TestTheMouseReportsComeBackWithTheTerminalAfterAHandOver` and the pty
+`TestTheWindowTakesClicksAgainAfterTheSignIn` / `...AfterACancelledSignIn`. **Not done, on purpose:** re-asserting the mouse on every
+`tea.FocusMsg`, which would cover a terminal that resets its own modes; there is no evidence yet that one does, and the owner's window
+that lost its clicks is not shown to be this bug.
+
+## 2026-12-26 — a roster item's rows and a one-row composer box are kept between ticks (the owner, via wake-orch, after the C1 measurement)
+
+**The ask.** "Wake is starting to lag under load" on windows of 16-36 agents. The audit (`docs/notes/perf-audit-2026-12.md` (on the `perf/large-fleet-audit` branch)) found the 20-a-second heartbeat redraws the
+whole frame for as long as any one agent works, at about 2 ms a frame at fleet scale; the owner ruled the tick stays at 20 a second, so the frame has to be cheaper.
+
+**What was measured** (the real binary in a pty on a scratch socket, 30 scripted agents: 4 working, 2 chatty, the rest idle; window CPU off `ps`). Before any code: in
+that mix **only 5.7% of the frames a tick draws are byte-identical** - the shimmer line moves every tick - so a whole-frame memo is worth nothing, but **only 11% of a
+frame's rows differ from the last one** (5.7 of 50), and what does change is cheap (the shimmer line is 0.7% of the window's CPU). What does not change is expensive:
+`Roster.View` was half of `App.View`, a composer box several percent. With this code, interleaved with origin/main three rounds each at a load of 64-112 (CPU
+time, so the load shifts both sides alike): idle fleet **1.40% to 1.12%**, the mix **5.80% to 4.25%**, the mix with two conversations open **7.12% to 5.17%**
+(-20%, -27%, -27%; every pair within 1.5 points of those). Per tick, `BenchmarkRosterTickAtTheFleetCeiling` goes from about 0.9 ms and 1,953 allocations to 0.22 ms
+and 91, `BenchmarkComposerBoxTick` from about 0.55 ms and 789 to 0.03 ms and 31 (best cases: the benchmark's working agents share one start, so they step in lockstep, and
+no tokens arrive). The scheduler's wake-ups, 43-52% of the window's CPU, are not touched by any of it.
+
+**Rulings.**
+- **A kept thing is keyed on every input its drawing reads, and the key is a typed, comparable struct** (`rowLinesKey`, `boxKey`): a field added to `Agent` or `Roster` that is
+  not comparable is a compile error, and one that is a reference must be accounted for (`TestEveryReferenceAnAgentOrARosterHoldsIsAccountedForByTheRowKey`). An item is kept
+  under its whole `Agent` (less `QuietMS`, which moves with every report and no row draws: `TestARosterRowDoesNotDrawHowLongAnAgentHasBeenQuiet` is the guard that says so),
+  the roster's own state (less the three pointers the draw hands it anew every time: the retrying set, which the glyph carries, the modes, which the bypass marker carries, and
+  the cards, which a blocked row reads and is never kept), the column, the glyph, whether it wears the bypass marker, the terminal's background and the colour profile. A composer's box is kept under its draft, caret column and blink, focus, height,
+  prompt, placeholder, name, colour, both blurs, the width, the background and the profile; its fields are accounted for by a reflection guard as the roster's are.
+- **The glyph is the one place a roster row reads the clock**, and it is read once, before the lookup, and handed down to the drawing (`rowGlyphOf`, `drawnRowLinesAt`), so a
+  working agent's row still steps every 120 ms and a stored row is the row of the glyph it is stored under even when a glyph step falls between two reads. A future `clock()` in a row
+  turns `TestARosterRowReadsTheClockOnlyThroughItsGlyph` red: it draws every kind of row at clocks from a tick to a day apart and holds each to the plain drawing.
+- **Only what is a function of its key is kept.** A row with a dispatch under it or a pending question is drawn every time (it reads the tasks and the cards). A composer's box
+  is kept only for a draft of one row: the text area scrolls a taller or wrapped draft by an offset it does not give out, so no key can name it.
+- **Bounded, with no clock.** `memoTable` holds two generations of `rowMemoGeneration` (`MaxAgentsCeiling` × the glyphs a working row shows, plus one for an idle one;
+  `boxMemoGeneration`, a pane per agent at most with its caret lit and dark, for the boxes): a result
+  asked for again moves up, and one nobody asks for goes within two generations. The table cannot grow with uptime.
+- **The suite checks every hit.** `TestMain` sets `verifyMemo`: a hit is drawn again and compared, and a difference panics at the draw that read a stale result. So every UI
+  test is a check of the keys, not only the ones written for them (the prototype's first cut missed the colour profile, and only this found it). Under a benchmark the
+  check is off, since a benchmark measures the drawing. The keys and the table were mutated by hand (each field dropped one at a time, each guard removed, a second clock read, a field added to `Agent` or `Composer`):
+  every mutant that changes what is drawn turns a named test red. The ones that survive are equivalent: a field another key field already carries (`State`, `failed` and `doneAt`
+  through the glyph) or one no caller changes (the cursor's mode).
+
+**Rejected.** A whole-frame memo (5.7% of ticks); a memo of the pane strings keyed on a model version (an App is a value copied per message, so a version counter is a stale
+result waiting for the one path that forgets to bump it); keeping a kept row shared with the caller (a caller's write would reach every later draw).
+
+**Accepted edges.** A scroll of the roster or a cursor move re-keys every visible row once (the roster's `view` and the cursor are in each key; an unselected row ignores the
+cursor, which a later change can use). A fleet whose agents have dispatches or sit blocked draws those rows every time, and a fleet whose agents all stream tokens draws every working row anew
+(a key built and a result stored for nothing: unmeasured, small against the draw it saves). A draft of several rows draws its box every time. A frame is not made
+cheaper in its other parts (`JoinHorizontal`, the column's final render, the roster's ranking and sectioning, about 17% of the allocations), which are next. The window's
+remaining CPU is mostly the Go scheduler waking for timers; whether fewer cores' worth of runtime threads (`GOMAXPROCS`) cuts it is a measurement for the battery work, not here.
+
+## 2026-12-27 — queued messages are listed in full, and a chat holds a line in a pin until an agent reads it (the owner, via wake-orch, from the mockups; BUG-89, BUG-90)
+
+The owner's ask: "multiple queued messages should show in the chat like claude does as well". Claude Code's public docs say queued
+entries are listed in the conversation until it sends them, gray until it starts on them, and that `↑` takes them all back one per
+line; they give no position, cap or count wording. The owner approved the mockups ("queued message mockups look good") and, with
+wake-orch, took the recommendation on every open question:
+
+1. **Main chat and a team's chat: option A, a pin** (not the line dimmed in place, option B). A line sent to working agents waits in a
+   pin above that chat's box and enters the chat where claude read it. It gives one look in a conversation, main chat and a team
+   chat, and the chat reads in the order the agents took things up, as a Claude Code transcript does.
+2. **Up to six rows, then `+N earlier queued`, bounded by the pane**: a quarter of it, between two and six message rows. The oldest
+   fold, never the newest. A short pane gets fewer rows.
+3. **The hint `↑ take back · ⌃] send now` whenever a message `↑` can take back is queued**, under the list, in both panes (a lone
+   held `/rename` shows its row and no hint, since neither key acts on it). It names two keys already in
+   the legend; it is not the armed legend (which stays drawn only while an arm is live).
+4. **A two-line message is one row** (as before: newlines joined, cut with `…`).
+5. **A line to several agents enters the chat when the first agent reads it**; the pin row (naming the holders while none has) ends
+   then, so the line is never in both.
+6. **The list sits above the box**, where the conversation's pin always was.
+7. **The double-draw (BUG-90) is fixed in the same change**, by the hold: an unread line is not in main chat's memory, so a conversation
+   opened later cannot be seeded with it.
+
+Edges decided with it, each held by a test: a line that reached a free agent as well is read at once and drawn now, once; a held
+`/rename` and a send-now are drawn at once (and taken out of a conversation's seed while its pin shows them); a take-back frees the
+hold once no agent still holds a copy and leaves the `took back` record; an agent that ends or parks, a reattach, a lost frame, a hurry
+that writes the words now (the lines it recalls first, except a command), a team chat closing, and a message that disappeared with no
+recall asking each **draw the line as sent**, together and in the order sent (claude's read is unknowable, and a line must never be
+lost from the chat); a chat's pin shows only what that chat would draw (narrowing, channel); a pane under 11 rows draws no pin, which the
+guard test derives. Not built: a taken-back line's mark in the chat (option B's). A failed send write leaves the line in its pin with the
+write's own notice, as a conversation's pin does, until a reattach, a lost frame or an end releases it.
+Unchanged: the queue's wire (`started`, the `completed` and `Answered` backstops), `↑` and `⌃]`, and everything `recall.go` and
+`recallchat.go` decide.
+
 ## 2026-12-23 — `/ping`: one signal when an agent starts waiting on you, or an agent's turn ends (the owner's ask; shipped 2026-12-27)
 
 The owner (2026-12-23, "we can try the ping thing", after worrying about three agents spamming him) asked for it as a trial whose videos would decide.
@@ -9059,3 +9220,35 @@ and `deferred.md`'s 2026-08-28 request is its source.
 - **On by default, per window, never kept**: a machine file like `friends.json` needs the owner's OK. The words carry the agent's name and nothing
   else (a name sanitised as a title is, `printable`), never a question's text: a notification leaves Wake's window.
 - **Never a process or a timer**: the write is a command through the terminal writer, as the title's is; no `osascript`, no notifier.
+
+## 2026-12-27 — a blurred window's heartbeat ticks once a second, and a refocus brings the fast tick back at once (the owner, via wake-orch, item 1 of the battery report)
+
+The ask: the owner read `docs/reports/2026-12-27-battery-and-performance.html` and picked item 1 ("try 1 and 3"): slow the
+working animation in a window the terminal says lacks the keyboard. The report measured a busy blurred window at 62.9 → 14.8 mW
+with a test hook; this is the shipped form. The pick was to slow it the moment the window loses the keyboard, not after a delay.
+
+- **One ticker, two periods.** `beat()` schedules `shimmerStep` (50 ms, 20 a second) while `App.windowBlurred` is false and
+  `blurredBeatStep` (1 s) while it is true. Nothing is added: the same `beating` guard, the same stop when no agent works or
+  compacts. A blur needs no code of its own - the fast tick already in flight lands within 50 ms and reschedules at 1 s.
+- **Only what the tick draws slows**: the shimmer, the spinner glyph, the compacting bar, the friend's frames, the elapsed
+  clock and the API-retry countdown, all of which read the wall clock when drawn (`beat.go`'s header), so a slow tick loses
+  frames and never position. Anything a message brings - a frame, a token, an ask, a notice, a report - is drawn when it arrives,
+  as Bubble Tea draws after every message.
+- **Refocus is instant, and the slow tick is dropped, not waited out.** `Update` captures `windowBlurred` before it heals
+  anything and, when the window has the keyboard after the message and lacked it before, `beatRegained` bumps `App.beatGen`,
+  clears `beating` and calls `beat()`: a fresh 50 ms tick is scheduled in that Update. The slow tick still asleep carries the old
+  generation (`heartbeatMsg.gen`, the pattern `geometrySettledMsg` uses) and is ignored when it lands: one live ticker at any
+  time, and a stale timer still asleep (`tea.Tick` cannot be cancelled) costs one `Update` for under a second. It sits in
+  `Update`'s seam, not in the `FocusMsg` case, so it covers a report and a typed key that heals a missed one alike; a paste or
+  a wheel still heals nothing (the 2026-11-18 ruling, unchanged).
+- **Unchanged.** `windowBlurred`'s meaning and its one setter (`withWindowFocus`); the zero value is focused, so a terminal
+  that never reports ticks at 20 a second as before; the hand-over (a key starts it, which has healed the window) and the
+  emergency exit.
+- **Accepted.** A window that is visible but unfocused (a tmux pane, a second monitor) is a blurred one and ticks once a
+  second: the pick was the moment the window loses the keyboard. A blurred window's elapsed seconds can skip one now and then,
+  since a 1 s timer drifts against the turn's start; a refocus draws the true age at once. The friend steps once a second, not
+  every 400 ms.
+- **Held by** `internal/ui/beatblur_test.go` (the period per state, the next tick after a blur, the refocus and its stale
+  tick, a typed key and a paste, repeated reports, a quiet fleet, a blur and refocus before a tick lands), each
+  mutation-checked, and by two tests that guard the design rather than the new code (a frame drawn at once, the clock read
+  at draw time), plus the pty `blurtickscreen_unix_test.go` (bytes drawn blurred against focused).

@@ -23,7 +23,8 @@ import (
 )
 
 // takenBackTooLate is said when claude read a line first, naming its agents. A
-// conversation's pin moving into its transcript says so; a group chat draws no pin.
+// conversation's pin moving into its transcript says so, and so does a chat's line entering it
+// (roomqueue.go).
 const takenBackTooLate = "too late: %s had already read it"
 
 // takenBackChatClosed is said when the chat a take-back was for closed first.

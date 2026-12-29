@@ -288,6 +288,8 @@ func runFakeAgent() int {
 		return fakeAgentUnreachable(sid)
 	case scriptSteers:
 		return fakeAgentSteers(sid)
+	case scriptTakes:
+		return fakeAgentTakes(sid)
 	case scriptCodeStream:
 		return fakeAgentCodeStream(sid, "\t")
 	case scriptCodeStreamSpaces:

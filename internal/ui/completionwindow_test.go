@@ -41,7 +41,7 @@ func rowWith(rows []string, text string) string {
 func seen(t *testing.T, a App, what string) {
 	t.Helper()
 	rows := framed(a)
-	offer := a.completion.offers[a.completion.cursor]
+	offer := shownName(a, a.completion.offers[a.completion.cursor])
 	if rowWith(rows, cardCursor+offer) == "" {
 		t.Fatalf("%s: the cursor is on %q (offer %d) and the frame does not draw it highlighted:\n%s",
 			what, offer, a.completion.cursor, strings.Join(rows, "\n"))
@@ -158,7 +158,7 @@ func TestARebuildNeverLeavesTheWindowPastTheOffers(t *testing.T) {
 		// The offer the cursor was on is gone, with the window at the end.
 		"the cursor's offer goes away": {59, func(a App) App { return a.advertising("s1", few...).withAgents("alex") }},
 		// It moves one row down at the window's edge.
-		"the cursor's offer moves down a row": {completionRows - 1, func(a App) App {
+		"the cursor's offer moves down a row": {menuEntries - 1, func(a App) App {
 			return a.advertising("s1", append([]string{"aaa-new"}, commandNames(60)...)...).withAgents("alex")
 		}},
 		// Everything shrinks while the window is at the end.
@@ -171,11 +171,11 @@ func TestARebuildNeverLeavesTheWindowPastTheOffers(t *testing.T) {
 			}
 			a = tc.after(a)
 			rows, at := drawn(t, a)
-			if want := min(len(a.completion.offers), completionRows); len(rows) != want {
-				t.Errorf("%d offers draw %d rows, want %d: the window was not kept inside the offers", len(a.completion.offers), len(rows), want)
+			if end := a.completion.top + len(rows); end > len(a.completion.offers) || len(rows) == 0 {
+				t.Errorf("%d offers draw %d entries from %d: the window was not kept inside the offers", len(a.completion.offers), len(rows), a.completion.top)
 			}
-			if at < 0 || rows[at] != a.completion.offers[a.completion.cursor] {
-				t.Errorf("the cursor on %q is not drawn at its row:\n%s", a.completion.offers[a.completion.cursor], rows)
+			if want := shownName(a, a.completion.offers[a.completion.cursor]); at < 0 || rows[at] != want {
+				t.Errorf("the cursor on %q is not drawn at its row:\n%s", want, rows)
 			}
 		})
 	}

@@ -22,20 +22,10 @@ func fakeAgentSteers(sid string) int {
 	running := false
 	var queued []string
 	for line := range agentStdin() {
-		var f struct {
-			Type      string `json:"type"`
-			UUID      string `json:"uuid"`
-			Priority  string `json:"priority"`
-			RequestID string `json:"request_id"`
-			Request   struct {
-				Subtype     string `json:"subtype"`
-				MessageUUID string `json:"message_uuid"`
-			} `json:"request"`
-		}
-		if json.Unmarshal([]byte(line), &f) != nil {
+		f, text, ok := steersFrame(line)
+		if !ok {
 			continue
 		}
-		text, _ := userTextOf(line)
 		switch {
 		case f.Request.Subtype == "cancel_async_message":
 			i := slices.Index(queued, f.Request.MessageUUID)
@@ -60,6 +50,28 @@ func fakeAgentSteers(sid string) int {
 		}
 	}
 	return 0
+}
+
+// steersFrame is one stdin line a steering fake reads: a user line, a control
+// request for a take-back, or anything else it ignores.
+type steersFrameT struct {
+	Type      string `json:"type"`
+	UUID      string `json:"uuid"`
+	Priority  string `json:"priority"`
+	RequestID string `json:"request_id"`
+	Request   struct {
+		Subtype     string `json:"subtype"`
+		MessageUUID string `json:"message_uuid"`
+	} `json:"request"`
+}
+
+func steersFrame(line string) (steersFrameT, string, bool) {
+	var f steersFrameT
+	if json.Unmarshal([]byte(line), &f) != nil {
+		return f, "", false
+	}
+	text, _ := userTextOf(line)
+	return f, text, true
 }
 
 func sayLifecycle(sid, msgID, state string) {
