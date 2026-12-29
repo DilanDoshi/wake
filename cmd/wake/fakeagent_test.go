@@ -306,6 +306,8 @@ func runFakeAgent() int {
 		return fakeAgentPauses(sid)
 	case scriptSidebarAsks:
 		return fakeAgentSidebarAsks(sid)
+	case scriptPGOMix:
+		return fakeAgentPGOMix(sid, agentArg(os.Args, "--name"))
 	}
 	return fakeAgentEcho(sid)
 }
