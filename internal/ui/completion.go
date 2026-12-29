@@ -31,7 +31,8 @@ package ui
 //
 // **The menu keeps every match and draws a window over them** (completionwindow.go):
 // offers is the list to completionCeiling, ↓ walks all of it, and the pane's rows
-// scroll to the cursor.
+// scroll to the cursor. A session's `/` menu is two columns, a name and what it does
+// (completiondesc.go, built by completioncommands.go), and its window counts rows.
 //
 // ⇥ moves no pane (owner's 2026-12-12 ask: ⇧←→ alone does): with no menu it is
 // taken and ignored (App.key), a misspelled skill included.
@@ -198,6 +199,12 @@ type completion struct {
 	rows   int
 
 	cursor int
+
+	// desc is the second column of a session's `/` menu (completiondesc.go) and
+	// notes the words each session gave its commands, kept by the window
+	// (completioncommands.go); every other menu leaves both zero.
+	desc  descMenu
+	notes noteBook
 }
 
 // open reports whether there is a menu at all. The zero value is closed, which
@@ -233,6 +240,8 @@ func (a App) recompleted() App {
 func (c completion) carried(prev completion) completion {
 	c.paths = c.paths.carrying(prev.paths)
 	c.peers = c.peers.carrying(prev.peers, c.pane == prev.pane)
+	c.notes = prev.notes
+	c.desc.asked = c.desc.on && prev.desc.asked && c.pane == prev.pane && c.desc.agent == prev.desc.agent
 	return c
 }
 
@@ -498,57 +507,6 @@ func (a App) liveAgentNamed(name string) bool {
 		}
 	}
 	return false
-}
-
-// commandMenu is the session's advertised commands and skills, and then Wake's
-// own verbs.
-//
-// **The session's come first**, owner's 2026-08-28 override of the old "Wake
-// first" ordering. An operator's skills ride in `slash_commands` - the list that
-// is what `/` actually invokes - beside their `.claude/commands`
-// (docs/superpowers/notes/2026-08-28-skills-in-slash-commands-findings.md), so
-// Wake's twelve verbs filling the bound first was a bare `/` that never showed
-// the operator's own Claude Code skills: they sat in the "N more" overflow,
-// reachable only by typing past Wake's set. The session's come first so a bare
-// slash surfaces them; Wake's verbs follow, so a bare `/` shows them on screen
-// only while the session advertises fewer than the window's rows - past that they
-// are a scroll away, and narrowing the draft (`/re`) drops the advertised commands
-// that do not share the prefix, so a verb returns once fewer than a menu's worth
-// still match.
-// This is what the lone-`@name` branch below has always done for the agent it
-// addresses - now the rule for every path. Duplicates are dropped in this order
-// too - `/effort`, `/model` and `/mcp` are words claude advertises and Wake
-// claims, and two identical rows is a menu the operator cannot choose between.
-func (a App) commandMenu(draft, head, word string) completion {
-	typed := strings.ToLower(configureVerb(word))
-	matched := make([]string, 0, completionRows+1)
-	seen := make(map[string]bool, completionRows)
-	add := func(verb string) {
-		if seen[verb] || !strings.HasPrefix(strings.ToLower(verb), typed) {
-			return
-		}
-		seen[verb] = true
-		matched = append(matched, verb)
-	}
-	// A command right behind a resolved lone `@name` in the room is one the menu
-	// completes for that agent, not Wake: addressedAgent reads the direct route, so
-	// `@iris /command` completes iris's the way a configure command stays with iris
-	// even in open mode. Wake's own fleet verbs are not iris's, and there are as
-	// many of them as the bound - leaving them in pushes the agent's own, an
-	// operator's custom skills, below the fold. That is the whole complaint.
-	if agent, ok := a.mentionedAlone(head); ok {
-		for name := range agent.advertised.words() {
-			add(configureVerb(name))
-		}
-		return completion{pane: a.focus, draft: draft, head: head, names: matched}
-	}
-	for name := range a.completionAgent().advertised.words() {
-		add(configureVerb(name))
-	}
-	for _, verb := range wakeVerbs() {
-		add(verb)
-	}
-	return completion{pane: a.focus, draft: draft, head: head, names: matched}
 }
 
 // completionAgent is the session this draft would reach: the conversation

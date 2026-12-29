@@ -237,6 +237,35 @@ agent's thread is not the screenful the fleet's room was.
 
 ---
 
+## FOLLOW-UP, 2026-12-26 — descriptions in the menus that are not a session's `/` menu
+
+The owner picked "only affect the menu for skills right now" (`decisions.md`, 2026-12-26). Mocked and left out:
+
+- **The `@` menus' second column**: an agent's state and teams (`working · backend`), `team · 2 live`, `every live agent`,
+  `agents on no team`, a machine session's directory moving out of its `(dir)` tag, `@agent-<type>`'s own description (the
+  `initialize` reply's `agents` entries carry one, 71 to 2,039 characters, and the scrubber deletes `agents` today).
+  Files and paths get none, as in Claude Code.
+- **The `/team` and `/resume` argument menus** stay names only.
+- **The description column at the longest name** instead of a third of the pane, which is tighter for a short list and never cuts a
+  name; the owner's screenshot is a third, so that is what is built.
+
+*Revisit if:* the owner asks for any of them. The layout (`completiondesc.go`) is the menu's own and takes a `texts` map from any
+menu that builds one, so a second user is one builder away; the `@` rows would also want an ask for what claude says of an agent type.
+
+---
+
+## FOLLOW-UP, 2026-12-26 — what the corpus scrub does not reach (found, not caused, by the menu's adversarial review)
+
+`scripts/scrub-fixtures.py` and `internal/core/corpus_test.go` read one JSON object per line and decode an initialize
+reply's `commands` and its listed dead keys. They do not reach: a pretty-printed frame in a findings note, a frame after
+prose on the same line, a BOM-prefixed line, a capitalised envelope, a non-UTF-8 file, or a reply's other keys
+(`models[].description`, `available_output_styles`, `output_style`, a future `skills`). A recording made today into a real
+`HOME` and pasted whole would keep those. Every recorded reply is reduced to `commands` first; the guard for the rest is
+that habit. *Revisit if:* a full reply is ever kept: make the guard an allowlist over the whole reply, as the `commands`
+entries now are.
+
+---
+
 ## FOLLOW-UP, 2026-11-12 — a click on a completion offer, the wheel over the menu, and bigger steps
 
 The completion menu now walks every offer with ↑↓, ⌃N/⌃P, ⇥ and ↵ (`decisions.md`, 2026-11-12). The mouse does
@@ -6608,7 +6637,7 @@ inbox slot for the next frame that does.
 - **Four error notices wait for the next message.** A clipboard write, a title write, a `/friends` save and a
   Kitty send report their failure from a command goroutine that returns no message (`clipboard.go`, `title.go`,
   `friendsmenu.go`, `kittyplace.go`), so the notice row draws it at the next View. A streaming fleet used to
-  draw one within a millisecond; now it is the next heartbeat (every 50 ms while any agent works), the cursor's
+  draw one within a millisecond; now it is the next heartbeat (every 50 ms while any agent works, once a second in a blurred window), the cursor's
   blink or the next frame, as an idle fleet always did. *Closes with:* each failure returning a message, as
   `kittyplace.go`'s success already does.
 - **A few clock-read words wait for the next draw too.** With no agent the daemon reports working - a `--brief`
@@ -7254,6 +7283,45 @@ transcript's start (`decisions.md`, 2026-12-17). Left out on purpose:
 - **The `/away` row can read as nothing.** It shows the first line of an agent's newest message since the rule, so a reply that opens with a list reads `zed · - 41` for bullets 41 to 80. Skipping a bare bullet, or showing the message's last line, is the follow-up.
 - **A signed-out `gh` leaves `/prs` with no answers it had.** Opening the box or `r` clears this window's answers before `gh` is asked (`prsUI.answers`, `prsmenu.go`), and a signed-out `gh` answers none, so a pull request that was answered on the last ask reads `status unavailable`. Keeping the last known answer, drawn as stale, is the follow-up.
 
+## FROM `fix/show-every-queued-message`, 2026-12-27 — what listing every queued message left out
+
+- **A menu pick to a working agent is not queued, so it is not pinned or held.** `/model` and `/effort` picked from the menu write
+  `sendFrames(p.Targets, text, nil)` straight to the daemon (`confirmPicker`, `picker.go`): no stamped message uuid, no `queuedMsg`, no
+  lifecycle to follow. Neither a conversation's pin nor a chat's can list it, and main chat draws its line at once, once, through
+  `echoInRooms` (`TestAMenuPickToAWorkingAgentIsDrawnOnceAtOnceWithNoPinRow`), as the typed `@who /model opus` does not (that goes through
+  `roomSends`, is queued and is held in the pin until claude reads it). Making a pick queue like the typed form means giving it a stamped
+  message and `toBusy` (so `started` moves it), and re-checking the `/model` probe's confirmation that follows a pick - a change of its own,
+  not filed as a ticket.
+- **A failed send write leaves a chat's line in its pin** with the write's own notice (`send.go`'s `errMsg{Unsent}` is handled only for a
+  recall's frames, `unrecalled`), as a conversation's pin always did; a reattach, a lost frame, the agent ending or a take-back lets it go.
+- **A line typed in a team chat is taken back only from that chat** (`queuedMsg.pane`, unchanged): once the chat closes its held line is
+  drawn in the chats that remain (`withoutChat`) and cannot be pulled back to a box.
+- **A pane under 11 rows draws no pin** (`queuedPinMinPane`): a short split pane shows no queue at all, only the agent's working line.
+
 ## FROM `feat/ping-when-away`, 2026-12-27 — what `/ping` left out
 
 - **A ping does not ring a window that is only idle.** It is gated on `windowBlurred`, the terminal's own focus report (the 2026-11-18 ruling), so a terminal that never reports focus (Terminal.app, tmux without `focus-events`) is pinged only by `/ping @who`. #328's `presence.left` also counts a window with no key or click for `awayAfter` (3 minutes) as away; reading it in `pinged`'s gate (`App.pinged`, `internal/ui/ping.go`) beside `windowBlurred` would reach those terminals, at the cost of ringing a window someone is reading slowly. Not built when `/ping` shipped (wake-orch, 2026-12-27); `decisions.md` (2026-12-23) says why ping and presence read the same `BlurMsg`/`FocusMsg` and handle nothing twice. *Closes with:* the gate change and a test that an idle window rings and a window with the keyboard does not.
+
+## FROM `fix/main-chat-sender-and-thread`, 2026-12-28 — what BUG-91 left out
+
+- **A reopened conversation of the agent a manager wrote to draws the message as the operator's own turn** (`› you`). The DM reads the
+  transcript, where the manager's message is a user record; the new `rpc.MessageManager` mark is on it, but `userBlock`, the prompt
+  history (`↑` recalls it as a prompt the operator typed) and the rewind targets do not read it. Not built: it is the DM's history path,
+  not main chat's, and the owner's report was of main chat. *Closes with:* drawing a marked turn as `↪ manager → you` in `dm_blocks.go`,
+  leaving it out of `promptsIn` and the rewind picker, and a reopened-conversation test.
+- **A manager's team send is N lines in main chat, each with the whole text** (a long one folds at three rows). One line `↪ manager → kit, lee`
+  would need the send's bytes shared across the members, which means `mcp.Fleet.Send` taking the targets together. *Closes with:* that
+  interface change and a restore that groups by the send bytes, as a room send's does.
+- **Sends the manager made before the mark restore as `sender unknown`, not as the manager's**, and nothing can recover which they were.
+- **A restored broadcast leaves out an agent whose history read was dropped whole** (it spoke since the ask) from its own thread, since
+  the line is addressed to the transcripts that came back. Live lines are unaffected. *Closes with:* a cutoff-aware merge, or stamping the
+  recipients in the uuid, which has no room for them.
+- **A manager's message does not badge the receiving agent as unread** (`countsAsUnread` reads the turn's own kind, a user turn), where another
+  agent's peer message to it does. Left: the line is in main chat, and the receiver has said nothing new.
+- **A message claude took up mid-turn opens the turn it joined, for the operator's own room sends.** BUG-91's manager sends start none; the same
+  one-line guard (`!l.ev.Absorbed` in `collapseBroadcasts`) would make an absorbed room send keep the private DM turn it landed in private. Left:
+  it predates this change and is the operator's own send.
+- **A `⌃]` that joins two room sends, or a room send and the conversation's own words, resends them unmarked** (`sameRoomSend`), so a restore of a
+  multi-agent one reads `sender unknown`; the room's own words stay out of main chat's "yours" unless one send is all that came back.
+- **A room line keeps the id its agent had when it was said**: a `/clear`ed, parked and woken agent has a new id, so a broadcast or a direct send
+  addressed by id leaves its narrowed thread (a direct `@name` send always did). *Closes with:* re-keying a room's lines at `rekeyed`.

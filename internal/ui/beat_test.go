@@ -17,17 +17,37 @@ import (
 // ones. Two properties carry the whole argument: one ticker however many agents
 // are working, and none at all once they stop.
 
-// countTicks replaces the timer seam with a counter, and puts it back.
-func countTicks(t *testing.T) *int {
+// tickLog is every heartbeat the App scheduled: its period, and the message it
+// delivers when it lands (read at once, so a test can deliver any of them, a
+// stale one too, whenever it likes).
+type tickLog struct {
+	every []time.Duration
+	msgs  []tea.Msg
+}
+
+func (l *tickLog) n() int { return len(l.every) }
+
+// last is the period of the newest tick, 0 with none.
+func (l *tickLog) last() time.Duration {
+	if len(l.every) == 0 {
+		return 0
+	}
+	return l.every[len(l.every)-1]
+}
+
+// countTicks replaces the timer seam with a recorder, and puts it back. The
+// command it hands back delivers the tick's message at once.
+func countTicks(t *testing.T) *tickLog {
 	t.Helper()
-	n := 0
+	log := &tickLog{}
 	prev := heartbeatTimer
 	heartbeatTimer = func(d time.Duration, fn func(time.Time) tea.Msg) tea.Cmd {
-		n++
-		return func() tea.Msg { return fn(time.Now()) }
+		msg := fn(time.Now())
+		log.every, log.msgs = append(log.every, d), append(log.msgs, msg)
+		return func() tea.Msg { return msg }
 	}
 	t.Cleanup(func() { heartbeatTimer = prev })
-	return &n
+	return log
 }
 
 // working is a status report putting n agents into a turn.
@@ -54,8 +74,8 @@ func TestAQuietFleetSchedulesNoTick(t *testing.T) {
 	if _, cmd := a.beat(); cmd != nil {
 		t.Error("beat scheduled a tick with no agent working")
 	}
-	if *ticks != 0 {
-		t.Errorf("a quiet fleet scheduled %d ticks, want 0", *ticks)
+	if ticks.n() != 0 {
+		t.Errorf("a quiet fleet scheduled %d ticks, want 0", ticks.n())
 	}
 }
 
@@ -70,8 +90,8 @@ func TestManyWorkingAgentsShareOneTicker(t *testing.T) {
 	if cmd == nil {
 		t.Fatal("beat scheduled nothing with thirty agents working")
 	}
-	if *ticks != 1 {
-		t.Errorf("thirty working agents scheduled %d tickers, want 1", *ticks)
+	if ticks.n() != 1 {
+		t.Errorf("thirty working agents scheduled %d tickers, want 1", ticks.n())
 	}
 
 	// A second call while one is in flight must not start another - every
@@ -79,8 +99,8 @@ func TestManyWorkingAgentsShareOneTicker(t *testing.T) {
 	if _, again := model.beat(); again != nil {
 		t.Error("beat started a second ticker while one was already in flight")
 	}
-	if *ticks != 1 {
-		t.Errorf("after a redundant beat there are %d tickers, want 1", *ticks)
+	if ticks.n() != 1 {
+		t.Errorf("after a redundant beat there are %d tickers, want 1", ticks.n())
 	}
 }
 
@@ -101,8 +121,8 @@ func TestTheTickerStopsWhenTheFleetGoesQuiet(t *testing.T) {
 	if cmd == nil {
 		t.Error("the loop stopped while an agent was still working")
 	}
-	if *ticks != 2 {
-		t.Errorf("scheduled %d ticks across two beats, want 2", *ticks)
+	if ticks.n() != 2 {
+		t.Errorf("scheduled %d ticks across two beats, want 2", ticks.n())
 	}
 
 	// The agent finishes, and the next tick to land is the last.
@@ -113,8 +133,8 @@ func TestTheTickerStopsWhenTheFleetGoesQuiet(t *testing.T) {
 	if _, cmd := quiet.beatArrived(); cmd != nil {
 		t.Error("the ticker rescheduled itself after the fleet went quiet")
 	}
-	if *ticks != 2 {
-		t.Errorf("a quiet fleet scheduled a %drd tick", *ticks)
+	if ticks.n() != 2 {
+		t.Errorf("a quiet fleet scheduled a %drd tick", ticks.n())
 	}
 }
 
@@ -341,7 +361,7 @@ func TestAStreamedStatusStartsTheTicker(t *testing.T) {
 	if !model.(App).beating {
 		t.Error("a streamed status put an agent into a turn and no heartbeat is in flight")
 	}
-	if *ticks != 1 {
-		t.Errorf("a streamed working status scheduled %d ticks, want 1", *ticks)
+	if ticks.n() != 1 {
+		t.Errorf("a streamed working status scheduled %d ticks, want 1", ticks.n())
 	}
 }

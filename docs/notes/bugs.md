@@ -2133,3 +2133,127 @@ stopped trying), `- and stopped again` when the turn failed some other way. Deci
 Held by `loginwait_e2e_test.go` and `logincheck_test.go` (the wait, the cap, one look for the fleet and none for a config write, the schedule, each condition that ends or holds a look, the environment), `usagelimit_e2e_test.go`'s
 `TestAFailedLoginResumeSaysWhenItWillTryAgain`, `roomresumestate_test.go` and the screen test `loginresumescreen_unix_test.go`. Red
 before: the daemon resumed at once and never asked.
+
+## BUG-86 — the window took no click or wheel notch after /mcp's Authenticate hand-over
+
+**Found 2026-12-26** (the owner, a `sing-dev` window opened the evening before with about 16 agents: it stopped taking clicks, the
+pointer turned to an I-beam over it - the terminal had stopped reporting the mouse - and ⌃Q⌃Q with a reopen cured it). **That window's
+trigger is not confirmed**: nothing records a sign-in, and the daemon logs none. The mechanism below was measured on the real binary, and
+the hand-over is the one path in the tree that switches the mouse modes off and keeps the program running.
+
+**Cause.** Bubble Tea v1.3.10's `ReleaseTerminal` (what `tea.Exec` runs first) calls `restoreTerminalState`, which disables the cell-motion,
+all-motion and SGR mouse modes. `RestoreTerminal` puts back the alt screen, bracketed paste and focus reports (`altScreenWasActive`,
+`bpWasActive`, `reportFocus`) and nothing for the mouse; Bubble Tea acts on no mouse flag outside Windows (`Program.mouseMode` is set, and only Windows reads it). v1.3.11 is the same, so an upgrade
+does not fix it. The only `tea.Exec` is /mcp's Authenticate (`mcpauth.go`), so every sign-in, finished or not, left the window taking no
+click or wheel notch until it was reopened. What the hand-over gives back was pinned for XTSHIFTESCAPE, the friends' images, the title and
+focus reports; the mouse was not on that list.
+
+**Ruled out.** Wake's own writes: the only `?1002l` outside tests is the emergency restore, which ends the program. Claude's words, a
+tool's output and a pull request's text are held by `core.Contained`, `stylingOnly` and `TestNoSurfaceDrawsAControlCharacterItWasHanded`
+(not widened here). A terminal-side reset cannot be seen from the tree.
+
+**Fixed:** `mcpSignedIn` returns `tea.EnableMouseCellMotion` in both of its batches, after Bubble Tea's restore (the exec runs on the event
+loop and only then sends the callback). `TestTheMouseReportsComeBackWithTheTerminalAfterAHandOver` (both paths, through `Update`; taking
+the enable out of either path turns its own case red) and the pty `TestTheWindowTakesClicksAgainAfterTheSignIn` and
+`...AfterACancelledSignIn` (red without the fix: after the hand-over the terminal's mouse bits are gone, mode `0x10209`).
+
+**Gone with the hand-over (2026-12-28, #341).** `/mcp`'s Authenticate no longer hands the terminal to `claude mcp login`, so the `tea.Exec`
+that caused this no longer runs: `mcpSignedIn`, its `tea.EnableMouseCellMotion` fix and the three tests above were removed with it, and
+`TestAuthenticateSignsInOnWakesOwnScreen` reads the terminal's mouse mode before and after a sign-in instead. The owner's window's trigger was
+never confirmed (above); nothing else in the tree switches the mouse modes off and keeps the program running.
+
+## BUG-87 — a draft put in the query box by a recall, an accepted completion or a rewind was drawn from its top, with its caret out of view
+
+**Found 2026-12-26** reading why typing into a long draft was slow, **on `main` too** (99aa5495): a conversation whose box is at its
+ten-row bound, handed a longer draft by `Composer.WithDraft` (an `↑` recall over a draft with its caret on the top row, an
+accepted `@` or `/` completion, a rewind's prefill, a reopened conversation's bookmark), draws the draft's first rows and not the
+end the caret is at, until the next key. `SetValue` resets the text area's view to the top and nothing put it back: a box that
+grew would have been re-laid by `DM.drawnLayout`, but one already at its bound has no chrome that moved. Main chat hid it, because its
+layout went stale after any multi-row key and so every frame laid it out again, reposition included.
+
+**Fixed:** `WithDraft` ends in `fit().reposition()`, so the view is over the caret whoever calls it, and main chat now settles its
+layout on a key (`App.withComposer`) instead of on every frame, which needed that. `TestWithDraftDrawsTheDraftOverItsCaret` is red
+without it, and so is `TestAcceptingACompletionInALongDraftShowsTheMention` in a conversation (the real accept path; the `↑` recall was
+not driven: from an empty box it grows the box and is re-laid, and the draft-already-at-its-bound case is read from the code).
+
+## BUG-88 — a /model or /effort picked from the menu in main chat was drawn without who it went to
+
+**Found 2026-12-27** (the owner, in `sing-dev` on v0.1.23: after `@<agent> /model` and `@<agent> /effort`, ↵ drew the command and
+"does not show who it sent it to". The screenshot's own rows read, in order, `@<agent> /model opus` (typed in full), `/model claude-opus-5-6`,
+`/model claude-opus-5-6` and `/effort xhigh`).
+
+**Cause.** The typed form goes through `sendRoom`, which draws the draft as typed with the thread it was aimed at and the channel it was typed
+in (`appendUser`). A bare `@thea /model` opens the menu instead (`configure`), and its ↵ (`confirmPicker`) built `/model <id>` itself and drew it
+through `Room.Append`: no addressee, no thread, no channel. That held for one agent, a team and `@all`, in main chat and in a team's chat (probed on
+`main` at 99aa5495: every pick drew bare, every typed form drew `@who ...`). A conversation draws it bare, rightly: its pane names its agent.
+
+**Not a double send, as far as it was looked at.** The repeated `/model claude-opus-5-6` was not reproduced: one pick is one frame per agent and
+one row, in process and on the real binary. The likely reading is two picks of one row, since the menu opens on the row the agent is already on and
+↵ re-sends its model. Harmless; unchanged.
+
+**Restore.** A reopened main chat draws neither form: a built-in command's invocation record is plumbing (`isLocalCommandPlumbing`, applied in
+`protocol.go`), so there was nothing to bring back.
+
+**Fixed:** the menu holds how its draft was aimed from the opening, as it holds its targets (`Picker.aim`: the mention as typed, the thread, the
+agent it messaged), and ↵ draws through the typed form's own echo (`echoInRooms`, taken out of `sendRoom`): `@thea /model claude-opus-5-6`,
+with the typed form's channel stamp, outside-the-channel notice and place in the `@` menu's messaged list. A draft that named nobody still draws bare,
+as every unaddressed line does. `internal/ui/pickerecho.go`.
+
+Held by `pickerecho_test.go` (every way to aim a bare command in main chat and a team's chat, the channel rule, the messaged list, a pick against
+the typed form of the same words, a conversation staying bare; each part of the fix, taken out, turns a test red), the tightened
+`TestTheMenuCanBeAimedFromMainChat` and the pty `TestAPickInMainChatNamesWhoItWentTo` and `...InATeamChatNamesWhoItWentTo`. Red before: every aimed
+case drew the bare command.
+
+## BUG-89 — a conversation hid every queued message past its second, the newest first
+
+**Found 2026-12-27** (the owner, via wake-orch: "multiple queued messages should show in the chat like claude does as well"),
+by recording what a conversation draws with one to five messages queued to a working agent. One to three are listed as `⧗` rows;
+the fourth makes the pin `⧗ first`, `⧗ second`, `⧗ +2 more queued`, so **the message just typed, and the third, are not on screen**,
+and the count grows with each one (`+3` at five). Claude Code lists what is queued in the conversation, one entry each, gray until
+claude starts on it, and `↑` takes them all back.
+**Cause:** `maxQueuedPinRows = 3` (`internal/ui/queue.go`) bounded the pin by a constant and spent its last row on the count, so the
+overflow was the *newest* messages; a take-back still returned all of them, so the loss was only from view.
+**Fixed** in `queue.go` (`decisions.md`, 2026-12-27): every message is listed, oldest first, bounded by the pane (`queuedPinCap`: a
+quarter of it, between 2 and 6 message rows), the oldest folding into one `+N earlier queued` row so the newest is always in view,
+and a hint row `↑ take back · ⌃] send now` under whatever is queued. Tests: `queue_test.go` (`TestTheQueuedPinListsEveryMessageInOrderWithAHint`,
+`TestAQueueDeeperThanTheCapFoldsItsOldestAndKeepsTheNewest`, `TestTheQueuedPinTakesFewerRowsInAShortPane`, the rows-counted guards) and the
+pty `cmd/wake/queuedpinscreen_unix_test.go`.
+
+## BUG-90 — main chat and a team's chat drew a queued line as delivered, and a conversation opened later drew it twice
+
+**Found 2026-12-27**, with BUG-89. A line sent from main chat or a team's chat to a working agent was drawn in the chat at once, in the
+look of a delivered line, and nothing changed when the agent read it, so the chat could not say which lines an agent had not read.
+**Seen once in the screen harness** (a fake agent with no transcript on disk): queue three lines from main chat, then open that agent's
+conversation - each was in its transcript, `› you · from chat`, **and** in its pin. **Cause:** `roomseed.go`'s `Room.turnsFor` seeds a
+conversation opened after main chat already spoke to the agent with every line the operator sent that agent alone, the unread ones
+included; the seed is cleared when the on-disk read folds in, and a read that races an event is dropped and leaves it standing (the
+file's own header calls that the ordinary case for an active agent). With a transcript on disk and a clean read it did not draw twice
+(a scripted agent that writes one); **not reproduced with a real claude**, which was not run.
+**Fixed** in `internal/ui/roomqueue.go` (`decisions.md`, 2026-12-27): a line to working agents waits in its chat's pin and enters the chat
+when the first agent reads it, so main chat's memory never holds an unread line and there is nothing to seed; the two lines main chat does
+draw at once but an agent still holds pinned (a held `/rename`, a send-now) are taken out of the seed (`roomSeedFor`). Tests: `roomqueue_test.go`
+(`TestAConversationOpenedLaterIsNotSeededWithAnUnreadLine` and the hold, release and free cases) and the pty
+`cmd/wake/queuedpinscreen_unix_test.go`.
+
+## BUG-91 — the manager's messages to several agents were drawn as the operator's own lines, and showed in the thread of an agent spawned after them
+
+**Found 2026-12-28** from the owner's report on v0.1.23 (his other fleet): he typed `@name …` to an agent he had never messaged, main chat
+narrowed to its thread, and the thread held several long notices the manager had sent other agents before that agent existed, drawn in the
+operator's own style with no sender. "The filter should only show messages that the agent has read." **On `main` too** (3245b5b8).
+
+**Cause, two parts, read in the code.** (1) The manager's `send_to_agent` and `send_to_team` wrote a `FrameSend` with no `MessageID`
+(`cmd/wake/mcp.go`), so the turn is on disk under a random uuid, the same bytes as a typed one. A restore proves a broadcast by the same
+words in two or more transcripts inside five seconds (`broadcastRuns`), and a manager's team send is exactly that: it came back as one
+line of the operator's own, with no speaker (`collapseBroadcasts` sets `by` to nothing), and opened the turn so the agents' replies came
+back too. Live, the same message arrives on the receiver's stream as a replayed user frame, which `fold` drops, so a manager's send was in
+main chat nowhere (`deferred.md`, 2026-10-21's note, "true of the room unfocused too"). (2) A line with `to == ""` is a broadcast and
+`focusAdmits` shows it in every narrowed thread, an agent that did not exist yet included - for the operator's own marked broadcasts too.
+
+**Fixed:** the manager's sends carry a mark (`rpc.MessageManager`, the uuid's eighth flag) and are drawn as the manager's message to
+that agent, `↪ manager → kit`, live and restored (`managersend.go`: the turn becomes a peer line before any room-send reader sees it, and the turn it opens is public unless the message was taken up mid-turn). A proved broadcast is
+addressed to the sessions that held it (restored, `addressedAsSent`) or reached (live, the echo's `to`), so an agent that came after it
+does not show it; a peer line addressed to several is in each of their threads (`focusAdmits`). **An old send has no mark:** a turn found
+in two or more transcripts with no mark, from v0.1.8's tag (2026-10-01 04:33 UTC; the operator's room sends began carrying one in `e4a0a6bb`), is
+no room send of the operator's, so it is drawn `↪ sender unknown → kit, lee` and never as theirs; before that date it reads as it always
+did. Held by `managersend_test.go` (each rule mutation-checked red), `roomprovenance_test.go`, `rpc`'s `TestAManagerSendKeepsItsMark` and
+`cmd/wake`'s `TestSendToAgentStampsTheManagersMark`. Decided in `decisions.md` (2026-12-28).

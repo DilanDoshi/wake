@@ -176,5 +176,37 @@ class McpControl(unittest.TestCase):
         self.assertIsNone(agent.until(answers("q1"), seconds=1.0))
 
 
+HANDSHAKE_SCENARIO = {
+    "model": "claude-opus-5",
+    "commands": [
+        {"name": "alpha-skill", "description": "A long made-up description of the alpha skill."},
+        {"name": "bravo", "description": "Long bravo.", "menuDescription": "Short bravo"},
+    ],
+}
+
+
+class Handshake(unittest.TestCase):
+    """The daemon opens every agent with `initialize`; a stand-in that never answers it
+    leaves a recorded `/` menu with names and none of the words a real claude gives."""
+
+    def test_the_handshake_names_each_command_with_its_words(self):
+        agent = Agent(HANDSHAKE_SCENARIO, "probe")
+        self.addCleanup(agent.close)
+        agent.send({"type": "control_request", "request_id": "r1", "request": {"subtype": "initialize"}})
+
+        reply = agent.until(lambda f: f.get("type") == "control_response")
+        self.assertIsNotNone(reply, "the agent never answered the handshake")
+        body = reply["response"]
+        self.assertEqual(body["request_id"], "r1")
+        self.assertEqual(body["response"]["commands"], HANDSHAKE_SCENARIO["commands"])
+
+    def test_the_commands_a_scenario_describes_are_the_ones_its_init_advertises(self):
+        agent = Agent(HANDSHAKE_SCENARIO, "probe")
+        self.addCleanup(agent.close)
+        init = agent.until(lambda f: f.get("subtype") == "init")
+        self.assertIsNotNone(init)
+        self.assertEqual(init["slash_commands"], ["alpha-skill", "bravo"])
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -61,7 +61,7 @@ type socketFleet struct{ socket string }
 func (f socketFleet) List(context.Context) (rpc.Status, error) { return daemon.Status(f.socket) }
 
 func (f socketFleet) Send(_ context.Context, id, text string) error {
-	return f.act(rpc.Frame{Kind: rpc.FrameSend, SessionID: id, Text: text})
+	return f.act(rpc.Frame{Kind: rpc.FrameSend, SessionID: id, Text: text, MessageID: rpc.NewMessageSend(rpc.MessageManager).ID()})
 }
 
 func (f socketFleet) Interrupt(_ context.Context, id string) error {

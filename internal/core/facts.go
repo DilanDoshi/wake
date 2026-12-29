@@ -62,6 +62,13 @@ type SessionFacts struct {
 	// `slash_commands` is a policed wire word that only the airlock may name.
 	SlashCommands []string `json:"commands,omitempty"`
 
+	// CommandNotes is what an initialize receipt says each of those commands does,
+	// for the `/` menu's second column: the short menu line when claude wrote one,
+	// else its description, one bounded line (CommandNoteMax). Only a receipt
+	// carries them - init names the commands and nothing else - so a session that
+	// has not taken the handshake has none, and a command with no words is absent.
+	CommandNotes []CommandNote `json:"command_notes,omitempty"`
+
 	// Agents is init.agents: the subagent types this session can run, built-ins
 	// and the operator's own, in claude's order. Carried whole for SlashCommands'
 	// reason; the `@` menu offers them as `@agent-<type>`.
@@ -150,3 +157,10 @@ func nonEmpty(words []string) []string {
 	}
 	return words
 }
+
+// CommandNote is one command's menu line, keyed by the name `/` is typed with.
+type CommandNote struct{ Name, Text string }
+
+// CommandNoteMax is the most runes one note keeps: past a menu's two rows at the
+// widest pane there is nobody to read it, and a session advertises over a hundred.
+const CommandNoteMax = 400

@@ -147,7 +147,7 @@ func (a App) withdrawn(id, msgID string) App {
 	a, msg, ok := a.unqueue(id, msgID)
 	r, out := a.recalls[id]
 	if !ok || !out || msg.recallID == "" {
-		return a
+		return a.releaseLinesOf([]queuedMsg{msg}) // gone for a reason nobody asked: its line stands as sent
 	}
 	r.back = append(slices.Clone(r.back), msg)
 	next := make(map[string]recall, len(a.recalls))
@@ -253,11 +253,13 @@ type backLine struct {
 	images []core.ImageBlock
 }
 
-// recordTakenBack tells every group chat that a room send never reached id.
+// recordTakenBack tells every group chat that a room send never reached id, and
+// lets go of the line a pin was holding for it: it never entered the chat.
 func (a App) recordTakenBack(id string, back []queuedMsg) App {
 	agent, _ := a.fleet.Agent(id)
 	for _, m := range back {
 		if m.fromRoom {
+			a = a.freeLine(m.sendKey())
 			a = a.eachRoom(func(r Room) Room {
 				return r.Append(core.Event{Kind: core.KindSystem, SessionID: id, Notice: noticeTakenBack}, agent)
 			})
@@ -304,6 +306,7 @@ func (a App) sendRecalled() (App, tea.Cmd) {
 		}
 		a = a.withoutRecall(id)
 		parts := r.back
+		a = a.releaseLinesOf(parts) // sent now: their lines enter the chat
 		if r.draft != nil {
 			parts = append(slices.Clone(parts), *r.draft)
 		}
@@ -329,12 +332,33 @@ func joined(parts []queuedMsg, draft *queuedMsg) queuedMsg {
 		wire, echo = append(wire, m.wire), append(echo, m.echo)
 		images = append(images, m.images...)
 	}
-	msg := newQueued(uuid.NewString(), strings.Join(wire, "\n"), strings.Join(echo, "\n"), images, parts[0].fromRoom)
+	id := uuid.NewString()
+	if send, ok := sameRoomSend(parts); ok {
+		id = send.ID()
+	}
+	msg := newQueued(id, strings.Join(wire, "\n"), strings.Join(echo, "\n"), images, parts[0].fromRoom)
 	msg.pane = parts[0].pane
 	if draft != nil {
 		msg.id, msg.fromRoom, msg.pane = draft.id, draft.fromRoom, draft.pane
 	}
 	return msg
+}
+
+// sameRoomSend is the send these messages are all copies of, when each is a
+// message the room sent: written again it is one more target of that send, so the
+// operator's own broadcast stays theirs when a restore reads it. A queue that also
+// holds the words typed in a conversation is no room send (its uuid is none), nor
+// the room's own words from two sends; those go out unmarked.
+func sameRoomSend(parts []queuedMsg) (rpc.MessageSend, bool) {
+	var first [6]byte
+	for i, m := range parts {
+		send, _, ok := roomSendOf(m.id)
+		if !ok || i > 0 && send != first {
+			return rpc.MessageSend{}, false
+		}
+		first = send
+	}
+	return rpc.SendOf(parts[0].id)
 }
 
 // sendNow is ⌃]: the draft as a send-now, or with no draft, what is queued for

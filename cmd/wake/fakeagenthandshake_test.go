@@ -16,6 +16,15 @@ const scriptHandshakes = "handshakes"
 // handshakeSkill is what the reply names and the operator's brief ends in.
 const handshakeSkill = "complete-linear-ticket"
 
+// What the reply says each command does: the skill has a description, compact has a
+// short menu line as well, which is the one a menu draws.
+const (
+	handshakeSkillWords  = "Made-up words the daemon hands the window and the menu draws beside the skill's name"
+	handshakeCompactLine = "Made-up menu line for compact"
+	handshakeCompactLong = "Made-up long description of compact that the menu never draws when a menu line exists"
+	handshakeWakeOwnLine = "Adopt a claude session this machine already has"
+)
+
 // handshakeKnown is said after the reply, so it on screen means the report
 // carrying the commands has already reached the client.
 const handshakeKnown = "skills known"
@@ -25,8 +34,8 @@ func fakeAgentHandshakes(sid string) int {
 	sayResult(sid)
 	for line := range agentStdin() {
 		if id, ok := initializeRequested(line); ok {
-			fmt.Printf(`{"type":"control_response","response":{"subtype":"success","request_id":%q,"response":{"commands":[{"name":"compact"},{"name":%q}]}}}`+"\n",
-				id, handshakeSkill)
+			fmt.Printf(`{"type":"control_response","response":{"subtype":"success","request_id":%q,"response":{"commands":[{"name":"compact","description":%q,"menuDescription":%q},{"name":%q,"description":%q}]}}}`+"\n",
+				id, handshakeCompactLong, handshakeCompactLine, handshakeSkill, handshakeSkillWords)
 			sayText(sid, handshakeKnown)
 			continue
 		}

@@ -64,7 +64,7 @@ func (d DM) WithRunningSub(v bool) DM {
 
 // WithQueued is the messages waiting for this agent, drawn as a pin above the
 // composer. See queue.go.
-func (d DM) WithQueued(texts []string) DM {
-	d.queued = texts
+func (d DM) WithQueued(texts []string, hint bool) DM {
+	d.queued, d.queuedHint = texts, hint
 	return d
 }

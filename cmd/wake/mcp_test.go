@@ -108,6 +108,51 @@ func TestSendToAgentPutsOneFrameOnTheSocketAddressedById(t *testing.T) {
 	}
 }
 
+// The manager's send is stamped as the manager's, so the restore and the live
+// echo can draw it as that and not as a line the operator typed.
+func TestSendToAgentStampsTheManagersMark(t *testing.T) {
+	d := startFakeDaemon(t, 0, oneAgentFleet(mcpPeter, "peter"))
+
+	if out, isErr := toolCall(t, d.socket, "send_to_agent", map[string]any{
+		"agent_id": mcpPeter, "message": "pause",
+	}); isErr {
+		t.Fatalf("send_to_agent failed: %s", out)
+	}
+
+	sent := d.lastOfKind(rpc.FrameSend)
+	if _, flags, ok := rpc.MessageOf(sent.MessageID); !ok || flags&rpc.MessageManager == 0 {
+		t.Errorf("the send was stamped %q, want a uuid carrying the manager's mark", sent.MessageID)
+	}
+}
+
+// A team send is one send per member, each marked as the manager's with a uuid of
+// its own, so a restore draws each as the manager's message to that agent.
+func TestSendToTeamMarksEachMembersMessageAsTheManagers(t *testing.T) {
+	const second = "1e5c1b8a-0000-4000-8000-000000000002"
+	d := startFakeDaemon(t, 0, rpc.Status{Running: true, Sessions: []rpc.SessionStatus{
+		{ID: mcpPeter, Name: "peter", Team: "backend", State: rpc.StateIdle},
+		{ID: second, Name: "paul", Team: "backend", State: rpc.StateIdle},
+	}})
+
+	if out, isErr := toolCall(t, d.socket, "send_to_team", map[string]any{"team": "backend", "message": "hold"}); isErr {
+		t.Fatalf("send_to_team failed: %s", out)
+	}
+
+	seen := map[string]bool{}
+	for _, f := range d.frames() {
+		if f.Kind != rpc.FrameSend {
+			continue
+		}
+		if _, flags, ok := rpc.MessageOf(f.MessageID); !ok || flags&rpc.MessageManager == 0 {
+			t.Errorf("the send to %s was stamped %q, want the manager's mark", f.SessionID, f.MessageID)
+		}
+		seen[f.MessageID] = true
+	}
+	if len(seen) != 2 {
+		t.Errorf("%d distinct uuids for two members, want one each", len(seen))
+	}
+}
+
 func TestInterruptPutsOneFrameOnTheSocketAddressedById(t *testing.T) {
 	d := startFakeDaemon(t, 0, oneAgentFleet(mcpPeter, "peter"))
 

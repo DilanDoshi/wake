@@ -14,6 +14,8 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"unicode"
+	"unicode/utf8"
 
 	"github.com/DilanDoshi/wake/internal/core"
 )
@@ -492,5 +494,50 @@ func TestTheHelpNamesTheSaveDialogsCtrlC(t *testing.T) {
 	}
 	if !strings.Contains(rows.String(), "⌃C closes the view and parks") || !strings.Contains(rows.String(), "save dialog") {
 		t.Errorf("the /workflows rows do not say what ⌃C does, or where it does not park: %q", rows.String())
+	}
+}
+
+// The `/` menu draws a second column, and for a command Wake answers it is Wake's
+// own line, never claude's, even when claude advertises the word. Each command
+// carries its menu line in the one table its help line is in: a short, whole
+// sentence, or menuAsHelp for a command whose help line already reads as one (the
+// help line is then the menu's, cut to its rows). A command with neither fails
+// the build, as one with no help line does.
+func TestEveryCommandWakeOwnsHasAMenuLine(t *testing.T) {
+	for word, line := range commandHelp {
+		verb := configureVerb(word)
+		switch first, _ := utf8.DecodeRuneInString(line.menu); {
+		case line.menu == "":
+			t.Errorf("%s has no menu line: write a short one beside its help line in slashhelp.go, or set menu to menuAsHelp", verb)
+		case line.menu == menuAsHelp:
+			if utf8.RuneCountInString(line.what) > menuLineMax {
+				t.Errorf("%s uses its help line as its menu line and that line is %d runes, past %d: write a short one",
+					verb, utf8.RuneCountInString(line.what), menuLineMax)
+			}
+		case utf8.RuneCountInString(line.menu) > menuLineMax:
+			t.Errorf("%s's menu line is %d runes, past %d: a menu line is short", verb, utf8.RuneCountInString(line.menu), menuLineMax)
+		case !unicode.IsUpper(first), strings.HasSuffix(line.menu, "."):
+			t.Errorf("%s's menu line %q must start with a capital and end without a full stop, as claude's do", verb, line.menu)
+		}
+	}
+}
+
+// menuLine is the line a command's menu row says, and nothing for a word Wake does
+// not answer - which is how the menu tells Wake's from claude's.
+func TestMenuLineIsWakesForItsOwnWordsAndNothingElse(t *testing.T) {
+	if got := menuLine(resumeCommand); got != commandHelp[resumeCommand].menu || got == "" {
+		t.Errorf("menuLine(resume) = %q, want the table's %q", got, commandHelp[resumeCommand].menu)
+	}
+	if got := menuLine("deploy-prod"); got != "" {
+		t.Errorf("menuLine of a word Wake does not answer = %q, want none", got)
+	}
+	for word, line := range commandHelp {
+		if line.menu != menuAsHelp {
+			continue
+		}
+		want := strings.ToUpper(line.what[:1]) + line.what[1:]
+		if got := menuLine(word); got != want {
+			t.Errorf("menuLine(%s) = %q, want its help line capitalised, %q", word, got, want)
+		}
 	}
 }

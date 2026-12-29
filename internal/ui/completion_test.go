@@ -202,8 +202,8 @@ func TestTheMenuIsBoundedHoweverManyMatch(t *testing.T) {
 				t.Errorf("%d commands matched and more says %d left out, want %d: the ones past the ceiling", matched, got, want)
 			}
 			drawn := a.completionView(80, a.focus)
-			if rows := strings.Count(drawn, "\n") + 1; rows != completionRows+1 {
-				t.Errorf("the menu drew %d rows for %d commands, want %d: the window and the key line", rows, matched, completionRows+1)
+			if rows, want := strings.Count(drawn, "\n")+1, a.completion.desc.tall+1; rows != want || want > fullRowsMax+1 {
+				t.Errorf("the menu drew %d rows for %d commands, want %d, never past %d: the window and the key line", rows, matched, want, fullRowsMax+1)
 			}
 			if !strings.Contains(drawn, "below") {
 				t.Errorf("the menu drew\n%s\nand said nothing about what lies below it", drawn)

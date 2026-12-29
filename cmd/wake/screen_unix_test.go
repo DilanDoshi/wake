@@ -22,6 +22,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -119,11 +120,16 @@ var screenConfigHomeTold = true
 type rawTail struct {
 	mu sync.Mutex
 	b  []byte
+
+	// total is every byte ever written, trimmed or not: how much a window drew
+	// in a span is the difference of two reads (blurtickscreen_unix_test.go).
+	total atomic.Int64
 }
 
 const rawTailKeep = 1 << 20
 
 func (r *rawTail) Write(p []byte) (int, error) {
+	r.total.Add(int64(len(p)))
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	r.b = append(r.b, p...)

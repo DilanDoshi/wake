@@ -149,6 +149,11 @@ var claudeWireVocabulary = wordSet([]string{
 	// The folder trust account.go reads off the same file (2026-12-19).
 	"hasTrustDialogAccepted",
 
+	// An initialize receipt's short menu line for a command, which control.go reads
+	// for the `/` menu's second column (2026-12-26). Its plain neighbours, a command's
+	// description and name, are generic below.
+	"menuDescription",
+
 	// `claude auth status --json`'s answer, which account.go reads to tell a
 	// machine that is not signed in from one that is - by any method, which the
 	// config file above cannot say.
@@ -938,7 +943,9 @@ var notNamedByTheAirlock = map[string]string{
 // 291 → 296: the sign-in requests "mcp_authenticate", "mcp_oauth_callback_url" and
 // "mcp_clear_auth", the "callbackUrl" the second carries and the "authUrl" the first
 // is answered with (2026-12-28). mcp-authenticate-2-1-358.jsonl.
-const policedWordCount = 296
+// 296 → 297: "menuDescription", an initialize reply's short menu line for a command, which
+// control.go reads for the `/` menu's second column (initialize-command-notes-2-1-358.jsonl).
+const policedWordCount = 297
 
 // notWireVocabulary is every remaining string the airlock names: Wake's own
 // error text and the formatting constants. Import paths are skipped

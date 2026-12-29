@@ -50,10 +50,15 @@ corpus. `TestWakeOwnsNoCommandTheRecordedCorpusShowsClaudeAdvertising` needs
 `slash_commands`, the 133 recorded words that make its overlap check exact - the
 guard that caught `/rename` before Wake claimed it.
 
-An initialize reply's `commands` is kept too, reduced to each entry's name
-(`scrub_reply`): `core.SessionFacts.SlashCommands` decodes it, so a fresh agent's
-completion menu knows its skills before its first turn. Its `agents` is still
-deleted until something decodes it.
+An initialize reply's `commands` is kept too, reduced to each entry's name and the
+two texts core decodes for the `/` menu's second column, `description` and
+`menuDescription` (`scrub_reply`): `core.SessionFacts.SlashCommands` and
+`CommandNotes` read them, so a fresh agent's completion menu knows its skills, and
+what they do, before its first turn. **The words are never kept**: an operator's own
+skill writes its description itself, so each text that was there is replaced by a
+made-up sentence naming the command (`MADE_UP`), the shape staying and the words
+going; the hint, the ending a source appends and the aliases are read by nothing and
+go. Its `agents` is still deleted until something decodes it.
 
 **"Read by nothing" has to mean read by no *test* either**, not merely absent
 from `wire.go`. This list was wrong twice on exactly that distinction.
@@ -90,8 +95,8 @@ DEAD_KEYS = [
 # The same dump in an initialize reply's payload: the machine's agents, the
 # operator's own among them, and the organization the stored login belongs to.
 # Keep in step with replyEnvironmentKeys. Its `commands` is decoded
-# (core.SessionFacts.SlashCommands), so it is kept, reduced to each entry's name -
-# see scrub_reply.
+# (core.SessionFacts.SlashCommands and CommandNotes), so it is kept, reduced to each
+# entry's name and made-up text - see scrub_command.
 REPLY_DEAD_KEYS = [
     "agents",
     "stored_login_organization_uuid",
@@ -170,13 +175,47 @@ def reply_body(frame):
     return body if isinstance(body, dict) else None
 
 
+# What stands in for a command's own words. The guard (corpus_test.go's
+# TestAReplyCommandCarriesOnlyWhatIsDecodedAndMadeUp) holds every kept text to the exact
+# sentence below for its own command, so an operator's words that slipped through fail the build.
+MADE_UP = "Made-up "
+
+
+def keeps_name(name, slash_mapping):
+    """Whether a reply's command can be kept: its name, once placeholdered, is command-shaped.
+
+    A name that is not (a space, a capital, unicode, a path) is mapped by nothing and
+    spelled in the made-up sentence too, so it is private text the scrubber cannot take
+    out of one place only; the entry is dropped.
+    """
+    return bool(COMMAND.match(slash_mapping.get(name, name)))
+
+
+def scrub_command(entry, slash_mapping):
+    """Return an initialize reply's command entry reduced to what core decodes.
+
+    The name goes through the same placeholders an init's slash_commands get. A text
+    the entry carried is replaced by a made-up sentence naming the (mapped) command,
+    so the entry keeps the shape a menu is drawn from - a long description, a short
+    menu line, or one of them - and none of the words.
+    """
+    name = slash_mapping.get(entry["name"], entry["name"])
+    out = {"name": name}
+    if entry.get("description"):
+        out["description"] = (
+            f"{MADE_UP}description for /{name}: the scrubber wrote this where the command's own "
+            "words were, and it runs long enough to wrap onto a second row in a narrow pane."
+        )
+    if entry.get("menuDescription"):
+        out["menuDescription"] = f"{MADE_UP}menu line for /{name}"
+    return out
+
+
 def scrub_reply(body, slash_mapping):
     """Scrub an initialize reply's payload in place; report whether it held any.
 
-    `commands` is kept because core decodes it, but only each entry's name: the
-    description, hint and aliases are read by nothing and an operator's own
-    skills write theirs. Names go through the same placeholders an init's
-    slash_commands get.
+    `commands` is kept because core decodes it, reduced by scrub_command: the hint
+    and aliases are read by nothing, and the words are an operator's.
     """
     held = [k for k in REPLY_DEAD_KEYS if k in body]
     for key in held:
@@ -190,9 +229,9 @@ def scrub_reply(body, slash_mapping):
     cmds = body.get("commands")
     if isinstance(cmds, list):
         body["commands"] = [
-            {"name": slash_mapping.get(c["name"], c["name"])}
+            scrub_command(c, slash_mapping)
             for c in cmds
-            if isinstance(c, dict) and isinstance(c.get("name"), str)
+            if isinstance(c, dict) and isinstance(c.get("name"), str) and keeps_name(c["name"], slash_mapping)
         ]
     return bool(held) or isinstance(cmds, list)
 
@@ -261,8 +300,10 @@ def corpus_paths(root):
 SLASH_ALLOWLIST = "internal/core/testdata/slash-allowlist.json"
 
 # A real command token, as opposed to the "...ELIDED (133 entries)..." a findings
-# note leaves inside a pasted frame. Matches corpus_test.go's commandShaped.
-COMMAND = re.compile(r"^[a-z0-9][a-z0-9_.:-]*$")
+# note leaves inside a pasted frame. Leading underscores are claude's own internal
+# `__remote-workflow`'s, and an operator's `_skill` takes the same road to a placeholder.
+# Matches corpus_test.go's commandShaped (TestTheScrubberAndThisGuardAgreeOnWhatACommandNameLooksLike).
+COMMAND = re.compile(r"^[a-z0-9_][a-z0-9_.:-]*$")
 
 # Phonetic stems, so a placeholder names nobody - the alphabet the existing
 # corpus was already neutralised into.

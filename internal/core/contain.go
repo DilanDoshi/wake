@@ -367,6 +367,13 @@ func containedFacts(f *SessionFacts) *SessionFacts {
 	c.Model, c.Dir = Contained(c.Model), Contained(c.Dir)
 	c.KeySource, c.TokenSource = Contained(c.KeySource), Contained(c.TokenSource)
 	c.SlashCommands, c.Agents = containedAll(c.SlashCommands), containedAll(c.Agents)
+	if c.CommandNotes != nil {
+		notes := make([]CommandNote, len(c.CommandNotes))
+		for i, n := range c.CommandNotes {
+			notes[i] = CommandNote{Name: Contained(n.Name), Text: Contained(n.Text)}
+		}
+		c.CommandNotes = notes
+	}
 	if c.Spend != nil {
 		spend := make([]ModelSpend, len(c.Spend))
 		for i, m := range c.Spend {

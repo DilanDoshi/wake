@@ -136,6 +136,10 @@ type Room struct {
 	// and the room has no roster of its own. See roomWorkingLine.
 	beat string
 
+	// queued is this chat's pin, one row per line it sent that claude has not read,
+	// set for the draw by App.roomFor the way beat is (roomqueue.go).
+	queued []string
+
 	// focus narrows the transcript to one thread, an agent's or a team's (the
 	// key joinIDs makes of its members); "" is the unfocused room. focusName
 	// rides with it - the header needs the focused agent's or team's name.
@@ -245,10 +249,12 @@ func (r Room) WithMenu(menu string) Room {
 type roomLine struct {
 	ev core.Event
 	by Agent
-	// to is the thread this user line was addressed to - an agent's id, or a
-	// team's joinIDs key; "" is a broadcast or a line that is not the operator's
-	// own. UI-only, set at creation (never on core.Event) - the view filter reads
-	// it to tell "you → @iris" from a broadcast and from "you → @john". See
+	// to is the thread this line was addressed to - an agent's id, or the joinIDs
+	// key of a team's members or of the sessions a broadcast, or a message no
+	// mark vouches for, reached; "" is a line nobody's reach is known of (a send
+	// restored from one retained record) or that is not the operator's own.
+	// UI-only, set at creation (never on core.Event) - the view filter reads it
+	// to tell "you → @iris" from a broadcast and from "you → @john". See
 	// roomfocus.go.
 	to string
 	// recipient is the receiving session of a peer's cross-session line, drawn
@@ -571,6 +577,11 @@ func (r Room) View(width, height int) string {
 	if r.menu == "" {
 		rows = append(rows, "")
 	}
+	// What this chat sent and claude has not read, where the conversation's own
+	// pin is: under the working line, over the box; baseChrome counts its rows.
+	if pin := queuedPinOf(r.queued, w, r.height, true); pin != "" {
+		rows = append(rows, pin)
+	}
 	// Last before the composer: the card, picker or completion menu is answered
 	// by typing, so it belongs at the query bar. Clipped to the same count
 	// chromeHeight took out of the transcript, so the two cannot disagree.
@@ -645,6 +656,18 @@ func (r Room) Composer() Composer { return r.composer }
 // WithComposer returns a Room carrying c.
 func (r Room) WithComposer(c Composer) Room { r.composer = c; return r }
 
+// drawnLayout lays the room out again when its chrome moved without a resize - the box grew
+// or shrank with a key - so the layout held is the one drawn and a frame has nothing to lay
+// out (View re-lays only a copy). DM.drawnLayout's twin, which DM.WithComposer applies itself;
+// the room's setter is the draw's too (roomFor), so App.withComposer applies it for the keys.
+// A no-op when the chrome held.
+func (r Room) drawnLayout() Room {
+	if r.width <= 0 || r.height <= 0 || r.chromeHeight() == r.chrome {
+		return r
+	}
+	return r.SetSize(r.width, r.height)
+}
+
 // blockWidth is the width block renderers are asked for.
 func (r Room) blockWidth() int { return max(r.width, minBlockWidth) }
 
@@ -674,7 +697,7 @@ func (r Room) chromeHeight() int { return r.baseChrome() + r.menuRows() }
 // allowance is measured against. Split from chromeHeight so menuRows can ask
 // for it without asking for itself.
 func (r Room) baseChrome() int {
-	return lipgloss.Height(r.composer.View(max(r.width, minComposerWidth))) + r.aboveComposerExtra()
+	return r.composer.drawnRows(r.width) + r.aboveComposerExtra()
 }
 
 // aboveComposerExtra is the rows above the composer that are not transcript: the
@@ -692,7 +715,7 @@ func (r Room) aboveComposerExtra() int {
 	if r.menu == "" {
 		n += composerGap
 	}
-	n += barRows(r.bar)
+	n += barRows(r.bar) + r.queuedRows()
 	return n
 }
 

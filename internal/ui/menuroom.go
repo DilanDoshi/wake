@@ -1,7 +1,5 @@
 package ui
 
-import "github.com/charmbracelet/lipgloss"
-
 // How many rows a pane can give the menu block pinned over its composer. The
 // pane clips a menu to this from the bottom (DM.menuRows, Room.menuRows); the
 // resume picker asks it first so it can draw only what fits and keep the
@@ -24,7 +22,7 @@ func (d DM) menuRoomAt(box int) int { return d.height - d.baseChromeWith(box) - 
 // composerRows is the box as the chrome counts it: the draft's rows, without the
 // bar that rides inside it.
 func (d DM) composerRows() int {
-	return lipgloss.Height(d.composer.View(max(d.width, minComposerWidth)))
+	return d.composer.drawnRows(d.width)
 }
 
 // baseChromeWith is baseChrome for a composer measured at box rows.
