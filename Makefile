@@ -1,4 +1,4 @@
-.PHONY: build test cover lint ci quick soak live drift run tidy clean help
+.PHONY: build test cover lint ci quick soak live drift pgo run tidy clean help
 
 BIN        := bin/wake
 PKG        := ./...
@@ -188,6 +188,27 @@ live: ## SPENDS MONEY: real `claude` agents through the pty harness: the wire pr
 	@# expensive part starts.
 	$(LIVE_ENV) go test ./cmd/wake -tags=live -run '$(LIVE_GATE_RUN)' -timeout 30m -v -count=1
 	$(LIVE_ENV) go test ./cmd/wake -tags=live -run '^TestLiveJourney$$' -timeout 20m -v -count=1
+
+# cmd/wake/default.pgo is the profile `go build`, `go install` and goreleaser apply to the
+# binary (-pgo=auto reads default.pgo from the main package's directory). This records a new
+# one: the real binary and a scripted fleet (cmd/wake/fakeagentpgo_test.go, no claude) do a
+# session's mix of work for PGO_SECONDS while the window and the daemon each write a CPU
+# profile (cmd/wake/pgorecord_unix.go, built only under the pgorecord tag), and the test
+# merges the two into $(PGO_FILE). -trimpath keeps the machine's paths out of a public file
+# and -pgo=off records the unoptimised program, so a profile never rests on the one before
+# it. TMPDIR=/tmp puts the built binary, which a profile names, on a path that says nothing
+# of whose machine it was. Run it on a quiet machine, from a checkout under your home
+# directory (the screen tests fail under /tmp).
+PGO_SECONDS ?= 240
+PGO_FILE    := cmd/wake/default.pgo
+
+pgo: ## Re-record cmd/wake/default.pgo from the real binary and scripted agents (about 6 minutes)
+	@# Same anti-vacuous guard as soak: -run against a pattern matching nothing exits 0.
+	@go test ./cmd/wake -tags=pgorecord -list='^TestRecordPGOProfile$$' | grep -qx TestRecordPGOProfile \
+	  || { echo "no TestRecordPGOProfile under -tags=pgorecord: this target would record nothing"; exit 1; }
+	TMPDIR=/tmp WAKE_PGO_OUT=$(CURDIR)/$(PGO_FILE) WAKE_PGO_SECONDS=$(PGO_SECONDS) GOFLAGS='-tags=pgorecord -trimpath -pgo=off' \
+	  go test ./cmd/wake -run '^TestRecordPGOProfile$$' -count=1 -timeout 20m -v
+	@ls -l $(PGO_FILE)
 
 drift: ## Audit this machine's own claude transcripts for what the corpus would have caught (free, local, not a gate)
 	@# Reads ~/.claude/projects (or WAKE_PROJECTS), which no other machine has,

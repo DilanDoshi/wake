@@ -307,7 +307,7 @@ func TestThePaneIsItsHeightAtEveryPreviewSize(t *testing.T) {
 		"checklist": func(d DM) DM {
 			return d.Append(taskCreate("write the plan", "writing")).Append(taskCreate("run the checks", "running"))
 		},
-		"queue":      func(d DM) DM { return d.WithQueued([]string{"a message typed ahead", "and another one"}) },
+		"queue":      func(d DM) DM { return d.WithQueued([]string{"a message typed ahead", "and another one"}, true) },
 		"menu":       func(d DM) DM { return d.WithMenu("menu row one\nmenu row two\nmenu row three") },
 		"card":       func(d DM) DM { return d.WithMenu("a card\nwith a question\nand two options") },
 		"no working": func(d DM) DM { d.Agent.State = rpc.StateIdle; return d },

@@ -288,6 +288,8 @@ func runFakeAgent() int {
 		return fakeAgentUnreachable(sid)
 	case scriptSteers:
 		return fakeAgentSteers(sid)
+	case scriptTakes:
+		return fakeAgentTakes(sid)
 	case scriptCodeStream:
 		return fakeAgentCodeStream(sid, "\t")
 	case scriptCodeStreamSpaces:
@@ -304,6 +306,8 @@ func runFakeAgent() int {
 		return fakeAgentPauses(sid)
 	case scriptSidebarAsks:
 		return fakeAgentSidebarAsks(sid)
+	case scriptPGOMix:
+		return fakeAgentPGOMix(sid, agentArg(os.Args, "--name"))
 	}
 	return fakeAgentEcho(sid)
 }

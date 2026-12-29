@@ -197,6 +197,11 @@ ADVERTISED = [None]
 
 
 def slash_commands(sc):
+    # A scenario that gives `commands` (name, description, optional menuDescription)
+    # advertises exactly those, and says the same words in its handshake reply.
+    if "commands" in sc:
+        base = [c["name"] for c in sc["commands"]]
+        return base + [n for n in saved_workflows() if n not in base]
     base = sc.get("slash_commands", [
         "compact", "clear", "context", "cost", "init", "model",
         "effort", "review", "pr-comments", "release-notes",
@@ -875,6 +880,11 @@ def reader():
             continue
         if sub == "stop_task":
             stop_task(rid, f.get("request", {}).get("task_id", ""))
+            continue
+        if sub == "initialize":
+            # What every host opens a session with: the commands, and what each does,
+            # which no init carries. A scenario with no `commands` names none.
+            say_receipt(rid, {"commands": (SCENARIO[0] or {}).get("commands", [])})
             continue
         if sub == "set_permission_mode":
             # The receipt is the authority the label moves on, so it echoes

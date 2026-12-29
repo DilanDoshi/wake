@@ -200,13 +200,14 @@ func (p pathMenu) carrying(prev pathMenu) pathMenu {
 }
 
 // scanning is what a keystroke owes the menu it rebuilt: the git and the
-// directory read it needs, and an opening's one FramePeers (completionpeers.go).
+// directory read it needs, an opening's one FramePeers (completionpeers.go) and a `/` menu's one FrameCommandNotes (completioncommands.go).
 // The keystroke path is its only caller, which is what keeps them all off a
 // fleet report.
 func (a App) scanning() (App, tea.Cmd) {
 	a, scan := a.scanningPaths()
 	a, ask := a.askingPeers()
-	return a, tea.Batch(scan, ask)
+	a, notes := a.askingNotes()
+	return a, tea.Batch(scan, ask, notes)
 }
 
 // scanningPaths starts the git an opening owes and the read this menu needs, if

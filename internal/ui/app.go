@@ -360,7 +360,8 @@ type App struct {
 
 	fleetNamed func(string) // told each name the fleet is reported under; see fleetname.go
 
-	beating bool // a heartbeat tick is already scheduled; see beat.go
+	beating bool   // a heartbeat tick is already scheduled; see beat.go
+	beatGen uint64 // the generation of the tick that counts; an older one is stale
 
 	notices noticeState // the notice row's linger and pins; see noticelinger.go
 	signIn  signInState // whether claude is signed in, as a pin; see signin.go
@@ -409,6 +410,11 @@ type App struct {
 	// queueSeq stamps each message enqueued, so lines queued at different agents
 	// come back in the order they were sent (recallchat.go).
 	queueSeq uint64
+
+	// held is what main chat and a team's chat sent that claude has not read yet,
+	// by send: its line waits in a pin and is not in the chat (roomqueue.go).
+	// Copy-on-write like queued.
+	held map[string]heldLine
 
 	// authFailed are sessions whose last turn failed on the API - an expired
 	// login, a rejected key, an overload (core.KindAPIError). observe marks each
@@ -618,6 +624,8 @@ func (a App) apply(f rpc.Frame) App {
 		return a.rewindTargetsArrived(f)
 	case rpc.FramePeersReply:
 		return a.peersArrived(f)
+	case rpc.FrameCommandNotesReply:
+		return a.commandNotesArrived(f)
 	case rpc.FrameSearchReply:
 		return a.searchArrived(f)
 	case rpc.FrameUsageReply:
@@ -638,6 +646,9 @@ func (a App) apply(f rpc.Frame) App {
 		// notedGap. (This frame carries no SessionID, so nothing below is owed it.)
 		if f.Dropped > 0 {
 			return a.notedGap(f.Dropped)
+		}
+		if next, ok := a.commandNotesRefused(f); ok {
+			return next
 		}
 		a = a.olderAbandoned(f.SessionID).landingAbandoned(f.SessionID).searchRefused(f) // a refused read is a page that will not come
 
