@@ -2328,6 +2328,67 @@ was mutation-checked red. Two of the tests are guards that pass before the fix a
 (claude cannot resume those ids either); a reopen then finds no transcript, spends each mark and says `has no saved conversation to resume`, which unsetting
 the variable does not undo.
 
+## BUG-96 — ↑/↓ recall left main chat's target line and its lone-`@` narrowing as they were
+
+**Found 2026-12-29** by a read-only triage. After ↑ brought back `@sydney hello` the target line still read `→ @name or @all` and main chat
+was not narrowed to sydney, until the next key; ↵ still routed right, since a send routes the draft as it stands. **Cause, read in the code:**
+`Update`'s keystroke tail (`retarget().recompleted().scanning()`) runs only for a key `App.key` did not take, and `walkPrompts` takes ↑↓ (it
+returns handled), so a recall changed the draft with nothing re-reading where ↵ would send it. `acceptCompletion`, `deleteSelectedDraft` and a take-back's `returned`
+already call the tail themselves. **Fixed:** `walkPrompts` calls `retarget()` after it sets the draft, which covers main chat and every team's chat
+(`retarget` runs each). **Not changed, on purpose:** the `@` menu is not re-asked on a recall. A recalled prompt that ends in an open token
+(`@sydney ask @thea`, a bare `/mod`) would open a menu, and `App.key` gives a menu ↑↓ before the history, so the next ↑ would walk its offers
+instead of going further back; recall stays menu-less and the next typed key opens one, as before. Tests (`recallretarget_test.go`): the target and
+narrowing after ↑ and after ↓ equal what typing the same words gives, in main chat and a team's chat; a recall ending in an open mention opens no menu
+and the next ↑ reaches the prompt before it (mutation-checked: dropping `retarget()` reds the first three, adding `recompleted()` reds the last).
+**Cost, stated:** a recall now pays what typing the same mention pays, once per ↑ whose prompt narrows main chat to a different agent than the one before:
+measured over alternating `@sydney`/`@thea` drafts, a narrowing change re-renders the chat in about 20 ms at 500 lines, 78 ms at 2,000 and 104 ms at 5,800
+(`retarget` itself, 0.24 ms when the target does not change). Holding ↑ through history that alternates agents, in a long main chat, therefore steps at
+that rate; a walk through prompts to one agent, or to nobody, pays none of it.
+
+## BUG-97 — a directory listing cut at 512 was never read again, so `@node_modules/react` was never offered
+
+**Found 2026-12-29** by a read-only triage (the gap was in `deferred.md` since 2026-11-12, with the fix named). Main chat always lists a directory and
+a conversation lists any git did not index (`node_modules`, build output), from `readDirBounded`'s first `pathScanMax` (512) entries in the order the
+filesystem gives them; typing only narrowed those (`listed()` prefix-filters what was read), and `scanningPaths` skipped the read once `want == dir`.
+A name past the first 512 was never offered however much of it was typed, and the key line said only `listing cut at 512`. **Cause, read in the code:**
+the skip asked whether the directory was listed, not whether the listing could answer what is typed. **Fixed:** the read takes the prefix (`readDirBounded(dir,
+prefix)`: the names that begin with it, lower-cased as `listed()` compares, up to 512, going on through the directory a batch at a time and holding none of
+what it passes), `pathMenu.filter` records which prefix the listing was read for, and `pathMenu.answers` asks the read again only when the listing cannot
+answer: it is for another directory, the typed prefix does not extend the one it was read for (a backspace past it), or it was cut and the typed prefix is
+longer than its own. A listing that was not cut answers every longer prefix, so typing on costs no further read; a directory of 512 or fewer is read once, as
+before (`TestADirectoryOneReadHoldsIsReadOnce`). **Cost, stated:** one read is the directory's size in entries (a `getdents` loop, nothing held), off the draw
+goroutine and one at a time as before: measured over 100,000 entries, a prefix with no match takes 0.2 s (1.4 ms for the first 512 as before), so a directory of
+millions is seconds, and a read still out when the draft moves to another directory holds up that directory's read until it finishes (a read cannot be
+cancelled). Meanwhile the menu shows the listing it holds narrowed by the new prefix - empty, or after a backspace past the read prefix a subset of what the shorter one
+has - until the read lands; nothing signals a read in flight. A read that fails part-way through a directory records what it had as nothing and whole, as a failed single read always did. `deferred.md`'s gap is closed
+(its `index.left` note stays). The key line of a cut listing now asks for typing, `listing cut at 512 - keep typing`, as the menu does past its ceiling
+(`keyLine`; the owner's go, via wake-orch; `TestACutListingSaysSo`). Tests (`completioncut_test.go`): a name the first read left out is offered when typed; typing on through a cut
+directory reads only until the listing is whole; a backspace within the read prefix reads nothing and one past it reads again; the filtered read keeps
+only the prefix, any case, and says when it was cut. Mutation-checked: `answers` as the old skip, without the same-prefix clause (which loops reads),
+treating a cut listing as covering, a read that ignores its prefix, and a dispatch that reads with the wrong filter or does not lower-case it each red the tests above
+(they run the Cmd `scanningPaths` returns, `theReadOut`, not a read they rebuild: the review found a mutation of the dispatch green until they did).
+
+## BUG-98 — an Esc pressed during a mouse drag typed `[<32;61;6M` into the draft, and was read as ⎋⎋
+
+**Found 2026-12-29** by a read-only triage. A drag's motion reports arrive every few milliseconds, so an Esc pressed in one is the pump's one-byte chunk
+followed at once by a report's. The pipe keeps no boundaries, so when Bubble Tea reads late it gets `\x1b\x1b[<32;61;6M` in one read (read in the pump's and the pipe's code, not caught live), and ESC followed by
+any byte is that byte with Alt held. **Seen** (`keysFor` over those bytes, and the real binary under a pty): `alt+esc` and the runes `[<32;61;6M`. The
+runes landed in the draft; the `alt+esc` is Wake's collapsed ⎋⎋ - it clears a conversation's draft and, idle with an empty box, opens the rewind picker -
+though ⎋ was pressed once. `dragKey` dropped the runes only while an agent drag was armed. **Fix considered and not taken:** dropping report-shaped runes
+after any alt+esc in the ui would clear the garbage and keep the false ⎋⎋. **Fixed** where the bytes are read: `alignedPipe.Read`, which already moves a
+focus report behind mouse reports (`focusLast`), now moves the Escape keypresses of a read made only of mouse reports and those keypresses behind the
+reports that follow them (`escLast`, `cmd/wake/escreport.go`). With the report first, the same bytes are a mouse message and then an Esc ending a short read,
+which Bubble Tea takes as a keypress; no timer, nothing held back. Two fast real escapes and a report still arrive as the report and `alt+esc`. **Only
+motion and the wheel move** (`orderFree`): a press or a release keeps its place, since what Esc does depends on which pane the click focused, so an Esc
+read with the click it was pressed before must not be undone by moving it behind. **Left as it was:** an Esc sharing a read with a press or release is still
+alt+esc and runes (the agent drag's drop in `agentdrag.go` still covers its release), and so is any read with typed text, an arrow or a paste in it; a paste's
+body is never touched. Also left: an Esc, motion and a second Esc in one read (the second Esc is a keypress after the report, so the read is not
+one run of keypresses and `escLast` leaves it whole). Tests: `escreport_test.go` (the table, and a 50,000-read property: only Escape moves, only behind order-free reports, a press or
+release stays put, idempotent), `escreportpipe_unix_test.go` (the pipe, a paste's body left alone), and the pty `escreportscreen_unix_test.go` (one ⎋ and a
+drag's report keep the draft and type nothing; two fast escapes and a report still clear it), and `TestOrderFreeIsOnlyMotionAndTheWheel` (the button table, with the release
+and past-255 checks no terminal exercises). Mutation-checked: treating a press as order-free, running
+`escLast` inside a paste, doing nothing and letting separate Escape runs merge each red a test.
+
 ## BUG-99 — a conversation drew a message the manager sent as the operator's own `› you`, and ↑ and the rewind picker offered it
 
 **Found 2026-12-29** (triage after BUG-91; #340 marked the manager's sends and left the conversation's path out). **Cause, read in the code:** #340's
@@ -2378,6 +2439,65 @@ delivered send adds nothing. The recipient the model named goes through `plainWo
 sequence or a row of its own from it (the review's probe; a recipient the words reduce to nothing leaves no arrow on the failure line). **Live only**: a restore draws no agent's sends at all. Tests: `TestAFailedSendIsSaidInMainChatAndADeliveredOneAddsNothing`
 (an error, an unmarked refusal, an error quoting a receipt, another recipient's receipt, a delivered one), `TestOnlyASendMainChatDrewIsSaidToHaveFailed`,
 `TestDrawnSendsAreBoundedAndSettleOnTheirResult`, `TestAFailedSendsReasonIsPlainAndWrapped`; each term mutation-checked red.
+
+## BUG-110 — the `/away` row read `zed · - 41` when a reply opened with a list
+
+**Found 2026-12-25** in v0.1.23's QA, filed then in `deferred.md`. **Cause, read in the code:** `awayTallies` took `firstLine` of an agent's
+newest message, and a reply that opens with a list has the list's mark on its first line, so the row read `name · - 41…` (or `* `, `+ `, `• `,
+`1. `, `3) `). **Fixed:** the away row's words are `awayWords` (`awaypicker.go`): the first line with a mark taken off, a line that is only a
+mark passed over. `firstLine` is shared with the rewind picker and is unchanged; the mark is recognised by `render.ListMarkerWidth` (`tabs.go`,
+exported from the helper that expands tabs under a list item), with `•` read beside it. Test: `TestAReplyOpeningWithAListMarkIsReadWithoutTheMark`
+(a lone mark standing alone was mutation-checked red).
+
+## BUG-111 — `/prs` threw away the last answers, so a signed-out `gh` left every row reading `status unavailable`
+
+**Found 2026-12-25** in v0.1.23's QA, filed then in `deferred.md`. **Cause, read in the code and reproduced red:** opening the box starts a fresh
+`PRsView`, `r` sets `answers` to nil, and the daemon's ask replayed only a *final* (merged or closed) answer from its book; a `gh` signed out or
+off the `PATH` answered nothing, so a pull request that had been answered a moment before read `status unavailable`. **Fixed on both sides:** when
+the ask ends on `gh_missing` or `gh_auth`, the daemon replays the book's answer for each asked PR it has no fresh answer for, marked `rpc.PRAnswer.Stale`
+(new, `omitempty`, so an older window reads it as an ordinary answer), before the reply marked `Last` (`replayStale`, `prask.go`; `prBook.last`); the
+window keeps them, draws a stale title dim and adds `Showing what GitHub last said.` to the banner (`prsStaleWords`) while a stale row is on show (a dismissed one does not count). The replay writes nothing to
+the book, and a final answer (merged or closed, which needs no gh) is replayed once, as itself, whatever is wrong with gh - the missing-gh path used to answer none. **Not changed:** a PR `gh` fails on while up (`could not read it`) still draws the failure
+(`deferred.md`). Tests: `TestAnAskWithGhUnavailableReplaysWhatTheBookHoldsOfAnOpenPR` and
+`TestAFinalAnswerIsReplayedAsItselfWhateverIsWrongWithGh` and `TestAFreshAnswerBesideASignInFailureIsNotReplayedStale` (`prask_unix_test.go`), `TestRWithGhSignedOutKeepsWhatGitHubLastSaidAndSaysItIsStale` and
+`TestAFreshAnswerIsNotDrawnStale` (`prsmenu_test.go`); each of the two daemon replays, the dim, the banner line and its condition was mutation-checked red.
+
+## BUG-112 — two menus could be open over one pane: a refocus opened `/away` over `/prs` or `/search`, a late `/resume` listing opened over a picker
+
+**Found 2026-12-29** by a triage of v0.1.24 (`/search` closed the picker, rewind, jump and search but not `/prs`). **Cause, read in the code and measured
+by opening every menu over every other:** each opener closed the others by a hand-kept list, and no two lists agreed (29 of 56 pairs left two
+up). Most are unreachable by key, since each menu swallows keys, but three are not: `paneFree` (the away offer's gate) named neither `/prs` nor the
+search box, so a refocus after a blur opened the away picker over either; a `/resume` listing landing late closed `/status`, `/usage`, `/prs`, the jump
+box and the search box but not a picker or the rewind picker; and a late rewind reply was dropped over every menu but `/resume`. **Fixed:** one
+`closeMenus` and one `menuOpen` (`panes.go`), called by every opener (the pickers, `/resume`, `/jump`, `/search`, `/status`, `/usage`, `/prs`, `/mcp`; the review found `/mcp`, which a late `/resume` listing opened over, and the two views of the pane, `showWorkflow` and `openHelp`, which opened over any menu) and read by
+`paneFree` and the rewind gate; they replace six hand-kept lists. The rewind reply still yields to a menu already up. **Held by** `onemenu_test.go`:
+every opener over every other (`TestOnlyOneMenuIsEverOpenWhicheverOpensOverWhichever`), `closeMenus` against `menuOpen`, and a reflective guard
+that fails for an `App` field (or a field of one: `mcpUI.menu`) with an `Open()` or an `Up` and no row, `/workflows` and `/wake-help` being named as views of the pane, which close the menus they would cover (`TestAViewOfThePaneClosesEveryMenuItWouldCover`); the away picker has its own matrix (`TestTheAwayPickerOpensOverNoOtherMenu`); the refocus table gained `/prs` and the search box. Each of the closer's terms,
+`menuOpen`'s, the friends opener's call and a missing row was mutation-checked red.
+
+## BUG-113 — a `!cmd` that had finished could print `failed to reclaim what the command started: operation not permitted`
+
+**Seen once** (2026-12-24, `echo bang-marker-7` under a load of 15 to 25 in a gate run; 200 of 200 on an idle machine), filed then in `deferred.md`. **Cause, measured
+2026-12-29:** on macOS `kill(-pgid)` answers `EPERM`, not `ESRCH`, for a process group whose every member is a zombie (a command left `true` in its own
+group, polled until `ps` showed `Z`: `bangKillGroup` read "operation not permitted"; after the wait, "process already finished"). After a bang's `Run` the shell is reaped, so such a
+zombie is something the command left that exited and awaits its new parent's wait; load stretches that wait. `core.killGroupError` maps only `ESRCH`, and core's test keeps `EPERM`
+on purpose, so the report was Wake's. **That `echo` left a zombie is a guess; the mechanism is not.** **Fixed:** `bangKillGroup` waits an `EPERM` out
+(`killGroupSettled`: a look every 5 ms for at most 250 ms) until the zombies are reaped and the answer becomes `ESRCH`. `EPERM` is not mapped to "gone": it also
+means a member Wake may not signal (a leftover `sudo cmd &`), and one that outlasts the wait is reported as before. Every caller of the kill (`runBang`,
+`/login`'s and the sign-in check's `bangRun`, the path index's `runCapped`) runs inside a `tea.Cmd`, and exec's cancel on its own goroutine, never on the draw goroutine.
+Tests: `TestAGroupOfOnlyZombiesIsGoneOnceTheyAreReaped` and `TestAGroupThatStaysUnsignalableIsStillReported` (`bangproc_unix_test.go`; they skip where an OS signals zombies);
+no wait, a laundered `EPERM` and a wait of two seconds were each mutation-checked red.
+
+## BUG-114 — ⌥↑ and ⌥↓ moved a picker's cursor where the legend says they are prompt history
+
+**BUG-10's residue**, found again 2026-12-29 by a triage of v0.1.24 (BUG-10 measured `alt+down: picker cursor 0 -> 1` in 2026-08 and the `⌥↵` half was fixed for the
+bypass confirm). **Cause, read in the code and reproduced red:** `pickerKey` switches on `m.Type` and never reads `m.Alt`, so the pickers it serves
+(`/friends`, `/away`, the team-quit and bypass confirms) took ⌥↑/⌥↓ as ↑/↓; a question card hands them back (`cardkeys.go`). **Fixed:** `App.key` closes a picker on ⌥↑/⌥↓ before reading it
+(`altArrowHandsBack`, `picker.go`), so the key does what it does with no menu, the prompt-history walk: handing the key back alone would have left the menu up over a recalled
+draft, whose `↵` it would then take (the reason `App.update` closes one for any key that reaches the composer). A bare ↑↓ is still the menu's; the `/model` and `/effort`
+boxes read every key themselves and are unchanged. **Not changed, and filed in `deferred.md`:** the other menus (the rewind picker, `/prs`, `/usage`, the filter boxes) still
+read ⌥↑↓ as ↑↓. Test: `TestAnAltArrowIsPromptHistoryNotAMenusCursor` (each picker kind, both keys, and the bare arrow; the close,
+the Alt term and the ↓ half were each mutation-checked red).
 
 ## BUG-115 — a killed test run left its scratch directories in the temp directory for good
 

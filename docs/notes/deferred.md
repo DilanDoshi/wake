@@ -285,15 +285,11 @@ menu scrolls the transcript under it. A possible feature, the owner's call (wake
 
 ---
 
-## KNOWN GAP, 2026-11-12 — a cut directory listing is never read again, so typing cannot reach what it left out
+## KNOWN GAP, 2026-11-12 — a search's `+K more - keep typing` never shrinks as one types
 
-`readDirBounded` takes the first 512 entries the filesystem returns, an arbitrary subset, and typing only narrows
-those (`listed()` prefix-filters what was read; `scanningPaths` does not read the directory again). The room always
-lists, and a conversation lists any directory git did not index (`node_modules`, build output) - the usual 512+ ones -
-so `@node_modules/react` may never appear however much is typed. The key line says `listing cut at 512` rather than
-asking for typing. *Closes with:* a re-read with the typed prefix as the filter when the listing was cut, so the
-512 bound applies to the matches. Beside it, `index.left` (names past the 50,000 git bound) is counted into `+K more -
-keep typing` on every search and never shrinks as one types; older than the window.
+`index.left` (names past the 50,000 git bound) is counted into `+K more - keep typing` on every search and never
+shrinks as one types; older than the window. (The cut directory listing that sat beside it, never read again, is
+closed: BUG-97, a re-read with the typed prefix as the filter.)
 
 ---
 
@@ -7202,13 +7198,8 @@ transcript's start (`decisions.md`, 2026-12-17). Left out on purpose:
   (2026-12-24, the gate of #329), with the card half-drawn on the screen dump. It passed in the same run's `-race` lane and 3 of 3
   isolated on that tree; nothing in that branch touches cards. *Closes with:* hardening the wait, as the other pty waits were
   (`decisions.md`, the load-flake rounds).
-- **A `!cmd` can print `failed to reclaim what the command started: operation not permitted` for a command that already finished** (bug
-  candidate; `internal/ui/bang.go`'s `bangCleanupFailed`, from `bangKillGroup`). Seen once, as the output of `echo bang-marker-7` in
-  `TestABangsOutputReachesTheAgentItWasTypedTo` (plain lane, load 15 to 25, 2026-12-24, the gate of #329); 200 of 200 isolated. The
-  note is user-visible: the operator sees a cleanup failure for a command that exited cleanly. `core.KillGroup` maps only `ESRCH` to "already
-  finished" (`killGroupError`), so an `EPERM` from `kill(2)` on a group that has just exited is reported as a failure; macOS answers
-  `EPERM` for a group of zombies, which is the likely cause but not confirmed here. *Closes with:* treating `EPERM` on an empty group as gone
-  (the same answer `ESRCH` gets), once a reproduction shows which groups answer it.
+- **The daemon's own group kills read `EPERM` as `core.KillGroup` does** (BUG-113 waited it out for a bang only, `internal/ui/bangproc_unix.go`): `endGroup` (`peers.go`), the spawn path's sweep (`spawn.go`) and `worktreeKillGroup` pass the error on, so a group that holds only zombies on macOS could log the same false "could not be swept" there. The same mechanism, not seen in those callers. *Closes with:* moving the wait to `core.KillGroup`'s callers that run off a draw goroutine, or into core with its test's "EPERM is kept on purpose" ruling restated.
+- **⌥↑ and ⌥↓ still move the cursor of every menu that is not a picker** (BUG-114 handed them back for `pickerKey`'s menus only): the rewind picker, `/prs`, `/usage` and the filter boxes (`/jump`, `/search`, `/resume`, `/model`, `/effort`) read `m.Type` alone, so a hand meaning prompt history moves them. The filter boxes own every key by ruling (a typo's repair must not move the keys), and the read-only views close on any other key, so which of them should give ⌥↑↓ back and close is a pick, not a defect. *Closes with:* the pick, then the same `altArrowHandsBack` call over those menus.
 - **A `/model` switch to a model whose reply names no effort leaves the previous model's confirmed level** (`confirmModelLocked` keeps the level
   "as it was" for a reply with no `(effort: …)` clause, `bare-model-no-effort.jsonl`). The `/effort auto` case is fixed (`noteEffort` drops the
   confirmation); a model that supports no effort does the same quiet thing, and the `/model` menu makes switching to one easy. Found by the review of
@@ -7310,8 +7301,7 @@ transcript's start (`decisions.md`, 2026-12-17). Left out on purpose:
 ## FROM `chore/bump-version-0.1.23`, 2026-12-25 — what v0.1.23's QA left out
 
 - **`scripts/qa-term.py` has no named `Home` or `End` key.** Its `KEYS` table stops at the arrows, `pgup`/`pgdn` and the `ctrl-` letters, so a run that presses either sends the raw escape sequence. The catch-up keys (`Home` the last message you sent, `End` the newest line) are on the human-only list for it.
-- **The `/away` row can read as nothing.** It shows the first line of an agent's newest message since the rule, so a reply that opens with a list reads `zed · - 41` for bullets 41 to 80. Skipping a bare bullet, or showing the message's last line, is the follow-up.
-- **A signed-out `gh` leaves `/prs` with no answers it had.** Opening the box or `r` clears this window's answers before `gh` is asked (`prsUI.answers`, `prsmenu.go`), and a signed-out `gh` answers none, so a pull request that was answered on the last ask reads `status unavailable`. Keeping the last known answer, drawn as stale, is the follow-up.
+- **A pull request `gh` could not read still loses its last answer in `/prs`.** A signed-out or missing `gh` now replays what the daemon held of each pull request, marked stale (BUG-111); a `gh` that is up but fails on one pull request (`could not read it: …`) still draws that failure and not the answer the book holds. The daemon's book is memory, so a restarted fleet has nothing to replay. *Closes with:* the same replay for a per-pull-request failure, if one is wanted.
 
 ## FROM `fix/show-every-queued-message`, 2026-12-27 — what listing every queued message left out
 

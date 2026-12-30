@@ -428,7 +428,7 @@ func TestASlowGitNeverHoldsTheKeysAndRunsOncePerOpening(t *testing.T) {
 	if n := runs.Load(); n != 0 {
 		t.Fatalf("Update ran git %d times itself: it belongs to a tea.Cmd", n)
 	}
-	next, _ := held.a.Update(scanPaths(dir)())
+	next, _ := held.a.Update(scanPaths(dir, "")())
 	if got, want := next.(App).completion.offers, []string{"@jane"}; !slices.Equal(got, want) {
 		t.Errorf("`@ja` before git answered offered %q, want the names alone %q", got, want)
 	}

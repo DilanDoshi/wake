@@ -187,7 +187,7 @@ screen-scrapes** — all state comes from structured JSON on stdout.
   PR's one-word verdict (`rpc.PR.Verdict`). Rows are ordered what needs you first, then approved and mergeable, then waiting, drafts, then
   merged and closed dim. `↵` opens the agent, `o` opens the PR with `open`/`xdg-open`/`wslview` (`openurl.go`, the window's), `r` asks
   again, `d` hides a row from this window's list, sidebar row and status bar for the PR an agent only read (window memory, nothing
-  written), `⌃C` closes and parks, any other key closes. gh missing or signed out is said plainly and the daemon's `PATH` is the one searched.
+  written), `⌃C` closes and parks, any other key closes. gh missing or signed out is said plainly and the daemon's `PATH` is the one searched. **With gh missing or signed out the daemon replays what its book last held of each PR asked about, marked `rpc.PRAnswer.Stale`** (BUG-111): the title draws dim and the banner adds `Showing what GitHub last said.`; a PR it never answered has nothing to replay, and the replay writes nothing to the book.
   **The sidebar's `↗ PR #412` row takes one word once GitHub has answered** (`merged`, `closed`, `checks ✘`, `changes`, `approved`, else
   `review`; the daemon also asks at the end of the turn that printed an own-repository PR, once per PR per five minutes); a merge made on
   GitHub shows at the next `/prs` or `r`. The manager is refused both frames. `internal/ui/prsmenu.go`, `prsrows.go`, `prsdraw.go`,
@@ -581,7 +581,7 @@ One line each; the full argument is in the named file or `docs/notes/decisions.m
   agent's pane forward by name); vertical pane movement has no key.
 - **Plain `↑↓`** recall prompt history unless the cursor can move within a multi-line draft —
   decided by simulating bubbles' move on a copy (`Composer.CanCursorUp/Down`), not by counting rows.
-  The roster is `⇧↑↓`. `internal/ui/keys.go`, `composer.go`.
+  The roster is `⇧↑↓`. `internal/ui/keys.go`, `composer.go`. **⌥↑ and ⌥↓ are history over a picker too** (`/friends`, `/away`, the quit and bypass confirms; BUG-114): the menu closes and the key goes on, so a recalled draft never hands its `↵` to it; the `/model` and `/effort` boxes read every key themselves.
 - **`⌥←`/`⌥B` with no non-space left of the caret do nothing** (BUG-78): from there bubbles' `wordLeft` never
   returns (bar the draft's very start), so `Composer.Update` answers the key first (`wordLeftStuck`, on the text
   area's own `WordBackward` binding). Fixed Wake-side, never via `replace`. The other word keys neither loop nor
@@ -596,7 +596,17 @@ One line each; the full argument is in the named file or `docs/notes/decisions.m
   because a wedged renderer swallows SIGINT/SIGTERM. ⌃Q is deliberately not watched (it collided with
   the armed park). **Nothing hands the terminal over**: the `/mcp` sign-in used to give it to `claude mcp login`
   (pausing this pump, and leaving the window without its mouse reports after Bubble Tea's release: the bug of PR #332),
-  and now stays on Wake's own screen.
+  and now stays on Wake's own screen. **An Esc that shares a read with the motion or wheel reports behind it** (the pipe gives two
+  tty reads back as one whenever Bubble Tea reads late) **is moved behind them** (`escLast`, beside `focusLast` in the pipe's read,
+  never inside a paste, BUG-98): `\x1b\x1b[<32;61;6M` is otherwise alt+esc - two fast escapes, which clear a draft and open the rewind
+  picker - and the report's tail typed into the box. A press or a release keeps its place (what Esc does depends on what the click
+  focused), and so does a read with anything else in it (typed text, an arrow, an X10 report, a second Esc after the motion), so those
+  still read as alt+esc and runes; `internal/ui/agentdrag.go` drops that report's runes for the one case where an Esc ends an agent drag. `cmd/wake/escreport.go`.
+- **One menu is open over the composer at a time** (BUG-112): the picker (`/model`, `/effort`, `/friends`, the team-quit and bypass confirms, `/away`),
+  the rewind picker, `/resume`, the jump box, the search box, `/status`, `/usage`, `/prs` and `/mcp` (`/workflows` and `/wake-help` are views of the pane, not these, and close every one of these when they open). **Every opener calls `closeMenus` first and
+  `menuOpen` is the one list of what is up** (`panes.go`; `paneFree` and the rewind gate read it), so a late reply, a disk walk landing or a
+  refocus can never stack a second. An `App` field, or a field of one, with an `Open()` or an `Up` and no row in `onemenu_test.go`'s table fails
+  `TestEveryMenuFieldOfTheAppIsHeldToTheOneMenuRule`.
 - **A pane that holds the keys is always drawn**; every focus change goes through `App.refocus`.
 - **A window the terminal reports blurred draws no caret and no focus colour** (owner's 2026-11-18 ask).
   `tea.WithReportFocus` (DECSET 1004) delivers `BlurMsg`/`FocusMsg`; the zero value is focused, so a
@@ -728,8 +738,8 @@ One line each; the full argument is in the named file or `docs/notes/decisions.m
   team's name cannot be copied by dragging or double-clicking it, as an agent's cannot. Esc,
   any other key, a resize, a button-less motion (what a terminal reports after a lost release) or letting go
   anywhere in the sidebar's column, the strip under it included, cancels, and esc is nothing else (it must
-  not interrupt the pane holding the keys; an esc the pump hands over with the next mouse report reads as
-  alt+esc and runes, and that report is not typed). It is drawn at the pointer as a tag in the agent's hue
+  not interrupt the pane holding the keys; an esc the pump hands over with the next press or release reads as
+  alt+esc and runes, and that report is not typed; motion the pump has already put behind the esc). It is drawn at the pointer as a tag in the agent's hue
   with the zone outlined where the agent will be drawn, laid over the frame like a screen selection: the outline
   is built when the zone changes (the drop recomputes it, so a layout that changes mid-drag only leaves the
   drawing stale), nothing re-lays out until the drop, and a frame with no live drag is untouched. An agent's **Shift-click**
@@ -1036,7 +1046,7 @@ One line each; the full argument is in the named file or `docs/notes/decisions.m
   `/clear`, a merge or a re-wrap re-derives it. The time is `stampTime` in the window's zone (#323). `↑ N new since 3:25pm ·
   /since jumps there` stands on the transcript's first row while the rule is above the view **and no key or click has come since it was drawn**
   (a refocus is no input, and nor is a wheel notch, a drag or a paste: they only keep the reader from being idle); `/since` goes to the rule and, from near it, back to the newest line; both rows cover a transcript row and add none.
-  **B:** the away picker, a `Picker` over the composer - a row per agent since the rule (the first line of its newest message, `⚠ … waiting on you` first, the peers' talk
+  **B:** the away picker, a `Picker` over the composer - a row per agent since the rule (the first line of its newest message with a list's mark taken off, `awayWords`, `⚠ … waiting on you` first, the peers' talk
   in one row), ↵ opens the agent through `openedBy`, `l` goes to the rule - opened by `/away`, or by a `FocusMsg` after a blur of `awayAfter` or more
   over a free pane (`paneFree`: main chat or a team's chat, a box with nothing in it, no card, none of `closeModalsExcept`'s menus, neither the board nor the
   sidebar's search bar) and only when the newest rule was drawn during that blur, never over a draft; a typed key that healed a missed report is not a refocus. **`End` and `Home` on an empty box** are `App.toNewest` and `App.jumpSent` (`/sent` too): the last
@@ -1082,7 +1092,7 @@ One line each; the full argument is in the named file or `docs/notes/decisions.m
   !cmd` run in that agent's `Cwd` and reach it (a parked one runs and says so), `@team`/`@all` are refused, a
   bare `!cmd` reaches nobody; the room draws it as `@who !cmd` on the operator's own row with what it printed folded
   under it (three rows and a pointer, `⌃E` or a click opens; `… exited N` stays drawn; owner's 2026-11-18 ask), and a reopened
-  room draws a room-aimed one the same way (`roombang.go`). The record reads back off disk as the same echoed block. `bangapp.go`, `decisions.md` (2026-10-25).
+  room draws a room-aimed one the same way (`roombang.go`). The record reads back off disk as the same echoed block. `bangapp.go`, `decisions.md` (2026-10-25). **The group kill after a bang waits out an `EPERM` (macOS answers it for a group of zombies) for at most 250 ms before saying the reclaim failed** (`killGroupSettled`, BUG-113); every caller runs off the draw goroutine.
 - **Completion offers and never routes; `⇥` and `↵` accept the cursored offer** (owner, 2026-10-12,
   reversing 2026-09-27's "never takes `↵`"). `↵` accepts only while that changes the draft, so a word
   typed in full (`/clear`; `@manager` where Wake reads it - the room's leading mention, an `@who`
@@ -1094,7 +1104,10 @@ One line each; the full argument is in the named file or `docs/notes/decisions.m
   while a menu is up, never per frame), so ↓
   reaches every offer and the cursor is always on screen; the key line counts `+N above · +M below` (and `+K more
   - keep typing` past the ceiling) in the row it had, and a flat menu's drawn height is unchanged (owner's 2026-11-12 ask,
-  `decisions.md`). **A session's `/` menu is two columns** (owner's 2026-12-26 picks, `completiondesc.go`): the name at the left
+  `decisions.md`). **A directory listing the read cut at `pathScanMax` is read again for what is typed** (BUG-97): the read
+  keeps the names that begin with the typed prefix, so `@node_modules/react` is offered wherever the filesystem puts it; a listing that
+  was not cut answers every longer prefix, a cut one only its own, and a backspace past the prefix it was read for reads again
+  (`pathMenu.answers`); the key line says `listing cut at 512 - keep typing`. **A session's `/` menu is two columns** (owner's 2026-12-26 picks, `completiondesc.go`): the name at the left
   and, from a third of the pane across, what it does - two rows cut with `…`, a blank row between entries, the cursored one
   in the accent with Wake's `›`; **at most six entries with words at once**, ↑↓ walking the rest through a window counted in
   rows and moved the least that shows the cursor, the key line as before; **a pane under `fullRowsMin` rows (8: three entries
@@ -1228,7 +1241,7 @@ yet says so in bold.**
 |---|---|
 | Entrypoint, verbs | `cmd/wake/main.go` · `fleets.go` (`--fleet`, `wake fleets`) · `fleetend.go` (what a stop's removal came to) · bare `wake`: `openroom.go` · `--max-agents`: `maxagents.go` · the reopen frame: `reopen.go` (pty tests `reopenscreen_unix_test.go`) · attach/detach: `attach.go` · `match.go` · `fork.go` · `import.go` · `status.go` · `statusteam.go` · `stop.go` · `manager.go` · `mcp.go` · `ensuremanager.go` · `setupterminal.go` · `termsetupprompt.go` · `signin.go` (the room's wait on Claude's config file) · `internal/termsetup/` · `--no-api-key`: `noapikey.go` · where a login came from: `internal/core/credential.go`, `internal/ui/envcredential.go` (pty test `cmd/wake/envcredentialscreen_unix_test.go`) |
 | Click setup and check | `internal/termsetup/clicks.go` (kinds, statuses, what each click is for and its keys) · `knowledge_clicks.go` (each terminal's answer) · `clicks_audit.go` (Ghostty's refusing settings) · `clicks_probe.go` (the check's state) · `clicks_report.go` (the report, and the section `setup-terminal` prints) · `cmd/wake/setupclicks.go` (the verb's half) · `clickcheck.go` (the program) · pty test `cmd/wake/clickcheckscreen_unix_test.go` · `internal/termsetup/wrap.go` (`Wrap`, `Fit`, `snippet`, `MinWrapWidth`) · `cmd/wake/setupwidth.go` (the width and the prose printers) · pty test `cmd/wake/setupterminalwidthscreen_unix_test.go` |
-| Emergency exit | `cmd/wake/killswitch.go` (and `alignedPipe`, the pipe Bubble Tea reads, and `focusLast`; `pipequeue_unix.go`/`_other.go`) · `shiftescape.go` (Shift-clicks asked for, and given back on every way out) |
+| Emergency exit | `cmd/wake/killswitch.go` (and `alignedPipe`, the pipe Bubble Tea reads, and `focusLast`; `pipequeue_unix.go`/`_other.go`) · `escreport.go` (an Esc moved behind the motion reports it shares a read with; pty tests `escreportscreen_unix_test.go`) · `shiftescape.go` (Shift-clicks asked for, and given back on every way out) |
 | Window focus (blur hides the caret and accent) | `internal/ui/windowfocus.go` · `beat.go`'s `blurredBeatStep` and `beatRegained` (the slow tick and the refocus; test `beatblur_test.go`, pty `cmd/wake/blurtickscreen_unix_test.go`) · `Composer.windowBlurred` (`composer.go`) · `composersFocused` (`panes.go`) · `ResumePicker.windowBlurred` · tests `internal/ui/windowfocus_test.go`, `cmd/wake/focusreport_unix_test.go`, `focuslastprop_unix_test.go` (50,000 random reads), `focuspaste_unix_test.go`, pty `cmd/wake/focusscreen_unix_test.go` |
 | Claude JSON airlock | `internal/core/protocol.go` · `wire.go` · `vocabulary.go` · `encode.go` · `localreply.go` (`/model`, `/list-agents`, `/rename` replies, bash mode's `!cmd` records, a skill call's record read back as typed, a local command's invocation record, a peer's relays-others trailer (`peerEvent`); Wake's `Peer` is `peers.go`) · `control.go` (interrupt, mode, rewind, stop, MCP requests and their receipts) · `ask.go` (what a permission request asks: kind, questions, plan) · `account.go` (the signed-in account, a usage limit's reset, the session window, `claude auth status`'s answer) · `state.go` (claude's own word on a session: running, idle or requires_action) |
 | One agent | `internal/core/session.go` · write path `write.go` · argv `argv.go` · ending `ending.go` · process `process.go` · the `/list-agents` one-shot: `process.go`'s `ListAgentsCommand`, `argv.go`'s `listAgentsArgv` |
