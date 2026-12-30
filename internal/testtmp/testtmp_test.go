@@ -153,3 +153,46 @@ func TestNewRefusesAKindTheReaperDoesNotKnow(t *testing.T) {
 		}
 	}
 }
+
+// Widest is what a unix socket path under a scratch directory is budgeted
+// against (103 bytes), so it is the name of the last pid and serial New allows.
+func TestWidestIsTheLongestNameNewMayMake(t *testing.T) {
+	for _, kind := range kinds {
+		if got, want := Widest(kind), len(dirName(kind, 9_999_999, 999_999)); got != want {
+			t.Errorf("Widest(%s) is %d, the name of its last pid and serial is %d bytes", kind, got, want)
+		}
+	}
+}
+
+// A wrong assumption about the kernel's pids, or a run that made a million
+// directories of a kind, fails here and not as a socket path past the limit.
+func TestNewRefusesAPidOrASerialWiderThanWidestAllows(t *testing.T) {
+	prev := serials[Daemon].Load()
+	t.Cleanup(func() { serials[Daemon].Store(prev) })
+	for name, tc := range map[string]struct {
+		pid     int
+		last    uint64 // the serial last handed out, so New takes last+1
+		refused bool
+	}{
+		"a pid of eight digits":    {pid: 10_000_000, last: 0, refused: true},
+		"a serial of seven digits": {pid: 4_194_304, last: 999_999, refused: true},
+		"both past the limit":      {pid: 10_000_000, last: 999_999, refused: true},
+		"a serial far past it":     {pid: 1, last: 1 << 40, refused: true},
+		"the widest name":          {pid: 9_999_999, last: 999_998, refused: false},
+	} {
+		root := t.TempDir()
+		t.Setenv("TMPDIR", root)
+		serials[Daemon].Store(tc.last)
+		dir, err := newFor(Daemon, tc.pid)
+		if (err != nil) != tc.refused {
+			t.Errorf("%s: err = %v, refused should be %v", name, err, tc.refused)
+		}
+		entries, _ := os.ReadDir(root)
+		switch {
+		case tc.refused && len(entries) != 0:
+			t.Errorf("%s: refused, yet %s was made", name, dir)
+		case !tc.refused && len(filepath.Base(dir)) != Widest(Daemon):
+			t.Errorf("%s: %s is not Widest(%s) = %d bytes", name, dir, Daemon, Widest(Daemon))
+		}
+	}
+}
