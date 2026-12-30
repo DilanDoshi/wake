@@ -714,3 +714,28 @@ const teleportGap = "[Tool call result not in this copy"
 
 // IsTeleportGap reports whether a tool result's text is that stand-in.
 func IsTeleportGap(text string) bool { return strings.HasPrefix(strings.TrimSpace(text), teleportGap) }
+
+// teleportNeedsCheckout is what `claude --teleport` says of a session cloned from GitHub when
+// it is run anywhere but in a checkout of that repository: "Run claude --teleport <id> from a
+// checkout of <owner>/<repo>."
+const teleportNeedsCheckout = "from a checkout of "
+
+// TeleportCheckoutRepo is the repository a refused copy-down names, as owner/repo.
+func TeleportCheckoutRepo(text string) (string, bool) {
+	_, rest, ok := strings.Cut(text, teleportNeedsCheckout)
+	if !ok {
+		return "", false
+	}
+	word, _, _ := strings.Cut(strings.TrimSpace(rest), " ")
+	repo := strings.TrimRight(word, ".,;:)")
+	if !repoName.MatchString(repo) {
+		return "", false
+	}
+	return repo, true
+}
+
+// repoName is an owner/repo as GitHub spells them: the characters a name may hold and no path in it.
+var repoName = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_.-]*/[A-Za-z0-9._-]+$`)
+
+// ValidRepoName reports whether s is an owner/repo shaped as GitHub spells one.
+func ValidRepoName(s string) bool { return repoName.MatchString(s) && !strings.Contains(s, "..") }

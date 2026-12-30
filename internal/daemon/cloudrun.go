@@ -17,8 +17,11 @@ type cloudRunner interface {
 	Start(ctx context.Context, dir string, cfg core.CloudStartConfig) (core.CloudStart, error)
 	// Send hands one message to a session, or says why claude refused it.
 	Send(ctx context.Context, id, text string) error
-	// Copy copies a session's conversation down into the file dst, which Wake owns.
-	Copy(ctx context.Context, id, dst string) error
+	// Copy copies a session's conversation down into the file dst, which Wake owns. repo is
+	// the repository the session was cloned from when known ("" otherwise): claude only copies
+	// such a session down from a checkout of it. The repository claude said it needed, if it
+	// said, comes back so the row can keep it.
+	Copy(ctx context.Context, id, repo, dst string) (needs string, err error)
 	// CopyHome copies a session down as a local conversation in dir, a clean checkout of its
 	// repository, and leaves it where claude keeps conversations, so `--resume` finds it. It
 	// returns the local conversation's id.

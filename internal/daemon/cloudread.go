@@ -60,7 +60,8 @@ func (s *server) cloudRead(ctx context.Context, id string) {
 		logf("wake: the cloud directory: %v", err)
 		return
 	}
-	if err := c.runner.Copy(ctx, a.CloudID, fresh); err != nil {
+	repo, err := c.runner.Copy(ctx, a.CloudID, a.Repo, fresh)
+	if err != nil {
 		logf("wake: could not copy %s's cloud conversation down: %v", a.Name, err)
 		c.update(id, func(r *cloudAgent) bool { r.retryAt = timeNow().Add(cloudRetryAfter); return false })
 		return
@@ -77,14 +78,22 @@ func (s *server) cloudRead(ctx context.Context, id string) {
 		return
 	}
 	var kept []core.Event
+	repoChanged := false
 	c.update(id, func(r *cloudAgent) bool {
 		kept = r.withoutEchoes(events)
 		r.copy, r.readAt, r.edge = dst, time.Now(), false
+		if repo != r.Repo { // claude said which repository this session was cloned from
+			r.Repo, repoChanged = repo, true
+			return true
+		}
 		return false
 	})
 	for _, ev := range kept {
 		ev := ev
 		s.broadcast(rpc.Frame{Kind: rpc.FrameEvent, SessionID: id, Event: &ev})
+	}
+	if repoChanged {
+		s.pushStatus()
 	}
 	s.cloudSave(id, dst)
 }

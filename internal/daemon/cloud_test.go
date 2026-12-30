@@ -555,3 +555,23 @@ func TestACloudAgentFromAnEarlierDaemonIsListedOnceAWindowAsks(t *testing.T) {
 		return ok && row.State == rpc.StateWorking && row.Cloud.StateKnown
 	})
 }
+
+func TestTheRepositoryClaudeNamesIsKeptAndAsksTheNextCopyThere(t *testing.T) {
+	fake := installFakeCloud(t)
+	fake.copies = [][]string{transcriptLines(t, "cloud-teleport-running.jsonl")}
+	fake.needsRepo = "acme/web"
+	d := startDaemon(t)
+	c := attach(t, d.socket)
+	id := attachCloud(t, c, "nora")
+	c.await("the repository on the row", func(f rpc.Frame) bool {
+		row, ok := statusRow(f, id)
+		return ok && row.Cloud.Repo == "acme/web"
+	})
+	fake.setRows(core.CloudRow{Name: "nora", State: core.CloudRunning})
+	c.await("working", func(f rpc.Frame) bool { row, ok := statusRow(f, id); return ok && row.State == rpc.StateWorking })
+	cloudWaitFor(t, "a second copy asked in that repository", func() bool {
+		fake.mu.Lock()
+		defer fake.mu.Unlock()
+		return len(fake.copyRepos) >= 2 && fake.copyRepos[len(fake.copyRepos)-1] == "acme/web"
+	})
+}

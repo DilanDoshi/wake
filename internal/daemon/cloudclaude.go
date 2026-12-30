@@ -76,42 +76,103 @@ func (c *claudeCloud) Send(ctx context.Context, id, text string) error {
 	return errors.New("claude answered neither that it took the message nor why not")
 }
 
-// Copy teleports the session into an empty directory Wake made, reads the copy
-// claude wrote under its projects tree and keeps it as dst, removing claude's own.
-// The copy-down needs a local command to make claude write the file; the bare
-// /list-agents is the cheapest, and a run that reached a model is refused.
-func (c *claudeCloud) Copy(ctx context.Context, id, dst string) error {
+// Copy teleports the session into a folder Wake made, reads the copy claude wrote under
+// its projects tree and keeps it as dst, removing claude's own. The copy-down needs a
+// local command to make claude write the file; the bare /list-agents is the cheapest, and
+// a run that reached a model is refused.
+//
+// **A session cloned from GitHub is copied down only from a checkout of that repository**
+// (verified 2.1.358): Wake keeps one bare-bones folder per repository for it (`git init`
+// and an origin, no commits and no fetch: the user's own checkout is never touched), and a
+// session with no repository, or an uploaded one, is copied from an empty folder. A refusal
+// that names the repository it needs is retried once in that folder.
+func (c *claudeCloud) Copy(ctx context.Context, id, repo, dst string) (string, error) {
 	if err := os.MkdirAll(c.workRoot(), 0o700); err != nil {
-		return fmt.Errorf("the cloud directory: %w", err)
+		return "", fmt.Errorf("the cloud directory: %w", err)
 	}
-	work, err := os.MkdirTemp(c.workRoot(), "copy-")
+	needs, tried := repo, map[string]bool{}
+	for range 2 {
+		if tried[needs] {
+			break
+		}
+		tried[needs] = true
+		local, hint, err := c.copyIn(ctx, id, needs)
+		if err == nil {
+			return needs, keepCopy(local, dst)
+		}
+		next, said := core.TeleportCheckoutRepo(hint)
+		switch {
+		case said && next != needs:
+			needs = next
+		case needs != "":
+			needs = "" // an uploaded session wants no repository's folder
+		default:
+			return "", err
+		}
+	}
+	return "", errors.New("claude would not copy that session down from a folder of its repository or from an empty one")
+}
+
+// copyIn runs the copy-down in the folder for repo and returns the local conversation it
+// opened, or what claude said instead.
+func (c *claudeCloud) copyIn(ctx context.Context, id, repo string) (local, said string, err error) {
+	dir, cleanup, err := c.readingDir(ctx, repo)
 	if err != nil {
-		return fmt.Errorf("a directory to copy into: %w", err)
+		return "", "", err
 	}
-	defer func() { _ = os.RemoveAll(work) }()
+	defer cleanup()
 	ctx, cancel := c.s.boundedByDaemon(ctx, cloudCopyDeadline)
 	defer cancel()
 	ask, err := core.EncodeUserMessage(slashPrefix+listAgentsVerb, nil, "", false)
 	if err != nil {
-		return err
+		return "", "", err
 	}
-	cmd := core.TeleportCommand(ctx, work, id)
+	cmd := core.TeleportCommand(ctx, dir, id)
 	cmd.Stdin = bytes.NewReader(ask)
 	var out, errOut capped
 	cmd.Stdout, cmd.Stderr = &out, &errOut
 	runErr := cmd.Run()
 	endGroup(cmd)
 	if core.ModelRan(out.buf.Bytes()) {
-		return errModelTurn
+		return "", "", errModelTurn
 	}
-	local := copiedSessionID(out.buf.Bytes())
-	if local == "" {
-		if runErr != nil {
-			return fmt.Errorf("claude could not copy that session down: %v: %s", runErr, tailOf(errOut.buf.String()))
+	if local = copiedSessionID(out.buf.Bytes()); local != "" {
+		return local, "", nil
+	}
+	said = errOut.buf.String() + " " + out.buf.String()
+	if runErr != nil {
+		return "", said, fmt.Errorf("claude could not copy that session down: %v: %s", runErr, tailOf(said))
+	}
+	return "", said, errors.New("claude copied nothing down")
+}
+
+// readingDir is the folder a copy-down runs in: a made one for a repository, kept between
+// copies, or a fresh empty one, removed after, for none.
+func (c *claudeCloud) readingDir(ctx context.Context, repo string) (string, func(), error) {
+	if repo == "" {
+		dir, err := os.MkdirTemp(c.workRoot(), "copy-")
+		if err != nil {
+			return "", func() {}, fmt.Errorf("a directory to copy into: %w", err)
 		}
-		return errors.New("claude copied nothing down")
+		return dir, func() { _ = os.RemoveAll(dir) }, nil
 	}
-	return keepCopy(local, dst)
+	if !core.ValidRepoName(repo) {
+		return "", func() {}, fmt.Errorf("%q is not a repository name", repo)
+	}
+	dir := filepath.Join(c.workRoot(), "read", strings.ReplaceAll(repo, "/", "__"))
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		return "", func() {}, fmt.Errorf("a folder for %s: %w", repo, err)
+	}
+	if _, err := os.Stat(filepath.Join(dir, ".git")); err != nil {
+		for _, args := range [][]string{{"init", "-q"}, {"remote", "add", "origin", "https://github.com/" + repo}} {
+			cmd := exec.CommandContext(ctx, "git", args...)
+			cmd.Dir = dir
+			if out, err := cmd.CombinedOutput(); err != nil {
+				return "", func() {}, fmt.Errorf("git %s for %s: %v: %s", args[0], repo, err, tailOf(string(out)))
+			}
+		}
+	}
+	return dir, func() {}, nil
 }
 
 // CopyHome is Copy run in the directory the conversation is to continue in, with

@@ -532,7 +532,7 @@ var claudeWireVocabulary = wordSet([]string{
 	"says it was ",
 	// cloud sessions: the row a listing gives one waiting on its operator, the title it
 	// withholds, and the two lines `claude --cloud` prints (cloudreply_test.go).
-	"waiting on a human", "(unnamed session)", "Created cloud session: ", "Resume with: claude ",
+	"waiting on a human", "(unnamed session)", "Created cloud session: ", "Resume with: claude ", "from a checkout of ",
 	// remote_control: the request that makes a headless session list the account's cloud sessions.
 	"remote_control", "[Tool call result not in this copy",
 
@@ -958,7 +958,9 @@ var notNamedByTheAirlock = map[string]string{
 // (EncodeRemoteControl; excused in notInTheCorpus: a request Wake writes, seen live on 2.1.358).
 // 302 → 303: "[Tool call result not in this copy", the stand-in a copied-down session carries for a call
 // that had not finished (IsTeleportGap). cloud-teleport-question.jsonl.
-const policedWordCount = 303
+// 303 → 304: "from a checkout of ", what `claude --teleport` says of a session cloned from GitHub run
+// anywhere but in a checkout of its repository (TeleportCheckoutRepo; excused in notInTheCorpus: stderr).
+const policedWordCount = 304
 
 // notWireVocabulary is every remaining string the airlock names: Wake's own
 // error text and the formatting constants. Import paths are skipped
@@ -1065,6 +1067,7 @@ var notWireVocabulary = wordSet([]string{
 	// cloudreply: the column that marks a cloud row, the start's link line and its
 	// address, the id's shape and Wake's own refusal.
 	"encode remote control", "%w: encode remote control: empty request id or name",
+	`^[A-Za-z0-9][A-Za-z0-9_.-]*/[A-Za-z0-9._-]+$`, "..", ".,;:)",
 	"cloud", "View: ", "claude.ai", "/code/", "claude ", "https", "…",
 	`^session_[A-Za-z0-9]+$`, "claude did not say which cloud session it made: ",
 
@@ -1301,7 +1304,8 @@ func TestNoClaudeWireVocabularyOutsideTheAirlock(t *testing.T) {
 // keeps, and a lint whose word list is half invented would be enforcing
 // somebody's memory of Claude rather than Claude.
 var notInTheCorpus = map[string]string{
-	"remote_control": "a request Wake writes, seen live on 2.1.358 (undocumented); its reply is in no stream recording",
+	"from a checkout of ": "printed to stderr by `claude --teleport`, never in a stream",
+	"remote_control":      "a request Wake writes, seen live on 2.1.358 (undocumented); its reply is in no stream recording",
 	// What `claude --cloud` prints under a terminal: a pty's output, never a stream
 	// (testdata/cloud/start-output.txt).
 	"Created cloud session: ": "printed to a terminal by `claude --cloud`, never in its stream",

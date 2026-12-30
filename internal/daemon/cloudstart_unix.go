@@ -27,8 +27,9 @@ import (
 	"github.com/creack/pty"
 )
 
-// cloudStartDeadline bounds a start: it measured 2 s in a trusted folder.
-const cloudStartDeadline = 60 * time.Second
+// cloudStartDeadline bounds a start: it measured 2 s in a trusted folder. A var only so
+// tests can compress it.
+var cloudStartDeadline = 60 * time.Second
 
 // ptyOutputBytes bounds what a start may print: three short lines and, before them,
 // whatever a question draws.

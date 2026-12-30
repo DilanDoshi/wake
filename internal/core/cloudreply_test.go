@@ -178,3 +178,20 @@ func TestACopiedSessionsStandInForAnUnfinishedResultIsTold(t *testing.T) {
 		t.Error("a result is no stand-in")
 	}
 }
+
+func TestARefusedCopyNamesTheRepositoryItNeedsACheckoutOf(t *testing.T) {
+	for in, want := range map[string]string{
+		"Run claude --teleport session_01A from a checkout of DilanDoshi/wake.": "DilanDoshi/wake",
+		"error: Run it from a checkout of acme/web-app and try again":           "acme/web-app",
+		"from a checkout of a/b": "a/b",
+	} {
+		if got, ok := TeleportCheckoutRepo(in); !ok || got != want {
+			t.Errorf("TeleportCheckoutRepo(%q) = (%q, %v), want (%q, true)", in, got, ok, want)
+		}
+	}
+	for _, bad := range []string{"", "You have uncommitted changes.", "from a checkout of ../etc/passwd", "from a checkout of a/b/c", "from a checkout of "} {
+		if got, ok := TeleportCheckoutRepo(bad); ok {
+			t.Errorf("TeleportCheckoutRepo(%q) = %q, want none", bad, got)
+		}
+	}
+}

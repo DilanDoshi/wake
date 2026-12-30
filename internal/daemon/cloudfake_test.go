@@ -18,20 +18,22 @@ import (
 // lists, what a copy-down holds and what was asked of it, with no claude and no
 // network.
 type fakeCloud struct {
-	mu       sync.Mutex
-	rows     []core.CloudRow
-	rowsErr  error
-	sent     []string
-	sendErr  error
-	started  []core.CloudStartConfig
-	startErr error
-	nextID   string
-	copies   [][]string // each copy-down's transcript lines, in order; the last repeats
-	copied   int
-	copyErr  error
-	homeID   string
-	closed   int
-	copyDirs []string
+	mu        sync.Mutex
+	rows      []core.CloudRow
+	rowsErr   error
+	sent      []string
+	sendErr   error
+	started   []core.CloudStartConfig
+	startErr  error
+	nextID    string
+	copies    [][]string // each copy-down's transcript lines, in order; the last repeats
+	copied    int
+	copyErr   error
+	homeID    string
+	closed    int
+	copyDirs  []string
+	copyRepos []string // the repository each copy-down was asked in
+	needsRepo string   // the repository claude says the session is of
 }
 
 func installFakeCloud(t *testing.T) *fakeCloud {
@@ -80,18 +82,22 @@ func (f *fakeCloud) Send(_ context.Context, id, text string) error {
 	return nil
 }
 
-func (f *fakeCloud) Copy(_ context.Context, _, dst string) error {
+func (f *fakeCloud) Copy(_ context.Context, _, repo, dst string) (string, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
+	f.copyRepos = append(f.copyRepos, repo)
 	if f.copyErr != nil {
-		return f.copyErr
+		return "", f.copyErr
 	}
 	if len(f.copies) == 0 {
-		return errors.New("nothing to copy")
+		return "", errors.New("nothing to copy")
 	}
 	i := min(f.copied, len(f.copies)-1)
 	f.copied++
-	return os.WriteFile(dst, []byte(strings.Join(f.copies[i], "\n")+"\n"), 0o600)
+	if f.needsRepo != "" {
+		repo = f.needsRepo
+	}
+	return repo, os.WriteFile(dst, []byte(strings.Join(f.copies[i], "\n")+"\n"), 0o600)
 }
 
 func (f *fakeCloud) CopyHome(_ context.Context, _, dir string) (string, error) {
