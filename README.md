@@ -156,7 +156,7 @@ Flags on the verbs that start a session (`new`, `manager`):
 --debug-file <name>       per-session debug log, placed beside the socket
 --debug <categories>      narrow those categories (refused without --debug-file)
 --bypass-permissions      let ⇧⇥ reach bypass for this agent, with a confirm before plan and bypass (`new` and `/new`, refused on `manager`; it still starts in auto)
---cloud [<link>]          run it on Claude's cloud, or take up the session an address or id names (`new` and `/new`); with --repo <owner/name>, --env <id>, --instructions <path>, --save <dir> and --task <words>
+--cloud [<link>]          run it on Claude's cloud, or take up the session an address or id names (`new` and `/new`); with --env <id>, --instructions <path>, --save <dir> and --task <words> (--env and --instructions not with a link), and --title <word> with a link
 ```
 
 ### Inside main chat

@@ -25,6 +25,8 @@ const (
 	cloudMode
 	cloudFork
 	cloudMCP
+	cloudBang
+	cloudWorkflows
 )
 
 // cloudRefusals is what each verb cannot do to a cloud agent, and where to go for it.
@@ -34,6 +36,8 @@ var cloudRefusals = map[cloudAction]string{
 	cloudMode:      "has no permission mode to change from here; open it in the Claude app (" + appVerb + ")",
 	cloudFork:      "cannot be forked from here; " + homeVerb + " brings it here as a local agent, which can be",
 	cloudMCP:       "has no MCP servers to list from here; open it in the Claude app (" + appVerb + ")",
+	cloudBang:      "cannot run a !command: it has no directory on this machine; open it in the Claude app (" + appVerb + ")",
+	cloudWorkflows: "has no workflows to list from here; open it in the Claude app (" + appVerb + ")",
 }
 
 // cloudRefusal is the sentence for doing verb to this agent, or "" for a local one.

@@ -149,7 +149,7 @@ func (a App) awayGlyph(id string) string {
 	case a.fleet.done(id):
 		return turnDoneGlyph
 	}
-	return glyphOf(ag.State)
+	return glyphOf(stateWordOf(ag))
 }
 
 // away is /away, in main chat or a team's chat.

@@ -131,3 +131,18 @@ func TestAClosedCloudConversationIsWatchedNoMoreAndAgainWhenReopened(t *testing.
 		t.Errorf("reopening wrote %v, want one", got)
 	}
 }
+
+// A message costs nothing when no pane on screen is a cloud conversation, whatever the roster holds.
+func TestAMessageAllocatesNothingWhenNoDrawnPaneIsACloudConversation(t *testing.T) {
+	a := watchedRoom(t) // a cloud row on the roster, and only main chat drawn
+	drawn := a.drawnIDs()
+	if allocs := testing.AllocsPerRun(100, func() { a.dueCloudWatch(heartbeatMsg{}, drawn) }); allocs != 0 {
+		t.Errorf("a heartbeat with no cloud pane drawn allocated %v times", allocs)
+	}
+	told := a.openDMWith("c1", "nora")
+	told, _ = watchesOf(t, told, tea.WindowSizeMsg{Width: 160, Height: 40})
+	drawn = told.drawnIDs()
+	if allocs := testing.AllocsPerRun(100, func() { told.dueCloudWatch(tea.WindowSizeMsg{}, drawn) }); allocs != 0 {
+		t.Errorf("a message with the cloud pane already told of allocated %v times", allocs)
+	}
+}

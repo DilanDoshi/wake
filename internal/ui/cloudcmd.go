@@ -18,6 +18,7 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 
+	"github.com/DilanDoshi/wake/internal/core"
 	"github.com/DilanDoshi/wake/internal/notice"
 	"github.com/DilanDoshi/wake/internal/rpc"
 )
@@ -42,6 +43,10 @@ const (
 	teamFlag          = "--team"
 )
 
+// cloudAppAddress is where the Claude app shows a session, before its id: the host and path
+// core.CloudIDFromLink reads (a test holds the two to each other).
+const cloudAppAddress = "https://claude.ai/code/"
+
 // appOpen opens a cloud session's address. A var so a test can stand in for the browser.
 var appOpen = openCloudApp
 
@@ -65,12 +70,15 @@ func (a App) openApp(arg string) (App, tea.Cmd) {
 	if !ok {
 		return a, nil
 	}
-	if agent.cloud.url == "" {
+	id, ok := core.CloudIDFromLink(agent.cloud.url)
+	if !ok {
 		notice.Report(appNoAddress, agentPrefix, agent.Name)
 		return a, nil
 	}
 	notice.Report(appOpening, agentPrefix, agent.Name)
-	name, url := agent.Name, agent.cloud.url
+	// The address is rebuilt from the id the report's one was read for, never handed on as the
+	// daemon wrote it: what the opener gets is Wake's own spelling of a Claude app address.
+	name, url := agent.Name, cloudAppAddress+id
 	return a, func() tea.Msg {
 		if err := appOpen(url); err != nil {
 			notice.Report(appFailed, agentPrefix, name, err)
@@ -96,7 +104,7 @@ func (a App) cloudSettings(arg string) (App, tea.Cmd) {
 	fields := strings.Fields(arg)
 	if len(fields) == 0 {
 		notice.Report("%s", cloudSettingsText(a.daemon.cloud))
-		return a, nil
+		return a.clearDraft(), nil
 	}
 	setting, err := parseCloudSetting(fields)
 	if err != nil {

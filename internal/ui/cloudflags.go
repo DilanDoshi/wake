@@ -2,7 +2,7 @@ package ui
 
 // The shapes a cloud verb's words may take, checked here before a socket is dialled
 // (the daemon checks them again): `/new --cloud`, `/cloud` and `wake new --cloud` all read
-// them, so a path, a repository and an id are fenced once. Exported for cmd/wake's.
+// them, so a path, an environment id and a title are fenced once. Exported for cmd/wake's.
 
 import (
 	"errors"
@@ -11,6 +11,7 @@ import (
 	"regexp"
 	"strings"
 	"unicode"
+	"unicode/utf8"
 
 	"github.com/DilanDoshi/wake/internal/core"
 )
@@ -28,11 +29,10 @@ const (
 )
 
 var (
-	// cloudRepoShape is an owner/name as GitHub spells one.
-	cloudRepoShape = regexp.MustCompile(`^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})/[A-Za-z0-9._-]{1,100}$`)
-
-	// cloudEnvShape is a cloud environment's id: one bounded token.
-	cloudEnvShape = regexp.MustCompile(`^[A-Za-z0-9_-]{1,100}$`)
+	// cloudEnvShape is a cloud environment's id, spelled as the daemon's own fence spells it
+	// (daemon/cloudspawn.go's cloudEnvironmentID): one bounded token, since it goes onto claude's
+	// command line. The two are held together by a test that reads that file.
+	cloudEnvShape = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$`)
 )
 
 // ValidCloudPath is a path as the daemon wants it: absolute (a leading ~ is this
@@ -58,18 +58,10 @@ func ValidCloudPath(what, typed string) (string, error) {
 	return typed, nil
 }
 
-// ValidCloudRepo is an owner/name, or why not.
-func ValidCloudRepo(typed string) error {
-	if !cloudRepoShape.MatchString(typed) {
-		return fmt.Errorf("%q is not a repository: an owner and a name, as in acme/widgets", typed)
-	}
-	return nil
-}
-
 // ValidCloudEnv is an environment id, or why not.
 func ValidCloudEnv(typed string) error {
 	if !cloudEnvShape.MatchString(typed) {
-		return fmt.Errorf("%q is not an environment id: letters, digits, dash and underscore, at most 100", typed)
+		return fmt.Errorf("%q is not an environment id: a letter or digit, then letters, digits, dash and underscore, at most 64 in all", typed)
 	}
 	return nil
 }
@@ -83,6 +75,25 @@ func ValidCloudTask(typed string) error {
 		return errors.New("a task cannot hold a control character")
 	case len(typed) > maxCloudTask:
 		return fmt.Errorf("a task is at most %d characters, got %d", maxCloudTask, len(typed))
+	}
+	return nil
+}
+
+// maxCloudTitle bounds the title an attached session is found by.
+const maxCloudTitle = 100
+
+// ValidCloudTitle is the title an attached session is listed under: one token, no control
+// character, at most maxCloudTitle runes. The cloud listing finds a session by its title.
+func ValidCloudTitle(typed string) error {
+	switch {
+	case typed == "":
+		return errors.New("a title needs a word")
+	case strings.IndexFunc(typed, unicode.IsSpace) >= 0:
+		return fmt.Errorf("a title is one word, got %q", typed)
+	case strings.IndexFunc(typed, unicode.IsControl) >= 0:
+		return errors.New("a title cannot hold a control character")
+	case utf8.RuneCountInString(typed) > maxCloudTitle:
+		return fmt.Errorf("a title is at most %d characters, got %d", maxCloudTitle, utf8.RuneCountInString(typed))
 	}
 	return nil
 }

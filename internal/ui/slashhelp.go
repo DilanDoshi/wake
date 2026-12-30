@@ -61,7 +61,7 @@ func upperFirst(s string) string {
 
 var commandHelp = map[string]commandHelpLine{
 	resumeCommand:          {"[<name>|<team>|" + resumeAll + "]", "bring a parked session, or a team's parked ones, back; bare opens a picker: ⇥ ticks a row, ⌃A every row shown, ↵ brings them back", "Bring a parked session or a team's parked ones back; bare opens a picker"},
-	newCommand:             {"[<name>] [" + dirKeyword + " <dir>] [flags]", "start an agent without leaving this chat (in a team chat it joins that team); flags: " + strings.Join(newFlagNames(), " "), "Start an agent without leaving this chat; takes spawn flags"},
+	newCommand:             {"[<name>] [" + dirKeyword + " <dir>] [flags]", "start an agent without leaving this chat (in a team chat it joins that team); flags: " + strings.Join(newFlagNames(), " ") + "; a flag's value is one word, so a path with a space goes through `wake new`", "Start an agent without leaving this chat; takes spawn flags"},
 	nameCommand:            {"<new-name>", "rename a session", menuAsHelp},
 	taskCommand:            {"<what it is on>", "set the label beside a session's name", "Set the label beside a session's name"},
 	colorCommand:           {"<colour>", "an identity hue (" + strings.Join(rpc.ColorNames, " ") + "), or " + rpc.ColorNone + " to clear", "Give a session an identity colour, or clear it"},

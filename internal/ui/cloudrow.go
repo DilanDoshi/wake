@@ -64,6 +64,18 @@ func (a Agent) cloudWaiting() bool {
 	return a.cloud != nil && a.cloud.known && (a.cloud.waiting || a.State == rpc.StateBlocked)
 }
 
+// stateWordOf is the state a surface says of an agent: its own, except for a cloud agent
+// whose state claude has not said, which is no state the roster knows (cloudUnknownCount).
+// Every surface that draws a state word or glyph reads it through here (the roster, the
+// strip, the board, a tile, /status, the jump box and the away picker), so none of them
+// can call an unknown state idle.
+func stateWordOf(a Agent) string {
+	if a.cloudUnknown() {
+		return cloudUnknownCount
+	}
+	return a.State
+}
+
 // showsTool is whether the line under a name is the agent's own tool call. A cloud
 // agent has none to show: a conversation copied down brings calls that are over.
 func showsTool(a Agent) bool { return a.Tool != "" && a.cloud == nil }

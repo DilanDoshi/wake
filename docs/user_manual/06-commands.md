@@ -221,15 +221,18 @@ one turn later — which is why those two stay shell-only, refused with the usag
 ignored.
 
 **Cloud agents.** `/new nora --cloud` (or `wake new nora --cloud`) starts an agent on Claude's cloud
-instead of here; `--cloud <link>` (a `claude.ai/code` address or a `session_…` id) takes up one you
-started in the Claude app. `--repo <owner/name>`, `--env <id>`, `--instructions <absolute path>`,
-`--save <absolute dir>` and `--task <words>` (every word after it is the task) say where, with what and
-on what, and each needs `--cloud`; `--cloud` itself refuses `--worktree`, `--add-dir`, `--debug`,
-`--debug-file`, `--max-budget-usd`, `--fallback-model` and `--bypass-permissions`, which are about a process
-on this machine, and `manager`. A cloud agent is a row like any other (a cloud mark, its state in words, `waiting
+instead of here, on the repository of the directory it is started in; `--cloud <link>` (a `claude.ai/code`
+address or a `session_…` id) takes up one you started in the Claude app. `--env <id>`,
+`--instructions <absolute path>`, `--save <absolute dir>` and `--task <words>` (every word after it is the
+task) say with what and on what, and each needs `--cloud`. A session you take up is already running, so
+`--env` and `--instructions` mean nothing beside a link; its `--task` is sent to it as its next message,
+and `--title <word>` names the title it is found by in the cloud listing (only with a link). `--cloud` itself
+refuses `--worktree`, `--add-dir`, `--debug`, `--debug-file`, `--max-budget-usd`, `--fallback-model` and
+`--bypass-permissions`, which are about a process on this machine, and `manager`. A path given to `/new` is
+one word, so one with a space in it goes through `wake new`. A cloud agent is a row like any other (a cloud mark, its state in words, `waiting
 in the Claude app` when it asks you something, `state unknown` when claude has not said), it takes messages
-and `/quit`, and Wake says so before a key does anything local to one: `⌃C`, `esc`, `⇧⇥`, `/fork`, `/mcp` and
-a team's `/park` and `/pause` leave it alone. `/app` opens it in the Claude app, `/home` brings it home, and
+and `/quit`, and Wake says so before a key does anything local to one: `⌃C`, `esc`, `⇧⇥`, `/fork`, `/mcp`,
+`/workflows`, a `!command` and a team's `/park` and `/pause` leave it alone. `/app` opens it in the Claude app, `/home` brings it home, and
 `⌃Q` names the cloud agents it leaves running, since they go on using your plan.
 
 Two differences from the shell. A flag's value is a **single word** here, so a directory with a

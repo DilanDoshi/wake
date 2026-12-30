@@ -14,6 +14,7 @@ package ui
 
 import (
 	"maps"
+	"slices"
 	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
@@ -24,38 +25,44 @@ import (
 // cloudWatchFailed names the write that could not happen, for the notice row.
 const cloudWatchFailed = "telling the daemon which cloud conversation is on screen"
 
-// anyCloud reports whether the fleet holds a cloud row, a scan of a map, so a
-// window with none pays nothing per message.
-func (f Fleet) anyCloud() bool {
-	for _, a := range f.agents {
-		if a.IsCloud() {
-			return true
-		}
-	}
-	return false
-}
-
-// dueCloudWatch is the seam's half: the watch frames this message owes, in one write.
-func (a App) dueCloudWatch(msg tea.Msg) (App, tea.Cmd) {
-	if a.windowBlurred || (!a.fleet.anyCloud() && len(a.cloudWatched) == 0) {
+// dueCloudWatch is the seam's half: the watch frames this message owes, in one write. It reads the
+// panes the seam already measured (drawn), looks each up without copying its agent, and allocates
+// only when a pane is to be told of or has been let go: a window with cloud rows on the roster and
+// none on screen pays a lookup per drawn pane and nothing else.
+func (a App) dueCloudWatch(msg tea.Msg, drawn []string) (App, tea.Cmd) {
+	if a.windowBlurred {
 		return a, nil
 	}
 	_, beat := msg.(heartbeatMsg)
 	now := clock()
-	held := map[string]time.Time{}
 	var frames []rpc.Frame
-	for _, id := range a.drawnIDs() {
-		if !a.isCloud(id) {
+	for _, id := range drawn {
+		if !a.fleet.agents[id].IsCloud() {
 			continue
 		}
-		last, told := a.cloudWatched[id]
-		if !told || beat && now.Sub(last) >= rpc.CloudWatchEvery {
-			frames, last = append(frames, rpc.Frame{Kind: rpc.FrameCloudWatch, SessionID: id}), now
+		if last, told := a.cloudWatched[id]; !told || beat && now.Sub(last) >= rpc.CloudWatchEvery {
+			frames = append(frames, rpc.Frame{Kind: rpc.FrameCloudWatch, SessionID: id})
 		}
-		held[id] = last
 	}
-	if !maps.Equal(held, a.cloudWatched) {
-		a.cloudWatched = held
+	var gone []string
+	for id := range a.cloudWatched {
+		if !slices.Contains(drawn, id) {
+			gone = append(gone, id)
+		}
 	}
+	if len(frames) == 0 && len(gone) == 0 {
+		return a, nil
+	}
+	told := maps.Clone(a.cloudWatched)
+	if told == nil {
+		told = map[string]time.Time{}
+	}
+	for _, f := range frames {
+		told[f.SessionID] = now
+	}
+	for _, id := range gone {
+		delete(told, id)
+	}
+	a.cloudWatched = told
 	return a, a.write(cloudWatchFailed, frames...)
 }

@@ -60,10 +60,11 @@ func (a App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	next, upgrade := next.dueUpdateCheck(msg)
 	next, title := next.dueTitle()
 	next, ping := next.duePing()
-	next, watch := next.dueCloudWatch(msg)
 	next = next.helpLaidOut()
 	next = next.rosterSettled(a)
-	next = next.left(a.drawnIDs(), next.drawnIDs()).unseenTold()
+	drawn := next.drawnIDs()
+	next = next.left(a.drawnIDs(), drawn).unseenTold()
+	next, watch := next.dueCloudWatch(msg, drawn)
 	next = next.rewindowed()
 	next = next.awayOffered(msg, was)
 	if ask == nil && roomAsk == nil && searchAsk == nil && blink == nil && linger == nil && upgrade == nil && title == nil && prsStop == nil && ping == nil && watch == nil {

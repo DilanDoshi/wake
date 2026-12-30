@@ -315,9 +315,6 @@ func (r Roster) At(agents []Agent, subs subsOf, width, height, y int) (rosterSpo
 // rowGlyphOf is the glyph a row opens with. **It is the one place a roster row reads the
 // clock** (rowmemo.go keeps a row's lines under it).
 func (r Roster) rowGlyphOf(a Agent, subRunning bool) string {
-	if a.cloudUnknown() {
-		return unknownGlyph // claude has not said, so no state glyph is true
-	}
 	glyph := rowGlyph(a, turnDone(a, subRunning))
 	// Only a working row, as the DM and the room draw it: a turn the daemon reads
 	// as idle (a peer's message, a background task's note) is pruned on the next
@@ -601,6 +598,9 @@ const toolIndent = 2
 // already running when this client attached, and animating it from the zero
 // time would freeze every such row on one frame. done is Fleet.done's answer.
 func rowGlyph(a Agent, done bool) string {
+	if a.cloudUnknown() {
+		return unknownGlyph // claude has not said, so no state glyph is true
+	}
 	if a.State == rpc.StateWorking && !a.startedAt.IsZero() {
 		return heartbeatGlyph(turnAge(a.State, a.startedAt))
 	}

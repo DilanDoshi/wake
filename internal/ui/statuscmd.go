@@ -96,7 +96,7 @@ func (a App) statusView(id string, width, height int, over string) string {
 // statusRows are the facts, label and value, built from what the status bar and
 // the banner already say; a fact this window does not hold is left out.
 func (a App) statusRows(agent Agent, v StatusView) [][2]string {
-	rows := [][2]string{{"Name", agent.Name + " · " + agent.State}, {"Session ID", agent.ID}}
+	rows := [][2]string{{"Name", agent.Name + " · " + stateWordOf(agent)}, {"Session ID", agent.ID}}
 	if agent.IsCloud() {
 		return append(rows, a.cloudStatusRows(agent, v)...)
 	}

@@ -280,6 +280,7 @@ const newUsage = newVerb + " [name] [" + dirKeyword + " <dir>]" +
 	budgetNewFlag + " <usd> · " + fallbackNewFlag + " <m,m> · " + bypassNewFlag
 
 // cloudNewUsage is the cloud words, said where one of them is refused: the usage line above fills the
-// notice row at 200 columns, and the manual and /wake-help have every flag.
-const cloudNewUsage = newVerb + " <name> " + cloudFlag + " [<link>] [" + repoFlag + " <owner/name>] [" + envFlag + " <id>] [" +
-	instructionsFlag + " <path>] [" + saveFlag + " <dir>] [" + taskFlag + " <words>]"
+// notice row at 200 columns, and the manual and /wake-help have every flag. A path here is one word,
+// as every /new flag's value is: one with a space in it goes through `wake new`, which has a shell.
+const cloudNewUsage = newVerb + " <name> " + cloudFlag + " [<link> [" + titleFlag + " <word>]] [" + envFlag + " <id>] [" +
+	instructionsFlag + " <path>] [" + saveFlag + " <dir>] [" + taskFlag + " <words>]; a path takes no spaces here, use wake new for one that has them"

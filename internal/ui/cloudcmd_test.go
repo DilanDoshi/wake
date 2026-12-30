@@ -4,6 +4,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/DilanDoshi/wake/internal/core"
 	"github.com/DilanDoshi/wake/internal/notice"
 	"github.com/DilanDoshi/wake/internal/rpc"
 )
@@ -150,5 +151,22 @@ func TestCloudSettingsRefuseABadShapeBeforeASocketIsDialled(t *testing.T) {
 func TestACloudPathHoldsNoControlCharacter(t *testing.T) {
 	if _, err := ValidCloudPath("the save directory", "/tmp/a\x07b"); err == nil || !strings.Contains(err.Error(), "control") {
 		t.Errorf("a path with a bell is %v", err)
+	}
+}
+
+// What the opener gets is rebuilt from the session's id, not the report's string as written.
+func TestAppOpensTheCanonicalAddressNotTheReportsString(t *testing.T) {
+	if id, ok := core.CloudIDFromLink(cloudAppAddress + "session_01AbCd"); !ok || id != "session_01AbCd" {
+		t.Fatalf("cloudAppAddress is not the address core reads: %q %v", id, ok)
+	}
+	opened := openedApp(t)
+	a := cloudRoom(t).withRoster(rpc.SessionStatus{ID: "c1", Name: "nora", Team: "backend", State: rpc.StateWorking, Dir: "/tmp/harbor",
+		Cloud: &rpc.CloudStatus{ID: "session_01Nora", URL: "https://claude.ai/code/session_01Nora?from=cli&m=0", StateKnown: true}})
+	_, cmd := a.withDraft(appVerb + " @nora").submit(false)
+	if cmd != nil {
+		cmd()
+	}
+	if len(*opened) != 1 || (*opened)[0] != "https://claude.ai/code/session_01Nora" {
+		t.Errorf("opened %v, want the canonical address without the query", *opened)
 	}
 }

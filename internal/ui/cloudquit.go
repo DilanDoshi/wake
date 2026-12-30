@@ -24,8 +24,10 @@ func (a App) cloudRunning() []string {
 	return names
 }
 
-// CloudRunningWords is that sentence's clause, "; 2 cloud agents keep running, using
-// your plan: nora, luca", or nothing when there are none. Exported for cmd/wake's exit line.
+// CloudRunningWords is that sentence, " 2 cloud agents keep running, using your plan:
+// nora, luca.", or nothing when there are none. It is a sentence of its own, put after
+// WayBack's, so the interrupt that sentence may name cannot read as about them. Exported
+// for cmd/wake's exit line.
 func CloudRunningWords(names []string) string {
 	if len(names) == 0 {
 		return ""
@@ -34,5 +36,16 @@ func CloudRunningWords(names []string) string {
 	if len(names) == 1 {
 		verb = "keeps"
 	}
-	return "; " + plural(len(names), "cloud agent") + " " + verb + " running, using your plan: " + strings.Join(names, ", ")
+	return " " + plural(len(names), "cloud agent") + " " + verb + " running, using your plan: " + strings.Join(names, ", ") + "."
+}
+
+// withCloudFirst puts the cloud sentence first on the notice row, which cuts what does not fit and
+// whose way back is long; the exit line, printed whole, puts the same sentence after its way back
+// (cmd/wake's parkAllLine). Either way the interrupt the way back names cannot read as about them.
+func withCloudFirst(notice string, names []string) string {
+	cloud := strings.TrimSpace(CloudRunningWords(names))
+	if cloud == "" {
+		return notice
+	}
+	return cloud + " " + upperFirst(notice)
 }

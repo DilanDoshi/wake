@@ -34,11 +34,11 @@ const (
 
 	// The cloud words, spelled as /new spells them (internal/ui/newflags.go).
 	cloudFlag        = "--cloud"
-	repoFlag         = "--repo"
 	envFlag          = "--env"
 	instructionsFlag = "--instructions"
 	saveFlag         = "--save"
 	taskFlag         = "--task"
+	titleFlag        = "--title"
 )
 
 // spawningVerbs are the verbs that start a session, and so the verbs a spawn
@@ -91,13 +91,14 @@ type spawnOpts struct {
 	AllowBypass bool
 
 	// Cloud starts the session on Claude's cloud instead of here, and the rest say what with:
-	// a session to take up (CloudAttach), the repository and environment it runs in, the
-	// instructions file and save directory for this one start, and the task it starts on.
+	// a session to take up (CloudAttach) and the title it is found by (CloudTitle, only with
+	// one), the environment it runs in, the instructions file and save directory for this one
+	// start, and the task it starts on.
 	// Flat fields rather than a rpc.CloudFrame so TestEverySpawnOptReachesTheSpawnFrame can
 	// mark each one; requestSpawn builds the frame's from them.
 	Cloud             bool
 	CloudAttach       string
-	CloudRepo         string
+	CloudTitle        string
 	CloudEnv          string
 	CloudInstructions string
 	CloudSave         string
@@ -234,17 +235,12 @@ var knownFlags = []spawnFlag{
 		return true
 	}},
 	{
-		name:   repoFlag,
-		into:   func(o *spawnOpts) *string { return &o.CloudRepo },
-		valid:  func(v string) bool { return ui.ValidCloudRepo(v) == nil },
-		legal:  func() string { return "an owner and a name, as in acme/widgets" },
-		notFor: []string{cmdManager},
-	},
-	{
-		name:   envFlag,
-		into:   func(o *spawnOpts) *string { return &o.CloudEnv },
-		valid:  func(v string) bool { return ui.ValidCloudEnv(v) == nil },
-		legal:  func() string { return "a cloud environment's id: letters, digits, dash and underscore, at most 100" },
+		name:  envFlag,
+		into:  func(o *spawnOpts) *string { return &o.CloudEnv },
+		valid: func(v string) bool { return ui.ValidCloudEnv(v) == nil },
+		legal: func() string {
+			return "a cloud environment's id: a letter or digit, then letters, digits, dash and underscore, at most 64 in all"
+		},
 		notFor: []string{cmdManager},
 	},
 	{
@@ -259,6 +255,13 @@ var knownFlags = []spawnFlag{
 		into:   func(o *spawnOpts) *string { return &o.CloudSave },
 		valid:  validCloudPath,
 		legal:  func() string { return "the absolute path of a directory this session's conversation is copied into" },
+		notFor: []string{cmdManager},
+	},
+	{
+		name:   titleFlag,
+		into:   func(o *spawnOpts) *string { return &o.CloudTitle },
+		valid:  func(v string) bool { return ui.ValidCloudTitle(v) == nil },
+		legal:  func() string { return "one word, the title the attached session is found by in the cloud listing" },
 		notFor: []string{cmdManager},
 	},
 	{
@@ -362,6 +365,10 @@ func cloudAgrees(opts spawnOpts, used []*spawnFlag) error {
 			return fmt.Errorf("%s needs %s: it says where a cloud agent starts, and this is no cloud agent", flag.name, cloudFlag)
 		case slices.Contains(notForCloud, flag.name) && opts.Cloud:
 			return fmt.Errorf("%s cannot be combined with %s: a cloud session runs on Claude's machines, not on this one", cloudFlag, flag.name)
+		case slices.Contains(notForAttach, flag.name) && opts.CloudAttach != "":
+			return fmt.Errorf("%s has no meaning with %s <link>: an attached session is already running", flag.name, cloudFlag)
+		case flag.name == titleFlag && opts.CloudAttach == "":
+			return fmt.Errorf("%s is for %s <link>: it names the title an attached session is found by", flag.name, cloudFlag)
 		}
 	}
 	return nil
@@ -369,8 +376,11 @@ func cloudAgrees(opts spawnOpts, used []*spawnFlag) error {
 
 // cloudWords mean something only beside --cloud, and notForCloud are about a process on this machine.
 var (
-	cloudWords  = []string{repoFlag, envFlag, instructionsFlag, saveFlag, taskFlag}
+	cloudWords  = []string{envFlag, instructionsFlag, saveFlag, taskFlag, titleFlag}
 	notForCloud = []string{worktreeFlag, addDirFlag, debugFlag, debugFileFlag, budgetFlag, fallbackFlag, bypassFlag}
+
+	// notForAttach say where and with what a session starts: an attached one is already running.
+	notForAttach = []string{envFlag, instructionsFlag}
 )
 
 // flagNamed is the flag this word is, or nil for a word that is not one.
@@ -434,7 +444,7 @@ func (o spawnOpts) cloudFrame() *rpc.CloudFrame {
 		return nil
 	}
 	return &rpc.CloudFrame{
-		Attach: o.CloudAttach, Repo: o.CloudRepo, Environment: o.CloudEnv,
+		Attach: o.CloudAttach, Environment: o.CloudEnv,
 		Instructions: o.CloudInstructions, SaveDir: o.CloudSave, Task: o.CloudTask,
 	}
 }

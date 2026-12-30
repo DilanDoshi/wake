@@ -129,7 +129,7 @@ func TestEveryNewFlagReachesTheSpawnFrame(t *testing.T) {
 
 	// The cloud words cannot share this draft: --cloud refuses every flag above, being about a process
 	// on this machine. newcloud_test.go's TestNewCloudCarriesItsWordsToTheFrame holds them to the frame.
-	cloudFields := map[string]bool{"Cloud": true, "Words": true}
+	cloudFields := map[string]bool{"Cloud": true, "Words": true, "Title": true}
 	fields := reflect.TypeOf(newFlags{})
 	for i := range fields.NumField() {
 		if _, ok := want[fields.Field(i).Name]; !ok && !cloudFields[fields.Field(i).Name] {

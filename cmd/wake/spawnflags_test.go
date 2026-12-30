@@ -236,11 +236,11 @@ func legalArgsFor(t *testing.T, flag spawnFlag) []string {
 		bypassFlag:    {bypassFlag},
 
 		cloudFlag:        {cloudFlag},
-		repoFlag:         {repoFlag, "acme/widgets"},
 		envFlag:          {envFlag, "env_01Abc"},
 		instructionsFlag: {instructionsFlag, "/tmp/harbor/in.md"},
 		saveFlag:         {saveFlag, "/tmp/harbor/out"},
 		taskFlag:         {taskFlag, "fix", "the", "test"},
+		titleFlag:        {titleFlag, "nora-fix"},
 	}
 	args, ok := legal[flag.name]
 	if !ok {
@@ -261,7 +261,11 @@ func legalArgsFor(t *testing.T, flag spawnFlag) []string {
 	}
 	if slices.Contains(cloudWords, flag.name) {
 		// A cloud word is legal only after the --cloud it describes, and --task takes the
-		// rest of the line, so the switch goes first.
+		// rest of the line, so the switch goes first. --title names an attached session's
+		// title, so it goes with an address to attach.
+		if flag.name == titleFlag {
+			return append([]string{cloudFlag, "session_01AbCd"}, args...)
+		}
 		return append([]string{cloudFlag}, args...)
 	}
 	return args

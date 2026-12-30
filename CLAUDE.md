@@ -201,8 +201,8 @@ screen-scrapes** — all state comes from structured JSON on stdout.
   model, context or mode). **`/app [@who]`** opens `Cloud.URL` through `openurl.go`'s own fence (`cloudArgv`: only an address `core.CloudIDFromLink` reads, never fetched; no
   key, since every free chord collides with Claude Code's or the terminal's), **`/home [@who]`** sends `FrameCloudHome`, **`/cloud`** shows `Status.CloudSettings` and
   `/cloud instructions <path>|none [--team <t>]`, `/cloud save <dir>|off` send `FrameCloudConfig` (`cloudcmd.go`; shapes fenced once in `cloudflags.go`, exported for
-  `cmd/wake`). **`/new <name> --cloud`** and `wake new <name> --cloud` start one (`--cloud <link>` takes one up; `--repo`, `--env`, `--instructions`, `--save` and
-  `--task <rest of the line>` need `--cloud`; `--cloud` refuses `--worktree`, `--add-dir`, `--debug*`, `--max-budget-usd`, `--fallback-model`, `--bypass-permissions` and `manager`: the two
+  `cmd/wake`). **`/new <name> --cloud`** and `wake new <name> --cloud` start one (`--cloud <link>` takes one up, and then refuses `--env` and `--instructions` and takes `--title <word>`; `--env`, `--instructions`, `--save` and
+  `--task <rest of the line>` need `--cloud`, the repository being the directory's own origin; `--cloud` refuses `--worktree`, `--add-dir`, `--debug*`, `--max-budget-usd`, `--fallback-model`, `--bypass-permissions` and `manager`: the two
   grammars are `newflags.go`'s table and `spawnflags.go`'s, held equal by the manual). **A local-only verb on a cloud agent says so before it does anything** (`cloudrefusal.go`'s
   `cloudRefusal`, the one helper: `⌃C`/`/park`, `esc`, `⇧⇥`, `/fork`, `/mcp`, `/pause`, and `esc esc` never arms; a team's `/park` and `/pause` skip its cloud members and name
   them); `/quit` works and says the session keeps running and using the plan. **`⌃Q` counts none as parked or carried forward and names them** (`Parking 2 agents; 2 cloud agents

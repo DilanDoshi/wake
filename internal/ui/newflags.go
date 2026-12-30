@@ -51,11 +51,11 @@ const (
 	// Claude's cloud (or takes up one whose address follows it); the rest say where and
 	// what, and --task takes the rest of the line, as `in <dir>` does.
 	cloudFlag        = "--cloud"
-	repoFlag         = "--repo"
 	envFlag          = "--env"
 	instructionsFlag = "--instructions"
 	saveFlag         = "--save"
 	taskFlag         = "--task"
+	titleFlag        = "--title"
 )
 
 // newFlags is what `/new` collected out of the draft.
@@ -68,9 +68,11 @@ type newFlags struct {
 	FallbackModel string
 	AllowBypass   bool
 
-	// Cloud starts the agent on Claude's cloud, and Words is what it is started with.
+	// Cloud starts the agent on Claude's cloud, and Words is what it is started with. Title is the
+	// title an attached session is listed under (--title, only with an attach).
 	Cloud bool
 	Words rpc.CloudFrame
+	Title string
 }
 
 // takeNewFlags strips the flags out of the words and returns the rest, so the
@@ -145,8 +147,10 @@ type newFlag struct {
 	// rest takes every word after the flag, as `in <dir>` takes its directory.
 	rest func(*newFlags, []string) error
 	// cloudOnly flags mean something only beside --cloud, and notCloud flags are about a
-	// process on this machine, which a cloud session is not.
-	cloudOnly, notCloud bool
+	// process on this machine, which a cloud session is not. An attached session is already
+	// running, so noAttach flags (where and with what it starts) mean nothing beside
+	// `--cloud <link>`, and attachOnly ones mean nothing without one.
+	cloudOnly, notCloud, noAttach, attachOnly bool
 }
 
 // newFlagNamed is the flag this word is, or nil for a word that is not one.
@@ -216,19 +220,13 @@ var newFlagTable = []newFlag{
 		f.Words.Attach = next
 		return true
 	}},
-	{name: repoFlag, cloudOnly: true, take: func(f *newFlags, v string) error {
-		if err := ValidCloudRepo(v); err != nil {
-			return err
-		}
-		return once(&f.Words.Repo, v)
-	}},
-	{name: envFlag, cloudOnly: true, take: func(f *newFlags, v string) error {
+	{name: envFlag, cloudOnly: true, noAttach: true, take: func(f *newFlags, v string) error {
 		if err := ValidCloudEnv(v); err != nil {
 			return err
 		}
 		return once(&f.Words.Environment, v)
 	}},
-	{name: instructionsFlag, cloudOnly: true, take: func(f *newFlags, v string) error {
+	{name: instructionsFlag, cloudOnly: true, noAttach: true, take: func(f *newFlags, v string) error {
 		path, err := ValidCloudPath("the instructions file", v)
 		if err != nil {
 			return err
@@ -241,6 +239,12 @@ var newFlagTable = []newFlag{
 			return err
 		}
 		return once(&f.Words.SaveDir, path)
+	}},
+	{name: titleFlag, cloudOnly: true, attachOnly: true, take: func(f *newFlags, v string) error {
+		if err := ValidCloudTitle(v); err != nil {
+			return err
+		}
+		return once(&f.Title, v)
 	}},
 	{name: taskFlag, cloudOnly: true, rest: func(f *newFlags, words []string) error {
 		task := strings.Join(words, " ")
@@ -260,6 +264,10 @@ func cloudAgrees(used []*newFlag, f newFlags) error {
 			return fmt.Errorf("%s needs %s: it says where a cloud agent starts, and this is no cloud agent (%s)", flag.name, cloudFlag, cloudNewUsage)
 		case flag.notCloud && f.Cloud:
 			return fmt.Errorf("%s cannot be combined with %s: a cloud session runs on Claude's machines, not on this one", cloudFlag, flag.name)
+		case flag.noAttach && f.Words.Attach != "":
+			return fmt.Errorf("%s has no meaning with %s <link>: an attached session is already running", flag.name, cloudFlag)
+		case flag.attachOnly && f.Words.Attach == "":
+			return fmt.Errorf("%s is for %s <link>: it names the title an attached session is found by", flag.name, cloudFlag)
 		}
 	}
 	return nil

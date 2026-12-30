@@ -547,13 +547,13 @@ func parkAllLine(n, held int, fleet string, q ui.QueueAtQuit, err error) string 
 	if !q.Cancelled {
 		head = "Queued when ⌃Q was pressed; a daemon on another build may still run these:"
 	}
-	return "Parking " + ui.ParkingWords(n, held) + ui.CloudRunningWords(q.Cloud) + ui.WayBack(fleet, q.Cancelled) + queuedLines(head, q.Messages)
+	return "Parking " + ui.ParkingWords(n, held) + ui.WayBack(fleet, q.Cancelled) + ui.CloudRunningWords(q.Cloud) + queuedLines(head, q.Messages)
 }
 
 // cloudStays is the cloud agents' line under a ⌃Q that could not be confirmed: they run on
 // Claude's machines, so they are running whatever happened to the fleet here.
 func cloudStays(names []string) string {
-	if line := strings.TrimPrefix(ui.CloudRunningWords(names), "; "); line != "" {
+	if line := strings.TrimSpace(ui.CloudRunningWords(names)); line != "" {
 		return "\n" + line
 	}
 	return ""
