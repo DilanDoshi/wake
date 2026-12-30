@@ -46,6 +46,8 @@ import (
 	"path/filepath"
 	"strings"
 	"time"
+
+	"github.com/DilanDoshi/wake/internal/core"
 )
 
 // The transcript's own key names. Wake reads four of them and no more, and
@@ -185,11 +187,11 @@ func ProjectsDir() string {
 	if p := os.Getenv("WAKE_PROJECTS"); p != "" {
 		return p
 	}
-	home, err := os.UserHomeDir()
+	dir, err := core.ClaudeConfigDir()
 	if err != nil {
 		return ""
 	}
-	return filepath.Join(home, ".claude", "projects")
+	return filepath.Join(dir, "projects")
 }
 
 // Discoverable is every session on this machine, for the one client that has to

@@ -1171,6 +1171,9 @@ One line each; the full argument is in the named file or `docs/notes/decisions.m
 - `a.cwd` (from `init.cwd`, absolute or refused) is where a session *runs*; `a.dir` is where it was
   *started* and never moves — park, wake and fork use `a.dir` because claude locates transcripts by
   the start directory. The fleet's own directories, which the manager's spawn takes unguarded, are read off `Dir`.
+- **Where claude keeps its files is `core.ClaudeConfigDir`** (`$CLAUDE_CONFIG_DIR`, else `.claude` under `core.HomeDir`; BUG-95):
+  `daemon.ProjectsDir` is its `projects` (`WAKE_PROJECTS` overrides it for the suite), the personal workflows directory
+  and the session registry are read under it, and `core.ConfigFile` follows the same variable. A second reading of either is the bug.
 - Wake creates worktrees at `<repo>/.wake/worktrees/<name>` on `wake/<name>`, never removes one, and
   refuses the spawn if `git worktree add` fails.
 - `--add-dir` gets `Frame.Dir`'s fence (absolute or refused). `--debug-file` is a **name**

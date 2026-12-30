@@ -21,7 +21,12 @@ func (s *server) addressed(ev core.Event) core.Event {
 	if socket == "" && name == "" {
 		return ev
 	}
-	rec, ok := registered(claudeConfigDir(), socket, name)
+	config, err := core.ClaudeConfigDir()
+	if err != nil {
+		logf("wake: claude's directory is unknown, a send is drawn as addressed: %v", err)
+		return ev
+	}
+	rec, ok := registered(config, socket, name)
 	if !ok {
 		return ev
 	}

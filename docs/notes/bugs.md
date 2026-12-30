@@ -2299,3 +2299,21 @@ manager and still does not; `#340`'s thread rules hold (the manager's own thread
 stay as they are**: a turn sent before this has no direct mark and the mention is on no disk, so it still restores bare. Tests:
 `managermention_test.go` (the `r.Text != typed` and `Targets[0] == service.ID` terms, the send's use of `viaService` and the route's setting it
 were each mutation-checked red).
+
+## BUG-95 — `$CLAUDE_CONFIG_DIR` moved claude's transcripts and Wake kept reading `~/.claude/projects`
+
+**Found by reading** (it sat in `deferred.md` since 2026-09-30), **reproduced 2026-12-29**: a daemon started with `$CLAUDE_CONFIG_DIR` set read
+a tree claude never writes. Claude Code's own docs say the variable moves the configuration directory and with it session history, to
+`$CLAUDE_CONFIG_DIR/projects`; Wake's check was the docs and the tests below, not a live claude. **Cause, read in the code:** `daemon.ProjectsDir`
+was `WAKE_PROJECTS` else `~/.claude/projects`, while `workflowsave.go`'s `claudeConfigDir` (and `core.ConfigFile`) already honoured the variable.
+Everything keyed on `ProjectsDir` missed: `History` (a woken pane opened empty), `discover` and `discoverStream` (`/resume` and `wake import` listed
+nothing), `discoverID` (resume and import by id), and `parkedStatuses` through `transcriptPath` and `transcriptindex.go`'s stamps (a `⌃Q`'d fleet
+dropped out of the park book as "nothing to bring back"). **The same three readers used `os.UserHomeDir`**, so under a relative `HOME` they read relative
+paths (`deferred.md`, 2026-11-10). **Fixed:** `core.ClaudeConfigDir` (`internal/core/home.go`) is the one place that says where claude keeps its files:
+`$CLAUDE_CONFIG_DIR`, else `.claude` under `core.HomeDir`. `ProjectsDir` is its `projects` (the `WAKE_PROJECTS` override stays), `userWorkflowDir` and
+`sendto.go`'s registry lookup call it, the daemon's own `claudeConfigDir` is deleted, and `core.ConfigFile`'s fallback reads `core.HomeDir`.
+**Not changed:** a relative `$CLAUDE_CONFIG_DIR` is used as given (how claude resolves one is unrecorded); termsetup's `$HOME/.config` and
+`mcp/spawnguard.go`'s home guard keep `os.UserHomeDir` (Wake's own terminal setup; the manager's directory fence). Tests: `claudeconfigdir_test.go`
+(`ProjectsDir`, `History`, `Discoverable`, `discoverID`, `parkedStatuses`, `userWorkflowDir` under the variable and a relative `HOME`) and
+`home_test.go` (`ClaudeConfigDir`, `ConfigFile`); each of `ClaudeConfigDir` ignoring the variable or reading `os.UserHomeDir`, `ConfigFile` reading
+`os.UserHomeDir`, `ProjectsDir` home-based or without its override, `userWorkflowDir` home-based and `sendto` home-based was mutation-checked red.

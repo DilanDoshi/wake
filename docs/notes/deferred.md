@@ -452,9 +452,11 @@ the fleet, but it still counts with `%d`.
 ## KNOWN GAP, 2026-11-10 — under a relative `HOME`, an agent's `~/.claude` may not be the daemon's
 
 BUG-70 made Wake's own state absolute under a relative `HOME` (`HOME=h`, a literal `~`), through
-`core.HomeDir`. Four things are still read relative:
-- `ProjectsDir`, `claudeConfigDir` and `core.ConfigFile`, against the working directory of the process that
-  reads them: the daemon's, or the CLI's for `wake import`'s listing;
+`core.HomeDir`. Four things were still read relative:
+- ~~`ProjectsDir`, `claudeConfigDir` and `core.ConfigFile`, against the working directory of the process that
+  reads them: the daemon's, or the CLI's for `wake import`'s listing;~~ **closed 2026-12-29 (BUG-95):** all three
+  resolve through `core.HomeDir` (`core.ClaudeConfigDir`, `ConfigFile`); a relative `$CLAUDE_CONFIG_DIR` is still
+  used as given, since how claude resolves one is as unrecorded as how it reads a relative `HOME`;
 - termsetup's `$HOME/.config`, which `wake setup-terminal` writes.
 
 So under `HOME=h`:
@@ -611,7 +613,7 @@ records what `--model default` does at startup.
 as something other than the operator's configuration, `spawnflags.go` reads it as absent the way
 `internal/mcp/spawnopts.go` does. Not bundled into the manager's PR, which never sends it.
 
-## KNOWN GAP, 2026-09-30 — `$CLAUDE_CONFIG_DIR` moves claude's transcripts and Wake does not follow
+## ~~KNOWN GAP, 2026-09-30 — `$CLAUDE_CONFIG_DIR` moves claude's transcripts and Wake does not follow~~ CLOSED 2026-12-29 (`fix/claude-config-dir`, BUG-95)
 
 **Found by reading, not watched go wrong** (hence here rather than `bugs.md`), while
 `fix/workflow-view-gaps` taught the workflow save to honour the variable. `daemon.ProjectsDir()` is
@@ -628,6 +630,10 @@ and — **the sharp one** — `parkedStatuses`, which drops any park-book record
 override — with tests for history, discovery and the park book under the variable. Not bundled into
 the workflow PR because it changes discovery and history, which carry guards of their own
 (`fable wake`'s ruling, 2026-09-30).
+
+**Closed** as written: `core.ClaudeConfigDir` is the one owner of the directory (it replaced the daemon's
+`claudeConfigDir`), `ProjectsDir` is `WAKE_PROJECTS` else its `projects`, and Claude Code's docs
+state the premise (session history lives under `$CLAUDE_CONFIG_DIR/projects`). `bugs.md` BUG-95.
 
 ## KNOWN GAPS, 2026-09-24 — dynamic workflows: what `feat/workflow-sidebar` shipped without
 
