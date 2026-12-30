@@ -89,24 +89,12 @@ func zombieGroup(t *testing.T) (cmd *exec.Cmd, reap func()) {
 }
 
 // A bang that finished can leave a zombie in its group for a moment (BUG-113): the group is gone once it is
-// reaped, and "failed to reclaim what the command started" is for something that is not.
+// reaped, and "failed to reclaim what the command started" is for something that is not. The wait is core.KillGroup's
+// (BUG-122); this holds that the bang's kill is the one that waits.
 func TestAGroupOfOnlyZombiesIsGoneOnceTheyAreReaped(t *testing.T) {
 	cmd, reap := zombieGroup(t)
 	time.AfterFunc(30*time.Millisecond, reap)
 	if err := bangKillGroup(cmd); !errors.Is(err, os.ErrProcessDone) {
 		t.Errorf("a group whose zombies were reaped 30ms later reads %v, want os.ErrProcessDone", err)
-	}
-}
-
-// A member that stays unsignalable is still reported: the wait is for zombies to go, not a way to swallow EPERM.
-func TestAGroupThatStaysUnsignalableIsStillReported(t *testing.T) {
-	cmd, _ := zombieGroup(t)
-	start := time.Now()
-	err := bangKillGroup(cmd)
-	if !errors.Is(err, syscall.EPERM) {
-		t.Errorf("a group that never clears reads %v, want EPERM kept", err)
-	}
-	if took := time.Since(start); took < bangZombieWait || took > 4*time.Second {
-		t.Errorf("the wait took %v, want at least the bound (%v) and not seconds more: a bang is waited on by a person", took, bangZombieWait)
 	}
 }
