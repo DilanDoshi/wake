@@ -2390,3 +2390,38 @@ stop holds a resume (`claudeBusyAt`): no recording shows claude following a limi
 (the unit pair, and end to end the `limitself` fake: a login mid-turn holds, the idle word lets it go; the nudge's mutation is caught only with
 the result and the idle word apart, which the test places).
 
+## BUG-115 — a killed test run left its scratch directories in the temp directory for good
+
+**Found 2026-12-29** by a read-only triage of the harness: `$TMPDIR` held 14 `wake-screen` (13 empty, one with a 30 MB built binary), 13 `waket`,
+15 `waketconfig` and one `wake-mcp-home`, dated 12-17 to 12-25. The same cause BUG-16's entry already named (22 `wake-screen` directories, 373 MB):
+the cleanup does not survive the test binary dying. **Cause, read in the code:** each directory was removed only by a `t.Cleanup` or by `TestMain`'s
+`RemoveAll` after `m.Run`, and a package timeout, a `⌃C` or a SIGKILL skips both - the ordinary end of a `make ci` somebody abandons.
+**Fixed:** `internal/testtmp` names each directory for the process that made it, `<kind>-<pid>-<n>`, from a closed set of kinds (`wake-screen`,
+`waketconfig`, `waket`, `wakeh`, `wakepr`, `wakew`), and `Reap`, called in a `TestMain` before its first `New`, removes the ones whose pid is gone (`kill(pid, 0)`
+says ESRCH; a process this user may not signal answers EPERM and counts as alive). **A live owner's directory is never touched** - gates run side by
+side in parallel worktrees - nor is a name with no readable owner (what `os.MkdirTemp` made before), a file or a link; a reused pid keeps a dead
+run's directory until that process is gone too. `cmd/wake` (12 sites), `internal/mcp` (its scratch HOME) and `internal/rpc` (its socket directory,
+which gains a `TestMain`) make theirs with `testtmp.New`; each kind counts its own, so for a macOS pid and under a thousand directories of a kind the name is no longer than
+`os.MkdirTemp`'s would be for it (`<kind>-<pid>-<n>` against the kind and ten digits), and a socket under a scratch HOME fits where it fitted. `pr` and
+`w` became `wakepr` and `wakew`, 2 to 4 bytes longer than before; the deepest socket under either is `<root>/harbor/s`, about 70 bytes at a 49-byte `$TMPDIR`. `internal/core/tempdirs_test.go` is the tripwire: no test asks
+`os.MkdirTemp("", …)` or `os.MkdirTemp(os.TempDir(), …)`, and a package that calls `New` calls `Reap` in its `TestMain` (each rule mutation-checked red;
+an alias, a variable or another function making the directory is not seen). The 49 old-named directories
+(12-12 to 12-27, 29 MB) were removed by hand once `lsof` showed nothing open in them; today's were left. **Shown live:** a `cmd/wake` run killed by
+its own `-timeout` left `wake-screen-<pid>-3`, `wakeh-<pid>-2` and `waketconfig-<pid>-1`; the next run removed them, and a second binary starting
+while a 150-iteration run was still going left that run's three directories alone.
+**Not covered, and why:** **`internal/daemon`'s `tempRoot` (`harness_test.go`), still leaking: 41 `wk########` directories in `$TMPDIR` at the time of
+this fix.** It is a second maker (`os.Mkdir` of `wk` and eight random digits under `os.TempDir()`, 193 call sites through `tempRoot`, `tempSocket`
+and `tempHome`) that the guard does not read, and it is fixed-width on purpose: `TestEverySocketPathThisSuiteBuildsFitsInSunPath` measures its paths
+against the 103-byte limit and a name that carries a pid and a serial varies in width from run to run. Converting it wants that test's budget
+reworked and is left for its own change. Also left: directories made at a spelled-out path on purpose (`os.MkdirTemp("/tmp", …)`, which is the temp directory on a Linux with no `$TMPDIR`, in
+`setupclicks_test.go`, `internal/core/recordsh_unix_test.go`, `internal/mcp/spawnnewdir_unix_test.go` and `internal/daemon/fleet_test.go`; a project
+root in `livegate_unix_test.go`), `t.TempDir()`'s own, and a daemon a killed run had forked, which keeps running until it exits itself (BUG-16's open
+question, not this one).
+
+## BUG-116 — no test drew a Sonnet 5.6 row in `/usage`'s tokens by model
+
+**Found 2026-12-29** by the same triage. Not a defect in the product: `modelDisplay` has `claude-sonnet-5-6`, and the table draws it. It was a hole
+in the tests: `TestAModelIsOneRowHoweverItsIDIsSpelled` only spelled Opus 5.5 and Haiku 4.5, so deleting that entry left every test green and the
+row drawn as the raw id. **Fixed:** the same test now spends on `claude-sonnet-5-6[1m]` and `claude-sonnet-5-6` and reads one `Sonnet 5.6` row with
+the summed 750.0k. Mutation-checked: without the `modelDisplay` entry the row reads `claude-sonnet-5-6` and the test fails.
+
