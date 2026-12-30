@@ -6,7 +6,10 @@ package ui
 // narrowed `@name` and of its teams' threads: the lines are filed under the new id
 // too.
 
-import "slices"
+import (
+	"maps"
+	"slices"
+)
 
 // swapID is a thread key with from replaced by to, and whether it named from.
 func swapID(key, from, to string) (string, bool) {
@@ -49,6 +52,11 @@ func (r Room) rekeyed(from, to string) Room {
 	r.raw = slices.Clone(r.raw)
 	for i, l := range r.raw {
 		r.raw[i], _ = l.rekeyed(from, to)
+	}
+	if run, open := r.runs[from]; open {
+		r.runs = maps.Clone(r.runs)
+		delete(r.runs, from)
+		r.runs[to] = run
 	}
 	return r
 }

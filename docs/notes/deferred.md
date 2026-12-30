@@ -7326,3 +7326,8 @@ transcript's start (`decisions.md`, 2026-12-17). Left out on purpose:
   `promptTarget` neither offers it as a target nor returns its uuid as the tip (it decodes to a `KindCrossSession`, no text, not absorbed), where a manager's message
   is now counted (BUG-99). If claude counts a peer's message as its newest turn, a rewind declared behind one would be refused as `unseen later turn`. Not observed.
   *Would be proved by:* a recording of a rewind sent from a session whose newest record is a peer's message, answered `unseen_later_turn` or not.
+- **A window attached after a wake that re-keyed a parent draws no `forked from` for its forks.** The daemon keeps the fork's `ParentID` as the id it was cut from, the
+  report no longer lists that id, and `App.movedTo` is filled only by a window that saw the row replaced. *Closes with:* the daemon reporting the parent's current
+  conversation as the fork's `ParentID`, or the report naming an agent's earlier ids.
+- **`forkCopies` reads `by.ParentID` unmapped**, so once a parent's room lines are re-keyed to its conversation a fork's `ParentID` (the old id) no longer names a holder
+  there. Not reached: the daemon already leaves a live fork's inherited records out of its room history (`inheritedBy`), which the UI's fallback only backs up.

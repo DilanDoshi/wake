@@ -2312,6 +2312,8 @@ a board tile all draw it, and `↑` never sees a user turn. `rpc.ManagerSent` is
 offers no target for it but keeps its uuid as the tip, as for an absorbed message - claude counts it, and a rewind declaring an earlier tip is refused as
 `unseen later turn`. Tests: `restoreids_test.go` (`TestAReopenedConversationDrawsTheManagersMessageAsTheManagers`,
 `TestAnOpenConversationDrawsTheManagersMessageAsItArrives`), `daemon/rewindmanagersend_test.go`; each call site and the daemon term mutation-checked red.
+**The review found a third reader of the same turn**: `/search`'s hit marked it `› ` as the operator's own; `hitOf` now reports the manager's message as the peer kind
+(`daemon/searchmanager_test.go`, `rpc`'s `TestManagerSentIsTrueOnlyForTheManagersMark`).
 
 ## BUG-100 — a wake that re-keyed an agent hid what main chat held from before it, in the agent's narrowed thread and its teams', and a fork lost `forked from`
 
@@ -2320,10 +2322,12 @@ room's asked-at to the conversation's id, and `focusAdmits` is a comparison of i
 `by.ID`, `recipient.ID`, the `to` key; the restored copy `raw` too, which a later history reply re-derives the leading lines from) were no longer the
 agent's. Its fork's `ParentID` is the id the daemon cut it from and never changes, so once `rekeyed` dropped the old row, `parentName` found no parent
 on the next report. **Fixed:** `Room.rekeyed` files every line of the room and each team chat under the new id (`chunked.mapped` copies only the
-chunks that moved), called from `rekeyed`; `App.movedTo` keeps old id to new, chains collapsed, and `parentName` follows it. The narrowed thread is
+chunks that moved), called from `rekeyed`; `App.movedTo` keeps old id to new, chains collapsed, and `parentName` follows it; an open run of folded resumes moves with its agent. The narrowed thread is
 re-derived from the fleet by the same report's `retarget`, so nothing here draws again. **Not changed:** a parked fork a daemon restart brings back
-still has no `forked from` (the park book carries no parent: its ruling). Tests: `restoreids_test.go` (the narrowed lone `@alex` and team, narrowed
-across the re-key, a history reply after the wake, a fork through one and two re-keys), `chunked_test.go`; every term mutation-checked red.
+still has no `forked from` (the park book carries no parent: its ruling), and **a window attached after the wake** (a second terminal, a detach and
+`wake` again) sees the fork's `ParentID` - the old id, which the daemon keeps - with no row under it and nothing that moved it, so its header still draws
+no `forked from` (`deferred.md`). Tests: `restoreids_test.go` (the narrowed lone `@alex` and team, narrowed
+across the re-key, a history reply after the wake, a fork through one and two re-keys), `chunked_test.go`; every term mutation-checked red (the review showed the team-chat term was not: `TestATeamChatKeepsWhatAMemberSaidBeforeItsWakeReKeyedIt` holds it now).
 
 ## BUG-101 — a restored message from one agent to another was missing from the sender's narrowed thread
 
@@ -2340,6 +2344,7 @@ manager's intent, not proof of delivery", and nothing read the result afterwards
 words. A conversation's own send hides a delivery receipt and shows anything else (`toolblocks.go`). **Fixed:** the room remembers each drawn call
 (at most 32, `App.drawnSends`) and, when its result arrives and is an error or is not the delivery receipt for that recipient, appends one warn line
 under it - `⚠ manager → wf peer not delivered: <reason>`, wrapped and never cut, through `plainWords` (`NoticeSendFailed`, `sendfailed.go`). A
-delivered send adds nothing. **Live only**: a restore draws no agent's sends at all. Tests: `TestAFailedSendIsSaidInMainChatAndADeliveredOneAddsNothing`
+delivered send adds nothing. The recipient the model named goes through `plainWords` where the line is made, so neither this line nor the send's own carries a
+sequence or a row of its own from it (the review's probe). **Live only**: a restore draws no agent's sends at all. Tests: `TestAFailedSendIsSaidInMainChatAndADeliveredOneAddsNothing`
 (an error, an unmarked refusal, an error quoting a receipt, another recipient's receipt, a delivered one), `TestOnlyASendMainChatDrewIsSaidToHaveFailed`,
 `TestDrawnSendsAreBoundedAndSettleOnTheirResult`, `TestAFailedSendsReasonIsPlainAndWrapped`; each term mutation-checked red.

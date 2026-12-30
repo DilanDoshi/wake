@@ -213,7 +213,7 @@ func (a App) withSend(sessionID string, ev core.Event, from Agent) App {
 		return a
 	}
 	peer := core.Event{Kind: core.KindCrossSession, SessionID: sessionID, Text: t.Send.Text}
-	to := Agent{Name: cmp.Or(t.Send.ToName, t.Send.To)}
+	to := Agent{Name: plainWords(cmp.Or(t.Send.ToName, t.Send.To))} // the model's own words reach two lines
 	if t.ID != "" {
 		a = a.withDrawnSend(drawnSend{session: sessionID, call: t.ID, send: t.Send, from: from, to: to})
 	}
@@ -263,8 +263,9 @@ func pruneRoomAsked(asked map[[2]string]struct{}, st *rpc.Status) map[[2]string]
 // --replay-user-messages replays every inbound user message on the stream, so
 // without this the DM's live feed fills with echoes: the operator's own sends
 // (sendDM already drew the local echo - a second copy double-renders, and the
-// DM does not de-duplicate), the manager's sends, and Claude's own user-frame
-// echoes. The room already drops all of these (fold's typedByHand), and the DM
+// DM does not de-duplicate), and Claude's own user-frame echoes. A manager's send
+// has no local echo, so observe turns its replayed frame into the manager's peer
+// line before this asks (managersend.go). The room already drops all of these (fold's typedByHand), and the DM
 // live feed is the same conversation, so it drops them too and stays what it
 // was before the flag - the single-source rule core/event.go's Echoed comment
 // reserves for the App that owns the local echo.

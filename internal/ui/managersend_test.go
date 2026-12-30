@@ -279,13 +279,6 @@ func TestFocusAdmitsAPeerLineAddressedToSeveral(t *testing.T) {
 	}
 }
 
-// The manager's mark is told from a room send's.
-func TestManagerSentTellsTheManagersMarkFromARoomSends(t *testing.T) {
-	if !rpc.ManagerSent(managerMark()) || rpc.ManagerSent(newRoomSend(false).ID()) || rpc.ManagerSent(newRoomSend(true).ID()) {
-		t.Error("rpc.ManagerSent does not tell the manager's mark from a room send's")
-	}
-}
-
 // restoredIn folds one transcript's events into every room the app holds, as a
 // history reply does.
 func (a App) restoredIn(events ...core.Event) App {

@@ -198,13 +198,58 @@ func TestARestoredLineStaysUnderTheNewIdWhenAnotherRepliesAfterTheWake(t *testin
 	}
 }
 
+// A team's chat is re-keyed with main chat: what a member said before its wake is
+// still in the team's chat after it.
+func TestATeamChatKeepsWhatAMemberSaidBeforeItsWakeReKeyedIt(t *testing.T) {
+	a := backendChat(t)
+	cleared := channelSessions()
+	cleared[0].Conversation = "c1" // sydney was /cleared: her wake comes back under c1
+	a = a.applyStatus(channelReport(cleared...))
+	woken := append([]rpc.SessionStatus{{ID: "c1", Name: "sydney", Team: "backend", State: rpc.StateIdle, PID: 4242}}, channelSessions()[1:]...)
+	a = a.applyStatus(channelReport(woken...))
+
+	if chat := chatText(t, a, teamChatID("backend")); !strings.Contains(chat, "sydney migrations green") {
+		t.Errorf("the backend chat lost what sydney said before her wake:\n%s", chat)
+	}
+	if main := shown(a); !strings.Contains(main, "sydney migrations green") {
+		t.Errorf("main chat lost what sydney said before her wake:\n%s", main)
+	}
+}
+
 // An agent cleared again after a wake: a fork of the first conversation names the
 // parent through both moves.
 func TestAForkNamesItsParentThroughTwoReKeys(t *testing.T) {
-	a := newRoomApp(t).withSize(200, 40)
-	a = a.movedOnto("s1", "c1").movedOnto("c1", "c2")
-	if a.movedTo["s1"] != "c2" || a.movedTo["c1"] != "c2" {
-		t.Errorf("movedTo = %v, want both old ids pointing at c2", a.movedTo)
+	fresh(t)
+	fork := rpc.SessionStatus{ID: "f1", Name: "kit", State: rpc.StateIdle, PID: 102, ParentID: "s1"}
+	a := NewRoomApp(newRecorder(t), Stream{}, seedOf(
+		rpc.SessionStatus{ID: "s1", Name: "alex", State: rpc.StateParked, Conversation: "c1"}, fork,
+	)).withSize(200, 40)
+	push := func(sessions ...rpc.SessionStatus) {
+		a = a.applyFrame(rpc.Frame{Kind: rpc.FrameStatusPush, Status: seedOf(append(sessions, fork)...)})
+	}
+	push(rpc.SessionStatus{ID: "c1", Name: "alex", State: rpc.StateIdle, PID: 4242}) // the first wake
+	push(rpc.SessionStatus{ID: "c1", Name: "alex", State: rpc.StateIdle, PID: 4242, Conversation: "c2"})
+	push(rpc.SessionStatus{ID: "c2", Name: "alex", State: rpc.StateIdle, PID: 4343}) // cleared again, woken again
+
+	if got := a.parentName("f1"); got != "alex" {
+		t.Errorf("the fork names %q as its parent after two re-keys, want alex", got)
+	}
+	if a.movedTo["s1"] != "c2" {
+		t.Errorf("movedTo = %v, want the oldest id pointing at the newest", a.movedTo)
+	}
+}
+
+// An open run of folded resumes follows its agent onto the new id, so the next
+// resume for it folds into the run instead of starting another.
+func TestAnOpenResumeRunFollowsItsAgentOntoTheNewId(t *testing.T) {
+	r := NewRoom()
+	r.runs = resumeRuns{"s1": {head: 3}, "s2": {head: 5}}
+	got := r.rekeyed("s1", "c1").runs
+	if _, stale := got["s1"]; stale || got["c1"].head != 3 || got["s2"].head != 5 {
+		t.Errorf("runs after the re-key = %v, want s1's under c1 and s2's untouched", got)
+	}
+	if _, kept := r.runs["s1"]; !kept {
+		t.Error("the re-key wrote through the room it was given")
 	}
 }
 
@@ -250,10 +295,41 @@ func TestAFailedSendsReasonIsPlainAndWrapped(t *testing.T) {
 	a = a.observe("s1", sendCall("s1", "wf peer", "are you there?"))
 	a = a.observe("s1", sentResult(true, "\x1b[2Jno session\nis called wf peer "+strings.Repeat("and nobody answers ", 12)+"END"))
 	out := stripANSI(a.View())
-	if !strings.Contains(out, "END") || strings.Contains(out, "\x1b") {
+	if !strings.Contains(out, "END") || strings.Contains(a.View(), "\x1b[2J") {
 		t.Errorf("the reason was cut or carried an escape:\n%s", out)
 	}
 	if !strings.Contains(out, "no session is called wf peer") {
 		t.Errorf("the reason's rows were not made one line of words:\n%s", out)
+	}
+}
+
+// The recipient is the model's own word, so no sequence in it reaches the terminal
+// and no newline in it starts a row: the send line and the failure under it say the
+// name as plain words.
+func TestASendsRecipientIsPlainWordsOnBothLines(t *testing.T) {
+	a := newRoomApp(t).withSize(120, 40).withAgents(core.ManagerName, "jade")
+	a = a.observe("s1", sendCall("s1", "wf\x1b]0;pwned\x07 peer\nsecond row", "are you there?"))
+	a = a.observe("s1", sentResult(true, "no such session"))
+	if view := a.View(); strings.Contains(view, "pwned") {
+		t.Errorf("the recipient's escape reached the frame:\n%q", view)
+	}
+	if out := stripANSI(a.View()); !strings.Contains(out, "wf peer second row") {
+		t.Errorf("the recipient was not made one run of words:\n%s", out)
+	}
+}
+
+// A subagent's own tool result is no result of its parent's drawn send, even under
+// the same tool id: it settles nothing and says nothing.
+func TestASubagentsResultDoesNotSettleItsParentsSend(t *testing.T) {
+	a := newRoomApp(t).withSize(120, 40).withAgents(core.ManagerName, "jade")
+	a = a.observe("s1", sendCall("s1", "wf peer", "are you there?"))
+	result := sentResult(true, "a subagent's own refusal")
+	result.Subagent = &core.Subagent{Dispatch: "d1"}
+	a = a.observe("s1", result)
+	if out := stripANSI(a.View()); strings.Contains(out, "not delivered") {
+		t.Errorf("a subagent's result was told as its parent's send failing:\n%s", out)
+	}
+	if len(a.drawnSends) != 1 {
+		t.Errorf("%d drawn sends held after a subagent's result, want the one still waiting", len(a.drawnSends))
 	}
 }

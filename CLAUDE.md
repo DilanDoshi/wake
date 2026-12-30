@@ -273,7 +273,7 @@ screen-scrapes** — all state comes from structured JSON on stdout.
   first edit stops the read behind it, and the answer is a snapshot of the newest 200 hits. The daemon reads each roster agent's
   **current** conversation (live, parked in this run, the manager; not before a `/clear`, not an earlier run's) **newest line first**, four
   transcripts at once, decoding only a line that holds the query's longest JSON-plain run and stopping at an agent's newest 20
-  (`searchscan.go`); prose only - the operator's turns, agents' replies, peers' messages. No index, no cache, nothing while the box is closed.
+  (`searchscan.go`); prose only - the operator's turns, agents' replies, peers' messages (a manager's message is a hit of the peer kind, `hitOf`). No index, no cache, nothing while the box is closed.
   `↵` opens the agent through `openedBy` and **lands on the message**: the first read is `FrameHistory` with `Around`, the page that holds
   the record and the next messages, so a hit thousands of turns back is reached; that window is detached (`… newer messages not loaded`,
   click it or scroll to its bottom to follow the newest again), and a record a rewind left on a dead branch says so. The manager is refused
@@ -475,8 +475,9 @@ One line each; the full argument is in the named file or `docs/notes/decisions.m
   workflow keeps its sidebar row and backlog across a `/clear`, in the fleet and in the daemon's replay, its
   ending arrives under the new conversation and is named, and a finished one goes (`Fleet.keepRunning`).
   **A wake that re-keys the agent files what main chat and every team chat held under the old id under the new one**
-  (the lines and the restored copy a later history reply re-derives them from), so its narrowed thread and its teams'
-  keep what was said before, and a fork of it keeps naming it (`App.movedTo`, `parentName`; BUG-100).
+  (the lines, the restored copy a later history reply re-derives them from and an open run of folded resumes), so its narrowed
+  thread and its teams' keep what was said before, and a fork of it keeps naming it **in a window that watched the re-key**
+  (`App.movedTo`, `parentName`; a window attached after the wake sees only the fork's `ParentID`, the old id: `deferred.md`; BUG-100).
   `internal/ui/roomrekey.go`, `resume.go`'s `rekeyed`.
 - `/quit` ends one agent (`FrameStop`: interrupted, stopped, swept, above) and drops its row **per window**
   once the ending is confirmed; refuses the manager (use `/manager-stop`) and parked agents. `internal/ui/quit.go`.
