@@ -61,7 +61,8 @@ func TestWhatWasSaidBeforeAWakeStaysInTheAgentsNarrowedThread(t *testing.T) {
 }
 
 // A fork keeps naming its parent through the parent's own wake onto a new
-// conversation: the daemon still reports the id the fork was cut from.
+// conversation: the daemon reports the parent where the wake filed it, so the
+// fork's ParentID follows the row in the same report (daemon/forkparent.go).
 func TestAForkStillNamesItsParentAfterTheParentsWakeReKeyedIt(t *testing.T) {
 	fresh(t)
 	a := NewRoomApp(newRecorder(t), Stream{}, seedOf(
@@ -75,10 +76,9 @@ func TestAForkStillNamesItsParentAfterTheParentsWakeReKeyedIt(t *testing.T) {
 
 	woken := seedOf(
 		rpc.SessionStatus{ID: "c1", Name: "alex", State: rpc.StateIdle, PID: 4242},
-		rpc.SessionStatus{ID: "f1", Name: "kit", State: rpc.StateIdle, PID: 102, ParentID: "s1"},
+		rpc.SessionStatus{ID: "f1", Name: "kit", State: rpc.StateIdle, PID: 102, ParentID: "c1"},
 	)
-	a = a.applyFrame(rpc.Frame{Kind: rpc.FrameStatusPush, Status: woken})
-	a = a.applyFrame(rpc.Frame{Kind: rpc.FrameStatusPush, Status: woken})
+	a = a.applyFrame(rpc.Frame{Kind: rpc.FrameStatusPush, Status: woken}) // one report: a window that only hears the push
 	if got := a.dms["f1"].ParentName; got != "alex" {
 		t.Errorf("the fork's header names %q after its parent's wake re-keyed it, want alex", got)
 	}
@@ -218,19 +218,21 @@ func TestATeamChatKeepsWhatAMemberSaidBeforeItsWakeReKeyedIt(t *testing.T) {
 }
 
 // An agent cleared again after a wake: a fork of the first conversation names the
-// parent through both moves.
+// parent through both moves, as the daemon reports its ParentID at each step.
 func TestAForkNamesItsParentThroughTwoReKeys(t *testing.T) {
 	fresh(t)
-	fork := rpc.SessionStatus{ID: "f1", Name: "kit", State: rpc.StateIdle, PID: 102, ParentID: "s1"}
-	a := NewRoomApp(newRecorder(t), Stream{}, seedOf(
-		rpc.SessionStatus{ID: "s1", Name: "alex", State: rpc.StateParked, Conversation: "c1"}, fork,
-	)).withSize(200, 40)
-	push := func(sessions ...rpc.SessionStatus) {
-		a = a.applyFrame(rpc.Frame{Kind: rpc.FrameStatusPush, Status: seedOf(append(sessions, fork)...)})
+	forkOf := func(parent string) rpc.SessionStatus {
+		return rpc.SessionStatus{ID: "f1", Name: "kit", State: rpc.StateIdle, PID: 102, ParentID: parent}
 	}
-	push(rpc.SessionStatus{ID: "c1", Name: "alex", State: rpc.StateIdle, PID: 4242}) // the first wake
-	push(rpc.SessionStatus{ID: "c1", Name: "alex", State: rpc.StateIdle, PID: 4242, Conversation: "c2"})
-	push(rpc.SessionStatus{ID: "c2", Name: "alex", State: rpc.StateIdle, PID: 4343}) // cleared again, woken again
+	a := NewRoomApp(newRecorder(t), Stream{}, seedOf(
+		rpc.SessionStatus{ID: "s1", Name: "alex", State: rpc.StateParked, Conversation: "c1"}, forkOf("s1"),
+	)).withSize(200, 40)
+	push := func(parent string, sessions ...rpc.SessionStatus) {
+		a = a.applyFrame(rpc.Frame{Kind: rpc.FrameStatusPush, Status: seedOf(append(sessions, forkOf(parent))...)})
+	}
+	push("c1", rpc.SessionStatus{ID: "c1", Name: "alex", State: rpc.StateIdle, PID: 4242}) // the first wake
+	push("c1", rpc.SessionStatus{ID: "c1", Name: "alex", State: rpc.StateIdle, PID: 4242, Conversation: "c2"})
+	push("c2", rpc.SessionStatus{ID: "c2", Name: "alex", State: rpc.StateIdle, PID: 4343}) // cleared again, woken again
 
 	if got := a.parentName("f1"); got != "alex" {
 		t.Errorf("the fork names %q as its parent after two re-keys, want alex", got)
@@ -482,5 +484,50 @@ func TestAResultSettlesOnlyTheCallOfItsOwnSession(t *testing.T) {
 	noID.Tool.ID = ""
 	if got := newRoomApp(t).withAgents(core.ManagerName, "jade").observe("s1", noID); len(got.drawnSends) != 0 {
 		t.Errorf("a call with no id was remembered: %+v", got.drawnSends)
+	}
+}
+
+// A window attached after the wake - a second terminal, a detach and `wake` again - was
+// never told the row moved, and the daemon's report is all it has: the fork's header
+// names the parent under the conversation the wake filed it (BUG-119).
+func TestAWindowAttachedAfterTheWakeNamesTheForksParent(t *testing.T) {
+	fresh(t)
+	a := NewRoomApp(newRecorder(t), Stream{}, seedOf(
+		rpc.SessionStatus{ID: "c1", Name: "alex", State: rpc.StateIdle, PID: 4242},
+		rpc.SessionStatus{ID: "f1", Name: "kit", State: rpc.StateIdle, PID: 102, ParentID: "c1"},
+	)).withSize(200, 40)
+	a = a.openDMWith("f1", "kit")
+
+	if got := a.parentName("f1"); got != "alex" {
+		t.Errorf("a window attached after the wake names %q as the fork's parent, want alex", got)
+	}
+	if out := shown(a); !strings.Contains(out, "@kit  forked from @alex") {
+		t.Errorf("the fork's header does not say who it was forked from:\n%s", out)
+	}
+}
+
+// A wake reports its row before the process starts, so for a report or more the window still
+// holds the parent's old parked row beside the new one, both named alex: the fork's header keeps
+// the parent's name through them, and after the process is running.
+func TestAForkKeepsItsHeaderWhileItsParentsWokenProcessIsStarting(t *testing.T) {
+	fresh(t)
+	forkOf := func(parent string) rpc.SessionStatus {
+		return rpc.SessionStatus{ID: "f1", Name: "kit", State: rpc.StateIdle, PID: 102, ParentID: parent}
+	}
+	a := NewRoomApp(newRecorder(t), Stream{}, seedOf(
+		rpc.SessionStatus{ID: "s1", Name: "alex", State: rpc.StateParked, Conversation: "c1"}, forkOf("s1"),
+	)).withSize(200, 40)
+	a = a.openDMWith("f1", "kit")
+	push := func(sessions ...rpc.SessionStatus) {
+		a = a.applyFrame(rpc.Frame{Kind: rpc.FrameStatusPush, Status: seedOf(sessions...)})
+	}
+
+	push(rpc.SessionStatus{ID: "c1", Name: "alex", State: rpc.StateIdle}, forkOf("c1")) // the row, before its process exists
+	if got := a.dms["f1"].ParentName; got != "alex" {
+		t.Errorf("the fork's header names %q while its parent's process is starting, want alex", got)
+	}
+	push(rpc.SessionStatus{ID: "c1", Name: "alex", State: rpc.StateIdle, PID: 4242}, forkOf("c1"))
+	if got := a.dms["f1"].ParentName; got != "alex" {
+		t.Errorf("the fork's header names %q once its parent's process runs, want alex", got)
 	}
 }

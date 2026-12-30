@@ -230,10 +230,14 @@ type agent struct {
 	// tool_use calls. See loop.go.
 	loop loopState
 
-	// parent is the session this one was forked from, or empty. Immutable
-	// after newAgent and display only, exactly like label: nothing addresses an
-	// agent by it and nothing here reads it.
+	// parent is the session this one was forked from, or empty: the id as it was when the
+	// fork was cut, immutable after newAgent. A report names where that row is filed now
+	// (forkparent.go) and an import's refusal reads this one; nothing addresses an agent by it.
 	parent string
+
+	// filed is where this row is filed now, and parentFiled where its parent is: what the
+	// report reads ParentID through. Written only under server.mu; forkparent.go.
+	filed, parentFiled *filing
 
 	// forkFrom is the conversation this fork (or import) was copied from, or
 	// empty; set at launch, carried across a wake, never persisted (the park
@@ -427,6 +431,7 @@ func newAgent(id, name, label, dir, parent string, sess *core.Session, cancel co
 		label:        label,
 		dir:          dir,
 		parent:       parent,
+		filed:        &filing{id: id},
 		sess:         sess,
 		cancel:       cancel,
 		in:           make(chan pending, agentQueue),
