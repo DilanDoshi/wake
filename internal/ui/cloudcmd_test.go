@@ -148,7 +148,7 @@ func TestCloudSettingsRefuseABadShapeBeforeASocketIsDialled(t *testing.T) {
 }
 
 func TestACloudPathHoldsNoControlCharacter(t *testing.T) {
-	if _, err := cloudPath("the save directory", "/tmp/a\x07b"); err == nil || !strings.Contains(err.Error(), "control") {
+	if _, err := ValidCloudPath("the save directory", "/tmp/a\x07b"); err == nil || !strings.Contains(err.Error(), "control") {
 		t.Errorf("a path with a bell is %v", err)
 	}
 }

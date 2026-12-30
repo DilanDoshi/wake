@@ -71,14 +71,19 @@ func TestEverySpawnOptReachesTheSpawnFrame(t *testing.T) {
 		}
 	}
 	for _, name := range switches {
-		if got := reflect.ValueOf(frame).FieldByName(name); !got.IsValid() || got.Kind() != reflect.Bool || !got.Bool() {
+		// A switch is a true bool of the same name, or a group of words the frame carries behind a
+		// pointer of that name (--cloud: Frame.Cloud, whose own strings are marked above).
+		got := reflect.ValueOf(frame).FieldByName(name)
+		carried := got.IsValid() && (got.Kind() == reflect.Bool && got.Bool() || got.Kind() == reflect.Pointer && !got.IsNil())
+		if !carried {
 			t.Errorf("spawnOpts.%s is a switch and the spawn frame carries no true %s: the flag is parsed and then dropped before the socket", name, name)
 		}
 	}
 }
 
 // markedStrings is every string a struct carries, one level into its string
-// slices - which is exactly as deep as a mark can be hidden.
+// slices and into a struct behind a pointer (Frame.Cloud) - which is exactly as deep
+// as a mark can be hidden.
 func markedStrings(v reflect.Value) map[string]bool {
 	out := map[string]bool{}
 	for i := range v.NumField() {
@@ -88,6 +93,10 @@ func markedStrings(v reflect.Value) map[string]bool {
 		case f.Kind() == reflect.Slice && f.Type().Elem().Kind() == reflect.String:
 			for j := range f.Len() {
 				out[f.Index(j).String()] = true
+			}
+		case f.Kind() == reflect.Pointer && !f.IsNil() && f.Elem().Kind() == reflect.Struct:
+			for mark := range markedStrings(f.Elem()) {
+				out[mark] = true
 			}
 		}
 	}

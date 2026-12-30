@@ -1,8 +1,8 @@
 package ui
 
 // The shapes a cloud verb's words may take, checked here before a socket is dialled
-// (the daemon checks them again): `/new --cloud` and `/cloud` both read them, so a
-// path, a repository and an id are fenced once.
+// (the daemon checks them again): `/new --cloud`, `/cloud` and `wake new --cloud` all read
+// them, so a path, a repository and an id are fenced once. Exported for cmd/wake's.
 
 import (
 	"errors"
@@ -35,9 +35,9 @@ var (
 	cloudEnvShape = regexp.MustCompile(`^[A-Za-z0-9_-]{1,100}$`)
 )
 
-// cloudPath is a path as the daemon wants it: absolute (a leading ~ is this
+// ValidCloudPath is a path as the daemon wants it: absolute (a leading ~ is this
 // machine's home, as /new's directory takes it), one line, bounded.
-func cloudPath(what, typed string) (string, error) {
+func ValidCloudPath(what, typed string) (string, error) {
 	if typed == homePrefix || strings.HasPrefix(typed, homePrefix+string(filepath.Separator)) {
 		home, err := core.HomeDir()
 		if err != nil {
@@ -58,24 +58,24 @@ func cloudPath(what, typed string) (string, error) {
 	return typed, nil
 }
 
-// cloudRepo is an owner/name, or why not.
-func cloudRepo(typed string) error {
+// ValidCloudRepo is an owner/name, or why not.
+func ValidCloudRepo(typed string) error {
 	if !cloudRepoShape.MatchString(typed) {
 		return fmt.Errorf("%q is not a repository: an owner and a name, as in acme/widgets", typed)
 	}
 	return nil
 }
 
-// cloudEnv is an environment id, or why not.
-func cloudEnv(typed string) error {
+// ValidCloudEnv is an environment id, or why not.
+func ValidCloudEnv(typed string) error {
 	if !cloudEnvShape.MatchString(typed) {
 		return fmt.Errorf("%q is not an environment id: letters, digits, dash and underscore, at most 100", typed)
 	}
 	return nil
 }
 
-// cloudTask is the words a new session starts on, or why not.
-func cloudTask(typed string) error {
+// ValidCloudTask is the words a new session starts on, or why not.
+func ValidCloudTask(typed string) error {
 	switch {
 	case typed == "":
 		return errors.New("a task needs words")

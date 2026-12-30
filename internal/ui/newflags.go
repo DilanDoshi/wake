@@ -46,6 +46,16 @@ const (
 	// own switch does: ⇧⇥ can reach it, with a confirm before plan and bypass, and
 	// it starts in auto.
 	bypassNewFlag = "--bypass-permissions"
+
+	// The cloud words, spelled as the shell verb spells them. --cloud starts a session on
+	// Claude's cloud (or takes up one whose address follows it); the rest say where and
+	// what, and --task takes the rest of the line, as `in <dir>` does.
+	cloudFlag        = "--cloud"
+	repoFlag         = "--repo"
+	envFlag          = "--env"
+	instructionsFlag = "--instructions"
+	saveFlag         = "--save"
+	taskFlag         = "--task"
 )
 
 // newFlags is what `/new` collected out of the draft.
@@ -57,6 +67,10 @@ type newFlags struct {
 	MaxBudgetUSD  string
 	FallbackModel string
 	AllowBypass   bool
+
+	// Cloud starts the agent on Claude's cloud, and Words is what it is started with.
+	Cloud bool
+	Words rpc.CloudFrame
 }
 
 // takeNewFlags strips the flags out of the words and returns the rest, so the
@@ -68,15 +82,26 @@ type newFlags struct {
 // refuse a missing value.
 func takeNewFlags(fields []string) (rest []string, flags newFlags, err error) {
 	rest = make([]string, 0, len(fields))
+	var used []*newFlag
 	for i := 0; i < len(fields); i++ {
 		flag := newFlagNamed(fields[i])
 		if flag == nil {
 			rest = append(rest, fields[i])
 			continue
 		}
+		used = append(used, flag)
 		if flag.set != nil {
 			flag.set(&flags)
+			if flag.soft != nil && i+1 < len(fields) && flag.soft(&flags, fields[i+1]) {
+				i++
+			}
 			continue
+		}
+		if flag.rest != nil {
+			if err := flag.rest(&flags, fields[i+1:]); err != nil {
+				return nil, newFlags{}, fmt.Errorf("%s: %w", flag.name, err)
+			}
+			break
 		}
 		if i+1 >= len(fields) {
 			return nil, newFlags{}, fmt.Errorf("%s needs a value: %s", flag.name, newUsage)
@@ -100,6 +125,9 @@ func takeNewFlags(fields []string) (rest []string, flags newFlags, err error) {
 		// writes no log anywhere that can be read - see internal/core/debug.go.
 		return nil, newFlags{}, fmt.Errorf("%s needs %s <name>: on its own it writes no log anywhere that can be read", debugFlag, debugFileFlag)
 	}
+	if err := cloudAgrees(used, flags); err != nil {
+		return nil, newFlags{}, err
+	}
 	return rest, flags, nil
 }
 
@@ -110,6 +138,15 @@ type newFlag struct {
 	take func(*newFlags, string) error
 	// set is a switch: it takes no value, so the word after it stays a word.
 	set func(*newFlags)
+	// soft is a switch that also takes the next word when that word is one it can use,
+	// and leaves it a word otherwise: `--cloud` alone starts a session, `--cloud <address>`
+	// takes one up.
+	soft func(*newFlags, string) bool
+	// rest takes every word after the flag, as `in <dir>` takes its directory.
+	rest func(*newFlags, []string) error
+	// cloudOnly flags mean something only beside --cloud, and notCloud flags are about a
+	// process on this machine, which a cloud session is not.
+	cloudOnly, notCloud bool
 }
 
 // newFlagNamed is the flag this word is, or nil for a word that is not one.
@@ -126,7 +163,7 @@ func newFlagNamed(word string) *newFlag {
 }
 
 var newFlagTable = []newFlag{
-	{name: worktreeFlag, take: func(f *newFlags, v string) error {
+	{name: worktreeFlag, notCloud: true, take: func(f *newFlags, v string) error {
 		if err := rpc.ValidWorktreeName(v); err != nil {
 			return err
 		}
@@ -136,7 +173,7 @@ var newFlagTable = []newFlag{
 	// is a list rather than a choice. Resolved against this client's own
 	// directory first, for absoluteDir's reason - the daemon refuses a relative
 	// path rather than resolving it against the wrong process's cwd.
-	{name: addDirFlag, take: func(f *newFlags, v string) error {
+	{name: addDirFlag, notCloud: true, take: func(f *newFlags, v string) error {
 		dir, err := absoluteDir(v)
 		if err != nil {
 			return err
@@ -147,31 +184,94 @@ var newFlagTable = []newFlag{
 		f.AddDir = append(f.AddDir, dir)
 		return nil
 	}},
-	{name: debugFlag, take: func(f *newFlags, v string) error {
+	{name: debugFlag, notCloud: true, take: func(f *newFlags, v string) error {
 		if !core.ValidDebugFilter(v) {
 			return fmt.Errorf("%q is not a filter: categories separated by commas, each optionally negated with !, as in api,hooks or !1p,!file", v)
 		}
 		return once(&f.Debug, v)
 	}},
-	{name: debugFileFlag, take: func(f *newFlags, v string) error {
+	{name: debugFileFlag, notCloud: true, take: func(f *newFlags, v string) error {
 		if err := rpc.ValidDebugFileName(v); err != nil {
 			return err
 		}
 		return once(&f.DebugFile, v)
 	}},
-	{name: budgetNewFlag, take: func(f *newFlags, v string) error {
+	{name: budgetNewFlag, notCloud: true, take: func(f *newFlags, v string) error {
 		if !core.ValidBudget(v) {
 			return fmt.Errorf("%q is not a dollar amount: digits with at most one dot, above zero, as in 5 or 0.25", v)
 		}
 		return once(&f.MaxBudgetUSD, v)
 	}},
-	{name: fallbackNewFlag, take: func(f *newFlags, v string) error {
+	{name: fallbackNewFlag, notCloud: true, take: func(f *newFlags, v string) error {
 		if !core.ValidFallbackModel(v) {
 			return fmt.Errorf("%q is not a model chain: model names separated by commas, as in sonnet or opus,sonnet", v)
 		}
 		return once(&f.FallbackModel, v)
 	}},
-	{name: bypassNewFlag, set: func(f *newFlags) { f.AllowBypass = true }},
+	{name: bypassNewFlag, notCloud: true, set: func(f *newFlags) { f.AllowBypass = true }},
+	{name: cloudFlag, set: func(f *newFlags) { f.Cloud = true }, soft: func(f *newFlags, next string) bool {
+		if _, ok := core.CloudIDFromLink(next); !ok {
+			return false
+		}
+		f.Words.Attach = next
+		return true
+	}},
+	{name: repoFlag, cloudOnly: true, take: func(f *newFlags, v string) error {
+		if err := ValidCloudRepo(v); err != nil {
+			return err
+		}
+		return once(&f.Words.Repo, v)
+	}},
+	{name: envFlag, cloudOnly: true, take: func(f *newFlags, v string) error {
+		if err := ValidCloudEnv(v); err != nil {
+			return err
+		}
+		return once(&f.Words.Environment, v)
+	}},
+	{name: instructionsFlag, cloudOnly: true, take: func(f *newFlags, v string) error {
+		path, err := ValidCloudPath("the instructions file", v)
+		if err != nil {
+			return err
+		}
+		return once(&f.Words.Instructions, path)
+	}},
+	{name: saveFlag, cloudOnly: true, take: func(f *newFlags, v string) error {
+		path, err := ValidCloudPath("the save directory", v)
+		if err != nil {
+			return err
+		}
+		return once(&f.Words.SaveDir, path)
+	}},
+	{name: taskFlag, cloudOnly: true, rest: func(f *newFlags, words []string) error {
+		task := strings.Join(words, " ")
+		if err := ValidCloudTask(task); err != nil {
+			return err
+		}
+		return once(&f.Words.Task, task)
+	}},
+}
+
+// cloudAgrees refuses a combination whose parts are each legal: a cloud word with no
+// --cloud to start, and --cloud beside a flag that is about a process here.
+func cloudAgrees(used []*newFlag, f newFlags) error {
+	for _, flag := range used {
+		switch {
+		case flag.cloudOnly && !f.Cloud:
+			return fmt.Errorf("%s needs %s: it says where a cloud agent starts, and this is no cloud agent", flag.name, cloudFlag)
+		case flag.notCloud && f.Cloud:
+			return fmt.Errorf("%s cannot be combined with %s: a cloud session runs on Claude's machines, not on this one", cloudFlag, flag.name)
+		}
+	}
+	return nil
+}
+
+// cloudFrame is what the spawn frame carries for a cloud agent, nil for any other.
+func (f newFlags) cloudFrame() *rpc.CloudFrame {
+	if !f.Cloud {
+		return nil
+	}
+	words := f.Words
+	return &words
 }
 
 // once takes a value that may be given at most one way, refusing a second that

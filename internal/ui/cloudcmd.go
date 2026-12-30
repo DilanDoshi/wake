@@ -142,7 +142,7 @@ func parseCloudInstructions(words []string) (rpc.CloudFrame, error) {
 	if strings.EqualFold(path, cloudNone) {
 		return out, nil
 	}
-	value, err := cloudPath("the instructions file", path)
+	value, err := ValidCloudPath("the instructions file", path)
 	out.Value = value
 	return out, err
 }
@@ -156,7 +156,7 @@ func parseCloudSave(words []string) (rpc.CloudFrame, error) {
 	if strings.EqualFold(path, cloudOff) {
 		return out, nil
 	}
-	value, err := cloudPath("the save directory", path)
+	value, err := ValidCloudPath("the save directory", path)
 	out.Value = value
 	return out, err
 }

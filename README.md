@@ -156,14 +156,15 @@ Flags on the verbs that start a session (`new`, `manager`):
 --debug-file <name>       per-session debug log, placed beside the socket
 --debug <categories>      narrow those categories (refused without --debug-file)
 --bypass-permissions      let ⇧⇥ reach bypass for this agent, with a confirm before plan and bypass (`new` and `/new`, refused on `manager`; it still starts in auto)
+--cloud [<link>]          run it on Claude's cloud, or take up the session an address or id names (`new` and `/new`); with --repo <owner/name>, --env <id>, --instructions <path>, --save <dir> and --task <words>
 ```
 
 ### Inside main chat
 
 **Slash commands**
 
-- `/new` takes `--worktree`, `--add-dir`, `--debug-file`, `--debug`, `--max-budget-usd`, `--fallback-model` and `--bypass-permissions` too (`--effort` and `--model` are `/effort` and `/model`).
-- The other slash commands are `/resume`, `/park`, `/pause`, `/name`, `/task`, `/color`, `/team`, `/quit`, `/adopt`, `/mcp`, `/login`, `/reauth`, `/manager`, `/manager-stop`, `/board`, `/workflows`, `/status`, `/usage`, `/prs`, `/groupchat-filter`, `/groupchat-fold`, `/timestamps`, `/since`, `/away`, `/sent`, `/wake-name`, `/wake-help`, `/jump`, `/search`, `/fork`, `/chat`, `/friends` and `/ping`.
+- `/new` takes `--worktree`, `--add-dir`, `--debug-file`, `--debug`, `--max-budget-usd`, `--fallback-model` and `--bypass-permissions` too (`--effort` and `--model` are `/effort` and `/model`), and `--cloud` with its words.
+- The other slash commands are `/resume`, `/park`, `/pause`, `/name`, `/task`, `/color`, `/team`, `/quit`, `/adopt`, `/mcp`, `/login`, `/reauth`, `/manager`, `/manager-stop`, `/board`, `/workflows`, `/status`, `/usage`, `/prs`, `/groupchat-filter`, `/groupchat-fold`, `/timestamps`, `/since`, `/away`, `/sent`, `/wake-name`, `/wake-help`, `/jump`, `/search`, `/fork`, `/chat`, `/friends`, `/ping`, `/app`, `/home` and `/cloud`.
 - `/effort` and `/model` configure the session they are addressed to. Bare, each opens a box over the message box in the jump box's shape: `/model` lists the models by version, each with the full id it sends beside it (Opus 5.6, Opus 5.5, Sonnet 5.6, Sonnet 5.5, Haiku 5.5, Fable 5.2), then `default` and `opusplan`; `/effort` lists claude's seven levels. The agent's current one is ticked and the cursor starts on it, typing narrows the list, and on `/model` what you typed is a last row, `as typed`, so a model released after your Wake needs no update. With an argument (`/model opus`, `/effort max`) the command reaches the agent as typed.
 - `/jump [filter]` is `⌃F`.
 - `/search [words]` finds words in any agent's current conversation, newest message first, in a box like the jump box: every word must be in one message, `↵` opens the agent in a new column on the message (`⌃B` below, `⌃D` here), and `⎋` stops the reading. The pane it opens is not following the newest message and says so in a `… newer messages not loaded` line; scrolling to its bottom or clicking that line goes back to the newest page.

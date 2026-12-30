@@ -158,6 +158,7 @@ func (a App) newAgent(arg string) (App, tea.Cmd) {
 		MaxBudgetUSD:  req.MaxBudgetUSD,
 		FallbackModel: req.FallbackModel,
 		AllowBypass:   req.AllowBypass,
+		Cloud:         req.cloudFrame(),
 	})
 }
 
@@ -276,4 +277,6 @@ func absoluteDir(typed string) (string, error) {
 const newUsage = newVerb + " [name] [" + dirKeyword + " <dir>]" +
 	"; flags: " + worktreeFlag + " <name> · " + addDirFlag + " <dir> (repeatable) · " +
 	debugFileFlag + " <name> · " + debugFlag + " <categories> · " +
-	budgetNewFlag + " <usd> · " + fallbackNewFlag + " <m,m> · " + bypassNewFlag
+	budgetNewFlag + " <usd> · " + fallbackNewFlag + " <m,m> · " + bypassNewFlag + "; a cloud agent: " +
+	cloudFlag + " [<link>] · " + repoFlag + " <owner/name> · " + envFlag + " <id> · " + instructionsFlag + " <path> · " +
+	saveFlag + " <dir> · " + taskFlag + " <words>"

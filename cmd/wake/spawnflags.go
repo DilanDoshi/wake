@@ -11,12 +11,14 @@ package main
 
 import (
 	"fmt"
+	"path/filepath"
 	"reflect"
 	"slices"
 	"strings"
 
 	"github.com/DilanDoshi/wake/internal/core"
 	"github.com/DilanDoshi/wake/internal/rpc"
+	"github.com/DilanDoshi/wake/internal/ui"
 )
 
 const (
@@ -29,6 +31,14 @@ const (
 	debugFlag     = "--debug"
 	debugFileFlag = "--debug-file"
 	bypassFlag    = "--bypass-permissions"
+
+	// The cloud words, spelled as /new spells them (internal/ui/newflags.go).
+	cloudFlag        = "--cloud"
+	repoFlag         = "--repo"
+	envFlag          = "--env"
+	instructionsFlag = "--instructions"
+	saveFlag         = "--save"
+	taskFlag         = "--task"
 )
 
 // spawningVerbs are the verbs that start a session, and so the verbs a spawn
@@ -79,6 +89,19 @@ type spawnOpts struct {
 	// ⇧⇥, with a confirmation before its steps into plan and into bypass. It starts
 	// nothing in bypass: the agent still spawns in auto. A switch, and never for the manager (flagsSuitFor).
 	AllowBypass bool
+
+	// Cloud starts the session on Claude's cloud instead of here, and the rest say what with:
+	// a session to take up (CloudAttach), the repository and environment it runs in, the
+	// instructions file and save directory for this one start, and the task it starts on.
+	// Flat fields rather than a rpc.CloudFrame so TestEverySpawnOptReachesTheSpawnFrame can
+	// mark each one; requestSpawn builds the frame's from them.
+	Cloud             bool
+	CloudAttach       string
+	CloudRepo         string
+	CloudEnv          string
+	CloudInstructions string
+	CloudSave         string
+	CloudTask         string
 }
 
 // chose reports whether this invocation configured anything at all.
@@ -116,6 +139,12 @@ type spawnFlag struct {
 	legal func() string
 	// set is a switch: it takes no value, so the word after it stays a word.
 	set func(*spawnOpts)
+	// also is a switch that takes the next word too when that word is one it can use, and
+	// leaves it a word otherwise: `--cloud` alone starts a session, `--cloud <address>` takes
+	// one up.
+	also func(*spawnOpts, string) bool
+	// rest takes every word after the flag as its one value, as `in <dir>` does in /new.
+	rest bool
 	// notFor are session-starting verbs that refuse this flag by name. The
 	// manager acts on the fleet with no operator at its keyboard, so it never
 	// takes the opt-in to a mode that asks nothing.
@@ -197,6 +226,56 @@ var knownFlags = []spawnFlag{
 		},
 	},
 	{name: bypassFlag, set: func(o *spawnOpts) { o.AllowBypass = true }, notFor: []string{cmdManager}},
+	{name: cloudFlag, set: func(o *spawnOpts) { o.Cloud = true }, notFor: []string{cmdManager}, also: func(o *spawnOpts, next string) bool {
+		if _, ok := core.CloudIDFromLink(next); !ok {
+			return false
+		}
+		o.CloudAttach = next
+		return true
+	}},
+	{
+		name:   repoFlag,
+		into:   func(o *spawnOpts) *string { return &o.CloudRepo },
+		valid:  func(v string) bool { return ui.ValidCloudRepo(v) == nil },
+		legal:  func() string { return "an owner and a name, as in acme/widgets" },
+		notFor: []string{cmdManager},
+	},
+	{
+		name:   envFlag,
+		into:   func(o *spawnOpts) *string { return &o.CloudEnv },
+		valid:  func(v string) bool { return ui.ValidCloudEnv(v) == nil },
+		legal:  func() string { return "a cloud environment's id: letters, digits, dash and underscore, at most 100" },
+		notFor: []string{cmdManager},
+	},
+	{
+		name:   instructionsFlag,
+		into:   func(o *spawnOpts) *string { return &o.CloudInstructions },
+		valid:  validCloudPath,
+		legal:  func() string { return "the absolute path of a file whose text opens the session's first message" },
+		notFor: []string{cmdManager},
+	},
+	{
+		name:   saveFlag,
+		into:   func(o *spawnOpts) *string { return &o.CloudSave },
+		valid:  validCloudPath,
+		legal:  func() string { return "the absolute path of a directory this session's conversation is copied into" },
+		notFor: []string{cmdManager},
+	},
+	{
+		name:   taskFlag,
+		into:   func(o *spawnOpts) *string { return &o.CloudTask },
+		rest:   true,
+		valid:  func(v string) bool { return ui.ValidCloudTask(v) == nil },
+		legal:  func() string { return "the words the session starts on; every word after the flag is one" },
+		notFor: []string{cmdManager},
+	},
+}
+
+// validCloudPath is an absolute path as the daemon wants one. A shell has already
+// expanded a ~, so one that is left is a relative path and is refused.
+func validCloudPath(v string) bool {
+	_, err := ui.ValidCloudPath("a path", v)
+	return err == nil && filepath.IsAbs(v)
 }
 
 // spawnFlags strips the flags off an invocation, returning the words that are
@@ -218,29 +297,44 @@ func spawnFlags(args []string) (rest []string, opts spawnOpts, err error) {
 		used = append(used, flag)
 		if flag.set != nil {
 			flag.set(&opts)
+			if flag.also != nil && i+1 < len(args) && flag.also(&opts, args[i+1]) {
+				i++
+			}
 			continue
 		}
 		if i+1 >= len(args) {
 			return nil, spawnOpts{}, fmt.Errorf("%s needs a value: %s", flag.name, flag.legal())
 		}
 		i++
-		if !flag.valid(args[i]) {
-			return nil, spawnOpts{}, fmt.Errorf("unknown %s %q: %s", strings.TrimPrefix(flag.name, "--"), args[i], flag.legal())
+		value := args[i]
+		if flag.rest {
+			value, i = strings.Join(args[i:], " "), len(args)
 		}
-		if err := flag.take(&opts, args[i]); err != nil {
+		if !flag.valid(value) {
+			return nil, spawnOpts{}, fmt.Errorf("unknown %s %q: %s", strings.TrimPrefix(flag.name, "--"), value, flag.legal())
+		}
+		if err := flag.take(&opts, value); err != nil {
 			return nil, spawnOpts{}, err
 		}
 	}
-	if err := flagsAgree(opts); err != nil {
+	if err := flagsAgree(opts, used); err != nil {
 		return nil, spawnOpts{}, err
 	}
 	if err := flagsSuitFor(rest, opts); err != nil {
 		return nil, spawnOpts{}, err
 	}
+	var refused []string
 	for _, flag := range used {
 		if len(rest) > 0 && slices.Contains(flag.notFor, rest[0]) {
-			return nil, spawnOpts{}, fmt.Errorf("%s is not for %s: it never takes that flag", flag.name, rest[0])
+			refused = append(refused, flag.name)
 		}
+	}
+	switch len(refused) {
+	case 0:
+	case 1:
+		return nil, spawnOpts{}, fmt.Errorf("%s is not for %s: it never takes that flag", refused[0], rest[0])
+	default:
+		return nil, spawnOpts{}, fmt.Errorf("%s are not for %s: it never takes those flags", list(refused), rest[0])
 	}
 	return rest, opts, nil
 }
@@ -252,12 +346,32 @@ func spawnFlags(args []string) (rest []string, opts spawnOpts, err error) {
 // internal/core/debug.go - so it is logging somebody turned on and no log
 // anywhere. The daemon refuses it too, and that is the check that makes the
 // wire safe; this one names the flag that fixes it before a socket is dialled.
-func flagsAgree(opts spawnOpts) error {
+func flagsAgree(opts spawnOpts, used []*spawnFlag) error {
 	if opts.Debug != "" && opts.DebugFile == "" {
 		return fmt.Errorf("%s needs %s <name>: on its own it writes no log anywhere that can be read", debugFlag, debugFileFlag)
 	}
+	return cloudAgrees(opts, used)
+}
+
+// cloudAgrees refuses the combinations a cloud session cannot be: a cloud word with no
+// --cloud to start, and --cloud beside a flag that is about a process on this machine.
+func cloudAgrees(opts spawnOpts, used []*spawnFlag) error {
+	for _, flag := range used {
+		switch {
+		case slices.Contains(cloudWords, flag.name) && !opts.Cloud:
+			return fmt.Errorf("%s needs %s: it says where a cloud agent starts, and this is no cloud agent", flag.name, cloudFlag)
+		case slices.Contains(notForCloud, flag.name) && opts.Cloud:
+			return fmt.Errorf("%s cannot be combined with %s: a cloud session runs on Claude's machines, not on this one", cloudFlag, flag.name)
+		}
+	}
 	return nil
 }
+
+// cloudWords mean something only beside --cloud, and notForCloud are about a process on this machine.
+var (
+	cloudWords  = []string{repoFlag, envFlag, instructionsFlag, saveFlag, taskFlag}
+	notForCloud = []string{worktreeFlag, addDirFlag, debugFlag, debugFileFlag, budgetFlag, fallbackFlag, bypassFlag}
+)
 
 // flagNamed is the flag this word is, or nil for a word that is not one.
 func flagNamed(word string) *spawnFlag {
@@ -312,4 +426,15 @@ func list(items []string) string {
 		}
 	}
 	return s
+}
+
+// cloudFrame is what the spawn frame carries for a cloud session, nil for any other.
+func (o spawnOpts) cloudFrame() *rpc.CloudFrame {
+	if !o.Cloud {
+		return nil
+	}
+	return &rpc.CloudFrame{
+		Attach: o.CloudAttach, Repo: o.CloudRepo, Environment: o.CloudEnv,
+		Instructions: o.CloudInstructions, SaveDir: o.CloudSave, Task: o.CloudTask,
+	}
 }
