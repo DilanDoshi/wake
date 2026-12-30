@@ -443,12 +443,16 @@ One line each; the full argument is in the named file or `docs/notes/decisions.m
   wake, `/resume`, a crash's hand-over and `parkready.json` all put it back on each, and a fresh daemon's report counts a book's
   teams, so a team's menus and header exist before anyone is woken. A book-parked agent with no quit's mark (a crash's, an older build's) is still no sidebar row. `⌃C` refuses a blocked agent (closing stdin reads as an operator deny).
 - **Two live processes on one session id branch silently.** Every check happens before the second
-  process exists: `resumeSafe` asks the OS; `launch` takes the row before starting anything.
+  process exists: `resumeSafe` asks the OS; `launch` takes the row before starting anything. **It asks what a process
+  writes, not what its command line names** (`core.HoldsSession`, one `ps` line at a time; BUG-121): a fork's adjacent
+  `--resume <parent> --fork-session` only reads its parent and holds just its own `--session-id`, and every other spelling still refuses.
 - **Forks and imports are snapshots** (`--resume <parent> --fork-session --session-id <new>`).
   Import is a fork, the only guaranteed-safe primitive for a hand-started `claude`. **A fork needs its parent's conversation on
   disk**: claude writes a transcript on a session's first turn, a fork's too, and exits 1 on a `--resume` of an id with none, so `forkSource`
   refuses a parent without one - `<name> has no conversation to fork yet: send it a message first.` - after its mid-turn, `/clear` and
-  subagent refusals (`daemon/forkturn.go`, BUG-92).
+  subagent refusals (`daemon/forkturn.go`, BUG-92). **A running fork does not hold its parent**: its parent can be woken, and a source
+  can be imported again, while it runs; a wake while a fork is *starting* is an accepted, unrecorded risk (`bugs.md`, BUG-121), and an
+  import's old "already imported" refusal (`explainHeldSource`) is gone.
 - **`/resume` resumes in place and skips `resumeSafe`** — the one deliberate exception, matching
   Claude Code (owner's 2026-09-20 ruling). Parked rows keep `resumeSafe`. `internal/daemon/resume.go`.
   It keeps the name the transcript recorded (newest `customTitle`, hyphenated), else a pooled one —

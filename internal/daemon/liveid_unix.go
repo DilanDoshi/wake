@@ -16,6 +16,7 @@ import (
 	"context"
 	"fmt"
 	"os/exec"
+	"slices"
 	"strings"
 
 	"github.com/DilanDoshi/wake/internal/core"
@@ -27,11 +28,12 @@ import (
 // rather than as "nothing is there". A machine without a usable ps loses the
 // ability to wake a session; it must not gain the ability to wake one twice.
 //
-// The match is core.SessionArgvMarkers' rather than the bare id, and that is
-// what stops a false positive on Wake's own clients: `wake attach <uuid>`
-// carries the id in its argv with no flag in front of it, and the one moment
-// this is asked is right after somebody parked the session they had attached
-// to by id.
+// The match is core.HoldsSession's, one process line at a time, rather than the
+// bare id, and that is what stops a false positive on Wake's own clients:
+// `wake attach <uuid>` carries the id in its argv with no flag in front of it,
+// and the one moment this is asked is right after somebody parked the session
+// they had attached to by id. It is also what lets a fork's `--resume <parent>
+// --fork-session` read as a read: a fork is not holding its parent (BUG-121).
 //
 // -Aww for the same reason reap_unix.go passes -ww: without it ps truncates
 // each command to the terminal width, and the identity flags sit near the end
@@ -52,14 +54,11 @@ func idsInUse(ctx context.Context, ids []string) (map[string]bool, error) {
 	if blank(out) {
 		return nil, fmt.Errorf("ps -A exited 0 and listed no process at all, which cannot be true of the machine this daemon is running on")
 	}
-	listing := string(out)
+	lines := strings.Split(string(out), "\n")
 	in := make(map[string]bool, len(ids))
 	for _, id := range ids {
-		for _, marker := range core.SessionArgvMarkers(id) {
-			if strings.Contains(listing, marker) {
-				in[id] = true
-				break
-			}
+		if slices.ContainsFunc(lines, func(line string) bool { return core.HoldsSession(line, id) }) {
+			in[id] = true
 		}
 	}
 	return in, nil

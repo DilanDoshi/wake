@@ -84,3 +84,25 @@ func TestAnImportCannotSeeAProcessThatCarriesNoIdAndIsAForkBecauseOfIt(t *testin
 			"that is a better world - delete this test, and revisit whether the fork is still the right primitive", err)
 	}
 }
+
+// A fork of the source is not holding it, and the import itself is a fork: a second import of a
+// session Wake already imported reads the same transcript, and the first writes only its own. A
+// plain resume of it still holds it (the test above holds the --session-id half).
+func TestAnImportIsNotRefusedBecauseAForkOfItsSourceIsRunning(t *testing.T) {
+	s, projects := importServer(t)
+	real := t.TempDir()
+	id := "d1d1d1d1-7777-4777-8777-777777777777"
+	writeTranscript(t, projects, slugOf(real), id, real)
+
+	if argv := bystander(t, "--resume", id, "--fork-session", "--session-id", "d2d2d2d2-8888-4888-8888-888888888888"); !strings.Contains(argv, "--resume "+id) {
+		t.Fatalf("the bystander runs as %q, which does not name the source", argv)
+	}
+	if _, err := s.importSource(id); err != nil {
+		t.Fatalf("an import was refused with %q while only a fork of its source ran", err)
+	}
+
+	bystander(t, "--resume", id)
+	if _, err := s.importSource(id); err == nil || !strings.Contains(err.Error(), "close it there first") {
+		t.Fatalf("an import beside a plain resume of its source was %v, want the refusal that says to close it", err)
+	}
+}

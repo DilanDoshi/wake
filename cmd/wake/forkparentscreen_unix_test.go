@@ -17,9 +17,8 @@ import (
 var forkedFromLine = regexp.MustCompile(`@([A-Za-z][A-Za-z0-9-]*)\s+forked from @alex`)
 
 // afterTheWake is alex forked, then /cleared, parked and woken in a first window, and the name
-// its fork was given. The fork is cut first: it names the conversation it was cut from in its
-// command line, and a parent whose conversation a live process names is not woken (resumeSafe),
-// so the fork has to name the conversation alex leaves.
+// its fork was given. The fork is cut first, so it was cut from the conversation alex leaves and
+// the wake files alex under another: the re-key BUG-119 follows.
 func afterTheWake(t *testing.T) (first *screen, fork string) {
 	t.Helper()
 	withScriptedAgent(t, scriptClears)

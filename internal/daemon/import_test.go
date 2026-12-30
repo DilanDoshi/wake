@@ -1,7 +1,6 @@
 package daemon
 
 import (
-	"errors"
 	"os"
 	"path/filepath"
 	"strings"
@@ -175,58 +174,6 @@ func TestAnImportOfAParkedSessionLeadsWithTheVerbThatBringsItBack(t *testing.T) 
 	if !strings.Contains(why, "refuses a parked session") {
 		t.Errorf("the refusal is %q and does not say why `wake attach` is not the answer, so an operator who "+
 			"knows that verb will try it and be refused again", why)
-	}
-}
-
-// **I2: an import poisons resumeSafe about its own source, forever.**
-//
-// An imported agent runs as `--resume <src> --fork-session --session-id <new>`
-// for its whole life, and core.SessionArgvMarkers matches a flag and its value -
-// so idsInUse(src) matches Wake's own agent from the moment one import
-// succeeds. resumeSafe's sentence is then false in every clause, and its last
-// one - "close it there first" - instructs a destructive action against the
-// only session the operator can find to close.
-//
-// This drives the refusal from the fleet side rather than from a real process,
-// because what is being asserted is which *sentence* comes back when Wake holds
-// an agent whose parent is the source. The unix test beside it covers the
-// process half.
-func TestASecondImportOfAnAlreadyImportedSourceDoesNotTellAnybodyToCloseATerminal(t *testing.T) {
-	s, _ := importServer(t)
-	real := t.TempDir()
-	sourceID := "abcd0000-1111-4111-8111-111111111111"
-
-	imported := newAgent("dcba0000-2222-4222-8222-222222222222", "sydney", "label", real, sourceID,
-		core.NewSession(core.Config{SessionID: "dcba0000-2222-4222-8222-222222222222"}), func() {})
-	if !s.register(imported) {
-		t.Fatal("could not put the imported agent in the fleet")
-	}
-
-	err := s.explainHeldSource(sourceID, errors.New("a process is still running under session X; close it there first"))
-	if err == nil {
-		t.Fatal("the refusal was dropped: an import is still refused here, the sentence is what changes")
-	}
-	if strings.Contains(err.Error(), "close it there first") {
-		t.Errorf("the refusal is %q. The process Wake can see is its own imported agent, and the only session "+
-			"an operator could find to close is the real terminal one - which may be mid-turn and which "+
-			"`wake status` does not even list, because the fleet carries the import's id and not the source's", err)
-	}
-	for _, want := range []string{"already been imported", "@sydney", "wake attach sydney"} {
-		if !strings.Contains(err.Error(), want) {
-			t.Errorf("the refusal is %q and does not contain %q", err, want)
-		}
-	}
-}
-
-// The other half of the same rule, and the reason explainHeldSource is a
-// narrowing rather than a suppression: with no imported agent in the fleet, the
-// original refusal is returned untouched.
-func TestAHeldSourceWithNoImportBehindItKeepsResumeSafesOwnSentence(t *testing.T) {
-	s, _ := importServer(t)
-	original := errors.New("a process is still running under session X; close it there first")
-	if got := s.explainHeldSource("abcd0000-1111-4111-8111-111111111111", original); got != original {
-		t.Errorf("explainHeldSource rewrote %q to %q with nothing in the fleet to explain it: the sentence may "+
-			"only change when Wake can prove the process it saw is its own", original, got)
 	}
 }
 

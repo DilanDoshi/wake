@@ -21,6 +21,7 @@ package core
 import (
 	"cmp"
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/google/uuid"
@@ -298,8 +299,9 @@ func usageArgv() []string {
 	}
 }
 
-// SessionArgvMarkers are the argv fragments that say a live process is running
-// one session, for whoever has to answer "is anything holding this id".
+// SessionArgvMarkers are the argv fragments that name a session on a command
+// line, for whoever has to answer "is anything holding this id" - through
+// HoldsSession, which reads them per process.
 //
 // Exported because the answer is the daemon's to want and the flags are this
 // file's to spell. It matters that this is a *flag* and its value rather than
@@ -308,12 +310,9 @@ func usageArgv() []string {
 // second process holding it - a false positive on exactly the path where the
 // operator has just parked the thing they were attached to.
 //
-// Both spellings are here because both mean a live claude on that transcript.
-// --resume covers two cases and the second is deliberate: a fork in flight
-// carries `--resume <parent>` in its argv, so a parent whose fork is still
-// starting reads as held. That is the right answer - forking a session that
-// another process is also --resume-ing is 2026-08-10 findings §12's "nastiest
-// composition available" and is unrecorded.
+// Both spellings are here because both name a transcript. Naming one is not
+// holding it: a fork's `--resume <parent>` is a read of the parent, and
+// HoldsSession is what tells that spelling from a resume.
 //
 // --fork-session is not here. It carries no id, so it cannot name a session.
 func SessionArgvMarkers(sessionID string) []string {
@@ -321,4 +320,25 @@ func SessionArgvMarkers(sessionID string) []string {
 		return nil
 	}
 	return []string{"--session-id " + sessionID, "--resume " + sessionID}
+}
+
+// HoldsSession reports whether one process's whole command line is a claude
+// writing the session, which is not whether it names it (BUG-121).
+//
+// A fork's argv is `--resume <parent> --fork-session --session-id <new>`: it
+// reads the parent and writes the new id, and the parent's file is byte-identical
+// across a fork's whole life (2026-08-10 live-fork findings §5), so a fork is no
+// second writer on the parent and does not hold it. Only that adjacent pair, the
+// one identityArgs builds, stops counting; any other spelling of the fork flag
+// (a flag between the two, --fork-session first) keeps the answer a refusal
+// gives, as does everything else this does not recognise. The fork's own id
+// stays held, through its --session-id.
+//
+// The command is one process's, never the whole listing: a plain resume on the
+// same line as a fork still holds the id.
+func HoldsSession(command, sessionID string) bool {
+	rest := strings.ReplaceAll(command, "--resume "+sessionID+" --fork-session", "")
+	return slices.ContainsFunc(SessionArgvMarkers(sessionID), func(marker string) bool {
+		return strings.Contains(rest, marker)
+	})
 }

@@ -409,7 +409,7 @@ report's own), held by a test per sentence.
 
 **Closed 2026-11-07.** The renderer moved to `rpc.FleetCommand`, so the daemon spells a command as cmd/wake
 and the UI do. `server.fleetName` (the report's own `fleetNameOf(root, s.fleetSocket())`) names the fleet in
-import's `heldRefusal` and `explainHeldSource`, and in a taken name (`nameHeld`, worded by `claimName` at
+import's `heldRefusal` and `explainHeldSource` (removed by BUG-121), and in a taken name (`nameHeld`, worded by `claimName` at
 spawn, fork and import). A name a parked session holds now points at `/resume`, not `wake attach`, which
 refuses a parked session. **The cap refusal names no command at all**: its "or `wake stop` ends the fleet"
 was dropped (wake-orch's ruling). A fleet at its cap wants room for one more agent, and an irreversible end
@@ -3204,10 +3204,13 @@ evidence in the corpus - `2026-08-09-resume-fork-findings.md` §10, *"every fork
 whose process had already exited"*. What no recording covers is
 `2026-08-10-live-fork-findings.md` §12's *"forking a session that another process is also
 `--resume`-ing"*, which it calls the nastiest composition available, and a wake of a parked parent
-while a fork of it is starting is exactly that shape. **This is a refusal-not-a-lock situation
-identical to the parent-takes-a-turn one already in this file**: Wake cannot prevent it, because the
-operator owns both verbs. *What closes it is a recording, not code* - one process forking a
-transcript while a second resumes it.
+while a fork of it is starting is exactly that shape. **Since BUG-121 (2026-12-29) a wake is no longer
+refused for a fork of the parent, starting or running** (`core.HoldsSession`: a fork reads its parent and
+writes its own id, so it is no holder of it), which makes this composition one Wake no longer
+even narrows - the same accepted risk as the entry below. Nothing says a fork has finished reading its
+parent (`init` is per turn), so a starting fork cannot be told from a running one. *What closes it is a
+recording, not code* - one process forking a transcript while a second resumes it - and a recording needs a real
+`claude`.
 
 **Fork — Wake does not stop a parent taking a turn while a fork of it is running.** It cannot: the
 operator owns the parent's composer. This is `2026-08-10-live-fork-findings.md` §12's third bullet
@@ -4731,8 +4734,8 @@ composer:
 - **already in this fleet, not parked** (`heldRefusal`) — *"open it with `wake attach <id>`, or
   branch it with `wake fork <id>`"*. In a room both of those already exist as keys: `⌃D` opens the
   conversation and `⌃F` forks it. The operator is told to leave.
-- **the source has already been imported** (`explainHeldSource`) — *"Open the import with `wake
-  attach @name`, or stop it and import again"*. Same shape.
+- **the source has already been imported** (`explainHeldSource`) — gone since BUG-121: a fork is no
+  longer a holder of its source, so a second import is allowed and there is no such refusal to word.
 
 The **parked** arm is already correct and is the proof the pattern is known: it leads with
 `/resume <name>` *"in the room"*, because `wake attach` refuses a parked session. That repair was
@@ -4748,7 +4751,7 @@ is the same one. So the fix is a sentence naming both ways, which is a wording c
 package's file at the end of a branch, with `TestEveryShellVerbASentenceNamesIsOneThisCommandDispatches`
 and the slash-prose guard both over it. It is one edit and it should be made deliberately.
 
-*Closes with:* `heldRefusal` and `explainHeldSource` naming the key beside the verb, the way the
+*Closes with:* `heldRefusal` naming the key beside the verb, the way the
 parked arm names `/resume`. Note the asymmetry that makes this worth stating rather than obvious:
 a refusal read at a shell and a refusal read in a room are the **same string**, and only one of the
 two readers can act on `wake attach`.
