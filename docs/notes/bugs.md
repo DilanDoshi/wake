@@ -2312,10 +2312,10 @@ says ESRCH; a process this user may not signal answers EPERM and counts as alive
 side in parallel worktrees - nor is a name with no readable owner (what `os.MkdirTemp` made before), a file or a link; a reused pid keeps a dead
 run's directory until that process is gone too. `cmd/wake` (12 sites), `internal/mcp` (its scratch HOME) and `internal/rpc` (its socket directory,
 which gains a `TestMain`) make theirs with `testtmp.New`; each kind counts its own, so for a macOS pid and under a thousand directories of a kind the name is no longer than
-`os.MkdirTemp`'s would be for it (`<kind>-<pid>-<n>` against the kind and ten digits), and a socket under a scratch HOME fits where it fitted (`pr` and `w`
-became `wakepr` and `wakew`, and hold no deep socket). `internal/core/tempdirs_test.go` holds the whole tree to it: no test asks
-`os.MkdirTemp` for the temp directory, and a package that calls `New` calls `Reap` in its `TestMain` (each rule mutation-checked red; it reads
-calls spelled `os.MkdirTemp`, so an alias is not seen). The 49 old-named directories
+`os.MkdirTemp`'s would be for it (`<kind>-<pid>-<n>` against the kind and ten digits), and a socket under a scratch HOME fits where it fitted. `pr` and
+`w` became `wakepr` and `wakew`, 2 to 4 bytes longer than before; the deepest socket under either is `<root>/harbor/s`, about 70 bytes at a 49-byte `$TMPDIR`. `internal/core/tempdirs_test.go` is the tripwire: no test asks
+`os.MkdirTemp("", …)` or `os.MkdirTemp(os.TempDir(), …)`, and a package that calls `New` calls `Reap` in its `TestMain` (each rule mutation-checked red;
+an alias, a variable or another function making the directory is not seen). The 49 old-named directories
 (12-12 to 12-27, 29 MB) were removed by hand once `lsof` showed nothing open in them; today's were left. **Shown live:** a `cmd/wake` run killed by
 its own `-timeout` left `wake-screen-<pid>-3`, `wakeh-<pid>-2` and `waketconfig-<pid>-1`; the next run removed them, and a second binary starting
 while a 150-iteration run was still going left that run's three directories alone.
@@ -2323,7 +2323,7 @@ while a 150-iteration run was still going left that run's three directories alon
 this fix.** It is a second maker (`os.Mkdir` of `wk` and eight random digits under `os.TempDir()`, 193 call sites through `tempRoot`, `tempSocket`
 and `tempHome`) that the guard does not read, and it is fixed-width on purpose: `TestEverySocketPathThisSuiteBuildsFitsInSunPath` measures its paths
 against the 103-byte limit and a name that carries a pid and a serial varies in width from run to run. Converting it wants that test's budget
-reworked and is left for its own change. Also left: directories made outside the temp directory on purpose (`os.MkdirTemp("/tmp", …)` in
+reworked and is left for its own change. Also left: directories made at a spelled-out path on purpose (`os.MkdirTemp("/tmp", …)`, which is the temp directory on a Linux with no `$TMPDIR`, in
 `setupclicks_test.go`, `internal/core/recordsh_unix_test.go`, `internal/mcp/spawnnewdir_unix_test.go` and `internal/daemon/fleet_test.go`; a project
 root in `livegate_unix_test.go`), `t.TempDir()`'s own, and a daemon a killed run had forked, which keeps running until it exits itself (BUG-16's open
 question, not this one).

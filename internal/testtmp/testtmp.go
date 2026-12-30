@@ -9,6 +9,8 @@
 // gone. One whose owner still runs is never touched: gates run side by side in
 // parallel worktrees. A reused pid keeps a dead run's directory a while longer,
 // and a name with no readable owner is never taken: both err toward leaving it.
+// A pid is read in this machine's own namespace, so containers sharing one temp
+// directory would misread each other's owners.
 package testtmp
 
 import (
@@ -52,6 +54,9 @@ func dirName(kind string, pid int, n uint64) string {
 	return fmt.Sprintf("%s-%d-%d", kind, pid, n)
 }
 
+// newTries bounds how many names New tries before it gives up.
+const newTries = 100
+
 // New makes a private directory of the kind under the temp directory, named for
 // this process. A name already taken (by a run that died with this pid before) is
 // left as it is and the next one made.
@@ -59,7 +64,7 @@ func New(kind string) (string, error) {
 	if !slices.Contains(kinds, kind) {
 		return "", fmt.Errorf("testtmp: %q is not a kind Reap reads back (%s)", kind, strings.Join(kinds, ", "))
 	}
-	for {
+	for range newTries {
 		dir := filepath.Join(os.TempDir(), dirName(kind, os.Getpid(), serials[kind].Add(1)))
 		err := os.Mkdir(dir, 0o700)
 		switch {
@@ -69,6 +74,7 @@ func New(kind string) (string, error) {
 			return "", err
 		}
 	}
+	return "", fmt.Errorf("testtmp: no free %s name under %s after %d tries", kind, os.TempDir(), newTries)
 }
 
 // Reap removes the directories in the temp directory that a test binary which

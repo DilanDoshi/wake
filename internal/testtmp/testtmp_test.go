@@ -56,7 +56,7 @@ func TestReapReadsBackEveryKindNewMakes(t *testing.T) {
 	}
 }
 
-// Only a name New could have made is read as an owner's. The owner here is dead
+// Only a name of the shape New makes is read as an owner's. The owner here is dead
 // for every name, so what keeps each one is its shape alone, and the reaper
 // never so much as asks the process table about one it does not own.
 func TestReapLeavesWhatIsNotItsToTake(t *testing.T) {
@@ -151,20 +151,5 @@ func TestNewRefusesAKindTheReaperDoesNotKnow(t *testing.T) {
 		if dir, err := New(kind); err == nil {
 			t.Errorf("New(%q) made %s: Reap would never take it back", kind, dir)
 		}
-	}
-}
-
-// A kind counts its own directories: the scratch HOMEs, the ones with a socket
-// deep inside, keep short names however many socket directories the run made.
-func TestEachKindCountsItsOwnDirectories(t *testing.T) {
-	before := serials[Socket].Load()
-	t.Setenv("TMPDIR", t.TempDir())
-	for range 3 {
-		if _, err := New(Home); err != nil {
-			t.Fatalf("New: %v", err)
-		}
-	}
-	if after := serials[Socket].Load(); after != before {
-		t.Errorf("making three %s directories moved %s's count from %d to %d", Home, Socket, before, after)
 	}
 }

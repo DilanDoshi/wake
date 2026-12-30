@@ -7,11 +7,14 @@
 // is gone. So no test file asks os.MkdirTemp for the temp directory itself, and
 // a package that makes one with testtmp.New reaps in its TestMain.
 //
-// Not covered, on purpose: a directory made somewhere that is not the temp
-// directory (os.MkdirTemp("/tmp", ...), a project root), and internal/daemon's
-// tempRoot, which os.Mkdirs a fixed-width name under os.TempDir() to hold its
-// socket-path budget (docs/notes/bugs.md, BUG-115). The check reads calls spelled
-// os.MkdirTemp; an alias or a variable holding the function is not seen.
+// Not covered, on purpose: a directory made at a path that is spelled out
+// (os.MkdirTemp("/tmp", ...), a project root; "/tmp" is the temp directory on a
+// Linux with no TMPDIR), and internal/daemon's tempRoot, which os.Mkdirs a
+// fixed-width name under os.TempDir() to hold its socket-path budget
+// (docs/notes/bugs.md, BUG-115). This is a tripwire for the obvious spellings,
+// os.MkdirTemp("", ...) and os.MkdirTemp(os.TempDir(), ...), and for a Reap that
+// is not in TestMain's own body; an alias, a variable, os.Getenv("TMPDIR") or
+// another function making the directory is not seen.
 package core
 
 import (

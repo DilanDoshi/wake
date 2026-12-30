@@ -9,6 +9,7 @@ import (
 	"regexp"
 	"slices"
 	"strconv"
+	"strings"
 	"testing"
 )
 
@@ -139,5 +140,42 @@ func TestNewSaysWhenTheTempDirectoryIsNotThere(t *testing.T) {
 	t.Setenv("TMPDIR", filepath.Join(t.TempDir(), "missing"))
 	if dir, err := New(Socket); err == nil {
 		t.Errorf("New made %s under a temp directory that does not exist", dir)
+	}
+}
+
+// A kind counts its own directories: the scratch HOMEs, the ones with a socket
+// deep inside, keep short names however many socket directories the run made.
+func TestEachKindCountsItsOwnDirectories(t *testing.T) {
+	t.Setenv("TMPDIR", t.TempDir())
+	serialOf := func(kind string) uint64 {
+		dir, err := New(kind)
+		if err != nil {
+			t.Fatalf("New(%s): %v", kind, err)
+		}
+		n, err := strconv.ParseUint(dir[strings.LastIndex(dir, "-")+1:], 10, 64)
+		if err != nil {
+			t.Fatalf("%s: %v", dir, err)
+		}
+		return n
+	}
+	first := serialOf(Socket)
+	for range 3 {
+		serialOf(Home)
+	}
+	if next := serialOf(Socket); next != first+1 {
+		t.Errorf("a %s directory was numbered %d after three %s ones, want %d", Socket, next, Home, first+1)
+	}
+}
+
+// A temp directory in which every name is taken is an error after a bounded
+// number of tries.
+func TestNewGivesUpWhenEveryNameIsTaken(t *testing.T) {
+	root := t.TempDir()
+	t.Setenv("TMPDIR", root)
+	for i := range uint64(newTries) {
+		made(t, root, dirName(Socket, os.Getpid(), serials[Socket].Load()+1+i))
+	}
+	if dir, err := New(Socket); err == nil {
+		t.Errorf("New made %s with its first %d names held", dir, newTries)
 	}
 }
