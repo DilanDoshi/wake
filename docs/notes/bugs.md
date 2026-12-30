@@ -2440,6 +2440,33 @@ sequence or a row of its own from it (the review's probe; a recipient the words 
 (an error, an unmarked refusal, an error quoting a receipt, another recipient's receipt, a delivered one), `TestOnlyASendMainChatDrewIsSaidToHaveFailed`,
 `TestDrawnSendsAreBoundedAndSettleOnTheirResult`, `TestAFailedSendsReasonIsPlainAndWrapped`; each term mutation-checked red.
 
+## BUG-103 — a compaction's summary or a local command's output closed the public turn in a restored main chat
+
+**Found 2026-12-29** (triage of the v0.1.24 QA batch); the cause had stood in `deferred.md` since 2026-08-15. A broadcast opens a turn in each
+transcript that holds it, and the restore keeps an agent's prose only while one is open. **Cause, read in the code and the corpus:** claude writes
+two kinds of `user` record nobody typed - a compaction's summary (`isCompactSummary` and `isVisibleInTranscriptOnly`, string content; 939 on this
+machine, 2.1.278 to 2.1.358) and a local command's output (a record whose whole string is `<local-command-stdout>…</local-command-stdout>`: `/compact`,
+`/login`, `/mcp`; 89, 2.1.241 to 2.1.358) - and `DecodeTranscriptLine` read neither mark, so both were `KindUserText`. `collapseBroadcasts` sets
+the turn's state from every `KindUserText` (`open = public[i]`, false for one transcript's record), so one landing mid-turn closed the broadcast and
+the agent's answer after it was dropped; the same text in two transcripts inside five seconds (two agents that each ran `/compact`) also passed for a
+broadcast and was drawn as the operator's own line. A fork's copy of such a record closed the fork's turn through the same arm. **Fixed:**
+`core.Event.Generated`, set in the airlock (`protocol.go`: `isCompactSummary`, one new policed word; `localreply.go`'s `isLocalCommandStdout`, which
+`stripLocalCommandStdout` now asks too), and `roomHistoryLines` - the one place the restore's lines are built - leaves a Generated event out, so no
+reader of `Room.raw` sees it. **Not changed here, and BUG-117's:** on disk neither record carries `Echoed` (the stream's copies do), so a reopened conversation drew
+both as the operator's own `› you` block, `↑` recalled them and `/search` found them; the rewind picker still offers them as targets.
+The 2.1.347 `/model` shape is a `system` record core already drops; a stream summary frame carries `isSynthetic`, not the mark, and is not a restore
+input. An envelope counts only as one pair of tags (every one of this machine's 89 has exactly one), so two typed into one string are left as typed. Tests: `roomrestoregenerated_test.go` (both fixtures through `DecodeTranscriptLine` into a restored main chat, red before the fix, and the
+false broadcast with its control), `generated_test.go` (the airlock; a typed turn quoting either record is never marked), and `isCompactSummary` joined
+`injected_test.go`'s tables, which `make drift` also holds this machine's transcripts to. Each arm was mutation-checked red. Fixtures, hand-built from
+the shape of claude 2.1.358's real records with made-up content (not captures): `testdata/transcript/compaction-summary.jsonl`, `local-command-stdout.jsonl`,
+`compaction-summary-scheduled.jsonl` (a summary inside a turn claude started itself: `claudesTurn` turns it into that turn's started marker, which must
+keep its effect, so the mark is not set on a claimed record; 6 of this machine's summaries are such).
+**A consequence, found by the adversarial review and left as it is:** a turn claude starts itself leaves the restore no start to read when its own record is
+dropped whole (`origin: task-notification`), is `isMeta` (a scheduled wakeup) or is a peer's message, so a broadcast's turn stays open through it. That was
+already true of the prose before a summary, and is now true of the prose after one, where the summary used to close the turn by accident (the review counted
+114 summaries on this machine that follow a task-notification record). No private turn is exposed - a typed turn closes it. Closing it takes a start marker
+from the airlock for those records, which reaches the rewind tip (`promptTarget`, which BUG-99 changed for the manager's messages), so it is its own bug, BUG-118.
+
 ## BUG-104 — an agent a usage limit or an unreachable API had stopped came back idle after `⌃Q`, its `continue` forgotten
 
 **Found 2026-12-29** by wake-orch's read-only triage of the daemon's park and reopen paths. **Cause, read in the code:** `markLeft` marked an
@@ -2561,7 +2588,6 @@ boxes read every key themselves and are unchanged. **Not changed, and filed in `
 read ⌥↑↓ as ↑↓. Test: `TestAnAltArrowIsPromptHistoryNotAMenusCursor` (each picker kind, both keys, and the bare arrow; the close,
 the Alt term and the ↓ half were each mutation-checked red).
 
-
 ## BUG-115 — a killed test run left its scratch directories in the temp directory for good
 
 **Found 2026-12-29** by a read-only triage of the harness: `$TMPDIR` held 14 `wake-screen` (13 empty, one with a 30 MB built binary), 13 `waket`,
@@ -2597,3 +2623,29 @@ in the tests: `TestAModelIsOneRowHoweverItsIDIsSpelled` only spelled Opus 5.5 an
 row drawn as the raw id. **Fixed:** the same test now spends on `claude-sonnet-5-6[1m]` and `claude-sonnet-5-6` and reads one `Sonnet 5.6` row with
 the summed 750.0k. Mutation-checked: without the `modelDisplay` entry the row reads `claude-sonnet-5-6` and the test fails.
 
+## BUG-117 — a reopened conversation took a compaction's summary and a local command's output for the operator's own words
+
+**Found 2026-12-29** by the code review of BUG-103's fix. Same records, same cause, a different reader: on the stream both arrive `Echoed` (`isReplay`,
+`isSynthetic`), but on disk neither carries a mark `Echoed` reads, so what a reopened conversation read back was a plain `KindUserText`. **Cause, read in
+the code:** `userBlock` headed it `› you` (only `Echoed` took the transcript's label, so the live stream and the reopened view disagreed),
+`typedByHand` let `↑` recall it (the draft got the summary's text, and `↵` sends a draft back to the model as the operator's words) and `isProse` made
+`/search` find it as one of the operator's messages (and count it toward an around page). **Fixed:** each reads the airlock's `Generated` beside
+`Echoed` (`userBlock`: the transcript's label; `typedByHand`: not a prompt, which the room's `fold` shares; `isProse`: not a message). **Not changed:** the
+rewind picker still lists such a record as a target, because `promptTarget` skips `Echoed`, `Absorbed` and a notice, and nothing in it reads `Generated`; whether claude counts a
+summary as a turn when it checks a rewind's last-seen message (`unseen_later_turn`) needs a live probe first, and BUG-99 (`fix/room-restore-ids`) has
+since changed `promptTarget` for the manager's messages (they count for the rewind tip and are no target), so it is left to its own work. Tests: `generatedrecords_test.go` (both BUG-103 fixtures through
+`DecodeTranscriptLine` into a conversation: the labels, and the prompt history) and `searchgenerated_test.go`; each of the three reads was
+mutation-checked red.
+
+## BUG-118 — a turn claude starts itself leaves a restored main chat's broadcast open through it
+
+**Found 2026-12-29** by the adversarial review of BUG-103's fix. **Open, not started**: whether it joins the batch is the owner's call. A restored
+broadcast's turn is closed only by something decoded: the next typed turn, a turn a Wake send stamped, a shell record or a `MessageStarted` marker (a
+loop's wakeup). Claude starts turns of its own that decode to no event: a `task-notification` record is dropped whole (`decodeTranscript`), an `isMeta`
+scheduled or wakeup record decodes to nothing (`claudesTurn` drops its text), and a peer's message is a `KindCrossSession` line, which never closes
+a turn. So after a broadcast, the prose of such a turn is restored as the broadcast's, against `collapseBroadcasts`'s own rule that what an agent says
+in a turn claude started is not public. **Older than BUG-103**: on the base build the prose before a compaction summary inside such a turn is restored;
+BUG-103 added the prose after one, where the summary used to close the turn by accident (the adversarial review counted 114 summaries on one machine
+that follow a task-notification record). No private turn is exposed: a typed turn closes the broadcast's. **A fix needs** the airlock to give those
+records a start marker. The same marker would reach `promptTarget`'s rewind tip, where `MessageStarted` means a turn claude knows of for
+`unseen_later_turn` and which BUG-99 (`fix/room-restore-ids`) changed for the manager's messages, so the two want one design and a live probe. No test yet.

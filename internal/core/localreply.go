@@ -380,6 +380,16 @@ func unwrapSkillCall(s string) string {
 	return name
 }
 
+// isLocalCommandStdout reports whether user string content is one local command's output
+// envelope and nothing else, which claude writes as a user record though nobody typed it. Only
+// the bare string, as stripLocalCommandStdout reads it, and one pair of tags: every recorded
+// record has exactly one, and two envelopes in one string are not one.
+func isLocalCommandStdout(s string) bool {
+	t := strings.TrimSpace(s)
+	return strings.HasPrefix(t, localStdoutOpen) && strings.HasSuffix(t, localStdoutClose) &&
+		strings.Count(t, localStdoutOpen) == 1 && strings.Count(t, localStdoutClose) == 1
+}
+
 // IsLocalCommandRecord reports whether a transcript line is a built-in local
 // command's invocation (<command-name>/model</command-name>...): a user record
 // no one typed text into, which claude still counts as its newest turn when it

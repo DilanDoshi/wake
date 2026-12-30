@@ -5436,7 +5436,7 @@ messages — a zero-width prefix, a trailing sentinel — would close it and is 
 *model* reads, so it needs its own argument before anyone tries it.
 
 **2026-08-15 — a synthetic user record closes a public turn in the restored room, and drops the prose
-after it.** `collapseBroadcasts` and `broadcastIndex` treat every `KindUserText` as an operator turn,
+after it — DONE (2026-12-29, BUG-103).** `collapseBroadcasts` and `broadcastIndex` treat every `KindUserText` as an operator turn,
 and the corpus has two that are not: the compaction summary and the `<local-command-stdout>` line
 (`compaction.jsonl`, the only line in 1004 carrying the envelope). `fold` already drops a subagent
 prompt and an interrupt marker — `Subagent`, `Notice` — but neither of these two carries either, and
@@ -5456,6 +5456,11 @@ change, so it needs the corpus read first for how each record is actually identi
 those words, because it conflates replay with synthesis — now confirmed by observation
 (`2026-08-31-cross-session-findings.md`, PR #47): a cross-session message replays as `isReplay:true,
 isSynthetic:true` and an ordinary replayed send as `isReplay:true` alone, and both fold to `Echoed:true`.
+*Closed by* `core.Event.Generated` (BUG-103): the airlock marks the summary by its on-disk `isCompactSummary` and a local
+command's output by its whole `<local-command-stdout>` envelope, and `roomHistoryLines` leaves both out of the restore.
+*Not as safe as the direction above:* a turn claude starts itself with no decoded start (a task-notification, a scheduled wakeup, a peer's message)
+leaves a broadcast's turn open, and a summary inside one used to close it by accident and no longer does (bugs.md, BUG-103 and BUG-118). A
+`<local-command-stderr>` record is unobserved (0 of this machine's 89 stdout-shaped ones), so none is marked.
 
 ---
 

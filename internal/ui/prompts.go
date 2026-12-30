@@ -126,7 +126,8 @@ func promptsIn(evs []core.Event) []string {
 // Wake's action - the abort marker, whose text is the only thing identifying it
 // - and one carrying a **subagent** is the prompt an agent handed one. An
 // **echoed** frame is content the transcript replayed or the tooling generated:
-// a bang line's output, an /mcp panel, a compaction summary. None was typed by
+// a bang line's output, an /mcp panel, a compaction summary (read back off disk it
+// is Generated instead, which is no more typed). None was typed by
 // a person, and userBlock draws all three as something other than the operator
 // speaking - Echoed was the case this predicate was missing, so `↑` pulled a
 // compaction summary into the draft where `↵` sends it back to the model.
@@ -141,7 +142,7 @@ func promptsIn(evs []core.Event) []string {
 // room draws. They were the same conditions written twice, and the room showing
 // a line the history would not recall is two answers to one question.
 func typedByHand(ev core.Event) bool {
-	return ev.Subagent == nil && ev.Notice == "" && !ev.Echoed && !blank(ev.Text)
+	return ev.Subagent == nil && ev.Notice == "" && !ev.Echoed && !ev.Generated && !blank(ev.Text)
 }
 
 // walked returns this composer one step along the walk, and whether it moved.

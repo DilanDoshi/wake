@@ -274,7 +274,9 @@ const (
 func roomHistoryLines(events []core.Event, cutoff time.Time, agentOf func(string) Agent) []roomLine {
 	kept := make([]core.Event, 0, len(events))
 	for _, ev := range events {
-		if ev.At.IsZero() || !ev.At.Before(cutoff) {
+		// A record claude wrote that nobody typed (a compaction's summary, a local command's
+		// output) is no turn: it would close the public one it lands in, or pass for a broadcast.
+		if ev.At.IsZero() || !ev.At.Before(cutoff) || ev.Generated {
 			continue
 		}
 		kept = append(kept, ev)

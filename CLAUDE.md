@@ -965,7 +965,7 @@ One line each; the full argument is in the named file or `docs/notes/decisions.m
   broadcast, or was stamped by a room send (`roomprovenance.go`: the uuid Wake stamps is the one on
   disk; a send marked as reaching one session - a direct `@name` (`@manager` too, BUG-94), the manager's default turn - comes
   back in that session's thread, a team send in its members', **and a broadcast in the threads of the sessions that
-  hold it**); agent prose is restored only inside a public turn. **A turn the manager's tools sent carries its own mark**
+  hold it**); agent prose is restored only inside a public turn. **In the restore, a record claude wrote that nobody typed - a compaction's summary, a local command's output - is no turn** (`core.Event.Generated`, set by the airlock; `roomHistoryLines` leaves it out, so it neither closes a public turn nor passes for a broadcast, BUG-103; a summary inside a turn claude started itself stays that turn's start). **A conversation reads it the same way** (BUG-117): drawn under the transcript's label, never recalled by `↑`, never found by `/search`; the rewind picker still lists it (`promptTarget` reads no `Generated`; whether claude counts a summary as a turn there needs a live probe). **A turn the manager's tools sent carries its own mark**
   (`rpc.MessageManager`) and is drawn, live and restored, as the manager's message to the agent that got it, `↪ manager →
   kit`, never as the operator's - **and a conversation draws it the same way, open or reopened, as a peer line from the
   manager, which `↑` and the rewind picker leave out** (`withManagerPeers`, `promptTarget`; BUG-99); **a turn found in two or more transcripts with no mark, from 2026-10-01 on, is drawn
@@ -1616,7 +1616,7 @@ corpus captured at 2.1.226–2.1.329. A fixture's `init` names its version. Find
 - **Nothing parallel. No dead code.** A guard's domain is what can *arrive*.
 - **Immutable by default**, especially `attention` and `router`.
 - **Small files: 200–400 typical, 800 hard max.** The two largest non-test files are
-  `internal/core/vocabulary.go` at 798 and `internal/daemon/server.go` at 796 — derived by
+  `internal/core/event.go` at 798 and `internal/core/vocabulary.go` at 798 — derived by
   `TestCLAUDEmdNamesTheTwoLargestNonTestFiles`. Split by subject, never by line count.
 - **Functions under 50 lines. Nesting under 4 levels.**
 - **Handle every error explicitly.** A malformed JSON line logs and skips. Under a TUI, failures go
