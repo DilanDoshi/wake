@@ -59,6 +59,18 @@ proposed in the PR and not written into the spec.
 - **No interrupt and no direct stop.** Nothing on the Mac stops a cloud turn (verified); a helper cloud session's `interrupt_session`
   and `archive_session` do (5-6 s, a model turn, auto mode), and work on sessions it did not create. Not built on this branch: `esc`
   says there is none and opens nothing; `/quit` forgets the row and gives the address.
+- **What the two reviews changed** (the code review and the adversarial one, both run by agents on this diff; every finding was
+  confirmed against the code before it was fixed): the machine's settings are `~/.wake/cloud-settings.json`, apart from a fleet's
+  `cloud.json` (the unnamed fleet's directory is the machine's, and one name made a book of the settings); a stop removes only the files
+  Wake put in `cloud/`, never the tree; a new session's cloud title is its name and six characters of its id, since the listing finds
+  one by title and a name comes round again (an attach takes `--title`, else its name); cloud agents are held to the fleet's cap
+  (counted apart from local ones), starts run one at a time, and the effort, model, task, environment and title are fenced in the daemon as
+  well as in the window; a manager is told an unknown cloud agent is `unknown`, never `idle`; `/quit` leaves an ended row so every
+  window drops it; a conversation never copied is read when a window opens it or in its first two minutes, never all at once after a
+  restart, and main chat's restore is not a window reading it; a message gets one read 8 s after it, so a turn shorter than two checks is
+  not lost; claude's own copy and the project folder it made are removed on every path; the helper is replaced every 360 listings (a
+  local command's reply stays in its memory) and turns Remote Control off before it ends; a fleet with cloud agents is kept by a stop
+  that finds no daemon only until the verb that forgets, which names them.
 - **Not tested:** a repository the Claude GitHub App cannot reach makes `claude --cloud` ask to upload it (see the PR); environments
   other than self-hosted ones (`--environment`); long runs; a plan at its limit.
 
