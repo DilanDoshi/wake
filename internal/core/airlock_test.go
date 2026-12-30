@@ -1709,6 +1709,18 @@ func jsonTagName(s string) string {
 // files: the airlock's own tests have to name the wire to prove it decodes.
 func goFiles(t *testing.T) []string {
 	t.Helper()
+	return treeGoFiles(t, false)
+}
+
+// testGoFiles is goFiles' walk over the _test.go files instead, for a rule
+// about how tests are written (tempdirs_test.go).
+func testGoFiles(t *testing.T) []string {
+	t.Helper()
+	return treeGoFiles(t, true)
+}
+
+func treeGoFiles(t *testing.T, tests bool) []string {
+	t.Helper()
 	skipDir := map[string]bool{
 		".git": true, ".worktrees": true, "testdata": true,
 		"docs": true, "notes": true, "bin": true, "dist": true,
@@ -1763,7 +1775,7 @@ func goFiles(t *testing.T) []string {
 			}
 			return nil
 		}
-		if strings.HasSuffix(rel, ".go") && !strings.HasSuffix(rel, "_test.go") {
+		if strings.HasSuffix(rel, ".go") && strings.HasSuffix(rel, "_test.go") == tests {
 			files = append(files, filepath.ToSlash(rel))
 		}
 		return nil
