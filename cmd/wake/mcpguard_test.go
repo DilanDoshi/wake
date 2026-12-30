@@ -178,6 +178,9 @@ var managerVerbs = map[string]verdict{
 
 	rpc.FrameReopen: {why: "wakes every session the last ⌃Q or signal parked, as it was left, and sends each working one a `continue` (owner's 2026-12-09 ruling). It is the operator's way back into a fleet they quit - a verb that opens the room sends it once - and a manager that sent it would start a turn on every agent that was mid-turn at the quit, at the cap's expense, with nobody having asked to be back. Wake and resume are refused for the same reason: starting a process is the operator's decision"},
 
+	rpc.FrameCloudHome:   {why: "brings a cloud agent home: its conversation is copied down into the directory it was started from and resumed there as a local agent - FrameResume's reach (a process, started from a conversation the manager did not make) with a cloud session as the source. The manager reaches a cloud agent only through the verbs a local one has (send, interrupt, spawn, group), and what to do with the cloud session once it exists, a second copy of it on this machine included, is the operator's decision"},
+	rpc.FrameCloudConfig: {why: "writes the machine's cloud settings (~/.wake/cloud.json): which file's text opens every cloud agent's first message and where their conversations are saved. A path the operator chose, kept on this machine and read into a message sent to the cloud: a manager that could set it would be choosing what every cloud agent is told first, and where their words are written, with nothing on this surface to say so - FrameNoAPIKey's reason, the operator's own handle on how the fleet runs"},
+	rpc.FrameCloudWatch:  {why: "says a window has a cloud agent's conversation on screen, which is the daemon's only reason to keep copying it down while the agent works. It starts a process of Wake's (a copy-down, about a CPU second) for as long as it is repeated, and it describes a window - the manager has none - so a manager that sent it would be spending the operator's machine on a conversation nobody is reading"},
 	rpc.FrameRenameFleet: {why: "renames the fleet itself (`/wake-name`), and the fleet's name is the operator's way back to it: `wake --fleet <name>` is what reopens it, and a bare `wake` makes a new fleet instead. A manager that renamed it would leave the operator typing a name that forwards only until the daemon stops, and then opens a new, empty fleet. It renames no session and routes nothing, so it is refused for whose decision it is - FrameSetMaxAgents' reason: the operator's own handle on the fleet"},
 
 	rpc.FrameParkAll: {why: "ends the daemon too. Recoverable in principle, and the manager cannot recover it: the fleet comes back only when a human types `wake`, and until they do the manager has stopped the thing it was asked to manage"},
@@ -633,19 +636,23 @@ func frameKindConstants(t *testing.T) map[string]string {
 }
 
 // verbsTheDaemonDispatches is every frame kind internal/daemon's dispatch switch
-// names - the set a client can actually ask for.
+// and its cloud hook name - the set a client can actually ask for.
 func verbsTheDaemonDispatches(t *testing.T) map[string]bool {
 	t.Helper()
 
 	byName := frameKindConstants(t)
 	out := map[string]bool{}
-	fn := funcDeclIn(t, filepath.Join("..", "..", "internal", "daemon", "server.go"), "dispatch")
-	ast.Inspect(fn.Body, func(n ast.Node) bool {
-		if kind, ok := rpcConstant(n, byName); ok {
-			out[kind] = true
-		}
-		return true
-	})
+	// dispatch, and the hook ahead of it that answers a cloud agent's frames (cloudhook.go):
+	// a frame it serves never reaches the switch, so the set is both's.
+	for _, where := range []struct{ file, fn string }{{"server.go", "dispatch"}, {"cloudhook.go", "dispatchCloud"}} {
+		fn := funcDeclIn(t, filepath.Join("..", "..", "internal", "daemon", where.file), where.fn)
+		ast.Inspect(fn.Body, func(n ast.Node) bool {
+			if kind, ok := rpcConstant(n, byName); ok {
+				out[kind] = true
+			}
+			return true
+		})
+	}
 	if len(out) == 0 {
 		t.Fatal("the daemon's dispatch names no rpc.Frame… constant: the scan is broken, and every claim resting on it is asserting nothing")
 	}

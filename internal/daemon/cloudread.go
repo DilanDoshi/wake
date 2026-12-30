@@ -71,8 +71,8 @@ func (s *server) cloudRead(ctx context.Context, id string) {
 		logf("wake: could not read %s's cloud conversation: %v", a.Name, err)
 		return
 	}
-	if err := os.Rename(fresh, dst); err != nil {
-		_ = os.Remove(fresh)
+	// Replaced under any reader of the old copy (history), as every file here is.
+	if err := keepFresh(fresh, dst); err != nil {
 		logf("wake: could not keep %s's cloud conversation: %v", a.Name, err)
 		return
 	}
@@ -245,4 +245,14 @@ func readCloudCopy(path, id, before string, around bool) (historyPage, error) {
 		return ev.Kind == core.KindToolResult && core.IsTeleportGap(ev.Text)
 	})
 	return page, err
+}
+
+// keepFresh makes the new copy the kept one, atomically, and removes the new copy.
+func keepFresh(fresh, dst string) error {
+	defer func() { _ = os.Remove(fresh) }()
+	data, err := os.ReadFile(fresh)
+	if err != nil {
+		return err
+	}
+	return WriteFileAtomically(dst, "cloud conversation", data, cloudBookPerm)
 }

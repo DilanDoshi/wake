@@ -108,4 +108,15 @@ type SpawnOpts struct {
 	// configRefusal checks before a name is claimed or a process started.
 	Effort string
 	Model  string
+
+	// Cloud starts the agent on Claude's cloud instead of on this machine, in a
+	// session claude.ai/code shows: Task is the words that follow its instructions
+	// as its first message, Environment the cloud environment's id (the account's
+	// default when empty) and Team the team whose instructions file it is given
+	// (the default one when empty). The directory is where claude --cloud runs, so
+	// the repository the session works on is that directory's own remote.
+	Cloud       bool
+	Task        string
+	Environment string
+	Team        string
 }

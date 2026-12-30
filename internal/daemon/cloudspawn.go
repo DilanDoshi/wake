@@ -64,7 +64,9 @@ func (s *server) runCloudSpawn(c *client, f rpc.Frame) {
 	row, err := s.newCloudRow(f, name)
 	if err != nil {
 		s.names.release(name)
-		c.enqueue(errorFrame(f.SessionID, err.Error()))
+		// Told to every window: a manager's start was asked on a connection that has
+		// answered and gone by the time claude says it could not (a question it waits on).
+		s.broadcast(errorFrame(f.SessionID, err.Error()))
 		return
 	}
 	s.cloud().add(row)
