@@ -362,6 +362,8 @@ func (a App) key(m tea.KeyMsg) (tea.Model, tea.Cmd, bool) {
 		return a.flipMention()
 	case tea.KeyCtrlA:
 		return a.toggleRoomFilter()
+	case tea.KeyCtrlV:
+		return a.pasteClipboardImage()
 	case tea.KeyHome, tea.KeyEnd:
 		if next, ok := a.emptyBoxJump(m); ok {
 			return next, nil, true

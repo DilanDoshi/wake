@@ -8,6 +8,55 @@ that" and the answer is not in a commit message.
 
 ---
 
+## 2026-12-29 — `⌃V` pastes the system clipboard's image, and a terminal's own paste of it wins (the owner's go, via wake-orch)
+
+A coworker whose terminal does not turn a copied image into a temp-file path could not paste one: Wake had no `⌃V` of
+its own, and the drop path only reads files a terminal names. The owner's answers: keep text paste on `⌃V` ("cmd v
+should paste image and text like it does right now for me in cmux" - he uses `⌘V`, which is the terminal's, and cmux's
+path paste must stay exactly as it is), defer WSL2 and Finder-copied files with a clear notice on WSL, and keep the
+double-attach guard whatever the probe finds.
+
+- **What it does.** `⌃V` reads the system clipboard on the key, off the draw goroutine, bounded to 3 s, and puts the
+  image through the drop path's own sniff (`imageBlockOf`), caps (8 MB, 12 MB together) and chip fold (`imageDropped`).
+  Nothing polls; nothing writes the clipboard (the script reads through `dataForType` and nothing else, and the real
+  script runs in a test against a pasteboard of its own, `TestTheMacScriptReadsAPrivatePasteboard`, never the general one).
+  A Mac asks `osascript` (JXA: PNG, JPEG or GIF as they are, a TIFF-only pasteboard converted to PNG), Linux
+  asks `wl-paste` or `xclip` for its types and then one, PNG before JPEG, GIF and WebP. No new dependency, so no
+  BMP: an image type Wake cannot send is named in the notice.
+- **No image is the composer's text paste, as before.** Before this the key was bubbles' own paste (`pbpaste`, `xclip`),
+  so a text clipboard pasted. It still does, one hand-off later (about 150 ms on a Mac, osascript's start). A clipboard
+  Wake could not ask (the tool missing, no display, a tool that cannot connect) says so in a notice and still pastes
+  text; **an image found and refused (over 8 MB, a type Wake cannot send) pastes nothing**, since its text, if any, is not what was asked for. Claude
+  Code's own `⌃V` says "No image found" in the same case, which is the other option the owner did not pick.
+- **The two sources of one image are told apart when it attaches.** Whether a terminal that pastes a path also sends the
+  `0x16` byte is unknown: today an image-only `⌃V` pastes nothing, so a stray one would never have shown. The first
+  design stamped the path paste and let a read still out be dropped; the adversarial review showed it false once a read
+  had landed first (a `wl-paste` read takes 10 ms), and that a path paste that fails to read still threw the clipboard's
+  image away. So `imageAttached` records the image attached last and its source, and an image from the *other* source within
+  `pasteTwinWindow` (a second) is skipped as it would attach: either order, a failed path read stamps nothing, and the same
+  source twice (two presses, two files) attaches twice. It compares no bytes (a file's PNG and the pasteboard's differ).
+- **One read at a time.** A held `⌃V` repeats the key; `clipReading` ignores the repeats until the answer is back.
+- **A pasted image takes every menu down** (`forImagePaste` is `closeMenus` plus the arm, the board and the sidebar's bar):
+  a menu drawn over the composer hides the chip. The drop path is read above every menu, so /status, /usage, /prs, /resume and /mcp
+  used to stay up over it (`TestAnImageThatAttachesLeavesNoMenuUpOverIt`); `⌃V` reaches the paste only past the menus that own
+  every key, which keep it.
+- **Mixed clipboards attach the image.** A spreadsheet or a web page can put text and a picture on the pasteboard at once;
+  `⌃V` attaches the picture, as Claude Code's `⌃V` (`chat:imagePaste`) does, and the chip says so. `⌘V` is the terminal's
+  text paste. The agent reads what the picture says, not only what the operator saw.
+- **The Linux tools' failures are told by what they say**, recorded 2026-12-29 (xclip under Xvfb, wl-paste under a headless
+  sway, in a container): an empty clipboard is exit 1 with `Nothing is copied` or `target TARGETS not available`, a type
+  that is not there `not available as requested type`; `Can't open display`, `Failed to connect to a Wayland server` and
+  `The compositor does not seem to implement seat` are exit 1 too and are not an empty clipboard, so they are a notice
+  with the tool's own words. A tool killed at the deadline (exit -1) is unavailable, never empty.
+- **`⌃V` is `agrees` in the keymap guard**: Claude Code binds `chat:imagePaste` to it too, the same meaning.
+- Tests never touch a real clipboard: the reader takes its runner as a parameter, `App.clipImage` swaps the read, and the
+  pty tests run the test binary as `osascript`, `pbpaste`, `wl-paste`, `xclip` and `xsel` (`cmd/wake/fakeclipboard_test.go`).
+  The text paste is compared by identity and never run.
+- **Not built, and why** (`deferred.md`, IMAGE PASTE): reading an empty bracketed paste as an image paste, because no
+  terminal is shown to send one; WSL2; a Finder-copied file.
+
+---
+
 ## 2026-12-29 — park and reopen's six gaps: a stopped agent is owed its `continue`, a kept park survives a kill, and ⌃Q's answer survives the close (wake-orch's batch; BUG-104 to BUG-109)
 
 Six defects from wake-orch's read-only triage of `reopen.go`, `park.go`, `shutdownstop.go` and `usagelimit.go`, each reproduced red before it was fixed.

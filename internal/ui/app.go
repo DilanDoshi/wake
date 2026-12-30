@@ -356,6 +356,12 @@ type App struct {
 	// and cmd/wake/output.go.
 	out io.Writer
 
+	// clipImage reads the system clipboard's image for ⌃V, nil for the machine's own (a test swaps in a
+	// fake); clipReading is a read still out; attached is the image attached last. See imagepaste.go.
+	clipImage   clipboardImageReader
+	clipReading bool
+	attached    imageAttached
+
 	titled string // the title last written to the terminal; see title.go
 
 	fleetNamed func(string) // told each name the fleet is reported under; see fleetname.go
