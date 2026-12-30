@@ -2347,3 +2347,14 @@ means a member Wake may not signal (a leftover `sudo cmd &`), and one that outla
 `/login`'s and the sign-in check's `bangRun`, the path index's `runCapped`) runs inside a `tea.Cmd`, and exec's cancel on its own goroutine, never on the draw goroutine.
 Tests: `TestAGroupOfOnlyZombiesIsGoneOnceTheyAreReaped` and `TestAGroupThatStaysUnsignalableIsStillReported` (`bangproc_unix_test.go`; they skip where an OS signals zombies);
 no wait, a laundered `EPERM` and a wait of two seconds were each mutation-checked red.
+
+## BUG-114 — ⌥↑ and ⌥↓ moved a picker's cursor where the legend says they are prompt history
+
+**BUG-10's residue**, found again 2026-12-29 by a triage of v0.1.24 (BUG-10 measured `alt+down: picker cursor 0 -> 1` in 2026-08 and the `⌥↵` half was fixed for the
+bypass confirm). **Cause, read in the code and reproduced red:** `pickerKey` switches on `m.Type` and never reads `m.Alt`, so the pickers it serves
+(`/friends`, `/away`, the team-quit and bypass confirms) took ⌥↑/⌥↓ as ↑/↓; a question card hands them back (`cardkeys.go`). **Fixed:** `App.key` closes a picker on ⌥↑/⌥↓ before reading it
+(`altArrowHandsBack`, `picker.go`), so the key does what it does with no menu, the prompt-history walk: handing the key back alone would have left the menu up over a recalled
+draft, whose `↵` it would then take (the reason `App.update` closes one for any key that reaches the composer). A bare ↑↓ is still the menu's; the `/model` and `/effort`
+boxes read every key themselves and are unchanged. **Not changed, and filed in `deferred.md`:** the other menus (the rewind picker, `/prs`, `/usage`, the filter boxes) still
+read ⌥↑↓ as ↑↓. Test: `TestAnAltArrowIsPromptHistoryNotAMenusCursor` (each picker kind, both keys, and the bare arrow; the close,
+the Alt term and the ↓ half were each mutation-checked red).

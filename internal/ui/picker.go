@@ -194,6 +194,12 @@ func (a App) pickerKey(m tea.KeyMsg) (App, tea.Cmd, bool) {
 	return a, nil, false
 }
 
+// altArrowHandsBack is whether m is ⌥↑ or ⌥↓ with a picker up: prompt history, so the menu goes rather than keep the ↵
+// of a draft recalled under it (BUG-114). The /model and /effort boxes read every key above this and never reach it.
+func (a App) altArrowHandsBack(m tea.KeyMsg) bool {
+	return a.picker.Open() && m.Alt && (m.Type == tea.KeyUp || m.Type == tea.KeyDown)
+}
+
 // movePicker walks the list without wrapping: a cursor that wraps makes the
 // ends of a ten-row list indistinguishable at a glance.
 func (a App) movePicker(by int) App {

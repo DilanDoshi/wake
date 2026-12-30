@@ -576,7 +576,7 @@ One line each; the full argument is in the named file or `docs/notes/decisions.m
   agent's pane forward by name); vertical pane movement has no key.
 - **Plain `↑↓`** recall prompt history unless the cursor can move within a multi-line draft —
   decided by simulating bubbles' move on a copy (`Composer.CanCursorUp/Down`), not by counting rows.
-  The roster is `⇧↑↓`. `internal/ui/keys.go`, `composer.go`.
+  The roster is `⇧↑↓`. `internal/ui/keys.go`, `composer.go`. **⌥↑ and ⌥↓ are history over a picker too** (`/friends`, `/away`, the quit and bypass confirms; BUG-114): the menu closes and the key goes on, so a recalled draft never hands its `↵` to it; the `/model` and `/effort` boxes read every key themselves.
 - **`⌥←`/`⌥B` with no non-space left of the caret do nothing** (BUG-78): from there bubbles' `wordLeft` never
   returns (bar the draft's very start), so `Composer.Update` answers the key first (`wordLeftStuck`, on the text
   area's own `WordBackward` binding). Fixed Wake-side, never via `replace`. The other word keys neither loop nor
