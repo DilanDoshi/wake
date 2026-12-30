@@ -187,7 +187,7 @@ screen-scrapes** — all state comes from structured JSON on stdout.
   PR's one-word verdict (`rpc.PR.Verdict`). Rows are ordered what needs you first, then approved and mergeable, then waiting, drafts, then
   merged and closed dim. `↵` opens the agent, `o` opens the PR with `open`/`xdg-open`/`wslview` (`openurl.go`, the window's), `r` asks
   again, `d` hides a row from this window's list, sidebar row and status bar for the PR an agent only read (window memory, nothing
-  written), `⌃C` closes and parks, any other key closes. gh missing or signed out is said plainly and the daemon's `PATH` is the one searched.
+  written), `⌃C` closes and parks, any other key closes. gh missing or signed out is said plainly and the daemon's `PATH` is the one searched. **With gh missing or signed out the daemon replays what its book last held of each PR asked about, marked `rpc.PRAnswer.Stale`** (BUG-111): the title draws dim and the banner adds `Showing what GitHub last said.`; a PR it never answered has nothing to replay, and the replay writes nothing to the book.
   **The sidebar's `↗ PR #412` row takes one word once GitHub has answered** (`merged`, `closed`, `checks ✘`, `changes`, `approved`, else
   `review`; the daemon also asks at the end of the turn that printed an own-repository PR, once per PR per five minutes); a merge made on
   GitHub shows at the next `/prs` or `r`. The manager is refused both frames. `internal/ui/prsmenu.go`, `prsrows.go`, `prsdraw.go`,
