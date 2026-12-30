@@ -452,9 +452,11 @@ the fleet, but it still counts with `%d`.
 ## KNOWN GAP, 2026-11-10 — under a relative `HOME`, an agent's `~/.claude` may not be the daemon's
 
 BUG-70 made Wake's own state absolute under a relative `HOME` (`HOME=h`, a literal `~`), through
-`core.HomeDir`. Four things are still read relative:
-- `ProjectsDir`, `claudeConfigDir` and `core.ConfigFile`, against the working directory of the process that
-  reads them: the daemon's, or the CLI's for `wake import`'s listing;
+`core.HomeDir`. Four things were still read relative:
+- ~~`ProjectsDir`, `claudeConfigDir` and `core.ConfigFile`, against the working directory of the process that
+  reads them: the daemon's, or the CLI's for `wake import`'s listing;~~ **closed 2026-12-29 (BUG-95):** all three
+  resolve through `core.HomeDir` (`core.ClaudeConfigDir`, `ConfigFile`); a relative `$CLAUDE_CONFIG_DIR` is still
+  used as given, since how claude resolves one is as unrecorded as how it reads a relative `HOME`;
 - termsetup's `$HOME/.config`, which `wake setup-terminal` writes.
 
 So under `HOME=h`:
@@ -611,7 +613,7 @@ records what `--model default` does at startup.
 as something other than the operator's configuration, `spawnflags.go` reads it as absent the way
 `internal/mcp/spawnopts.go` does. Not bundled into the manager's PR, which never sends it.
 
-## KNOWN GAP, 2026-09-30 — `$CLAUDE_CONFIG_DIR` moves claude's transcripts and Wake does not follow
+## ~~KNOWN GAP, 2026-09-30 — `$CLAUDE_CONFIG_DIR` moves claude's transcripts and Wake does not follow~~ CLOSED 2026-12-29 (`fix/claude-config-dir`, BUG-95)
 
 **Found by reading, not watched go wrong** (hence here rather than `bugs.md`), while
 `fix/workflow-view-gaps` taught the workflow save to honour the variable. `daemon.ProjectsDir()` is
@@ -628,6 +630,37 @@ and — **the sharp one** — `parkedStatuses`, which drops any park-book record
 override — with tests for history, discovery and the park book under the variable. Not bundled into
 the workflow PR because it changes discovery and history, which carry guards of their own
 (`fable wake`'s ruling, 2026-09-30).
+
+**Closed** as written: `core.ClaudeConfigDir` is the one owner of the directory (it replaced the daemon's
+`claudeConfigDir`), `ProjectsDir` is `WAKE_PROJECTS` else its `projects`, and Claude Code's docs
+state the premise (session history lives under `$CLAUDE_CONFIG_DIR/projects`). `bugs.md` BUG-95.
+
+---
+
+## KNOWN GAP, 2026-12-29 — a window and its daemon each read their own `$CLAUDE_CONFIG_DIR`
+
+Found by reading, in BUG-95's code review. `wake import`, `/adopt` and the listings the window runs itself
+(`cmd/wake/adopt.go`, `import.go`: `daemon.Discoverable`, `DiscoverStream`), and the listing of a fleet with no daemon
+(`FleetOnDisk`'s parked rows), read the variable in the **window's** process. Everything that confirms a pick, opens a history or wakes a parked session runs in the **daemon**, which
+inherited the environment of the first `wake` that started it (`EnsureRunning`), and so do its agents. Set the
+variable for one `wake` against a fleet whose daemon started without it and the list shows `$CLAUDE_CONFIG_DIR/projects`
+while a pick reads `~/.claude/projects`: "there is no transcript for session …". Before BUG-95 both sides read
+`~/.claude`, so the case was consistent. Nobody has watched it happen; the usual setup (the variable in the shell's
+profile) is consistent. The same window-versus-daemon split is recorded for the sign-in check.
+
+*Closes with:* the window asking the daemon for its listing (a frame), or the daemon reporting the directory it reads
+on `rpc.Status` so a window can say when its own differs.
+
+**And a variable switched on while sessions exist under `~/.claude/projects`** hides them from `/resume`, import and the
+parked roster; a reopen (`reopen.go`) finds no transcript for each marked record, spends its mark and tells the window
+`has no saved conversation to resume`, which unsetting the variable does not take back. Claude cannot resume those ids from
+the new directory either, so the report is the truth of that moment; it just costs the mark.
+
+**Also left spelling `~/.claude`:** the build-tagged test helpers (`internal/core/drift_test.go`'s `driftRoot`,
+`livewire_test.go`'s `liveTranscriptPath`, `cmd/wake/livegate_unix_test.go`'s transcript lookup and `forgetSession`,
+which clears `~/.claude/session-env`) and `scripts/measure-discovery.py`. They are the `drift` and `live` lanes (not
+gates, and `live` spends money), unrun here; with the variable set they read, and `forgetSession` cleans, the wrong
+tree. *Closes with:* `core.ClaudeConfigDir` in each, checked with `go vet -tags drift` and `-tags live`.
 
 ## KNOWN GAPS, 2026-09-24 — dynamic workflows: what `feat/workflow-sidebar` shipped without
 
