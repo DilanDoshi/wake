@@ -101,6 +101,11 @@ type client struct {
 	closing chan struct{}
 	once    sync.Once
 
+	// draining is closed by shutdown's hang-up: the writer sends what is queued,
+	// then closes (closeAfterDrain).
+	draining  chan struct{}
+	drainOnce sync.Once
+
 	// prCancel ends this client's /prs ask (prReq is its id); one at a time. See prask.go.
 	prMu     sync.Mutex
 	prReq    string
@@ -112,9 +117,10 @@ type client struct {
 
 func newClient(conn net.Conn) *client {
 	return &client{
-		conn:    conn,
-		out:     make(chan rpc.Frame, clientQueue),
-		closing: make(chan struct{}),
+		conn:     conn,
+		out:      make(chan rpc.Frame, clientQueue),
+		closing:  make(chan struct{}),
+		draining: make(chan struct{}),
 	}
 }
 
@@ -163,18 +169,60 @@ func (c *client) write() {
 		case <-c.closing:
 			return
 		case f := <-c.out:
-			if err := c.flush(f); err != nil {
-				// Not worth saying when this daemon is the one that hung
-				// up: shutdown closes every connection, and every writer
-				// then reports the close it was told to expect.
-				if !c.closed() {
-					logf("wake: hanging up on a client that stopped taking frames: %v", err)
-				}
-				c.close()
+			if !c.writeOne(f) {
 				return
 			}
+		case <-c.draining:
+			c.writeQueued()
+			c.close()
+			return
 		}
 	}
+}
+
+// writeOne puts one queued frame on the wire, hanging up on a client that cannot
+// take it. Not worth saying when this daemon is the one that hung up: shutdown
+// closes every connection, and every writer then reports the close it was told to
+// expect.
+func (c *client) writeOne(f rpc.Frame) bool {
+	if err := c.flush(f); err != nil {
+		if !c.closed() {
+			logf("wake: hanging up on a client that stopped taking frames: %v", err)
+		}
+		c.close()
+		return false
+	}
+	return true
+}
+
+// writeQueued sends what is queued now, and nothing that is queued after.
+func (c *client) writeQueued() {
+	for {
+		select {
+		case f := <-c.out:
+			if !c.writeOne(f) {
+				return
+			}
+		default:
+			return
+		}
+	}
+}
+
+// closeDrainWait is how long a client that takes nothing is given to take what is
+// queued before it is hung up on anyway.
+const closeDrainWait = time.Second
+
+// closeAfterDrain is shutdown's hang-up: the writer sends what is queued, then
+// closes, so the answer to a frame the client sent just before the quit is not lost
+// with the connection (⌃Q's, BUG-107). A client that takes nothing is closed
+// after closeDrainWait. The writer is the daemon's own tracked goroutine, which
+// shutdown's last wait covers.
+func (c *client) closeAfterDrain() {
+	c.drainOnce.Do(func() {
+		close(c.draining)
+		time.AfterFunc(closeDrainWait, c.close)
+	})
 }
 
 // closed reports whether this client has already been hung up on.

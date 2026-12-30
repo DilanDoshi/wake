@@ -71,6 +71,7 @@ func (a *agent) finish(err error) {
 	}
 	a.ended = true
 	a.err = err
+	a.pending = nil       // nobody is left to answer an ask the process never withdrew
 	clear(a.runningTasks) // its shells died with it; their endings may never have come
 	close(a.gone)
 }
@@ -99,9 +100,10 @@ func (a *agent) stop() error {
 }
 
 // endForShutdown makes the hard-ending meaning decision under the agent lock,
-// then ends the process outside it. preserveReclaimPark is ParkAll's one
-// exception: OS proof that raced shutdown keeps the park label rather than
-// turning a recoverable transcript into an ordinary kill.
+// then ends the process outside it. preserveReclaimPark is ParkAll's two
+// exceptions: OS proof that raced shutdown, and a ⌃C park already in flight
+// (markLeft), keep the park label rather than turning a recoverable
+// transcript into an ordinary kill.
 //
 // Cancelling reaches every way core's pump can park - a scan on a stdout a
 // grandchild holds, a send to a consumer that stopped reading, a Wait stuck on
@@ -132,7 +134,7 @@ func (a *agent) stop() error {
 // lock, so the test is atomic with the clear rather than a check-then-act.
 func (a *agent) endForShutdown(preserveReclaimPark bool) bool {
 	a.mu.Lock()
-	preservePark := preserveReclaimPark && a.reclaiming
+	preservePark := preserveReclaimPark && (a.reclaiming || a.handParked)
 	if !a.ended && !preservePark {
 		a.parking = false
 	}

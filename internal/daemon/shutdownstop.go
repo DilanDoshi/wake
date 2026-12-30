@@ -83,9 +83,22 @@ func (s *server) endAfterGrace(agents []*agent, grace time.Duration, parking boo
 		}
 	}
 	s.noteFleet(late)
+	var kept []*agent
 	for _, a := range late {
 		logf("wake: session %s did not end within %v of being stopped; ending its process group", a.id, grace)
-		a.endForShutdown(parking)
+		if a.endForShutdown(parking) {
+			kept = append(kept, a)
+		}
+	}
+	// A park kept past the kill is booked once the process is gone, and the book is
+	// read the moment the clients close: wait for those endings, bounded.
+	gone, cancelGone := context.WithTimeout(context.Background(), shutdownWait)
+	defer cancelGone()
+	for _, a := range kept {
+		select {
+		case <-a.gone:
+		case <-gone.Done():
+		}
 	}
 }
 

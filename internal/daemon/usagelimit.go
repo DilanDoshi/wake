@@ -275,8 +275,7 @@ func (s *server) limited() map[*agent]heldStop {
 	for _, a := range agents {
 		a.mu.Lock()
 		if a.limit.stopped() && !a.ended && !a.stopped && !a.parking {
-			idle := !a.owed && len(a.pending) == 0 && a.tool == ""
-			out[a] = heldStop{usageStop: a.limit, ready: idle && !a.limit.queued}
+			out[a] = heldStop{usageStop: a.limit, ready: a.betweenTurnsLocked() && !a.limit.queued}
 		}
 		a.mu.Unlock()
 	}
@@ -397,6 +396,14 @@ func (s *server) resume(a *agent, at time.Time, why string, login loginTry) {
 	}
 }
 
+// betweenTurnsLocked reports whether no turn is in flight: nothing Wake wrote is
+// owed, no ask or tool is open, and claude does not say it is running one of its own
+// (a background shell's ending wakes it). A resume written into that turn would be
+// a second message the model reads mid-answer. The caller holds a.mu.
+func (a *agent) betweenTurnsLocked() bool {
+	return !a.owed && len(a.pending) == 0 && a.tool == "" && !a.claudeBusyLocked()
+}
+
 // blockResume marks the stop that hit at as waiting for room in the input.
 func (a *agent) blockResume(at time.Time) {
 	a.mu.Lock()
@@ -437,7 +444,7 @@ func (a *agent) queueResume(at time.Time, queued bool) bool {
 func (a *agent) sendResume(r resumeAsk) {
 	a.mu.Lock()
 	mine := a.limit.at.Equal(r.at)
-	ready := mine && !a.owed && len(a.pending) == 0 && a.tool == "" && !a.stopped && !a.ended && !a.parking
+	ready := mine && a.betweenTurnsLocked() && !a.stopped && !a.ended && !a.parking
 	flags := rpc.MessageResumed
 	switch {
 	case ready:

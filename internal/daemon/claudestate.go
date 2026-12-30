@@ -21,3 +21,11 @@ func (a *agent) noteClaudeStateLocked(ev core.Event) {
 	}
 	a.claudeSaid = state
 }
+
+// claudeBusyLocked reports whether claude says it is in a turn Wake wrote nothing
+// for: one it started itself, a background subagent's tail, or the moment before an
+// ask. requires_action counts, since it arrives just before the ask it announces.
+// The caller holds a.mu.
+func (a *agent) claudeBusyLocked() bool {
+	return a.claudeSaid == core.SessionRunning || a.claudeSaid == core.SessionRequiresAction
+}

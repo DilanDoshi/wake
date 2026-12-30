@@ -5001,8 +5001,9 @@ or a status field to reach a client, and it is a different fix from this one —
 item now rather than a clause on a closed one. **Severity: Important.** It is the one remaining way
 an operator is told a conversation is recoverable when it is not.
 
-**The reply loses a race with `closeClients` when there is nothing to stop, and the numbers are
-measured.** `client.close()` closes the connection without draining what is queued on it, and
+**~~The reply loses a race with `closeClients` when there is nothing to stop, and the numbers are
+measured.~~ CLOSED 2026-12-29 (BUG-107):** the asker is answered where `FrameParkAll` is read and the writer
+sends its queue before the close (`closeAfterDrain`). The measurement and the argument stand as history: `client.close()` closes the connection without draining what is queued on it, and
 `shutdown` reaches `closeClients` in microseconds when `takeAgents` returns nothing live. Against a
 real daemon on a real socket, 25 runs each:
 
@@ -6604,9 +6605,11 @@ nothing reads back, so the `⌃Q` window prints the words of what it had pinned 
   transcript and also printed. Printed twice is the safe side of that race.
 - **An agent `⌃C` parked mid-turn is not interrupted by a `⌃Q` that follows.** `⌃C` closes stdin and lets
   the turn run (`apply.go`'s park sets `stopped`), so `inputOpen` is false and there is no stdin left to
-  write the interrupt to; a turn that outlasts the grace is still killed and not booked, as before this
-  change. *Closes with:* `⌃C` interrupting a working agent first too, or a kill short of SIGKILL that claude
-  ends as an interrupt.
+  write the interrupt to. **The park is kept since 2026-12-29 (BUG-106):** a turn that outlasts the grace is
+  ended by force and booked working, so the reopen sends its `continue`. *Still open:* `⌃Q` waits the whole
+  grace on such an agent, since nothing can end its turn sooner. *Closes with:* `⌃C` interrupting a working
+  agent first too (it would change what `⌃C` means: `live-testing.md` has it finish the turn), or a kill
+  short of SIGKILL that claude ends as an interrupt.
 
 ## FROM `fix/test-waits-on-real-conditions`, 2026-11-10
 

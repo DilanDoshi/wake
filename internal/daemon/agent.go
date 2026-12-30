@@ -354,6 +354,12 @@ type agent struct {
 	// recording says --resume can pick up.
 	parking bool
 
+	// handParked is a ⌃C park still in flight, its stdin closed so no interrupt
+	// can reach the turn it waits on, when a parking quit began: the grace's kill
+	// then keeps the park (markLeft). A --resume closes a turn a kill cut
+	// (resume-killed.jsonl), which is what the rule above lacked until BUG-65.
+	handParked bool
+
 	// reopenFor is the window a reopen woke this agent for: its "continue" waits
 	// until that window has the agent's history, or goes (reopen.go). Nil for any
 	// other agent, and once the wait is over.
@@ -734,7 +740,7 @@ func (a *agent) stateLocked(now time.Time) string {
 		// and the agent must not read idle for that moment. Working and never silent:
 		// silence is a message Wake wrote and claude did not answer, and a subagent can
 		// be quiet past the limit while it works.
-		if a.claudeSaid == core.SessionRunning || a.claudeSaid == core.SessionRequiresAction {
+		if a.claudeBusyLocked() {
 			return rpc.StateWorking
 		}
 		return rpc.StateIdle
