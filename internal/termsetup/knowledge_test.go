@@ -2,6 +2,7 @@ package termsetup
 
 import (
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -193,6 +194,21 @@ func TestTerminalAppStepsSayWhereOptionIsMadeMeta(t *testing.T) {
 		if !strings.Contains(joined, want) {
 			t.Errorf("Terminal.app's steps do not say %q:\n%s", want, joined)
 		}
+	}
+}
+
+// ⌥↵ and ⌥↑/⌥↓ reach Wake from VS Code's terminal (and Cursor's, which Wake detects as VS
+// Code) only with terminal.integrated.macOptionIsMeta, which is off by default in both.
+func TestVSCodeStepsSayWhereOptionIsMadeMeta(t *testing.T) {
+	steps := InfoFor(VSCode).ManualSteps
+	joined := strings.Join(steps, "\n")
+	for _, want := range []string{"Option+Enter", "Option+Up/Down"} {
+		if !strings.Contains(joined, want) {
+			t.Errorf("VS Code's steps do not say %q:\n%s", want, joined)
+		}
+	}
+	if !slices.Contains(steps, snippet(`"terminal.integrated.macOptionIsMeta": true`)) {
+		t.Errorf("the setting is not a step of its own, so it is not printed whole at every width:\n%s", joined)
 	}
 }
 

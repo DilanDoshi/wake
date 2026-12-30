@@ -87,22 +87,27 @@ func TestCheckPasteRunsOnlyTheCheckAndWritesNothing(t *testing.T) {
 	}
 }
 
-// The report says what ⌃V is worth in this build: the clipboard's image where a reader is
-// built (buildReadsClipboardImages), text only where it is not, and never a promise the
-// build cannot keep. The constant is the one line that changes when a reader lands.
-func TestCheckPasteSaysWhatThisBuildDoesWithCtrlV(t *testing.T) {
-	scratchTerminal(t, "ghostty")
-	installFakePasteCheck(t, true)
-	var out bytes.Buffer
-	if err := runSetupTerminal([]string{"--check-paste"}, strings.NewReader(""), &out); err != nil {
-		t.Fatal(err)
-	}
-	want, not := "cannot read an image off the clipboard", "Wake pastes the clipboard's image"
-	if buildReadsClipboardImages {
-		want, not = not, want
-	}
-	if !strings.Contains(out.String(), want) || strings.Contains(out.String(), not) {
-		t.Errorf("the report should say %q and not %q:\n%s", want, not, out.String())
+// The report says what ⌃V is worth on this machine, as asked of ui.ClipboardImageReadable:
+// the clipboard's image where Wake can read one, text only where it cannot, and never a
+// promise the machine cannot keep.
+func TestCheckPasteSaysWhatThisMachineDoesWithCtrlV(t *testing.T) {
+	for _, readable := range []bool{false, true} {
+		scratchTerminal(t, "ghostty")
+		installFakePasteCheck(t, true)
+		old := clipboardImageReadable
+		clipboardImageReadable = func() bool { return readable }
+		t.Cleanup(func() { clipboardImageReadable = old })
+		var out bytes.Buffer
+		if err := runSetupTerminal([]string{"--check-paste"}, strings.NewReader(""), &out); err != nil {
+			t.Fatal(err)
+		}
+		want, not := "no way to read an image off this machine's clipboard", "Wake pastes the clipboard's image"
+		if readable {
+			want, not = not, want
+		}
+		if !strings.Contains(out.String(), want) || strings.Contains(out.String(), not) {
+			t.Errorf("readable %v: the report should say %q and not %q:\n%s", readable, want, not, out.String())
+		}
 	}
 }
 

@@ -14,7 +14,7 @@ import (
 // anything itself - the same "offer, never act" line every other first-run
 // notice in this package already draws (managerStarted, newFleetLine).
 const promptTerminalSetupOnceFormat = "%s: run `wake setup-terminal` to set up keys and check clicks " +
-	"(Ctrl+J already works). One-time notice."
+	"(Ctrl+J works; paste an image with Ctrl+V). One-time notice."
 
 // promptTerminalSetupOnce offers the terminal-setup fix through the room's own
 // reserved notice row - `internal/notice`, the one-line surface every other

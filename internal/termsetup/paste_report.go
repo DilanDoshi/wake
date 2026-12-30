@@ -10,16 +10,21 @@ import (
 // arrived, never what a terminal's docs forecast.
 
 const (
-	noClipboardReader = "this build cannot read an image off the clipboard, so ⌃V pastes text only"
+	noClipboardReader = "Wake has no way to read an image off this machine's clipboard (on Linux it needs wl-clipboard or xclip and a display), so ⌃V pastes text only"
 	pasteReads        = "Wake pastes the clipboard's image"
 	pasteCheckNote    = "this check reads no clipboard and changes nothing: it only shows what arrived."
 	pasteViaCtrlV     = "paste a copied image with ⌃V"
 	pasteViaFile      = "save the image to a file and drag the file onto the window: Wake attaches a pasted file path"
 )
 
+// PasteNote is how `wake setup-terminal` ends: how to paste an image, and where to see what
+// a terminal sends for it.
+const PasteNote = "pasting an image: \u2318V does it where your terminal turns the image into a file path (cmux " +
+	"does); anywhere, paste an image with Ctrl+V. `wake setup-terminal --check-paste` shows what yours sends."
+
 // PasteReport is the check's report on e, every line no wider than width (0 is no
-// limit: see Wrap). readsClipboard is whether this build of Wake can read an image off
-// the clipboard, which is what a ⌃V is worth.
+// limit: see Wrap). readsClipboard is whether Wake can read an image off this machine's
+// clipboard, which is what a ⌃V is worth.
 func PasteReport(e Emulator, p PasteProbe, readsClipboard bool, width int) []string {
 	lines := []string{"paste check - " + e.String()}
 	for _, k := range PasteOrder {
@@ -101,6 +106,9 @@ func pasteMeaning(seen PasteSeen, readsClipboard bool) string {
 	}
 	if seen.Has(SawCtrlV) && readsClipboard {
 		parts = append(parts, pasteReads)
+		if seen.Has(SawImagePath) {
+			parts = append(parts, "Wake attaches the image once when the two come within a second")
+		}
 	} else if seen.Has(SawCtrlV) {
 		parts = append(parts, noClipboardReader)
 	}

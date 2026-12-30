@@ -50,12 +50,18 @@ func TestThePasteReportSaysWhatArrivedAndWhatWakeDoesWithIt(t *testing.T) {
 			name:  "a path and the ⌃V byte together are both said",
 			p:     arrivals([]func(PasteProbe) PasteProbe{aPath, aByte}, one(aByte)),
 			reads: true,
-			want:  []string{"✔ ⌘V with an image", "path", "⌃V key", "✔ ⌃V"},
+			want:  []string{"✔ ⌘V with an image", "path", "⌃V key", "✔ ⌃V", "attaches the image once"},
+		},
+		{
+			name:   "a path and the byte together, where nothing reads the clipboard, promise no single attach",
+			p:      arrivals([]func(PasteProbe) PasteProbe{aPath, aByte}, one(aByte)),
+			want:   []string{"✔ ⌘V with an image", "reads that as an image to attach"},
+			unwant: []string{"attaches the image once"},
 		},
 		{
 			name: "a terminal that sends nothing for ⌘V, in a build with no reader",
 			p:    arrivals(none, one(aByte)),
-			want: []string{"✘ ⌘V with an image", "nothing arrived", "drag the file", "✘ ⌃V", "a ⌃V key", "cannot read an image off the clipboard"},
+			want: []string{"✘ ⌘V with an image", "nothing arrived", "drag the file", "✘ ⌃V", "a ⌃V key", "no way to read an image off this machine's clipboard"},
 			unwant: []string{
 				"paste a copied image with ⌃V",
 			},
@@ -65,7 +71,7 @@ func TestThePasteReportSaysWhatArrivedAndWhatWakeDoesWithIt(t *testing.T) {
 			p:      arrivals(none, one(aByte)),
 			reads:  true,
 			want:   []string{"✘ ⌘V with an image", "nothing arrived", "paste a copied image with ⌃V", "✔ ⌃V", "pastes the clipboard's image"},
-			unwant: []string{"cannot read an image off the clipboard", "drag the file"},
+			unwant: []string{"no way to read an image off this machine's clipboard", "drag the file"},
 		},
 		{
 			name:  "⌘V turned into ⌃V by the terminal works where Wake reads the clipboard",
@@ -76,7 +82,7 @@ func TestThePasteReportSaysWhatArrivedAndWhatWakeDoesWithIt(t *testing.T) {
 		{
 			name: "⌘V turned into ⌃V does not work where it does not",
 			p:    arrivals(one(aByte), one(aByte)),
-			want: []string{"✘ ⌘V with an image", "⌃V key", "cannot read an image off the clipboard"},
+			want: []string{"✘ ⌘V with an image", "⌃V key", "no way to read an image off this machine's clipboard"},
 		},
 		{
 			name: "an empty paste is said, and Wake's lack of a use for it",
@@ -208,5 +214,18 @@ func TestAnEarlyEndLeavesTheUnaskedPastesNotChecked(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+// The end of `wake setup-terminal` says how to paste an image, and where to find out what
+// the terminal sends.
+func TestThePasteNoteSaysHowToPasteAnImage(t *testing.T) {
+	for _, want := range []string{"paste an image with Ctrl+V", "--check-paste"} {
+		if !strings.Contains(PasteNote, want) {
+			t.Errorf("the note does not say %q: %q", want, PasteNote)
+		}
+	}
+	if strings.ContainsAny(PasteNote, "\n\r") || strings.Count(PasteNote, "`")%2 != 0 {
+		t.Errorf("the note is not one line with its backticks closed: %q", PasteNote)
 	}
 }

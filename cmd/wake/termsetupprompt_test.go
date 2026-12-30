@@ -125,7 +125,7 @@ func TestThePromptIsOneShortLineAboutKeysAndClicks(t *testing.T) {
 		if n := utf8.RuneCountInString(line); n > 140 {
 			t.Errorf("the notice for %s is %d characters: %q", term, n, line)
 		}
-		for _, want := range []string{"wake setup-terminal", "clicks", "One-time notice"} {
+		for _, want := range []string{"wake setup-terminal", "clicks", "paste an image with Ctrl+V", "One-time notice"} {
 			if !strings.Contains(line, want) {
 				t.Errorf("the notice for %s lacks %q: %q", term, want, line)
 			}

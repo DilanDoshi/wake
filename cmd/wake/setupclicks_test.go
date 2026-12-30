@@ -542,3 +542,32 @@ func TestAPathWithSpacesInASentenceIsKeptWhole(t *testing.T) {
 		}
 	}
 }
+
+// The verb ends by saying how to paste an image, after the keys and the clicks, and only
+// then: not for an undo, and not for a check, which have their own say.
+func TestSetupTerminalEndsBySayingHowToPasteAnImage(t *testing.T) {
+	scratchTerminal(t, "ghostty")
+	installFakeCheck(t, false)
+	var out bytes.Buffer
+	if err := runSetupTerminal([]string{"--yes"}, strings.NewReader(""), &out); err != nil {
+		t.Fatal(err)
+	}
+	s := out.String()
+	clicks, paste := strings.Index(s, "clicks in Ghostty"), strings.Index(s, "paste an image with Ctrl+V")
+	if clicks < 0 || paste < clicks {
+		t.Errorf("the paste note does not follow the clicks:\n%s", s)
+	}
+	if !strings.HasSuffix(strings.TrimSpace(s), termsetup.PasteNote) {
+		t.Errorf("the paste note is not the last thing said:\n%s", s)
+	}
+	for _, args := range [][]string{{"--undo"}, {"--check-clicks"}} {
+		out.Reset()
+		installFakeCheck(t, true)
+		if err := runSetupTerminal(args, strings.NewReader(""), &out); err != nil {
+			t.Fatal(err)
+		}
+		if strings.Contains(out.String(), "paste an image") {
+			t.Errorf("%v said how to paste an image:\n%s", args, out.String())
+		}
+	}
+}
