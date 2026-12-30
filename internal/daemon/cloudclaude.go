@@ -164,12 +164,8 @@ func (c *claudeCloud) readingDir(ctx context.Context, repo string) (string, func
 		return "", func() {}, fmt.Errorf("a folder for %s: %w", repo, err)
 	}
 	if _, err := os.Stat(filepath.Join(dir, ".git")); err != nil {
-		for _, args := range [][]string{{"init", "-q"}, {"remote", "add", "origin", "https://github.com/" + repo}} {
-			cmd := exec.CommandContext(ctx, "git", args...)
-			cmd.Dir = dir
-			if out, err := cmd.CombinedOutput(); err != nil {
-				return "", func() {}, fmt.Errorf("git %s for %s: %v: %s", args[0], repo, err, tailOf(string(out)))
-			}
+		if err := writeBareCheckout(dir, repo); err != nil {
+			return "", func() {}, fmt.Errorf("a folder for %s: %w", repo, err)
 		}
 	}
 	return dir, func() {}, nil
@@ -273,4 +269,23 @@ func tailOf(text string) string {
 		text = "…" + text[len(text)-most:]
 	}
 	return text
+}
+
+// writeBareCheckout makes dir a git checkout of repo as git reads one - a HEAD, the object and
+// ref directories and a config naming the remote - with no commit and no network: all
+// claude asks of the folder is which repository it is a checkout of. Written by hand rather
+// than by `git`, so Wake needs no git for it.
+func writeBareCheckout(dir, repo string) error {
+	for _, sub := range []string{"objects", "refs/heads", "refs/tags"} {
+		if err := os.MkdirAll(filepath.Join(dir, ".git", sub), 0o700); err != nil {
+			return err
+		}
+	}
+	config := "[core]\n\trepositoryformatversion = 0\n\tbare = false\n[remote \"origin\"]\n\turl = https://github.com/" + repo + "\n"
+	for name, text := range map[string]string{"HEAD": "ref: refs/heads/main\n", "config": config} {
+		if err := os.WriteFile(filepath.Join(dir, ".git", name), []byte(text), 0o600); err != nil {
+			return err
+		}
+	}
+	return nil
 }

@@ -121,6 +121,10 @@ fi`)
 	if err != nil || strings.TrimSpace(string(out)) != "https://github.com/acme/web" {
 		t.Fatalf("the reading folder's origin = %q, %v", out, err)
 	}
+	// A checkout as git reads one, with nothing in it to be dirty.
+	if out, err := exec.Command("git", "-C", folder, "status", "--porcelain").CombinedOutput(); err != nil || len(strings.TrimSpace(string(out))) != 0 {
+		t.Fatalf("git status of the reading folder = %q, %v: it must read as a clean checkout", out, err)
+	}
 }
 
 func TestACopyAsksForNoRepositoryThatIsNoRepositoryName(t *testing.T) {
