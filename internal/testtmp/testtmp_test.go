@@ -75,7 +75,7 @@ func TestReapLeavesWhatIsNotItsToTake(t *testing.T) {
 		"wakeh-99999999999999999999-1", // past any pid
 		"waket1542680717",              // what os.MkdirTemp made before: no owner is readable
 		"wake-screen1198970312",        // likewise
-		"wake-mcp-home-3261336168",     // likewise
+		"wake-mcp-3261336168",          // likewise, with a hyphen before the digits
 		"go-build4242-1",
 	} {
 		kept = append(kept, made(t, root, name))
