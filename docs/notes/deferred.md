@@ -1543,7 +1543,7 @@ still derives the label once, at spawn, so the second bullet holds.
 
 ---
 
-## IMAGE PASTE, 2026-08-15 — transport proved; image *drop* shipped 2026-08-22, and ⌃V paste works through it on macOS (tested 2026-08-28)
+## IMAGE PASTE, 2026-08-15 — transport proved; image *drop* shipped 2026-08-22, a terminal's path paste works through it (tested 2026-08-28), and ⌃V reads the clipboard itself since 2026-12-29
 
 **The wire question is closed and recorded.** A headless session accepts an image block on stdin and
 reads it: `testdata/stream/image-block.stdin.jsonl` is the line Wake would write, `image-block.jsonl`
@@ -1563,19 +1563,33 @@ never sends a block it could not sniff as a real PNG/JPEG/GIF/WebP. Inbound deco
 `blockEvent` turns an image block read off a transcript into a `[Image]` placeholder, so a reopened
 or imported conversation shows the image was there rather than nothing.
 
-**Clipboard paste (`⌃V`) already works on macOS — through the drop path, tested 2026-08-28.** A
+**A terminal's own paste of an image works through the drop path, tested 2026-08-28 in cmux.** A
 macOS terminal answers ⌃V on an image by writing it to a temp file and pasting the *path* (e.g.
 `…/TemporaryItems/NSIRD_screencaptureui_…/Screenshot….png`), which is a bracketed paste `droppedImage`
 already hijacks: `imageDropPaths` accepts it because it is an absolute image path, and `splitDropPaths`
 handles the spaces in the name. No `KeyCtrlV` case and no pasteboard read were needed — the OS did the
 read and handed over a path, which is exactly the half the drop path already solved. So for the common
-case there is nothing to build; this is why a grep for `KeyCtrlV` finds nothing yet ⌃V works.
+case there is nothing to build; this is why, until 2026-12-29, a grep for `KeyCtrlV` found nothing though ⌃V worked there.
 
-**What is genuinely still deferred is the raw-bytes case, if it ever matters:** a terminal or OS that
-delivers image *bytes* on paste rather than a temp-file path. That is the only thing
-`internal/ui/clipboard.go` being write-only (three layers of *copy*, no read) actually blocks, and
-getting bytes off the pasteboard needs more than `pbpaste`. It is outside spec §17's "in" list, and no
-recorded terminal needs it — so it stays a note, not a task.
+**The raw-bytes case is built (2026-12-29, `feat/clipboard-image-paste`).** A terminal that delivers a bare `⌃V`
+(0x16) rather than a path - a coworker's, likely macOS's Terminal.app - gets the clipboard's image through
+`imagepaste.go` and `clipboardimage.go`: `osascript` on a Mac, `wl-paste` or `xclip` on Linux, read on the key only. See
+`decisions.md` (2026-12-29). What it leaves out, and why:
+
+- **An empty bracketed paste is not read as "paste an image".** Claude Code's docs list `Cmd+V (iTerm2)` for image paste,
+  which hints that some terminal sends an empty paste (`ESC[200~ESC[201~`) for `⌘V` on an image-only clipboard. Nothing
+  documents it: iTerm2's own pages say nothing about an image-only pasteboard, and the one report that guesses at it (a
+  Cursor forum post, "in most terminals … it just doesn't send anything to stdin") says the opposite, untested. Bubble Tea
+  v1.3.10 does deliver an empty paste as a `KeyMsg` with `Paste` set and no runes, so reading the clipboard on one is a
+  few lines once a terminal is shown to send it. **To build it, show it first**: run, in the terminal, with an image
+  on the clipboard, `python3 -c "import os,sys,tty; sys.stdout.write('\x1b[?2004h'); sys.stdout.flush(); tty.setraw(0);
+  sys.stdout.write(repr(os.read(0,4096))+'\r\n')"` and press `⌘V`; then `printf '\x1b[?2004l'`. Bytes `\x1b[200~\x1b[201~` mean it
+  does, and `live-testing.md` has a row for it.
+- **WSL2.** Public bug reports say wl-paste under WSLg hands over a Windows screenshot as BMP (not checked here), which Wake has
+  no decoder for, and Claude Code's docs bind `Alt+V` for WSL. Wake names the type it found and says to save the picture as a file and
+  drop that in. Reading it through `powershell.exe` is the follow-up.
+- **A Finder-copied image file** (a `public.file-url` on the pasteboard) is not read; cmux's path paste already covers the
+  screenshot case. Feeding that path to `readOneImage` is the follow-up.
 
 **One thing that still holds:** an image claude cannot decode or shrink becomes a *text block* the
 model reads, on a turn that ends `success`, invisibly. The drop path narrows the window by refusing

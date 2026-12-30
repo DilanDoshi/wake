@@ -47,6 +47,8 @@ func TestMain(m *testing.M) {
 		os.Exit(runFakeGh())
 	case "open", "xdg-open":
 		os.Exit(runFakeOpen())
+	case "osascript", "pbpaste", "wl-paste", "xclip", "xsel":
+		os.Exit(runFakeClipboard(filepath.Base(os.Args[0])))
 	}
 	// And `wake mcp`, which an in-process daemon's manager self-test runs this
 	// binary as. Not when run as the fake claude; core execs claude with Args[0]

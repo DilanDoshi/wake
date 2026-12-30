@@ -1167,6 +1167,24 @@ For anything that fails, this is what makes it fixable:
 Anything here that turns out to be checkable by a test **is a bug in this document** — say so and
 it moves into the suite, because a manual check that could have been automatic will rot.
 
+## Pasting an image — what only a real terminal and clipboard show
+
+The suite drives `⌃V` with fake clipboard tools and never reads the machine's own; which byte a terminal sends for
+`⌘V` or `⌃V` with an image copied, and what a real pasteboard holds, only a real one tells.
+
+- [ ] **Terminal.app, with a screenshot copied (`⌃⌘⇧4`).** `⌃V` in main chat's box draws `[Image #1]` within about half a
+      second. Then `⌃V` with words copied pastes them. If nothing happens, run the probe in `deferred.md` (IMAGE PASTE)
+      and say what bytes `⌃V` and `⌘V` send.
+- [ ] **cmux, the same screenshot.** `⌘V` draws one `[Image #1]` (the terminal's path paste, as before); `⌃V` draws one
+      too, never `[Image #2]`. If `⌃V` draws a second, the terminal sends the byte as well as the path and
+      `pasteTwinWindow` was too short: say how long after the paste the second chip came.
+- [ ] **An image copied from a browser or Preview** (a TIFF-only pasteboard on some apps). `⌃V` draws a chip and the
+      agent describes it.
+- [ ] **Linux with `xclip` or `wl-clipboard` installed, and without.** With one, `⌃V` on a copied image draws a chip. With
+      neither, `⌃V` says `image paste needs wl-clipboard (Wayland) or xclip (X11)…` and words still paste.
+- [ ] **iTerm2 and Ghostty, `⌘V` with only an image copied.** Say whether anything arrives: the empty paste in `deferred.md`
+      is built only if a terminal sends one.
+
 ## A ping — what only a real terminal shows
 
 The suite reads the bytes Wake writes (a bell, an OSC 9) off a pty; whether a terminal shows them, and when, is the terminal's to say.
