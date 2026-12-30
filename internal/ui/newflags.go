@@ -279,6 +279,7 @@ func (f newFlags) cloudFrame() *rpc.CloudFrame {
 		return nil
 	}
 	words := f.Words
+	words.Title = f.Title
 	return &words
 }
 

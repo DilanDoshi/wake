@@ -88,8 +88,8 @@ func TestTheManagerNeverStartsOnTheCloud(t *testing.T) {
 
 // Every cloud word reaches the frame as the cloud half, and a plain spawn carries none.
 func TestACloudSpawnCarriesItsWordsAndAPlainOneNone(t *testing.T) {
-	frame := frameFromSpawn(t, spawnOpts{Cloud: true, CloudAttach: "session_01AbCd", CloudTask: "go"})
-	if frame.Cloud == nil || *frame.Cloud != (rpc.CloudFrame{Attach: "session_01AbCd", Task: "go"}) {
+	frame := frameFromSpawn(t, spawnOpts{Cloud: true, CloudAttach: "session_01AbCd", CloudTitle: "nora-fix", CloudTask: "go"})
+	if frame.Cloud == nil || *frame.Cloud != (rpc.CloudFrame{Attach: "session_01AbCd", Title: "nora-fix", Task: "go"}) {
 		t.Errorf("the frame carries %+v", frame.Cloud)
 	}
 	if plain := frameFromSpawn(t, spawnOpts{Effort: "max"}); plain.Cloud != nil {

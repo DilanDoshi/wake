@@ -444,7 +444,7 @@ func (o spawnOpts) cloudFrame() *rpc.CloudFrame {
 		return nil
 	}
 	return &rpc.CloudFrame{
-		Attach: o.CloudAttach, Environment: o.CloudEnv,
+		Attach: o.CloudAttach, Title: o.CloudTitle, Environment: o.CloudEnv,
 		Instructions: o.CloudInstructions, SaveDir: o.CloudSave, Task: o.CloudTask,
 	}
 }

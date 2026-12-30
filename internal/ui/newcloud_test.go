@@ -141,6 +141,10 @@ func TestNewCloudHoldsAnAttachToWhatItCanMean(t *testing.T) {
 	if err == nil {
 		t.Errorf("a --title with no word was accepted: %+v", req)
 	}
+	_, f := newFrom(t, channelRoom(t), "/new nora --cloud "+link+" --title nora-fix --task carry on")
+	if f.Cloud == nil || f.Cloud.Title != "nora-fix" || f.Cloud.Attach != link || f.Cloud.Task != "carry on" {
+		t.Errorf("the frame carries %+v, want the attach, its title and its task", f.Cloud)
+	}
 	req, err = parseNew("nora --cloud " + link + " --save /tmp/harbor/out --title nora-fix --task carry on")
 	if err != nil || req.Words.Attach != link || req.Words.Task != "carry on" || req.Title != "nora-fix" || req.Words.SaveDir != "/tmp/harbor/out" {
 		t.Errorf("an attach with a save directory, a title and a task: %+v %v", req, err)
