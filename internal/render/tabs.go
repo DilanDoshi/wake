@@ -96,7 +96,7 @@ func fenceOpener(line string) (string, int) {
 	text := ExpandTabs(line)
 	at := len(text) - len(strings.TrimLeft(text, " >"))
 	rest := text[at:]
-	if n := listMarkerWidth(rest); n > 0 {
+	if n := ListMarkerWidth(rest); n > 0 {
 		at += n + len(rest[n:]) - len(strings.TrimLeft(rest[n:], " "))
 		rest = text[at:]
 	}
@@ -129,9 +129,9 @@ func indent(line string) int {
 	return n
 }
 
-// listMarkerWidth is the width of the list marker text opens with (`-`, `*`, `+`,
+// ListMarkerWidth is the width of the list marker text opens with (`-`, `*`, `+`,
 // `1.`, `1)`) when a space follows it, or 0.
-func listMarkerWidth(text string) int {
+func ListMarkerWidth(text string) int {
 	if len(text) >= 2 && strings.ContainsRune("-*+", rune(text[0])) && text[1] == ' ' {
 		return 1
 	}

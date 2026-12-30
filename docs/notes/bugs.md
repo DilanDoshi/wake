@@ -2299,3 +2299,12 @@ manager and still does not; `#340`'s thread rules hold (the manager's own thread
 stay as they are**: a turn sent before this has no direct mark and the mention is on no disk, so it still restores bare. Tests:
 `managermention_test.go` (the `r.Text != typed` and `Targets[0] == service.ID` terms, the send's use of `viaService` and the route's setting it
 were each mutation-checked red).
+
+## BUG-110 — the `/away` row read `zed · - 41` when a reply opened with a list
+
+**Found 2026-12-25** in v0.1.23's QA, filed then in `deferred.md`. **Cause, read in the code:** `awayTallies` took `firstLine` of an agent's
+newest message, and a reply that opens with a list has the list's mark on its first line, so the row read `name · - 41…` (or `* `, `+ `, `• `,
+`1. `, `3) `). **Fixed:** the away row's words are `awayWords` (`awaypicker.go`): the first line with a mark taken off, a line that is only a
+mark passed over. `firstLine` is shared with the rewind picker and is unchanged; the mark is recognised by `render.ListMarkerWidth` (`tabs.go`,
+exported from the helper that expands tabs under a list item), with `•` read beside it. Test: `TestAReplyOpeningWithAListMarkIsReadWithoutTheMark`
+(a lone mark standing alone was mutation-checked red).

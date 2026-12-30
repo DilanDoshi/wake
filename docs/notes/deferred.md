@@ -7280,7 +7280,6 @@ transcript's start (`decisions.md`, 2026-12-17). Left out on purpose:
 ## FROM `chore/bump-version-0.1.23`, 2026-12-25 — what v0.1.23's QA left out
 
 - **`scripts/qa-term.py` has no named `Home` or `End` key.** Its `KEYS` table stops at the arrows, `pgup`/`pgdn` and the `ctrl-` letters, so a run that presses either sends the raw escape sequence. The catch-up keys (`Home` the last message you sent, `End` the newest line) are on the human-only list for it.
-- **The `/away` row can read as nothing.** It shows the first line of an agent's newest message since the rule, so a reply that opens with a list reads `zed · - 41` for bullets 41 to 80. Skipping a bare bullet, or showing the message's last line, is the follow-up.
 - **A signed-out `gh` leaves `/prs` with no answers it had.** Opening the box or `r` clears this window's answers before `gh` is asked (`prsUI.answers`, `prsmenu.go`), and a signed-out `gh` answers none, so a pull request that was answered on the last ask reads `status unavailable`. Keeping the last known answer, drawn as stale, is the follow-up.
 
 ## FROM `fix/show-every-queued-message`, 2026-12-27 — what listing every queued message left out

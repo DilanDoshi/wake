@@ -323,3 +323,33 @@ func TestAwayWithOnlyAgentlessLinesOpensNothing(t *testing.T) {
 		t.Fatal("an empty box was offered")
 	}
 }
+
+// A reply that opens with a list reads as its first item: the row is `name · words`, and a
+// bullet in front of the words is the list's mark, not what the agent said (BUG-110).
+func TestAReplyOpeningWithAListMarkIsReadWithoutTheMark(t *testing.T) {
+	for _, tc := range []struct{ reply, want string }{
+		{"- 41 tests pass\n- 2 are skipped", "41 tests pass"},
+		{"* 41 tests pass", "41 tests pass"},
+		{"+ 41 tests pass", "41 tests pass"},
+		{"• 41 tests pass", "41 tests pass"},
+		{"1. 41 tests pass\n2. none fail", "41 tests pass"},
+		{"3) 41 tests pass", "41 tests pass"},
+		{"  - 41 tests pass", "41 tests pass"},
+		{"41 tests pass", "41 tests pass"},
+		{"-41 is a number", "-41 is a number"},
+		{"-\n41 tests pass", "41 tests pass"},
+		{"- \n\n  \n* 41 tests pass", "41 tests pass"},
+		{"  \n41 tests pass\n- more", "41 tests pass"},
+	} {
+		a := absent(t, awayApp(t), awayAfter)
+		a = said(a, "s1", tc.reply)
+		a, _ = a.away("")
+		if !a.picker.Open() {
+			t.Fatalf("%q: no picker", tc.reply)
+		}
+		got := ansi.Strip(a.picker.Options[0])
+		if !strings.HasSuffix(got, awayNameSep+tc.want) {
+			t.Errorf("a reply %q reads %q, want it to end in %q", tc.reply, got, awayNameSep+tc.want)
+		}
+	}
+}
