@@ -461,9 +461,10 @@ func collapseBroadcasts(lines []roomLine, nextID *uint64) []roomLine {
 			// it comes back on any restore. Its speaker is the sender, set in
 			// roomHistoryLines, not the receiving session's open-turn state. The
 			// manager's is public too, and so is the reply it got: live both are drawn.
-			// One taken up mid-turn starts no turn: the turn it joined keeps its own.
-			if rpc.ManagerSent(l.ev.MessageID) && !l.ev.Absorbed {
-				open[l.ev.SessionID] = true
+			// One taken up mid-turn starts no turn: the turn it joined keeps its own. One that found
+			// the agent idle starts a turn of claude's own, which the broadcast's is over for (BUG-118).
+			if !l.ev.Absorbed {
+				open[l.ev.SessionID] = rpc.ManagerSent(l.ev.MessageID)
 			}
 			out = append(out, l)
 			continue

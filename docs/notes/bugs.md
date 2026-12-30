@@ -2637,15 +2637,33 @@ since changed `promptTarget` for the manager's messages (they count for the rewi
 `DecodeTranscriptLine` into a conversation: the labels, and the prompt history) and `searchgenerated_test.go`; each of the three reads was
 mutation-checked red.
 
-## BUG-118 — a turn claude starts itself leaves a restored main chat's broadcast open through it
+## BUG-118 — a turn claude starts itself left a restored main chat's broadcast open through it
 
-**Found 2026-12-29** by the adversarial review of BUG-103's fix. **Open, not started**: whether it joins the batch is the owner's call. A restored
-broadcast's turn is closed only by something decoded: the next typed turn, a turn a Wake send stamped, a shell record or a `MessageStarted` marker (a
-loop's wakeup). Claude starts turns of its own that decode to no event: a `task-notification` record is dropped whole (`decodeTranscript`), an `isMeta`
-scheduled or wakeup record decodes to nothing (`claudesTurn` drops its text), and a peer's message is a `KindCrossSession` line, which never closes
-a turn. So after a broadcast, the prose of such a turn is restored as the broadcast's, against `collapseBroadcasts`'s own rule that what an agent says
-in a turn claude started is not public. **Older than BUG-103**: on the base build the prose before a compaction summary inside such a turn is restored;
-BUG-103 added the prose after one, where the summary used to close the turn by accident (the adversarial review counted 114 summaries on one machine
-that follow a task-notification record). No private turn is exposed: a typed turn closes the broadcast's. **A fix needs** the airlock to give those
-records a start marker. The same marker would reach `promptTarget`'s rewind tip, where `MessageStarted` means a turn claude knows of for
-`unseen_later_turn` and which BUG-99 (`fix/room-restore-ids`) changed for the manager's messages, so the two want one design and a live probe. No test yet.
+**Found 2026-12-29** by the adversarial review of BUG-103's fix; **fixed 2026-12-29** (`fix/self-started-turn-closes-broadcast`, into the bug batch). A restored
+broadcast's turn is closed only by something decoded, and claude starts turns of its own that decoded to nothing, so the prose of such a turn was restored as
+the broadcast's, against `collapseBroadcasts`'s own rule that what an agent says in a turn claude started is not public. **Cause, read in the code:** a
+`task-notification` record was dropped whole (`decodeTranscript`), an isMeta wakeup was dropped by `claudesTurn` (which started a turn only for a record that was
+not isMeta, and 2.1.358 writes a wakeup isMeta), and a peer's message stayed a `KindCrossSession`, whose arm never ended a turn. **Older than BUG-103**: the
+prose before a compaction summary inside such a turn was restored on the base; BUG-103 added the prose after one, where the summary used to close it by accident.
+No private turn is exposed: a typed turn closes the broadcast's. **Counts, this machine's last 14 days (773 transcripts, nothing from them kept):** 3,609
+task-notification records, 449 isMeta scheduled wakeups and 5,151 isMeta peer messages, each a top-level user record at a turn boundary (nearly all straight after
+an assistant `end_turn`) and followed by claude's own answer; a message taken up mid-turn is the `queued_command` attachment, already `Absorbed`.
+**Fixed:** the transcript decoder (never the stream's) gives a task notification's record and an isMeta scheduled record the started marker a loop's wakeup has
+(`core.Event.Uncounted` is set on both; `notificationStart`, `claudeOwnMarks.scheduled`), so `collapseBroadcasts` ends the turn there as it does for a loop's;
+a sidechain's record gets none, a typed turn quoting the tags none (the mark is `origin`). A peer's message ends the turn in `collapseBroadcasts` itself
+(`open = ManagerSent`, the manager's still opens one) unless `Absorbed`. No new Claude word is read. `claudeOwnMarks` and `claudesTurn` moved from `vocabulary.go` to
+`localreply.go` (the user records claude wrote itself) to keep both files under the 800-line max. **The rewind tip, `↑` and the picker are unchanged:** no recording
+shows claude counts these records for `unseen_later_turn` (BUG-81 found it counts a command's invocation record and a message taken up mid-turn, not the command's
+caveat, which is isMeta, or its output), and declaring a record it does not count is untried, so `promptTarget` reads `Event.CountedStart` (started and not
+`Uncounted`) and a non-meta wakeup, the one seen counted (2.1.329), still moves the tip. The marker is text-less, so `↑` and the picker offer nothing for it.
+**Event** did not grow: `Uncounted` sits in `LocalCommand`'s padding (beside the other bools it made the struct 336 bytes against 328) and is `json:"-"`, never on a frame.
+**Three recorded rulings changed with it**, each in a test: a task-notification line decodes to the started marker (it was nothing), an isMeta record carrying
+`wakeupSource` or `turnOrigin:"scheduled"` is a started turn (it was nothing), and `compaction-summary-scheduled.jsonl` holds two markers, the wakeup's and the
+summary's. **Not changed:** whether claude counts a task notification, an isMeta wakeup or a peer's message as a turn for the tip needs a real claude (`deferred.md`);
+a subagent hand-back (isMeta, `origin.kind:"peer"`, `<agent-message>`) is the same shape and was not seen on this machine, so it stays dropped (`deferred.md`).
+A marker takes a slot in the history ring and in `Room.raw` (about 250 a day here). Tests: `roomrestoreselfstarted_test.go` (the three records through a restored
+main chat, red on the base; a peer taken up mid-turn and the manager's; a reopened conversation and `↑` unchanged), `core/selfstarted_test.go` (each record, the
+flag, the live decode carries none, the size and the wire), `daemon/rewindselfstarted_test.go` (the tip stays behind each; a non-meta wakeup counts); the fixtures
+`broadcast-then-{task-notification,scheduled-wakeup,peer-message}.jsonl` are hand-built from the shape of recorded records with made-up content, not captures. Each arm was mutation-checked red: the notification marker, the isMeta wakeup start, the
+peer arm (both its old form and an Absorbed peer closing), `CountedStart`, `Uncounted` on each marker (set false, and set on the non-meta wakeup), the sidechain guard, the
+origin-only mark, and the flag's place in the struct (beside the other bools it makes `Event` 336 bytes, not 328).

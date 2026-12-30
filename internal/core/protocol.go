@@ -217,8 +217,11 @@ func decodeTranscript(line []byte, keepSidechain bool) ([]Event, error) {
 	if err := json.Unmarshal(line, &f); err != nil {
 		return nil, fmt.Errorf("decode transcript line: %w", err)
 	}
-	if f.APIError || f.Origin.Kind == "task-notification" || (f.Sidechain && !keepSidechain) {
+	if f.APIError || (f.Sidechain && !keepSidechain) {
 		return nil, nil
+	}
+	if f.Origin.Kind == "task-notification" { // a background task's ending starts a turn of claude's own
+		return notificationStart(f.UUID, f.Timestamp, f.Sidechain), nil
 	}
 	// The record's own uuid rides every event it decodes to: a fork copies it,
 	// and on a turn Wake sent it is the one Wake stamped. See Event.MessageID.
