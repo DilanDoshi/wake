@@ -214,10 +214,10 @@ func TestChunkedFrontTrimClearsEvictedReferencesFromCurrentChunks(t *testing.T) 
 }
 
 // mapped rewrites what change says it rewrote, in the first chunk past a trimmed front
-// and in the last, shares the chunk it left alone and leaves the original as it was.
+// and in the last (more than one in each), shares the chunk it left alone and leaves the original as it was.
 func TestChunkedMappedRewritesOnlyWhatChangesAndLeavesTheOriginal(t *testing.T) {
 	c := filled(3*chunkSize + 40).trimBefore(chunkSize + 10)
-	target := []int{chunkSize + 10, 3*chunkSize + 39}
+	target := []int{chunkSize + 10, chunkSize + 11, chunkSize + 12, 3*chunkSize + 38, 3*chunkSize + 39} // several in one chunk
 	got := c.mapped(func(s string) (string, bool) {
 		if s == "" {
 			return "?", true // a slot the trim cleared must never be handed to change

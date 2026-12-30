@@ -9,6 +9,8 @@ package ui
 import (
 	"maps"
 	"slices"
+
+	"github.com/DilanDoshi/wake/internal/core"
 )
 
 // swapID is a thread key with from replaced by to, and whether it named from.
@@ -58,10 +60,29 @@ func (r Room) rekeyed(from, to string) Room {
 		delete(r.runs, from)
 		r.runs[to] = run
 	}
+	r.notes = maps.Clone(r.notes)
+	for id, note := range r.notes {
+		if note.agent == from {
+			note.agent = to
+			r.notes[id] = note
+		}
+	}
+	// The thread follows too, so the retarget that re-derives it from the draft finds the
+	// same target and keeps a ⌃A override (WithFocus's sameTarget).
+	r.focus, _ = swapID(r.focus, from, to)
 	return r
 }
 
 // rekeyedRooms files what every chat holds under from under to.
 func (a App) rekeyedRooms(from, to string) App {
 	return a.eachRoomKept(func(r Room) Room { return r.rekeyed(from, to) })
+}
+
+// relabeled is events as the session to's, copied.
+func relabeled(events []core.Event, to string) []core.Event {
+	out := slices.Clone(events)
+	for i := range out {
+		out[i].SessionID = to
+	}
+	return out
 }

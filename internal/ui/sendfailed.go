@@ -52,13 +52,21 @@ func (a App) withSendOutcome(sessionID string, ev core.Event) App {
 	return a.eachRoom(func(r Room) Room { return r.appendPeer(line, d.from, d.to) })
 }
 
-// sendFailedBlock is that line: a warning, wrapped and never cut, for the reason is
-// the one thing in it that matters. The result's words are claude's or a tool's, so
-// they pass through plainWords like every line made of whoever-made-it text.
+// sendFailedReasonCells bounds the reason: a refusal that echoes a long message must
+// not fill the scrollback, and what decides it is in the first words.
+const sendFailedReasonCells = 300
+
+// sendFailedBlock is that line: a warning, wrapped, with the reason cut at
+// sendFailedReasonCells. The result's words are claude's or a tool's, so they pass
+// through plainWords like every line made of whoever-made-it text.
 func sendFailedBlock(reason string, from, to Agent, width int) block {
-	text := "⚠ " + speaker(from) + crossSessionArrow + to.Name + " not delivered"
+	text := "⚠ " + speaker(from)
+	if to.Name != "" { // a name the words reduced to nothing has no arrow, as the send's own line has none
+		text += crossSessionArrow + to.Name
+	}
+	text += " not delivered"
 	if reason = plainWords(reason); reason != "" {
-		text += ": " + reason
+		text += ": " + ansi.Truncate(reason, sendFailedReasonCells, ellipsis)
 	}
 	rows := strings.Split(ansi.Wrap(text, max(width-startIndent, 1), ""), "\n")
 	return block{text: warnStyle.Render(strings.Join(rows, "\n"+strings.Repeat(" ", startIndent)))}

@@ -5,6 +5,7 @@ package ui
 // failed says. Each test was red on origin/main 46ccac4e.
 
 import (
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -331,5 +332,155 @@ func TestASubagentsResultDoesNotSettleItsParentsSend(t *testing.T) {
 	}
 	if len(a.drawnSends) != 1 {
 		t.Errorf("%d drawn sends held after a subagent's result, want the one still waiting", len(a.drawnSends))
+	}
+}
+
+// Every id a line carries follows the move: its session, its sender, its recipient and
+// the thread key it was addressed to, whether the key names one agent or several.
+func TestARekeyMovesEveryIdALineCarries(t *testing.T) {
+	r := NewRoom()
+	lines := []roomLine{
+		{ev: core.Event{Kind: core.KindAssistantText, SessionID: "s1", Text: "own"}, by: Agent{ID: "s1"}},
+		{ev: core.Event{Kind: core.KindUserText, SessionID: "s9", Text: "to one"}, to: "s1"},
+		{ev: core.Event{Kind: core.KindUserText, SessionID: "s9", Text: "to two"}, to: joinIDs([]string{"s1", "s2"})},
+		{ev: core.Event{Kind: core.KindCrossSession, SessionID: "s2", Text: "peer"}, by: Agent{ID: "s2"}, recipient: Agent{ID: "s1"}},
+		{ev: core.Event{Kind: core.KindUserText, SessionID: "s3", Text: "untouched"}, to: "s2", by: Agent{ID: "s3"}},
+	}
+	r.said = r.said.append(lines...)
+	r.raw = slices.Clone(lines)
+
+	got := r.rekeyed("s1", "c1")
+	for name, held := range map[string][]roomLine{"said": got.said.slice(0, got.said.len()), "raw": got.raw} {
+		if held[0].ev.SessionID != "c1" || held[0].by.ID != "c1" {
+			t.Errorf("%s: a line's own session and sender are %q and %q, want c1", name, held[0].ev.SessionID, held[0].by.ID)
+		}
+		if held[1].to != "c1" {
+			t.Errorf("%s: a line addressed to one agent is addressed to %q, want c1", name, held[1].to)
+		}
+		if held[2].to != joinIDs([]string{"c1", "s2"}) {
+			t.Errorf("%s: a line addressed to two is addressed to %q, want %q", name, held[2].to, joinIDs([]string{"c1", "s2"}))
+		}
+		if held[3].recipient.ID != "c1" || held[3].by.ID != "s2" {
+			t.Errorf("%s: a peer line's recipient and sender are %q and %q, want c1 and s2", name, held[3].recipient.ID, held[3].by.ID)
+		}
+		if held[4].ev.SessionID != "s3" || held[4].to != "s2" || held[4].by.ID != "s3" {
+			t.Errorf("%s: a line of nobody's moving agent changed: %+v", name, held[4])
+		}
+	}
+	if r.raw[0].ev.SessionID != "s1" || r.said.at(0).ev.SessionID != "s1" {
+		t.Error("the re-key wrote through the room it was given")
+	}
+}
+
+// A resume line still being told is the agent's, so it follows the agent: the
+// agent's own output on the new id can settle it.
+func TestAResumeLineBeingToldFollowsItsAgentOntoTheNewId(t *testing.T) {
+	r := NewRoom()
+	r.notes = map[uint64]resumeNote{1: {agent: "s1", state: resumeTrying}, 2: {agent: "s2", state: resumeTrying}}
+	got := r.rekeyed("s1", "c1").notes
+	if got[1].agent != "c1" || got[2].agent != "s2" {
+		t.Errorf("notes after the re-key = %v, want the first on c1 and the second still s2's", got)
+	}
+	if r.notes[1].agent != "s1" {
+		t.Error("the re-key wrote through the room it was given")
+	}
+}
+
+// A ⌃A that widened the chat survives the agent's re-key: the draft still names the
+// same agent, so the retarget that follows keeps the override.
+func TestAWidenedChatStaysWidenedAcrossTheAgentsReKey(t *testing.T) {
+	r := NewRoom().SetSize(120, 40).WithFocus("s1", "alex").ToggleNarrow()
+	if r.narrowed {
+		t.Fatal("precondition: ⌃A did not widen the chat")
+	}
+	r = r.rekeyed("s1", "c1").WithFocus("c1", "alex")
+	if r.narrowed {
+		t.Error("the chat narrowed again when the agent was re-keyed, though the operator had widened it")
+	}
+}
+
+// The restore reply for the session a wake re-keyed can land after the wake: its
+// lines are filed under the new id and named as the agent, not as a bare old id.
+func TestALateReplyForTheReKeyedSessionIsFiledUnderTheNewId(t *testing.T) {
+	fresh(t)
+	a := NewRoomApp(newRecorder(t), Stream{}, seedOf(
+		rpc.SessionStatus{ID: "s1", Name: "alex", State: rpc.StateParked, Conversation: "c1"},
+		rpc.SessionStatus{ID: "s2", Name: "sydney", State: rpc.StateIdle, PID: 101},
+	)).withSize(200, 40)
+	m, cmd := a.Update(tea.WindowSizeMsg{Width: 200, Height: 40})
+	roomAsks(t, m.(App), cmd)
+	a = m.(App)
+	a = a.applyFrame(rpc.Frame{Kind: rpc.FrameStatusPush, Status: seedOf(
+		rpc.SessionStatus{ID: "c1", Name: "alex", State: rpc.StateIdle, PID: 4242},
+		rpc.SessionStatus{ID: "s2", Name: "sydney", State: rpc.StateIdle, PID: 101},
+	)})
+
+	const words = "sydney told alex the plan"
+	a = a.apply(oneReply("s1", core.Event{Kind: core.KindCrossSession, SessionID: "s1", FromName: "sydney", Text: words, At: clock().Add(-2 * time.Hour)}))
+
+	if out := narrowedTo(a, "c1", "alex"); !strings.Contains(out, words) {
+		t.Errorf("a late reply for the re-keyed session is missing from alex's thread:\n%s", out)
+	}
+	for _, l := range roomLines(a.room) {
+		if l.ev.Text == words && (l.ev.SessionID != "c1" || l.recipient.Name != "alex") {
+			t.Errorf("the line is filed under %q for %q, want c1 and alex", l.ev.SessionID, l.recipient.Name)
+		}
+	}
+}
+
+// A board tile draws a manager's message as the peer line the open pane does, never
+// as the operator's own turn.
+func TestABoardTileDrawsTheManagersMessageAsTheManagers(t *testing.T) {
+	a := tiledBoardApp().ensureBoardDMs()
+	a = a.observe("s1", core.Event{Kind: core.KindUserText, SessionID: "s1", Echoed: true, MessageID: managerMark(), Text: managerNotice})
+	_, body := a.boardDMs["s1"].transcriptWindow(60, 12)
+	out := stripANSI(body)
+	if strings.Contains(out, userLabel) || !strings.Contains(out, crossSessionLead+"manager") {
+		t.Errorf("the tile does not draw the message as the manager's:\n%s", out)
+	}
+}
+
+// A refusal that echoes a long message is cut, so it cannot fill the scrollback; and a
+// recipient the words reduce to nothing leaves no arrow to nobody.
+func TestAFailedSendsLineIsBoundedAndNeverPointsAtNobody(t *testing.T) {
+	a := newRoomApp(t).withSize(120, 40).withAgents(core.ManagerName, "jade")
+	a = a.observe("s1", sendCall("s1", "wf peer", "are you there?"))
+	a = a.observe("s1", sentResult(true, strings.Repeat("an echoed message ", 6000)+"THE-END"))
+	out := stripANSI(a.View())
+	if strings.Contains(out, "THE-END") || strings.Count(out, "\n") > 60 {
+		t.Errorf("a 100,000-byte reason was not cut:\n%s", out)
+	}
+	if !strings.Contains(out, "…") {
+		t.Errorf("the cut reason does not say it was cut:\n%s", out)
+	}
+
+	b := newRoomApp(t).withSize(120, 40).withAgents(core.ManagerName, "jade")
+	b = b.observe("s1", sendCall("s1", "\u200b", "are you there?"))
+	b = b.observe("s1", sentResult(true, "refused"))
+	if out := stripANSI(b.View()); !strings.Contains(out, "not delivered: refused") || strings.Contains(out, "→  not delivered") {
+		t.Errorf("the failure for a blank recipient points an arrow at nobody:\n%s", out)
+	}
+}
+
+// A result settles exactly its own call: the same tool id in another session is
+// another call, and a call with no id is never remembered.
+func TestAResultSettlesOnlyTheCallOfItsOwnSession(t *testing.T) {
+	a := newRoomApp(t).withSize(120, 40).withAgents(core.ManagerName, "jade")
+	a = a.observe("s1", sendCall("s1", "wf peer", "from the manager"))
+	a = a.observe("s2", sendCall("s2", "wf peer", "from jade"))
+	if len(a.drawnSends) != 2 {
+		t.Fatalf("%d drawn sends remembered for two calls with one tool id", len(a.drawnSends))
+	}
+	result := sentResult(false, "“x” → wf peer (in that session's inbox)")
+	result.SessionID = "s2"
+	a = a.observe("s2", result)
+	if len(a.drawnSends) != 1 || a.drawnSends[0].session != "s1" {
+		t.Errorf("a result from s2 settled %+v, want s1's call left waiting", a.drawnSends)
+	}
+
+	noID := sendCall("s1", "wf peer", "no id")
+	noID.Tool.ID = ""
+	if got := newRoomApp(t).withAgents(core.ManagerName, "jade").observe("s1", noID); len(got.drawnSends) != 0 {
+		t.Errorf("a call with no id was remembered: %+v", got.drawnSends)
 	}
 }

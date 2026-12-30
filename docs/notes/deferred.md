@@ -7364,3 +7364,10 @@ transcript's start (`decisions.md`, 2026-12-17). Left out on purpose:
   conversation as the fork's `ParentID`, or the report naming an agent's earlier ids.
 - **`forkCopies` reads `by.ParentID` unmapped**, so once a parent's room lines are re-keyed to its conversation a fork's `ParentID` (the old id) no longer names a holder
   there. Not reached: the daemon already leaves a live fork's inherited records out of its room history (`inheritedBy`), which the UI's fallback only backs up.
+- **A refusal can be told for a delivered send whose recipient has a `"` or a `\` in its name.** `delivered` (the conversation's rule, shared) finds `→ <to> (` in the result's raw
+  JSON, where those characters are escaped, so a delivered receipt is not recognised; the conversation shows one extra receipt, main chat says `not delivered`. Agent names rarely
+  hold either. *Closes with:* reading the receipt's `success` and `message` fields, not its text.
+- **A manager's message does not badge the receiving agent as unread, and its `/search` hit names the receiver.** `countsAsUnread` reads the turn's kind (a user turn), so the sidebar's
+  count disagrees with main chat's peer line; a hit has only the session that holds the message, so its row reads as the receiver's with no mark. *Closes with:* the kind read through
+  the mark in `fleet.go`, and the hit carrying the sender.
+

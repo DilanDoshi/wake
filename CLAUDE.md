@@ -475,7 +475,7 @@ One line each; the full argument is in the named file or `docs/notes/decisions.m
   workflow keeps its sidebar row and backlog across a `/clear`, in the fleet and in the daemon's replay, its
   ending arrives under the new conversation and is named, and a finished one goes (`Fleet.keepRunning`).
   **A wake that re-keys the agent files what main chat and every team chat held under the old id under the new one**
-  (the lines, the restored copy a later history reply re-derives them from and an open run of folded resumes), so its narrowed
+  (the lines, the restored copy a later history reply re-derives them from, an open run of folded resumes, a resume line still being told, and a late restore reply for the old id), so its narrowed
   thread and its teams' keep what was said before, and a fork of it keeps naming it **in a window that watched the re-key**
   (`App.movedTo`, `parentName`; a window attached after the wake sees only the fork's `ParentID`, the old id: `deferred.md`; BUG-100).
   `internal/ui/roomrekey.go`, `resume.go`'s `rekeyed`.
@@ -1061,7 +1061,7 @@ One line each; the full argument is in the named file or `docs/notes/decisions.m
   `SendMessage` the same way**, `↪ <agent> → <recipient>` and the words, every pane (`dm_blocks.go`'s
   `sentBlock`; a delivered send's receipt is hidden, a failed one's error shows), and the room draws any
   agent's send to a session outside the fleet (`observe.go`'s `withSend`) **and says under it when its result is a refusal
-  or anything but the delivery receipt**, one `⚠ <sender> → <to> not delivered: <reason>` line, live only
+  or anything but the delivery receipt**, one `⚠ <sender> → <to> not delivered: <reason>` line (the reason cut at 300 cells), live only
   (`sendfailed.go`, BUG-102). A restored peer message heads its sender as the fleet agent of that from-name, so it is in
   that agent's thread too (`withSenders`, BUG-101). **A send by address** - the
   `uds:` socket a reply copies from the message it answers, or `name [ref]` - is named by the daemon from

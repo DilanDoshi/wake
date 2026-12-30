@@ -160,13 +160,19 @@ func (a App) roomHistoryArrived(f rpc.Frame) App {
 		return a
 	}
 	a = a.roomHistoryAnswered(f.SessionID)
+	// A reply for a session a wake has since re-keyed is the new id's: its lines are
+	// filed there, as the lines already held were (roomrekey.go).
+	id, events := f.SessionID, f.Events
+	if to, moved := a.movedTo[id]; moved {
+		id, events = to, relabeled(events, to)
+	}
 	// Dropped whole if this session has said anything since the ask: its live
 	// copy is already on screen and the transcript holds the same turn. See
 	// askedAt.lines.
-	if a.room.linesFor(f.SessionID) != ask.lines {
+	if a.room.linesFor(id) != ask.lines {
 		return a
 	}
-	lines := a.withSenders(roomHistoryLines(a.managerStarts(f.SessionID, f.Events), ask.cutoff, a.agentFor))
+	lines := a.withSenders(roomHistoryLines(a.managerStarts(id, events), ask.cutoff, a.agentFor))
 	return a.eachRoom(func(r Room) Room { return r.Before(lines) })
 }
 
