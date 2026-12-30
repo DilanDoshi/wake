@@ -17,6 +17,7 @@ import (
 
 	"github.com/DilanDoshi/wake/internal/daemon"
 	"github.com/DilanDoshi/wake/internal/rpc"
+	"github.com/DilanDoshi/wake/internal/testtmp"
 )
 
 const testParentLeaseSourceEnv = "WAKE_TEST_PARENT_LEASE_FD"
@@ -97,6 +98,11 @@ func TestMain(m *testing.M) {
 		fmt.Fprintln(os.Stderr, "test parent lease:", err)
 		os.Exit(1)
 	}
+	// A binary killed before its cleanup ran (a timeout, ⌃C, a SIGKILL) leaves its
+	// scratch directories behind: clear those whose process is gone, and no one else's.
+	if _, err := testtmp.Reap(); err != nil {
+		fmt.Fprintln(os.Stderr, "reap dead runs' scratch directories:", err)
+	}
 	// XDG_CONFIG_HOME is sandboxed the same way and for the same reason as
 	// WAKE_SOCKET: internal/termsetup reads it to find the terminal configs
 	// `wake setup-terminal` writes and the ones the first-run notice reads,
@@ -106,7 +112,7 @@ func TestMain(m *testing.M) {
 	// falling back to $HOME, which is left real and unsandboxed - the same
 	// split screen_unix_test.go's startWakeIn documents for its own,
 	// per-test-narrower override of this same variable.
-	configHome, err := os.MkdirTemp("", "waketconfig")
+	configHome, err := testtmp.New(testtmp.Config)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "test XDG_CONFIG_HOME:", err)
 		os.Exit(1)
@@ -172,9 +178,9 @@ func shortActDeadline(t *testing.T, d time.Duration) {
 func tempSocket(t *testing.T) string {
 	t.Helper()
 
-	dir, err := os.MkdirTemp("", "waket")
+	dir, err := testtmp.New(testtmp.Socket)
 	if err != nil {
-		t.Fatalf("MkdirTemp: %v", err)
+		t.Fatalf("testtmp.New: %v", err)
 	}
 	t.Cleanup(func() {
 		if err := os.RemoveAll(dir); err != nil {
