@@ -424,6 +424,7 @@ func collapseBroadcasts(lines []roomLine, nextID *uint64) []roomLine {
 	// nothing saying its prose was ever public.
 	open := make(map[string]bool, len(lines))
 	spoke := make(map[string]bool, len(lines)) // the open turn has an agent's words in it, so a peer's message after them is a turn of its own
+	opens := func(session string, public bool) { open[session], spoke[session] = public, false }
 	out := make([]roomLine, 0, len(lines))
 	for i, l := range lines {
 		if l.ev.Shell {
@@ -431,7 +432,7 @@ func collapseBroadcasts(lines []roomLine, nextID *uint64) []roomLine {
 			// says the room aimed it, never by text - two runs of one command in
 			// two conversations are not a broadcast. One the room aimed is drawn.
 			_, _, aimed := roomSendOf(l.ev.MessageID)
-			open[l.ev.SessionID], spoke[l.ev.SessionID] = aimed, false
+			opens(l.ev.SessionID, aimed)
 			if _, fork := copied[i]; aimed && !fork {
 				out = append(out, restoredBang(l))
 			}
@@ -447,7 +448,7 @@ func collapseBroadcasts(lines []roomLine, nextID *uint64) []roomLine {
 			// A fork's copy of a record another transcript holds: drawn there. A
 			// user copy still stands for that turn in its own session.
 			if l.ev.Kind == core.KindUserText {
-				open[l.ev.SessionID], spoke[l.ev.SessionID] = public[keeper], false
+				opens(l.ev.SessionID, public[keeper])
 			}
 			continue
 		}
@@ -466,7 +467,7 @@ func collapseBroadcasts(lines []roomLine, nextID *uint64) []roomLine {
 			// before the agent had said anything, which claude read with the turn's prompt and answered once.
 			// One that found the agent idle starts a turn of claude's own (BUG-118).
 			if managers := rpc.ManagerSent(l.ev.MessageID); !l.ev.Absorbed && (managers || spoke[l.ev.SessionID]) {
-				open[l.ev.SessionID], spoke[l.ev.SessionID] = managers, false
+				opens(l.ev.SessionID, managers)
 			}
 			out = append(out, l)
 			continue
@@ -481,11 +482,11 @@ func collapseBroadcasts(lines []roomLine, nextID *uint64) []roomLine {
 		if l.ev.Notice == core.NoticeAutoResumed {
 			// Wake's resume, never the operator's: drawn as it was live, and its
 			// turn is no DM's, so the reply it got was public too.
-			open[l.ev.SessionID], spoke[l.ev.SessionID] = true, false
+			opens(l.ev.SessionID, true)
 			out = append(out, l)
 			continue
 		}
-		open[l.ev.SessionID], spoke[l.ev.SessionID] = public[i], false
+		opens(l.ev.SessionID, public[i])
 		if firsts[i] {
 			// The chronological representative can change when an earlier
 			// transcript reply arrives late or the raw backstop evicts one member.

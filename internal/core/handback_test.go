@@ -38,7 +38,7 @@ func TestASubagentHandbackIsNoOperatorTurnOnEitherWire(t *testing.T) {
 		t.Fatalf("DecodeTranscriptLine: %v", err)
 	}
 	if len(evs) != 1 || !evs[0].MessageStarted() || evs[0].Text != "started" || operatorTurn(evs[0]) {
-		t.Errorf("the restored hand-back decoded to %d events, the first a %q, want one started marker: it came back as the operator's own turn", len(evs), evs[0].Kind)
+		t.Errorf("the restored hand-back decoded to %d events (kinds %v), want one started marker: it came back as the operator's own turn", len(evs), kindsOf(evs))
 	}
 }
 
@@ -79,4 +79,12 @@ func TestAnUnclaimedMetaLineIsNeverTheOperatorsTurn(t *testing.T) {
 			t.Errorf("line %d without isMeta decoded to %+v (err=%v), want the typed turn it would then be", i+1, evs, err)
 		}
 	}
+}
+
+func kindsOf(evs []Event) []EventKind {
+	kinds := make([]EventKind, len(evs))
+	for i, ev := range evs {
+		kinds[i] = ev.Kind
+	}
+	return kinds
 }

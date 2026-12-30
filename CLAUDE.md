@@ -1520,7 +1520,8 @@ corpus captured at 2.1.226–2.1.329. A fixture's `init` names its version. Find
   `docs/superpowers/notes/2026-09-27-at-menu-findings.md`.
 - **A subagent in auto mode can report through `SubagentHandback`** (2.1.271+): an `<agent-message>`
   user line in place of the `<task-notification>`, replayed live and `isMeta` on disk. Core drops it on
-  both wires, and **an `isMeta` line no decoder claims is never the operator's turn**.
+  the stream and reads it on disk as a started marker with none of its text (BUG-118), and **an `isMeta` line no decoder
+  claims is never the operator's turn**.
   `docs/superpowers/notes/2026-10-03-subagent-handback-findings.md`.
 - **Interactive `!` (2.1.310) writes string-content `<bash-input>` and `<bash-stdout>`/`<bash-stderr>` records**
   (merged output; stderr when it failed) **and starts a turn every time**. Wake writes the same tags in one line;

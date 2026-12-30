@@ -105,6 +105,16 @@ func TestARecordThatIsNotAUserTurnCarryingTheNotificationOriginStartsNoTurn(t *t
 	}
 }
 
+// A hand-back a subagent got from a subagent of its own is no turn of the session's either.
+func TestASidechainHandBackIsNoStartedTurn(t *testing.T) {
+	line := strings.Replace(startOf(t, handBackFixture), `"isSidechain":false`, `"isSidechain":true`, 1)
+	for name, decode := range map[string]func([]byte) ([]Event, error){"transcript": DecodeTranscriptLine, "sidechain": DecodeSidechainLine} {
+		if evs, err := decode([]byte(line)); err != nil || len(evs) != 0 {
+			t.Errorf("%s decode of a sidechain hand-back = %d events (%v), want none", name, len(evs), err)
+		}
+	}
+}
+
 // A workflow agent's own transcript is read whole through DecodeSidechainLine and a subagent's
 // records are no turn of the session's.
 func TestASidechainTaskNotificationIsNoStartedTurn(t *testing.T) {

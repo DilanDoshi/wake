@@ -7364,6 +7364,9 @@ transcript's start (`decisions.md`, 2026-12-17). Left out on purpose:
   and an `origin.kind:"auto-continuation"` record (claude resuming after a usage limit, "Your response above was cut off mid-stream"; 1) are isMeta user records `injected-meta.jsonl` holds,
   dropped by the decoder, so a turn they start leaves a broadcast's open. The idle notice starts an unrelated turn and wants a marker like the hand-back's. The continuation resumes the
   broadcast's own work, so leaving it public is arguably right (a guess). *Closes with:* a start for the idle notice once it is common; a ruling on the continuation.
+- **A restored turn's silence is read off the room's lines, which hold only non-blank assistant text** (BUG-118's `spoke`). A broadcast answered by tool calls alone, then a peer's message that found the agent idle,
+  leaves that peer turn's answer public; and a fork's copied assistant record sets nothing, so a fork's own peer message straight after its copied prefix does not close the turn. Neither was seen (no peer record on this
+  machine follows tool-only output), and both are as before BUG-118. *Closes with:* carrying a turn-end mark on the decoded events, the airlock's own word on where a turn ended.
 - **The history ring and `Room.raw` count the new markers** (BUG-118). Each self-started turn's marker takes a slot in the daemon's 400-event history ring and the room's 1,600, so a restore reaches back
   less far for an agent with many notifications (one broadcast and 250 notification-and-answer pairs no longer fits the ring). *Closes with:* leaving a marker out of the ring's count, as an event that draws
   nothing; not needed until a fleet shows it.

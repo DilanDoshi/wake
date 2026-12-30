@@ -2648,7 +2648,7 @@ No private turn is exposed: a typed turn closes the broadcast's. **Counts, this 
 (nearly all straight after an assistant `end_turn`) and followed by claude's own answer; a message taken up mid-turn is the `queued_command` attachment instead, already `Absorbed`.
 **Fixed:** the transcript decoder (never the stream's) gives a task notification's record, an isMeta scheduled record and an isMeta record from a peer whose text is no
 cross-session message (a hand-back) the started marker a loop's wakeup has, flagged `core.Event.Uncounted` (`notificationStart`, `claudeOwnMarks.scheduled`, `claudesTurn`'s
-`fromPeer`), so `collapseBroadcasts` ends the turn there as it does for a loop's. A sidechain's record gets none, and neither does a record that is not a user's; a typed
+`fromPeer`), so `collapseBroadcasts` ends the turn there as it does for a loop's. A sidechain's record gets none (a hand-back a subagent got from one of its own included), and neither does a record that is not a user's; a typed
 turn quoting the tags gets none (the mark is `origin`). A peer's message ends the turn in `collapseBroadcasts` itself, unless it is `Absorbed` or the agent had said nothing
 in the turn yet (`spoke`): such a message was written before claude answered the prompt, which claude read with it and answered once, and closing there dropped that answer (the
 adversarial review: 19 of 31,650 peer records on this machine have a typed prompt for a parent, and the base kept the answer). The manager's message still opens a public turn.
@@ -2672,7 +2672,7 @@ the manager's; a reopened conversation and `↑` unchanged), `core/selfstarted_t
 `daemon/rewindselfstarted_test.go` (the tip stays behind each; a non-meta wakeup counts); the fixtures
 `broadcast-then-{task-notification,scheduled-wakeup,peer-message,subagent-handback}.jsonl` are hand-built from the shape of recorded records with made-up content, not captures. Each arm was
 mutation-checked red: the notification marker, the isMeta wakeup start, the hand-back's `origin.kind peer` term, the peer arm (its old form, an Absorbed peer closing, a peer closing before the
-agent spoke), `CountedStart`, `Uncounted` on each marker (set false, and set on the non-meta wakeup), the sidechain and user-record guards, the origin-only mark, and the flag's place in the
+agent spoke, a turn opening that forgets the agent's silence), `CountedStart`, `Uncounted` on each marker (set false, and set on the non-meta wakeup), the sidechain guards (notification and hand-back) and the user-record guard, the origin-only mark, and the flag's place in the
 struct (beside the other bools it makes `Event` 336 bytes, not 328).
 
 ## BUG-119 — a window attached after a wake that re-keyed a parent drew no `forked from` for its forks

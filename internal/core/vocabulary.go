@@ -572,7 +572,7 @@ func isLocalCommandPlumbing(s string) bool {
 // (subagent-handback.jsonl), the job <task-notification> did before it - which
 // is claude's note, never the operator's turn. Asked only of a frame claude
 // marked isSynthetic, so a typed turn quoting it stays typed; on disk the line
-// is isMeta, which decodeTranscript's fail-safe drops.
+// is isMeta, which decodeTranscript's fail-safe drops, and claudesTurn reads it as a started turn.
 func isAgentMessage(s string) bool {
 	open := strings.Index(s, "<agent-message")
 	return open >= 0 && strings.Contains(s[open:], "</agent-message>")

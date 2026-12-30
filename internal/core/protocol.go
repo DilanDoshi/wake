@@ -257,7 +257,7 @@ func decodeTranscript(line []byte, keepSidechain bool) ([]Event, error) {
 		}
 	}
 	if f.claimed() { // a line claude wrote is never the operator's turn unless a decoder claimed it (injected-meta.jsonl)
-		events = f.claudesTurn(events, f.Origin.Kind == "peer")
+		events = f.claudesTurn(events, f.Origin.Kind == "peer" && !f.Sidechain)
 	}
 	return events, nil
 }

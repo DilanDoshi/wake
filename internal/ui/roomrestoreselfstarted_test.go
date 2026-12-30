@@ -100,3 +100,28 @@ func TestAPeersMessageReadWithTheBroadcastBeforeItsAnswerLeavesThatTurnOpen(t *t
 		t.Errorf("the restored main chat holds %q: a peer's message read with the broadcast ended its turn before the agent had answered it", got)
 	}
 }
+
+// A turn opening starts the agent's silence over: a peer's message that follows it before any answer was
+// read with it, however much the agent said in the turn before.
+func TestEveryTurnThatOpensStartsTheAgentsSilenceOver(t *testing.T) {
+	at := func(s float64) time.Time { return base.Add(time.Duration(s * float64(time.Second))) }
+	for name, tc := range map[string]struct{ opens, theirs []core.Event }{
+		"a second broadcast": {
+			[]core.Event{typed("s1", "@all and again", at(2))},
+			[]core.Event{typed("s2", "@all and again", at(2.04))},
+		},
+		"a bang main chat aimed": {[]core.Event{recordOf("s1", "true", "", at(2), true)}, nil},
+		"the daemon's resume": {
+			[]core.Event{{Kind: core.KindUserText, Notice: core.NoticeAutoResumed, SessionID: "s1", Text: "continue", At: at(2), MessageID: rpc.NewMessageSend(rpc.MessageResumed).ID()}}, nil},
+		"the manager's message": {[]core.Event{restoredPeerMessage(at(2), false, rpc.NewMessageSend(rpc.MessageManager).ID())}, nil},
+	} {
+		t.Run(name, func(t *testing.T) {
+			first := append([]core.Event{opener("s1", base), heard("s1", "answer one", at(1))}, tc.opens...)
+			first = append(first, restoredPeerMessage(at(3), false, "read-with-it"), heard("s1", "answer two", at(4)))
+			r := restored(first, append([]core.Event{opener("s2", at(0.04))}, tc.theirs...))
+			if got := texts(r); !slices.Contains(got, "answer two") {
+				t.Errorf("the restored main chat holds %q: a peer's message read with %s, before the agent answered it, ended that turn", got, name)
+			}
+		})
+	}
+}
