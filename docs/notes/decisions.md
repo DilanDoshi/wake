@@ -8,6 +8,29 @@ that" and the answer is not in a commit message.
 
 ---
 
+## 2026-12-29 — park and reopen's six gaps: a stopped agent is owed its `continue`, a kept park survives a kill, and ⌃Q's answer survives the close (wake-orch's batch; BUG-104 to BUG-109)
+
+Six defects from wake-orch's read-only triage of `reopen.go`, `park.go`, `shutdownstop.go` and `usagelimit.go`, each reproduced red before it was fixed.
+
+- **A stop pending at `⌃Q` is working, not idle** (BUG-104). The usage limit's and the unreachable API's resume is in the daemon's memory, so the next
+  daemon owes it nothing unless the record says so. `markLeft` reads `a.limit.stopped()`; the reopen's one `continue` either goes through or fails
+  into a fresh stop the ordinary machinery resumes. Cost: one turn attempt on a limit that still holds.
+- **A `⌃C` park in flight when `⌃Q` begins is kept past the grace's kill and booked parked** (BUG-106, wake-orch's option D; the owner was not asked: `⌃C` keeps its
+  meaning, `live-testing.md`'s "park lets the in-flight turn finish"). The rule "a kill is never a park" rested on `--resume` of a transcript a kill
+  cut being unrecorded; BUG-65 recorded it (`resume-killed.jsonl`), and the three tests that pin the rule all kill something else (a wedged agent that
+  ignored every stop; an operator's `FrameKill`). Narrow on purpose: only a park the operator asked for before the quit, noted at the quit (`handParked`,
+  taken with the mark, before the stop). **Booked parked, not working** - wake-orch's first spec had the reopen send it a `continue`; the code review
+  pointed out that restarts work the operator parked, against the owner's 2026-12-09 ruling that a hand park comes back as a `▪` row, and wake-orch took the
+  review's side. A hand park that finishes its turn inside the grace is booked the same way (it used to read working at the quit). The quit still waits the whole grace on such an agent: nothing can end its turn sooner, and `⌃C`
+  interrupting a working agent first (the other way to close it) would change what `⌃C` does.
+- **`⌃Q`'s answer is sent where the verb is read, and a hang-up sends what is queued** (BUG-107). Either half alone still lost the reply in a 200-run
+  trial over an empty fleet; the window no longer settles on a failed second write once the verb is written. The extra time is the writer's own flush; a client that takes nothing is closed after one second, inside `shutdownWait`'s existing bound.
+- **BUG-105 stays a refusal**: `/resume` in the tens of milliseconds between a park's visible state and its write-down is refused "not parked", as
+  the durability test requires; nobody reaches it by hand.
+- BUG-108 (`finish` clears `pending`) and BUG-109 (the resume waits for claude's own turn; claude's idle word nudges it) needed no ruling.
+
+---
+
 ## 2026-12-26 — a session's `/` menu says what each command does, in Claude Code's look (the owner's ask, via wake-orch)
 
 The owner, shown Claude Code 2.1.358's menu: "can we update our skills menu to look like this? with the
@@ -821,8 +844,10 @@ reachable only by narrowing the draft. There were two cuts: `completion.bounded`
   (`countWords`, shared with `countLine`): `+5 above · +12 below`, then `· +K more - keep typing` for matches past the
   ceiling or names git never indexed (`index.left`), which are not below anything. A listing the read cut at
   `pathScanMax` says `listing cut at 512` (`readDirBounded` reads one past the bound to know, so a directory of
-  exactly 512 is whole) and does not ask for typing, which narrows the 512 read and never reads the rest: the
-  entries nobody read are neither offered nor counted. Nothing outside the window: just the keys.
+  exactly 512 is whole). It did not ask for typing, which only narrowed the 512 read; since BUG-97 (2026-12-29)
+  typing reads the directory again for the prefix typed, so what the first 512 left out is reached by typing, and
+  the line says `listing cut at 512 - keep typing`, as it does past the ceiling (the owner's go, via wake-orch).
+  Nothing outside the window: just the keys.
 - **A menu on screen is measured again after every message** (`rewindowed`, Update's seam, only while
   `completionUp`): a pane's chrome grows from events no rebuild sees - a checklist landing, a done line, an armed
   cue (esc, ⌃O, ⌃Q), a mode receipt wrapping the status bar - and the pane clips from the bottom. The second review

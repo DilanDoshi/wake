@@ -160,6 +160,9 @@ func (a App) parentName(sessionID string) string {
 		return ""
 	}
 	parent, ok := a.fleet.Agent(agent.ParentID)
+	if !ok { // the parent was re-keyed onto a conversation since: same agent, new id
+		parent, ok = a.fleet.Agent(a.movedTo[agent.ParentID])
+	}
 	if !ok {
 		return ""
 	}

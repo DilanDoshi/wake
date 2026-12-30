@@ -6,6 +6,7 @@ package daemon
 import (
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/DilanDoshi/wake/internal/core"
 	"github.com/DilanDoshi/wake/internal/rpc"
@@ -104,5 +105,91 @@ func TestTheMarkIsTakenBeforeAnAgentIsInterruptedOrStopped(t *testing.T) {
 		case markAt > laterAt:
 			t.Errorf("shutdown marks an agent after %s: its turn is over by then and a working agent is booked idle", later)
 		}
+	}
+}
+
+// A usage limit's or an unreachable API's resume lives in this daemon's memory
+// alone, so a quit that parks an agent it has stopped leaves the next daemon to owe
+// the continue: the agent is marked working, whatever its idle row says (BUG-104).
+func TestAParkingQuitMarksAnAgentALimitOrAnUnreachableAPIStoppedWorking(t *testing.T) {
+	stops := map[string]func(t *testing.T) *agent{
+		"usage limit": func(t *testing.T) *agent { return stoppedAgent(t, time.Now()) },
+		"unreachable API": func(t *testing.T) *agent {
+			a := effortAgent(t)
+			if !a.noteLimit(core.Event{Kind: core.KindAPIError, Notice: core.NoticeAPIUnreachable}, time.Now()) {
+				t.Fatal("an unreachable API recorded no stop")
+			}
+			return a
+		},
+	}
+	for name, stopped := range stops {
+		t.Run(name, func(t *testing.T) {
+			a := stopped(t)
+			a.markLeft()
+			a.mu.Lock()
+			got := a.left
+			a.mu.Unlock()
+			if got != leftWorking {
+				t.Errorf("an agent a %s stopped is marked %q at the quit, want %q", name, got, leftWorking)
+			}
+		})
+	}
+}
+
+// End to end: the agent a limit stopped is brought back by the reopen and sent one
+// continue, which the limit's own resume would have sent had the daemon lived.
+func TestAReopenResumesAnAgentAUsageLimitStoppedBeforeTheQuit(t *testing.T) {
+	socket := tempSocket(t)
+	configDir := t.TempDir()
+	t.Setenv("CLAUDE_CONFIG_DIR", configDir)
+	t.Setenv(fakeLimitTextEnv, noResetNamed)
+	signIn(t, configDir, acctLimited, "1")
+	fakeClaudeOnPath(t, "usagelimit")
+	plantTranscript(t, idAlpha)
+	d := startDaemonOn(t, socket)
+	c := attach(t, socket)
+	stopOnLimit(t, c, idAlpha, "sydney")
+	c.send(rpc.Frame{Kind: rpc.FrameParkAll})
+	d.waitForExit(t)
+	if got := bookedLeft(t, socket)[idAlpha]; got != leftWorking {
+		t.Fatalf("the agent the limit stopped is booked %q, want %q", got, leftWorking)
+	}
+
+	signIn(t, configDir, "acct-b", "2") // the limit is lifted by the time the fleet is reopened
+	r := reopened(t, socket)
+	r.send(rpc.Frame{Kind: rpc.FrameRoomHistory, SessionID: idAlpha}) // what the window asks of every agent
+	r.awaitResumed(idAlpha)
+	r.awaitEvent(idAlpha, "working as acct-b")
+	continuesSent(r, idAlpha, "continues=1 marked=1")
+}
+
+// An agent the operator parked by hand is parked at a parking quit, whatever its turn
+// is still doing: the reopen brings back a ▪ row and sends it nothing (BUG-106; the
+// owner's 2026-12-09 ruling). A /quit in flight is not a park, and stays working.
+func TestAHandParkInFlightAtAParkingQuitIsMarkedParkedWhateverItsTurnIsDoing(t *testing.T) {
+	for _, tc := range []struct {
+		name  string
+		setup func(a *agent)
+		want  string
+	}{
+		{"parked by hand, its turn still running", func(a *agent) { a.beginPark(); a.mu.Lock(); a.stopped = true; a.mu.Unlock() }, leftParked},
+		{"park asked for, stdin still open: the quit's own interrupt reaches it", func(a *agent) { a.beginPark() }, leftWorking},
+		{"being quit, its turn still running", func(a *agent) { a.markQuitting(); a.mu.Lock(); a.stopped = true; a.mu.Unlock() }, leftWorking},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			a := effortAgent(t)
+			a.noteSent() // a turn is owed: the roster reads it working
+			tc.setup(a)
+			a.markLeft()
+			a.mu.Lock()
+			got, hand := a.left, a.handParked
+			a.mu.Unlock()
+			if got != tc.want {
+				t.Errorf("marked %q, want %q", got, tc.want)
+			}
+			if hand != (tc.want == leftParked) {
+				t.Errorf("handParked is %v for a mark of %q", hand, got)
+			}
+		})
 	}
 }

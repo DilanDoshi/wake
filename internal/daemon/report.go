@@ -24,6 +24,16 @@ func (s *server) replyStatus(c *client) {
 	c.enqueue(rpc.Frame{Kind: rpc.FrameStatusReply, Status: &st})
 }
 
+// parkAll is ⌃Q's frame. The asking window is answered with the report it waits
+// on - the UI takes the first status reply as the daemon's word that the verb was
+// read - before the verb is recorded: shutdown closes the connection within
+// microseconds of it, and the reply to the frame written behind it could lose that
+// race (BUG-107).
+func (s *server) parkAll(c *client) {
+	s.replyStatus(c)
+	s.beginQuit(quitPark)
+}
+
 // pushStatus is the same report sent unasked. It is never a reply.
 func (s *server) pushStatus() {
 	s.reportMu.Lock()

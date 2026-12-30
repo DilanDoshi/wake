@@ -290,6 +290,8 @@ func runFakeClaude() int {
 		return fakeTwoAsks(sid)
 	case "statefeed":
 		return fakeStateFeed(sid)
+	case limitSelfScript:
+		return fakeLimitSelfTurn(sid) // see resumeturn_e2e_test.go
 	case "mute":
 		return fakeMute()
 	case memoryScript:

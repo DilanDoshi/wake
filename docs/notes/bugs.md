@@ -2299,3 +2299,353 @@ manager and still does not; `#340`'s thread rules hold (the manager's own thread
 stay as they are**: a turn sent before this has no direct mark and the mention is on no disk, so it still restores bare. Tests:
 `managermention_test.go` (the `r.Text != typed` and `Targets[0] == service.ID` terms, the send's use of `viaService` and the route's setting it
 were each mutation-checked red).
+
+## BUG-95 — `$CLAUDE_CONFIG_DIR` moved claude's transcripts and Wake kept reading `~/.claude/projects`
+
+**Not watched go wrong on a live fleet** (the rule above wants an observation; this is here at wake-orch's ask, with the closure already in
+`deferred.md`, 2026-09-30): found by reading, then reproduced 2026-12-29 as seven red tests. Claude Code's own docs say the variable moves the
+configuration directory and with it session history, to `$CLAUDE_CONFIG_DIR/projects`; no live claude was run. **Cause, read in the code:**
+`daemon.ProjectsDir` was `WAKE_PROJECTS` else `~/.claude/projects`, while `workflowsave.go`'s `claudeConfigDir` and `core.ConfigFile` already
+honoured the variable. Everything keyed on it missed: `History` (a woken pane opened empty), `discover` and `discoverStream` (`/resume` and
+`wake import` listed nothing), `discoverID` (a pick by id), `parkedStatuses` through `transcriptPath` and `transcriptindex.go`'s stamps (a `⌃Q`'d
+fleet dropped out of the park book as "nothing to bring back"), and the other `transcriptPath` readers: the reopen (`reopen.go`), a fork's
+parent check (`forkturn.go`) and its size (`transcriptSize`), a fork's or cleared pane's history and `/search` (`agent.transcriptFile`), a fork's
+room history (`inheritedBy`), rewind targets and the rewind marker, spend (`spend.go`) and a workflow's records (`workflowdisk.go`). **The same
+readers used `os.UserHomeDir`**, so under a relative `HOME` they read relative paths (`deferred.md`, 2026-11-10). **Fixed:** `core.ClaudeConfigDir`
+(`internal/core/home.go`) is the one place that says where claude keeps its files: `$CLAUDE_CONFIG_DIR`, else `.claude` under `core.HomeDir`.
+`ProjectsDir` is its `projects` (the `WAKE_PROJECTS` override stays), `userWorkflowDir` and `sendto.go`'s registry lookup call it, the daemon's own
+`claudeConfigDir` is deleted (and `registered`'s empty-directory guard with it, unreachable now), and `core.ConfigFile`'s fallback reads
+`core.HomeDir`. `demo/setup.sh`'s `env.sh` unsets the variable, so a recorder's own claude directory cannot reach the camera.
+**Not changed:** a relative `$CLAUDE_CONFIG_DIR` is used as given (how claude resolves one is unrecorded); `mcp/spawnguard.go`'s operator-home guard
+keeps `os.UserHomeDir` on purpose (it refuses a relative HOME); termsetup reads the `HOME` it is handed, never `os.UserHomeDir`, so it is no
+reader of this. **Left open, in `deferred.md` (2026-12-29):** a window's own listings read the window's environment and the daemon its own, and
+the `drift`/`live` lanes' helpers still spell `~/.claude`. Tests: `claudeconfigdir_test.go` (`ProjectsDir`, `History`, `Discoverable`,
+`parkedStatuses`, `importSource` and `resumeSource`, `userWorkflowDir`, under the variable, a relative `HOME` and no home) and `home_test.go`
+(`ClaudeConfigDir`, `ConfigFile`); each of `ClaudeConfigDir` ignoring the variable or reading `os.UserHomeDir`, `ConfigFile` reading
+`os.UserHomeDir`, `ProjectsDir`, `userWorkflowDir`, `sendto`, `importSource` and `resumeSource` reading elsewhere, and the error paths ignored,
+was mutation-checked red. Two of the tests are guards that pass before the fix and go red only under their mutation
+(`TestWakeProjectsStillBeatsTheConfigDir`, the no-home pair). **Switching the variable on after sessions exist** hides the ones under `~/.claude/projects`
+(claude cannot resume those ids either); a reopen then finds no transcript, spends each mark and says `has no saved conversation to resume`, which unsetting
+the variable does not undo.
+
+## BUG-96 — ↑/↓ recall left main chat's target line and its lone-`@` narrowing as they were
+
+**Found 2026-12-29** by a read-only triage. After ↑ brought back `@sydney hello` the target line still read `→ @name or @all` and main chat
+was not narrowed to sydney, until the next key; ↵ still routed right, since a send routes the draft as it stands. **Cause, read in the code:**
+`Update`'s keystroke tail (`retarget().recompleted().scanning()`) runs only for a key `App.key` did not take, and `walkPrompts` takes ↑↓ (it
+returns handled), so a recall changed the draft with nothing re-reading where ↵ would send it. `acceptCompletion`, `deleteSelectedDraft` and a take-back's `returned`
+already call the tail themselves. **Fixed:** `walkPrompts` calls `retarget()` after it sets the draft, which covers main chat and every team's chat
+(`retarget` runs each). **Not changed, on purpose:** the `@` menu is not re-asked on a recall. A recalled prompt that ends in an open token
+(`@sydney ask @thea`, a bare `/mod`) would open a menu, and `App.key` gives a menu ↑↓ before the history, so the next ↑ would walk its offers
+instead of going further back; recall stays menu-less and the next typed key opens one, as before. Tests (`recallretarget_test.go`): the target and
+narrowing after ↑ and after ↓ equal what typing the same words gives, in main chat and a team's chat; a recall ending in an open mention opens no menu
+and the next ↑ reaches the prompt before it (mutation-checked: dropping `retarget()` reds the first three, adding `recompleted()` reds the last).
+**Cost, stated:** a recall now pays what typing the same mention pays, once per ↑ whose prompt narrows main chat to a different agent than the one before:
+measured over alternating `@sydney`/`@thea` drafts, a narrowing change re-renders the chat in about 20 ms at 500 lines, 78 ms at 2,000 and 104 ms at 5,800
+(`retarget` itself, 0.24 ms when the target does not change). Holding ↑ through history that alternates agents, in a long main chat, therefore steps at
+that rate; a walk through prompts to one agent, or to nobody, pays none of it.
+
+## BUG-97 — a directory listing cut at 512 was never read again, so `@node_modules/react` was never offered
+
+**Found 2026-12-29** by a read-only triage (the gap was in `deferred.md` since 2026-11-12, with the fix named). Main chat always lists a directory and
+a conversation lists any git did not index (`node_modules`, build output), from `readDirBounded`'s first `pathScanMax` (512) entries in the order the
+filesystem gives them; typing only narrowed those (`listed()` prefix-filters what was read), and `scanningPaths` skipped the read once `want == dir`.
+A name past the first 512 was never offered however much of it was typed, and the key line said only `listing cut at 512`. **Cause, read in the code:**
+the skip asked whether the directory was listed, not whether the listing could answer what is typed. **Fixed:** the read takes the prefix (`readDirBounded(dir,
+prefix)`: the names that begin with it, lower-cased as `listed()` compares, up to 512, going on through the directory a batch at a time and holding none of
+what it passes), `pathMenu.filter` records which prefix the listing was read for, and `pathMenu.answers` asks the read again only when the listing cannot
+answer: it is for another directory, the typed prefix does not extend the one it was read for (a backspace past it), or it was cut and the typed prefix is
+longer than its own. A listing that was not cut answers every longer prefix, so typing on costs no further read; a directory of 512 or fewer is read once, as
+before (`TestADirectoryOneReadHoldsIsReadOnce`). **Cost, stated:** one read is the directory's size in entries (a `getdents` loop, nothing held), off the draw
+goroutine and one at a time as before: measured over 100,000 entries, a prefix with no match takes 0.2 s (1.4 ms for the first 512 as before), so a directory of
+millions is seconds, and a read still out when the draft moves to another directory holds up that directory's read until it finishes (a read cannot be
+cancelled). Meanwhile the menu shows the listing it holds narrowed by the new prefix - empty, or after a backspace past the read prefix a subset of what the shorter one
+has - until the read lands; nothing signals a read in flight. A read that fails part-way through a directory records what it had as nothing and whole, as a failed single read always did. `deferred.md`'s gap is closed
+(its `index.left` note stays). The key line of a cut listing now asks for typing, `listing cut at 512 - keep typing`, as the menu does past its ceiling
+(`keyLine`; the owner's go, via wake-orch; `TestACutListingSaysSo`). Tests (`completioncut_test.go`): a name the first read left out is offered when typed; typing on through a cut
+directory reads only until the listing is whole; a backspace within the read prefix reads nothing and one past it reads again; the filtered read keeps
+only the prefix, any case, and says when it was cut. Mutation-checked: `answers` as the old skip, without the same-prefix clause (which loops reads),
+treating a cut listing as covering, a read that ignores its prefix, and a dispatch that reads with the wrong filter or does not lower-case it each red the tests above
+(they run the Cmd `scanningPaths` returns, `theReadOut`, not a read they rebuild: the review found a mutation of the dispatch green until they did).
+
+## BUG-98 — an Esc pressed during a mouse drag typed `[<32;61;6M` into the draft, and was read as ⎋⎋
+
+**Found 2026-12-29** by a read-only triage. A drag's motion reports arrive every few milliseconds, so an Esc pressed in one is the pump's one-byte chunk
+followed at once by a report's. The pipe keeps no boundaries, so when Bubble Tea reads late it gets `\x1b\x1b[<32;61;6M` in one read (read in the pump's and the pipe's code, not caught live), and ESC followed by
+any byte is that byte with Alt held. **Seen** (`keysFor` over those bytes, and the real binary under a pty): `alt+esc` and the runes `[<32;61;6M`. The
+runes landed in the draft; the `alt+esc` is Wake's collapsed ⎋⎋ - it clears a conversation's draft and, idle with an empty box, opens the rewind picker -
+though ⎋ was pressed once. `dragKey` dropped the runes only while an agent drag was armed. **Fix considered and not taken:** dropping report-shaped runes
+after any alt+esc in the ui would clear the garbage and keep the false ⎋⎋. **Fixed** where the bytes are read: `alignedPipe.Read`, which already moves a
+focus report behind mouse reports (`focusLast`), now moves the Escape keypresses of a read made only of mouse reports and those keypresses behind the
+reports that follow them (`escLast`, `cmd/wake/escreport.go`). With the report first, the same bytes are a mouse message and then an Esc ending a short read,
+which Bubble Tea takes as a keypress; no timer, nothing held back. Two fast real escapes and a report still arrive as the report and `alt+esc`. **Only
+motion and the wheel move** (`orderFree`): a press or a release keeps its place, since what Esc does depends on which pane the click focused, so an Esc
+read with the click it was pressed before must not be undone by moving it behind. **Left as it was:** an Esc sharing a read with a press or release is still
+alt+esc and runes (the agent drag's drop in `agentdrag.go` still covers its release), and so is any read with typed text, an arrow or a paste in it; a paste's
+body is never touched. Also left: an Esc, motion and a second Esc in one read (the second Esc is a keypress after the report, so the read is not
+one run of keypresses and `escLast` leaves it whole). Tests: `escreport_test.go` (the table, and a 50,000-read property: only Escape moves, only behind order-free reports, a press or
+release stays put, idempotent), `escreportpipe_unix_test.go` (the pipe, a paste's body left alone), and the pty `escreportscreen_unix_test.go` (one ⎋ and a
+drag's report keep the draft and type nothing; two fast escapes and a report still clear it), and `TestOrderFreeIsOnlyMotionAndTheWheel` (the button table, with the release
+and past-255 checks no terminal exercises). Mutation-checked: treating a press as order-free, running
+`escLast` inside a paste, doing nothing and letting separate Escape runs merge each red a test.
+
+## BUG-99 — a conversation drew a message the manager sent as the operator's own `› you`, and ↑ and the rewind picker offered it
+
+**Found 2026-12-29** (triage after BUG-91; #340 marked the manager's sends and left the conversation's path out). **Cause, read in the code:** #340's
+mark (`rpc.MessageManager`) was read by the room's fold, observe and restore only. The conversation's history came through `historyArrived` to
+`userBlock` with the turn as a plain user turn, `promptsIn` took it for a prompt the operator typed, and the daemon's `promptTarget` offered it as a
+rewind target; live, the replayed frame was an `Echoed` user turn the open conversation drops, so an open conversation showed nothing and a
+reopened one showed `› you`. **Fixed:** the history reply and the live frame turn a manager-marked user turn into the peer line the room draws
+(`↪ manager`, `App.withManagerPeers` in `apply`'s `FrameHistoryReply` case, `asManagerPeer` in observe), so the first read, an older page, a landing and
+a board tile (seeded or live) all draw it, and `↑` never sees a user turn. `rpc.ManagerSent` is the one predicate (ui's copy is gone); the daemon's `promptTarget`
+offers no target for it but keeps its uuid as the tip, as for an absorbed message - claude counts it, and a rewind declaring an earlier tip is refused as
+`unseen later turn`. Tests: `restoreids_test.go` (`TestAReopenedConversationDrawsTheManagersMessageAsTheManagers`,
+`TestAnOpenConversationDrawsTheManagersMessageAsItArrives`), `daemon/rewindmanagersend_test.go`; each call site and the daemon term mutation-checked red.
+**The review found a third reader of the same turn**: `/search`'s hit marked it `› ` as the operator's own; `hitOf` now reports the manager's message as the peer kind
+(`daemon/searchmanager_test.go`, `rpc`'s `TestManagerSentIsTrueOnlyForTheManagersMark`).
+
+## BUG-100 — a wake that re-keyed an agent hid what main chat held from before it, in the agent's narrowed thread and its teams', and a fork lost `forked from`
+
+**Found 2026-12-29** (triage after BUG-91; `deferred.md` carried the first half). **Cause, read in the code:** `rekeyed` moves the pane, the wake ask and the
+room's asked-at to the conversation's id, and `focusAdmits` is a comparison of ids, so the lines main chat held under the old id (`SessionID`,
+`by.ID`, `recipient.ID`, the `to` key; the restored copy `raw` too, which a later history reply re-derives the leading lines from) were no longer the
+agent's. Its fork's `ParentID` is the id the daemon cut it from and never changes, so once `rekeyed` dropped the old row, `parentName` found no parent
+on the next report. **Fixed:** `Room.rekeyed` files every line of the room and each team chat under the new id (`chunked.mapped` copies only the
+chunks that moved), called from `rekeyed`; `App.movedTo` keeps old id to new, chains collapsed, and `parentName` follows it; an open run of folded resumes, a resume line still being told (`resumeNote.agent`) and the thread's
+focus move with the agent (so a `⌃A` that widened the chat stays widened), and a restore reply for the old id that lands after the wake is filed under the new
+one and named as the agent (`relabeled`). The narrowed thread is re-derived from the draft by the same report's `retarget`, so nothing here draws again. **Not changed:** a parked fork a daemon restart brings back
+still has no `forked from` (the park book carries no parent: its ruling), and **a window attached after the wake** (a second terminal, a detach and
+`wake` again) sees the fork's `ParentID` - the old id, which the daemon keeps - with no row under it and nothing that moved it, so its header still draws
+no `forked from` (`deferred.md`). Tests: `restoreids_test.go` (the narrowed lone `@alex` and team, narrowed
+across the re-key, a history reply after the wake, a fork through one and two re-keys), `chunked_test.go`; every term mutation-checked red - the first claim of that was false: the two reviews found the team-chat term, the `to`, `by` and `recipient` swaps, the multi-id key, one-per-chunk `mapped` and
+the `raw` clone unpinned, and `TestARekeyMovesEveryIdALineCarries`, `TestATeamChatKeepsWhatAMemberSaidBeforeItsWakeReKeyedIt` and the several-per-chunk `mapped` case hold them now.
+
+## BUG-101 — a restored message from one agent to another was missing from the sender's narrowed thread
+
+**Found 2026-12-29** (triage after BUG-91). **Cause, read in the code:** `roomHistoryLines` heads a restored peer line with `Agent{Name: e.FromName}`, since
+it holds sessions' ids and no fleet; the live line resolves the name through the fleet (`crossSpeaker`), so its `by.ID` is the sender's. `focusAdmits`
+admits a peer line to `by.ID == id`, so a restored one reached the receiver's thread only, and a narrowed `@john` after a reopen lacked what john sent.
+**Fixed:** `withSenders` (the manager's post-pass, extended) resolves a restored peer line's from-name the way the live one does. A name nothing
+holds stays a name; as live, a name reissued since names its new holder (a from-name is a name, not an address). Test: `TestARestoredPeerMessageIsInItsSendersThreadToo`, mutation-checked red.
+
+## BUG-102 — a SendMessage that was refused still read as sent in main chat
+
+**Found 2026-12-29** (triage after BUG-91). **Cause, read in the code:** `withSend` draws an agent's send to a session outside the fleet from the call, "the
+manager's intent, not proof of delivery", and nothing read the result afterwards, so a denied or errored send stayed `↪ manager → wf peer` with its
+words. A conversation's own send hides a delivery receipt and shows anything else (`toolblocks.go`). **Fixed:** the room remembers each drawn call
+(at most 32, `App.drawnSends`) and, when its result arrives and is an error or is not the delivery receipt for that recipient, appends one warn line
+under it - `⚠ manager → wf peer not delivered: <reason>`, wrapped, the reason cut at 300 cells (a 100,000-byte result was a 1,054-row line), through `plainWords` (`NoticeSendFailed`, `sendfailed.go`). A
+delivered send adds nothing. The recipient the model named goes through `plainWords` where the line is made, so neither this line nor the send's own carries a
+sequence or a row of its own from it (the review's probe; a recipient the words reduce to nothing leaves no arrow on the failure line). **Live only**: a restore draws no agent's sends at all. Tests: `TestAFailedSendIsSaidInMainChatAndADeliveredOneAddsNothing`
+(an error, an unmarked refusal, an error quoting a receipt, another recipient's receipt, a delivered one), `TestOnlyASendMainChatDrewIsSaidToHaveFailed`,
+`TestDrawnSendsAreBoundedAndSettleOnTheirResult`, `TestAFailedSendsReasonIsPlainAndWrapped`; each term mutation-checked red.
+
+## BUG-103 — a compaction's summary or a local command's output closed the public turn in a restored main chat
+
+**Found 2026-12-29** (triage of the v0.1.24 QA batch); the cause had stood in `deferred.md` since 2026-08-15. A broadcast opens a turn in each
+transcript that holds it, and the restore keeps an agent's prose only while one is open. **Cause, read in the code and the corpus:** claude writes
+two kinds of `user` record nobody typed - a compaction's summary (`isCompactSummary` and `isVisibleInTranscriptOnly`, string content; 939 on this
+machine, 2.1.278 to 2.1.358) and a local command's output (a record whose whole string is `<local-command-stdout>…</local-command-stdout>`: `/compact`,
+`/login`, `/mcp`; 89, 2.1.241 to 2.1.358) - and `DecodeTranscriptLine` read neither mark, so both were `KindUserText`. `collapseBroadcasts` sets
+the turn's state from every `KindUserText` (`open = public[i]`, false for one transcript's record), so one landing mid-turn closed the broadcast and
+the agent's answer after it was dropped; the same text in two transcripts inside five seconds (two agents that each ran `/compact`) also passed for a
+broadcast and was drawn as the operator's own line. A fork's copy of such a record closed the fork's turn through the same arm. **Fixed:**
+`core.Event.Generated`, set in the airlock (`protocol.go`: `isCompactSummary`, one new policed word; `localreply.go`'s `isLocalCommandStdout`, which
+`stripLocalCommandStdout` now asks too), and `roomHistoryLines` - the one place the restore's lines are built - leaves a Generated event out, so no
+reader of `Room.raw` sees it. **Not changed here, and BUG-117's:** on disk neither record carries `Echoed` (the stream's copies do), so a reopened conversation drew
+both as the operator's own `› you` block, `↑` recalled them and `/search` found them; the rewind picker still offers them as targets.
+The 2.1.347 `/model` shape is a `system` record core already drops; a stream summary frame carries `isSynthetic`, not the mark, and is not a restore
+input. An envelope counts only as one pair of tags (every one of this machine's 89 has exactly one), so two typed into one string are left as typed. Tests: `roomrestoregenerated_test.go` (both fixtures through `DecodeTranscriptLine` into a restored main chat, red before the fix, and the
+false broadcast with its control), `generated_test.go` (the airlock; a typed turn quoting either record is never marked), and `isCompactSummary` joined
+`injected_test.go`'s tables, which `make drift` also holds this machine's transcripts to. Each arm was mutation-checked red. Fixtures, hand-built from
+the shape of claude 2.1.358's real records with made-up content (not captures): `testdata/transcript/compaction-summary.jsonl`, `local-command-stdout.jsonl`,
+`compaction-summary-scheduled.jsonl` (a summary inside a turn claude started itself: `claudesTurn` turns it into that turn's started marker, which must
+keep its effect, so the mark is not set on a claimed record; 6 of this machine's summaries are such).
+**A consequence, found by the adversarial review and left as it is:** a turn claude starts itself leaves the restore no start to read when its own record is
+dropped whole (`origin: task-notification`), is `isMeta` (a scheduled wakeup) or is a peer's message, so a broadcast's turn stays open through it. That was
+already true of the prose before a summary, and is now true of the prose after one, where the summary used to close the turn by accident (the review counted
+114 summaries on this machine that follow a task-notification record). No private turn is exposed - a typed turn closes it. Closing it takes a start marker
+from the airlock for those records, which reaches the rewind tip (`promptTarget`, which BUG-99 changed for the manager's messages), so it is its own bug, BUG-118.
+
+## BUG-104 — an agent a usage limit or an unreachable API had stopped came back idle after `⌃Q`, its `continue` forgotten
+
+**Found 2026-12-29** by wake-orch's read-only triage of the daemon's park and reopen paths. **Cause, read in the code:** `markLeft` marked an
+agent by the state the roster draws, and a stopped agent reads idle; only a reopen's own owed `continue` (`reopenFor`, `limit.reopened`) made
+it `working`. The limit's and the unreachable API's resume lives in `agent.limit`, in this daemon's memory, so the next daemon owed nothing and
+the agent sat idle until somebody typed. **Fixed:** `markLeft` marks any agent with a stop pending (`a.limit.stopped()`) working, so the reopen
+sends the one `continue`; a limit that still holds fails it, `noteLimit` records a fresh stop with its reset and the ordinary resume takes over.
+Tests: `reopenmarks_test.go` (both stops marked working; end to end, the usagelimit fake stopped, `⌃Q`, a login to another account, reopen: one
+marked `continue`).
+
+## BUG-105 — a `/resume` in the tens of milliseconds after `⌃C` is refused "not parked" — recorded, not fixed
+
+**Found 2026-12-29** (triage, read in the code). `markParked` publishes the parked state before `completePark` has removed the roster row and
+written the book; a wake is accepted only once `markWakeable` says so, and one in between is refused "is not parked". **Not fixed, wake-orch's
+call:** the refusal is deliberate (`TestParkIsNotWakeableUntilItsOldGenerationFinishesStorage` holds it: a wake before the old finalizer is done
+lets that finalizer erase the successor's roster row or park generation), it is the residual BUG-53's entry already lists ("a wake is accepted only once `completePark` has written the park
+down"), and a person typing `/resume` does not reach it. If it is ever fixed the shape is a bounded wait for `markWakeable` in `unpark`.
+
+## BUG-106 — `⌃Q` killed an agent `⌃C` had parked mid-turn and left it out of the park book
+
+**Found 2026-12-29** (triage; `deferred.md` carried it since 2026-11-07). `⌃C` closes stdin and lets the turn finish, so a `⌃Q` that follows has no
+stdin left for its interrupt. A turn that outlasted the grace was killed, and a kill withdraws the park (`endForShutdown`), so the agent ended
+as an ordinary ending: no book record, no reopen, only `/resume`'s discovery. Reproduced: busy fake, `⌃C`, `⌃Q`, the whole grace, an empty book.
+**Fixed (option D, wake-orch's):** `markLeft` notes a park in flight with stdin closed (`handParked`); `endForShutdown` keeps that park when the
+grace ends the agent by force, `endAfterGrace` waits (half a second at most, `keptEndWait`) for the kept ending so the book is complete before the clients close,
+and the record carries `Left: parked`, so the reopen brings back a `▪` row and sends nothing: the operator parked it (the owner's 2026-12-09 ruling; wake-orch's
+first spec booked it working, and the code review's objection won). The same mark covers a hand park that finishes its turn inside the grace, which
+used to be booked working. `⌃C` keeps its meaning, and a session killed for any other reason is
+still never booked (`TestASessionThatHadToBeKilledIsNotParked`, `TestAWedgedSessionKilledAfterAParkRequestIsReportedEndedAndNeverParked`). What
+made the old rule: "what `--resume` loads from a transcript a kill cut is unrecorded"; it has been recorded since BUG-65 (`resume-killed.jsonl`).
+Tests: `shutdownstop_test.go`'s `TestAQuitThatEndsAHandParkedBusyAgentByForceKeepsItParkedAndAReopenLeavesItParked`, `reopenmarks_test.go`'s
+`TestAHandParkInFlightAtAParkingQuitIsMarkedParkedWhateverItsTurnIsDoing` (a `/quit` in flight stays working).
+
+## BUG-107 — `⌃Q` over a fleet with nothing live sometimes said "Could not confirm" after parking fine
+
+**Found 2026-12-29** (triage; `deferred.md` measured 15 of 25 replies arriving in 2026-08). The window writes `FrameParkAll` and a `FrameStatus`
+behind it and takes the first status reply as the answer. With nothing live, shutdown reached `closeClients` in microseconds: it closed the
+connection without sending what was queued, and a `FrameStatus` dispatched after it enqueued into a client whose writer had gone. **Measured on
+this branch's base:** 2 of 40 runs lost the reply. **Fixed in two halves, each needed** (a 200-run trial with either one reverted
+still lost the reply; the committed tests pin each half on its own): `parkAll` answers the asker with a status reply where it reads the verb, before it records it, and `closeClients` lets each client's
+writer send its queue before it closes (`closeAfterDrain`; a client that takes nothing is closed after one second). **The window's second write**
+(the status behind the verb) can find the connection closed by a daemon that read the verb and hung up in between; `askParkAll` no longer settles
+on that error (`internal/ui/parkackwrite_test.go`), or the exit line could still say it could not confirm (the adversarial review estimated one quit in 1,500). Tests: `parkallack_test.go`
+(a 30-run e2e, the drain, the dispatch of the frame and its order) and `internal/ui/parkackwrite_test.go`.
+
+## BUG-108 — an agent that ended or parked with an ask outstanding went on reporting it
+
+**Found 2026-12-29** (triage). Only a withdrawal or a turn's end cleared `a.pending`, so a killed, crashed or parked agent kept its asks in its
+report (`RequestIDs`) and in the replay a window attaching later is handed (`pendingAskFrames`): a card nobody could answer. **Fixed:** `finish`
+clears them, and every ending goes through it. Tests: `askreplay_test.go` (the agent; a kill and a park end to end).
+
+## BUG-109 — the daemon's resume `continue` could be written into a turn claude had started itself
+
+**Found 2026-12-29** (triage). `stateLocked` has read claude's own state word since 2026-12-23, but the resume's readiness (`limited()`,
+`sendResume`) did not: a login or a reset landing while claude ran a turn of its own (a background shell's ending woke it) wrote a `continue`
+into it. **Fixed:** one `betweenTurnsLocked` (nothing owed, no ask or tool, and no turn claude began after the stop) for both, and claude's `idle` word
+nudges the resume goroutine for a stopped agent, since the turn's result, which already did, arrives before it. Only a `running` word *after* the
+stop holds a resume (`claudeBusyAt`): no recording shows claude following a limit's or an unreachable API's failure with `idle`
+(`2026-12-23-session-state-findings.md` lists both under "Not observed"), and the failed turn's own `running` must never hold the resume it caused. Tests: `resumeturn_e2e_test.go`
+(the unit pair, and end to end the `limitself` fake: a login mid-turn holds, the idle word lets it go; the nudge's mutation is caught only with
+the result and the idle word apart, which the test places).
+
+## BUG-110 — the `/away` row read `zed · - 41` when a reply opened with a list
+
+**Found 2026-12-25** in v0.1.23's QA, filed then in `deferred.md`. **Cause, read in the code:** `awayTallies` took `firstLine` of an agent's
+newest message, and a reply that opens with a list has the list's mark on its first line, so the row read `name · - 41…` (or `* `, `+ `, `• `,
+`1. `, `3) `). **Fixed:** the away row's words are `awayWords` (`awaypicker.go`): the first line with a mark taken off, a line that is only a
+mark passed over. `firstLine` is shared with the rewind picker and is unchanged; the mark is recognised by `render.ListMarkerWidth` (`tabs.go`,
+exported from the helper that expands tabs under a list item), with `•` read beside it. Test: `TestAReplyOpeningWithAListMarkIsReadWithoutTheMark`
+(a lone mark standing alone was mutation-checked red).
+
+## BUG-111 — `/prs` threw away the last answers, so a signed-out `gh` left every row reading `status unavailable`
+
+**Found 2026-12-25** in v0.1.23's QA, filed then in `deferred.md`. **Cause, read in the code and reproduced red:** opening the box starts a fresh
+`PRsView`, `r` sets `answers` to nil, and the daemon's ask replayed only a *final* (merged or closed) answer from its book; a `gh` signed out or
+off the `PATH` answered nothing, so a pull request that had been answered a moment before read `status unavailable`. **Fixed on both sides:** when
+the ask ends on `gh_missing` or `gh_auth`, the daemon replays the book's answer for each asked PR it has no fresh answer for, marked `rpc.PRAnswer.Stale`
+(new, `omitempty`, so an older window reads it as an ordinary answer), before the reply marked `Last` (`replayStale`, `prask.go`; `prBook.last`); the
+window keeps them, draws a stale title dim and adds `Showing what GitHub last said.` to the banner (`prsStaleWords`) while a stale row is on show (a dismissed one does not count). The replay writes nothing to
+the book, and a final answer (merged or closed, which needs no gh) is replayed once, as itself, whatever is wrong with gh - the missing-gh path used to answer none. **Not changed:** a PR `gh` fails on while up (`could not read it`) still draws the failure
+(`deferred.md`). Tests: `TestAnAskWithGhUnavailableReplaysWhatTheBookHoldsOfAnOpenPR` and
+`TestAFinalAnswerIsReplayedAsItselfWhateverIsWrongWithGh` and `TestAFreshAnswerBesideASignInFailureIsNotReplayedStale` (`prask_unix_test.go`), `TestRWithGhSignedOutKeepsWhatGitHubLastSaidAndSaysItIsStale` and
+`TestAFreshAnswerIsNotDrawnStale` (`prsmenu_test.go`); each of the two daemon replays, the dim, the banner line and its condition was mutation-checked red.
+
+## BUG-112 — two menus could be open over one pane: a refocus opened `/away` over `/prs` or `/search`, a late `/resume` listing opened over a picker
+
+**Found 2026-12-29** by a triage of v0.1.24 (`/search` closed the picker, rewind, jump and search but not `/prs`). **Cause, read in the code and measured
+by opening every menu over every other:** each opener closed the others by a hand-kept list, and no two lists agreed (29 of 56 pairs left two
+up). Most are unreachable by key, since each menu swallows keys, but three are not: `paneFree` (the away offer's gate) named neither `/prs` nor the
+search box, so a refocus after a blur opened the away picker over either; a `/resume` listing landing late closed `/status`, `/usage`, `/prs`, the jump
+box and the search box but not a picker or the rewind picker; and a late rewind reply was dropped over every menu but `/resume`. **Fixed:** one
+`closeMenus` and one `menuOpen` (`panes.go`), called by every opener (the pickers, `/resume`, `/jump`, `/search`, `/status`, `/usage`, `/prs`, `/mcp`; the review found `/mcp`, which a late `/resume` listing opened over, and the two views of the pane, `showWorkflow` and `openHelp`, which opened over any menu) and read by
+`paneFree` and the rewind gate; they replace six hand-kept lists. The rewind reply still yields to a menu already up. **Held by** `onemenu_test.go`:
+every opener over every other (`TestOnlyOneMenuIsEverOpenWhicheverOpensOverWhichever`), `closeMenus` against `menuOpen`, and a reflective guard
+that fails for an `App` field (or a field of one: `mcpUI.menu`) with an `Open()` or an `Up` and no row, `/workflows` and `/wake-help` being named as views of the pane, which close the menus they would cover (`TestAViewOfThePaneClosesEveryMenuItWouldCover`); the away picker has its own matrix (`TestTheAwayPickerOpensOverNoOtherMenu`); the refocus table gained `/prs` and the search box. Each of the closer's terms,
+`menuOpen`'s, the friends opener's call and a missing row was mutation-checked red.
+
+## BUG-113 — a `!cmd` that had finished could print `failed to reclaim what the command started: operation not permitted`
+
+**Seen once** (2026-12-24, `echo bang-marker-7` under a load of 15 to 25 in a gate run; 200 of 200 on an idle machine), filed then in `deferred.md`. **Cause, measured
+2026-12-29:** on macOS `kill(-pgid)` answers `EPERM`, not `ESRCH`, for a process group whose every member is a zombie (a command left `true` in its own
+group, polled until `ps` showed `Z`: `bangKillGroup` read "operation not permitted"; after the wait, "process already finished"). After a bang's `Run` the shell is reaped, so such a
+zombie is something the command left that exited and awaits its new parent's wait; load stretches that wait. `core.killGroupError` maps only `ESRCH`, and core's test keeps `EPERM`
+on purpose, so the report was Wake's. **That `echo` left a zombie is a guess; the mechanism is not.** **Fixed:** `bangKillGroup` waits an `EPERM` out
+(`killGroupSettled`: a look every 5 ms for at most 250 ms) until the zombies are reaped and the answer becomes `ESRCH`. `EPERM` is not mapped to "gone": it also
+means a member Wake may not signal (a leftover `sudo cmd &`), and one that outlasts the wait is reported as before. Every caller of the kill (`runBang`,
+`/login`'s and the sign-in check's `bangRun`, the path index's `runCapped`) runs inside a `tea.Cmd`, and exec's cancel on its own goroutine, never on the draw goroutine.
+Tests: `TestAGroupOfOnlyZombiesIsGoneOnceTheyAreReaped` and `TestAGroupThatStaysUnsignalableIsStillReported` (`bangproc_unix_test.go`; they skip where an OS signals zombies);
+no wait, a laundered `EPERM` and a wait of two seconds were each mutation-checked red.
+
+## BUG-114 — ⌥↑ and ⌥↓ moved a picker's cursor where the legend says they are prompt history
+
+**BUG-10's residue**, found again 2026-12-29 by a triage of v0.1.24 (BUG-10 measured `alt+down: picker cursor 0 -> 1` in 2026-08 and the `⌥↵` half was fixed for the
+bypass confirm). **Cause, read in the code and reproduced red:** `pickerKey` switches on `m.Type` and never reads `m.Alt`, so the pickers it serves
+(`/friends`, `/away`, the team-quit and bypass confirms) took ⌥↑/⌥↓ as ↑/↓; a question card hands them back (`cardkeys.go`). **Fixed:** `App.key` closes a picker on ⌥↑/⌥↓ before reading it
+(`altArrowHandsBack`, `picker.go`), so the key does what it does with no menu, the prompt-history walk: handing the key back alone would have left the menu up over a recalled
+draft, whose `↵` it would then take (the reason `App.update` closes one for any key that reaches the composer). A bare ↑↓ is still the menu's; the `/model` and `/effort`
+boxes read every key themselves and are unchanged. **Not changed, and filed in `deferred.md`:** the other menus (the rewind picker, `/prs`, `/usage`, the filter boxes) still
+read ⌥↑↓ as ↑↓. Test: `TestAnAltArrowIsPromptHistoryNotAMenusCursor` (each picker kind, both keys, and the bare arrow; the close,
+the Alt term and the ↓ half were each mutation-checked red).
+
+## BUG-115 — a killed test run left its scratch directories in the temp directory for good
+
+**Found 2026-12-29** by a read-only triage of the harness: `$TMPDIR` held 14 `wake-screen` (13 empty, one with a 30 MB built binary), 13 `waket`,
+15 `waketconfig` and one `wake-mcp-home`, dated 12-17 to 12-25. The same cause BUG-16's entry already named (22 `wake-screen` directories, 373 MB):
+the cleanup does not survive the test binary dying. **Cause, read in the code:** each directory was removed only by a `t.Cleanup` or by `TestMain`'s
+`RemoveAll` after `m.Run`, and a package timeout, a `⌃C` or a SIGKILL skips both - the ordinary end of a `make ci` somebody abandons.
+**Fixed:** `internal/testtmp` names each directory for the process that made it, `<kind>-<pid>-<n>`, from a closed set of kinds (`wake-screen`,
+`waketconfig`, `waket`, `wakeh`, `wakepr`, `wakew`), and `Reap`, called in a `TestMain` before its first `New`, removes the ones whose pid is gone (`kill(pid, 0)`
+says ESRCH; a process this user may not signal answers EPERM and counts as alive). **A live owner's directory is never touched** - gates run side by
+side in parallel worktrees - nor is a name with no readable owner (what `os.MkdirTemp` made before), a file or a link; a reused pid keeps a dead
+run's directory until that process is gone too. `cmd/wake` (12 sites), `internal/mcp` (its scratch HOME) and `internal/rpc` (its socket directory,
+which gains a `TestMain`) make theirs with `testtmp.New`; each kind counts its own, so for a macOS pid and under a thousand directories of a kind the name is no longer than
+`os.MkdirTemp`'s would be for it (`<kind>-<pid>-<n>` against the kind and ten digits), and a socket under a scratch HOME fits where it fitted. `pr` and
+`w` became `wakepr` and `wakew`, 2 to 4 bytes longer than before; the deepest socket under either is `<root>/harbor/s`, about 70 bytes at a 49-byte `$TMPDIR`. `internal/core/tempdirs_test.go` is the tripwire: no test asks
+`os.MkdirTemp("", …)` or `os.MkdirTemp(os.TempDir(), …)`, and a package that calls `New` calls `Reap` in its `TestMain` (each rule mutation-checked red;
+an alias, a variable or another function making the directory is not seen). The 49 old-named directories
+(12-12 to 12-27, 29 MB) were removed by hand once `lsof` showed nothing open in them; today's were left. **Shown live:** a `cmd/wake` run killed by
+its own `-timeout` left `wake-screen-<pid>-3`, `wakeh-<pid>-2` and `waketconfig-<pid>-1`; the next run removed them, and a second binary starting
+while a 150-iteration run was still going left that run's three directories alone.
+**Not covered, and why:** **`internal/daemon`'s `tempRoot` (`harness_test.go`), still leaking: 41 `wk########` directories in `$TMPDIR` at the time of
+this fix.** It is a second maker (`os.Mkdir` of `wk` and eight random digits under `os.TempDir()`, 193 call sites through `tempRoot`, `tempSocket`
+and `tempHome`) that the guard does not read, and it is fixed-width on purpose: `TestEverySocketPathThisSuiteBuildsFitsInSunPath` measures its paths
+against the 103-byte limit and a name that carries a pid and a serial varies in width from run to run. Converting it wants that test's budget
+reworked and is left for its own change. Also left: directories made at a spelled-out path on purpose (`os.MkdirTemp("/tmp", …)`, which is the temp directory on a Linux with no `$TMPDIR`, in
+`setupclicks_test.go`, `internal/core/recordsh_unix_test.go`, `internal/mcp/spawnnewdir_unix_test.go` and `internal/daemon/fleet_test.go`; a project
+root in `livegate_unix_test.go`), `t.TempDir()`'s own, and a daemon a killed run had forked, which keeps running until it exits itself (BUG-16's open
+question, not this one).
+
+## BUG-116 — no test drew a Sonnet 5.6 row in `/usage`'s tokens by model
+
+**Found 2026-12-29** by the same triage. Not a defect in the product: `modelDisplay` has `claude-sonnet-5-6`, and the table draws it. It was a hole
+in the tests: `TestAModelIsOneRowHoweverItsIDIsSpelled` only spelled Opus 5.5 and Haiku 4.5, so deleting that entry left every test green and the
+row drawn as the raw id. **Fixed:** the same test now spends on `claude-sonnet-5-6[1m]` and `claude-sonnet-5-6` and reads one `Sonnet 5.6` row with
+the summed 750.0k. Mutation-checked: without the `modelDisplay` entry the row reads `claude-sonnet-5-6` and the test fails.
+
+## BUG-117 — a reopened conversation took a compaction's summary and a local command's output for the operator's own words
+
+**Found 2026-12-29** by the code review of BUG-103's fix. Same records, same cause, a different reader: on the stream both arrive `Echoed` (`isReplay`,
+`isSynthetic`), but on disk neither carries a mark `Echoed` reads, so what a reopened conversation read back was a plain `KindUserText`. **Cause, read in
+the code:** `userBlock` headed it `› you` (only `Echoed` took the transcript's label, so the live stream and the reopened view disagreed),
+`typedByHand` let `↑` recall it (the draft got the summary's text, and `↵` sends a draft back to the model as the operator's words) and `isProse` made
+`/search` find it as one of the operator's messages (and count it toward an around page). **Fixed:** each reads the airlock's `Generated` beside
+`Echoed` (`userBlock`: the transcript's label; `typedByHand`: not a prompt, which the room's `fold` shares; `isProse`: not a message). **Not changed:** the
+rewind picker still lists such a record as a target, because `promptTarget` skips `Echoed`, `Absorbed` and a notice, and nothing in it reads `Generated`; whether claude counts a
+summary as a turn when it checks a rewind's last-seen message (`unseen_later_turn`) needs a live probe first, and BUG-99 (`fix/room-restore-ids`) has
+since changed `promptTarget` for the manager's messages (they count for the rewind tip and are no target), so it is left to its own work. Tests: `generatedrecords_test.go` (both BUG-103 fixtures through
+`DecodeTranscriptLine` into a conversation: the labels, and the prompt history) and `searchgenerated_test.go`; each of the three reads was
+mutation-checked red.
+
+## BUG-118 — a turn claude starts itself leaves a restored main chat's broadcast open through it
+
+**Found 2026-12-29** by the adversarial review of BUG-103's fix. **Open, not started**: whether it joins the batch is the owner's call. A restored
+broadcast's turn is closed only by something decoded: the next typed turn, a turn a Wake send stamped, a shell record or a `MessageStarted` marker (a
+loop's wakeup). Claude starts turns of its own that decode to no event: a `task-notification` record is dropped whole (`decodeTranscript`), an `isMeta`
+scheduled or wakeup record decodes to nothing (`claudesTurn` drops its text), and a peer's message is a `KindCrossSession` line, which never closes
+a turn. So after a broadcast, the prose of such a turn is restored as the broadcast's, against `collapseBroadcasts`'s own rule that what an agent says
+in a turn claude started is not public. **Older than BUG-103**: on the base build the prose before a compaction summary inside such a turn is restored;
+BUG-103 added the prose after one, where the summary used to close the turn by accident (the adversarial review counted 114 summaries on one machine
+that follow a task-notification record). No private turn is exposed: a typed turn closes the broadcast's. **A fix needs** the airlock to give those
+records a start marker. The same marker would reach `promptTarget`'s rewind tip, where `MessageStarted` means a turn claude knows of for
+`unseen_later_turn` and which BUG-99 (`fix/room-restore-ids`) changed for the manager's messages, so the two want one design and a live probe. No test yet.

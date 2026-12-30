@@ -279,17 +279,10 @@ func TestFocusAdmitsAPeerLineAddressedToSeveral(t *testing.T) {
 	}
 }
 
-// The manager's mark is told from a room send's.
-func TestManagerSentTellsTheManagersMarkFromARoomSends(t *testing.T) {
-	if !managerSent(managerMark()) || managerSent(newRoomSend(false).ID()) || managerSent(newRoomSend(true).ID()) {
-		t.Error("managerSent does not tell the manager's mark from a room send's")
-	}
-}
-
 // restoredIn folds one transcript's events into every room the app holds, as a
 // history reply does.
 func (a App) restoredIn(events ...core.Event) App {
-	return a.eachRoom(func(r Room) Room { return r.Before(a.withManagerSender(roomHistoryLines(events, clock(), a.agentFor))) })
+	return a.eachRoom(func(r Room) Room { return r.Before(a.withSenders(roomHistoryLines(events, clock(), a.agentFor))) })
 }
 
 // A channel is its team's members and the manager's seat, so a broadcast only some

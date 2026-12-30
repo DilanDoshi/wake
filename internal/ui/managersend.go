@@ -11,6 +11,7 @@ package ui
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -28,21 +29,15 @@ const senderUnknown = "sender unknown"
 // transcripts were the only evidence a broadcast left, and still read as one.
 var roomSendsMarkedFrom = time.Date(2026, time.October, 1, 4, 33, 17, 0, time.UTC)
 
-// managerSent is whether a uuid is one the manager's send tools stamped.
-func managerSent(id string) bool {
-	_, flags, ok := rpc.MessageOf(id)
-	return ok && flags&rpc.MessageManager != 0
-}
-
 // isManagerSend is a user turn the manager wrote to an agent: a message, as a peer's
 // is, from the manager to the session whose transcript or stream carried it.
 func isManagerSend(ev core.Event) bool {
-	return ev.Kind == core.KindUserText && ev.Subagent == nil && !blank(ev.Text) && managerSent(ev.MessageID)
+	return ev.Kind == core.KindUserText && ev.Subagent == nil && !blank(ev.Text) && rpc.ManagerSent(ev.MessageID)
 }
 
 // isManagerLine is that turn as the room holds it, a peer line from the manager.
 func isManagerLine(l roomLine) bool {
-	return l.ev.Kind == core.KindCrossSession && managerSent(l.ev.MessageID)
+	return l.ev.Kind == core.KindCrossSession && rpc.ManagerSent(l.ev.MessageID)
 }
 
 // asPeer is the line main chat draws for such a turn: the same event, headed
@@ -61,16 +56,50 @@ func (f Fleet) managerSender() Agent {
 	return Agent{Name: f.shown(core.ManagerName)}
 }
 
-// withManagerSender puts the manager's row on the restored lines it sent, which
-// roomHistoryLines cannot name: it holds sessions' ids and no fleet.
-func (a App) withManagerSender(lines []roomLine) []roomLine {
+// withSenders names who sent each restored peer line, which roomHistoryLines cannot:
+// it holds sessions' ids and no fleet. The manager's is its row; another session's
+// is the fleet agent of the from-name Claude Code recorded, as the live line's is
+// (Fleet.crossSpeaker), so a narrowed `@john` holds what john sent. A name is not an
+// address: one reissued since the message was sent names its new holder, as live.
+func (a App) withSenders(lines []roomLine) []roomLine {
 	manager := a.fleet.managerSender()
-	for i := range lines {
-		if isManagerLine(lines[i]) {
+	for i, l := range lines {
+		switch {
+		case isManagerLine(l):
 			lines[i].by = manager
+		case l.ev.Kind == core.KindCrossSession && l.by.ID == "" && l.by.Name != "":
+			lines[i].by = a.fleet.crossSpeaker(l.by.Name)
 		}
 	}
 	return lines
+}
+
+// asManagerPeer is a manager send as the peer line a conversation draws, from the
+// manager: the room's own line for it, headed by the name the fleet shows.
+func (a App) asManagerPeer(ev core.Event) core.Event {
+	ev = asPeer(ev)
+	ev.FromName = a.fleet.managerSender().Name
+	return ev
+}
+
+// withManagerPeers is a conversation's history with each manager send drawn as that
+// peer line, never as a turn the operator typed (nor one ↑ recalls). The events
+// are copied only when one is found.
+func (a App) withManagerPeers(events []core.Event) []core.Event {
+	var out []core.Event
+	for i, ev := range events {
+		if !isManagerSend(ev) {
+			continue
+		}
+		if out == nil {
+			out = slices.Clone(events)
+		}
+		out[i] = a.asManagerPeer(ev)
+	}
+	if out == nil {
+		return events
+	}
+	return out
 }
 
 // unsigned reads a proved broadcast no mark vouches for. Found in two or more

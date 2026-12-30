@@ -305,6 +305,8 @@ var claudeWireVocabulary = wordSet([]string{
 	// The same wakeup on disk: its user record carries the loop's own command, and
 	// these two keys say claude, not the operator, started that turn.
 	"wakeupSource", "turnOrigin",
+	// A compaction's summary on disk: a user record claude wrote, not the operator's turn.
+	"isCompactSummary",
 
 	// control_request / control_response.
 	"can_use_tool", "cancel_queued", "still_queued",
@@ -945,7 +947,10 @@ var notNamedByTheAirlock = map[string]string{
 // is answered with (2026-12-28). mcp-authenticate-2-1-358.jsonl.
 // 296 → 297: "menuDescription", an initialize reply's short menu line for a command, which
 // control.go reads for the `/` menu's second column (initialize-command-notes-2-1-358.jsonl).
-const policedWordCount = 297
+// 297 → 298: "isCompactSummary", the on-disk mark of a compaction's summary record, which
+// DecodeTranscriptLine reads so a room restore never takes it for a turn (BUG-103).
+// compaction-summary.jsonl.
+const policedWordCount = 298
 
 // notWireVocabulary is every remaining string the airlock names: Wake's own
 // error text and the formatting constants. Import paths are skipped
@@ -1709,6 +1714,18 @@ func jsonTagName(s string) string {
 // files: the airlock's own tests have to name the wire to prove it decodes.
 func goFiles(t *testing.T) []string {
 	t.Helper()
+	return treeGoFiles(t, false)
+}
+
+// testGoFiles is goFiles' walk over the _test.go files instead, for a rule
+// about how tests are written (tempdirs_test.go).
+func testGoFiles(t *testing.T) []string {
+	t.Helper()
+	return treeGoFiles(t, true)
+}
+
+func treeGoFiles(t *testing.T, tests bool) []string {
+	t.Helper()
 	skipDir := map[string]bool{
 		".git": true, ".worktrees": true, "testdata": true,
 		"docs": true, "notes": true, "bin": true, "dist": true,
@@ -1763,7 +1780,7 @@ func goFiles(t *testing.T) []string {
 			}
 			return nil
 		}
-		if strings.HasSuffix(rel, ".go") && !strings.HasSuffix(rel, "_test.go") {
+		if strings.HasSuffix(rel, ".go") && strings.HasSuffix(rel, "_test.go") == tests {
 			files = append(files, filepath.ToSlash(rel))
 		}
 		return nil

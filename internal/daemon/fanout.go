@@ -51,6 +51,11 @@ func (s *server) fanOut(a *agent) {
 			if a.changed() {
 				s.pushStatus()
 			}
+			// A stopped agent's resume waits out a turn claude runs itself, and its
+			// result arrives before this word: nothing else says the turn is over.
+			if ev.ClaudeState() == core.SessionIdle && a.usageStopped() {
+				s.limitHit()
+			}
 			continue
 		}
 		s.noteWorldEvent(a, ev)
