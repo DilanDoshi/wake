@@ -659,6 +659,8 @@ type Event struct {
 	// API answered (apirecover.go).
 	LocalCommand bool `json:"local_command,omitempty"`
 
+	Uncounted bool `json:"-"` // a transcript's started marker no recording shows claude counts for a rewind (CountedStart); LocalCommand's padding, so a retained event does not grow
+
 	// Subagent is set on every event a subagent produced, and on the receipt
 	// the parent gets back for one. Nil means the agent itself. See Subagent
 	// for the two identifier spaces and why a renderer must show it.

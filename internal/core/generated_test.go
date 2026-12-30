@@ -111,8 +111,8 @@ func TestTwoEnvelopesInOneStringAreLeftAlone(t *testing.T) {
 }
 
 // A summary written inside a turn claude started itself is that turn's start in the restore
-// (claudesTurn), and keeps being: marking it Generated would drop the one signal that the turn
-// is not the broadcast's.
+// (claudesTurn), and keeps being: marking it Generated would drop a signal that the turn
+// is not the broadcast's. The wakeup record before it is the turn's first marker (BUG-118).
 func TestASummaryInAScheduledTurnStaysTheStartOfThatTurn(t *testing.T) {
 	const path = "../../testdata/transcript/compaction-summary-scheduled.jsonl"
 	var started, generated int
@@ -130,7 +130,7 @@ func TestASummaryInAScheduledTurnStaysTheStartOfThatTurn(t *testing.T) {
 			}
 		}
 	}
-	if started != 1 || generated != 0 {
-		t.Errorf("%s: %d started markers and %d Generated events, want the summary as the one started marker and nothing Generated", path, started, generated)
+	if started != 2 || generated != 0 {
+		t.Errorf("%s: %d started markers and %d Generated events, want the wakeup's and the summary's and nothing Generated", path, started, generated)
 	}
 }

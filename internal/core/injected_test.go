@@ -16,8 +16,8 @@ import (
 // ruledOrigins is every origin.kind a user line has been seen to carry.
 var ruledOrigins = map[string]string{
 	"human":             "typed by the operator in an interactive claude",
-	"peer":              "a peer's message (KindCrossSession) or a subagent's hand-back (dropped)",
-	"task-notification": "a background task's ending, dropped by decodeTranscript",
+	"peer":              "a peer's message (KindCrossSession) or a subagent's hand-back (a started marker, BUG-118)",
+	"task-notification": "a background task's ending: restored as a started turn with no text (BUG-118)",
 	"auto-continuation": "claude resuming after a usage-limit reset; isMeta, dropped",
 }
 
@@ -35,8 +35,8 @@ var ruledPromptSources = map[string]string{
 var ruledTurnOrigins = map[string]string{
 	"human":             "typed by the operator in an interactive claude",
 	"sdk":               "a headless session's stdin, which is Wake's own sends",
-	"peer":              "a peer's message or a subagent's hand-back",
-	"task_notification": "a background task's ending, dropped by decodeTranscript",
+	"peer":              "a peer's message or a subagent's hand-back (a started marker, BUG-118)",
+	"task_notification": "a background task's ending: restored as a started turn with no text (BUG-118)",
 	"system":            "claude's own injection; isMeta",
 	"auto_continuation": "claude resuming after a usage-limit reset; isMeta",
 	"scheduled":         "a turn claude started itself, claude's own whoever else marks it",

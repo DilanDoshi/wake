@@ -127,7 +127,8 @@ func livePrompts(r io.Reader, active map[string]bool) ([]rpc.RewindTarget, strin
 // A turn claude started itself (a loop's wakeup) is no prompt and offers no target,
 // but it is a turn claude knows of: started is true and only its uuid is set, for
 // the tip. So is a message the manager sent: the operator typed none of it, and
-// claude counts it.
+// claude counts it. A turn it started for a task notification or an isMeta wakeup is not
+// (Event.Uncounted): no recording shows claude counts one, so the tip stays where it was.
 func promptTarget(line []byte, active map[string]bool) (t rpc.RewindTarget, started, ok bool) {
 	node, ok := core.DecodeTranscriptNode(line)
 	if !ok || !active[node.UUID] {
@@ -138,7 +139,7 @@ func promptTarget(line []byte, active map[string]bool) (t rpc.RewindTarget, star
 		logf("wake: an active-branch prompt could not be decoded: %v", err)
 		return rpc.RewindTarget{}, false, false
 	}
-	if slices.ContainsFunc(events, core.Event.MessageStarted) || rpc.ManagerSent(node.UUID) {
+	if slices.ContainsFunc(events, core.Event.CountedStart) || rpc.ManagerSent(node.UUID) {
 		return rpc.RewindTarget{UUID: node.UUID}, true, true
 	}
 	var text strings.Builder

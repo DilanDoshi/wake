@@ -589,6 +589,9 @@ var deliberatelyGeneric = wordSet([]string{
 	// turnOrigin's value for a turn claude started itself: plain English, and no
 	// route in without "turnOrigin", which is policed.
 	"scheduled",
+	// origin.kind's value for a record from another session (a peer's message, a subagent's hand-back):
+	// plain English, and no route in without "origin", which is policed.
+	"peer",
 
 	// init's subagent types. Generic for "model"'s reason: an agent is Wake's
 	// own subject, and core.SessionFacts.Agents keeps the spelling. Not a route
