@@ -73,3 +73,36 @@ func TestMovingOnWithNothingLeavesTheStepEmpty(t *testing.T) {
 		t.Errorf("a skipped step saw %b", got)
 	}
 }
+
+// Typed characters are what an unbracketed paste is: a terminal that does not bracket
+// (GNU screen strips the mode) sends the path as keys, which Wake types into the draft.
+func TestTypedCharactersAreTheirOwnKind(t *testing.T) {
+	if got := (PasteProbe{}).Typed().Seen(PasteCmdV); got != SawTyped {
+		t.Errorf("typed characters saw %b, want %b", got, SawTyped)
+	}
+}
+
+// The person has been through a step when something arrived for it or they moved on
+// from it; a step not reached sent nothing because it was never asked.
+func TestAStepIsAnsweredOnlyOnceSomethingArrivedOrThePersonMovedOn(t *testing.T) {
+	var p PasteProbe
+	if p.Answered(PasteCmdV) || p.Answered(PasteCtrlV) {
+		t.Fatal("a new check has answered steps")
+	}
+	p = p.CtrlV()
+	if !p.Answered(PasteCmdV) || p.Answered(PasteCtrlV) {
+		t.Errorf("after something arrived for ⌘V: ⌘V answered %v, ⌃V answered %v", p.Answered(PasteCmdV), p.Answered(PasteCtrlV))
+	}
+	p = PasteProbe{}.Next()
+	if !p.Answered(PasteCmdV) || p.Answered(PasteCtrlV) {
+		t.Errorf("after moving on from ⌘V: ⌘V answered %v, ⌃V answered %v", p.Answered(PasteCmdV), p.Answered(PasteCtrlV))
+	}
+}
+
+// Every paste the check asks for has a place to keep what arrived.
+func TestEveryPasteInTheOrderHasASlot(t *testing.T) {
+	var p PasteProbe
+	if len(p.seen) != len(PasteOrder) {
+		t.Errorf("%d slots for %d pastes", len(p.seen), len(PasteOrder))
+	}
+}

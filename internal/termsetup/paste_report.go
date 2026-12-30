@@ -23,6 +23,10 @@ const (
 func PasteReport(e Emulator, p PasteProbe, readsClipboard bool, width int) []string {
 	lines := []string{"paste check - " + e.String()}
 	for _, k := range PasteOrder {
+		if !p.Answered(k) {
+			lines = append(lines, Wrap(fmt.Sprintf("  %s %-18s ", dash, k), "not checked", width)...)
+			continue
+		}
 		seen := p.Seen(k)
 		ok, words := pasteVerdict(k, seen, readsClipboard)
 		mark := cross
@@ -47,8 +51,9 @@ func pasteVerdict(k PasteKind, seen PasteSeen, readsClipboard bool) (bool, strin
 	case k == PasteCtrlV && !seen.Has(SawCtrlV):
 		return false, "arrived: " + seen.String() + ", instead of a key"
 	}
-	// ⌃V is asked for as a key: arriving is its pass, and what it is worth is said beside it.
-	ok := k == PasteCtrlV || seen.Has(SawImagePath) || seen.Has(SawCtrlV) && readsClipboard
+	// A tick means the paste attaches an image in this build, so ⌃V arriving is not one
+	// where nothing reads the clipboard; the words say what did arrive.
+	ok := seen.Has(SawImagePath) || seen.Has(SawCtrlV) && readsClipboard
 	return ok, "arrived: " + seen.String() + "; " + pasteMeaning(seen, readsClipboard)
 }
 
@@ -62,6 +67,7 @@ func (seen PasteSeen) String() string {
 		{SawImagePath, "a paste of the image's path"},
 		{SawText, "a paste of text"},
 		{SawEmpty, "an empty paste"},
+		{SawTyped, "typed characters"},
 		{SawCtrlV, "a ⌃V key"},
 	} {
 		if seen.Has(w.flag) {
@@ -82,6 +88,9 @@ func pasteMeaning(seen PasteSeen, readsClipboard bool) string {
 	}
 	if seen.Has(SawEmpty) {
 		parts = append(parts, "Wake does not act on an empty paste")
+	}
+	if seen.Has(SawTyped) {
+		parts = append(parts, "Wake types them into the draft: this terminal did not bracket the paste")
 	}
 	if seen.Has(SawCtrlV) && readsClipboard {
 		parts = append(parts, pasteReads)

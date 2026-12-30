@@ -25,6 +25,7 @@ var (
 	someTxt = func(p PasteProbe) PasteProbe { return p.Pasted("hello", false) }
 	nothing = func(p PasteProbe) PasteProbe { return p.Pasted("", false) }
 	aByte   = func(p PasteProbe) PasteProbe { return p.CtrlV() }
+	aTyped  = func(p PasteProbe) PasteProbe { return p.Typed() }
 	none    = []func(PasteProbe) PasteProbe(nil)
 )
 
@@ -54,7 +55,7 @@ func TestThePasteReportSaysWhatArrivedAndWhatWakeDoesWithIt(t *testing.T) {
 		{
 			name: "a terminal that sends nothing for ⌘V, in a build with no reader",
 			p:    arrivals(none, one(aByte)),
-			want: []string{"✘ ⌘V with an image", "nothing arrived", "drag the file", "✔ ⌃V", "no clipboard reader"},
+			want: []string{"✘ ⌘V with an image", "nothing arrived", "drag the file", "✘ ⌃V", "a ⌃V key", "no clipboard reader"},
 			unwant: []string{
 				"paste a copied image with ⌃V",
 			},
@@ -81,6 +82,14 @@ func TestThePasteReportSaysWhatArrivedAndWhatWakeDoesWithIt(t *testing.T) {
 			name: "an empty paste is said, and Wake's lack of a use for it",
 			p:    arrivals(one(nothing), none),
 			want: []string{"✘ ⌘V with an image", "empty paste", "does not act on"},
+		},
+		{
+			name: "typed characters are an unbracketed paste",
+			p:    arrivals(one(aTyped), none),
+			want: []string{"✘ ⌘V with an image", "typed characters", "did not bracket"},
+			unwant: []string{
+				"nothing arrived: this terminal sends nothing for it",
+			},
 		},
 		{
 			name: "a paste of text is not the image",
@@ -127,5 +136,49 @@ func TestThePasteReportFitsTheWindow(t *testing.T) {
 				t.Errorf("at %d columns this row is %d cells: %q", width, ansi.StringWidth(row), row)
 			}
 		}
+	}
+}
+
+// A check ended early (q, esc, ⌃C) says nothing of the pastes it never asked for: a
+// diagnostic that calls an unasked ⌃V "kept by the terminal" is a false one.
+func TestAnEarlyEndLeavesTheUnaskedPastesNotChecked(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		p    PasteProbe
+		want []string
+		not  []string
+	}{
+		{
+			name: "ended at once",
+			p:    PasteProbe{},
+			want: []string{"- ⌘V with an image", "- ⌃V", "not checked"},
+			not:  []string{"✘", "✔", "nothing arrived"},
+		},
+		{
+			name: "a path arrived and the person quit before moving on",
+			p:    PasteProbe{}.Pasted("/tmp/shot.png", true),
+			want: []string{"✔ ⌘V with an image", "- ⌃V", "not checked"},
+			not:  []string{"✘", "nothing arrived"},
+		},
+		{
+			name: "moved on from ⌘V with nothing, then quit",
+			p:    PasteProbe{}.Next(),
+			want: []string{"✘ ⌘V with an image", "nothing arrived", "- ⌃V", "not checked"},
+			not:  []string{"kept ⌃V"},
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			got := strings.Join(PasteReport(Ghostty, tc.p, false, 0), "\n")
+			for _, want := range tc.want {
+				if !strings.Contains(got, want) {
+					t.Errorf("the report does not say %q:\n%s", want, got)
+				}
+			}
+			for _, not := range tc.not {
+				if strings.Contains(got, not) {
+					t.Errorf("the report says %q:\n%s", not, got)
+				}
+			}
+		})
 	}
 }

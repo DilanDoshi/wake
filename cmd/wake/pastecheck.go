@@ -10,7 +10,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"os"
 	"strings"
 
 	tea "github.com/charmbracelet/bubbletea"
@@ -72,8 +71,8 @@ func (m pasteCheckModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	return m, nil
 }
 
-// key folds one key. A bracketed paste is what the terminal pasted, never a key press:
-// a paste of "q" must not end the check.
+// key folds one key. A bracketed paste is kept as what arrived and never read for keys;
+// characters typed in are what a terminal that does not bracket a paste sends.
 func (m pasteCheckModel) key(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	if msg.Paste {
 		text := string(msg.Runes)
@@ -90,6 +89,10 @@ func (m pasteCheckModel) key(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 			return m, tea.Quit
 		}
 		m.probe = m.probe.Next()
+	default:
+		if msg.Type == tea.KeyRunes {
+			m.probe = m.probe.Typed()
+		}
 	}
 	return m, nil
 }
@@ -117,12 +120,7 @@ func (m pasteCheckModel) titleLine() string {
 }
 
 // noteLine is the row under the title: nothing, or what a multiplexer means.
-func (m pasteCheckModel) noteLine() string {
-	if m.mux == termsetup.NoMultiplexer {
-		return ""
-	}
-	return fmt.Sprintf("inside %s: what arrives is what %s sends on", m.mux, m.mux)
-}
+func (m pasteCheckModel) noteLine() string { return multiplexerNote(m.mux) }
 
 func (m pasteCheckModel) instruction() string {
 	k, ok := m.probe.Asking()
@@ -132,7 +130,7 @@ func (m pasteCheckModel) instruction() string {
 	case k == termsetup.PasteCtrlV:
 		return "press ⌃V (the image stays copied)"
 	default:
-		return "copy an image (⌃⌘⇧4 copies a screenshot), then paste it: ⌘V"
+		return "copy an image (⌃⌘⇧4 on a Mac), then paste it: ⌘V, or Ctrl+Shift+V on Linux"
 	}
 }
 
@@ -169,23 +167,7 @@ func (m pasteCheckModel) footerLine() string {
 // runPasteCheckProgram takes the terminal the way main chat does - raw through the kill
 // switch, the alt screen, bracketed paste - runs the check and returns what it saw.
 func runPasteCheckProgram(e termsetup.Emulator, mux termsetup.Multiplexer) (termsetup.PasteProbe, error) {
-	kill, err := armKillSwitch("", pasteCheckFarewell)
-	if err != nil {
-		return termsetup.PasteProbe{}, err
-	}
-	if kill == nil {
-		return termsetup.PasteProbe{}, errors.New("there is no terminal to check")
-	}
-	defer kill.restore()
-	kill.watchSignals()
-
-	out := &guardedOutput{File: os.Stdout}
-	// The title stack is pushed so handBack's pop (and the emergency exit's) is balanced.
-	_, _ = out.WriteString(ui.TitleStackPush)
-	p := tea.NewProgram(newPasteCheck(e, mux), tea.WithAltScreen(), tea.WithOutput(out), tea.WithInput(kill.Input()))
-	final, err := p.Run()
-	out.handBack()
-	kill.restore()
+	final, err := runCheck(newPasteCheck(e, mux), pasteCheckFarewell, "")
 	if err != nil {
 		return termsetup.PasteProbe{}, err
 	}

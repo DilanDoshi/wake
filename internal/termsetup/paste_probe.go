@@ -40,14 +40,20 @@ const (
 	SawEmpty
 	// SawCtrlV is the ⌃V byte, read as a key.
 	SawCtrlV
+	// SawTyped is characters typed into the check: what an unbracketed paste is, from
+	// a terminal that does not bracket one (GNU screen strips the mode).
+	SawTyped
 )
 
 // Has is whether s holds f.
 func (s PasteSeen) Has(f PasteSeen) bool { return s&f != 0 }
 
+// pasteKinds is how many pastes the check asks for: a place for what arrived to each.
+const pasteKinds = int(PasteCtrlV) + 1
+
 // PasteProbe is the check's state; the zero value asks for ⌘V first.
 type PasteProbe struct {
-	seen [2]PasteSeen
+	seen [pasteKinds]PasteSeen
 	cur  int
 }
 
@@ -61,6 +67,10 @@ func (p PasteProbe) Asking() (PasteKind, bool) {
 
 // Done is whether both pastes have been asked for.
 func (p PasteProbe) Done() bool { _, more := p.Asking(); return !more }
+
+// Answered is whether the person has been through k: something arrived for it, or they
+// moved on from it. A step not reached sent nothing because it was never asked.
+func (p PasteProbe) Answered(k PasteKind) bool { return int(k) < p.cur || p.seen[k] != 0 }
 
 // Seen is what arrived for k.
 func (p PasteProbe) Seen(k PasteKind) PasteSeen { return p.seen[k] }
@@ -79,6 +89,9 @@ func (p PasteProbe) Pasted(text string, imagePath bool) PasteProbe {
 
 // CtrlV folds the ⌃V byte arriving as a key.
 func (p PasteProbe) CtrlV() PasteProbe { return p.saw(SawCtrlV) }
+
+// Typed folds characters typed into the check.
+func (p PasteProbe) Typed() PasteProbe { return p.saw(SawTyped) }
 
 // Next moves on from the step being asked for, with whatever arrived for it,
 // which may be nothing.

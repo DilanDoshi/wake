@@ -71,7 +71,7 @@ func TestCheckPasteRunsOnlyTheCheckAndWritesNothing(t *testing.T) {
 		t.Fatalf("the check ran for %v, want once for Ghostty", f.calls)
 	}
 	s := out.String()
-	for _, want := range []string{"detected: Ghostty", "paste check - Ghostty", "✔ ⌘V with an image", "✔ ⌃V"} {
+	for _, want := range []string{"detected: Ghostty", "paste check - Ghostty", "✔ ⌘V with an image", "⌃V"} {
 		if !strings.Contains(s, want) {
 			t.Errorf("output lacks %q:\n%s", want, s)
 		}
@@ -218,6 +218,17 @@ func TestAnEmptyPasteAndAPasteOfTextAreTold(t *testing.T) {
 	}
 	if v := feedPaste(pasteModel(), pasted("hello")).View(); !strings.Contains(v, "a paste of text") {
 		t.Errorf("a paste of text is not shown:\n%s", v)
+	}
+}
+
+// What a terminal that does not bracket a paste sends is the characters themselves.
+func TestTypedCharactersAreShownAsTypedNotAsNothing(t *testing.T) {
+	m := feedPaste(pasteModel(), typed("/tmp/shot.png"))
+	if v := m.View(); !strings.Contains(v, "typed characters") {
+		t.Errorf("typed characters are not shown:\n%s", v)
+	}
+	if got := m.probe.Seen(termsetup.PasteCmdV); got != termsetup.SawTyped {
+		t.Errorf("⌘V saw %b, want typed characters alone", got)
 	}
 }
 
