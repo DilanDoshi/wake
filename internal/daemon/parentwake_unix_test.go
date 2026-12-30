@@ -14,7 +14,7 @@ import (
 //
 // A fork's command line is `--resume <the conversation it copied> --fork-session --session-id
 // <its own id>` for as long as it runs. It writes its own id and only reads the other (the parent's
-// file is byte-identical across a fork's whole life, 2026-08-10 findings §5), so it is no second
+// file stayed byte-identical across a fork's life while it sat idle, 2026-08-10 findings §5), so it is no second
 // writer on the parent's transcript and has no business refusing the parent's wake.
 func TestAParkedParentWakesWhileAForkCutFromItIsRunning(t *testing.T) {
 	fakeClaudeOnPath(t, "")
@@ -81,7 +81,7 @@ func TestAParentStaysHeldWhileAnythingButAForkOfItIsRunningOnItsId(t *testing.T)
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			if argv := bystander(t, tc.words...); !holdsTheSession(argv, idAlpha) {
-				t.Fatalf("the bystander runs as %q, which does not name session %s at all", argv, idAlpha)
+				t.Fatalf("the bystander runs as %q, which is not a process holding session %s", argv, idAlpha)
 			}
 			got := wakeOutcome(c, idAlpha)
 			if got.woke {

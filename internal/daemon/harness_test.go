@@ -144,7 +144,7 @@ func TestTheShutdownBudgetKeepsItsMargin(t *testing.T) {
 //	so resuming it would put two processes on one transcript
 //
 // which is `resumeSafe` being *right*. It asks the whole machine (`ps -Aww`,
-// matching core.SessionArgvMarkers) because a stray `claude --resume` is a real
+// asking core.HoldsSession of each line) because a stray `claude --resume` is a real
 // hazard and the OS is the only thing that can see one. With a fixed fixture id
 // the other binary's fake agent *is* that stray process.
 //

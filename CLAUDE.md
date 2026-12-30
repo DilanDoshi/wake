@@ -451,8 +451,8 @@ One line each; the full argument is in the named file or `docs/notes/decisions.m
   disk**: claude writes a transcript on a session's first turn, a fork's too, and exits 1 on a `--resume` of an id with none, so `forkSource`
   refuses a parent without one - `<name> has no conversation to fork yet: send it a message first.` - after its mid-turn, `/clear` and
   subagent refusals (`daemon/forkturn.go`, BUG-92). **A running fork does not hold its parent**: its parent can be woken, and a source
-  can be imported again, while it runs; a wake while a fork is *starting* is an accepted, unrecorded risk (`bugs.md`, BUG-121), and an
-  import's old "already imported" refusal (`explainHeldSource`) is gone.
+  can be imported again, while it runs. A fork writes no file of its own before its first prompt, so a wake any time from its start
+  until then is an accepted, unrecorded risk (`bugs.md`, BUG-121).
 - **`/resume` resumes in place and skips `resumeSafe`** — the one deliberate exception, matching
   Claude Code (owner's 2026-09-20 ruling). Parked rows keep `resumeSafe`. `internal/daemon/resume.go`.
   It keeps the name the transcript recorded (newest `customTitle`, hyphenated), else a pooled one —

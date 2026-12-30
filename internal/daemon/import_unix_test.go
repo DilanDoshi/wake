@@ -10,7 +10,7 @@ import (
 // **An import goes through resumeSafe, and this is the test that says so.**
 //
 // A transcript on disk is not evidence about a process. The one instrument Wake
-// has is idsInUse, which matches core.SessionArgvMarkers against a live `ps` -
+// has is idsInUse, which asks core.HoldsSession of each line of a live `ps` -
 // so when a process *does* carry the id, Wake can see it and must refuse. The
 // mutation this kills is the tempting one, and it is tempting precisely because
 // the import is a fork and a fork does not write to the source's file: "forking

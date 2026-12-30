@@ -15,7 +15,6 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -67,12 +66,10 @@ func bystander(t *testing.T, words ...string) string {
 	return p.argv
 }
 
-// holdsTheSession reports whether an argv is one core would recognise as a live
-// process running a session.
+// holdsTheSession reports whether an argv is one core reads as a live process
+// writing a session, the verdict resumeSafe acts on.
 func holdsTheSession(argv, sessionID string) bool {
-	return slices.ContainsFunc(core.SessionArgvMarkers(sessionID), func(m string) bool {
-		return strings.Contains(argv, m)
-	})
+	return core.HoldsSession(argv, sessionID)
 }
 
 // onlyPsOnPath leaves the machine able to answer "is anything holding this id"

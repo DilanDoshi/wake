@@ -3196,7 +3196,9 @@ string**. So a client that spawns `A11A…` and another that spawns `a11a…` ge
 one transcript, and both are refused nothing. That is pre-existing and unchanged by this task — what
 *is* new is that the collision now survives a restart, because both rows go into the book under two
 keys. *What closes it:* keying `s.agents` on the parsed UUID where the id is known to be one, which
-is the same fix `core.sameSession` already made one layer down.
+is the same fix `core.sameSession` already made one layer down. **The process fence is string-keyed too**
+(`core.HoldsSession`, BUG-121): a hand-typed `claude --resume a11a… --fork-session --session-id A11A…` writes the
+parent's own file on a case-insensitive disk and holds nothing here (`identityArgs` refuses to build it).
 
 **Park — forking a parked parent and then waking it is an unrecorded composition Wake now permits.**
 Added 2026-08-10 by park/wake Task 2. `forkRefusal` allows a parked parent, on the strongest
@@ -3205,10 +3207,10 @@ whose process had already exited"*. What no recording covers is
 `2026-08-10-live-fork-findings.md` §12's *"forking a session that another process is also
 `--resume`-ing"*, which it calls the nastiest composition available, and a wake of a parked parent
 while a fork of it is starting is exactly that shape. **Since BUG-121 (2026-12-29) a wake is no longer
-refused for a fork of the parent, starting or running** (`core.HoldsSession`: a fork reads its parent and
+refused for a fork of the parent, from the fork's start on** (`core.HoldsSession`: a fork reads its parent and
 writes its own id, so it is no holder of it), which makes this composition one Wake no longer
 even narrows - the same accepted risk as the entry below. Nothing says a fork has finished reading its
-parent (`init` is per turn), so a starting fork cannot be told from a running one. *What closes it is a
+parent (`init` is per turn, and its own transcript appears only at its first prompt), so a fork not yet prompted cannot be told from one that has copied. *What closes it is a
 recording, not code* - one process forking a transcript while a second resumes it - and a recording needs a real
 `claude`.
 

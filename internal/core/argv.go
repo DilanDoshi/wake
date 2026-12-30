@@ -303,8 +303,8 @@ func usageArgv() []string {
 // line, for whoever has to answer "is anything holding this id" - through
 // HoldsSession, which reads them per process.
 //
-// Exported because the answer is the daemon's to want and the flags are this
-// file's to spell. It matters that this is a *flag* and its value rather than
+// Exported because the flags are this file's to spell and callers outside core
+// (leftover sweeps in tests) want every process that names an id. It matters that this is a *flag* and its value rather than
 // the id alone: `wake attach <uuid>` carries a bare id in its own argv, and a
 // client that had attached to a session by id would otherwise look like a
 // second process holding it - a false positive on exactly the path where the
@@ -326,9 +326,12 @@ func SessionArgvMarkers(sessionID string) []string {
 // writing the session, which is not whether it names it (BUG-121).
 //
 // A fork's argv is `--resume <parent> --fork-session --session-id <new>`: it
-// reads the parent and writes the new id, and the parent's file is byte-identical
-// across a fork's whole life (2026-08-10 live-fork findings §5), so a fork is no
-// second writer on the parent and does not hold it. Only that adjacent pair, the
+// reads the parent and writes the new id, and the parent's file was byte-identical
+// across a fork's life while its parent sat idle (2026-08-10 live-fork findings §5),
+// so a fork is no second writer on the parent and does not hold it. What a fork
+// copies when its parent is written meanwhile is unrecorded: its own file appears
+// only at its first prompt (2026-10-29 findings), which can be long after it
+// started, and that whole window is accepted (BUG-121). Only that adjacent pair, the
 // one identityArgs builds, stops counting; any other spelling of the fork flag
 // (a flag between the two, --fork-session first) keeps the answer a refusal
 // gives, as does everything else this does not recognise. The fork's own id
