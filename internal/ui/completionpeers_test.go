@@ -317,7 +317,7 @@ func TestADirectoryReadsAnswerDoesNotAsk(t *testing.T) {
 	dir := workdir(t, "jot.md")
 	a, _ := pressKey(peerFleet(t, dir), runes("@")[0]) // the read is out, unanswered
 	a = a.withComposer(a.composer().WithDraft("@j")).recompleted()
-	next, cmd := a.Update(scanPaths(dir)())
+	next, cmd := a.Update(scanPaths(dir, "")())
 	if a, asked := typedAsking(t, next.(App).looped(t, cmd)); asked != 0 {
 		t.Errorf("a directory read's answer asked for the machine's sessions %d times, want none; offers %q",
 			asked, a.completion.offers)

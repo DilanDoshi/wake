@@ -309,7 +309,7 @@ func (r *alignedPipe) Read(p []byte) (int, error) {
 	full := n == room && p[n-1] == keyEsc && queued(r.File)
 	chunk := r.chunks.step(p[:n], full)
 	if !r.pasting {
-		chunk = focusLast(chunk) // in a paste every byte is the paste's, however it looks
+		chunk = escLast(focusLast(chunk)) // in a paste every byte is the paste's, however it looks
 	}
 	r.pasting = pasteOpen(chunk, r.pasting)
 	return copy(p, chunk), err

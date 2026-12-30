@@ -75,7 +75,10 @@ func (a App) walkPrompts(back int) (tea.Model, tea.Cmd, bool) {
 		// oldest prompt stays, and the live draft stays.
 		return a, nil, true
 	}
-	return a.withComposer(c), nil, true
+	// The words moved, so where ↵ would send them did too (BUG-96). The menu is
+	// not re-asked: a recalled draft ending in an open `@` or `/` token would
+	// open one, and the next ↑ would walk its offers instead of the history.
+	return a.withComposer(c).retarget(), nil, true
 }
 
 // prompts is the history of the pane that has the keys, oldest last.
