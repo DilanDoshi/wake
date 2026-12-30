@@ -139,7 +139,10 @@ func TestAStoppedAgentIsNotReadyToResumeWhileClaudeRunsATurn(t *testing.T) {
 
 // End to end: the login that lifts the limit lands while claude runs a turn of its
 // own, so the resume holds; claude's idle word is what lets it go out, since the
-// turn's result, which also nudges the goroutine, comes before it.
+// turn's result, which also nudges the goroutine, comes before it. The hold is
+// held deterministically by the unit pair above; here it is a bounded watch for an
+// absence, and a machine slow enough to miss the login's resume only weakens it.
+// What this proves alone is the idle word's nudge.
 func TestAResumeWaitsForATurnClaudeStartedItselfAndGoesOutWhenItEnds(t *testing.T) {
 	stateDir := t.TempDir()
 	t.Setenv(fakeStateDirEnv, stateDir)

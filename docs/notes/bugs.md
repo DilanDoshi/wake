@@ -2338,9 +2338,12 @@ Tests: `shutdownstop_test.go`'s `TestAQuitThatEndsAHandParkedBusyAgentByForceKee
 **Found 2026-12-29** (triage; `deferred.md` measured 15 of 25 replies arriving in 2026-08). The window writes `FrameParkAll` and a `FrameStatus`
 behind it and takes the first status reply as the answer. With nothing live, shutdown reached `closeClients` in microseconds: it closed the
 connection without sending what was queued, and a `FrameStatus` dispatched after it enqueued into a client whose writer had gone. **Measured on
-this branch's base:** 2 of 40 runs lost the reply. **Fixed in two halves, each needed** (with either one reverted the 200-run test
-still lost the reply): `parkAll` answers the asker with a status reply where it reads the verb, before it records it, and `closeClients` lets each client's
-writer send its queue before it closes (`closeAfterDrain`; a client that takes nothing is closed after one second). Tests: `parkallack_test.go`.
+this branch's base:** 2 of 40 runs lost the reply. **Fixed in two halves, each needed** (a 200-run trial with either one reverted
+still lost the reply; the committed tests pin each half on its own): `parkAll` answers the asker with a status reply where it reads the verb, before it records it, and `closeClients` lets each client's
+writer send its queue before it closes (`closeAfterDrain`; a client that takes nothing is closed after one second). **The window's second write**
+(the status behind the verb) can find the connection closed by a daemon that read the verb and hung up in between; `askParkAll` no longer settles
+on that error (`internal/ui/parkackwrite_test.go`), or the exit line could still say it could not confirm (the adversarial review estimated one quit in 1,500). Tests: `parkallack_test.go`
+(a 30-run e2e, the drain, the dispatch of the frame and its order) and `internal/ui/parkackwrite_test.go`.
 
 ## BUG-108 — an agent that ended or parked with an ask outstanding went on reporting it
 

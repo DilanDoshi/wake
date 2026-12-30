@@ -293,10 +293,10 @@ func (s *server) warnUnbooked(id string) {
 // It is deliberately not "every agent that was asked to park". Two of them are
 // excluded and each exclusion is a recording that does not exist:
 //
-//   - a session that had to be **killed**, because it did not end within the
-//     grace. kill() clears parking, so it cannot be bookable. What a --resume
-//     of a transcript a SIGKILL cut mid-turn loads is unrecorded, and this
-//     project refuses unrecorded behaviour rather than designing around it.
+//   - a session that had to be **killed**, because it ignored every stop and did
+//     not end within the grace. kill() clears parking, so it cannot be bookable.
+//     The two parks endForShutdown keeps through a kill (a hand park in flight,
+//     OS proof the process was gone) keep it, and are booked.
 //   - a session that had already lost its process before shutdown began -
 //     unreachableNow - which is killed rather than stopped for the same
 //     reason and is excluded by the same flag.

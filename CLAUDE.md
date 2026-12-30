@@ -419,7 +419,7 @@ One line each; the full argument is in the named file or `docs/notes/decisions.m
   **A `⌃C` park still in flight when `⌃Q` begins** (stdin closed behind a turn, so no interrupt can reach it) is waited out to the grace
   and, if the turn outlasts it, ended by force and **kept parked** (BUG-106, `markLeft`'s `handParked`; a `--resume` closes a turn a kill
   cut, `resume-killed.jsonl`). **A park by hand is booked parked whatever its turn was doing** (`leftParked`: the reopen brings back a `▪` row and sends
-  nothing, the owner's 2026-12-09 ruling), kept past the kill or finished inside the grace. Any other session that had to be killed is still never booked.
+  nothing, the owner's 2026-12-09 ruling), kept past the kill or finished inside the grace. A session that ignored every stop and had to be killed is still never booked.
 - **A daemon starts empty; a verb that opens the room reopens the fleet as `⌃Q` left it** (owner's 2026-12-09 ruling,
   reversing "a daemon restores nothing"). Bare `wake`, `--fleet`, `new`, `fork` and `import` write `rpc.FrameReopen` on
   the verb's own connection, after the cap and before their first question (`cmd/wake/reopen.go`), and so does

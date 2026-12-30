@@ -393,7 +393,10 @@ func (a App) askParkAll() tea.Cmd {
 		if write == nil {
 			return parkAllMsg{err: errParkAllUnsent}
 		}
-		if failed, bad := write().(errMsg); bad {
+		// A failure with only the status behind the verb unsent is no failure: the daemon
+		// read the verb, answered it and hung up before the second write, and the answer is
+		// on its way (BUG-107).
+		if failed, bad := write().(errMsg); bad && len(failed.Unsent) > 1 {
 			return parkAllMsg{err: failed.Err}
 		}
 		// Written, not answered. The reply is what settles it.

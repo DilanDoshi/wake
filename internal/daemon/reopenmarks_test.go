@@ -173,6 +173,7 @@ func TestAHandParkInFlightAtAParkingQuitIsMarkedParkedWhateverItsTurnIsDoing(t *
 		want  string
 	}{
 		{"parked by hand, its turn still running", func(a *agent) { a.beginPark(); a.mu.Lock(); a.stopped = true; a.mu.Unlock() }, leftParked},
+		{"park asked for, stdin still open: the quit's own interrupt reaches it", func(a *agent) { a.beginPark() }, leftWorking},
 		{"being quit, its turn still running", func(a *agent) { a.markQuitting(); a.mu.Lock(); a.stopped = true; a.mu.Unlock() }, leftWorking},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

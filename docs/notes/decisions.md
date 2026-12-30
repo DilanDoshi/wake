@@ -23,8 +23,8 @@ Six defects from wake-orch's read-only triage of `reopen.go`, `park.go`, `shutdo
   pointed out that restarts work the operator parked, against the owner's 2026-12-09 ruling that a hand park comes back as a `▪` row, and wake-orch took the
   review's side. A hand park that finishes its turn inside the grace is booked the same way (it used to read working at the quit). The quit still waits the whole grace on such an agent: nothing can end its turn sooner, and `⌃C`
   interrupting a working agent first (the other way to close it) would change what `⌃C` does.
-- **`⌃Q`'s answer is sent where the verb is read, and a hang-up sends what is queued** (BUG-107). Either half alone still lost the reply in 200 runs
-  over an empty fleet. The extra time is the writer's own flush; a client that takes nothing is closed after one second, inside `shutdownWait`'s existing bound.
+- **`⌃Q`'s answer is sent where the verb is read, and a hang-up sends what is queued** (BUG-107). Either half alone still lost the reply in a 200-run
+  trial over an empty fleet; the window no longer settles on a failed second write once the verb is written. The extra time is the writer's own flush; a client that takes nothing is closed after one second, inside `shutdownWait`'s existing bound.
 - **BUG-105 stays a refusal**: `/resume` in the tens of milliseconds between a park's visible state and its write-down is refused "not parked", as
   the durability test requires; nobody reaches it by hand.
 - BUG-108 (`finish` clears `pending`) and BUG-109 (the resume waits for claude's own turn; claude's idle word nudges it) needed no ruling.

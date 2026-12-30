@@ -7,6 +7,7 @@ package daemon
 // over a fleet that had parked fine (BUG-107; deferred.md measured 15 of 25 once).
 
 import (
+	"context"
 	"net"
 	"strings"
 	"testing"
@@ -92,7 +93,7 @@ func TestAClientThatTakesNothingIsStillHungUpOn(t *testing.T) {
 func TestCtrlQAnswersItsAskerBeforeTheVerbIsRecorded(t *testing.T) {
 	s := newServer(tempSocket(t))
 	c := newClient(nil)
-	s.parkAll(c)
+	s.dispatch(context.Background(), c, rpc.Frame{Kind: rpc.FrameParkAll})
 	select {
 	case f := <-c.out:
 		if f.Kind != rpc.FrameStatusReply {
