@@ -13,6 +13,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/DilanDoshi/wake/internal/testtmp"
 )
 
 const (
@@ -27,7 +29,7 @@ const (
 func envKeyRoom(t *testing.T, cols int) *screen {
 	t.Helper()
 	withScriptedAgent(t, scriptEnvKey)
-	root, err := os.MkdirTemp("", "w") // short: a socket path is limited to 103 bytes
+	root, err := testtmp.New(testtmp.Env) // short: a socket path is limited to 103 bytes
 	if err != nil {
 		t.Fatalf("MkdirTemp: %v", err)
 	}

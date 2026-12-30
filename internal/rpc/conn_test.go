@@ -25,6 +25,7 @@ import (
 	"time"
 
 	"github.com/DilanDoshi/wake/internal/core"
+	"github.com/DilanDoshi/wake/internal/testtmp"
 )
 
 func TestConcurrentWritersDoNotInterleave(t *testing.T) {
@@ -300,7 +301,7 @@ func listen(t *testing.T, sock string) net.Listener {
 func tempSocket(t *testing.T) string {
 	t.Helper()
 
-	dir, err := os.MkdirTemp("", "wakerpc")
+	dir, err := testtmp.New(testtmp.Socket)
 	if err != nil {
 		t.Fatalf("MkdirTemp: %v", err)
 	}
