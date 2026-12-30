@@ -2389,6 +2389,57 @@ drag's report keep the draft and type nothing; two fast escapes and a report sti
 and past-255 checks no terminal exercises). Mutation-checked: treating a press as order-free, running
 `escLast` inside a paste, doing nothing and letting separate Escape runs merge each red a test.
 
+## BUG-99 — a conversation drew a message the manager sent as the operator's own `› you`, and ↑ and the rewind picker offered it
+
+**Found 2026-12-29** (triage after BUG-91; #340 marked the manager's sends and left the conversation's path out). **Cause, read in the code:** #340's
+mark (`rpc.MessageManager`) was read by the room's fold, observe and restore only. The conversation's history came through `historyArrived` to
+`userBlock` with the turn as a plain user turn, `promptsIn` took it for a prompt the operator typed, and the daemon's `promptTarget` offered it as a
+rewind target; live, the replayed frame was an `Echoed` user turn the open conversation drops, so an open conversation showed nothing and a
+reopened one showed `› you`. **Fixed:** the history reply and the live frame turn a manager-marked user turn into the peer line the room draws
+(`↪ manager`, `App.withManagerPeers` in `apply`'s `FrameHistoryReply` case, `asManagerPeer` in observe), so the first read, an older page, a landing and
+a board tile (seeded or live) all draw it, and `↑` never sees a user turn. `rpc.ManagerSent` is the one predicate (ui's copy is gone); the daemon's `promptTarget`
+offers no target for it but keeps its uuid as the tip, as for an absorbed message - claude counts it, and a rewind declaring an earlier tip is refused as
+`unseen later turn`. Tests: `restoreids_test.go` (`TestAReopenedConversationDrawsTheManagersMessageAsTheManagers`,
+`TestAnOpenConversationDrawsTheManagersMessageAsItArrives`), `daemon/rewindmanagersend_test.go`; each call site and the daemon term mutation-checked red.
+**The review found a third reader of the same turn**: `/search`'s hit marked it `› ` as the operator's own; `hitOf` now reports the manager's message as the peer kind
+(`daemon/searchmanager_test.go`, `rpc`'s `TestManagerSentIsTrueOnlyForTheManagersMark`).
+
+## BUG-100 — a wake that re-keyed an agent hid what main chat held from before it, in the agent's narrowed thread and its teams', and a fork lost `forked from`
+
+**Found 2026-12-29** (triage after BUG-91; `deferred.md` carried the first half). **Cause, read in the code:** `rekeyed` moves the pane, the wake ask and the
+room's asked-at to the conversation's id, and `focusAdmits` is a comparison of ids, so the lines main chat held under the old id (`SessionID`,
+`by.ID`, `recipient.ID`, the `to` key; the restored copy `raw` too, which a later history reply re-derives the leading lines from) were no longer the
+agent's. Its fork's `ParentID` is the id the daemon cut it from and never changes, so once `rekeyed` dropped the old row, `parentName` found no parent
+on the next report. **Fixed:** `Room.rekeyed` files every line of the room and each team chat under the new id (`chunked.mapped` copies only the
+chunks that moved), called from `rekeyed`; `App.movedTo` keeps old id to new, chains collapsed, and `parentName` follows it; an open run of folded resumes, a resume line still being told (`resumeNote.agent`) and the thread's
+focus move with the agent (so a `⌃A` that widened the chat stays widened), and a restore reply for the old id that lands after the wake is filed under the new
+one and named as the agent (`relabeled`). The narrowed thread is re-derived from the draft by the same report's `retarget`, so nothing here draws again. **Not changed:** a parked fork a daemon restart brings back
+still has no `forked from` (the park book carries no parent: its ruling), and **a window attached after the wake** (a second terminal, a detach and
+`wake` again) sees the fork's `ParentID` - the old id, which the daemon keeps - with no row under it and nothing that moved it, so its header still draws
+no `forked from` (`deferred.md`). Tests: `restoreids_test.go` (the narrowed lone `@alex` and team, narrowed
+across the re-key, a history reply after the wake, a fork through one and two re-keys), `chunked_test.go`; every term mutation-checked red - the first claim of that was false: the two reviews found the team-chat term, the `to`, `by` and `recipient` swaps, the multi-id key, one-per-chunk `mapped` and
+the `raw` clone unpinned, and `TestARekeyMovesEveryIdALineCarries`, `TestATeamChatKeepsWhatAMemberSaidBeforeItsWakeReKeyedIt` and the several-per-chunk `mapped` case hold them now.
+
+## BUG-101 — a restored message from one agent to another was missing from the sender's narrowed thread
+
+**Found 2026-12-29** (triage after BUG-91). **Cause, read in the code:** `roomHistoryLines` heads a restored peer line with `Agent{Name: e.FromName}`, since
+it holds sessions' ids and no fleet; the live line resolves the name through the fleet (`crossSpeaker`), so its `by.ID` is the sender's. `focusAdmits`
+admits a peer line to `by.ID == id`, so a restored one reached the receiver's thread only, and a narrowed `@john` after a reopen lacked what john sent.
+**Fixed:** `withSenders` (the manager's post-pass, extended) resolves a restored peer line's from-name the way the live one does. A name nothing
+holds stays a name; as live, a name reissued since names its new holder (a from-name is a name, not an address). Test: `TestARestoredPeerMessageIsInItsSendersThreadToo`, mutation-checked red.
+
+## BUG-102 — a SendMessage that was refused still read as sent in main chat
+
+**Found 2026-12-29** (triage after BUG-91). **Cause, read in the code:** `withSend` draws an agent's send to a session outside the fleet from the call, "the
+manager's intent, not proof of delivery", and nothing read the result afterwards, so a denied or errored send stayed `↪ manager → wf peer` with its
+words. A conversation's own send hides a delivery receipt and shows anything else (`toolblocks.go`). **Fixed:** the room remembers each drawn call
+(at most 32, `App.drawnSends`) and, when its result arrives and is an error or is not the delivery receipt for that recipient, appends one warn line
+under it - `⚠ manager → wf peer not delivered: <reason>`, wrapped, the reason cut at 300 cells (a 100,000-byte result was a 1,054-row line), through `plainWords` (`NoticeSendFailed`, `sendfailed.go`). A
+delivered send adds nothing. The recipient the model named goes through `plainWords` where the line is made, so neither this line nor the send's own carries a
+sequence or a row of its own from it (the review's probe; a recipient the words reduce to nothing leaves no arrow on the failure line). **Live only**: a restore draws no agent's sends at all. Tests: `TestAFailedSendIsSaidInMainChatAndADeliveredOneAddsNothing`
+(an error, an unmarked refusal, an error quoting a receipt, another recipient's receipt, a delivered one), `TestOnlyASendMainChatDrewIsSaidToHaveFailed`,
+`TestDrawnSendsAreBoundedAndSettleOnTheirResult`, `TestAFailedSendsReasonIsPlainAndWrapped`; each term mutation-checked red.
+
 ## BUG-110 — the `/away` row read `zed · - 41` when a reply opened with a list
 
 **Found 2026-12-25** in v0.1.23's QA, filed then in `deferred.md`. **Cause, read in the code:** `awayTallies` took `firstLine` of an agent's

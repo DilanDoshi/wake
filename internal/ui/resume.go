@@ -205,7 +205,7 @@ func (a App) rekeyed(st *rpc.Status) App {
 		if a.grid.Has(ag.ID) {
 			a = a.rekeyPane(ag.ID, conv, ag.Name)
 		}
-		a = a.roomAskedAs(ag.ID, conv)
+		a = a.roomAskedAs(ag.ID, conv).rekeyedRooms(ag.ID, conv).movedOnto(ag.ID, conv)
 		if held {
 			// The draft survives a park, so it survives the re-key: the fresh
 			// pane loads the resumed conversation and keeps what was typed.
@@ -223,6 +223,24 @@ func (a App) rekeyed(st *rpc.Status) App {
 		}
 		a.fleet = a.fleet.drop(gone)
 	}
+	return a
+}
+
+// movedOnto records that the agent filed under from is now filed under to, for what
+// still names it by the old id: a fork's ParentID is the id it was cut from, which
+// never changes. A chain (the agent cleared again) points every old id at the newest.
+func (a App) movedOnto(from, to string) App {
+	next := maps.Clone(a.movedTo)
+	if next == nil {
+		next = map[string]string{}
+	}
+	for old, at := range next {
+		if at == from {
+			next[old] = to
+		}
+	}
+	next[from] = to
+	a.movedTo = next
 	return a
 }
 
