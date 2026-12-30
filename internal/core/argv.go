@@ -311,6 +311,18 @@ func cloudHelperArgv() []string {
 	}
 }
 
+// teleportArgv copies a cloud session's conversation down as a local one, for as
+// long as the local command that follows it takes to answer. Safe mode keeps
+// the operator's hooks, plugins and MCP servers out: a copy needs none, and a session
+// that loaded them would run their hooks and start their processes.
+func teleportArgv(id string) []string {
+	return []string{
+		"--print", "--input-format", "stream-json", "--output-format", "stream-json", "--verbose",
+		"--safe-mode",
+		TeleportFlag, id,
+	}
+}
+
 // SessionArgvMarkers are the argv fragments that say a live process is running
 // one session, for whoever has to answer "is anything holding this id".
 //

@@ -682,3 +682,35 @@ func oneLine(text string) string {
 	}
 	return line
 }
+
+// CloudSendReply is what `claude --print --cloud <id> --output-format json` printed
+// of one message to a cloud session: taken, or refused with claude's own sentence
+// (an archived session, an unknown one, a 403 for a session only a trusted device
+// may reach). Failures exit non-zero and still print this.
+type CloudSendReply struct {
+	OK    bool
+	Error string
+}
+
+type wireCloudSend struct {
+	OK    bool   `json:"ok"`
+	Error string `json:"error"`
+}
+
+// CloudSendFromOutput reads the reply, and reports false for output that is no
+// such object: the caller then has only the process's own words.
+func CloudSendFromOutput(out []byte) (CloudSendReply, bool) {
+	var w wireCloudSend
+	if err := json.Unmarshal(bytes.TrimSpace(out), &w); err != nil || (!w.OK && w.Error == "") {
+		return CloudSendReply{}, false
+	}
+	return CloudSendReply{OK: w.OK, Error: w.Error}, true
+}
+
+// teleportGap is the sentence a copied-down session carries in place of the result
+// of a call that had not finished when it was copied. It is the copy's own, never
+// the cloud's: the real result replaces it at the next copy.
+const teleportGap = "[Tool call result not in this copy"
+
+// IsTeleportGap reports whether a tool result's text is that stand-in.
+func IsTeleportGap(text string) bool { return strings.HasPrefix(strings.TrimSpace(text), teleportGap) }

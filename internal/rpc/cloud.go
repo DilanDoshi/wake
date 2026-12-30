@@ -62,7 +62,7 @@ type CloudStatus struct {
 	ID string `json:"id"`
 	// URL is where the Claude app shows the session. Opened by the window, never
 	// fetched.
-	URL string `json:"url,omitempty"`
+	URL string `json:"address,omitempty"`
 	// Repo is the repository the session was started on, when Wake was told.
 	Repo string `json:"repo,omitempty"`
 	// StateKnown is false until the state helper has listed this session, and

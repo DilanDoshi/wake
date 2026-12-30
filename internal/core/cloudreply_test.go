@@ -133,3 +133,48 @@ func TestTheRecordedStartOutputIsRead(t *testing.T) {
 		t.Fatalf("recorded start = (%+v, %v)", got, err)
 	}
 }
+
+func TestRemoteControlIsAskedForByName(t *testing.T) {
+	line, err := EncodeRemoteControl("r1", "wake-cloud")
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := `{"type":"control_request","request_id":"r1","request":{"subtype":"remote_control","enabled":true,"name":"wake-cloud"}}` + "\n"
+	if string(line) != want {
+		t.Fatalf("EncodeRemoteControl = %q, want %q", line, want)
+	}
+	for _, bad := range [][2]string{{"", "n"}, {"r", ""}} {
+		if _, err := EncodeRemoteControl(bad[0], bad[1]); err == nil {
+			t.Errorf("EncodeRemoteControl(%q, %q) wrote a request nobody could match", bad[0], bad[1])
+		}
+	}
+}
+
+func TestACloudSendReplyIsTakenOrRefusedInClaudesWords(t *testing.T) {
+	for name, tc := range map[string]struct {
+		out  string
+		want CloudSendReply
+		ok   bool
+	}{
+		"taken":    {`{"ok":true,"session_id":"session_X","url":"https://claude.ai/code/session_X?from=cli&m=0"}`, CloudSendReply{OK: true}, true},
+		"archived": {`{"ok":false,"session_id":"session_X","error":"cloud session session_X is archived and cannot accept new messages"}`, CloudSendReply{Error: "cloud session session_X is archived and cannot accept new messages"}, true},
+		"unknown":  {`{"ok":false,"session_id":"session_X","error":"Session not found: session_X"}`, CloudSendReply{Error: "Session not found: session_X"}, true},
+		"a 403":    {`{"ok":false,"session_id":"session_X","error":"elevated session requires a trusted device (HTTP 403)"}`, CloudSendReply{Error: "elevated session requires a trusted device (HTTP 403)"}, true},
+		"prose":    {"Error: not signed in", CloudSendReply{}, false},
+		"neither":  {`{"session_id":"session_X"}`, CloudSendReply{}, false},
+	} {
+		got, ok := CloudSendFromOutput([]byte(tc.out))
+		if ok != tc.ok || got != tc.want {
+			t.Errorf("%s: got (%+v, %v), want (%+v, %v)", name, got, ok, tc.want, tc.ok)
+		}
+	}
+}
+
+func TestACopiedSessionsStandInForAnUnfinishedResultIsTold(t *testing.T) {
+	if !IsTeleportGap("[Tool call result not in this copy: this session was copied from another session before that session recorded this call's result]") {
+		t.Error("the copy's stand-in was not told")
+	}
+	if IsTeleportGap("ok") {
+		t.Error("a result is no stand-in")
+	}
+}

@@ -533,6 +533,8 @@ var claudeWireVocabulary = wordSet([]string{
 	// cloud sessions: the row a listing gives one waiting on its operator, the title it
 	// withholds, and the two lines `claude --cloud` prints (cloudreply_test.go).
 	"waiting on a human", "(unnamed session)", "Created cloud session: ", "Resume with: claude ",
+	// remote_control: the request that makes a headless session list the account's cloud sessions.
+	"remote_control", "[Tool call result not in this copy",
 
 	// Claude Code's /goal lifecycle, the rendered English wire.go's goalOp reads.
 	// "<synthetic>" (the announcement's model) and "No goal set" are whole values;
@@ -570,6 +572,8 @@ var claudeWireVocabulary = wordSet([]string{
 // failure rather than a silent narrowing.
 var deliberatelyGeneric = wordSet([]string{
 	"type", "subtype", "role", "content", "message", "result", "id", "name",
+	// `claude --cloud`'s send reply: whether it was taken.
+	"ok",
 	// A session registry record's process id: Wake's own roster spells it too.
 	"pid",
 	"input", "text", "description", "state", "request", "response",
@@ -950,7 +954,11 @@ var notNamedByTheAirlock = map[string]string{
 // control.go reads for the `/` menu's second column (initialize-command-notes-2-1-358.jsonl).
 // 297 → 301: a cloud session's listing row and its start's output (core/cloudreply_test.go,
 // testdata/stream/list-agents-cloud.jsonl; the start's lines excused in notInTheCorpus).
-const policedWordCount = 301
+// 301 → 302: "remote_control", the request that turns Remote Control on for a headless session
+// (EncodeRemoteControl; excused in notInTheCorpus: a request Wake writes, seen live on 2.1.358).
+// 302 → 303: "[Tool call result not in this copy", the stand-in a copied-down session carries for a call
+// that had not finished (IsTeleportGap). cloud-teleport-question.jsonl.
+const policedWordCount = 303
 
 // notWireVocabulary is every remaining string the airlock names: Wake's own
 // error text and the formatting constants. Import paths are skipped
@@ -1056,6 +1064,7 @@ var notWireVocabulary = wordSet([]string{
 
 	// cloudreply: the column that marks a cloud row, the start's link line and its
 	// address, the id's shape and Wake's own refusal.
+	"encode remote control", "%w: encode remote control: empty request id or name",
 	"cloud", "View: ", "claude.ai", "/code/", "claude ", "https", "…",
 	`^session_[A-Za-z0-9]+$`, "claude did not say which cloud session it made: ",
 
@@ -1292,6 +1301,7 @@ func TestNoClaudeWireVocabularyOutsideTheAirlock(t *testing.T) {
 // keeps, and a lint whose word list is half invented would be enforcing
 // somebody's memory of Claude rather than Claude.
 var notInTheCorpus = map[string]string{
+	"remote_control": "a request Wake writes, seen live on 2.1.358 (undocumented); its reply is in no stream recording",
 	// What `claude --cloud` prints under a terminal: a pty's output, never a stream
 	// (testdata/cloud/start-output.txt).
 	"Created cloud session: ": "printed to a terminal by `claude --cloud`, never in its stream",
@@ -1424,6 +1434,7 @@ var embeddedMarkers = map[string]bool{
 	// The /list-agents and /rename replies' phrases, inside a result value.
 	"Other Claude sessions":                            true,
 	"waiting on a human":                               true,
+	"[Tool call result not in this copy":               true,
 	"(unnamed session)":                                true,
 	"No subagents, teammates or other Claude sessions": true,
 	"Session renamed to: ":                             true,
