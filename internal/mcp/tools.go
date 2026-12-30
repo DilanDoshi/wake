@@ -420,6 +420,7 @@ func spawnAgent() Tool {
 			"Main chat tells the operator when you start one somewhere new. Wake makes no directory. " +
 			"Optionally give it a name to call it (e.g. \"x\"); omit the name to have one assigned. " +
 			"Give it an effort or a model only when the operator asked for one; omit both otherwise. " +
+			"Set cloud: true only when the operator asked for a cloud agent, one that runs on Claude's cloud and uses the plan with the computer shut: starting one takes a few seconds, list_agents shows it once it exists, and it can be sent messages but not interrupted, parked or answered from here. " +
 			"This costs a process and money for as long as it runs, and there is a fleet-wide cap: " +
 			"prefer sending work to an agent that already exists.",
 		Schema: spawnSchema(),
@@ -453,6 +454,9 @@ func spawnAgent() Tool {
 				return "", err
 			}
 			started := "Started " + id + " in " + oneLine(at, dirBytes) + o.chosen() + ". It has no work yet; send_to_agent gives it some."
+			if o.Cloud {
+				started = "Asked Claude's cloud for " + id + " in " + oneLine(at, dirBytes) + o.chosen() + ". Starting takes a few seconds: list_agents shows it once it exists, and main chat says if it could not start."
+			}
 			if inFleet {
 				return started, nil
 			}

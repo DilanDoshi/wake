@@ -1,5 +1,7 @@
 package rpc
 
+import "time"
+
 // Cloud agents on the wire: a session that runs on Claude's cloud, not on this
 // machine. It rides the same report as every session (SessionStatus.Cloud marks
 // it), so the roster, teams, colours and @name routing are unchanged, and the
@@ -10,6 +12,19 @@ package rpc
 // and resumed here as an ordinary local agent, in a clean checkout of its
 // repository. SessionID is the cloud row's. The cloud session is left running.
 const FrameCloudHome = "cloud_home" // client → daemon: turn a cloud agent into a local one
+
+// FrameCloudWatch says a window has this cloud row's conversation on screen. It is
+// the daemon's only reason to keep copying that conversation down while the row is
+// working: one frame on open and one every WatchEvery after it, nothing else. A
+// frame for a session that is no cloud row is ignored.
+const FrameCloudWatch = "cloud_watch" // client → daemon: this conversation is being read
+
+// CloudWatchEvery is how often a window repeats FrameCloudWatch; the daemon keeps
+// a row watched for CloudWatchFor after the last one, so one lost frame costs nothing.
+const (
+	CloudWatchEvery = 15 * time.Second
+	CloudWatchFor   = 40 * time.Second
+)
 
 // FrameCloudConfig sets one of the machine's cloud settings (Frame.Cloud's
 // Setting and Value; see CloudFrame) and is answered by the report.
@@ -62,7 +77,7 @@ type CloudStatus struct {
 	ID string `json:"id"`
 	// URL is where the Claude app shows the session. Opened by the window, never
 	// fetched.
-	URL string `json:"url,omitempty"`
+	URL string `json:"address,omitempty"`
 	// Repo is the repository the session was started on, when Wake was told.
 	Repo string `json:"repo,omitempty"`
 	// StateKnown is false until the state helper has listed this session, and

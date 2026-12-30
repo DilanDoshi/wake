@@ -8,6 +8,60 @@ that" and the answer is not in a commit message.
 
 ---
 
+## 2026-12-29 — cloud agents: Claude's own cloud sessions, shown, read and messaged by Wake (a TEST BRANCH, `feat/cloud-agents`; the owner's ask, via wake-orch)
+
+**Not merged and not shipped.** The owner: "build it on a test branch so that we can test this out in development before
+we move it to a bigger project and before we publish this." What follows is what the branch does and why; every ruling
+here stands only if he keeps the branch. **No spec change is merged:** spec §2 says no cloud machines, and the amendment
+this branch needs - *"Wake runs no cloud machines of its own; it may show and message Claude's own cloud sessions"* - is
+proposed in the PR and not written into the spec.
+
+- **What a cloud agent is.** A session claude runs on Anthropic's machines. Wake runs the operator's own `claude` against
+  it in four bounded ways and never touches the login: start one, send it a message, copy its conversation down, list the
+  account's cloud sessions. It is **no process and no `agent`**: a row in the report (`rpc.SessionStatus.Cloud`) that the
+  roster, teams, colours, `@name` and main chat treat as any session, and **one hook at the top of dispatch**
+  (`daemon/cloudhook.go`) answers every frame addressed to it. Served: send, `/model`, `/effort`, history, `/quit` (forgets
+  the row; the cloud session keeps running and says so), rename, colour, teams, `/home`. Refused by name, with a way out:
+  park, wake, fork, rewind, mode, `/mcp`, interrupt, kill, allow, answer, take-back, workflows. `internal/daemon/cloud*.go`.
+- **Starting one (verified 2.1.358, wake-research-cloud).** `claude --cloud` refuses piped output and `--print`; a headless
+  claude has no `claude-code-remote` server (`mcp_call` answers "server not connected") and `create_session` exists only
+  inside a cloud session; a scheduled task needs a per-routine token Wake would have to keep. So **the one command runs under a
+  pty** (`creack/pty`, `daemon/cloudstart_unix.go`), reads the three lines it prints (`core.CloudStartFromOutput`) and ends
+  its process group after 60 s. **A ruled exception to "no PTY"** (the owner's OK, 2026-12-29: "Yeah I think that's fine"): one
+  command, no emulator, nothing drawn, nothing forwarded; Windows has none and says to attach instead (`/new <name> --cloud
+  <link>`). The two first-time questions claude may ask (trust this folder; upload this repository to Anthropic) are the
+  operator's consent: **Wake never answers them and has no hand-over to give them** (#341 removed it): the start times out and
+  the refusal says to run `claude --cloud` once in that folder in a terminal. Smaller than re-adding a terminal lend.
+- **The first message** is the `--cloud` description (it arrives verbatim, 6.7 KB tried): the operator's instructions file, Wake's
+  own rules (`daemon/cloudfirst.go`: no Claude attribution anywhere - a cloud agent adds a `Claude-Session` line and a "Generated
+  with Claude Code" footer by default; never message or start a session on the operator's computer, which trips a trust card that
+  locks Wake out of that session for good; a question can only be answered in the Claude app), then `Task:`. `--append-system-prompt`
+  is accepted and ignored by cloud sessions. The instructions path is the machine's, `~/.wake/cloud.json` (`WAKE_CLOUD_FILE`),
+  never committed: a default and one per team, and `save_dir`.
+- **How it reports back:** the pull request is the report and its last message is a fixed shape (STATUS, PR, TESTS, OPEN QUESTIONS).
+  No `SendMessage` to the Mac (the trust card), no pushed file (it clutters the branch). Wake reads the conversation back, and a PR
+  address in its tool results feeds the existing `↗ PR` row and `/prs`.
+- **State and the conversation, and the poll that costs.** Two things have no event to wait on: which cloud sessions are idle,
+  running or waiting (claude lists them with Remote Control on, an undocumented `remote_control` request, 0.2 s, no model turn)
+  and what a conversation now says (`--teleport` copies it down: 2 s, about a CPU second, 1 MB). **Ruled exception to "no poll, no
+  process on a timer"** (the `/mcp` sign-in's kind): one loop (`cloudwatch.go`) alive only while the fleet holds a cloud row and a
+  window is attached; one helper claude (no tools, safe mode, refuses a peer's message, ended with the last row and the daemon);
+  states every 5 s; a conversation copied once, on a state change, and every 10 s only while a window says (`FrameCloudWatch`, 15 s)
+  it has it on screen and the agent is working; a failed copy waits a minute. The listing carries titles and no ids, so a row is
+  found by the title it was started with (`--name`), and **two sessions under one title, or none, read as "state unknown", never as
+  idle**. What a copy adds is shown by uuid against the previous copy (no memory in the daemon, so a restart shows only what is new);
+  a message Wake sent is not drawn again when the copy returns it; the copy's own stand-in for an unfinished call (`[Tool call result
+  not in this copy`) is dropped; records do not chain in a copy, so history reads every record as live.
+- **State Wake keeps, an exception to "Wake owns almost no state"**: `cloud.json` beside the socket (id, claude's id, name, title,
+  address, directory, teams, colour, model, effort, save dir) and `cloud/` (one copy of each conversation, replaced at each read).
+  Claude keeps the sessions; only Wake knows which are its agents. No token, no credential. **A `⌃Q` keeps them; `wake stop` forgets
+  them and names each one**, saying it keeps running and using the plan until it is stopped and archived in the Claude app.
+- **No interrupt and no direct stop.** Nothing on the Mac stops a cloud turn (verified); a helper cloud session's `interrupt_session`
+  and `archive_session` do (5-6 s, a model turn, auto mode), and work on sessions it did not create. Not built on this branch: `esc`
+  says there is none and opens nothing; `/quit` forgets the row and gives the address.
+- **Not tested:** a repository the Claude GitHub App cannot reach makes `claude --cloud` ask to upload it (see the PR); environments
+  other than self-hosted ones (`--environment`); long runs; a plan at its limit.
+
 ## 2026-12-26 — a session's `/` menu says what each command does, in Claude Code's look (the owner's ask, via wake-orch)
 
 The owner, shown Claude Code 2.1.358's menu: "can we update our skills menu to look like this? with the

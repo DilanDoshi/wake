@@ -491,6 +491,9 @@ func (s *server) answerHistory(c *client, id, reply string, room bool, before st
 // fork nothing of it, and in its gap (midClear) the conversation is not known
 // yet, so nothing is read.
 func (s *server) history(id string, inherited bool, before string, around bool) (historyPage, error) {
+	if page, ok := s.cloudHistory(id, before, around); ok {
+		return page, nil
+	}
 	a, ok := s.agent(id)
 	if !ok {
 		return historyPageOf(id, before, around)

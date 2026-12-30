@@ -22,6 +22,7 @@ func (s *server) replyStatus(c *client) {
 	defer s.reportMu.Unlock()
 	st := s.fleet()
 	c.enqueue(rpc.Frame{Kind: rpc.FrameStatusReply, Status: &st})
+	s.cloudKick() // a window that asks has come: cloud agents it can see are listed from now
 }
 
 // pushStatus is the same report sent unasked. It is never a reply.
@@ -62,6 +63,8 @@ func (s *server) fleet() rpc.Status {
 		st.Sessions = append(st.Sessions, a.snapshot())
 		held[a.conversation()] = true
 	}
+	st.Sessions = append(st.Sessions, s.cloudSessions()...)
+	st.CloudSettings = s.cloud().cfg.load().report()
 	// What GitHub last said of each pull request, the word a window draws; the remembered endings too.
 	for i := range st.Sessions {
 		st.Sessions[i].PRs = s.prBook.joined(st.Sessions[i].PRs)

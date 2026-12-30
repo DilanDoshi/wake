@@ -299,6 +299,25 @@ type outMCPToggleRequest struct {
 func EncodeMCPStatus(requestID string) ([]byte, error)  { return encodeBare(requestID, "mcp_status") }
 func EncodeInitialize(requestID string) ([]byte, error) { return encodeBare(requestID, "initialize") }
 
+// EncodeRemoteControl turns Remote Control on for a headless session under a
+// name (an undocumented request, seen on 2.1.358): while it is on, that session's
+// /list-agents lists the account's cloud sessions beside the machine's own, and
+// no longer when it is turned off. The session is itself visible in the Claude app
+// while it is on, which is why Wake runs one with no tools (cloudHelperArgv).
+func EncodeRemoteControl(requestID, name string) ([]byte, error) {
+	if requestID == "" || name == "" {
+		return nil, fmt.Errorf("%w: encode remote control: empty request id or name", ErrNotWritten)
+	}
+	return marshalLine(outControlRequest{Type: "control_request", RequestID: requestID,
+		Request: outRemoteControlRequest{Subtype: "remote_control", Enabled: true, Name: name}}, "encode remote control")
+}
+
+type outRemoteControlRequest struct {
+	Subtype string `json:"subtype"`
+	Enabled bool   `json:"enabled"`
+	Name    string `json:"name"`
+}
+
 func encodeBare(requestID, subtype string) ([]byte, error) {
 	if requestID == "" {
 		return nil, fmt.Errorf("%w: encode %s: empty request id", ErrNotWritten, subtype)

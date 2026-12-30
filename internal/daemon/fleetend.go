@@ -27,7 +27,7 @@ import (
 // last: until it goes, a daemon starting on the fleet finds it held and refuses.
 // Anything else in the directory is somebody's, and keeps the fleet.
 var fleetFiles = []string{
-	socketFileName, logFileName, mcpConfigName, parkBookName, rosterFileName, parkReadyName, lockFileName,
+	socketFileName, logFileName, mcpConfigName, parkBookName, cloudBookName, rosterFileName, parkReadyName, lockFileName,
 }
 
 // ErrFleetRunning is a fleet whose lock a daemon holds.
@@ -74,6 +74,7 @@ func readFleetLeft(dir string, own bool) FleetLeft {
 	for _, e := range entries {
 		switch {
 		case slices.Contains(fleetFiles, e.Name()) && !e.IsDir():
+		case e.IsDir() && e.Name() == cloudDirName: // Wake's own copies of cloud conversations
 		case e.IsDir():
 			left.Kept = append(left.Kept, e.Name()+"/")
 		default:
@@ -234,6 +235,9 @@ func lockFleet(dir string) (*lockfile, error) {
 // removeFleetDir removes Wake's files from a done fleet's directory, then the
 // directory - never the tree, so anything that arrived meanwhile keeps it.
 func removeFleetDir(dir string) error {
+	if err := os.RemoveAll(filepath.Join(dir, cloudDirName)); err != nil {
+		return fmt.Errorf("remove %s: %w", cloudDirName, err)
+	}
 	for _, file := range fleetFiles {
 		if err := removeFleetFile(filepath.Join(dir, file)); err != nil && !errors.Is(err, fs.ErrNotExist) {
 			return fmt.Errorf("remove %s: %w", file, err)

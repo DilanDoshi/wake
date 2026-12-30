@@ -58,15 +58,6 @@ func cloudSendArgv(id, text string) []string {
 	return []string{"--print", cloudFlag, id, "--output-format", "json", "--", text}
 }
 
-// teleportArgv copies a cloud session's conversation down as a local one, for as
-// long as the local command that follows it takes to answer.
-func teleportArgv(id string) []string {
-	return []string{
-		"--print", "--input-format", "stream-json", "--output-format", "stream-json", "--verbose",
-		TeleportFlag, id,
-	}
-}
-
 // CloudStartCommand is `claude --cloud <message>` in dir, in the environment an
 // agent runs in. It refuses to run without a terminal, so the caller starts it
 // under one.

@@ -160,6 +160,9 @@ func sessionLine(s rpc.SessionStatus, names map[string]string) string {
 	if s.QuietMS > 0 {
 		fmt.Fprintf(&b, "  quiet %s", quiet(s.QuietMS))
 	}
+	if s.Cloud != nil {
+		b.WriteString(cloudLine(s.Cloud))
+	}
 	if len(s.RequestIDs) > 0 {
 		// A blocked session is stopped dead until somebody answers, and these
 		// are the correlators an answer needs - one per outstanding ask.
