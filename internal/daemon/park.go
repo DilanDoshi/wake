@@ -114,8 +114,8 @@ func (a *agent) markParkDurable(rec parkedRecord) {
 //
 // A killed session answers false through these same flags rather than through a
 // second check - kill clears `parking` and markParked is never reached
-// afterwards - so what a --resume of a transcript a SIGKILL cut mid-turn loads
-// stays unrecorded and unoffered.
+// afterwards - so a session that had to be killed is neither booked nor offered.
+// The two parks endForShutdown keeps through a kill keep `parking` and are booked.
 func (a *agent) bookable() bool {
 	a.mu.Lock()
 	defer a.mu.Unlock()
@@ -321,8 +321,9 @@ func (s *server) warnUnbooked(id string) {
 //
 // Nothing here waits, and that is deliberate: a park that will not complete is
 // already bounded by the grace above and has ended as a kill by the time this
-// runs, and a book that cannot be written is reported per session with the rest
-// still written - one failed write must not cost the other nineteen.
+// runs - endAfterGrace waits for the ones whose park it kept - and a book that
+// cannot be written is reported per session with the rest still written - one
+// failed write must not cost the other nineteen.
 func (s *server) bookParked(agents []*agent) {
 	held := s.parked.protectedIDs()
 

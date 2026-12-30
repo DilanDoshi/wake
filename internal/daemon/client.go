@@ -217,7 +217,7 @@ const closeDrainWait = time.Second
 // closes, so the answer to a frame the client sent just before the quit is not lost
 // with the connection (⌃Q's, BUG-107). A client that takes nothing is closed
 // after closeDrainWait. The writer is the daemon's own tracked goroutine, which
-// shutdown's last wait covers.
+// shutdown's last wait covers; the timer's callback, close, is idempotent.
 func (c *client) closeAfterDrain() {
 	c.drainOnce.Do(func() {
 		close(c.draining)

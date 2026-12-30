@@ -15,11 +15,13 @@ Six defects from wake-orch's read-only triage of `reopen.go`, `park.go`, `shutdo
 - **A stop pending at `⌃Q` is working, not idle** (BUG-104). The usage limit's and the unreachable API's resume is in the daemon's memory, so the next
   daemon owes it nothing unless the record says so. `markLeft` reads `a.limit.stopped()`; the reopen's one `continue` either goes through or fails
   into a fresh stop the ordinary machinery resumes. Cost: one turn attempt on a limit that still holds.
-- **A `⌃C` park in flight when `⌃Q` begins is kept past the grace's kill** (BUG-106, wake-orch's option D; the owner was not asked: `⌃C` keeps its
+- **A `⌃C` park in flight when `⌃Q` begins is kept past the grace's kill and booked parked** (BUG-106, wake-orch's option D; the owner was not asked: `⌃C` keeps its
   meaning, `live-testing.md`'s "park lets the in-flight turn finish"). The rule "a kill is never a park" rested on `--resume` of a transcript a kill
   cut being unrecorded; BUG-65 recorded it (`resume-killed.jsonl`), and the three tests that pin the rule all kill something else (a wedged agent that
   ignored every stop; an operator's `FrameKill`). Narrow on purpose: only a park the operator asked for before the quit, noted at the quit (`handParked`,
-  taken with the mark, before the stop). The quit still waits the whole grace on such an agent: nothing can end its turn sooner, and `⌃C`
+  taken with the mark, before the stop). **Booked parked, not working** - wake-orch's first spec had the reopen send it a `continue`; the code review
+  pointed out that restarts work the operator parked, against the owner's 2026-12-09 ruling that a hand park comes back as a `▪` row, and wake-orch took the
+  review's side. A hand park that finishes its turn inside the grace is booked the same way (it used to read working at the quit). The quit still waits the whole grace on such an agent: nothing can end its turn sooner, and `⌃C`
   interrupting a working agent first (the other way to close it) would change what `⌃C` does.
 - **`⌃Q`'s answer is sent where the verb is read, and a hang-up sends what is queued** (BUG-107). Either half alone still lost the reply in 200 runs
   over an empty fleet. The extra time is the writer's own flush; a client that takes nothing is closed after one second, inside `shutdownWait`'s existing bound.

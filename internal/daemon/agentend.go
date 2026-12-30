@@ -115,12 +115,13 @@ func (a *agent) stop() error {
 // the other.
 //
 // A killed session is never a parked one, and clearing the label here is the
-// whole of how that is enforced. What a --resume of a transcript a SIGKILL cut
-// mid-turn loads is unrecorded, and this project's rule is that unrecorded
-// behaviour is refused rather than designed around - so a park request that has
-// not completed by the time somebody reaches for kill is withdrawn rather than
-// honoured. markParked is never called after this, so the ending retires
-// normally.
+// whole of how that is enforced. A park request that has not completed by the
+// time somebody reaches for kill is withdrawn rather than honoured: kill means
+// end this, and a session that had to be killed was one that ignored every stop.
+// (A --resume of a transcript a kill cut is recorded since BUG-65 - the resume
+// closes the turn - which is what lets a ⌃C park in flight at a ⌃Q keep its park
+// past the grace's kill: preserveReclaimPark.) markParked is never called after a
+// withdrawal, so the ending retires normally.
 //
 // **It withdraws a park only from a session that has not already ended**, and
 // that condition is the whole of what makes the withdrawal correct rather than

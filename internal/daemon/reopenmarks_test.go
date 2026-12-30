@@ -162,3 +162,33 @@ func TestAReopenResumesAnAgentAUsageLimitStoppedBeforeTheQuit(t *testing.T) {
 	r.awaitEvent(idAlpha, "working as acct-b")
 	continuesSent(r, idAlpha, "continues=1 marked=1")
 }
+
+// An agent the operator parked by hand is parked at a parking quit, whatever its turn
+// is still doing: the reopen brings back a ▪ row and sends it nothing (BUG-106; the
+// owner's 2026-12-09 ruling). A /quit in flight is not a park, and stays working.
+func TestAHandParkInFlightAtAParkingQuitIsMarkedParkedWhateverItsTurnIsDoing(t *testing.T) {
+	for _, tc := range []struct {
+		name  string
+		setup func(a *agent)
+		want  string
+	}{
+		{"parked by hand, its turn still running", func(a *agent) { a.beginPark(); a.mu.Lock(); a.stopped = true; a.mu.Unlock() }, leftParked},
+		{"being quit, its turn still running", func(a *agent) { a.markQuitting(); a.mu.Lock(); a.stopped = true; a.mu.Unlock() }, leftWorking},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			a := effortAgent(t)
+			a.noteSent() // a turn is owed: the roster reads it working
+			tc.setup(a)
+			a.markLeft()
+			a.mu.Lock()
+			got, hand := a.left, a.handParked
+			a.mu.Unlock()
+			if got != tc.want {
+				t.Errorf("marked %q, want %q", got, tc.want)
+			}
+			if hand != (tc.want == leftParked) {
+				t.Errorf("handParked is %v for a mark of %q", hand, got)
+			}
+		})
+	}
+}

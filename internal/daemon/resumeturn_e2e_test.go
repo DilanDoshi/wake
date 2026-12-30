@@ -74,14 +74,38 @@ func fakeLimitSelfTurn(sid string) int {
 	return 0
 }
 
-// claudeRunning is an agent a limit stopped that claude says is running a turn.
+// claudeRunning is an agent a limit stopped that claude says began a turn of its own
+// after the stop.
 func claudeRunning(t *testing.T) *agent {
 	t.Helper()
-	a := stoppedAgent(t, time.Now())
+	hit := time.Now()
+	a := stoppedAgent(t, hit)
 	a.mu.Lock()
-	a.claudeSaid = core.SessionRunning
+	a.claudeSaid, a.claudeBusyAt = core.SessionRunning, hit.Add(time.Second)
 	a.mu.Unlock()
 	return a
+}
+
+// The failed turn's own running word came before the stop, and nothing recorded says
+// claude follows a limit's failure with idle: it must never hold the resume it caused.
+func TestAFailedTurnsOwnRunningWordNeverHoldsItsResume(t *testing.T) {
+	hit := time.Now()
+	a := stoppedAgent(t, hit)
+	a.mu.Lock()
+	a.claudeSaid, a.claudeBusyAt = core.SessionRunning, hit.Add(-time.Second)
+	a.mu.Unlock()
+	s := newServer(tempSocket(t))
+	if !s.register(a) {
+		t.Fatal("register the stopped agent")
+	}
+	if stop := s.limited()[a]; !stop.ready {
+		t.Error("a running word from before the stop holds its resume")
+	}
+	var ids []string
+	a.sendResume(resumeCounter(stopAt(a), &ids))
+	if len(ids) != 1 {
+		t.Errorf("the resume was announced %d times, want 1", len(ids))
+	}
 }
 
 func TestAResumeIsNotWrittenIntoATurnClaudeIsRunning(t *testing.T) {
@@ -131,7 +155,9 @@ func TestAResumeWaitsForATurnClaudeStartedItselfAndGoesOutWhenItEnds(t *testing.
 	touchStateFile("start")
 	c.awaitState(idAlpha, rpc.StateWorking)
 	signIn(t, configDir, "acct-b", "2")
-	time.Sleep(300 * time.Millisecond) // the login's resume has been tried and held
+	// A hold is an absence nothing marks, so it is watched for a bounded time, as
+	// reopen_test.go's stays does: the login's resume has been tried and held.
+	time.Sleep(300 * time.Millisecond)
 	if _, err := os.Stat(filepath.Join(stateDir, continuedInTurn)); err == nil {
 		t.Fatal("a continue was written into a turn claude was running")
 	}

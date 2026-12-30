@@ -40,7 +40,9 @@ package ui
 // it needs **no new frame kind and no daemon change**: serveClient dispatches
 // one connection's frames synchronously and in order, so a FrameStatus written
 // *behind* FrameParkAll cannot be answered until the ParkAll has been
-// dispatched. Reaching the reply means this daemon is provably ending as a park.
+// dispatched. Reaching the reply means this daemon read the park verb, and it
+// answers where it reads it, before it records it (daemon's parkAll): a reply
+// is the daemon's word that it took the verb, which is all this wait asks.
 //
 // **What did not transfer from there is the wait itself.** `wake mcp` dials a
 // connection per call and blocks reading it, and there is nothing else on it. A

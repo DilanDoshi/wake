@@ -63,6 +63,10 @@ func (s *server) quitAgent(a *agent) error {
 	return nil
 }
 
+// keptEndWait is how long a shutdown waits, past its kill, for the agents whose park it
+// kept to end, so their records are in the book before the clients close.
+const keptEndWait = 500 * time.Millisecond
+
 // endAfterGrace waits up to grace for each agent to end on its own, then notes
 // the world of those that have not, so a group started during the grace is
 // caught, and ends them by force. The wait is on the agent's real end, never a
@@ -90,9 +94,13 @@ func (s *server) endAfterGrace(agents []*agent, grace time.Duration, parking boo
 			kept = append(kept, a)
 		}
 	}
+	if len(kept) == 0 {
+		return
+	}
 	// A park kept past the kill is booked once the process is gone, and the book is
-	// read the moment the clients close: wait for those endings, bounded.
-	gone, cancelGone := context.WithTimeout(context.Background(), shutdownWait)
+	// read the moment the clients close: wait for those endings. A killed group ends
+	// in milliseconds, so this is short; one that does not is shutdownWait's to bound.
+	gone, cancelGone := context.WithTimeout(context.Background(), keptEndWait)
 	defer cancelGone()
 	for _, a := range kept {
 		select {

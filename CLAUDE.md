@@ -417,8 +417,9 @@ One line each; the full argument is in the named file or `docs/notes/decisions.m
   answers `FrameParkAll`'s asker with a status reply where it reads the verb, before it records it (`parkAll`), and shutdown
   hangs up on each client only after its writer has sent what was queued (`closeAfterDrain`, one second at most for a client that takes nothing).
   **A `⌃C` park still in flight when `⌃Q` begins** (stdin closed behind a turn, so no interrupt can reach it) is waited out to the grace
-  and, if the turn outlasts it, ended by force and **kept parked**, booked working so the reopen sends its `continue` (BUG-106,
-  `markLeft`'s `handParked`; a `--resume` closes a turn a kill cut, `resume-killed.jsonl`). Any other session that had to be killed is still never booked.
+  and, if the turn outlasts it, ended by force and **kept parked** (BUG-106, `markLeft`'s `handParked`; a `--resume` closes a turn a kill
+  cut, `resume-killed.jsonl`). **A park by hand is booked parked whatever its turn was doing** (`leftParked`: the reopen brings back a `▪` row and sends
+  nothing, the owner's 2026-12-09 ruling), kept past the kill or finished inside the grace. Any other session that had to be killed is still never booked.
 - **A daemon starts empty; a verb that opens the room reopens the fleet as `⌃Q` left it** (owner's 2026-12-09 ruling,
   reversing "a daemon restores nothing"). Bare `wake`, `--fleet`, `new`, `fork` and `import` write `rpc.FrameReopen` on
   the verb's own connection, after the cap and before their first question (`cmd/wake/reopen.go`), and so does
@@ -862,7 +863,7 @@ One line each; the full argument is in the named file or `docs/notes/decisions.m
   open the rewind picker, a file restore and a fork are refused as mid-turn, and `/pause` interrupts it, which stops the
   subagent and its shell (an `esc` already sent an interrupt whatever the state); and a `⌃Q` over one marks it working, so
   the reopen sends it one `continue` where it used to come back idle with nothing sent; and **the daemon's own resume `continue`
-  waits for such a turn too** (`betweenTurnsLocked`, claude's idle word nudges it: BUG-109). The window follows the report unchanged: a subagent's tail draws the working line through the result and
+  waits for such a turn too, one that began after the stop (`betweenTurnsLocked`; claude's idle word nudges it: BUG-109). The window follows the report unchanged: a subagent's tail draws the working line through the result and
   one done line at idle that counts all of it, and a self-started turn draws a working line and a done line of its
   own. `CLAUDE_CODE_BG_TASKS_REPORT_RUNNING` is left unset (no effect at 2.1.357). `internal/daemon/claudestate.go`,
   `decisions.md` (2026-12-23), findings `docs/superpowers/notes/2026-12-23-session-state-findings.md`.

@@ -6606,7 +6606,7 @@ nothing reads back, so the `⌃Q` window prints the words of what it had pinned 
 - **An agent `⌃C` parked mid-turn is not interrupted by a `⌃Q` that follows.** `⌃C` closes stdin and lets
   the turn run (`apply.go`'s park sets `stopped`), so `inputOpen` is false and there is no stdin left to
   write the interrupt to. **The park is kept since 2026-12-29 (BUG-106):** a turn that outlasts the grace is
-  ended by force and booked working, so the reopen sends its `continue`. *Still open:* `⌃Q` waits the whole
+  ended by force and booked parked, so the reopen brings back a `▪` row. *Still open:* `⌃Q` waits the whole
   grace on such an agent, since nothing can end its turn sooner. *Closes with:* `⌃C` interrupting a working
   agent first too (it would change what `⌃C` means: `live-testing.md` has it finish the turn), or a kill
   short of SIGKILL that claude ends as an interrupt.

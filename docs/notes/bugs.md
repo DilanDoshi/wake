@@ -2324,11 +2324,14 @@ down"), and a person typing `/resume` does not reach it. If it is ever fixed the
 stdin left for its interrupt. A turn that outlasted the grace was killed, and a kill withdraws the park (`endForShutdown`), so the agent ended
 as an ordinary ending: no book record, no reopen, only `/resume`'s discovery. Reproduced: busy fake, `⌃C`, `⌃Q`, the whole grace, an empty book.
 **Fixed (option D, wake-orch's):** `markLeft` notes a park in flight with stdin closed (`handParked`); `endForShutdown` keeps that park when the
-grace ends the agent by force, `endAfterGrace` waits (half a second at most) for the kept ending so the book is complete before the clients close,
-and the record carries `Left: working`, so a reopen sends the `continue`. `⌃C` keeps its meaning, and a session killed for any other reason is
+grace ends the agent by force, `endAfterGrace` waits (half a second at most, `keptEndWait`) for the kept ending so the book is complete before the clients close,
+and the record carries `Left: parked`, so the reopen brings back a `▪` row and sends nothing: the operator parked it (the owner's 2026-12-09 ruling; wake-orch's
+first spec booked it working, and the code review's objection won). The same mark covers a hand park that finishes its turn inside the grace, which
+used to be booked working. `⌃C` keeps its meaning, and a session killed for any other reason is
 still never booked (`TestASessionThatHadToBeKilledIsNotParked`, `TestAWedgedSessionKilledAfterAParkRequestIsReportedEndedAndNeverParked`). What
 made the old rule: "what `--resume` loads from a transcript a kill cut is unrecorded"; it has been recorded since BUG-65 (`resume-killed.jsonl`).
-Test: `shutdownstop_test.go`'s `TestAQuitThatEndsAHandParkedBusyAgentByForceKeepsItParkedAndAReopenContinuesIt`.
+Tests: `shutdownstop_test.go`'s `TestAQuitThatEndsAHandParkedBusyAgentByForceKeepsItParkedAndAReopenLeavesItParked`, `reopenmarks_test.go`'s
+`TestAHandParkInFlightAtAParkingQuitIsMarkedParkedWhateverItsTurnIsDoing` (a `/quit` in flight stays working).
 
 ## BUG-107 — `⌃Q` over a fleet with nothing live sometimes said "Could not confirm" after parking fine
 
@@ -2349,7 +2352,9 @@ clears them, and every ending goes through it. Tests: `askreplay_test.go` (the a
 
 **Found 2026-12-29** (triage). `stateLocked` has read claude's own state word since 2026-12-23, but the resume's readiness (`limited()`,
 `sendResume`) did not: a login or a reset landing while claude ran a turn of its own (a background shell's ending woke it) wrote a `continue`
-into it. **Fixed:** one `betweenTurnsLocked` (nothing owed, no ask or tool, claude not running or asking) for both, and claude's `idle` word
-nudges the resume goroutine for a stopped agent, since the turn's result, which already did, arrives before it. Tests: `resumeturn_e2e_test.go`
+into it. **Fixed:** one `betweenTurnsLocked` (nothing owed, no ask or tool, and no turn claude began after the stop) for both, and claude's `idle` word
+nudges the resume goroutine for a stopped agent, since the turn's result, which already did, arrives before it. Only a `running` word *after* the
+stop holds a resume (`claudeBusyAt`): no recording shows claude following a limit's or an unreachable API's failure with `idle`
+(`2026-12-23-session-state-findings.md` lists both under "Not observed"), and the failed turn's own `running` must never hold the resume it caused. Tests: `resumeturn_e2e_test.go`
 (the unit pair, and end to end the `limitself` fake: a login mid-turn holds, the idle word lets it go; the nudge's mutation is caught only with
 the result and the idle word apart, which the test places).

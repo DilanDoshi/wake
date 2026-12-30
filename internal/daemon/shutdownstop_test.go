@@ -226,8 +226,9 @@ func TestWakeStopWithdrawsAnOutstandingAskRatherThanDenyingIt(t *testing.T) {
 // left to write the interrupt to. The quit waits out the grace for the turn and,
 // if it outlasts it, ends the agent by force - and keeps the park the operator asked
 // for: a --resume closes a turn a kill cut (resume-killed.jsonl), so the session is
-// booked as it was left, working, and the reopen sends it the continue (BUG-106).
-func TestAQuitThatEndsAHandParkedBusyAgentByForceKeepsItParkedAndAReopenContinuesIt(t *testing.T) {
+// booked parked, as the operator left it, and the reopen brings back a ▪ row and
+// sends it nothing (BUG-106).
+func TestAQuitThatEndsAHandParkedBusyAgentByForceKeepsItParkedAndAReopenLeavesItParked(t *testing.T) {
 	socket := tempSocket(t)
 	fakeClaudeOnPath(t, "busy")
 	plantTranscript(t, idAlpha)
@@ -244,15 +245,15 @@ func TestAQuitThatEndsAHandParkedBusyAgentByForceKeepsItParkedAndAReopenContinue
 	c.awaitClose() // the book is read from here on: the kept park is in it by now
 	got, ok := bookedLeft(t, socket)[idAlpha]
 	d.waitForExit(t)
-	if !ok || got != leftWorking {
+	if !ok || got != leftParked {
 		t.Fatalf("the hand-parked agent a quit had to end by force is booked %q (in book: %v), want it parked as %q",
-			got, ok, leftWorking)
+			got, ok, leftParked)
 	}
 
 	fakeClaudeOnPath(t, reopenScript)
 	log := reopenLog(t)
 	r := reopened(t, socket)
+	r.awaitState(idAlpha, rpc.StateParked)                            // a ▪ row, not a woken agent
 	r.send(rpc.Frame{Kind: rpc.FrameRoomHistory, SessionID: idAlpha}) // what the window asks of every agent
-	r.awaitResumed(idAlpha)
-	until(t, "the reopen's continue", func() bool { return slices.Equal(turnsLogged(log), []string{loggedReopening}) })
+	stays(t, log)                                                     // and nothing is sent to the operator's parked agent
 }
