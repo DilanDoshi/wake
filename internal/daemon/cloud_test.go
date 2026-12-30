@@ -269,8 +269,9 @@ func TestForgettingACloudAgentFreesItsNameAndSaysItKeepsRunning(t *testing.T) {
 	if !strings.Contains(f.Text, "https://claude.ai/code/session_01Fake") {
 		t.Fatalf("the sentence names no address to stop it at: %q", f.Text)
 	}
-	if _, ok := cloudRow(c.status(), id); ok {
-		t.Fatal("the row is still in the report")
+	// Gone as a live row: a window drops it on the ending the daemon leaves in its place.
+	if row, ok := cloudRow(c.status(), id); !ok || row.State != rpc.StateEnded {
+		t.Fatalf("after the quit the report has %+v (listed %v), want the row ended", row, ok)
 	}
 	attachCloud(t, c, "nora") // the name is free
 	if fake.closed == 0 {
@@ -351,7 +352,7 @@ func TestAStartGivesTheAgentItsInstructionsRulesAndTaskAsOneFirstMessage(t *test
 		t.Fatalf("started %d sessions, want 1", len(fake.started))
 	}
 	cfg := fake.started[0]
-	if cfg.Name != "nora" || cfg.Environment != "env_01" {
+	if !strings.HasPrefix(cfg.Name, "nora-") || len(cfg.Name) != len("nora-")+6 || cfg.Environment != "env_01" {
 		t.Fatalf("start config = %+v", cfg)
 	}
 	if strings.HasPrefix(cfg.Message, "-") {
@@ -589,5 +590,134 @@ func TestACloudEnvironmentIsOneBoundedTokenBecauseItGoesOntoClaudesCommandLine(t
 	})
 	if len(fake.started) != 0 {
 		t.Fatal("a cloud session was started with an environment that is an option")
+	}
+}
+
+func TestTwoCloudSessionsOfOneNameAreStartedUnderTitlesOfTheirOwn(t *testing.T) {
+	fake := installFakeCloud(t)
+	d := startDaemon(t)
+	c := attach(t, d.socket)
+	a := startCloud(t, c, "nora", rpc.CloudFrame{Task: "x"})
+	c.await("the first", func(f rpc.Frame) bool { _, ok := statusRow(f, a); return ok })
+	c.send(rpc.Frame{Kind: rpc.FrameStop, SessionID: a}) // the name comes round again
+	b := startCloud(t, c, "nora", rpc.CloudFrame{Task: "y"})
+	c.await("the second", func(f rpc.Frame) bool { _, ok := statusRow(f, b); return ok })
+	if len(fake.started) != 2 || fake.started[0].Name == fake.started[1].Name {
+		t.Fatalf("titles %q and %q: a listing that finds a session by title needs them apart", fake.started[0].Name, fake.started[1].Name)
+	}
+}
+
+func TestAnAttachedSessionIsFoundUnderTheTitleItWasGivenAndHearsItsTask(t *testing.T) {
+	fake := installFakeCloud(t)
+	d := startDaemon(t)
+	c := attach(t, d.socket)
+	id := uuid.NewString()
+	c.send(rpc.Frame{Kind: rpc.FrameSpawn, SessionID: id, Text: "nora", Dir: t.TempDir(),
+		Cloud: &rpc.CloudFrame{Attach: "session_01Fake", Title: "Fix the redirect", Task: "carry on from here"}})
+	c.await("attached", func(f rpc.Frame) bool { _, ok := statusRow(f, id); return ok })
+	fake.setRows(core.CloudRow{Name: "Fix the redirect", State: core.CloudRunning})
+	c.await("working and known under its own title", func(f rpc.Frame) bool {
+		row, ok := statusRow(f, id)
+		return ok && row.State == rpc.StateWorking && row.Cloud.StateKnown
+	})
+	cloudWaitFor(t, "the task sent", func() bool { return len(fake.sentTexts()) == 1 })
+	if got := fake.sentTexts()[0]; got != "session_01Fake: carry on from here" {
+		t.Fatalf("sent %q", got)
+	}
+}
+
+func TestACloudSpawnWordsAreFencedByTheDaemonToo(t *testing.T) {
+	installFakeCloud(t)
+	d := startDaemon(t)
+	c := attach(t, d.socket)
+	for _, tc := range []struct {
+		name  string
+		frame rpc.Frame
+		want  string
+	}{
+		{"an effort that is none", rpc.Frame{Effort: "loud", Cloud: &rpc.CloudFrame{}}, `"loud" is not an effort level`},
+		{"a task with a control character", rpc.Frame{Cloud: &rpc.CloudFrame{Task: "go\x1b[31m"}}, "a task has no control characters"},
+		{"a task too long", rpc.Frame{Cloud: &rpc.CloudFrame{Task: strings.Repeat("x", cloudTaskMax+1)}}, "a cloud agent's task is at most"},
+		{"an attach with instructions", rpc.Frame{Cloud: &rpc.CloudFrame{Attach: "session_01Fake", Instructions: "/x"}}, "an attached session is already running"},
+		{"a title with a start", rpc.Frame{Cloud: &rpc.CloudFrame{Title: "x"}}, "a title goes only with an attach"},
+	} {
+		f := tc.frame
+		f.Kind, f.SessionID, f.Text, f.Dir = rpc.FrameSpawn, uuid.NewString(), "kit", t.TempDir()
+		c.send(f)
+		c.await(tc.name, func(fr rpc.Frame) bool { return fr.Kind == rpc.FrameError && strings.Contains(fr.Text, tc.want) })
+	}
+}
+
+func TestCloudAgentsAreHeldToTheFleetsCap(t *testing.T) {
+	installFakeCloud(t)
+	d := startDaemon(t)
+	c := attach(t, d.socket)
+	c.send(rpc.Frame{Kind: rpc.FrameSetMaxAgents, MaxAgents: 2})
+	attachCloud(t, c, "nora")
+	luca := uuid.NewString()
+	c.send(rpc.Frame{Kind: rpc.FrameSpawn, SessionID: luca, Text: "luca", Dir: t.TempDir(), Cloud: &rpc.CloudFrame{Attach: "session_01Second"}})
+	c.await("luca", func(f rpc.Frame) bool { _, ok := statusRow(f, luca); return ok })
+	c.send(rpc.Frame{Kind: rpc.FrameSpawn, SessionID: uuid.NewString(), Text: "maya", Dir: t.TempDir(), Cloud: &rpc.CloudFrame{Attach: "session_01Third"}})
+	c.await("refused at the cap", func(f rpc.Frame) bool {
+		return f.Kind == rpc.FrameError && strings.Contains(f.Text, "2 cloud agents are already here, which is this fleet's cap")
+	})
+}
+
+func TestACloudAgentHasNoCommandsAndTheAskIsAnsweredNotRefused(t *testing.T) {
+	installFakeCloud(t)
+	d := startDaemon(t)
+	c := attach(t, d.socket)
+	id := attachCloud(t, c, "nora")
+	c.send(rpc.Frame{Kind: rpc.FrameCommandNotes, SessionID: id})
+	c.await("an empty answer", func(f rpc.Frame) bool { return f.Kind == rpc.FrameCommandNotesReply && f.SessionID == id })
+}
+
+func TestMainChatsRestoreIsNoOneReadingACloudConversation(t *testing.T) {
+	fake := installFakeCloud(t)
+	fake.copies = [][]string{transcriptLines(t, "cloud-teleport-running.jsonl")}
+	socket := tempSocket(t)
+	d := startDaemonOn(t, socket)
+	c := attach(t, d.socket)
+	id := attachCloud(t, c, "nora")
+	c.close()
+	d.stop(t)
+	fake.mu.Lock()
+	fake.copied = 0
+	fake.copyRepos = nil
+	fake.mu.Unlock()
+	// A restart, a window that only restores main chat: nothing is copied for it.
+	d2 := startDaemonOn(t, socket)
+	c2 := attach(t, d2.socket)
+	c2.send(rpc.Frame{Kind: rpc.FrameRoomHistory, SessionID: id})
+	c2.await("the restore answered", func(f rpc.Frame) bool { return f.Kind == rpc.FrameRoomHistoryReply })
+	time.Sleep(300 * time.Millisecond)
+	fake.mu.Lock()
+	defer fake.mu.Unlock()
+	if fake.copied > 1 { // at most the one a young row is owed
+		t.Fatalf("a restore of main chat copied the conversation %d times", fake.copied)
+	}
+}
+
+func TestASettingsFileThatCannotBeReadIsNotOverwritten(t *testing.T) {
+	fake := installFakeCloud(t)
+	_ = fake
+	file := os.Getenv(cloudSettingsFileEnv)
+	if err := os.WriteFile(file, []byte(`{"instructions": "/a",`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	d := startDaemon(t)
+	c := attach(t, d.socket)
+	c.send(rpc.Frame{Kind: rpc.FrameCloudConfig, Cloud: &rpc.CloudFrame{Setting: rpc.CloudSettingSaveDir, Value: "/tmp/x"}})
+	c.await("refused", func(f rpc.Frame) bool {
+		return f.Kind == rpc.FrameError && strings.Contains(f.Text, "cannot be read")
+	})
+	if raw, _ := os.ReadFile(file); string(raw) != `{"instructions": "/a",` {
+		t.Fatalf("the hand edit was overwritten: %q", raw)
+	}
+}
+
+func TestTheMachinesSettingsAndAFleetsBookNeverShareAFile(t *testing.T) {
+	if cloudSettingsName == cloudBookName {
+		t.Fatal("the unnamed fleet's directory is the machine's: one name for both would make a book of the settings")
 	}
 }

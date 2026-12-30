@@ -154,14 +154,27 @@ func columns(live []rpc.SessionStatus) lineWidths {
 	for _, s := range live {
 		w.id = max(w.id, len(s.ID))
 		w.who = max(w.who, len(title(s)))
-		w.state = max(w.state, len(s.State))
+		w.state = max(w.state, len(stateWord(s)))
 	}
 	return w
 }
 
+// stateUnknown is the word for a cloud agent claude has said nothing of yet: the daemon reports it
+// idle on the wire (it has no better local state), and a manager acts on what it is told, so it is
+// never told idle.
+const stateUnknown = "unknown"
+
+// stateWord is the state a model is told of a session.
+func stateWord(s rpc.SessionStatus) string {
+	if s.Cloud != nil && !s.Cloud.StateKnown {
+		return stateUnknown
+	}
+	return s.State
+}
+
 func agentLine(s rpc.SessionStatus, w lineWidths) string {
 	return oneLine(fmt.Sprintf("%-*s  %-*s  %-*s  %s",
-		w.id, s.ID, w.who, title(s), w.state, s.State, activity(s)), agentLineMax)
+		w.id, s.ID, w.who, title(s), w.state, stateWord(s), activity(s)), agentLineMax)
 }
 
 // title is `peter <> api-v2`, or a bare name where the daemon could not name
@@ -274,7 +287,7 @@ func statusReport(s rpc.SessionStatus) string {
 		title(s),
 		"id: " + s.ID,
 		"directory: " + s.Dir,
-		"state: " + s.State,
+		"state: " + stateWord(s),
 		"quiet for: " + (time.Duration(s.QuietMS) * time.Millisecond).Round(time.Second).String(),
 	}
 	if s.Effort != "" {

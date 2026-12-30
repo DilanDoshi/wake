@@ -29,6 +29,12 @@ const (
 	// answers in a fraction of a second, so one past this is hung.
 	cloudHelperDeadline = 10 * time.Second
 	cloudHelperRequest  = "wake-cloud-remote"
+	// cloudHelperAsks is how many listings one helper answers before it is replaced: a
+	// local command's reply stays in the session's memory, so a helper asked every 5 s would
+	// grow for as long as a window stays open.
+	cloudHelperAsks = 360
+	// cloudHelperOffWait is how long a helper being ended is given to turn Remote Control off.
+	cloudHelperOffWait = 1500 * time.Millisecond
 )
 
 // cloudHelper is the process and the lines it printed.
@@ -38,6 +44,7 @@ type cloudHelper struct {
 	stdin io.WriteCloser
 	lines chan []byte
 	done  chan struct{}
+	asks  int
 }
 
 // rows asks the helper for the listing, starting it first if it is not running.
@@ -45,12 +52,17 @@ type cloudHelper struct {
 func (h *cloudHelper) rows(ctx context.Context, start func(context.Context) (*exec.Cmd, error)) ([]core.CloudRow, error) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
+	if h.cmd != nil && h.asks >= cloudHelperAsks {
+		h.stopLocked() // worn out: the next listing starts a new one
+	}
 	if h.cmd == nil {
+		h.asks = 0
 		if err := h.startLocked(ctx, start); err != nil {
 			h.stopLocked()
 			return nil, err
 		}
 	}
+	h.asks++
 	rows, err := h.askLocked(ctx)
 	if err != nil {
 		h.stopLocked()
@@ -129,7 +141,12 @@ func (h *cloudHelper) askLocked(ctx context.Context) ([]core.CloudRow, error) {
 // awaitLocked reads the helper's events until done says it has seen its answer, the
 // deadline passes, the helper ends or ctx is cancelled.
 func (h *cloudHelper) awaitLocked(ctx context.Context, done func(core.Event) (bool, error)) error {
-	timer := time.NewTimer(cloudHelperDeadline)
+	return h.awaitUntilLocked(ctx, cloudHelperDeadline, done)
+}
+
+// awaitUntilLocked is awaitLocked with its own bound.
+func (h *cloudHelper) awaitUntilLocked(ctx context.Context, bound time.Duration, done func(core.Event) (bool, error)) error {
+	timer := time.NewTimer(bound)
 	defer timer.Stop()
 	for {
 		select {
@@ -180,6 +197,7 @@ func (h *cloudHelper) stopLocked() {
 	if h.cmd == nil {
 		return
 	}
+	h.turnOffLocked()
 	if h.stdin != nil {
 		_ = h.stdin.Close()
 	}
@@ -189,4 +207,21 @@ func (h *cloudHelper) stopLocked() {
 	}
 	_ = h.cmd.Wait()
 	h.cmd, h.stdin, h.lines = nil, nil, nil
+}
+
+// turnOffLocked asks the helper to leave Remote Control, and waits a moment for it to: the
+// session is listed in the Claude app while it is on, and a killed one stays listed for a while.
+func (h *cloudHelper) turnOffLocked() {
+	off, err := core.EncodeRemoteControlOff(cloudHelperRequest+"-off", core.CloudHelperName)
+	if err != nil || h.stdin == nil || h.lines == nil {
+		return
+	}
+	if _, err := h.stdin.Write(off); err != nil {
+		return
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), cloudHelperOffWait)
+	defer cancel()
+	_ = h.awaitUntilLocked(ctx, cloudHelperOffWait, func(ev core.Event) (bool, error) {
+		return ev.Kind == core.KindControlReceipt && ev.RequestID == cloudHelperRequest+"-off", nil
+	})
 }

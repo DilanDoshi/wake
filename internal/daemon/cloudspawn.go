@@ -22,6 +22,32 @@ import (
 // since it goes onto claude's command line.
 var cloudEnvironmentID = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$`)
 
+// cloudTaskMax bounds the task: it travels as part of one argument of claude's command line, whose
+// limit is 128 KB on Linux, and the instructions file (cloudInstructionsMax) and Wake's rules ride in it too.
+const cloudTaskMax = 32 << 10
+
+// cloudWordsRefusal is why the words a cloud spawn carries cannot be used, or "".
+func (s *server) cloudWordsRefusal(f rpc.Frame) string {
+	c := f.Cloud
+	switch {
+	case c.Environment != "" && !cloudEnvironmentID.MatchString(c.Environment):
+		return fmt.Sprintf("%q is not a cloud environment's id", c.Environment)
+	case len(c.Task) > cloudTaskMax:
+		return fmt.Sprintf("a cloud agent's task is at most %d KB", cloudTaskMax>>10)
+	case strings.ContainsFunc(c.Task, func(r rune) bool { return r < ' ' && r != '\n' && r != '\t' }):
+		return "a task has no control characters but a line break and a tab"
+	case f.Effort != "" && !core.ValidEffort(f.Effort):
+		return fmt.Sprintf("%q is not an effort level", f.Effort)
+	case f.Model != "" && !core.ValidModel(f.Model):
+		return fmt.Sprintf("%q is not a model", f.Model)
+	case c.Attach != "" && (c.Environment != "" || c.Instructions != ""):
+		return "an attached session is already running: it takes no environment and no instructions, only a task to send it"
+	case c.Title != "" && (c.Attach == "" || len(c.Title) > 100 || strings.ContainsFunc(c.Title, func(r rune) bool { return r < ' ' || r == 0x7f })):
+		return "a title goes only with an attach, one line of at most 100 characters"
+	}
+	return ""
+}
+
 // cloudSpawnRefusal is why a cloud spawn cannot be taken, before a name is claimed
 // or a process started, or "".
 func (s *server) cloudSpawnRefusal(f rpc.Frame) string {
@@ -40,8 +66,11 @@ func (s *server) cloudSpawnRefusal(f rpc.Frame) string {
 		f.MaxBudgetUSD != "" || f.FallbackModel != "" || f.AllowBypass:
 		return "a cloud agent takes none of --worktree, --add-dir, --debug, --max-budget-usd, --fallback-model or --bypass-permissions: it runs on Claude's machines, not Wake's"
 	}
-	if e := f.Cloud.Environment; e != "" && !cloudEnvironmentID.MatchString(e) {
-		return fmt.Sprintf("%q is not a cloud environment's id", e)
+	if why := s.cloudWordsRefusal(f); why != "" {
+		return why
+	}
+	if n, limit := len(s.cloud().ids()), s.agentCap(); n >= limit {
+		return fmt.Sprintf("%d cloud agents are already here, which is this fleet's cap (--max-agents raises it, up to %d): each uses the plan until it is stopped in the Claude app. /quit forgets one here", n, rpc.MaxAgentsCeiling)
 	}
 	for _, p := range []string{f.Cloud.Instructions, f.Cloud.SaveDir} {
 		if p == "" {
@@ -66,8 +95,13 @@ func (s *server) cloudSpawn(c *client, f rpc.Frame) {
 func (s *server) runCloudSpawn(c *client, f rpc.Frame) {
 	name, err := s.claimName(f.Text)
 	if err != nil {
-		c.enqueue(errorFrame(f.SessionID, err.Error()))
+		s.broadcast(errorFrame(f.SessionID, err.Error()))
 		return
+	}
+	cl := s.cloud()
+	if f.Cloud.Attach == "" { // one `claude --cloud` under a terminal at a time
+		cl.startMu.Lock()
+		defer cl.startMu.Unlock()
 	}
 	row, err := s.newCloudRow(f, name)
 	if err != nil {
@@ -77,10 +111,22 @@ func (s *server) runCloudSpawn(c *client, f rpc.Frame) {
 		s.broadcast(errorFrame(f.SessionID, err.Error()))
 		return
 	}
-	s.cloud().add(row)
+	snap := row.copied()
+	cl.add(row)
 	s.pushStatus()
 	s.cloudKick()
-	s.settleCloudModel(c, row, f)
+	s.settleCloudModel(c, snap, f)
+}
+
+// cloudTitle is the title a new session is given in the cloud: the name and a few characters of
+// its id. The listing that tells its state finds it by title, so two sessions - one of this fleet's
+// names come round again, one of another fleet - must not share one.
+func cloudTitle(name, id string) string {
+	short := strings.ReplaceAll(id, "-", "")
+	if len(short) > 6 {
+		short = short[:6]
+	}
+	return name + "-" + short
 }
 
 // newCloudRow is the row for a spawn: an attached session as named, or a new one as
@@ -92,7 +138,7 @@ func (s *server) newCloudRow(f rpc.Frame, name string) (*cloudAgent, error) {
 		return nil, err
 	}
 	rec := cloudRecord{
-		ID: f.SessionID, Name: name, Title: name, Dir: dir, Label: labelFor(dir, nil),
+		ID: f.SessionID, Name: name, Title: cloudTitle(name, f.SessionID), Dir: dir, Label: labelFor(dir, nil),
 		Repo: originRepo(dir), SaveDir: f.Cloud.SaveDir, Started: timeNow(),
 	}
 	if team != "" {
@@ -106,15 +152,18 @@ func (s *server) newCloudRow(f rpc.Frame, name string) (*cloudAgent, error) {
 		if other, taken := s.cloudWithClaudeID(id); taken {
 			return nil, fmt.Errorf("that cloud session is already here as %s", other)
 		}
-		rec.CloudID, rec.URL = id, "https://claude.ai/code/"+id
-		return &cloudAgent{cloudRecord: rec, seen: map[string]bool{}}, nil
+		rec.CloudID, rec.URL, rec.Title = id, "https://claude.ai/code/"+id, name
+		if f.Cloud.Title != "" {
+			rec.Title = f.Cloud.Title
+		}
+		return &cloudAgent{cloudRecord: rec}, nil
 	}
-	start, err := s.startCloud(f, name, dir)
+	start, err := s.startCloud(f, rec.Title, dir)
 	if err != nil {
 		return nil, err
 	}
 	rec.CloudID, rec.URL = start.ID, start.URL
-	return &cloudAgent{cloudRecord: rec, seen: map[string]bool{}}, nil
+	return &cloudAgent{cloudRecord: rec}, nil
 }
 
 // startCloud builds the first message, and starts the session with it.
@@ -171,19 +220,32 @@ func (s *server) cloudWithClaudeID(id string) (string, bool) {
 // what a cloud session started there ran on.
 func originRepo(dir string) string { return gitref.Origin(dir) }
 
-// settleCloudModel sends the /model and /effort a spawn asked for, once the
-// session exists. A refusal is told to the window that asked and changes nothing.
-func (s *server) settleCloudModel(c *client, row *cloudAgent, f rpc.Frame) {
-	// The model was given at the start; the effort can only follow it.
-	for _, cmd := range []string{commandWith(slashPrefix+"effort", f.Effort)} {
-		if cmd == "" {
+// settleCloudModel sends what a spawn asked for once the session exists: the effort (the
+// model rode the start) and, for an attached session, the task. A refusal is told to every
+// window, since the asker may be a manager whose connection has gone, and changes nothing.
+func (s *server) settleCloudModel(c *client, row cloudAgent, f rpc.Frame) {
+	words := []string{commandWith(slashPrefix+"effort", f.Effort)}
+	if f.Cloud.Attach != "" {
+		words = append(words, strings.TrimSpace(f.Cloud.Task))
+	}
+	for _, text := range words {
+		if text == "" {
 			continue
 		}
-		if err := s.sendCommand(s.life, row.copied(), cmd); err != nil {
-			c.enqueue(errorFrame(row.ID, fmt.Sprintf("%s started, but %q was not taken: %v", row.Name, cmd, err)))
+		if err := s.sendCommand(s.life, row, text); err != nil {
+			s.broadcast(errorFrame(row.ID, fmt.Sprintf("%s was started, but %q was not taken: %v", row.Name, oneLineText(text), err)))
 		}
 	}
 	s.pushStatus()
+}
+
+// oneLineText is words cut to one short line for a sentence.
+func oneLineText(text string) string {
+	line := strings.Join(strings.Fields(text), " ")
+	if len(line) > 60 {
+		line = line[:60] + "…"
+	}
+	return line
 }
 
 func commandWith(cmd, value string) string {

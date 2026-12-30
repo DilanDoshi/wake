@@ -195,3 +195,14 @@ func TestARefusedCopyNamesTheRepositoryItNeedsACheckoutOf(t *testing.T) {
 		}
 	}
 }
+
+func TestRemoteControlIsTurnedOffByTheSameRequest(t *testing.T) {
+	line, err := EncodeRemoteControlOff("r2", "wake-cloud")
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := `{"type":"control_request","request_id":"r2","request":{"subtype":"remote_control","enabled":false,"name":"wake-cloud"}}` + "\n"
+	if string(line) != want {
+		t.Fatalf("EncodeRemoteControlOff = %q, want %q", line, want)
+	}
+}

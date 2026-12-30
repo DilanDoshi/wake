@@ -1,6 +1,6 @@
 package daemon
 
-// The machine's cloud settings, in ~/.wake/cloud.json: which file's text opens
+// The machine's cloud settings, in ~/.wake/cloud-settings.json: which file's text opens
 // every cloud agent's first message, and where conversations are saved. Beside
 // friends.json and timestamps.json, the machine's and not a fleet's, and read at
 // each use because the file is small and a hand edit should count at once.
@@ -17,13 +17,15 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
+	"time"
 	"unicode/utf8"
 
 	"github.com/DilanDoshi/wake/internal/rpc"
 )
 
 const (
-	cloudSettingsName = "cloud.json"
+	cloudSettingsName = "cloud-settings.json"
 	// cloudSettingsFileEnv names another file, for tests and for a machine that keeps
 	// its state elsewhere, as WAKE_TIMESTAMPS_FILE does.
 	cloudSettingsFileEnv = "WAKE_CLOUD_FILE"
@@ -39,7 +41,24 @@ type cloudSettings struct {
 	SaveDir      string            `json:"save_dir,omitempty"`
 }
 
-type cloudSettingsFile struct{ path string }
+// cloudSettingsFile is the file and what was last read of it, so a report that asks for the
+// settings (every one does) reads the file again only when it has changed.
+type cloudSettingsFile struct {
+	path string
+	mu   *sync.Mutex
+	last *cloudSettingsRead
+}
+
+type cloudSettingsRead struct {
+	at   time.Time
+	size int64
+	c    cloudSettings
+	err  error
+}
+
+func newCloudSettingsFile(path string) cloudSettingsFile {
+	return cloudSettingsFile{path: path, mu: &sync.Mutex{}, last: &cloudSettingsRead{}}
+}
 
 // cloudSettingsPath is where the settings live.
 func cloudSettingsPath() string {
@@ -53,24 +72,47 @@ func cloudSettingsPath() string {
 	return filepath.Join(root, cloudSettingsName)
 }
 
-// load reads the settings; a missing or unreadable file is none.
+// load reads the settings; a missing file is none, and an unreadable one is none too, said
+// once per change of the file.
 func (f cloudSettingsFile) load() cloudSettings {
-	var c cloudSettings
+	c, _ := f.read()
+	return c
+}
+
+// read is the settings and, for a file that exists and cannot be read, why.
+func (f cloudSettingsFile) read() (cloudSettings, error) {
+	var none cloudSettings
 	if f.path == "" {
-		return c
+		return none, nil
 	}
-	data, err := os.ReadFile(f.path)
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	info, err := os.Stat(f.path)
 	if err != nil {
-		if !os.IsNotExist(err) {
-			logf("wake: cannot read the cloud settings %s: %v", f.path, err)
-		}
-		return c
+		f.last.at, f.last.size = time.Time{}, 0
+		return none, nil
+	}
+	if f.last.at.Equal(info.ModTime()) && f.last.size == info.Size() {
+		return f.last.c, f.last.err
+	}
+	c, err := readCloudSettings(f.path)
+	*f.last = cloudSettingsRead{at: info.ModTime(), size: info.Size(), c: c, err: err}
+	if err != nil {
+		logf("wake: cloud settings %s are unreadable and are ignored: %v", f.path, err)
+	}
+	return c, err
+}
+
+func readCloudSettings(path string) (cloudSettings, error) {
+	var c cloudSettings
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return cloudSettings{}, err
 	}
 	if err := json.Unmarshal(data, &c); err != nil {
-		logf("wake: cloud settings %s are unreadable and are ignored: %v", f.path, err)
-		return cloudSettings{}
+		return cloudSettings{}, err
 	}
-	return c
+	return c, nil
 }
 
 // set changes one setting and writes the file. The fences are the same as the
@@ -85,7 +127,13 @@ func (f cloudSettingsFile) set(setting, team, value string) error {
 			return err
 		}
 	}
-	c := f.load()
+	// A file that exists and cannot be read is never overwritten: it may be a hand edit with a typo.
+	c, err := f.read()
+	if err != nil {
+		return fmt.Errorf("%s cannot be read (%v): fix or remove it, and the setting will be kept", f.path, err)
+	}
+	f.mu.Lock()
+	defer f.mu.Unlock()
 	switch setting {
 	case rpc.CloudSettingInstructions:
 		if team == "" {

@@ -36,7 +36,7 @@ proposed in the PR and not written into the spec.
   own rules (`daemon/cloudfirst.go`: no Claude attribution anywhere - a cloud agent adds a `Claude-Session` line and a "Generated
   with Claude Code" footer by default; never message or start a session on the operator's computer, which trips a trust card that
   locks Wake out of that session for good; a question can only be answered in the Claude app), then `Task:`. `--append-system-prompt`
-  is accepted and ignored by cloud sessions. The instructions path is the machine's, `~/.wake/cloud.json` (`WAKE_CLOUD_FILE`),
+  is accepted and ignored by cloud sessions. The instructions path is the machine's, `~/.wake/cloud-settings.json` (`WAKE_CLOUD_FILE`),
   never committed: a default and one per team, and `save_dir`.
 - **How it reports back:** the pull request is the report and its last message is a fixed shape (STATUS, PR, TESTS, OPEN QUESTIONS).
   No `SendMessage` to the Mac (the trust card), no pushed file (it clutters the branch). Wake reads the conversation back, and a PR

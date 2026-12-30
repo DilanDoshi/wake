@@ -55,6 +55,10 @@ type CloudFrame struct {
 	// the account's default.
 	Repo        string `json:"repo,omitempty"`
 	Environment string `json:"environment,omitempty"`
+	// Title is, with an attach, the title the session has in the cloud: the listing that
+	// tells a session's state carries titles and no ids, and an attached session's title is
+	// whatever the Claude app named it. Empty uses the name given to it here.
+	Title string `json:"title,omitempty"`
 	// Instructions overrides the instructions file for this one start; an
 	// absolute path, fenced by the daemon.
 	Instructions string `json:"instructions,omitempty"`

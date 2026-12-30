@@ -40,6 +40,7 @@ var removeFleetFile = os.Remove
 // FleetLeft is what a fleet's directory holds with no daemon answering.
 type FleetLeft struct {
 	Parked  []string // the park book's sessions, by name
+	Cloud   []string // the cloud book's agents, by name: they keep running in the cloud
 	Crashed bool     // roster rows or a park-ready file: its daemon died without stopping
 	Kept    []string // entries Wake does not remove, a directory with a trailing slash
 	Err     error    // a book or roster that could not be read, which is never an empty one
@@ -47,7 +48,7 @@ type FleetLeft struct {
 
 // Done is whether nothing in the fleet can come back.
 func (l FleetLeft) Done() bool {
-	return len(l.Parked) == 0 && !l.Crashed && len(l.Kept) == 0 && l.Err == nil
+	return len(l.Parked) == 0 && len(l.Cloud) == 0 && !l.Crashed && len(l.Kept) == 0 && l.Err == nil
 }
 
 // readFleetLeft reads dir strictly: loadParkBook takes an unreadable book for an
@@ -60,13 +61,17 @@ func readFleetLeft(dir string, own bool) FleetLeft {
 	for _, rec := range book {
 		left.Parked = append(left.Parked, rec.Name)
 	}
+	cloud, cerr := readRecords[cloudRecord](filepath.Join(dir, cloudBookName))
+	for _, rec := range cloud {
+		left.Cloud = append(left.Cloud, rec.Name)
+	}
 	roster, rerr := readRecords[record](filepath.Join(dir, rosterFileName))
 	_, perr := os.Lstat(filepath.Join(dir, parkReadyName))
 	left.Crashed = len(roster) > 0 || perr == nil
 	if errors.Is(perr, fs.ErrNotExist) {
 		perr = nil
 	}
-	left.Err = errors.Join(err, rerr, perr)
+	left.Err = errors.Join(err, cerr, rerr, perr)
 	if !own {
 		return left
 	}
@@ -154,7 +159,9 @@ type FleetEnd struct {
 	Name    string
 	Removed bool
 	Forgot  []string
-	Left    FleetLeft
+	// ForgotCloud are the cloud agents a stop found no daemon for and forgot: they keep running.
+	ForgotCloud []string
+	Left        FleetLeft
 }
 
 // RemoveFleet removes the named fleet at socket unless something in it can come
@@ -196,7 +203,7 @@ func removeFleetIn(root, socket string, forgetParked bool) (FleetEnd, error) {
 	defer func() { _ = lock.release() }()
 
 	left := readFleetLeft(dir, true)
-	if left.Crashed || len(left.Kept) > 0 || left.Err != nil || (len(left.Parked) > 0 && !forgetParked) {
+	if left.Crashed || len(left.Kept) > 0 || left.Err != nil || ((len(left.Parked) > 0 || len(left.Cloud) > 0) && !forgetParked) {
 		end.Left = left
 		return end, nil
 	}
@@ -208,6 +215,9 @@ func removeFleetIn(root, socket string, forgetParked bool) (FleetEnd, error) {
 	// the same, so they are named either way.
 	if _, gone := os.Lstat(filepath.Join(dir, parkBookName)); errors.Is(gone, fs.ErrNotExist) {
 		end.Forgot = left.Parked
+	}
+	if _, gone := os.Lstat(filepath.Join(dir, cloudBookName)); errors.Is(gone, fs.ErrNotExist) {
+		end.ForgotCloud = left.Cloud
 	}
 	if err != nil {
 		return end, err
@@ -235,7 +245,7 @@ func lockFleet(dir string) (*lockfile, error) {
 // removeFleetDir removes Wake's files from a done fleet's directory, then the
 // directory - never the tree, so anything that arrived meanwhile keeps it.
 func removeFleetDir(dir string) error {
-	if err := os.RemoveAll(filepath.Join(dir, cloudDirName)); err != nil {
+	if err := removeCloudDir(filepath.Join(dir, cloudDirName)); err != nil {
 		return fmt.Errorf("remove %s: %w", cloudDirName, err)
 	}
 	for _, file := range fleetFiles {
