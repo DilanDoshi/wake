@@ -70,13 +70,12 @@ func (a App) prs(arg string) (App, tea.Cmd) {
 	} else if agent, ok := a.conversationAgent(); ok {
 		aimed = agent.ID
 	}
-	a.statusUI, a.usageUI = StatusView{}, UsageView{} // one menu at a time
 	return a.openPRs(aimed)
 }
 
 // openPRs puts the view up and asks the daemon, which ends the ask an earlier view of this window left running.
 func (a App) openPRs(aimed string) (App, tea.Cmd) {
-	a = a.closePRs()
+	a = a.closeMenus() // one menu at a time; a view of this window's own ends its ask
 	a.prsSeq++
 	a.prsUI = PRsView{Up: true, Pane: a.focus, Agent: aimed, Req: "prs-" + strconv.Itoa(a.prsSeq)}
 	return a.askPRs()

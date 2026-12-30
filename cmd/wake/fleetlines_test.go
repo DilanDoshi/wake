@@ -16,6 +16,7 @@ import (
 
 	"github.com/DilanDoshi/wake/internal/daemon"
 	"github.com/DilanDoshi/wake/internal/rpc"
+	"github.com/DilanDoshi/wake/internal/testtmp"
 	"github.com/DilanDoshi/wake/internal/ui"
 )
 
@@ -31,7 +32,7 @@ var fleetLines = []struct{ fleet, reopen, status, stop string }{
 // they differ, and returns the socket a window opened under from holds.
 func fleetsHome(t *testing.T, from, to string) string {
 	t.Helper()
-	home, err := os.MkdirTemp("", "wakeh")
+	home, err := testtmp.New(testtmp.Home)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -269,7 +270,7 @@ func TestFleetsNamesTheWordForTheUnnamedFleet(t *testing.T) {
 // BUG-70: HOME=h is the working directory's h, so a fleet under it keeps its
 // name instead of reading as a socket set by hand.
 func TestAFleetUnderARelativeHomeKeepsItsName(t *testing.T) {
-	dir, err := os.MkdirTemp("", "wakeh")
+	dir, err := testtmp.New(testtmp.Home)
 	if err != nil {
 		t.Fatal(err)
 	}

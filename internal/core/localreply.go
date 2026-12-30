@@ -380,6 +380,16 @@ func unwrapSkillCall(s string) string {
 	return name
 }
 
+// isLocalCommandStdout reports whether user string content is one local command's output
+// envelope and nothing else, which claude writes as a user record though nobody typed it. Only
+// the bare string, as stripLocalCommandStdout reads it, and one pair of tags: every recorded
+// record has exactly one, and two envelopes in one string are not one.
+func isLocalCommandStdout(s string) bool {
+	t := strings.TrimSpace(s)
+	return strings.HasPrefix(t, localStdoutOpen) && strings.HasSuffix(t, localStdoutClose) &&
+		strings.Count(t, localStdoutOpen) == 1 && strings.Count(t, localStdoutClose) == 1
+}
+
 // IsLocalCommandRecord reports whether a transcript line is a built-in local
 // command's invocation (<command-name>/model</command-name>...): a user record
 // no one typed text into, which claude still counts as its newest turn when it
@@ -522,4 +532,54 @@ func peerEvent(base Event, body, name string) Event {
 		base.Text, base.RelaysOthers = strings.TrimSpace(text), true
 	}
 	return base
+}
+
+// The user records claude wrote itself, never the operator's turn, and the turns it starts with them.
+
+// wakeupLoop is the wakeup_source of a turn claude starts itself for a self-paced
+// loop's next iteration (loop-self-paced-end.jsonl:53).
+const wakeupLoop = "loop_wakeup"
+
+// claudeOwnMarks say claude wrote a user record itself, never the operator's turn (loop-wakeup-turn.jsonl).
+type claudeOwnMarks struct {
+	Meta         bool   `json:"isMeta"`
+	WakeupSource string `json:"wakeupSource"`
+	TurnOrigin   string `json:"turnOrigin"`
+}
+
+// scheduled: claude started this turn itself on a timer (a wakeup, a loop's next iteration).
+func (m claudeOwnMarks) scheduled() bool { return m.WakeupSource != "" || m.TurnOrigin == "scheduled" }
+
+func (m claudeOwnMarks) claimed() bool { return m.Meta || m.scheduled() }
+
+// claudesTurn takes the operator's turn out of such a record. One that started a turn is restored as
+// the started state the live stream gives it (a loop's: LoopWakeup); an isMeta record starts none unless it
+// is scheduled or from a peer (a subagent's hand-back, whose text is no cross-session message, so it
+// decodes to a user turn here), and that start is Uncounted: no recording shows claude counts an isMeta record for a rewind.
+func (m claudeOwnMarks) claudesTurn(events []Event, fromPeer bool) []Event {
+	out, started := make([]Event, 0, len(events)), false
+	for _, ev := range events {
+		switch {
+		case ev.Kind != KindUserText || ev.Notice != "":
+			out = append(out, ev)
+		case (m.scheduled() || fromPeer) && !started:
+			ev.Kind, ev.Text, ev.LoopWakeup, ev.Uncounted, started = KindMessageState, "started", m.WakeupSource == wakeupLoop, m.Meta, true
+			out = append(out, ev)
+		}
+	}
+	return out
+}
+
+// notificationStart is the started turn a task notification's record is: claude writes one at the top level of
+// the transcript when a background task ends and it is idle, and the turn that follows is its own. A subagent's own
+// is no turn of the session's, and no record but a user's is one. Uncounted, as an isMeta wakeup's (claudesTurn).
+func notificationStart(recordType, uuid, timestamp string, sidechain bool) []Event {
+	if sidechain || recordType != "user" {
+		return nil
+	}
+	ev := Event{Kind: KindMessageState, Text: "started", MessageID: uuid, Uncounted: true}
+	if at, err := time.Parse(time.RFC3339, timestamp); err == nil {
+		ev.At = at
+	}
+	return []Event{ev.contained()}
 }

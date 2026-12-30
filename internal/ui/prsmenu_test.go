@@ -185,6 +185,9 @@ func TestWhenGhCannotBeAskedTheViewSaysSoPlainlyAndStillListsWhatWasPrinted(t *t
 				t.Errorf("%s: the view does not say %q:\n%s", problem, w, out)
 			}
 		}
+		if strings.Contains(out, "Showing what GitHub last said") {
+			t.Errorf("%s: the view says it shows the last answers and has none:\n%s", problem, out)
+		}
 	}
 }
 
@@ -903,5 +906,76 @@ func TestTheViewFiltersAnAgentsNameItself(t *testing.T) {
 		if err := frameHoldsNoControlCharacter(box); err != nil {
 			t.Errorf("%q reaches the terminal through the view's agent column: %v", class, err)
 		}
+	}
+}
+
+// A signed-out gh answers nothing, so an `r` that threw away the last answers left every row reading `status
+// unavailable` where it had read what GitHub said a moment before. The daemon now replays what it holds of each,
+// marked stale, ahead of the end of the ask; the view keeps them, draws their titles dim and says why (BUG-111).
+func TestRWithGhSignedOutKeepsWhatGitHubLastSaidAndSaysItIsStale(t *testing.T) {
+	a, rec, _ := prsOpened(t, 160, 40)
+	rec.taken(t)
+	a, cmd := pressKey(a, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("r")})
+	drainBatch(cmd)
+	req := a.prsUI.Req
+	if strings.Contains(shown(a), "Showing what GitHub last said") {
+		t.Fatalf("setup: the words came before any stale answer:\n%s", shown(a))
+	}
+	for _, pr := range []rpc.PR{widgets1, site2, widgets3} { // #4 was never answered: the daemon replays nothing for it
+		ans := openAnswer(pr, "Title of "+prsRef(pr))
+		ans.Stale = true
+		a = a.applyFrame(prsReply(req, ans))
+	}
+	a = a.applyFrame(prsEnd(req, rpc.PRProblemAuth))
+
+	out := shown(a)
+	for _, pr := range []rpc.PR{widgets1, site2, widgets3} {
+		if !strings.Contains(out, "Title of "+prsRef(pr)) {
+			t.Errorf("after r with gh signed out the view lost what it knew of %s:\n%s", prsRef(pr), out)
+		}
+	}
+	for _, want := range []string{"gh is not signed in", "Showing what GitHub last said", "status unavailable"} {
+		if strings.Count(out, want) != 1 {
+			t.Errorf("the view says %q %d times, want once:\n%s", want, strings.Count(out, want), out)
+		}
+	}
+	for _, r := range a.prRows() {
+		if _, st := (prsColumns{}).title(r); r.ans.Stale && st.GetForeground() != HintStyle.GetForeground() {
+			t.Errorf("%s is stale and its title is drawn in %v, want the dim colour", r.pr.Key(), st.GetForeground())
+		}
+	}
+}
+
+// Fresh answers say nothing of the last ask: no words, a title in the text's own colour.
+func TestAFreshAnswerIsNotDrawnStale(t *testing.T) {
+	a, _, _ := prsOpened(t, 160, 40)
+	if out := shown(a); strings.Contains(out, "Showing what GitHub last said") {
+		t.Errorf("a view of fresh answers says it shows the last ones:\n%s", out)
+	}
+	_, st := prsColumns{}.title(a.prRows()[0])
+	if st.GetForeground() != TextStyle.GetForeground() {
+		t.Errorf("an open PR's fresh answer is drawn in %v, want the text colour", st.GetForeground())
+	}
+}
+
+// The words about the last answers belong to a stale row on show: dismiss the last one and they go.
+func TestTheStaleWordsGoWithTheLastStaleRowDismissed(t *testing.T) {
+	a, rec, _ := prsOpened(t, 160, 40)
+	rec.taken(t)
+	a, cmd := pressKey(a, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("r")})
+	drainBatch(cmd)
+	req := a.prsUI.Req
+	stale := openAnswer(widgets1, "Title of "+prsRef(widgets1))
+	stale.Stale = true
+	a = a.applyFrame(prsReply(req, stale))
+	a = a.applyFrame(prsEnd(req, rpc.PRProblemAuth))
+	if out := shown(a); !strings.Contains(out, "Showing what GitHub last said") {
+		t.Fatalf("setup: a stale row is drawn and the view does not say so:\n%s", out)
+	}
+
+	a, _ = pressKey(a, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("d")}) // the top row: #1, the only answered one
+	out := shown(a)
+	if strings.Contains(out, "Showing what GitHub last said") || !strings.Contains(out, "gh is not signed in") {
+		t.Errorf("with its one stale row dismissed the view reads:\n%s", out)
 	}
 }

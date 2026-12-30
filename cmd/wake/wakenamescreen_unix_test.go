@@ -15,6 +15,7 @@ import (
 	"testing"
 
 	"github.com/DilanDoshi/wake/internal/daemon"
+	"github.com/DilanDoshi/wake/internal/testtmp"
 )
 
 func TestWakeNameRenamesTheFleetOnARealScreen(t *testing.T) {
@@ -134,7 +135,7 @@ func renamedAtlas(t *testing.T) (*screen, string) {
 // scratchHome is a HOME of the test's own, short enough for a fleet's socket.
 func scratchHome(t *testing.T) string {
 	t.Helper()
-	home, err := os.MkdirTemp("", "wakeh")
+	home, err := testtmp.New(testtmp.Home)
 	if err != nil {
 		t.Fatal(err)
 	}

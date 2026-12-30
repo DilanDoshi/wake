@@ -230,17 +230,30 @@ func (s *server) resumeReopened() {
 
 // markLeft notes what this agent is doing as a parking quit begins, by the
 // state the roster draws: a turn open, a blocked ask included, is working. An
-// ended agent has nothing to bring back and is left unmarked.
+// ended agent has nothing to bring back and is left unmarked. An agent the
+// operator parked by hand is parked, whatever its turn is still doing.
 func (a *agent) markLeft() {
 	a.mu.Lock()
 	defer a.mu.Unlock()
+	// A ⌃C park already in flight, stdin closed behind a turn still running, cannot be
+	// interrupted: the quit waits out the grace and, if the turn outlasts it, ends the
+	// agent by force and keeps the park (BUG-106; endForShutdown). It is booked
+	// parked, a ▪ row on the reopen, with nothing sent: the operator parked it.
+	a.handParked = a.parking && a.stopped && !a.ended
+	defer func() {
+		if a.handParked {
+			a.left = leftParked
+		}
+	}()
 	switch a.stateLocked(time.Now()) {
 	case rpc.StateParked:
 		a.left = leftParked
 	case rpc.StateIdle:
 		a.left = leftIdle
-		if a.reopenFor != nil || a.limit.reopened {
-			a.left = leftWorking // woken to continue, its history not yet read: the continue is still owed
+		if a.reopenFor != nil || a.limit.stopped() {
+			// Its continue is still owed: a reopened one's history is not yet read, and a limit's or an
+			// unreachable API's resume lives in this daemon's memory alone, so the next daemon owes it.
+			a.left = leftWorking
 		}
 	case rpc.StateWorking, rpc.StateBlocked, rpc.StateSilent:
 		a.left = leftWorking

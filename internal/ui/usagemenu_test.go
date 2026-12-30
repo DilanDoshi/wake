@@ -326,15 +326,17 @@ func TestAModelIsOneRowHoweverItsIDIsSpelled(t *testing.T) {
 	a, _ := usageDM(t, 140, 60)
 	reply := usageReply()
 	reply.Usage.Agents = []rpc.AgentUsage{
-		{SessionID: "s1", Turns: 1, Spend: []core.ModelSpend{{Model: "claude-opus-5-5[1m]", Output: 1_000_000}}},
+		{SessionID: "s1", Turns: 1, Spend: []core.ModelSpend{{Model: "claude-opus-5-5[1m]", Output: 1_000_000},
+			{Model: "claude-sonnet-5-6[1m]", Output: 500_000}}},
 		{SessionID: "s2", Turns: 1, Spend: []core.ModelSpend{{Model: "claude-opus-5-5", Output: 2_000_000},
-			{Model: "claude-haiku-4-5-20251001", Output: 5}}},
+			{Model: "claude-sonnet-5-6", Output: 250_000}, {Model: "claude-haiku-4-5-20251001", Output: 5}}},
 	}
 	out := stripANSI(a.applyFrame(reply).usageView("s1", 100, 60, ""))
 	_, models, _ := strings.Cut(out, "by model")
 	if strings.Contains(models, "[1m]") || strings.Contains(models, "claude-") || !strings.Contains(models, "Haiku 4.5") ||
-		strings.Count(models, "Opus 5.5") != 1 || !strings.Contains(models, "3.0m") {
-		t.Errorf("by model = %q, want one Opus 5.5 row of 3.0m and Haiku 4.5", models)
+		strings.Count(models, "Opus 5.5") != 1 || !strings.Contains(models, "3.0m") ||
+		strings.Count(models, "Sonnet 5.6") != 1 || !strings.Contains(models, "750.0k") {
+		t.Errorf("by model = %q, want one Opus 5.5 row of 3.0m, one Sonnet 5.6 row of 750.0k and Haiku 4.5", models)
 	}
 }
 

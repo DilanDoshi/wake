@@ -12,11 +12,13 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/DilanDoshi/wake/internal/testtmp"
 )
 
 func TestShiftClicksAreAskedForWithTheTitleStackAndGivenBackAfterTheAltScreen(t *testing.T) {
 	withScriptedAgent(t, "")
-	home, err := os.MkdirTemp("", "wakeh")
+	home, err := testtmp.New(testtmp.Home)
 	if err != nil {
 		t.Fatal(err)
 	}

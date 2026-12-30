@@ -475,3 +475,47 @@ func TestAReadFailureErrorKeepsItsText(t *testing.T) {
 		t.Errorf("notice = %+v, want the refusal's own words", n)
 	}
 }
+
+// A menu drawn over the composer hides the chip an image attaches to the draft under it, so whichever menu is
+// up when an image lands is down by then (the one-menu rule, BUG-112: the list of menus is closeMenus's, not a
+// second one here). A menu that owns every key (the search boxes, /resume, /mcp) keeps ⌃V and the key never
+// reaches the paste, so nothing attaches and it stays; a path paste is read above every menu and always does.
+func TestAnImageThatAttachesLeavesNoMenuUpOverIt(t *testing.T) {
+	fresh(t)
+	attached := map[string]int{}
+	for _, menu := range oneMenus() {
+		for _, how := range []string{"a pasted path", "ctrl+v"} {
+			t.Run(menu.name+"/"+how, func(t *testing.T) {
+				clip := &clipboardOf{block: imageBlockFor(t)}
+				a := clickAgent(t, blueFleet(t, 200, 40), "s1").withClipboard(clip.read)
+				a = menu.open(a)
+				if !menu.up(a) {
+					t.Fatalf("setup: %s did not open", menu.name)
+				}
+				var cmd tea.Cmd
+				if how == "ctrl+v" {
+					a, cmd = pressKey(a, ctrlV)
+				} else {
+					a, cmd = pastePath(a, writePNG(t, "shot.png"))
+				}
+				for _, msg := range drainBatch(cmd) {
+					switch msg.(type) {
+					case imageDropMsg, clipboardImageMsg:
+						m, _ := a.Update(msg)
+						a = m.(App)
+					}
+				}
+				if len(a.composer().Images()) == 0 {
+					return
+				}
+				attached[how]++
+				if up := menusUp(a); len(up) != 0 {
+					t.Errorf("%s attached an image and left %v up over it after %s", how, up, menu.name)
+				}
+			})
+		}
+	}
+	if attached["a pasted path"] < len(oneMenus()) || attached["ctrl+v"] == 0 {
+		t.Errorf("attached %v: every menu takes a pasted path, and ⌃V must reach the paste over at least one", attached)
+	}
+}

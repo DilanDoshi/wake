@@ -10,7 +10,7 @@ import (
 // **An import goes through resumeSafe, and this is the test that says so.**
 //
 // A transcript on disk is not evidence about a process. The one instrument Wake
-// has is idsInUse, which matches core.SessionArgvMarkers against a live `ps` -
+// has is idsInUse, which asks core.HoldsSession of each line of a live `ps` -
 // so when a process *does* carry the id, Wake can see it and must refuse. The
 // mutation this kills is the tempting one, and it is tempting precisely because
 // the import is a fork and a fork does not write to the source's file: "forking
@@ -28,7 +28,7 @@ func TestAnImportIsRefusedWhileAProcessHoldsTheSessionId(t *testing.T) {
 
 	// The premise, read back through a mechanism importSource does not use.
 	// Without this the absence of a refusal below would be about nothing.
-	if argv := bystander(t, "--session-id", id); !holdsTheSession(argv, id) {
+	if argv := bystander(t, "--session-id", id); !namesTheSession(argv, id) {
 		t.Fatalf("the bystander runs as %q and core would not read that as a process holding session %s", argv, id)
 	}
 
@@ -73,7 +73,7 @@ func TestAnImportCannotSeeAProcessThatCarriesNoIdAndIsAForkBecauseOfIt(t *testin
 
 	// A live process working on that session, spelled the way a person's
 	// terminal spells it: the word and nothing else.
-	if argv := bystander(t, "claude"); holdsTheSession(argv, id) {
+	if argv := bystander(t, "claude"); namesTheSession(argv, id) {
 		t.Fatalf("the bystander runs as %q and core reads that as holding session %s: "+
 			"the premise of this test is that it cannot, so there is nothing here to demonstrate", argv, id)
 	}
@@ -82,5 +82,27 @@ func TestAnImportCannotSeeAProcessThatCarriesNoIdAndIsAForkBecauseOfIt(t *testin
 		t.Fatalf("importSource refused with %q. This test exists to pin that Wake **cannot** detect a bare "+
 			"`claude`, which is why an import must be a fork rather than a resume. If a refusal is now possible, "+
 			"that is a better world - delete this test, and revisit whether the fork is still the right primitive", err)
+	}
+}
+
+// A fork of the source is not holding it, and the import itself is a fork: a second import of a
+// session Wake already imported reads the same transcript, and the first writes only its own. A
+// plain resume of it still holds it (the test above holds the --session-id half).
+func TestAnImportIsNotRefusedBecauseAForkOfItsSourceIsRunning(t *testing.T) {
+	s, projects := importServer(t)
+	real := t.TempDir()
+	id := "d1d1d1d1-7777-4777-8777-777777777777"
+	writeTranscript(t, projects, slugOf(real), id, real)
+
+	if argv := bystander(t, "--resume", id, "--fork-session", "--session-id", "d2d2d2d2-8888-4888-8888-888888888888"); !strings.Contains(argv, "--resume "+id) {
+		t.Fatalf("the bystander runs as %q, which does not name the source", argv)
+	}
+	if _, err := s.importSource(id); err != nil {
+		t.Fatalf("an import was refused with %q while only a fork of its source ran", err)
+	}
+
+	bystander(t, "--resume", id)
+	if _, err := s.importSource(id); err == nil || !strings.Contains(err.Error(), "close it there first") {
+		t.Fatalf("an import beside a plain resume of its source was %v, want the refusal that says to close it", err)
 	}
 }

@@ -8,6 +8,8 @@ import (
 	"os/exec"
 	"testing"
 	"time"
+
+	"github.com/DilanDoshi/wake/internal/testproc"
 )
 
 // The guard that stops a bang's deadline from signalling Wake's own process
@@ -61,5 +63,30 @@ func TestABangLeadsItsOwnProcessGroup(t *testing.T) {
 
 	if cmd.SysProcAttr == nil || !cmd.SysProcAttr.Setpgid || cmd.SysProcAttr.Pgid != 0 {
 		t.Errorf("SysProcAttr = %+v, want Setpgid with Pgid 0: anything else means the child joins a group rather than leading one, and its pid is then not the group the deadline signals", cmd.SysProcAttr)
+	}
+}
+
+// zombieGroup is testproc.ZombieGroup for a bang's group: only a zombie in it, reaped by reap, once.
+func zombieGroup(t *testing.T) (cmd *exec.Cmd, reap func()) {
+	t.Helper()
+	cmd, reap, err := testproc.ZombieGroup(bangSetGroup)
+	if errors.Is(err, testproc.ErrSignalsZombies) {
+		t.Skip(err)
+	}
+	if err != nil {
+		t.Fatalf("start the fixture: %v", err)
+	}
+	t.Cleanup(reap)
+	return cmd, reap
+}
+
+// A bang that finished can leave a zombie in its group for a moment (BUG-113): the group is gone once it is
+// reaped, and "failed to reclaim what the command started" is for something that is not. The wait is core.KillGroup's
+// (BUG-122); this holds that the bang's kill is the one that waits.
+func TestAGroupOfOnlyZombiesIsGoneOnceTheyAreReaped(t *testing.T) {
+	cmd, reap := zombieGroup(t)
+	time.AfterFunc(30*time.Millisecond, reap)
+	if err := bangKillGroup(cmd); !errors.Is(err, os.ErrProcessDone) {
+		t.Errorf("a group whose zombies were reaped 30ms later reads %v, want os.ErrProcessDone", err)
 	}
 }

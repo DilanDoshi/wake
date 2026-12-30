@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/DilanDoshi/wake/internal/termsetup"
+	"github.com/DilanDoshi/wake/internal/testtmp"
 )
 
 // title is what vt10x has read off an OSC 0, 1 or 2, under the lock the
@@ -65,7 +66,7 @@ func TestTheRawTailKeepsTheNewestBytesBounded(t *testing.T) {
 
 func TestTheTabTitleIsTheFleetsNameAndComesBackOnExit(t *testing.T) {
 	withScriptedAgent(t, "")
-	home, err := os.MkdirTemp("", "wakeh")
+	home, err := testtmp.New(testtmp.Home)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -116,7 +117,7 @@ func TestTheTabTitleIsTheFleetsNameAndComesBackOnExit(t *testing.T) {
 // once-ever marker is what keeps it from showing again.
 func TestTheFirstRunNoticeShowsOnANewMachineWhateverTheTerminal(t *testing.T) {
 	withScriptedAgent(t, "")
-	home, err := os.MkdirTemp("", "wakeh")
+	home, err := testtmp.New(testtmp.Home)
 	if err != nil {
 		t.Fatal(err)
 	}

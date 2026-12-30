@@ -447,8 +447,17 @@ type App struct {
 	// fleet's outstanding asks. See observe.go.
 	roomAsked map[[2]string]struct{}
 
+	// drawnSends are the SendMessage calls main chat drew whose result has not come
+	// back, so a refusal can be said under the line. See sendfailed.go.
+	drawnSends []drawnSend
+
 	// waking: asked to wake, not yet seen back. See wakeArrived.
 	waking map[string]struct{}
+
+	// movedTo is where an agent a wake re-keyed went, by the id it was filed under:
+	// what names the old id (a history reply asked for before the wake) follows it.
+	// Copy-on-write; see movedOnto.
+	movedTo map[string]string
 
 	// modes is the permission mode this client believes each session is in,
 	// written only by what the daemon reported - a receipt, or a turn's init.
@@ -623,6 +632,7 @@ func (a App) apply(f rpc.Frame) App {
 		return a.observe(f.SessionID, *f.Event)
 
 	case rpc.FrameHistoryReply:
+		f.Events = a.withManagerPeers(f.Events) // the manager's words, not the operator's (managersend.go)
 		return a.historyArrived(f)
 	case rpc.FrameRoomHistoryReply:
 		return a.roomHistoryArrived(f)

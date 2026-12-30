@@ -36,6 +36,10 @@ double-attach guard whatever the probe finds.
   `pasteTwinWindow` (a second) is skipped as it would attach: either order, a failed path read stamps nothing, and the same
   source twice (two presses, two files) attaches twice. It compares no bytes (a file's PNG and the pasteboard's differ).
 - **One read at a time.** A held `⌃V` repeats the key; `clipReading` ignores the repeats until the answer is back.
+- **A pasted image takes every menu down** (`forImagePaste` is `closeMenus` plus the arm, the board and the sidebar's bar):
+  a menu drawn over the composer hides the chip. The drop path is read above every menu, so /status, /usage, /prs, /resume and /mcp
+  used to stay up over it (`TestAnImageThatAttachesLeavesNoMenuUpOverIt`); `⌃V` reaches the paste only past the menus that own
+  every key, which keep it.
 - **Mixed clipboards attach the image.** A spreadsheet or a web page can put text and a picture on the pasteboard at once;
   `⌃V` attaches the picture, as Claude Code's `⌃V` (`chat:imagePaste`) does, and the chip says so. `⌘V` is the terminal's
   text paste. The agent reads what the picture says, not only what the operator saw.
@@ -50,6 +54,29 @@ double-attach guard whatever the probe finds.
   The text paste is compared by identity and never run.
 - **Not built, and why** (`deferred.md`, IMAGE PASTE): reading an empty bracketed paste as an image paste, because no
   terminal is shown to send one; WSL2; a Finder-copied file.
+
+---
+
+## 2026-12-29 — park and reopen's six gaps: a stopped agent is owed its `continue`, a kept park survives a kill, and ⌃Q's answer survives the close (wake-orch's batch; BUG-104 to BUG-109)
+
+Six defects from wake-orch's read-only triage of `reopen.go`, `park.go`, `shutdownstop.go` and `usagelimit.go`, each reproduced red before it was fixed.
+
+- **A stop pending at `⌃Q` is working, not idle** (BUG-104). The usage limit's and the unreachable API's resume is in the daemon's memory, so the next
+  daemon owes it nothing unless the record says so. `markLeft` reads `a.limit.stopped()`; the reopen's one `continue` either goes through or fails
+  into a fresh stop the ordinary machinery resumes. Cost: one turn attempt on a limit that still holds.
+- **A `⌃C` park in flight when `⌃Q` begins is kept past the grace's kill and booked parked** (BUG-106, wake-orch's option D; the owner was not asked: `⌃C` keeps its
+  meaning, `live-testing.md`'s "park lets the in-flight turn finish"). The rule "a kill is never a park" rested on `--resume` of a transcript a kill
+  cut being unrecorded; BUG-65 recorded it (`resume-killed.jsonl`), and the three tests that pin the rule all kill something else (a wedged agent that
+  ignored every stop; an operator's `FrameKill`). Narrow on purpose: only a park the operator asked for before the quit, noted at the quit (`handParked`,
+  taken with the mark, before the stop). **Booked parked, not working** - wake-orch's first spec had the reopen send it a `continue`; the code review
+  pointed out that restarts work the operator parked, against the owner's 2026-12-09 ruling that a hand park comes back as a `▪` row, and wake-orch took the
+  review's side. A hand park that finishes its turn inside the grace is booked the same way (it used to read working at the quit). The quit still waits the whole grace on such an agent: nothing can end its turn sooner, and `⌃C`
+  interrupting a working agent first (the other way to close it) would change what `⌃C` does.
+- **`⌃Q`'s answer is sent where the verb is read, and a hang-up sends what is queued** (BUG-107). Either half alone still lost the reply in a 200-run
+  trial over an empty fleet; the window no longer settles on a failed second write once the verb is written. The extra time is the writer's own flush; a client that takes nothing is closed after one second, inside `shutdownWait`'s existing bound.
+- **BUG-105 stays a refusal**: `/resume` in the tens of milliseconds between a park's visible state and its write-down is refused "not parked", as
+  the durability test requires; nobody reaches it by hand.
+- BUG-108 (`finish` clears `pending`) and BUG-109 (the resume waits for claude's own turn; claude's idle word nudges it) needed no ruling.
 
 ---
 
@@ -866,8 +893,10 @@ reachable only by narrowing the draft. There were two cuts: `completion.bounded`
   (`countWords`, shared with `countLine`): `+5 above · +12 below`, then `· +K more - keep typing` for matches past the
   ceiling or names git never indexed (`index.left`), which are not below anything. A listing the read cut at
   `pathScanMax` says `listing cut at 512` (`readDirBounded` reads one past the bound to know, so a directory of
-  exactly 512 is whole) and does not ask for typing, which narrows the 512 read and never reads the rest: the
-  entries nobody read are neither offered nor counted. Nothing outside the window: just the keys.
+  exactly 512 is whole). It did not ask for typing, which only narrowed the 512 read; since BUG-97 (2026-12-29)
+  typing reads the directory again for the prefix typed, so what the first 512 left out is reached by typing, and
+  the line says `listing cut at 512 - keep typing`, as it does past the ceiling (the owner's go, via wake-orch).
+  Nothing outside the window: just the keys.
 - **A menu on screen is measured again after every message** (`rewindowed`, Update's seam, only while
   `completionUp`): a pane's chrome grows from events no rebuild sees - a checklist landing, a done line, an armed
   cue (esc, ⌃O, ⌃Q), a mode receipt wrapping the status bar - and the pane clips from the bottom. The second review
@@ -9391,3 +9420,14 @@ without parking anyone, and the paste box kept.
 ## 2026-12-29 — a typed `@manager` is marked direct on the wire, so a restore draws its mention (the owner's rule via wake-orch: QA findings are fixed before the release; BUG-94)
 
 - A room send to the manager by name now carries `rpc.MessageDirect` beside `MessageSolo` (`roomRoute.viaService`); no new flag bit, and a turn sent before it has no mark and restores bare.
+
+## 2026-12-30 — `--check-paste` shows what a terminal sends for a pasted image, and `⌘V` is never mapped to `⌃V` (the owner's ask via wake-orch, from a coworker who could not paste an image)
+
+The owner's words (2026-12-30): "Command-V works for me in cmux but also should work in the terminal. If we need to include that in the setup wizard or whatever the terminal setup thing is we have, please do that." A coworker, likely in Terminal.app, could not paste a copied image; the owner uses cmux, which turns one into a temp-file path that the drop path reads.
+
+- **What `⌘V` can be, per terminal, is not known, and no terminal here could be driven to find out.** An image pasted with `⌘V` reaches Wake in one of three shapes: the terminal pastes the file's path (cmux: recorded 2026-08-28; Wake attaches it), it sends an empty bracketed paste (Bubble Tea delivers `KeyMsg{Paste:true}` with no runes; nothing shown sends one, and Claude Code's own docs list `⌘V` for image paste only on iTerm2), or it sends nothing, in which case Wake cannot see the key at all. Terminal.app owns `⌘V` as its Edit > Paste item, so it is the third (a guess, from the coworker's report and Apple's menus, unconfirmed). So where nothing arrives, the only key Wake can read is `⌃V`.
+- **`--check-paste` is the answer to "which?"**: `wake setup-terminal --check-paste` asks for `⌘V` with an image copied and then `⌃V`, keeps everything that arrives for each (a terminal that sends a path and the `⌃V` byte shows both, which PR #344's notes say nobody knew), and reports it with what Wake does with it. It reads no clipboard and writes no config, and runs by itself like `--check-clicks`. It is `internal/termsetup`'s `PasteProbe` and `PasteReport` and `cmd/wake/pastecheck.go`'s program, through `armKillSwitch` so it reads main chat's bytes. A path is named a path by `ui.PastesAnImagePath`, which is the drop's own rule. `buildReadsClipboardImages` is false: this build cannot read an image off the clipboard, so a ⌃V that arrives is ticked only where one reads the clipboard and the report says it pastes text only; the line changes when a reader lands, and the tests that name it follow it. **A tick means the paste attaches an image in this build** (`termsetup.attaches`: the same words under ⌘V and ⌃V get the same mark, so an image's path under ⌃V, which is how macOS terminals have answered it, is a tick and the way), judged by the path's shape as the drop first does, and a step the person never reached (they pressed `q` first) is `- not checked`, never "nothing arrived". "Nothing arrived" says so only as far as the check knows (↵ is both "I tried" and "skip"): `if you pasted, …`. The live screen ticks and crosses nothing, since the report is what judges. A run of characters typed into the check (one key is not one: a stray `n` says nothing) is what an unbracketed paste is (GNU screen strips the mode), told as `typed characters`: Wake types them into the draft. A path pasted without brackets that holds a line break would move the check on, which a terminal that does not bracket cannot be asked not to do. The two checks share `runCheck` and `multiplexerNote` (`cmd/wake/checkprogram.go`); the paste check asks for no Shift-clicks, but `handBack` still writes `CSI > 0 s` at its end, as main chat's exit does, which gives the terminal its own default back and sets nothing.
+- **Why `setup-terminal` never maps `⌘V` to `⌃V` (rejected; do not retry).** Every terminal that can send a byte for a key can do it only for the whole terminal: Ghostty's `keybind = super+v=text:\x16`, Kitty's `map cmd+v send_text all \x16`, iTerm2's key mapping and the rest replace `⌘V` for every program in it. In a shell `⌃V` is quoted-insert (zsh and bash), so `⌘V` would stop pasting text there and put the next key in literally. None can be scoped to Wake (WezTerm's Lua might, by foreground process: unchecked), and Terminal.app's Edit > Paste is a menu command a profile's key map does not reach (a guess). So `⌘V` stays the terminal's paste, `⌃V` is Wake's, and the check says which of them works.
+- **Terminal.app's printed steps gain the Option-as-Meta setting** (`Terminal > Settings > Profiles > Keyboard > Use Option as Meta key`): `⌥↵` (a newline) and `⌥↑`/`⌥↓` (earlier prompts) arrive only with it, as `live-testing.md` already said and the steps did not. **Its "no way to send a custom byte sequence" line is left as it was**: Apple's Keyboard pane has an editable key list whose entries are stored as raw escape strings, so the line is probably wrong in part, but whether `⇧Return` or `⌘←`/`⌘→` can be mapped there is unconfirmed, and nothing is changed until someone at a Terminal.app says.
+- **The tmux warning names its prefix and `focus-events`**: tmux's default prefix is `⌃B`, which is Wake's open-below key (`⌃B ⌃B`, tmux's `send-prefix`, sends one through), and its focus reports reach a program only with `set -g focus-events on` (the caret and accent in a window left, and `/ping`'s automatic ring, need them). An earlier draft said clicks need `set -g mouse on`; that is not shown and is not said.
+- **Not built, and why**: reading an empty bracketed paste as an image paste (no terminal is shown to send one, and it needs a clipboard reader), and saying "paste with `⌃V`" in the first-run notice and at the end of `setup-terminal` (false without one). Both follow the reader and `--check-paste`'s findings.

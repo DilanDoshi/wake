@@ -21,7 +21,12 @@ func (s *server) addressed(ev core.Event) core.Event {
 	if socket == "" && name == "" {
 		return ev
 	}
-	rec, ok := registered(claudeConfigDir(), socket, name)
+	config, err := core.ClaudeConfigDir()
+	if err != nil {
+		logf("wake: claude's directory is unknown, a send is drawn as addressed: %v", err)
+		return ev
+	}
+	rec, ok := registered(config, socket, name)
 	if !ok {
 		return ev
 	}
@@ -42,9 +47,6 @@ func (s *server) addressed(ev core.Event) core.Event {
 // record names nobody. An unreadable registry or record costs that send its
 // name, and is logged.
 func registered(config, socket, name string) (core.SessionRecord, bool) {
-	if config == "" {
-		return core.SessionRecord{}, false
-	}
 	dir := core.SessionRegistry(config)
 	entries, err := os.ReadDir(dir)
 	if err != nil {

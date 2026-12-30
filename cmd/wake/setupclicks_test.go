@@ -92,9 +92,9 @@ func TestCheckClicksIsRefusedWithYesAndWithUndo(t *testing.T) {
 	}
 }
 
-func TestAnUnknownFlagNamesTheThreeThatExist(t *testing.T) {
+func TestAnUnknownFlagNamesTheOnesThatExist(t *testing.T) {
 	_, err := setupTerminalFlags([]string{"--force"})
-	for _, want := range []string{"--yes", "--undo", "--check-clicks"} {
+	for _, want := range []string{"--yes", "--undo", "--check-clicks", "--check-paste"} {
 		if err == nil || !strings.Contains(err.Error(), want) {
 			t.Errorf("the refusal does not name %s: %v", want, err)
 		}
@@ -458,7 +458,7 @@ func shortHome(t *testing.T) string {
 }
 
 // The keys half too: the reload hint, a multiplexer's warning, a terminal's manual
-// steps (Terminal.app's is one sentence of 298 cells) fit the window, and the lines
+// steps (Terminal.app's first is one sentence of 298 cells) fit the window, and the lines
 // to paste into a config are printed whole however narrow it is.
 func TestTheKeysHalfFitsTheTerminalsWidthAndKeepsItsConfigLinesWhole(t *testing.T) {
 	for _, tc := range []struct{ name, term, tmux string }{

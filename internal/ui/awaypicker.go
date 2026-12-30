@@ -23,6 +23,7 @@ import (
 
 	"github.com/DilanDoshi/wake/internal/core"
 	"github.com/DilanDoshi/wake/internal/notice"
+	"github.com/DilanDoshi/wake/internal/render"
 )
 
 const (
@@ -65,6 +66,7 @@ func (a App) awayPicker() (App, bool) {
 	for i, row := range rows {
 		options[i], targets[i] = row.text, row.id
 	}
+	a = a.closeMenus()
 	a.picker = Picker{Word: awayCommand, Title: title, Options: options, Targets: targets}
 	return a, true
 }
@@ -92,7 +94,7 @@ func awayTallies(lines []roomLine) (order []*awayTally, peers int, pairs []strin
 		t.last = i
 		switch {
 		case l.ev.Kind == core.KindAssistantText:
-			t.words = firstLine(l.ev.Text)
+			t.words = awayWords(l.ev.Text)
 		case l.ev.Kind == core.KindPermissionRequest:
 			t.words = awayAskedWords
 		case l.ev.Kind == core.KindTurnEnd && t.words == "":
@@ -100,6 +102,23 @@ func awayTallies(lines []roomLine) (order []*awayTally, peers int, pairs []strin
 		}
 	}
 	return order, peers, pairs
+}
+
+// awayWords is what a reply stands for in a row: its first line with a list's mark taken off, since a reply that
+// opens with a list reads `zed · - 41…` otherwise (BUG-110). A line that is only a mark is passed over.
+func awayWords(text string) string {
+	for _, line := range strings.Split(text, "\n") {
+		line = strings.TrimSpace(line)
+		if n := render.ListMarkerWidth(line + " "); n > 0 { // the space lets a mark standing alone read as one
+			line = strings.TrimSpace(line[n:])
+		} else if rest, ok := strings.CutPrefix(line, "•"); ok {
+			line = strings.TrimSpace(rest)
+		}
+		if line != "" {
+			return line
+		}
+	}
+	return ""
 }
 
 // awayRows are the box's rows - blocked agents first, then the newest speaker first,
@@ -196,9 +215,8 @@ func (a App) awayOffered(msg tea.Msg, was presence) App {
 // search bar, which take the keys.
 func (a App) paneFree() bool {
 	_, carded := a.cardOf(a.focus)
-	return a.inRoom() && a.composer().Value() == "" && !carded && !a.picker.Open() && !a.jumpPicker.Open() &&
-		!a.resumePicker.Open() && a.rewind.Session == "" && !a.workflow.view.Open() && !a.help.view.Open() &&
-		!a.mcpUI.menu.Open() && !a.statusUI.Open() && !a.usageUI.Up && !a.board.Up && !a.barFocused()
+	return a.inRoom() && a.composer().Value() == "" && !carded && !a.menuOpen() && !a.workflow.view.Open() && !a.help.view.Open() &&
+		!a.board.Up && !a.barFocused()
 }
 
 // awayView is the box: a titled frame over the composer, a row per agent through a

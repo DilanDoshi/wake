@@ -43,15 +43,19 @@ func TestAServersPageIsClaudeCodesAtTwoWidths(t *testing.T) {
 			s.send("/mcp\r")
 			s.await("needs sign-in")
 			s.send("\r") // firecrawl, first by name
-			s.await("Config location:")
+			// One whole frame: a read as soon as the first row shows can see the page
+			// drawn over the list's rows.
+			page := strings.Join(s.awaitFrame("the server's page", func(rows []string) bool {
+				return strings.Contains(strings.Join(rows, "\n"), "Config location:")
+			}), "\n")
 			for _, want := range []string{"firecrawl", "MCP server", "Status:", "✔ connected", "Command:", "npx -y firecrawl-mcp",
 				"Config location:", "~/.claude.json", "Capabilities:", "1 tool", "❯ View tools", "Reconnect", "Disable in this project", "Back",
 				"enter to select · esc to go back"} {
-				if !strings.Contains(s.text(), want) {
+				if !strings.Contains(page, want) {
 					t.Errorf("at %d columns the page does not show %q:\n%s", cols, want, s.dump())
 				}
 			}
-			if strings.Contains(s.text(), "Authenticate") {
+			if strings.Contains(page, "Authenticate") {
 				t.Errorf("a local server offers a sign-in:\n%s", s.dump())
 			}
 		})

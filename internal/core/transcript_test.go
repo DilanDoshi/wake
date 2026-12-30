@@ -151,16 +151,17 @@ func TestAMalformedTranscriptLineIsReported(t *testing.T) {
 
 // A background task's completion note is injected into the conversation as a
 // user line, and on disk it carries origin.kind "task-notification". Live, Wake
-// never draws it; restored, it came back as a turn the operator typed. Dropped
-// here, and only on the marker: the same text with no origin is a typed turn.
-func TestATaskNotificationTranscriptLineIsDropped(t *testing.T) {
+// never draws it; restored, it came back as a turn the operator typed. It is now
+// the turn claude started for it and none of its text (BUG-118), and only on the
+// marker: the same text with no origin is a typed turn.
+func TestATaskNotificationTranscriptLineIsAStartedTurnWithNoText(t *testing.T) {
 	const line = `{"type":"user","origin":{"kind":"task-notification"},"message":{"role":"user","content":"<task-notification>\n<task-id>b1</task-id>\n<status>completed</status>\n</task-notification>"}}`
 	events, err := DecodeTranscriptLine([]byte(line))
 	if err != nil {
 		t.Fatalf("decode: %v", err)
 	}
-	if len(events) != 0 {
-		t.Errorf("a task-notification line produced %d events: it is claude's note that a task ended, not a turn the operator typed", len(events))
+	if len(events) != 1 || !events[0].MessageStarted() || events[0].Text != "started" || operatorTurn(events[0]) {
+		t.Errorf("a task-notification line decoded to %+v: it is claude's note that a task ended, which started a turn of its own, not a turn the operator typed", events)
 	}
 
 	events, err = DecodeTranscriptLine([]byte(strings.Replace(line, `"origin":{"kind":"task-notification"},`, "", 1)))

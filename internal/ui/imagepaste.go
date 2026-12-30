@@ -39,11 +39,12 @@ type clipboardImageMsg struct {
 	err   error
 }
 
-// forImagePaste is the App with what a pasted image takes over given up: an arm, a picker, a rewind, the
-// boxes and the board. The drop path is read above every modal key and needs all of it; ⌃V reaches it past
-// them and needs the picker, the rewind and the arm.
+// forImagePaste is the App with what a pasted image takes over given up: an arm, every menu (a menu drawn
+// over the composer would hide the chip, and closeMenus is the one list of them), the board and the sidebar's
+// bar. The drop path is read above every modal key and needs all of it; ⌃V reaches it past the menus that own
+// the keys, which never let it through.
 func (a App) forImagePaste() App {
-	return a.disarmed().closePicker().closeJump().closeSearch().closeRewind().closeBoard().letGoOfBar()
+	return a.disarmed().closeMenus().closeBoard().letGoOfBar()
 }
 
 // pasteClipboardImage is ⌃V: one read at a time, so a held key is not a process per repeat.
