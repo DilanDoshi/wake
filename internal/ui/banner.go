@@ -245,6 +245,13 @@ func sessionLine(a Agent) string {
 	if a.Name != "" {
 		parts = append(parts, a.Name)
 	}
+	if a.IsCloud() {
+		parts = append(parts, cloudGlyph+" cloud agent")
+		if a.cloud.repo != "" {
+			parts = append(parts, a.cloud.repo)
+		}
+		return strings.Join(parts, factSep)
+	}
 	if model := barModel(a); model != "" {
 		parts = append(parts, model)
 		if a.Effort != "" {
