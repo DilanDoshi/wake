@@ -68,6 +68,9 @@ const (
 	fakePsEnv        = "WAKE_FAKE_PS"
 	fakeToolDirEnv   = "WAKE_FAKE_TOOL_DIR"
 	fakeAdmitGateEnv = "WAKE_FAKE_ADMIT_GATE"
+	// fakeExitGateEnv names the file fakeExitGated waits for after its stdin closes;
+	// it writes <file>.closed first, which is how a test knows the close was read.
+	fakeExitGateEnv = "WAKE_FAKE_EXIT_GATE"
 )
 
 // How the fake ps fails to answer. Empty is the refusing one.
@@ -310,6 +313,8 @@ func runFakeClaude() int {
 		return fakeNoisyExit(sid)
 	case "delayedexit":
 		return fakeDelayedExit(sid)
+	case "exitgated":
+		return fakeExitGated(sid)
 	case "fdcheck":
 		return fakeFDCheck(sid)
 	case "leaseenv":
@@ -591,6 +596,25 @@ func fakeTurns(sid string) int {
 		emitResult(sid)
 	}
 	return 0
+}
+
+// fakeExitGated is fakeTurns that, once its stdin closes, says so in <gate>.closed and
+// ends only when <gate> exists: the test, not a clock, decides what is true by then.
+func fakeExitGated(sid string) int {
+	code := fakeTurns(sid)
+	gate := os.Getenv(fakeExitGateEnv)
+	if gate == "" {
+		return code
+	}
+	if err := os.WriteFile(gate+".closed", nil, 0o600); err != nil {
+		fmt.Fprintln(os.Stderr, "exitgated:", err)
+	}
+	for start := time.Now(); time.Since(start) < lingerFor; time.Sleep(holdStayPoll) {
+		if _, err := os.Stat(gate); err == nil {
+			break
+		}
+	}
+	return code
 }
 
 // fakeLeak spawns a child that stays in the agent's own process group - the
