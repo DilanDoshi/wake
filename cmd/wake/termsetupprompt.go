@@ -16,6 +16,11 @@ import (
 const promptTerminalSetupOnceFormat = "%s: run `wake setup-terminal` to set up keys and check clicks " +
 	"(Ctrl+J works; paste an image with Ctrl+V). One-time notice."
 
+// promptTerminalSetupOnceNoPasteFormat is the same where Wake cannot read an image off the
+// clipboard, so Ctrl+V would only paste text.
+const promptTerminalSetupOnceNoPasteFormat = "%s: run `wake setup-terminal` to set up keys and check clicks " +
+	"(Ctrl+J already works). One-time notice."
+
 // promptTerminalSetupOnce offers the terminal-setup fix through the room's own
 // reserved notice row - `internal/notice`, the one-line surface every other
 // transient message in this build already uses - so this adds no chrome, no
@@ -52,5 +57,9 @@ func promptTerminalSetupOnce() {
 	if err := termsetup.MarkPromptSeen(configHome); err != nil {
 		return
 	}
-	notice.Report(promptTerminalSetupOnceFormat, termsetup.Detect(env))
+	format := promptTerminalSetupOnceNoPasteFormat
+	if clipboardImageReadable() {
+		format = promptTerminalSetupOnceFormat
+	}
+	notice.Report(format, termsetup.Detect(env))
 }

@@ -117,15 +117,22 @@ func TestPromptTerminalSetupOnceFiresWhateverTheTerminalAndItsConfig(t *testing.
 
 // One line: a notice owns one row, and a second line would be cut or wrap.
 func TestThePromptIsOneShortLineAboutKeysAndClicks(t *testing.T) {
+	for _, format := range []string{promptTerminalSetupOnceFormat, promptTerminalSetupOnceNoPasteFormat} {
+		testOneShortPromptLine(t, format)
+	}
+}
+
+func testOneShortPromptLine(t *testing.T, format string) {
+	t.Helper()
 	for _, term := range []string{"Ghostty", "your terminal", "Terminal.app"} {
-		line := fmt.Sprintf(promptTerminalSetupOnceFormat, term)
+		line := fmt.Sprintf(format, term)
 		if strings.ContainsAny(line, "\n\r") {
 			t.Errorf("the notice for %s is more than one line: %q", term, line)
 		}
 		if n := utf8.RuneCountInString(line); n > 140 {
 			t.Errorf("the notice for %s is %d characters: %q", term, n, line)
 		}
-		for _, want := range []string{"wake setup-terminal", "clicks", "paste an image with Ctrl+V", "One-time notice"} {
+		for _, want := range []string{"wake setup-terminal", "clicks", "One-time notice"} {
 			if !strings.Contains(line, want) {
 				t.Errorf("the notice for %s lacks %q: %q", term, want, line)
 			}
@@ -146,6 +153,31 @@ func TestThePromptDoesNotPromiseToWriteWhatTheVerbOnlyPrints(t *testing.T) {
 	for _, claim := range []string{"sets up Shift+Enter", "Cmd+Left/Right"} {
 		if strings.Contains(line, claim) {
 			t.Errorf("the notice claims %q, which the verb only prints steps for in Terminal.app: %q", claim, line)
+		}
+	}
+}
+
+// The notice says to paste an image with Ctrl+V only where Wake can read one off the clipboard.
+func TestThePromptSaysHowToPasteAnImageOnlyWhereTheClipboardCanBeRead(t *testing.T) {
+	for _, readable := range []bool{true, false} {
+		notice.Reset()
+		t.Cleanup(notice.Reset)
+		clearDetectionEnv(t)
+		home := t.TempDir()
+		t.Setenv("HOME", home)
+		t.Setenv("XDG_CONFIG_HOME", filepath.Join(home, ".config"))
+		old := clipboardImageReadable
+		clipboardImageReadable = func() bool { return readable }
+		t.Cleanup(func() { clipboardImageReadable = old })
+
+		promptTerminalSetupOnce()
+
+		n, ok := notice.Latest()
+		if !ok {
+			t.Fatal("no notice was reported")
+		}
+		if got := strings.Contains(n.Text, "paste an image with Ctrl+V"); got != readable {
+			t.Errorf("readable %v: the notice says to paste with Ctrl+V = %v: %q", readable, got, n.Text)
 		}
 	}
 }

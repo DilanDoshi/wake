@@ -100,10 +100,13 @@ var found = "none";
 });
 found;`
 
+// macClipboardTool is the Mac's one reader; ClipboardImageReadable looks for it by this name.
+const macClipboardTool = "osascript"
+
 func readMacImage(ctx context.Context, run runClip) (core.ImageBlock, error) {
-	out, err := run(ctx, []string{"osascript", "-l", "JavaScript", "-e", macReadScript}, macOutputLimit)
+	out, err := run(ctx, []string{macClipboardTool, "-l", "JavaScript", "-e", macReadScript}, macOutputLimit)
 	if err != nil {
-		return core.ImageBlock{}, clipFailure("osascript", err)
+		return core.ImageBlock{}, clipFailure(macClipboardTool, err)
 	}
 	answer := strings.TrimSpace(string(out))
 	if answer == "none" {

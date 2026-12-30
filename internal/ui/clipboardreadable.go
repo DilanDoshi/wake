@@ -17,7 +17,7 @@ func ClipboardImageReadable() bool {
 func clipboardImageReadable(goos string, env func(string) string, look func(string) (string, error)) bool {
 	switch goos {
 	case "darwin":
-		_, err := look("osascript")
+		_, err := look(macClipboardTool)
 		return err == nil
 	case "linux":
 		_, err := linuxClipboardReader(env, look)
