@@ -6,10 +6,10 @@ import (
 	"errors"
 	"os"
 	"os/exec"
-	"sync"
-	"syscall"
 	"testing"
 	"time"
+
+	"github.com/DilanDoshi/wake/internal/testproc"
 )
 
 // The guard that stops a bang's deadline from signalling Wake's own process
@@ -66,26 +66,18 @@ func TestABangLeadsItsOwnProcessGroup(t *testing.T) {
 	}
 }
 
-// zombieGroup starts a command that leads a group of its own, lets it exit and leaves it unreaped: a group whose only
-// member is a zombie, which macOS answers EPERM and Linux answers as it would any member (the test skips there).
-// reaped is how a test reaps it, once, and the cleanup waits for that or does it.
+// zombieGroup is testproc.ZombieGroup for a bang's group: only a zombie in it, reaped by reap, once.
 func zombieGroup(t *testing.T) (cmd *exec.Cmd, reap func()) {
 	t.Helper()
-	cmd = exec.Command("true")
-	bangSetGroup(cmd)
-	if err := cmd.Start(); err != nil {
+	cmd, reap, err := testproc.ZombieGroup(bangSetGroup)
+	if errors.Is(err, testproc.ErrSignalsZombies) {
+		t.Skip(err)
+	}
+	if err != nil {
 		t.Fatalf("start the fixture: %v", err)
 	}
-	var once sync.Once
-	reap = func() { once.Do(func() { _ = cmd.Wait() }) }
 	t.Cleanup(reap)
-	for deadline := time.Now().Add(time.Second); time.Now().Before(deadline); time.Sleep(time.Millisecond) {
-		if err := syscall.Kill(-cmd.Process.Pid, 0); errors.Is(err, syscall.EPERM) {
-			return cmd, reap
-		}
-	}
-	t.Skip("this OS signals a group of zombies, so there is no EPERM to wait out")
-	return nil, nil
+	return cmd, reap
 }
 
 // A bang that finished can leave a zombie in its group for a moment (BUG-113): the group is gone once it is

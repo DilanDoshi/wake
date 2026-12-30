@@ -67,25 +67,25 @@ func (s *server) quitAgent(a *agent) error {
 	return nil
 }
 
-// keptEndWait is how long a shutdown waits, past its kill, for the agents it killed to end: the
+// killEndWait is how long a shutdown waits, past its kill, for the agents it killed to end: the
 // ones whose park it kept have their records in the book before the clients close, and a frozen
-// group is thawed only once its kill has landed.
-const keptEndWait = 500 * time.Millisecond
+// group is thawed only once its ending has been seen.
+const killEndWait = 500 * time.Millisecond
 
 // endAfterGrace waits up to grace for each agent to end on its own, then freezes
-// the ones that have not, notes their world, so a group started during the grace
-// is caught, and ends them by force. The wait is on the agent's real end, never a
-// poll.
+// the groups of those that have not, notes their world, so a group started during
+// the grace is caught, and ends them by force. The wait is on the agent's real end,
+// never a poll.
 //
-// The freeze is what makes the listing the last word (BUG-123): a running agent
-// can start a group of its own at any moment, and one started between the listing
-// and the kill is nobody's child once the agent is dead. **Every way out of here
-// thaws what it froze** (the deferred thaw is registered before the freeze, held by `TestEveryFreezeIsPrecededByADeferredThaw`):
-// the listing failing, an agent that ended on its own in the gap, a kill that did
-// not land, a panic. It waits for each ending first, since the kill is core's, on
-// its own goroutine, and a thaw ahead of it would hand the agent back the window
-// the freeze closed; an ended agent's group is dead (the kill is the group's), or
-// is what a park keeps, which a thaw leaves as it was.
+// The freeze makes the listing the last word (BUG-123): a group an agent starts
+// between the listing and the kill is nobody's child once it is dead. **Every way
+// out thaws what it froze**: the thaw is deferred before the first signal, so a
+// failed listing, an agent that ended on its own, a kill that has not landed in
+// killEndWait and a panic all end in it (`TestEveryFreezeIsPrecededByADeferredThaw`).
+// It follows a wait on each ending, since the kill is core's, on its own goroutine,
+// and a thaw ahead of it would give the agent the window back. An agent that ended
+// on its own closes `gone` as retire begins, so its thaw can come just before
+// retire's own sweep.
 func (s *server) endAfterGrace(agents []*agent, grace time.Duration, parking bool) {
 	ctx, cancel := context.WithTimeout(context.Background(), grace)
 	defer cancel()
@@ -106,7 +106,9 @@ func (s *server) endAfterGrace(agents []*agent, grace time.Duration, parking boo
 	}
 	var held frozenGroups
 	defer held.thaw() // registered before the first signal, so no way out of the freeze below skips it
-	held.freeze(late)
+	for _, a := range late {
+		held.freeze(a.id, a.sess.Pgid())
+	}
 	s.noteFleet(late)
 	for _, a := range late {
 		logf("wake: session %s did not end within %v of being stopped; ending its process group", a.id, grace)
@@ -115,7 +117,7 @@ func (s *server) endAfterGrace(agents []*agent, grace time.Duration, parking boo
 	// A park kept past the kill is booked once the process is gone, and the book is
 	// read the moment the clients close: wait for those endings. A killed group ends
 	// in milliseconds, so this is short; one that does not is shutdownWait's to bound.
-	gone, cancelGone := context.WithTimeout(context.Background(), keptEndWait)
+	gone, cancelGone := context.WithTimeout(context.Background(), killEndWait)
 	defer cancelGone()
 	for _, a := range late {
 		select {
@@ -129,16 +131,14 @@ func (s *server) endAfterGrace(agents []*agent, grace time.Duration, parking boo
 // them. See endAfterGrace.
 type frozenGroups struct{ pgids []int }
 
-// freeze stops each agent's process group where it stands.
-func (f *frozenGroups) freeze(agents []*agent) {
-	for _, a := range agents {
-		pgid := a.sess.Pgid()
-		switch err := core.FreezeGroup(pgid); {
-		case err == nil:
-			f.pgids = append(f.pgids, pgid)
-		case !errors.Is(err, os.ErrProcessDone): // an empty group has nothing to freeze
-			logf("wake: session %s could not be frozen for its ending: %v", a.id, err)
-		}
+// freeze stops the process group pgid, of the session id, where it stands. A group
+// with nothing to stop (it is empty, or its leader is gone) is not recorded.
+func (f *frozenGroups) freeze(id string, pgid int) {
+	switch err := core.FreezeGroup(pgid); {
+	case err == nil:
+		f.pgids = append(f.pgids, pgid)
+	case !errors.Is(err, os.ErrProcessDone):
+		logf("wake: session %s could not be frozen for its ending: %v", id, err)
 	}
 }
 

@@ -392,9 +392,9 @@ One line each; the full argument is in the named file or `docs/notes/decisions.m
   stopped or parked agent that claude holds open for a running shell is ended once it is between turns - none
   open, whoever started it, and no message Wake wrote still to run (`endIfHeldOpen`, which lists once more before it ends
   the agent and checks again after, BUG-82; BUG-75, -76; a park's
-  backstop: a quit's interrupt frees claude from its shell, so claude exits by itself). **A sweep's group kill waits out the zombie `EPERM`** (`core.KillGroup`, BUG-122) and **the grace's end freezes an agent's group (SIGSTOP) before its last listing**, so a group started between that listing
-  and the kill cannot be missed (`endAfterGrace`, BUG-123); the thaw is deferred before the first signal and runs after the kill lands, since a stopped agent nobody kills is worse than the leak
-  (`TestEveryFreezeIsPrecededByADeferredThaw`). **Not every
+  backstop: a quit's interrupt frees claude from its shell, so claude exits by itself). **A sweep's group kill waits out the zombie `EPERM`** (`core.KillGroup`, BUG-122) and **the grace's end freezes an agent's group (SIGSTOP) before its last listing**, so the agent itself cannot start a group between that listing
+  and the kill (`endAfterGrace`, BUG-123; a shell's group, noted, runs on until the sweep, and a group whose leader is gone is never frozen); the thaw is deferred before the first signal and follows a bounded wait for each ending
+  (`killEndWait`), since a stopped agent nobody kills is worse than the leak (`TestEveryFreezeIsPrecededByADeferredThaw`). **Not every
   process is reached**: a shell that exited before the ending leaves its child under launchd in a group of its
   own (`nohup cmd &` in a foreground Bash call, a hook's background command), and a SIGKILLed or crashed
   daemon leaves every group it noted - `deferred.md` carries both, with why. `internal/daemon/world.go`,

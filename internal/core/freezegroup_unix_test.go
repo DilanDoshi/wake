@@ -24,6 +24,18 @@ func stoppedWithin(pid int, want bool) bool {
 	return false
 }
 
+// runningWithin waits for pid to be alive and neither stopped nor a zombie: a thaw that "worked" because the process died
+// is not one.
+func runningWithin(pid int) bool {
+	for deadline := time.Now().Add(5 * time.Second); time.Now().Before(deadline); time.Sleep(5 * time.Millisecond) {
+		out, _ := exec.Command("ps", "-o", "stat=", "-p", strconv.Itoa(pid)).Output()
+		if st := strings.TrimSpace(string(out)); st != "" && !strings.ContainsAny(st, "TZ") {
+			return true
+		}
+	}
+	return false
+}
+
 // leadAGroup starts a sleeper that leads a group of its own. Its cleanup kills that group, by the pid this test
 // started and no other.
 func leadAGroup(t *testing.T) *exec.Cmd {
@@ -54,8 +66,8 @@ func TestFreezeGroupStopsAGroupAndThawGroupLetsItGo(t *testing.T) {
 	if err := ThawGroup(pid); err != nil {
 		t.Fatalf("ThawGroup: %v", err)
 	}
-	if !stoppedWithin(pid, false) {
-		t.Error("the group's member is still stopped after ThawGroup: a frozen agent nobody thaws is worse than the leak the freeze closes")
+	if !runningWithin(pid) {
+		t.Error("the group's member is not running after ThawGroup: a frozen agent nobody thaws is worse than the leak the freeze closes")
 	}
 }
 
@@ -100,8 +112,8 @@ func TestThawGroupReachesWhatIsLeftOfAGroupWhoseLeaderIsGone(t *testing.T) {
 	if err := ThawGroup(pgid); err != nil {
 		t.Fatalf("ThawGroup of a group whose leader is gone: %v", err)
 	}
-	if !stoppedWithin(member.Process.Pid, false) {
-		t.Error("the member of a group whose leader ended is still stopped after ThawGroup")
+	if !runningWithin(member.Process.Pid) {
+		t.Error("the member of a group whose leader ended is not running after ThawGroup")
 	}
 }
 
@@ -132,5 +144,31 @@ func TestFreezeGroupOfAnEmptyOrZombieGroupSaysThereIsNothingToFreeze(t *testing.
 	cmd, _ := zombieGroup(t)
 	if err := FreezeGroup(cmd.Process.Pid); !errors.Is(err, os.ErrProcessDone) {
 		t.Errorf("FreezeGroup of a group of only zombies = %v, want os.ErrProcessDone: EPERM is nothing frozen, not a failure", err)
+	}
+}
+
+// A group nothing leads is not frozen (BUG-123): it is already orphaned, so the kernel's hang-up of an orphaned stopped
+// group would never come, and the reaper, which needs a live leader, would skip it, so a daemon dying after the freeze
+// would leave it stopped for good. A member Wake froze under a live leader is the other case and is hung up by the kernel.
+func TestFreezeGroupLeavesAGroupItsLeaderHasLeftAlone(t *testing.T) {
+	leader := leadAGroup(t)
+	pgid := leader.Process.Pid
+	member := exec.Command("sleep", "60")
+	member.SysProcAttr = &syscall.SysProcAttr{Setpgid: true, Pgid: pgid}
+	if err := member.Start(); err != nil {
+		t.Fatalf("start the member: %v", err)
+	}
+	t.Cleanup(func() {
+		_ = syscall.Kill(member.Process.Pid, syscall.SIGKILL)
+		_ = member.Wait()
+	})
+	_ = leader.Process.Kill() // the leader goes and is reaped; the group stays while the member does
+	_ = leader.Wait()
+
+	if err := FreezeGroup(pgid); !errors.Is(err, os.ErrProcessDone) {
+		t.Errorf("FreezeGroup of a group whose leader is gone = %v, want os.ErrProcessDone", err)
+	}
+	if !runningWithin(member.Process.Pid) {
+		t.Error("the member of a group whose leader is gone was stopped")
 	}
 }

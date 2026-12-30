@@ -6,32 +6,25 @@ import (
 	"errors"
 	"os"
 	"os/exec"
-	"sync"
 	"syscall"
 	"testing"
 	"time"
+
+	"github.com/DilanDoshi/wake/internal/testproc"
 )
 
-// zombieGroup starts a command that leads a group of its own, lets it exit and leaves it unreaped: a group whose only
-// member is a zombie, which macOS answers EPERM and Linux answers as it would any member (the test skips there).
-// reap is how a test reaps it, once, and the cleanup waits for that or does it.
+// zombieGroup is testproc.ZombieGroup for this package: a group whose only member is a zombie, reaped by reap, once.
 func zombieGroup(t *testing.T) (cmd *exec.Cmd, reap func()) {
 	t.Helper()
-	cmd = exec.Command("true")
-	setProcessGroup(cmd)
-	if err := cmd.Start(); err != nil {
+	cmd, reap, err := testproc.ZombieGroup(setProcessGroup)
+	if errors.Is(err, testproc.ErrSignalsZombies) {
+		t.Skip(err)
+	}
+	if err != nil {
 		t.Fatalf("start the fixture: %v", err)
 	}
-	var once sync.Once
-	reap = func() { once.Do(func() { _ = cmd.Wait() }) }
 	t.Cleanup(reap)
-	for deadline := time.Now().Add(time.Second); time.Now().Before(deadline); time.Sleep(time.Millisecond) {
-		if err := syscall.Kill(-cmd.Process.Pid, 0); errors.Is(err, syscall.EPERM) {
-			return cmd, reap
-		}
-	}
-	t.Skip("this OS signals a group of zombies, so there is no EPERM to wait out")
-	return nil, nil
+	return cmd, reap
 }
 
 // A group whose members have all exited is gone once its zombies are reaped (BUG-113, BUG-122): macOS answers EPERM
