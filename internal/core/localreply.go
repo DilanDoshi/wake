@@ -27,7 +27,9 @@ package core
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"math"
+	"net/url"
 	"path/filepath"
 	"regexp"
 	"slices"
@@ -522,4 +524,161 @@ func peerEvent(base Event, body, name string) Event {
 		base.Text, base.RelaysOthers = strings.TrimSpace(text), true
 	}
 	return base
+}
+
+// A cloud session as claude names it to the operator.
+//
+// A /list-agents reply from a session with Remote Control on lists the account's
+// cloud sessions beside the machine's own, a row each with no id and no directory
+// (claude 2.1.358, live):
+//
+//	  [running]  ·  <title>  ·  cloud
+//
+// and `claude --cloud` run under a terminal answers with three lines, whose
+// resume line is the one place the id is printed:
+//
+//	Created cloud session: <title>
+//	View: https://claude.ai/code/<id>?from=cli&m=0
+//	Resume with: claude --teleport <id>
+//
+// Both are Claude Code's rendered English, so they are read here and nowhere else.
+
+// CloudState is what a /list-agents row says a cloud session is doing.
+type CloudState string
+
+const (
+	// CloudStateUnknown is a row in a state word this build has no name for.
+	CloudStateUnknown CloudState = ""
+	CloudIdle         CloudState = "idle"
+	CloudRunning      CloudState = "running"
+	// CloudWaiting is a session asking its operator something, which only the
+	// Claude app can answer.
+	CloudWaiting CloudState = "waiting on a human"
+)
+
+// CloudRow is one cloud session of a listing. The title is the only handle the
+// listing gives: it is the name the session was given, and a session nobody
+// named is withheld from the listing and so never a row.
+type CloudRow struct {
+	Name  string
+	State CloudState
+}
+
+const (
+	cloudColumn     = "cloud"
+	cloudUnnamed    = "(unnamed session)"
+	cloudCreated    = "Created cloud session: "
+	cloudView       = "View: "
+	cloudResume     = "Resume with: claude " + TeleportFlag + " "
+	cloudLinkHost   = "claude.ai"
+	cloudLinkPrefix = "/code/"
+)
+
+// cloudIDPattern is a cloud session's id as claude prints it: a fixed prefix and
+// letters and digits, so a path, a space or a dot never rides in on one.
+var cloudIDPattern = regexp.MustCompile(`^session_[A-Za-z0-9]+$`)
+
+// CloudRowsFromListAgents reads the cloud rows out of a /list-agents reply, in the
+// order it lists them. A row of another shape is skipped, one in a state this
+// build does not name keeps its title and no state, and a title claude withheld
+// ("(unnamed session)") is no row. ok is false for text that is no listing at all.
+func CloudRowsFromListAgents(text string) (rows []CloudRow, ok bool) {
+	var seen bool
+	for line := range strings.Lines(strings.TrimSpace(text)) {
+		line = strings.TrimRightFunc(line, unicode.IsSpace)
+		if listAgentsHeader.MatchString(line) || strings.HasPrefix(line, listAgentsNone) {
+			seen = true
+			continue
+		}
+		if row, isRow := cloudRowOf(line); isRow {
+			rows = append(rows, row)
+		}
+	}
+	return rows, seen
+}
+
+// cloudRowOf is one indented `[state]  ·  title  ·  cloud` line.
+func cloudRowOf(line string) (CloudRow, bool) {
+	if strings.TrimLeftFunc(line, unicode.IsSpace) == line {
+		return CloudRow{}, false
+	}
+	cols := strings.Split(strings.TrimSpace(line), listAgentsColumn)
+	if len(cols) != 3 || cols[2] != cloudColumn || cols[1] == "" || cols[1] == cloudUnnamed {
+		return CloudRow{}, false
+	}
+	word, opened := strings.CutPrefix(cols[0], "[")
+	word, closed := strings.CutSuffix(word, "]")
+	if !opened || !closed {
+		return CloudRow{}, false
+	}
+	state := CloudState(word)
+	if state != CloudIdle && state != CloudRunning && state != CloudWaiting {
+		state = CloudStateUnknown
+	}
+	return CloudRow{Name: cols[1], State: state}, true
+}
+
+// CloudStart is what `claude --cloud` printed of the session it created.
+type CloudStart struct {
+	Name string
+	ID   string
+	URL  string
+}
+
+// CloudStartFromOutput reads the three lines `claude --cloud` prints. Anything
+// less, an id that is no id, a link to another host or a link and a resume line
+// that disagree is a refusal that carries what claude said, so a start that
+// failed says why.
+func CloudStartFromOutput(out string) (CloudStart, error) {
+	var start CloudStart
+	var resumed string
+	for line := range strings.Lines(out) {
+		line = strings.TrimSpace(line)
+		switch {
+		case strings.HasPrefix(line, cloudCreated):
+			start.Name = strings.TrimSpace(strings.TrimPrefix(line, cloudCreated))
+		case strings.HasPrefix(line, cloudView):
+			start.URL = strings.TrimSpace(strings.TrimPrefix(line, cloudView))
+		case strings.HasPrefix(line, cloudResume):
+			resumed = strings.TrimSpace(strings.TrimPrefix(line, cloudResume))
+		}
+	}
+	linked, linkOK := CloudIDFromLink(start.URL)
+	if !cloudIDPattern.MatchString(resumed) || !linkOK || linked != resumed {
+		return CloudStart{}, errors.New("claude did not say which cloud session it made: " + oneLine(out))
+	}
+	start.ID = resumed
+	return start, nil
+}
+
+// CloudIDFromLink is the session id a bare id, a claude.ai/code address or a
+// `claude --teleport <id>` line names. One id and nothing else: a link to another
+// host or scheme, or a line naming two, is no session of ours.
+func CloudIDFromLink(link string) (string, bool) {
+	link = strings.TrimSpace(link)
+	if rest, ok := strings.CutPrefix(link, "claude "+TeleportFlag+" "); ok {
+		link = strings.TrimSpace(rest)
+	}
+	if cloudIDPattern.MatchString(link) {
+		return link, true
+	}
+	u, err := url.Parse(link)
+	if err != nil || u.Scheme != "https" || u.Host != cloudLinkHost {
+		return "", false
+	}
+	id, ok := strings.CutPrefix(u.Path, cloudLinkPrefix)
+	if !ok || !cloudIDPattern.MatchString(id) {
+		return "", false
+	}
+	return id, true
+}
+
+// oneLine is text on one row, cut: claude's own words in a refusal, never a dump.
+func oneLine(text string) string {
+	const most = 200
+	line := strings.Join(strings.Fields(text), " ")
+	if len(line) > most {
+		line = line[:most] + "…"
+	}
+	return line
 }

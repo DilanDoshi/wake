@@ -530,6 +530,9 @@ var claudeWireVocabulary = wordSet([]string{
 	"Other Claude sessions",
 	"No subagents, teammates or other Claude sessions", "Session renamed to: ",
 	"says it was ",
+	// cloud sessions: the row a listing gives one waiting on its operator, the title it
+	// withholds, and the two lines `claude --cloud` prints (cloudreply_test.go).
+	"waiting on a human", "(unnamed session)", "Created cloud session: ", "Resume with: claude ",
 
 	// Claude Code's /goal lifecycle, the rendered English wire.go's goalOp reads.
 	// "<synthetic>" (the announcement's model) and "No goal set" are whole values;
@@ -945,7 +948,9 @@ var notNamedByTheAirlock = map[string]string{
 // is answered with (2026-12-28). mcp-authenticate-2-1-358.jsonl.
 // 296 → 297: "menuDescription", an initialize reply's short menu line for a command, which
 // control.go reads for the `/` menu's second column (initialize-command-notes-2-1-358.jsonl).
-const policedWordCount = 297
+// 297 → 301: a cloud session's listing row and its start's output (core/cloudreply_test.go,
+// testdata/stream/list-agents-cloud.jsonl; the start's lines excused in notInTheCorpus).
+const policedWordCount = 301
 
 // notWireVocabulary is every remaining string the airlock names: Wake's own
 // error text and the formatting constants. Import paths are skipped
@@ -1048,6 +1053,11 @@ var notWireVocabulary = wordSet([]string{
 
 	// receiptSentence's test for a JSON object, before it tries to read one.
 	"{",
+
+	// cloudreply: the column that marks a cloud row, the start's link line and its
+	// address, the id's shape and Wake's own refusal.
+	"cloud", "View: ", "claude.ai", "/code/", "claude ", "https", "…",
+	`^session_[A-Za-z0-9]+$`, "claude did not say which cloud session it made: ",
 
 	// The backticks a live /model reply wraps its model name in, which
 	// ModelFromModelReply trims. Punctuation Wake matches on.
@@ -1282,6 +1292,11 @@ func TestNoClaudeWireVocabularyOutsideTheAirlock(t *testing.T) {
 // keeps, and a lint whose word list is half invented would be enforcing
 // somebody's memory of Claude rather than Claude.
 var notInTheCorpus = map[string]string{
+	// What `claude --cloud` prints under a terminal: a pty's output, never a stream
+	// (testdata/cloud/start-output.txt).
+	"Created cloud session: ": "printed to a terminal by `claude --cloud`, never in its stream",
+	"Resume with: claude ":    "printed to a terminal by `claude --cloud`, never in its stream",
+
 	// Claude's config file, not its stream: no recording carries it, and the
 	// key names were read off a real one, values unread (decisions.md, 2026-10-17).
 	"oauthAccount":     "a key of Claude's config file, never of its stream",
@@ -1408,6 +1423,8 @@ var embeddedMarkers = map[string]bool{
 	"Stop hook feedback:": true,
 	// The /list-agents and /rename replies' phrases, inside a result value.
 	"Other Claude sessions":                            true,
+	"waiting on a human":                               true,
+	"(unnamed session)":                                true,
 	"No subagents, teammates or other Claude sessions": true,
 	"Session renamed to: ":                             true,
 	"says it was ":                                     true,
