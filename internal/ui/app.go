@@ -241,6 +241,10 @@ type App struct {
 	// is the same for a subagent's own file (subtranscript.go).
 	askedHistory   map[string]struct{}
 	pendingHistory []string
+
+	// cloudWatched is when the daemon was last told each drawn cloud conversation is being
+	// read, replaced whole on every change. See cloudwatch.go.
+	cloudWatched   map[string]time.Time
 	subTranscripts subTranscripts
 
 	// pendingOlder is the older pages Update has not yet written, and bookmarks
