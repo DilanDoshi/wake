@@ -66,6 +66,7 @@ func (a App) awayPicker() (App, bool) {
 	for i, row := range rows {
 		options[i], targets[i] = row.text, row.id
 	}
+	a = a.closeMenus()
 	a.picker = Picker{Word: awayCommand, Title: title, Options: options, Targets: targets}
 	return a, true
 }
@@ -214,9 +215,8 @@ func (a App) awayOffered(msg tea.Msg, was presence) App {
 // search bar, which take the keys.
 func (a App) paneFree() bool {
 	_, carded := a.cardOf(a.focus)
-	return a.inRoom() && a.composer().Value() == "" && !carded && !a.picker.Open() && !a.jumpPicker.Open() &&
-		!a.resumePicker.Open() && a.rewind.Session == "" && !a.workflow.view.Open() && !a.help.view.Open() &&
-		!a.mcpUI.menu.Open() && !a.statusUI.Open() && !a.usageUI.Up && !a.board.Up && !a.barFocused()
+	return a.inRoom() && a.composer().Value() == "" && !carded && !a.menuOpen() && !a.workflow.view.Open() && !a.help.view.Open() &&
+		!a.board.Up && !a.barFocused()
 }
 
 // awayView is the box: a titled frame over the composer, a row per agent through a

@@ -105,7 +105,7 @@ func (a App) openPicker(word string, targets []string) App {
 		notice.Report(menuTooShort, configureVerb(word))
 		return a
 	}
-	a = a.pageHome(a.focus) // a card's page the wheel moved has the box off screen
+	a = a.closeMenus().pageHome(a.focus) // a card's page the wheel moved has the box off screen
 	current, cursor := a.pickerCurrent(word, targets)
 	p := Picker{Word: word, Targets: targets, Names: names, rows: choiceRowsOf(word), Current: current}
 	a.picker = p.refiltered(cursor)

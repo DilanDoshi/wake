@@ -29,6 +29,7 @@ func (a App) friends(arg string) (App, tea.Cmd) {
 	a = a.clearDraft()
 	if arg == "" {
 		opts := friendOptions()
+		a = a.closeMenus()
 		a.picker = Picker{Word: friendsCommand, Options: opts, Current: a.corner.pick, Cursor: max(slices.Index(opts, a.corner.pick), 0)}
 		return a, nil
 	}

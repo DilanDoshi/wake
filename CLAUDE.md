@@ -592,6 +592,11 @@ One line each; the full argument is in the named file or `docs/notes/decisions.m
   the armed park). **Nothing hands the terminal over**: the `/mcp` sign-in used to give it to `claude mcp login`
   (pausing this pump, and leaving the window without its mouse reports after Bubble Tea's release: the bug of PR #332),
   and now stays on Wake's own screen.
+- **One menu is open over the composer at a time** (BUG-112): the picker (`/model`, `/effort`, `/friends`, the team-quit and bypass confirms, `/away`),
+  the rewind picker, `/resume`, the jump box, the search box, `/status`, `/usage`, `/prs` and `/mcp` (`/workflows` and `/wake-help` are views of the pane, not these, and close every one of these when they open). **Every opener calls `closeMenus` first and
+  `menuOpen` is the one list of what is up** (`panes.go`; `paneFree` and the rewind gate read it), so a late reply, a disk walk landing or a
+  refocus can never stack a second. An `App` field, or a field of one, with an `Open()` or an `Up` and no row in `onemenu_test.go`'s table fails
+  `TestEveryMenuFieldOfTheAppIsHeldToTheOneMenuRule`.
 - **A pane that holds the keys is always drawn**; every focus change goes through `App.refocus`.
 - **A window the terminal reports blurred draws no caret and no focus colour** (owner's 2026-11-18 ask).
   `tea.WithReportFocus` (DECSET 1004) delivers `BlurMsg`/`FocusMsg`; the zero value is focused, so a

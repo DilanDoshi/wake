@@ -101,6 +101,7 @@ func (a App) inBypass(id string) bool { return a.modeOf(id) == core.PermissionMo
 // held by id: the fleet moves, and a confirm that re-resolved its target would
 // move an agent nobody chose.
 func (a App) confirmNoAsk(id, mode string) App {
+	a = a.closeMenus()
 	a.picker = Picker{
 		Word: noAskCommand, Mode: mode, Targets: []string{id}, Names: []string{a.agentName(id)},
 		Options: []string{noAskNeverMind, noAskWords[mode].option},
