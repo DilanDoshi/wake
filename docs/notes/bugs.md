@@ -2307,19 +2307,26 @@ were each mutation-checked red).
 the cleanup does not survive the test binary dying. **Cause, read in the code:** each directory was removed only by a `t.Cleanup` or by `TestMain`'s
 `RemoveAll` after `m.Run`, and a package timeout, a `⌃C` or a SIGKILL skips both - the ordinary end of a `make ci` somebody abandons.
 **Fixed:** `internal/testtmp` names each directory for the process that made it, `<kind>-<pid>-<n>`, from a closed set of kinds (`wake-screen`,
-`waketconfig`, `waket`, `wakeh`, `wakepr`, `wakew`), and `Reap`, called first in a `TestMain`, removes the ones whose pid is gone (`kill(pid, 0)`
+`waketconfig`, `waket`, `wakeh`, `wakepr`, `wakew`), and `Reap`, called in a `TestMain` before its first `New`, removes the ones whose pid is gone (`kill(pid, 0)`
 says ESRCH; a process this user may not signal answers EPERM and counts as alive). **A live owner's directory is never touched** - gates run side by
 side in parallel worktrees - nor is a name with no readable owner (what `os.MkdirTemp` made before), a file or a link; a reused pid keeps a dead
 run's directory until that process is gone too. `cmd/wake` (12 sites), `internal/mcp` (its scratch HOME) and `internal/rpc` (its socket directory,
-which gains a `TestMain`) make theirs with `testtmp.New`; for a macOS pid the name is no longer than `os.MkdirTemp`'s would be for the same kind (`<kind>-<pid>-<n>` against
-the kind and ten digits), so a socket under a scratch HOME fits where it fitted (`pr` and `w` became `wakepr` and `wakew`, and hold no deep socket). `internal/core/tempdirs_test.go` holds the whole tree to it: no test asks
-`os.MkdirTemp` for the temp directory, and a package that calls `New` calls `Reap` (each rule mutation-checked red). The 49 old-named directories
+which gains a `TestMain`) make theirs with `testtmp.New`; each kind counts its own, so for a macOS pid and under a thousand directories of a kind the name is no longer than
+`os.MkdirTemp`'s would be for it (`<kind>-<pid>-<n>` against the kind and ten digits), and a socket under a scratch HOME fits where it fitted (`pr` and `w`
+became `wakepr` and `wakew`, and hold no deep socket). `internal/core/tempdirs_test.go` holds the whole tree to it: no test asks
+`os.MkdirTemp` for the temp directory, and a package that calls `New` calls `Reap` in its `TestMain` (each rule mutation-checked red; it reads
+calls spelled `os.MkdirTemp`, so an alias is not seen). The 49 old-named directories
 (12-12 to 12-27, 29 MB) were removed by hand once `lsof` showed nothing open in them; today's were left. **Shown live:** a `cmd/wake` run killed by
 its own `-timeout` left `wake-screen-<pid>-3`, `wakeh-<pid>-2` and `waketconfig-<pid>-1`; the next run removed them, and a second binary starting
 while a 150-iteration run was still going left that run's three directories alone.
-**Not covered, and why:** directories made outside the temp directory on purpose (`os.MkdirTemp("/tmp", …)` in `setupclicks_test.go`,
-`internal/core/recordsh_unix_test.go` and `internal/mcp/spawnnewdir_unix_test.go`; a project root in `livegate_unix_test.go`), `t.TempDir()`'s own,
-and a daemon a killed run had forked, which keeps running until it exits itself (BUG-16's open question, not this one).
+**Not covered, and why:** **`internal/daemon`'s `tempRoot` (`harness_test.go`), still leaking: 41 `wk########` directories in `$TMPDIR` at the time of
+this fix.** It is a second maker (`os.Mkdir` of `wk` and eight random digits under `os.TempDir()`, 193 call sites through `tempRoot`, `tempSocket`
+and `tempHome`) that the guard does not read, and it is fixed-width on purpose: `TestEverySocketPathThisSuiteBuildsFitsInSunPath` measures its paths
+against the 103-byte limit and a name that carries a pid and a serial varies in width from run to run. Converting it wants that test's budget
+reworked and is left for its own change. Also left: directories made outside the temp directory on purpose (`os.MkdirTemp("/tmp", …)` in
+`setupclicks_test.go`, `internal/core/recordsh_unix_test.go`, `internal/mcp/spawnnewdir_unix_test.go` and `internal/daemon/fleet_test.go`; a project
+root in `livegate_unix_test.go`), `t.TempDir()`'s own, and a daemon a killed run had forked, which keeps running until it exits itself (BUG-16's open
+question, not this one).
 
 ## BUG-116 — no test drew a Sonnet 5.6 row in `/usage`'s tokens by model
 

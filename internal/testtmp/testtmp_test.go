@@ -153,3 +153,18 @@ func TestNewRefusesAKindTheReaperDoesNotKnow(t *testing.T) {
 		}
 	}
 }
+
+// A kind counts its own directories: the scratch HOMEs, the ones with a socket
+// deep inside, keep short names however many socket directories the run made.
+func TestEachKindCountsItsOwnDirectories(t *testing.T) {
+	before := serials[Socket].Load()
+	t.Setenv("TMPDIR", t.TempDir())
+	for range 3 {
+		if _, err := New(Home); err != nil {
+			t.Fatalf("New: %v", err)
+		}
+	}
+	if after := serials[Socket].Load(); after != before {
+		t.Errorf("making three %s directories moved %s's count from %d to %d", Home, Socket, before, after)
+	}
+}

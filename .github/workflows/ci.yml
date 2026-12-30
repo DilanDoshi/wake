@@ -106,17 +106,18 @@ jobs:
       - name: Build
         run: make build
 
-      # The four non-test //go:build !unix files - core/procgroup_other.go and
-      # daemon's reap_other.go, detach_other.go and lock_other.go - are compiled
-      # by nothing else. `make build` and the whole suite run on darwin, where
-      # GOOS excludes them, so a type error in one of them ships. Seconds to
-      # check, and it goes red the day somebody edits a stub.
+      # The five non-test //go:build !unix files - core/procgroup_other.go,
+      # daemon's reap_other.go, detach_other.go and lock_other.go, and
+      # testtmp/pid_other.go - are compiled by nothing else. `make build` and
+      # the whole suite run on darwin, where GOOS excludes them, so a type error
+      # in one of them ships. Seconds to check, and it goes red the day somebody
+      # edits a stub.
       #
       # `build` and not `vet`: vet includes test files, and this package's tests
       # are unix-only by design, so `GOOS=windows go vet ./...` fails on
       # test-only symbols that are supposed to be absent.
       #
-      # The fifth such file, daemon/procgroup_other_test.go, is therefore
+      # The sixth such file, daemon/procgroup_other_test.go, is therefore
       # covered by neither and is compiled on no platform at all - measured, a
       # type error planted in it leaves this step exiting 0. Fixing that means
       # making the unix-only test files build under a non-unix GOOS, which is a

@@ -967,12 +967,12 @@ func tempHome(t *testing.T) string {
 // # Why one package's guard covers the tree
 //
 // Two other packages bind sockets and neither has a budget test:
-// cmd/wake/main_test.go's tempSocket is $TMPDIR/waketNNNNNNNNNN/s and
-// internal/rpc/conn_test.go's is $TMPDIR/wakerpcNNNNNNNNNN/s. Both use
-// os.MkdirTemp, whose suffix is 1 to 10 digits, so their worst cases are +18 and
-// +20 past $TMPDIR - against the +29 measured here, which is fixed rather than
-// drawn. This package is therefore the binding constraint at every draw, and a
-// $TMPDIR short enough for it is short enough for them by 9 bytes or more.
+// cmd/wake/main_test.go's tempSocket and internal/rpc/conn_test.go's are both
+// $TMPDIR/waket-<pid>-<n>/s (testtmp.New), whose worst case is +19 past $TMPDIR
+// for a macOS pid and under ten thousand of them - against the +29 measured
+// here, which is fixed rather than drawn. This package is therefore the binding
+// constraint at every draw, and a $TMPDIR short enough for it is short enough
+// for them by 10 bytes or more.
 //
 // That ordering is load-bearing and nothing else states it. If a socket in
 // either of those packages ever grows past +29 - a longer prefix, a nested

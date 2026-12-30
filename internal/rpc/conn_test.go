@@ -303,7 +303,7 @@ func tempSocket(t *testing.T) string {
 
 	dir, err := testtmp.New(testtmp.Socket)
 	if err != nil {
-		t.Fatalf("MkdirTemp: %v", err)
+		t.Fatalf("testtmp.New: %v", err)
 	}
 	t.Cleanup(func() {
 		if err := os.RemoveAll(dir); err != nil {

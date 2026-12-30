@@ -42,7 +42,7 @@ func TestNewMakesAPrivateDirectoryNamedForItsOwner(t *testing.T) {
 func TestNewTakesTheNextNameWhenOneIsHeld(t *testing.T) {
 	root := t.TempDir()
 	t.Setenv("TMPDIR", root)
-	held := made(t, root, dirName(Socket, os.Getpid(), serial.Load()+1))
+	held := made(t, root, dirName(Socket, os.Getpid(), serials[Socket].Load()+1))
 	dir, err := New(Socket)
 	if err != nil {
 		t.Fatalf("New: %v", err)
@@ -110,5 +110,34 @@ func TestReapJudgesRealProcesses(t *testing.T) {
 		if !exists(dir) {
 			t.Errorf("Reap removed %s, which a running process owns", dir)
 		}
+	}
+}
+
+// A directory that cannot be removed is reported and the others still go.
+func TestReapSaysWhatItCouldNotRemoveAndGoesOn(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("root removes what a mode forbids")
+	}
+	root := t.TempDir()
+	stuck := made(t, root, dirName(Screen, 4242, 1))
+	if err := os.Chmod(filepath.Join(stuck, "inner"), 0o500); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.Chmod(filepath.Join(stuck, "inner"), 0o700) })
+	freed := made(t, root, dirName(Screen, 4242, 2))
+	removed, err := reap(root, func(int) bool { return false })
+	if err == nil {
+		t.Error("reap reported no error for a directory it could not remove")
+	}
+	if !slices.Equal(removed, []string{freed}) {
+		t.Errorf("removed %v, want only %s", removed, freed)
+	}
+}
+
+// A temp directory that is not there is an error, not a name to try again.
+func TestNewSaysWhenTheTempDirectoryIsNotThere(t *testing.T) {
+	t.Setenv("TMPDIR", filepath.Join(t.TempDir(), "missing"))
+	if dir, err := New(Socket); err == nil {
+		t.Errorf("New made %s under a temp directory that does not exist", dir)
 	}
 }

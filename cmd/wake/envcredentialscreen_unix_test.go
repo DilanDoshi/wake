@@ -31,7 +31,7 @@ func envKeyRoom(t *testing.T, cols int) *screen {
 	withScriptedAgent(t, scriptEnvKey)
 	root, err := testtmp.New(testtmp.Env) // short: a socket path is limited to 103 bytes
 	if err != nil {
-		t.Fatalf("MkdirTemp: %v", err)
+		t.Fatalf("testtmp.New: %v", err)
 	}
 	t.Cleanup(func() { _ = os.RemoveAll(root) })
 	if err := os.Mkdir(filepath.Join(root, "harbor"), 0o700); err != nil {

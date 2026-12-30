@@ -1,15 +1,17 @@
-// A test's scratch directory has one maker, internal/testtmp.
+// A test's scratch directory in the temp directory has one maker, internal/testtmp.
 //
-// A directory os.MkdirTemp makes in the temp directory is removed by its test's
-// own cleanup, which a timeout, a ⌃C or a SIGKILL skips, so the run leaves it
-// there for good (a built wake binary is 30 MB). testtmp.New names a directory
-// for the process that made it and testtmp.Reap, which a package's TestMain
-// calls, removes the ones whose process is gone. So no test file may ask
-// os.MkdirTemp for the temp directory itself, and a package that makes one with
-// testtmp.New has to reap.
+// A directory os.MkdirTemp makes there is removed by its test's own cleanup,
+// which a timeout, a ctrl-C or a SIGKILL skips, so the run leaves it for good (a
+// built wake binary is 30 MB). testtmp.New names a directory for its process and
+// testtmp.Reap, which a package's TestMain calls, removes the ones whose process
+// is gone. So no test file asks os.MkdirTemp for the temp directory itself, and
+// a package that makes one with testtmp.New reaps in its TestMain.
 //
-// Directories made somewhere that is not the temp directory (os.MkdirTemp("/tmp",
-// ...), a project root) are a decision, not a leak of this shape, and are left.
+// Not covered, on purpose: a directory made somewhere that is not the temp
+// directory (os.MkdirTemp("/tmp", ...), a project root), and internal/daemon's
+// tempRoot, which os.Mkdirs a fixed-width name under os.TempDir() to hold its
+// socket-path budget (docs/notes/bugs.md, BUG-115). The check reads calls spelled
+// os.MkdirTemp; an alias or a variable holding the function is not seen.
 package core
 
 import (
@@ -35,16 +37,26 @@ func isCallTo(e ast.Expr, pkg, fn string) bool {
 	return ok && id.Name == pkg
 }
 
-// callsTo is every call of pkg.fn in the file.
-func callsTo(f *ast.File, pkg, fn string) []*ast.CallExpr {
+// callsTo is every call of pkg.fn under the node.
+func callsTo(root ast.Node, pkg, fn string) []*ast.CallExpr {
 	var found []*ast.CallExpr
-	ast.Inspect(f, func(n ast.Node) bool {
+	ast.Inspect(root, func(n ast.Node) bool {
 		if e, ok := n.(ast.Expr); ok && isCallTo(e, pkg, fn) {
 			found = append(found, e.(*ast.CallExpr))
 		}
 		return true
 	})
 	return found
+}
+
+// testMainCalls is every call of pkg.fn in the file's TestMain itself.
+func testMainCalls(f *ast.File, pkg, fn string) []*ast.CallExpr {
+	for _, decl := range f.Decls {
+		if fd, ok := decl.(*ast.FuncDecl); ok && fd.Recv == nil && fd.Name.Name == "TestMain" && fd.Body != nil {
+			return callsTo(fd.Body, pkg, fn)
+		}
+	}
+	return nil
 }
 
 // asksForTheTempDir is whether a MkdirTemp call leaves its directory to the
@@ -75,18 +87,18 @@ func TestNoTestMakesItsTempDirectoryOutsideTesttmp(t *testing.T) {
 		}
 		dir := path.Dir(filepath.ToSlash(rel))
 		makes[dir] = makes[dir] || len(callsTo(f, "testtmp", "New")) > 0
-		reaps[dir] = reaps[dir] || len(callsTo(f, "testtmp", "Reap")) > 0
+		reaps[dir] = reaps[dir] || len(testMainCalls(f, "testtmp", "Reap")) > 0
 	}
 	// The two packages whose TestMain reaps, named so that a walk which missed
 	// them, or a TestMain that lost the call, cannot pass by finding nothing.
 	for _, dir := range []string{"cmd/wake", "internal/mcp"} {
 		if !reaps[dir] {
-			t.Errorf("%s: no test file calls testtmp.Reap, so a killed run's directories stay for good", dir)
+			t.Errorf("%s: no TestMain calls testtmp.Reap, so a killed run's directories stay for good", dir)
 		}
 	}
 	for dir, made := range makes {
 		if made && !reaps[dir] {
-			t.Errorf("%s makes scratch directories with testtmp.New and never calls testtmp.Reap", dir)
+			t.Errorf("%s makes scratch directories with testtmp.New and its TestMain never calls testtmp.Reap", dir)
 		}
 	}
 }
