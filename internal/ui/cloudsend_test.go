@@ -92,3 +92,28 @@ func TestAStartedCloudSendEntersTheChatAsAnyAgentsDoes(t *testing.T) {
 		t.Error("a completed send is still in flight")
 	}
 }
+
+// /status says what a cloud agent has: where it runs and how stale the page is, and none of the
+// facts a local process would have (a model, a context, a mode, MCP servers).
+func TestStatusOfACloudAgentDrawsItsOwnFactsAndNoLocalOnes(t *testing.T) {
+	cloudClockAt(t, cloudEpoch)
+	a := cloudRoom(t)
+	agent, _ := a.fleet.Agent("c1")
+	labels := map[string]string{}
+	for _, row := range a.statusRows(agent, StatusView{Cwd: agent.Cwd}) {
+		labels[row[0]] = row[1]
+	}
+	for _, want := range []string{"Name", "Session ID", "Cloud session", "Address", "Wake"} {
+		if labels[want] == "" {
+			t.Errorf("a cloud agent's status has no %q row: %v", want, labels)
+		}
+	}
+	if labels["Address"] != "https://claude.ai/code/session_01Nora" || labels["Cloud session"] != "session_01Nora" {
+		t.Errorf("the address rows read %v", labels)
+	}
+	for _, not := range []string{"Model", "Effort", "Context", "Permission mode", "MCP", "Branch"} {
+		if _, has := labels[not]; has {
+			t.Errorf("a cloud agent's status has a %q row: %v", not, labels)
+		}
+	}
+}

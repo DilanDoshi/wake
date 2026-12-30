@@ -26,7 +26,7 @@ func TestAReportsCloudHalfReachesItsAgent(t *testing.T) {
 	if !nora.IsCloud() {
 		t.Fatal("a session whose report carries Cloud is not a cloud agent")
 	}
-	want := cloudSet{url: "https://claude.ai/code/session_01Ab", repo: "o/r", home: "h", readAt: 1700000000000, known: true}
+	want := cloudSet{id: "session_01Ab", url: "https://claude.ai/code/session_01Ab", repo: "o/r", home: "h", readAt: 1700000000000, known: true}
 	if *nora.cloud != want {
 		t.Errorf("cloud = %+v, want %+v", *nora.cloud, want)
 	}

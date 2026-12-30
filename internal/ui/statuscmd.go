@@ -97,6 +97,9 @@ func (a App) statusView(id string, width, height int, over string) string {
 // the banner already say; a fact this window does not hold is left out.
 func (a App) statusRows(agent Agent, v StatusView) [][2]string {
 	rows := [][2]string{{"Name", agent.Name + " · " + agent.State}, {"Session ID", agent.ID}}
+	if agent.IsCloud() {
+		return append(rows, a.cloudStatusRows(agent, v)...)
+	}
 	if agent.Conversation != "" && agent.Conversation != agent.ID {
 		rows = append(rows, [2]string{"Conversation", agent.Conversation})
 	}
@@ -119,7 +122,7 @@ func (a App) statusRows(agent Agent, v StatusView) [][2]string {
 // statusMCP is the banner's count, or where to look: /mcp asks a live session,
 // so a parked or ended one is pointed nowhere.
 func (a App) statusMCP(agent Agent) string {
-	if text := mcpWarningText(agent.MCPNeedsAuth); text != "" {
+	if text := mcpWarningText(int(agent.MCPNeedsAuth)); text != "" {
 		return text
 	}
 	if agent.State == rpc.StateParked || agent.State == rpc.StateEnded {

@@ -257,7 +257,7 @@ func cloudAgrees(used []*newFlag, f newFlags) error {
 	for _, flag := range used {
 		switch {
 		case flag.cloudOnly && !f.Cloud:
-			return fmt.Errorf("%s needs %s: it says where a cloud agent starts, and this is no cloud agent", flag.name, cloudFlag)
+			return fmt.Errorf("%s needs %s: it says where a cloud agent starts, and this is no cloud agent (%s)", flag.name, cloudFlag, cloudNewUsage)
 		case flag.notCloud && f.Cloud:
 			return fmt.Errorf("%s cannot be combined with %s: a cloud session runs on Claude's machines, not on this one", cloudFlag, flag.name)
 		}

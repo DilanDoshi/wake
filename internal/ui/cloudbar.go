@@ -97,3 +97,20 @@ func (d DM) cloudPin(width int) string {
 	}
 	return warnStyle.Render(ansi.Truncate(words, max(width, 1), ellipsis))
 }
+
+// cloudStatusRows are what /status adds under a cloud agent's name and id: where it runs and when the page
+// was read, and the team and label any agent has. No model, context, mode or MCP: it has none here.
+func (a App) cloudStatusRows(agent Agent, v StatusView) [][2]string {
+	c := agent.cloud
+	return [][2]string{
+		{"Cloud session", c.id},
+		{"Address", c.url},
+		{"Repository", c.repo},
+		{"Conversation", cloudReadWords(agent)},
+		{"Brought home", c.home},
+		{"Directory", shortPath(v.Cwd)},
+		{"Team", strings.Join(agent.TeamList(), ", ")},
+		{"Label", agent.Label},
+		{"Wake", a.wakeBuilds()},
+	}
+}

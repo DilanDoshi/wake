@@ -16,7 +16,7 @@ import (
 // it, and only when a field moved, so an unchanged report compares equal and the
 // row memo's key (a pointer) holds.
 type cloudSet struct {
-	url, repo, home string
+	id, url, repo, home string
 	// readAt is when the conversation was last copied down, in unix milliseconds.
 	readAt int64
 	// known is whether claude said what state the session is in at all.
@@ -36,7 +36,7 @@ func (a Agent) withCloud(c *rpc.CloudStatus) Agent {
 	if c == nil {
 		return a
 	}
-	next := cloudSet{url: c.URL, repo: c.Repo, home: c.Home, readAt: c.ReadAt, known: c.StateKnown, waiting: c.Waiting}
+	next := cloudSet{id: c.ID, url: c.URL, repo: c.Repo, home: c.Home, readAt: c.ReadAt, known: c.StateKnown, waiting: c.Waiting}
 	if a.cloud == nil || *a.cloud != next {
 		a.cloud = &next
 	}
