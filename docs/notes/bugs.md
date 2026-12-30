@@ -2330,3 +2330,22 @@ goroutine and one at a time as before; in a directory of millions it is seconds,
 directory reads only until the listing is whole; a backspace within the read prefix reads nothing and one past it reads again; the filtered read keeps
 only the prefix, any case, and says when it was cut. Mutation-checked: `answers` as the old skip, without the same-prefix clause (which loops reads),
 treating a cut listing as covering, and a read that ignores its prefix each red the tests above.
+
+## BUG-98 — an Esc pressed during a mouse drag typed `[<32;61;6M` into the draft, and was read as ⎋⎋
+
+**Found 2026-12-29** by a read-only triage. A drag's motion reports arrive every few milliseconds, so an Esc pressed in one is the pump's one-byte chunk
+followed at once by a report's. The pipe keeps no boundaries, so when Bubble Tea reads late it gets `\x1b\x1b[<32;61;6M` in one read (read in the pump's and the pipe's code, not caught live), and ESC followed by
+any byte is that byte with Alt held. **Seen** (`keysFor` over those bytes, and the real binary under a pty): `alt+esc` and the runes `[<32;61;6M`. The
+runes landed in the draft; the `alt+esc` is Wake's collapsed ⎋⎋ - it clears a conversation's draft and, idle with an empty box, opens the rewind picker -
+though ⎋ was pressed once. `dragKey` dropped the runes only while an agent drag was armed. **Fix considered and not taken:** dropping report-shaped runes
+after any alt+esc in the ui would clear the garbage and keep the false ⎋⎋. **Fixed** where the bytes are read: `alignedPipe.Read`, which already moves a
+focus report behind mouse reports (`focusLast`), now moves the Escape keypresses of a read made only of mouse reports and those keypresses behind the
+reports that follow them (`escLast`, `cmd/wake/escreport.go`). With the report first, the same bytes are a mouse message and then an Esc ending a short read,
+which Bubble Tea takes as a keypress; no timer, nothing held back. Two fast real escapes and a report still arrive as the report and `alt+esc`. **Only
+motion and the wheel move** (`orderFree`): a press or a release keeps its place, since what Esc does depends on which pane the click focused, so an Esc
+read with the click it was pressed before must not be undone by moving it behind. **Left as it was:** an Esc sharing a read with a press or release is still
+alt+esc and runes (the agent drag's drop in `agentdrag.go` still covers its release), and so is any read with typed text, an arrow or a paste in it; a paste's
+body is never touched. Tests: `escreport_test.go` (the table, and a 50,000-read property: only Escape moves, only behind order-free reports, a press or
+release stays put, idempotent), `escreportpipe_unix_test.go` (the pipe, a paste's body left alone), and the pty `escreportscreen_unix_test.go` (one ⎋ and a
+drag's report keep the draft and type nothing; two fast escapes and a report still clear it). Mutation-checked: treating a press as order-free, running
+`escLast` inside a paste, doing nothing and letting separate Escape runs merge each red a test.
