@@ -80,7 +80,7 @@ func TestAParentStaysHeldWhileAnythingButAForkOfItIsRunningOnItsId(t *testing.T)
 		{"a fork and a plain resume on one line", []string{"--resume", idAlpha, "--fork-session", "--resume", idAlpha}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			if argv := bystander(t, tc.words...); !holdsTheSession(argv, idAlpha) {
+			if argv := bystander(t, tc.words...); !namesTheSession(argv, idAlpha) {
 				t.Fatalf("the bystander runs as %q, which is not a process holding session %s", argv, idAlpha)
 			}
 			got := wakeOutcome(c, idAlpha)

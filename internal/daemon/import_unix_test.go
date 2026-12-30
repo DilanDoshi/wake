@@ -28,7 +28,7 @@ func TestAnImportIsRefusedWhileAProcessHoldsTheSessionId(t *testing.T) {
 
 	// The premise, read back through a mechanism importSource does not use.
 	// Without this the absence of a refusal below would be about nothing.
-	if argv := bystander(t, "--session-id", id); !holdsTheSession(argv, id) {
+	if argv := bystander(t, "--session-id", id); !namesTheSession(argv, id) {
 		t.Fatalf("the bystander runs as %q and core would not read that as a process holding session %s", argv, id)
 	}
 
@@ -73,7 +73,7 @@ func TestAnImportCannotSeeAProcessThatCarriesNoIdAndIsAForkBecauseOfIt(t *testin
 
 	// A live process working on that session, spelled the way a person's
 	// terminal spells it: the word and nothing else.
-	if argv := bystander(t, "claude"); holdsTheSession(argv, id) {
+	if argv := bystander(t, "claude"); namesTheSession(argv, id) {
 		t.Fatalf("the bystander runs as %q and core reads that as holding session %s: "+
 			"the premise of this test is that it cannot, so there is nothing here to demonstrate", argv, id)
 	}

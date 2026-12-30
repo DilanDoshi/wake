@@ -14,7 +14,7 @@
 // its own ruling. This is that ruling: they are spelled here and nowhere else
 // in the tree, checked by TestTheIdentityFlagsAreSpelledOnlyInArgv, and
 // anything outside internal/core that needs to recognise one asks
-// SessionArgvMarkers.
+// SessionArgvMarkers, or HoldsSession for whether a process writes an id.
 
 package core
 
@@ -304,8 +304,9 @@ func usageArgv() []string {
 // HoldsSession, which reads them per process.
 //
 // Exported because the flags are this file's to spell and callers outside core
-// (leftover sweeps in tests) want every process that names an id. It matters that this is a *flag* and its value rather than
-// the id alone: `wake attach <uuid>` carries a bare id in its own argv, and a
+// (leftover sweeps in tests) want every process that names an id. It matters
+// that this is a *flag* and its value rather than the id alone: `wake attach
+// <uuid>` carries a bare id in its own argv, and a
 // client that had attached to a session by id would otherwise look like a
 // second process holding it - a false positive on exactly the path where the
 // operator has just parked the thing they were attached to.
@@ -332,15 +333,19 @@ func SessionArgvMarkers(sessionID string) []string {
 // copies when its parent is written meanwhile is unrecorded: its own file appears
 // only at its first prompt (2026-10-29 findings), which can be long after it
 // started, and that whole window is accepted (BUG-121). Only that adjacent pair, the
-// one identityArgs builds, stops counting; any other spelling of the fork flag
-// (a flag between the two, --fork-session first) keeps the answer a refusal
-// gives, as does everything else this does not recognise. The fork's own id
-// stays held, through its --session-id.
+// one identityArgs builds, stops counting; any other arrangement of the two
+// flags (one between them, --fork-session first) is judged as the markers
+// always judged it, so it holds. Spellings the markers never saw
+// (`--resume=<id>`, `-r <id>`) are still not seen. The fork's own id stays
+// held, through its --session-id.
 //
-// The command is one process's, never the whole listing: a plain resume on the
-// same line as a fork still holds the id.
+// The command is one process's: a plain resume on the same line as a fork
+// still holds the id.
 func HoldsSession(command, sessionID string) bool {
-	rest := strings.ReplaceAll(command, "--resume "+sessionID+" --fork-session", "")
+	// The pair counts only as whole words, so a flag that merely starts with
+	// --fork-session is not read as one.
+	pair := "--resume " + sessionID + " --fork-session "
+	rest := strings.ReplaceAll(command+" ", pair, " ")
 	return slices.ContainsFunc(SessionArgvMarkers(sessionID), func(marker string) bool {
 		return strings.Contains(rest, marker)
 	})

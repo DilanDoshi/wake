@@ -28,12 +28,13 @@ import (
 // rather than as "nothing is there". A machine without a usable ps loses the
 // ability to wake a session; it must not gain the ability to wake one twice.
 //
-// The match is core.HoldsSession's, one process line at a time, rather than the
-// bare id, and that is what stops a false positive on Wake's own clients:
-// `wake attach <uuid>` carries the id in its argv with no flag in front of it,
-// and the one moment this is asked is right after somebody parked the session
-// they had attached to by id. It is also what lets a fork's `--resume <parent>
-// --fork-session` read as a read: a fork is not holding its parent (BUG-121).
+// The match is core.HoldsSession's, asked of each process line, rather than the
+// bare id. A flag and its value is what stops a false positive on Wake's own
+// clients: `wake attach <uuid>` carries the id in its argv with no flag in front
+// of it, and the one moment this is asked is right after somebody parked the
+// session they had attached to by id. HoldsSession is also what lets a fork's
+// `--resume <parent> --fork-session` read as a read: a fork is not holding its
+// parent (BUG-121).
 //
 // -Aww for the same reason reap_unix.go passes -ww: without it ps truncates
 // each command to the terminal width, and the identity flags sit near the end

@@ -30,21 +30,23 @@ func TestAProcessHoldsExactlyTheIdItsArgvWrites(t *testing.T) {
 	for _, from := range identityDomain() {
 		for _, res := range identityDomain() {
 			for _, id := range identityDomain() {
-				cfg := Config{ForkFrom: from.spelling, ResumeFrom: res.spelling, SessionID: id.spelling}
-				args, err := NewSession(cfg).buildArgs()
-				if err != nil {
-					continue
-				}
-				command := "claude " + strings.Join(args, " ")
-				for _, named := range []string{cfg.ForkFrom, cfg.ResumeFrom, cfg.SessionID} {
-					if named == "" {
+				for _, dec := range decorations() { // with the other flags set, the identity block is no longer last
+					cfg := dec.apply(Config{ForkFrom: from.spelling, ResumeFrom: res.spelling, SessionID: id.spelling})
+					args, err := NewSession(cfg).buildArgs()
+					if err != nil {
 						continue
 					}
-					want := named == idWritten(cfg)
-					if got := HoldsSession(command, named); got != want {
-						t.Errorf("HoldsSession(%q, %q) = %v, want %v: that argv writes %q", command, named, got, want, idWritten(cfg))
+					command := "claude " + strings.Join(args, " ")
+					for _, named := range []string{cfg.ForkFrom, cfg.ResumeFrom, cfg.SessionID} {
+						if named == "" {
+							continue
+						}
+						want := named == idWritten(cfg)
+						if got := HoldsSession(command, named); got != want {
+							t.Errorf("%s: HoldsSession(%q, %q) = %v, want %v: that argv writes %q", dec.name, command, named, got, want, idWritten(cfg))
+						}
+						checked++
 					}
-					checked++
 				}
 			}
 		}
@@ -66,6 +68,7 @@ func TestHoldsSessionOverSpelledCommandLines(t *testing.T) {
 		{"a fork writes its own id", "claude --resume " + x + " --fork-session --session-id " + y, y, true},
 		{"a fork with no id of its own writes a fresh one", "claude --resume " + x + " --fork-session", x, false},
 		{"a fork the flags after it do not change", "claude --resume " + x + " --fork-session --model opus --name kit", x, false},
+		{"a flag that only starts with --fork-session", "claude --resume " + x + " --fork-session-x", x, true},
 		{"a plain resume", "claude --resume " + x, x, true},
 		{"a plain resume with flags after it", "claude --resume " + x + " --model opus", x, true},
 		{"a flag between --resume and --fork-session", "claude --resume " + x + " --model opus --fork-session", x, true},
