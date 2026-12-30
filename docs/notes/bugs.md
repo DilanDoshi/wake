@@ -2299,3 +2299,16 @@ manager and still does not; `#340`'s thread rules hold (the manager's own thread
 stay as they are**: a turn sent before this has no direct mark and the mention is on no disk, so it still restores bare. Tests:
 `managermention_test.go` (the `r.Text != typed` and `Targets[0] == service.ID` terms, the send's use of `viaService` and the route's setting it
 were each mutation-checked red).
+
+## BUG-96 — ↑/↓ recall left main chat's target line and its lone-`@` narrowing as they were
+
+**Found 2026-12-29** by a read-only triage. After ↑ brought back `@sydney hello` the target line still read `→ @name or @all` and main chat
+was not narrowed to sydney, until the next key; ↵ still routed right, since a send routes the draft as it stands. **Cause, read in the code:**
+`Update`'s keystroke tail (`retarget().recompleted().scanning()`) runs only for a key `App.key` did not take, and `walkPrompts` takes ↑↓ (it
+returns handled), so a recall changed the draft with nothing re-reading where ↵ would send it. `acceptCompletion`, `deleteSelectedDraft` and a take-back's `returned`
+already call the tail themselves. **Fixed:** `walkPrompts` calls `retarget()` after it sets the draft, which covers main chat and every team's chat
+(`retarget` runs each). **Not changed, on purpose:** the `@` menu is not re-asked on a recall. A recalled prompt that ends in an open token
+(`@sydney ask @thea`, a bare `/mod`) would open a menu, and `App.key` gives a menu ↑↓ before the history, so the next ↑ would walk its offers
+instead of going further back; recall stays menu-less and the next typed key opens one, as before. Tests (`recallretarget_test.go`): the target and
+narrowing after ↑ and after ↓ equal what typing the same words gives, in main chat and a team's chat; a recall ending in an open mention opens no menu
+and the next ↑ reaches the prompt before it (mutation-checked: dropping `retarget()` reds the first three, adding `recompleted()` reds the last).
