@@ -46,8 +46,9 @@ func TestALoopWakeupOnDiskIsClaudesOwnTurnNotTheOperators(t *testing.T) {
 
 // What makes a user record a turn claude started itself: wakeupSource, or
 // turnOrigin "scheduled". It restores as a started turn, a loop's marked
-// LoopWakeup, in the operator's place. A line claude injected (isMeta) says
-// nothing, so a turn is never started twice, and what the record's text decodes
+// LoopWakeup, in the operator's place. A line claude injected (isMeta) starts a
+// turn only when it is scheduled too, which is how 2.1.358 writes a wakeup (BUG-118),
+// and what the record's text decodes
 // to besides the operator's words - a notice - is left alone. A headless stdin's
 // turn (Wake's own sends) carries another turnOrigin and stays the operator's.
 func TestWhichUserRecordsAreATurnClaudeStartedItself(t *testing.T) {
@@ -63,7 +64,9 @@ func TestWhichUserRecordsAreATurnClaudeStartedItself(t *testing.T) {
 		"another wakeup's source alone":        {`"wakeupSource":"schedule_wakeup"`, "", "started"},
 		"another wakeup's source":              {`"wakeupSource":"schedule_wakeup","turnOrigin":"scheduled"`, "", "started"},
 		"a scheduled turn":                     {`"turnOrigin":"scheduled"`, "", "started"},
-		"an isMeta record carrying the key":    {`"isMeta":true,"wakeupSource":"loop_wakeup"`, "", "nothing"},
+		"an isMeta loop wakeup":                {`"isMeta":true,"wakeupSource":"loop_wakeup"`, "", "loop"},
+		"an isMeta scheduled turn":             {`"isMeta":true,"turnOrigin":"scheduled"`, "", "started"},
+		"an isMeta record alone":               {`"isMeta":true`, "", "nothing"},
 		"an interruption on a wakeup's record": {`"wakeupSource":"loop_wakeup"`, interrupted, "notice"},
 		"a headless stdin's turn":              {`"turnOrigin":"sdk"`, "", "operator"},
 		"a turn typed interactively":           {`"turnOrigin":"human"`, "", "operator"},
