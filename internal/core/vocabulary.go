@@ -759,7 +759,8 @@ func (e Event) MessageEnded() bool {
 
 // MessageStarted reports claude taking up a message Wake sent: into the running
 // turn at a tool boundary, or as a turn of its own (midturn-absent.jsonl:37,
-// midturn-later.jsonl:52); or starting a loop's wakeup turn (LoopWakeup).
+// midturn-later.jsonl:52); or starting a loop's wakeup turn (LoopWakeup). A transcript's is also the
+// turn claude starts for a task notification, a wakeup or a subagent's hand-back (Uncounted).
 func (e Event) MessageStarted() bool { return e.Kind == KindMessageState && e.Text == "started" }
 
 // CountedStart is a started turn the rewind tip counts: claude is known to count it (a message Wake sent, a

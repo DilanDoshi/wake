@@ -11,9 +11,10 @@ import (
 // only - and Wake spawns auto) hands its report back as an <agent-message>
 // envelope on a user line. It is claude's note that a background task ended,
 // the job <task-notification> did before it, so it is no event on either wire:
-// live it would otherwise be an Echoed user turn, restored the operator's own.
+// live it would otherwise be an Echoed user turn, restored the operator's own. On disk it is
+// the turn claude starts for it, a started marker with none of its text (BUG-118).
 // testdata/stream/subagent-handback.jsonl, testdata/transcript/subagent-handback.jsonl.
-func TestASubagentHandbackIsNoEventOnEitherWire(t *testing.T) {
+func TestASubagentHandbackIsNoOperatorTurnOnEitherWire(t *testing.T) {
 	stream := fixtureLines(t, filepath.Join("..", "..", "testdata", "stream", "subagent-handback.jsonl"))
 	evs, err := DecodeLine([]byte(stream[0]))
 	if err != nil {
@@ -36,8 +37,8 @@ func TestASubagentHandbackIsNoEventOnEitherWire(t *testing.T) {
 	if err != nil {
 		t.Fatalf("DecodeTranscriptLine: %v", err)
 	}
-	if len(evs) != 0 {
-		t.Errorf("the restored hand-back decoded to %+v, want no event: it came back as the operator's own turn", evs)
+	if len(evs) != 1 || !evs[0].MessageStarted() || evs[0].Text != "started" || operatorTurn(evs[0]) {
+		t.Errorf("the restored hand-back decoded to %d events, the first a %q, want one started marker: it came back as the operator's own turn", len(evs), evs[0].Kind)
 	}
 }
 

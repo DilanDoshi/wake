@@ -2,7 +2,7 @@ package daemon
 
 // A turn claude starts itself ends a broadcast's turn in the main chat's restore (BUG-118),
 // and that marker must not move the rewind tip: nothing shows claude counts a task notification,
-// an isMeta wakeup or a peer's message as a turn when it checks a rewind's last-seen message, and
+// an isMeta wakeup, a hand-back or a peer's message as a turn when it checks a rewind's last-seen message, and
 // declaring a record it does not count is untried. A non-meta wakeup is the one it was seen to count.
 
 import (
@@ -27,6 +27,7 @@ func TestARewindKeepsThePromptAsTheTipBehindATurnClaudeStartedItself(t *testing.
 		{"a task notification", "broadcast-then-task-notification", "d1000001-0000-4000-8000-000000000001"},
 		{"an isMeta scheduled wakeup", "broadcast-then-scheduled-wakeup", "d2000001-0000-4000-8000-000000000001"},
 		{"a peer's message", "broadcast-then-peer-message", "d3000001-0000-4000-8000-000000000001"},
+		{"a subagent's hand-back", "broadcast-then-subagent-handback", "d4000001-0000-4000-8000-000000000001"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			plantFixture(t, idGamma, tc.fixture)

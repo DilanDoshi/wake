@@ -16,6 +16,7 @@ const (
 	notificationFixture = "../../testdata/transcript/broadcast-then-task-notification.jsonl"
 	wakeupFixture       = "../../testdata/transcript/broadcast-then-scheduled-wakeup.jsonl"
 	peerFixture         = "../../testdata/transcript/broadcast-then-peer-message.jsonl"
+	handBackFixture     = "../../testdata/transcript/broadcast-then-subagent-handback.jsonl"
 )
 
 // startOf is the self-started record's line in a broadcast-then-… fixture (the third).
@@ -96,6 +97,14 @@ func TestATypedTurnQuotingATaskNotificationIsNotAStartedTurn(t *testing.T) {
 	}
 }
 
+// Only a user record is a turn's start: one of another type carrying the origin decodes to nothing, as it did.
+func TestARecordThatIsNotAUserTurnCarryingTheNotificationOriginStartsNoTurn(t *testing.T) {
+	line := strings.Replace(startOf(t, notificationFixture), `"type":"user"`, `"type":"assistant"`, 1)
+	if evs, err := DecodeTranscriptLine([]byte(line)); err != nil || len(evs) != 0 {
+		t.Errorf("an assistant record with the origin decoded to %d events (%v), want none", len(evs), err)
+	}
+}
+
 // A workflow agent's own transcript is read whole through DecodeSidechainLine and a subagent's
 // records are no turn of the session's.
 func TestASidechainTaskNotificationIsNoStartedTurn(t *testing.T) {
@@ -110,7 +119,7 @@ func TestASidechainTaskNotificationIsNoStartedTurn(t *testing.T) {
 
 // Only the on-disk decoder reads these marks: the same records on the live stream decode as they did.
 func TestTheLiveDecodeOfAStartingRecordCarriesNoMarker(t *testing.T) {
-	for _, path := range []string{notificationFixture, wakeupFixture, peerFixture} {
+	for _, path := range []string{notificationFixture, wakeupFixture, peerFixture, handBackFixture} {
 		evs, err := DecodeLine([]byte(startOf(t, path)))
 		if err != nil {
 			t.Fatal(err)
@@ -138,8 +147,27 @@ func TestUncountedCostsAnEventNoMemoryAndIsNotOnTheWire(t *testing.T) {
 	if gap := int(unsafe.Offsetof(e.Uncounted)) - int(unsafe.Offsetof(e.LocalCommand)); gap != 1 {
 		t.Errorf("Uncounted is %d bytes after LocalCommand, want 1: it grew the Event, which a room retains thousands of", gap)
 	}
+	if next := int(unsafe.Offsetof(e.Subagent)) - int(unsafe.Offsetof(e.LocalCommand)); next != 8 {
+		t.Errorf("the next field is %d bytes after LocalCommand, want 8: LocalCommand and Uncounted share the one word they always took", next)
+	}
 	raw, err := json.Marshal(Event{Kind: KindMessageState, Text: "started", Uncounted: true})
 	if err != nil || strings.Contains(string(raw), "ncounted") {
 		t.Errorf("an Uncounted event marshals as %s (%v): the flag is the daemon's, never on a frame", raw, err)
+	}
+}
+
+// A subagent's hand-back is an isMeta record from a peer whose text is no cross-session message: it
+// starts a turn claude answers, and decoded to nothing. A peer's own message (above) is left alone.
+func TestASubagentsHandBackRecordIsAStartedTurnTheTipDoesNotCount(t *testing.T) {
+	evs := transcriptEvents(t, startOf(t, handBackFixture))
+	if len(evs) != 1 || !evs[0].MessageStarted() || !evs[0].Uncounted || evs[0].CountedStart() || evs[0].LoopWakeup {
+		t.Fatalf("a hand-back decoded to %+v, want one started marker the tip does not count", evs)
+	}
+	if evs[0].MessageID != "d4000003-0000-4000-8000-000000000003" || evs[0].At.IsZero() {
+		t.Errorf("the marker carries uuid %q and time %v, want the record's own", evs[0].MessageID, evs[0].At)
+	}
+	// The recorded hand-back (subagent-handback.jsonl) reads the same.
+	if evs := transcriptEvents(t, fixtureLines(t, "../../testdata/transcript/subagent-handback.jsonl")[0]); len(evs) != 1 || !evs[0].MessageStarted() || !evs[0].Uncounted {
+		t.Errorf("the recorded hand-back decoded to %+v, want one started marker the tip does not count", evs)
 	}
 }

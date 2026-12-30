@@ -554,14 +554,15 @@ func (m claudeOwnMarks) claimed() bool { return m.Meta || m.scheduled() }
 
 // claudesTurn takes the operator's turn out of such a record. One that started a turn is restored as
 // the started state the live stream gives it (a loop's: LoopWakeup); an isMeta record starts none unless it
-// is scheduled, and that start is Uncounted: no recording shows claude counts an isMeta record for a rewind.
-func (m claudeOwnMarks) claudesTurn(events []Event) []Event {
+// is scheduled or from a peer (a subagent's hand-back, whose text is no cross-session message, so it
+// decodes to a user turn here), and that start is Uncounted: no recording shows claude counts an isMeta record for a rewind.
+func (m claudeOwnMarks) claudesTurn(events []Event, fromPeer bool) []Event {
 	out, started := make([]Event, 0, len(events)), false
 	for _, ev := range events {
 		switch {
 		case ev.Kind != KindUserText || ev.Notice != "":
 			out = append(out, ev)
-		case m.scheduled() && !started:
+		case (m.scheduled() || fromPeer) && !started:
 			ev.Kind, ev.Text, ev.LoopWakeup, ev.Uncounted, started = KindMessageState, "started", m.WakeupSource == wakeupLoop, m.Meta, true
 			out = append(out, ev)
 		}
@@ -571,9 +572,9 @@ func (m claudeOwnMarks) claudesTurn(events []Event) []Event {
 
 // notificationStart is the started turn a task notification's record is: claude writes one at the top level of
 // the transcript when a background task ends and it is idle, and the turn that follows is its own. A subagent's own
-// is no turn of the session's. Uncounted, as an isMeta wakeup's (claudesTurn).
-func notificationStart(uuid, timestamp string, sidechain bool) []Event {
-	if sidechain {
+// is no turn of the session's, and no record but a user's is one. Uncounted, as an isMeta wakeup's (claudesTurn).
+func notificationStart(recordType, uuid, timestamp string, sidechain bool) []Event {
+	if sidechain || recordType != "user" {
 		return nil
 	}
 	ev := Event{Kind: KindMessageState, Text: "started", MessageID: uuid, Uncounted: true}

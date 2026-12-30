@@ -18,6 +18,7 @@ func TestATurnClaudeStartsItselfEndsTheBroadcastTurnInARestoredMainChat(t *testi
 		{"a task notification", "broadcast-then-task-notification", "answering the task notification"},
 		{"a scheduled wakeup", "broadcast-then-scheduled-wakeup", "answering the scheduled wakeup"},
 		{"a peer's message", "broadcast-then-peer-message", "answering the peer message"},
+		{"a subagent's hand-back", "broadcast-then-subagent-handback", "answering the hand-back"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			got := restoredFromTranscript(t, "../../testdata/transcript/"+tc.path+".jsonl")
@@ -33,22 +34,23 @@ func TestATurnClaudeStartsItselfEndsTheBroadcastTurnInARestoredMainChat(t *testi
 	}
 }
 
+func restoredPeerMessage(at time.Time, absorbed bool, id string) core.Event {
+	return core.Event{Kind: core.KindCrossSession, SessionID: "s1", FromName: "juno", Text: "ping", At: at, Absorbed: absorbed, MessageID: id}
+}
+
 // A peer's message that claude took up mid-turn joined the turn it found: it ends nothing. The
 // manager's own message opens a public turn, as before.
 func TestAPeersMessageEndsTheBroadcastTurnOnlyWhenItStartedOne(t *testing.T) {
-	peer := func(at time.Time, absorbed bool, id string) core.Event {
-		return core.Event{Kind: core.KindCrossSession, SessionID: "s1", FromName: "juno", Text: "ping", At: at, Absorbed: absorbed, MessageID: id}
-	}
 	managers := rpc.NewMessageSend(rpc.MessageManager).ID()
 	r := restored(
 		[]core.Event{
 			opener("s1", base),
 			heard("s1", "answer one", base.Add(time.Second)),
-			peer(base.Add(2*time.Second), true, "mid-turn"),
+			restoredPeerMessage(base.Add(2*time.Second), true, "mid-turn"),
 			heard("s1", "answer two, same turn", base.Add(3*time.Second)),
-			peer(base.Add(4*time.Second), false, "found-idle"),
+			restoredPeerMessage(base.Add(4*time.Second), false, "found-idle"),
 			heard("s1", "answer three, the peer's turn", base.Add(5*time.Second)),
-			peer(base.Add(6*time.Second), false, managers),
+			restoredPeerMessage(base.Add(6*time.Second), false, managers),
 			heard("s1", "answer four, the manager's turn", base.Add(7*time.Second)),
 		},
 		[]core.Event{opener("s2", base.Add(40*time.Millisecond))},
@@ -65,7 +67,7 @@ func TestAPeersMessageEndsTheBroadcastTurnOnlyWhenItStartedOne(t *testing.T) {
 
 // A reopened conversation draws the records as it did before the marker, and ↑ recalls only the typed turn.
 func TestAStartedTurnClaudeBeganDrawsNothingInAReopenedConversation(t *testing.T) {
-	for _, path := range []string{"broadcast-then-task-notification", "broadcast-then-scheduled-wakeup", "broadcast-then-peer-message"} {
+	for _, path := range []string{"broadcast-then-task-notification", "broadcast-then-scheduled-wakeup", "broadcast-then-peer-message", "broadcast-then-subagent-handback"} {
 		path = "../../testdata/transcript/" + path + ".jsonl"
 		events := transcriptEvents(t, path, "s1")
 		bare := slices.DeleteFunc(slices.Clone(events), core.Event.MessageStarted)
@@ -79,5 +81,22 @@ func TestAStartedTurnClaudeBeganDrawsNothingInAReopenedConversation(t *testing.T
 		if got := promptsIn(events); len(got) != 1 || got[0] != "carry on" {
 			t.Errorf("%s: the prompt history is %q, want only the turn the operator typed", path, got)
 		}
+	}
+}
+
+// A peer's message written straight after the broadcast, before the agent has said anything, is read
+// with it: claude answers both once, so that answer is still the broadcast's (19 of 31,650 peer records
+// on one machine have a typed prompt for a parent).
+func TestAPeersMessageReadWithTheBroadcastBeforeItsAnswerLeavesThatTurnOpen(t *testing.T) {
+	r := restored(
+		[]core.Event{
+			opener("s1", base),
+			restoredPeerMessage(base.Add(time.Second), false, "read-with-it"),
+			heard("s1", "one answer to both", base.Add(2*time.Second)),
+		},
+		[]core.Event{opener("s2", base.Add(40*time.Millisecond))},
+	)
+	if got := texts(r); !slices.Contains(got, "one answer to both") {
+		t.Errorf("the restored main chat holds %q: a peer's message read with the broadcast ended its turn before the agent had answered it", got)
 	}
 }
