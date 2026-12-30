@@ -116,7 +116,7 @@ func TestAnIndexLandingInAShortPaneIsWindowedToIt(t *testing.T) {
 		a, _ = pressKey(a, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{r}})
 	}
 	for _, land := range []func(App) tea.Msg{
-		func(a App) tea.Msg { return scanPaths(a.completion.paths.out)() },
+		func(a App) tea.Msg { return scanPaths(a.completion.paths.out, a.completion.paths.outFilter)() },
 		func(a App) tea.Msg { return indexPaths(a.completion.paths.indexing)() },
 	} {
 		m, _ := a.Update(land(a))
@@ -265,7 +265,7 @@ func TestTheCeilingIsWhatOneReadTakes(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	entries, cut := readDirBounded(dir)
+	entries, cut := readDirBounded(dir, "")
 	if len(entries) != pathScanMax || !cut {
 		t.Errorf("a read of %d entries kept %d and said cut=%v, want %d kept and cut", pathScanMax+5, len(entries), cut, pathScanMax)
 	}
@@ -275,7 +275,7 @@ func TestTheCeilingIsWhatOneReadTakes(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if entries, cut := readDirBounded(exact); len(entries) != pathScanMax || cut {
+	if entries, cut := readDirBounded(exact, ""); len(entries) != pathScanMax || cut {
 		t.Errorf("a directory of exactly %d entries read %d and said cut=%v, want all of them and not cut", pathScanMax, len(entries), cut)
 	}
 }

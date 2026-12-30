@@ -2312,3 +2312,21 @@ already call the tail themselves. **Fixed:** `walkPrompts` calls `retarget()` af
 instead of going further back; recall stays menu-less and the next typed key opens one, as before. Tests (`recallretarget_test.go`): the target and
 narrowing after ↑ and after ↓ equal what typing the same words gives, in main chat and a team's chat; a recall ending in an open mention opens no menu
 and the next ↑ reaches the prompt before it (mutation-checked: dropping `retarget()` reds the first three, adding `recompleted()` reds the last).
+
+## BUG-97 — a directory listing cut at 512 was never read again, so `@node_modules/react` was never offered
+
+**Found 2026-12-29** by a read-only triage (the gap was in `deferred.md` since 2026-11-12, with the fix named). Main chat always lists a directory and
+a conversation lists any git did not index (`node_modules`, build output), from `readDirBounded`'s first `pathScanMax` (512) entries in the order the
+filesystem gives them; typing only narrowed those (`listed()` prefix-filters what was read), and `scanningPaths` skipped the read once `want == dir`.
+A name past the first 512 was never offered however much of it was typed, and the key line said only `listing cut at 512`. **Cause, read in the code:**
+the skip asked whether the directory was listed, not whether the listing could answer what is typed. **Fixed:** the read takes the prefix (`readDirBounded(dir,
+prefix)`: the names that begin with it, lower-cased as `listed()` compares, up to 512, going on through the directory a batch at a time and holding none of
+what it passes), `pathMenu.filter` records which prefix the listing was read for, and `pathMenu.answers` asks the read again only when the listing cannot
+answer: it is for another directory, the typed prefix does not extend the one it was read for (a backspace past it), or it was cut and the typed prefix is
+longer than its own. A listing that was not cut answers every longer prefix, so typing on costs no further read; a directory of 512 or fewer is read once, as
+before (`TestADirectoryOneReadHoldsIsReadOnce`). **Cost, stated:** one read is the directory's size in entries (a `getdents` loop, nothing held), off the draw
+goroutine and one at a time as before; in a directory of millions it is seconds, and the menu says what it has meanwhile. `deferred.md`'s gap is closed
+(its `index.left` note stays). Tests (`completioncut_test.go`): a name the first read left out is offered when typed; typing on through a cut
+directory reads only until the listing is whole; a backspace within the read prefix reads nothing and one past it reads again; the filtered read keeps
+only the prefix, any case, and says when it was cut. Mutation-checked: `answers` as the old skip, without the same-prefix clause (which loops reads),
+treating a cut listing as covering, and a read that ignores its prefix each red the tests above.

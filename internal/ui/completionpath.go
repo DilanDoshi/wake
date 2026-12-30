@@ -34,7 +34,12 @@ package ui
 // **Bounded by entries.** os.ReadDir sorts the whole listing - unbounded work
 // in a directory nobody bounded, and node_modules is the ordinary case - while
 // File.ReadDir(n) stops after n. A bigger directory is completed from the first
-// pathScanMax entries, and the menu says how many it left out.
+// pathScanMax entries and the menu says it is cut - and **a cut listing is read
+// again for what is typed** (BUG-97): the prefix narrows the read itself, taking
+// the first pathScanMax names that begin with it, so `@node_modules/react` is
+// offered whatever its place in the directory's order. A listing that was not
+// cut answers every longer prefix, so typing on costs no further read; the work
+// of one read is the directory's size, none of it held, off the draw goroutine.
 //
 // Paths resolve against the target session's Dir, because that is where the
 // agent resolves the reference. `@../` reaches outside it: that is what the
@@ -91,8 +96,13 @@ type pathMenu struct {
 	entries []pathEntry
 	cut     bool // the read stopped at pathScanMax: the directory holds more
 
-	// out is the directory a read is on a goroutine for, empty for none.
-	out string
+	// filter is the lower-cased prefix entries was read for: the names that
+	// begin with it, up to pathScanMax, and every one of them when cut is false.
+	filter string
+
+	// out is the directory a read is on a goroutine for, empty for none, and
+	// outFilter the prefix it is read for.
+	out, outFilter string
 
 	// query is the typed text when it searches rather than steps, and root the
 	// directory the search is over: the session's own.
@@ -112,6 +122,7 @@ type pathMenu struct {
 // menu's own answer from one it has stopped waiting for.
 type pathScanMsg struct {
 	dir     string
+	filter  string // the prefix the read kept: see pathMenu.filter
 	entries []pathEntry
 	cut     bool // the directory held more than the read took
 	index   *fileIndex
@@ -186,9 +197,9 @@ func (p pathMenu) listed() []string {
 // goroutine exists whether or not anything still wants its answer - dropping it
 // here is what would let a second one start beside it.
 func (p pathMenu) carrying(prev pathMenu) pathMenu {
-	p.out, p.indexing = prev.out, prev.indexing
+	p.out, p.outFilter, p.indexing = prev.out, prev.outFilter, prev.indexing
 	if p.want != "" && p.want == prev.dir {
-		p.dir, p.entries, p.cut = prev.dir, prev.entries, prev.cut
+		p.dir, p.entries, p.cut, p.filter = prev.dir, prev.entries, prev.cut, prev.filter
 	}
 	if prev.index != nil && prev.index.dir == p.root {
 		p.index = prev.index
@@ -215,19 +226,32 @@ func (a App) scanning() (App, tea.Cmd) {
 func (a App) scanningPaths() (App, tea.Cmd) {
 	a, index := a.indexingPaths()
 	p := a.completion.paths
-	if p.want == "" || p.want == p.dir || p.out != "" || !p.lists() {
+	if p.want == "" || p.answers() || p.out != "" || !p.lists() {
 		return a, index
 	}
-	a.completion.paths.out = p.want
-	return a, tea.Batch(index, scanPaths(p.want))
+	filter := strings.ToLower(p.base)
+	a.completion.paths.out, a.completion.paths.outFilter = p.want, filter
+	return a, tea.Batch(index, scanPaths(p.want, filter))
+}
+
+// answers reports whether the listing held already answers what is typed: it is
+// of this directory and either whole for a prefix the typed one extends, or
+// cut but for the very prefix typed - a read of that again would return the
+// same names.
+func (p pathMenu) answers() bool {
+	if p.want != p.dir {
+		return false
+	}
+	typed := strings.ToLower(p.base)
+	return strings.HasPrefix(typed, p.filter) && (!p.cut || typed == p.filter)
 }
 
 // scanPaths reads one directory off the draw goroutine. The read is separated
 // from the tea.Cmd the way bangRun is, so a test can run it synchronously.
-func scanPaths(dir string) tea.Cmd {
+func scanPaths(dir, filter string) tea.Cmd {
 	return func() tea.Msg {
-		entries, cut := readDirBounded(dir)
-		return pathScanMsg{dir: dir, entries: entries, cut: cut}
+		entries, cut := readDirBounded(dir, filter)
+		return pathScanMsg{dir: dir, filter: filter, entries: entries, cut: cut}
 	}
 }
 
@@ -242,16 +266,20 @@ func (a App) pathsScanned(m pathScanMsg) (App, tea.Cmd) {
 		// menu was rebuilt for another directory before this answered.
 		return a, nil
 	}
-	a.completion.paths.out = ""
+	a.completion.paths.out, a.completion.paths.outFilter = "", ""
 	a.completion.paths.dir, a.completion.paths.entries, a.completion.paths.cut = m.dir, m.entries, m.cut
+	a.completion.paths.filter = m.filter
 	a.completion = a.completion.bounded()
 	a = a.windowed()
 	return a.scanningPaths() // an answer is not a keystroke, so it never asks
 }
 
-// readDirBounded reads at most pathScanMax entries of one directory, and says
-// whether there were more: it reads one past the bound to know, so a directory of
-// exactly pathScanMax is whole.
+// readDirBounded reads the entries of one directory whose lower-cased names
+// begin with prefix, at most pathScanMax of them, and says whether there were
+// more: it takes one past the bound to know, so a directory of exactly
+// pathScanMax is whole. With no prefix that is its first pathScanMax entries; with
+// one it goes on through the directory, a batch at a time and holding none of
+// what it passes, until it has them or the directory ends.
 //
 // **A failure is not reported**, and that is a ruling rather than a swallow: on
 // most keystrokes of a path being typed the directory named does not exist yet,
@@ -259,27 +287,37 @@ func (a App) pathsScanned(m pathScanMsg) (App, tea.Cmd) {
 // being wrong is an empty menu, which is what a menu with nothing to offer
 // looks like anyway - and it is recorded as a listing either way, so a path
 // that names nothing is read once rather than once per character.
-func readDirBounded(dir string) (entries []pathEntry, cut bool) {
+func readDirBounded(dir, prefix string) (entries []pathEntry, cut bool) {
 	f, err := os.Open(dir)
 	if err != nil {
 		return nil, false
 	}
 	defer func() { _ = f.Close() }()
 
-	read, err := f.ReadDir(pathScanMax + 1)
-	// io.EOF is an empty directory rather than a failure - ReadDir(n) reports
-	// it when there was nothing at all to read.
-	if err != nil && !errors.Is(err, io.EOF) {
-		return nil, false
+	out := make([]pathEntry, 0, pathScanMax)
+	for {
+		read, err := f.ReadDir(pathScanMax + 1)
+		// io.EOF is the directory's end, or an empty directory - ReadDir(n)
+		// reports it when there was nothing left to read.
+		if err != nil && !errors.Is(err, io.EOF) {
+			return nil, false
+		}
+		for _, e := range read {
+			// A filename is external bytes too, and this is the third producer of
+			// them that reaches the frame through neither the airlock nor bangRun.
+			// An agent writes files, so a name carrying an escape sequence is a
+			// delivery route rather than a curiosity. docs/notes/bugs.md BUG-9.
+			name := core.Contained(e.Name())
+			if !strings.HasPrefix(strings.ToLower(name), prefix) {
+				continue
+			}
+			if len(out) == pathScanMax {
+				return out, true
+			}
+			out = append(out, pathEntry{name: name, isDir: e.IsDir()})
+		}
+		if err != nil {
+			return out, false
+		}
 	}
-	read, cut = read[:min(len(read), pathScanMax)], len(read) > pathScanMax
-	out := make([]pathEntry, 0, len(read))
-	for _, e := range read {
-		// A filename is external bytes too, and this is the third producer of
-		// them that reaches the frame through neither the airlock nor bangRun.
-		// An agent writes files, so a name carrying an escape sequence is a
-		// delivery route rather than a curiosity. docs/notes/bugs.md BUG-9.
-		out = append(out, pathEntry{name: core.Contained(e.Name()), isDir: e.IsDir()})
-	}
-	return out, cut
 }

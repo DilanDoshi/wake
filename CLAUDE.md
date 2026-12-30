@@ -1085,7 +1085,10 @@ One line each; the full argument is in the named file or `docs/notes/decisions.m
   while a menu is up, never per frame), so ↓
   reaches every offer and the cursor is always on screen; the key line counts `+N above · +M below` (and `+K more
   - keep typing` past the ceiling) in the row it had, and a flat menu's drawn height is unchanged (owner's 2026-11-12 ask,
-  `decisions.md`). **A session's `/` menu is two columns** (owner's 2026-12-26 picks, `completiondesc.go`): the name at the left
+  `decisions.md`). **A directory listing the read cut at `pathScanMax` is read again for what is typed** (BUG-97): the read
+  keeps the names that begin with the typed prefix, so `@node_modules/react` is offered wherever the filesystem puts it; a listing that
+  was not cut answers every longer prefix, a cut one only its own, and a backspace past the prefix it was read for reads again
+  (`pathMenu.answers`). **A session's `/` menu is two columns** (owner's 2026-12-26 picks, `completiondesc.go`): the name at the left
   and, from a third of the pane across, what it does - two rows cut with `…`, a blank row between entries, the cursored one
   in the accent with Wake's `›`; **at most six entries with words at once**, ↑↓ walking the rest through a window counted in
   rows and moved the least that shows the cursor, the key line as before; **a pane under `fullRowsMin` rows (8: three entries
