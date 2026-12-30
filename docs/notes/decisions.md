@@ -844,8 +844,10 @@ reachable only by narrowing the draft. There were two cuts: `completion.bounded`
   (`countWords`, shared with `countLine`): `+5 above · +12 below`, then `· +K more - keep typing` for matches past the
   ceiling or names git never indexed (`index.left`), which are not below anything. A listing the read cut at
   `pathScanMax` says `listing cut at 512` (`readDirBounded` reads one past the bound to know, so a directory of
-  exactly 512 is whole) and does not ask for typing, which narrows the 512 read and never reads the rest: the
-  entries nobody read are neither offered nor counted. Nothing outside the window: just the keys.
+  exactly 512 is whole). It did not ask for typing, which only narrowed the 512 read; since BUG-97 (2026-12-29)
+  typing reads the directory again for the prefix typed, so what the first 512 left out is reached by typing, and
+  the line says `listing cut at 512 - keep typing`, as it does past the ceiling (the owner's go, via wake-orch).
+  Nothing outside the window: just the keys.
 - **A menu on screen is measured again after every message** (`rewindowed`, Update's seam, only while
   `completionUp`): a pane's chrome grows from events no rebuild sees - a checklist landing, a done line, an armed
   cue (esc, ⌃O, ⌃Q), a mode receipt wrapping the status bar - and the pane clips from the bottom. The second review

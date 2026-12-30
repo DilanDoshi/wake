@@ -1,5 +1,7 @@
 package ui
 
+import "slices"
+
 // An append sequence that survives being copied and can release a retained
 // prefix without renumbering what remains. The DM only appends; the room also
 // advances the front when its retention window fills.
@@ -115,6 +117,31 @@ func (c chunked[T]) replace(i int, v T) chunked[T] {
 	copy(grown, c.chunks[chunk])
 	grown[pos%chunkSize] = v
 	next.chunks[chunk] = grown
+	return next
+}
+
+// mapped returns a sequence with change applied to every retained element; change
+// reports whether it rewrote the one it was given. A chunk none rewrote is shared,
+// one some did is copied whole, so the cost is the chunks that moved.
+func (c chunked[T]) mapped(change func(T) (T, bool)) chunked[T] {
+	next := chunked[T]{chunks: slices.Clone(c.chunks), base: c.base, n: c.n, offset: c.offset}
+	for ci, chunk := range c.chunks {
+		var grown []T
+		for i, v := range chunk {
+			if pos := ci*chunkSize + i; pos < c.offset || pos >= c.offset+c.count() {
+				continue
+			}
+			if w, ok := change(v); ok {
+				if grown == nil {
+					grown = slices.Clone(chunk)
+				}
+				grown[i] = w
+			}
+		}
+		if grown != nil {
+			next.chunks[ci] = grown
+		}
+	}
 	return next
 }
 

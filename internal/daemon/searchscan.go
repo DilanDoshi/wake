@@ -185,7 +185,11 @@ func (q searchQuery) hitOf(events []core.Event, skip func(id string) bool) (hit 
 		case skip != nil && skip(ev.MessageID):
 			return rpc.SearchHit{}, false, true
 		default:
-			return rpc.SearchHit{MessageID: ev.MessageID, Kind: ev.Kind, At: ev.At, Snippet: snippet, Spans: spans}, true, false
+			kind := ev.Kind
+			if rpc.ManagerSent(ev.MessageID) {
+				kind = core.KindCrossSession // a message from the manager, drawn as a peer's, never as the operator's
+			}
+			return rpc.SearchHit{MessageID: ev.MessageID, Kind: kind, At: ev.At, Snippet: snippet, Spans: spans}, true, false
 		}
 	}
 	return rpc.SearchHit{}, false, false
