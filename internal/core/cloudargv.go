@@ -39,6 +39,9 @@ type CloudStartConfig struct {
 	Name string
 	// Environment is the cloud environment's id, or "" for the account's default.
 	Environment string
+	// Model is the model the session starts on, or "" for the account's default. Given here and
+	// not as a /model afterwards, so its first turn is already on it.
+	Model string
 }
 
 // cloudStartArgv starts a session in auto mode: the one mode in which a cloud
@@ -48,6 +51,9 @@ func cloudStartArgv(c CloudStartConfig) []string {
 	args := []string{cloudFlag, c.Message, "--name", c.Name, "--permission-mode", PermissionModeAuto}
 	if c.Environment != "" {
 		args = append(args, "--environment", c.Environment)
+	}
+	if c.Model != "" {
+		args = append(args, "--model", c.Model)
 	}
 	return args
 }

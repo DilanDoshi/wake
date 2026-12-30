@@ -12,9 +12,9 @@ func TestAStartIsOneCloudFlagWithTheMessageAndANameInAutoMode(t *testing.T) {
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("cloudStartArgv = %q, want %q", got, want)
 	}
-	got = cloudStartArgv(CloudStartConfig{Message: "m", Name: "n", Environment: "env_01"})
-	if !strings.HasSuffix(strings.Join(got, " "), "--environment env_01") {
-		t.Fatalf("an environment is named last: %q", got)
+	got = cloudStartArgv(CloudStartConfig{Message: "m", Name: "n", Environment: "env_01", Model: "sonnet"})
+	if !strings.HasSuffix(strings.Join(got, " "), "--environment env_01 --model sonnet") {
+		t.Fatalf("an environment and a model are named last: %q", got)
 	}
 }
 

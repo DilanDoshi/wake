@@ -354,8 +354,11 @@ func TestAStartGivesTheAgentItsInstructionsRulesAndTaskAsOneFirstMessage(t *test
 	if cfg.Name != "nora" || cfg.Environment != "env_01" {
 		t.Fatalf("start config = %+v", cfg)
 	}
+	if strings.HasPrefix(cfg.Message, "-") {
+		t.Fatal("a first message that opens with a dash is an option to claude")
+	}
 	i, j, k := strings.Index(cfg.Message, "You are a Wake implementer."), strings.Index(cfg.Message, "Never add a Claude-Session line"), strings.Index(cfg.Message, "Task:\nfix the redirect")
-	if i != 0 || j < i || k < j {
+	if i < 0 || j < i || k < j {
 		t.Fatalf("the first message is not instructions, rules, task in that order:\n%s", cfg.Message)
 	}
 	row, _ := cloudRow(c.status(), id)
@@ -386,13 +389,13 @@ func TestATeamsInstructionsOverrideTheDefaultAndNoTaskWaitsForOne(t *testing.T) 
 	c.send(rpc.Frame{Kind: rpc.FrameSpawn, SessionID: id, Text: "nora", Dir: t.TempDir(), Team: "ops", Cloud: &rpc.CloudFrame{}})
 	c.await("started", func(f rpc.Frame) bool { _, ok := statusRow(f, id); return ok })
 	msg := fake.started[0].Message
-	if !strings.HasPrefix(msg, "OPS BRIEF") || strings.Contains(msg, "DEFAULT BRIEF") || !strings.Contains(msg, cloudWaiting) {
+	if !strings.Contains(msg, "OPS BRIEF") || strings.Contains(msg, "DEFAULT BRIEF") || !strings.Contains(msg, cloudWaiting) {
 		t.Fatalf("first message = %q", msg)
 	}
 	id2 := uuid.NewString()
 	c.send(rpc.Frame{Kind: rpc.FrameSpawn, SessionID: id2, Text: "luca", Dir: t.TempDir(), Cloud: &rpc.CloudFrame{Task: "go"}})
 	c.await("the second started", func(f rpc.Frame) bool { _, ok := statusRow(f, id2); return ok })
-	if !strings.HasPrefix(fake.started[1].Message, "DEFAULT BRIEF") {
+	if !strings.Contains(fake.started[1].Message, "DEFAULT BRIEF") {
 		t.Fatalf("an agent on no team takes the default: %q", fake.started[1].Message)
 	}
 }
@@ -574,4 +577,17 @@ func TestTheRepositoryClaudeNamesIsKeptAndAsksTheNextCopyThere(t *testing.T) {
 		defer fake.mu.Unlock()
 		return len(fake.copyRepos) >= 2 && fake.copyRepos[len(fake.copyRepos)-1] == "acme/web"
 	})
+}
+
+func TestACloudEnvironmentIsOneBoundedTokenBecauseItGoesOntoClaudesCommandLine(t *testing.T) {
+	fake := installFakeCloud(t)
+	d := startDaemon(t)
+	c := attach(t, d.socket)
+	startCloud(t, c, "nora", rpc.CloudFrame{Environment: "--dangerously-skip-permissions"})
+	c.await("refused", func(f rpc.Frame) bool {
+		return f.Kind == rpc.FrameError && strings.Contains(f.Text, "is not a cloud environment's id")
+	})
+	if len(fake.started) != 0 {
+		t.Fatal("a cloud session was started with an environment that is an option")
+	}
 }

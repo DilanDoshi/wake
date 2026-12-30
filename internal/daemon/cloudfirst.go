@@ -21,6 +21,8 @@ const cloudWaiting = "Your task has not been given yet. Wait: it arrives as your
 // Wake's rules, then the task (or the wait for one).
 func firstMessage(instructions, task string) string {
 	var b strings.Builder
+	// Never opens with a dash: the message is the value of --cloud, and claude would read one as an option.
+	b.WriteString("Instructions for this session.\n\n")
 	if text := strings.TrimSpace(instructions); text != "" {
 		b.WriteString(text)
 		b.WriteString("\n\n---\n")

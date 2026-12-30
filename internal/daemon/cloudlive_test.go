@@ -34,9 +34,10 @@ func TestLiveCloudRoundTrip(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 8*time.Minute)
 	defer cancel()
 
-	name := "wake-live-" + strings.ToLower(core.CloudHelperName[len(core.CloudHelperName)-5:]) + time.Now().Format("150405")
+	name := "wake-cloud-test-" + time.Now().Format("150405")
 	start, err := runner.Start(ctx, dir, core.CloudStartConfig{
 		Name:    name,
+		Model:   "sonnet",
 		Message: firstMessage("", "Reply with exactly the word ready and do nothing else: make no commit and open no pull request."),
 	})
 	if err != nil {
@@ -68,7 +69,7 @@ func TestLiveCloudRoundTrip(t *testing.T) {
 	}
 	copyTo := filepath.Join(t.TempDir(), "copy.jsonl")
 	for deadline := time.Now().Add(120 * time.Second); time.Now().Before(deadline); time.Sleep(6 * time.Second) {
-		if err := runner.Copy(ctx, start.ID, copyTo); err != nil {
+		if _, err := runner.Copy(ctx, start.ID, "", copyTo); err != nil {
 			t.Fatalf("Copy: %v", err)
 		}
 		raw, _ := os.ReadFile(copyTo)

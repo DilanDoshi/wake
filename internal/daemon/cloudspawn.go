@@ -10,12 +10,17 @@ package daemon
 import (
 	"fmt"
 	"os"
+	"regexp"
 	"strings"
 
 	"github.com/DilanDoshi/wake/internal/core"
 	"github.com/DilanDoshi/wake/internal/gitref"
 	"github.com/DilanDoshi/wake/internal/rpc"
 )
+
+// cloudEnvironmentID is how an environment id is spelled (env_…, ccpool_…): one bounded token,
+// since it goes onto claude's command line.
+var cloudEnvironmentID = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$`)
 
 // cloudSpawnRefusal is why a cloud spawn cannot be taken, before a name is claimed
 // or a process started, or "".
@@ -34,6 +39,9 @@ func (s *server) cloudSpawnRefusal(f rpc.Frame) string {
 	case f.Worktree != "" || len(f.AddDir) > 0 || f.Debug != "" || f.DebugFile != "" ||
 		f.MaxBudgetUSD != "" || f.FallbackModel != "" || f.AllowBypass:
 		return "a cloud agent takes none of --worktree, --add-dir, --debug, --max-budget-usd, --fallback-model or --bypass-permissions: it runs on Claude's machines, not Wake's"
+	}
+	if e := f.Cloud.Environment; e != "" && !cloudEnvironmentID.MatchString(e) {
+		return fmt.Sprintf("%q is not a cloud environment's id", e)
 	}
 	for _, p := range []string{f.Cloud.Instructions, f.Cloud.SaveDir} {
 		if p == "" {
@@ -127,7 +135,7 @@ func (s *server) startCloud(f rpc.Frame, name, dir string) (core.CloudStart, err
 		return core.CloudStart{}, fmt.Errorf("%s is not a directory", dir)
 	}
 	return s.cloud().runner.Start(s.life, dir, core.CloudStartConfig{
-		Message: firstMessage(text, f.Cloud.Task), Name: name, Environment: f.Cloud.Environment,
+		Message: firstMessage(text, f.Cloud.Task), Name: name, Environment: f.Cloud.Environment, Model: f.Model,
 	})
 }
 
@@ -166,7 +174,8 @@ func originRepo(dir string) string { return gitref.Origin(dir) }
 // settleCloudModel sends the /model and /effort a spawn asked for, once the
 // session exists. A refusal is told to the window that asked and changes nothing.
 func (s *server) settleCloudModel(c *client, row *cloudAgent, f rpc.Frame) {
-	for _, cmd := range []string{commandWith("/model", f.Model), commandWith("/effort", f.Effort)} {
+	// The model was given at the start; the effort can only follow it.
+	for _, cmd := range []string{commandWith("/effort", f.Effort)} {
 		if cmd == "" {
 			continue
 		}
