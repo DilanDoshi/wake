@@ -49,6 +49,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/DilanDoshi/wake/internal/core"
+	"github.com/DilanDoshi/wake/internal/testtmp"
 )
 
 // The markers that turn this binary into something other than a test run.
@@ -151,6 +152,12 @@ func TestMain(m *testing.M) {
 		os.Exit(0)
 	case os.Getenv(fakeClaudeEnv) == "1":
 		os.Exit(runFakeClaude())
+	}
+	// Clear the scratch directories of runs killed before their cleanup, never a
+	// live run's (BUG-120). After the switch: every re-exec of this binary above
+	// (a fake daemon, agent, ps) is a child of a run, not one, and exits there.
+	if _, err := testtmp.Reap(); err != nil {
+		fmt.Fprintln(os.Stderr, "reap dead runs' scratch directories:", err)
 	}
 	// Agents run on the direct path unless a test opts into the supervisor (see
 	// useRealSupervisor), so the reclaim, reaper and process-table suites are

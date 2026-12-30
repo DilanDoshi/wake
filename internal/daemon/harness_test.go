@@ -21,6 +21,7 @@ import (
 	"time"
 
 	"github.com/DilanDoshi/wake/internal/rpc"
+	"github.com/DilanDoshi/wake/internal/testtmp"
 )
 
 // waitFor bounds every wait in these tests, so a daemon bug fails a test
@@ -883,45 +884,39 @@ func (c *testClient) transcript() string {
 // past the limit. None of those is bound, so none belongs in the budget, and a
 // reader who goes looking for a fifth builder should find those and conclude
 // this comment is right rather than that it is stale.
-
-// tempRootPrefix and tempRootDigits name a temporary directory. Both are as
-// short as they can usefully be: every byte spent here is a byte the deepest
-// path below cannot spend, and the tightest of them is a stand-in $HOME with
-// production's own /.wake/daemon.sock underneath it.
-const (
-	tempRootPrefix = "wk"
-	tempRootDigits = 8
-)
-
-// tempRoot returns a temporary directory whose name is a fixed width.
 //
-// Fixed rather than os.MkdirTemp's, which appends a decimal uint32 and so
-// varies from 1 to 10 digits. Under MkdirTemp the deepest path in this package
-// differs by up to nine bytes between runs, which would leave the budget
-// assertion passing or failing on a random draw - and a guard that reports on
-// luck is worse than no guard, because it is believed.
+// What the test measures under tempHome is the default fleet's socket,
+// SocketPath. FleetSocketPath(name) goes deeper (/.wake/fleets/<name>/daemon.sock
+// is 32 bytes past the directory for "canyon", against 18), three tests bind one
+// (build_test.go, fleetrename_test.go) and the table does not hold it: at a 64-byte
+// $TMPDIR this test passes and they fail on SocketPath's own refusal, so the suite
+// really tolerates 57 to 61 bytes, by the name drawn (it was 60), and this test
+// certifies more (BUG-120's note).
+
+// tempRoot returns a temporary directory for one test, made by testtmp.New and
+// so named wk-<pid>-<n>: a run killed before its cleanup (a timeout, a ctrl-C)
+// leaves one the next run's Reap, in TestMain, removes (BUG-120).
+//
+// Its width varies with the pid and the count, so the sun_path budget in
+// TestEverySocketPathThisSuiteBuildsFitsInSunPath is the widest name testtmp
+// makes, testtmp.Widest(testtmp.Daemon), and not the one drawn: a budget that
+// moved with the draw would pass on one run and fail on the next, which is why
+// this was a fixed-width random name before. Every byte of that width is one the
+// deepest path below cannot spend, and the tightest the budget test measures is a stand-in $HOME
+// with production's own /.wake/daemon.sock underneath it.
 func tempRoot(t *testing.T) string {
 	t.Helper()
 
-	for range 100 {
-		name := fmt.Sprintf("%s%0*d", tempRootPrefix, tempRootDigits, rand.IntN(1e8))
-		dir := filepath.Join(os.TempDir(), name)
-		err := os.Mkdir(dir, 0o700)
-		if errors.Is(err, fs.ErrExist) {
-			continue
-		}
-		if err != nil {
-			t.Fatalf("Mkdir %s: %v", dir, err)
-		}
-		t.Cleanup(func() {
-			if err := os.RemoveAll(dir); err != nil {
-				t.Errorf("RemoveAll: %v (left behind: %s)", err, listDir(dir))
-			}
-		})
-		return dir
+	dir, err := testtmp.New(testtmp.Daemon)
+	if err != nil {
+		t.Fatalf("scratch directory: %v", err)
 	}
-	t.Fatalf("no free name under %s after 100 tries", os.TempDir())
-	return ""
+	t.Cleanup(func() {
+		if err := os.RemoveAll(dir); err != nil {
+			t.Errorf("RemoveAll: %v (left behind: %s)", err, listDir(dir))
+		}
+	})
+	return dir
 }
 
 // tempSocket returns a short path for a unix socket. It is short on purpose:
@@ -958,24 +953,28 @@ func tempHome(t *testing.T) string {
 // clean at len($TMPDIR) == 68, loses one test at 69, two at 85 and thirty-nine
 // at 86. The 17-byte window between the first failure and the obvious one is
 // the whole problem: a CI guard calibrated on the obvious number is green
-// across all of it.
+// across all of it. (Those figures are from the random name tempRoot had then.)
 //
 // It is deliberately arithmetic on real paths rather than a formula. A formula
 // is a second copy of what the helpers do, and the copy is what goes stale the
-// day somebody nests one directory deeper.
+// day somebody nests one directory deeper. The one thing it does not take from
+// the path as drawn is the scratch directory's own name, whose width follows the
+// pid and the count: each path is measured with that name swapped for the widest
+// testtmp makes (testtmp.Widest), 17 bytes, so the verdict depends on $TMPDIR
+// alone, as it did when the name was fixed, and on no run's pid.
 //
 // # Why one package's guard covers the tree
 //
 // Two other packages bind sockets and neither has a budget test:
 // cmd/wake/main_test.go's tempSocket and internal/rpc/conn_test.go's are both
-// $TMPDIR/waket-<pid>-<n>/s (testtmp.New), whose worst case is +19 past $TMPDIR
-// for a macOS pid and under ten thousand of them - against the +29 measured
-// here, which is fixed rather than drawn. This package is therefore the binding
-// constraint at every draw, and a $TMPDIR short enough for it is short enough
-// for them by 10 bytes or more.
+// $TMPDIR/waket-<pid>-<n>/s (testtmp.New), whose worst case is +23 past $TMPDIR
+// at testtmp.Widest(testtmp.Socket), 20 bytes - against the +36 certified here
+// at the same worst case (a 17-byte name and /.wake/daemon.sock). This package
+// is therefore the binding constraint at every draw, and a $TMPDIR short enough
+// for it is short enough for them by 13 bytes or more.
 //
 // That ordering is load-bearing and nothing else states it. If a socket in
-// either of those packages ever grows past +29 - a longer prefix, a nested
+// either of those packages ever grows past +36 - a longer prefix, a nested
 // directory, a longer filename - it fails on machines where this test still
 // passes, and it needs its own budget test rather than this one's coverage.
 func TestEverySocketPathThisSuiteBuildsFitsInSunPath(t *testing.T) {
@@ -1027,12 +1026,20 @@ func TestEverySocketPathThisSuiteBuildsFitsInSunPath(t *testing.T) {
 				"moved off it needs its own check rather than this one's silence.", c.what, c.path, root)
 			continue
 		}
-		if len(c.path) > maxSocketPath {
-			t.Errorf("%s built a %d-byte path and maxSocketPath is %d:\n  %s\n"+
+		// The directory just under $TMPDIR is testtmp's and varies in width; swap
+		// the drawn one for the widest it makes (see above).
+		name, _, _ := strings.Cut(strings.TrimPrefix(c.path, root+string(filepath.Separator)), string(filepath.Separator))
+		if !strings.HasPrefix(name, testtmp.Daemon+"-") {
+			t.Errorf("%s built %q, whose top directory %q is not one testtmp.New(testtmp.Daemon) made, "+
+				"so its worst case cannot be read off it.", c.what, c.path, name)
+			continue
+		}
+		if worst := len(c.path) - len(name) + testtmp.Widest(testtmp.Daemon); worst > maxSocketPath {
+			t.Errorf("%s builds a %d-byte path at its widest (%d as drawn) and maxSocketPath is %d:\n  %s\n"+
 				"$TMPDIR is %d bytes, which is %d too many for this suite. Nothing here can be "+
 				"bound, and every daemon test will fail as `bind: invalid argument` - which reads "+
 				"as a daemon that never started. Point $TMPDIR at a shorter root.",
-				c.what, len(c.path), maxSocketPath, c.path, len(root), len(c.path)-maxSocketPath)
+				c.what, worst, len(c.path), maxSocketPath, c.path, len(root), worst-maxSocketPath)
 		}
 	}
 }
