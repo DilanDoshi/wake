@@ -2300,6 +2300,34 @@ stay as they are**: a turn sent before this has no direct mark and the mention i
 `managermention_test.go` (the `r.Text != typed` and `Targets[0] == service.ID` terms, the send's use of `viaService` and the route's setting it
 were each mutation-checked red).
 
+## BUG-95 — `$CLAUDE_CONFIG_DIR` moved claude's transcripts and Wake kept reading `~/.claude/projects`
+
+**Not watched go wrong on a live fleet** (the rule above wants an observation; this is here at wake-orch's ask, with the closure already in
+`deferred.md`, 2026-09-30): found by reading, then reproduced 2026-12-29 as seven red tests. Claude Code's own docs say the variable moves the
+configuration directory and with it session history, to `$CLAUDE_CONFIG_DIR/projects`; no live claude was run. **Cause, read in the code:**
+`daemon.ProjectsDir` was `WAKE_PROJECTS` else `~/.claude/projects`, while `workflowsave.go`'s `claudeConfigDir` and `core.ConfigFile` already
+honoured the variable. Everything keyed on it missed: `History` (a woken pane opened empty), `discover` and `discoverStream` (`/resume` and
+`wake import` listed nothing), `discoverID` (a pick by id), `parkedStatuses` through `transcriptPath` and `transcriptindex.go`'s stamps (a `⌃Q`'d
+fleet dropped out of the park book as "nothing to bring back"), and the other `transcriptPath` readers: the reopen (`reopen.go`), a fork's
+parent check (`forkturn.go`) and its size (`transcriptSize`), a fork's or cleared pane's history and `/search` (`agent.transcriptFile`), a fork's
+room history (`inheritedBy`), rewind targets and the rewind marker, spend (`spend.go`) and a workflow's records (`workflowdisk.go`). **The same
+readers used `os.UserHomeDir`**, so under a relative `HOME` they read relative paths (`deferred.md`, 2026-11-10). **Fixed:** `core.ClaudeConfigDir`
+(`internal/core/home.go`) is the one place that says where claude keeps its files: `$CLAUDE_CONFIG_DIR`, else `.claude` under `core.HomeDir`.
+`ProjectsDir` is its `projects` (the `WAKE_PROJECTS` override stays), `userWorkflowDir` and `sendto.go`'s registry lookup call it, the daemon's own
+`claudeConfigDir` is deleted (and `registered`'s empty-directory guard with it, unreachable now), and `core.ConfigFile`'s fallback reads
+`core.HomeDir`. `demo/setup.sh`'s `env.sh` unsets the variable, so a recorder's own claude directory cannot reach the camera.
+**Not changed:** a relative `$CLAUDE_CONFIG_DIR` is used as given (how claude resolves one is unrecorded); `mcp/spawnguard.go`'s operator-home guard
+keeps `os.UserHomeDir` on purpose (it refuses a relative HOME); termsetup reads the `HOME` it is handed, never `os.UserHomeDir`, so it is no
+reader of this. **Left open, in `deferred.md` (2026-12-29):** a window's own listings read the window's environment and the daemon its own, and
+the `drift`/`live` lanes' helpers still spell `~/.claude`. Tests: `claudeconfigdir_test.go` (`ProjectsDir`, `History`, `Discoverable`,
+`parkedStatuses`, `importSource` and `resumeSource`, `userWorkflowDir`, under the variable, a relative `HOME` and no home) and `home_test.go`
+(`ClaudeConfigDir`, `ConfigFile`); each of `ClaudeConfigDir` ignoring the variable or reading `os.UserHomeDir`, `ConfigFile` reading
+`os.UserHomeDir`, `ProjectsDir`, `userWorkflowDir`, `sendto`, `importSource` and `resumeSource` reading elsewhere, and the error paths ignored,
+was mutation-checked red. Two of the tests are guards that pass before the fix and go red only under their mutation
+(`TestWakeProjectsStillBeatsTheConfigDir`, the no-home pair). **Switching the variable on after sessions exist** hides the ones under `~/.claude/projects`
+(claude cannot resume those ids either); a reopen then finds no transcript, spends each mark and says `has no saved conversation to resume`, which unsetting
+the variable does not undo.
+
 ## BUG-110 — the `/away` row read `zed · - 41` when a reply opened with a list
 
 **Found 2026-12-25** in v0.1.23's QA, filed then in `deferred.md`. **Cause, read in the code:** `awayTallies` took `firstLine` of an agent's
@@ -2358,3 +2386,38 @@ draft, whose `↵` it would then take (the reason `App.update` closes one for an
 boxes read every key themselves and are unchanged. **Not changed, and filed in `deferred.md`:** the other menus (the rewind picker, `/prs`, `/usage`, the filter boxes) still
 read ⌥↑↓ as ↑↓. Test: `TestAnAltArrowIsPromptHistoryNotAMenusCursor` (each picker kind, both keys, and the bare arrow; the close,
 the Alt term and the ↓ half were each mutation-checked red).
+
+## BUG-115 — a killed test run left its scratch directories in the temp directory for good
+
+**Found 2026-12-29** by a read-only triage of the harness: `$TMPDIR` held 14 `wake-screen` (13 empty, one with a 30 MB built binary), 13 `waket`,
+15 `waketconfig` and one `wake-mcp-home`, dated 12-17 to 12-25. The same cause BUG-16's entry already named (22 `wake-screen` directories, 373 MB):
+the cleanup does not survive the test binary dying. **Cause, read in the code:** each directory was removed only by a `t.Cleanup` or by `TestMain`'s
+`RemoveAll` after `m.Run`, and a package timeout, a `⌃C` or a SIGKILL skips both - the ordinary end of a `make ci` somebody abandons.
+**Fixed:** `internal/testtmp` names each directory for the process that made it, `<kind>-<pid>-<n>`, from a closed set of kinds (`wake-screen`,
+`waketconfig`, `waket`, `wakeh`, `wakepr`, `wakew`), and `Reap`, called in a `TestMain` before its first `New`, removes the ones whose pid is gone (`kill(pid, 0)`
+says ESRCH; a process this user may not signal answers EPERM and counts as alive). **A live owner's directory is never touched** - gates run side by
+side in parallel worktrees - nor is a name with no readable owner (what `os.MkdirTemp` made before), a file or a link; a reused pid keeps a dead
+run's directory until that process is gone too. `cmd/wake` (12 sites), `internal/mcp` (its scratch HOME) and `internal/rpc` (its socket directory,
+which gains a `TestMain`) make theirs with `testtmp.New`; each kind counts its own, so for a macOS pid and under a thousand directories of a kind the name is no longer than
+`os.MkdirTemp`'s would be for it (`<kind>-<pid>-<n>` against the kind and ten digits), and a socket under a scratch HOME fits where it fitted. `pr` and
+`w` became `wakepr` and `wakew`, 2 to 4 bytes longer than before; the deepest socket under either is `<root>/harbor/s`, about 70 bytes at a 49-byte `$TMPDIR`. `internal/core/tempdirs_test.go` is the tripwire: no test asks
+`os.MkdirTemp("", …)` or `os.MkdirTemp(os.TempDir(), …)`, and a package that calls `New` calls `Reap` in its `TestMain` (each rule mutation-checked red;
+an alias, a variable or another function making the directory is not seen). The 49 old-named directories
+(12-12 to 12-27, 29 MB) were removed by hand once `lsof` showed nothing open in them; today's were left. **Shown live:** a `cmd/wake` run killed by
+its own `-timeout` left `wake-screen-<pid>-3`, `wakeh-<pid>-2` and `waketconfig-<pid>-1`; the next run removed them, and a second binary starting
+while a 150-iteration run was still going left that run's three directories alone.
+**Not covered, and why:** **`internal/daemon`'s `tempRoot` (`harness_test.go`), still leaking: 41 `wk########` directories in `$TMPDIR` at the time of
+this fix.** It is a second maker (`os.Mkdir` of `wk` and eight random digits under `os.TempDir()`, 193 call sites through `tempRoot`, `tempSocket`
+and `tempHome`) that the guard does not read, and it is fixed-width on purpose: `TestEverySocketPathThisSuiteBuildsFitsInSunPath` measures its paths
+against the 103-byte limit and a name that carries a pid and a serial varies in width from run to run. Converting it wants that test's budget
+reworked and is left for its own change. Also left: directories made at a spelled-out path on purpose (`os.MkdirTemp("/tmp", …)`, which is the temp directory on a Linux with no `$TMPDIR`, in
+`setupclicks_test.go`, `internal/core/recordsh_unix_test.go`, `internal/mcp/spawnnewdir_unix_test.go` and `internal/daemon/fleet_test.go`; a project
+root in `livegate_unix_test.go`), `t.TempDir()`'s own, and a daemon a killed run had forked, which keeps running until it exits itself (BUG-16's open
+question, not this one).
+
+## BUG-116 — no test drew a Sonnet 5.6 row in `/usage`'s tokens by model
+
+**Found 2026-12-29** by the same triage. Not a defect in the product: `modelDisplay` has `claude-sonnet-5-6`, and the table draws it. It was a hole
+in the tests: `TestAModelIsOneRowHoweverItsIDIsSpelled` only spelled Opus 5.5 and Haiku 4.5, so deleting that entry left every test green and the
+row drawn as the raw id. **Fixed:** the same test now spends on `claude-sonnet-5-6[1m]` and `claude-sonnet-5-6` and reads one `Sonnet 5.6` row with
+the summed 750.0k. Mutation-checked: without the `modelDisplay` entry the row reads `claude-sonnet-5-6` and the test fails.
