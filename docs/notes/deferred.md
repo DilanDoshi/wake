@@ -5462,7 +5462,7 @@ isSynthetic:true` and an ordinary replayed send as `isReplay:true` alone, and bo
 *Closed by* `core.Event.Generated` (BUG-103): the airlock marks the summary by its on-disk `isCompactSummary` and a local
 command's output by its whole `<local-command-stdout>` envelope, and `roomHistoryLines` leaves both out of the restore.
 *Not as safe as the direction above:* a turn claude starts itself with no decoded start (a task-notification, a scheduled wakeup, a peer's message)
-leaves a broadcast's turn open, and a summary inside one used to close it by accident and no longer does (bugs.md, BUG-103). A
+leaves a broadcast's turn open, and a summary inside one used to close it by accident and no longer does (bugs.md, BUG-103 and BUG-118). A
 `<local-command-stderr>` record is unobserved (0 of this machine's 89 stdout-shaped ones), so none is marked.
 
 ---

@@ -2353,7 +2353,7 @@ keep its effect, so the mark is not set on a claimed record; 6 of this machine's
 dropped whole (`origin: task-notification`), is `isMeta` (a scheduled wakeup) or is a peer's message, so a broadcast's turn stays open through it. That was
 already true of the prose before a summary, and is now true of the prose after one, where the summary used to close the turn by accident (the review counted
 114 summaries on this machine that follow a task-notification record). No private turn is exposed - a typed turn closes it. Closing it takes a start marker
-from the airlock for those records, which touches the rewind tip (`promptTarget`, BUG-99), so it is its own bug.
+from the airlock for those records, which touches the rewind tip (`promptTarget`, BUG-99), so it is its own bug, BUG-118.
 
 ## BUG-115 — a killed test run left its scratch directories in the temp directory for good
 
@@ -2403,3 +2403,16 @@ summary as a turn when it checks a rewind's last-seen message (`unseen_later_tur
 changing `promptTarget` and the rewind tip, so it is left to that work. Tests: `generatedrecords_test.go` (both BUG-103 fixtures through
 `DecodeTranscriptLine` into a conversation: the labels, and the prompt history) and `searchgenerated_test.go`; each of the three reads was
 mutation-checked red.
+
+## BUG-118 — a turn claude starts itself leaves a restored main chat's broadcast open through it
+
+**Found 2026-12-29** by the adversarial review of BUG-103's fix. **Open, not started**: whether it joins the batch is the owner's call. A restored
+broadcast's turn is closed only by something decoded: the next typed turn, a turn a Wake send stamped, a shell record or a `MessageStarted` marker (a
+loop's wakeup). Claude starts turns of its own that decode to no event: a `task-notification` record is dropped whole (`decodeTranscript`), an `isMeta`
+scheduled or wakeup record decodes to nothing (`claudesTurn` drops its text), and a peer's message is a `KindCrossSession` line, which never closes
+a turn. So after a broadcast, the prose of such a turn is restored as the broadcast's, against `collapseBroadcasts`'s own rule that what an agent says
+in a turn claude started is not public. **Older than BUG-103**: on the base build the prose before a compaction summary inside such a turn is restored;
+BUG-103 added the prose after one, where the summary used to close the turn by accident (the adversarial review counted 114 summaries on one machine
+that follow a task-notification record). No private turn is exposed: a typed turn closes the broadcast's. **A fix needs** the airlock to give those
+records a start marker. The same marker would reach `promptTarget`'s rewind tip, where `MessageStarted` means a turn claude knows of for
+`unseen_later_turn` and which BUG-99 (`fix/room-restore-ids`) is changing, so the two want one design and a live probe. No test yet.
