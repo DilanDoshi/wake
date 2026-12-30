@@ -169,8 +169,9 @@ screen-scrapes** — all state comes from structured JSON on stdout.
   what arrived, a path by `ui.PastesAnImagePath`, the drop's own rule. What a ⌃V that arrives is worth is
   asked of the machine (`ui.ClipboardImageReadable`: `osascript` on a Mac, `wl-paste` or `xclip` and a display on Linux; it runs
   nothing and reads nothing), so the report ticks it only where #344's reader can work. **`setup-terminal` ends by saying how to
-  paste an image** (`termsetup.PasteNote`: ⌘V where the terminal turns the image into a file path, Ctrl+V anywhere, and
-  `--check-paste`), and so does the first-run notice. **⌘V is never mapped to ⌃V by `setup-terminal`**: it would
+  paste an image** (`termsetup.PasteNote`: ⌘V where the terminal turns the image into a file path, Ctrl+V where
+  `ClipboardImageReadable` is true and a word that it cannot where it is not, and `--check-paste`), and so does the first-run
+  notice, which names Ctrl+V only where it can. **⌘V is never mapped to ⌃V by `setup-terminal`**: it would
   replace ⌘V for every program in that terminal, and in a shell ⌃V quotes the next key (`decisions.md`, 2026-12-30).
   Terminal.app's printed steps say where Option is made Meta (⌥↵, ⌥↑↓ need it), and so do VS Code's (and Cursor's),
   as `terminal.integrated.macOptionIsMeta`; inside tmux the warning names its
