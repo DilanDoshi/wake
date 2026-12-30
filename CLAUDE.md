@@ -1078,7 +1078,7 @@ One line each; the full argument is in the named file or `docs/notes/decisions.m
   !cmd` run in that agent's `Cwd` and reach it (a parked one runs and says so), `@team`/`@all` are refused, a
   bare `!cmd` reaches nobody; the room draws it as `@who !cmd` on the operator's own row with what it printed folded
   under it (three rows and a pointer, `⌃E` or a click opens; `… exited N` stays drawn; owner's 2026-11-18 ask), and a reopened
-  room draws a room-aimed one the same way (`roombang.go`). The record reads back off disk as the same echoed block. `bangapp.go`, `decisions.md` (2026-10-25).
+  room draws a room-aimed one the same way (`roombang.go`). The record reads back off disk as the same echoed block. `bangapp.go`, `decisions.md` (2026-10-25). **The group kill after a bang waits out an `EPERM` (macOS answers it for a group of zombies) for at most 250 ms before saying the reclaim failed** (`killGroupSettled`, BUG-113); every caller runs off the draw goroutine.
 - **Completion offers and never routes; `⇥` and `↵` accept the cursored offer** (owner, 2026-10-12,
   reversing 2026-09-27's "never takes `↵`"). `↵` accepts only while that changes the draft, so a word
   typed in full (`/clear`; `@manager` where Wake reads it - the room's leading mention, an `@who`

@@ -2334,3 +2334,16 @@ box and the search box but not a picker or the rewind picker; and a late rewind 
 every opener over every other (`TestOnlyOneMenuIsEverOpenWhicheverOpensOverWhichever`), `closeMenus` against `menuOpen`, and a reflective guard
 that fails for an `App` field (or a field of one: `mcpUI.menu`) with an `Open()` or an `Up` and no row, `/workflows` and `/wake-help` being named as views of the pane, which close the menus they would cover (`TestAViewOfThePaneClosesEveryMenuItWouldCover`); the away picker has its own matrix (`TestTheAwayPickerOpensOverNoOtherMenu`); the refocus table gained `/prs` and the search box. Each of the closer's terms,
 `menuOpen`'s, the friends opener's call and a missing row was mutation-checked red.
+
+## BUG-113 — a `!cmd` that had finished could print `failed to reclaim what the command started: operation not permitted`
+
+**Seen once** (2026-12-24, `echo bang-marker-7` under a load of 15 to 25 in a gate run; 200 of 200 on an idle machine), filed then in `deferred.md`. **Cause, measured
+2026-12-29:** on macOS `kill(-pgid)` answers `EPERM`, not `ESRCH`, for a process group whose every member is a zombie (a command left `true` in its own
+group, polled until `ps` showed `Z`: `bangKillGroup` read "operation not permitted"; after the wait, "process already finished"). After a bang's `Run` the shell is reaped, so such a
+zombie is something the command left that exited and awaits its new parent's wait; load stretches that wait. `core.killGroupError` maps only `ESRCH`, and core's test keeps `EPERM`
+on purpose, so the report was Wake's. **That `echo` left a zombie is a guess; the mechanism is not.** **Fixed:** `bangKillGroup` waits an `EPERM` out
+(`killGroupSettled`: a look every 5 ms for at most 250 ms) until the zombies are reaped and the answer becomes `ESRCH`. `EPERM` is not mapped to "gone": it also
+means a member Wake may not signal (a leftover `sudo cmd &`), and one that outlasts the wait is reported as before. Every caller of the kill (`runBang`,
+`/login`'s and the sign-in check's `bangRun`, the path index's `runCapped`) runs inside a `tea.Cmd`, and exec's cancel on its own goroutine, never on the draw goroutine.
+Tests: `TestAGroupOfOnlyZombiesIsGoneOnceTheyAreReaped` and `TestAGroupThatStaysUnsignalableIsStillReported` (`bangproc_unix_test.go`; they skip where an OS signals zombies);
+no wait, a laundered `EPERM` and a wait of two seconds were each mutation-checked red.
