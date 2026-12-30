@@ -11,6 +11,10 @@
 // and a name with no readable owner is never taken: both err toward leaving it.
 // A pid is read in this machine's own namespace, so containers sharing one temp
 // directory would misread each other's owners.
+//
+// A name is never wider than Widest(kind), which is what a unix socket path
+// under the directory (103 bytes at most) is budgeted against; New refuses a
+// wider one rather than hand a test a path the kernel will not bind.
 package testtmp
 
 import (
@@ -35,13 +39,32 @@ const (
 	Home   = "wakeh"       // a scratch HOME
 	Repo   = "wakepr"      // a directory holding a repository's .git
 	Env    = "wakew"       // a root a test points WAKE_SOCKET into
+	Daemon = "wk"          // internal/daemon's roots: a socket and a scratch HOME's state under it
 )
 
-var kinds = []string{Screen, Config, Socket, Home, Repo, Env}
+var kinds = []string{Screen, Config, Socket, Home, Repo, Env, Daemon}
+
+// The widest pid and serial a name may carry, in digits, which Widest budgets.
+//
+// maxPidDigits is an ASSUMPTION, written from memory of the kernel's documented
+// limits and not measured on every platform: Linux's pid_max tops out at 2^22
+// (4194304, seven digits) and macOS stops at 99999. Seven covers both, and New
+// fails loudly on a pid wider than that, so a wrong assumption is an error in a
+// test run and never a socket path past the limit. The pid of the run in hand is
+// not used: a budget that depends on the draw passes on one machine and fails on
+// the next. maxSerialDigits is a million directories of one kind in one process.
+const (
+	maxPidDigits    = 7
+	maxSerialDigits = 6
+)
+
+// Widest is the longest name New makes of a kind, in bytes.
+func Widest(kind string) int { return len(kind) + 1 + maxPidDigits + 1 + maxSerialDigits }
 
 // serials number this process's directories, one count per kind. Not a random
 // suffix: the name stays short, which a unix socket path (103 bytes) needs of a
-// scratch HOME, and the kinds with a socket deep inside make few.
+// scratch HOME. A kind that makes hundreds in a run (Daemon) is held to
+// maxSerialDigits by New.
 var serials = func() map[string]*atomic.Uint64 {
 	counts := make(map[string]*atomic.Uint64, len(kinds))
 	for _, kind := range kinds {
@@ -59,13 +82,21 @@ const newTries = 100
 
 // New makes a private directory of the kind under the temp directory, named for
 // this process. A name already taken (by a run that died with this pid before) is
-// left as it is and the next one made.
-func New(kind string) (string, error) {
+// left as it is and the next one made. A name wider than Widest(kind) is an error.
+func New(kind string) (string, error) { return newFor(kind, os.Getpid()) }
+
+func newFor(kind string, pid int) (string, error) {
 	if !slices.Contains(kinds, kind) {
 		return "", fmt.Errorf("testtmp: %q is not a kind Reap reads back (%s)", kind, strings.Join(kinds, ", "))
 	}
 	for range newTries {
-		dir := filepath.Join(os.TempDir(), dirName(kind, os.Getpid(), serials[kind].Add(1)))
+		n := serials[kind].Add(1)
+		if p, d := len(strconv.Itoa(pid)), len(strconv.FormatUint(n, 10)); p > maxPidDigits || d > maxSerialDigits {
+			return "", fmt.Errorf("testtmp: pid %d and serial %d make a %s name wider than the %d bytes a socket path under it is "+
+				"budgeted for (at most %d pid digits and %d serial digits)", pid, n, kind, Widest(kind), maxPidDigits, maxSerialDigits)
+		}
+		name := dirName(kind, pid, n)
+		dir := filepath.Join(os.TempDir(), name)
 		err := os.Mkdir(dir, 0o700)
 		switch {
 		case err == nil:

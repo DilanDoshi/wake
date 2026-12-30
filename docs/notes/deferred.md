@@ -7384,3 +7384,14 @@ transcript's start (`decisions.md`, 2026-12-17). Left out on purpose:
   count disagrees with main chat's peer line; a hit has only the session that holds the message, so its row reads as the receiver's with no mark. *Closes with:* the kind read through
   the mark in `fleet.go`, and the hit carrying the sender.
 
+
+## FROM `fix/daemon-test-scratch-reaper`, 2026-12-29 — what BUG-120 left out
+
+- **The daemon's sun_path budget test certifies a longer `$TMPDIR` than the suite tolerates.** `TestEverySocketPathThisSuiteBuildsFitsInSunPath` measures the helpers' paths and the default
+  fleet's socket (`tempHome` + `/.wake/daemon.sock`, +18), but three tests bind a named fleet's under `tempHome` (`build_test.go`, `fleetrename_test.go`: `FleetSocketPath`,
+  `/.wake/fleets/<name>/daemon.sock`, +32 for `canyon`). Measured at a 64-byte `$TMPDIR` the budget test passes and two of them fail on `SocketPath`'s own refusal (`socket path is 107 bytes and
+  the limit is 103`); at 58 all pass. The real limit was exactly 60 with the old 10-byte `wk########` name and is now 57 to 61 by the drawn `wk-<pid>-<n>` (9 to 13 bytes), so a `$TMPDIR` of 58
+  to 61 passes or fails those tests by the run, while the budget test (67 certified, 74 before) measures at the widest name and does not see it. Older than BUG-120; stock macOS is 48 bytes and
+  Linux `/tmp` is short. `cmd/wake`'s pty tests that start a named fleet under a scratch HOME are probably deeper still (read, not measured). *Closes with:* the table holding
+  `FleetSocketPath` under `tempHome` at the longest fleet name the tests bind (+50 at the widest name, certifying a `$TMPDIR` of 53), and a budget for `cmd/wake`'s scratch HOMEs
+  (`testtmp.Widest(testtmp.Home)` is 20 bytes, so +53 there) once it is measured.
