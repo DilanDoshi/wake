@@ -64,3 +64,14 @@ func TestClaudeConfigDirUnderARelativeHomeIsAbsolute(t *testing.T) {
 		t.Errorf("ClaudeConfigDir() under HOME=h = %q (%v), want %q", got, err, want)
 	}
 }
+
+func TestClaudesDirectoryAndConfigFileAreUnknownWithNoHomeAndNoVariable(t *testing.T) {
+	t.Setenv("HOME", "")
+	t.Setenv("CLAUDE_CONFIG_DIR", "")
+	if got, err := ClaudeConfigDir(); err == nil {
+		t.Errorf("ClaudeConfigDir() = %q with no home, want an error", got)
+	}
+	if got, err := ConfigFile(); err == nil {
+		t.Errorf("ConfigFile() = %q with no home, want an error", got)
+	}
+}

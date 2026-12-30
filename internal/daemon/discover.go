@@ -276,7 +276,7 @@ func discoverID(projects, id string) (FoundSession, bool, error) {
 // read: one ReadDir per project.
 func listTranscripts(projects string) ([]transcriptFile, error) {
 	if projects == "" {
-		return nil, errors.New("no projects directory to look in: claude persists transcripts under ~/.claude/projects and this process cannot tell where home is")
+		return nil, errors.New("no projects directory to look in: claude persists transcripts under its config directory (~/.claude/projects unless CLAUDE_CONFIG_DIR moves it) and this process cannot tell where home is")
 	}
 	entries, err := os.ReadDir(projects)
 	if errors.Is(err, fs.ErrNotExist) {

@@ -47,9 +47,6 @@ func (s *server) addressed(ev core.Event) core.Event {
 // record names nobody. An unreadable registry or record costs that send its
 // name, and is logged.
 func registered(config, socket, name string) (core.SessionRecord, bool) {
-	if config == "" {
-		return core.SessionRecord{}, false
-	}
 	dir := core.SessionRegistry(config)
 	entries, err := os.ReadDir(dir)
 	if err != nil {

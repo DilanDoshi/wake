@@ -93,18 +93,23 @@ func TestAParkedSessionWhoseTranscriptIsUnderTheConfigDirIsOfferedBack(t *testin
 	}
 }
 
-func TestAnImportFindsItsSourceUnderTheConfigDir(t *testing.T) {
+// The two verbs that confirm a pick by id read the same tree the listing does.
+func TestAnImportAndAResumeFindTheirSourceUnderTheConfigDir(t *testing.T) {
 	projects := underConfigDir(t)
 	real := t.TempDir()
 	writeTranscript(t, projects, slugOf(real), idAlpha, real)
+	s := newServer(filepath.Join(t.TempDir(), "wake.sock"))
 
-	if _, ok, err := discoverID(ProjectsDir(), idAlpha); err != nil || !ok {
-		t.Fatalf("discoverID(ProjectsDir(), %s) = %v, %v; want the session claude wrote under CLAUDE_CONFIG_DIR", idAlpha, ok, err)
+	if src, err := s.importSource(idAlpha); err != nil || src.ID != idAlpha || src.Dir == "" {
+		t.Errorf("importSource under CLAUDE_CONFIG_DIR = %+v, %v; want the session claude wrote there, with its directory", src, err)
+	}
+	if src, err := s.resumeSource(idAlpha); err != nil || src.ID != idAlpha || src.Dir == "" {
+		t.Errorf("resumeSource under CLAUDE_CONFIG_DIR = %+v, %v; want the session claude wrote there, with its directory", src, err)
 	}
 }
 
-// The workflows directory and the session registry already followed the
-// variable; under a relative HOME they must read the home the rest reads.
+// The personal workflows directory followed the variable already; under a
+// relative HOME it must read the home the rest reads.
 func TestUserWorkflowDirUnderARelativeHomeIsAbsolute(t *testing.T) {
 	t.Chdir(t.TempDir())
 	t.Setenv("HOME", "h")
@@ -116,5 +121,19 @@ func TestUserWorkflowDirUnderARelativeHomeIsAbsolute(t *testing.T) {
 	want := filepath.Join(wd, "h", ".claude", "workflows")
 	if got := userWorkflowDir(); got != want {
 		t.Errorf("userWorkflowDir() under HOME=h = %q, want %q", got, want)
+	}
+}
+
+// With no variable and no home, claude's directory is unknown: every reader
+// says so with its own empty answer and none invents a path.
+func TestWithNoHomeAndNoConfigDirNothingNamesClaudesDirectory(t *testing.T) {
+	t.Setenv("HOME", "")
+	t.Setenv("CLAUDE_CONFIG_DIR", "")
+	t.Setenv("WAKE_PROJECTS", "")
+	if got := ProjectsDir(); got != "" {
+		t.Errorf("ProjectsDir() = %q with no home, want none", got)
+	}
+	if got := userWorkflowDir(); got != "" {
+		t.Errorf("userWorkflowDir() = %q with no home, want none", got)
 	}
 }

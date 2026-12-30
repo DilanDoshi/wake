@@ -635,6 +635,28 @@ the workflow PR because it changes discovery and history, which carry guards of 
 `claudeConfigDir`), `ProjectsDir` is `WAKE_PROJECTS` else its `projects`, and Claude Code's docs
 state the premise (session history lives under `$CLAUDE_CONFIG_DIR/projects`). `bugs.md` BUG-95.
 
+---
+
+## KNOWN GAP, 2026-12-29 — a window and its daemon each read their own `$CLAUDE_CONFIG_DIR`
+
+Found by reading, in BUG-95's code review. `wake import`, `/adopt` and the listings the window runs itself
+(`cmd/wake/adopt.go`, `import.go`: `daemon.Discoverable`, `DiscoverStream`) read the variable in the **window's**
+process. Everything that confirms a pick, opens a history or wakes a parked session runs in the **daemon**, which
+inherited the environment of the first `wake` that started it (`EnsureRunning`), and so do its agents. Set the
+variable for one `wake` against a fleet whose daemon started without it and the list shows `$CLAUDE_CONFIG_DIR/projects`
+while a pick reads `~/.claude/projects`: "there is no transcript for session …". Before BUG-95 both sides read
+`~/.claude`, so the case was consistent. Nobody has watched it happen; the usual setup (the variable in the shell's
+profile) is consistent. The same window-versus-daemon split is recorded for the sign-in check.
+
+*Closes with:* the window asking the daemon for its listing (a frame), or the daemon reporting the directory it reads
+on `rpc.Status` so a window can say when its own differs.
+
+**Also left spelling `~/.claude`:** the build-tagged test helpers (`internal/core/drift_test.go`'s `driftRoot`,
+`livewire_test.go`'s `liveTranscriptPath`, `cmd/wake/livegate_unix_test.go`'s transcript lookup and `forgetSession`,
+which clears `~/.claude/session-env`) and `scripts/measure-discovery.py`. They are the `drift` and `live` lanes (not
+gates, and `live` spends money), unrun here; with the variable set they read, and `forgetSession` cleans, the wrong
+tree. *Closes with:* `core.ClaudeConfigDir` in each, checked with `go vet -tags drift` and `-tags live`.
+
 ## KNOWN GAPS, 2026-09-24 — dynamic workflows: what `feat/workflow-sidebar` shipped without
 
 The workflow sidebar row, the `/workflows` view, stop and save shipped after a final review wave
