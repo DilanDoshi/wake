@@ -35,6 +35,10 @@ var (
 	// cloudRetryAfter is how long a copy that failed waits: a teleport is a process, and a
 	// session claude cannot copy would otherwise cost one every poll.
 	cloudRetryAfter = time.Minute
+	// cloudFirstReadWithin is how long after it is made a row is copied once whether or not a
+	// window is looking, and cloudSendReadAfter how long after a message the answer is read once.
+	cloudFirstReadWithin = 2 * time.Minute
+	cloudSendReadAfter   = 8 * time.Second
 )
 
 // cloudWatch is whether the loop is running, and how to nudge it.
@@ -140,7 +144,9 @@ func (c *cloudSet) applyRows(rows []core.CloudRow, ok bool) (changed bool) {
 			state, known = row.State, true
 		}
 		if state != a.state || known != a.known {
-			a.edge = a.edge || known
+			if known {
+				a.edge, a.edgeAt = true, time.Time{}
+			}
 			a.state, a.known = state, known
 			changed = true
 		}
@@ -158,10 +164,14 @@ func (c *cloudSet) dueReads(now time.Time) []string {
 		switch {
 		case a.reading || now.Before(a.retryAt):
 		case a.copy == "":
+			// Never copied: when somebody is looking, or it has only just been made. A row a
+			// restart brought back is read when a window opens it, never all at once.
+			if watched || now.Sub(a.Started) < cloudFirstReadWithin {
+				due = append(due, id)
+			}
+		case a.edge && !now.Before(a.edgeAt):
 			due = append(due, id)
-		case a.edge:
-			due = append(due, id)
-		case watched && a.state == core.CloudRunning && now.Sub(a.readAt) >= cloudReadEvery:
+		case watched && (a.state == core.CloudRunning || !a.known) && now.Sub(a.readAt) >= cloudReadEvery:
 			due = append(due, id)
 		}
 	}

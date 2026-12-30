@@ -25,16 +25,23 @@ func (s *server) cloudSend(c *client, f rpc.Frame) {
 	text := strings.TrimSpace(f.Text)
 	switch {
 	case len(f.Images) > 0:
-		c.enqueue(errorFrame(f.SessionID, a.Name+" is a cloud agent: it takes words only, no images, from here"))
+		s.refuseCloudSend(c, a, f, "it takes words only, no images, from here")
 		return
 	case f.Shell != nil:
-		c.enqueue(errorFrame(f.SessionID, a.Name+" is a cloud agent: a shell command's output cannot be handed to it from here"))
+		s.refuseCloudSend(c, a, f, "a shell command's output cannot be handed to it from here")
 		return
 	case text == "":
 		return
 	}
 	s.cloud().noteWatched(a.ID, timeNow())
 	s.start(func() { s.sendToCloud(c, a, f, text) })
+}
+
+// refuseCloudSend answers a send that was never made: the sentence to the asker, and the lifecycle
+// that clears the line's pin in every window.
+func (s *server) refuseCloudSend(c *client, a cloudAgent, f rpc.Frame, why string) {
+	s.broadcastEvents(a.ID, core.RefusedMessageState(f.MessageID))
+	c.enqueue(errorFrame(a.ID, a.Name+" is a cloud agent: "+why))
 }
 
 // sendToCloud runs one send on its own goroutine, one at a time fleet-wide: two
@@ -46,11 +53,16 @@ func (s *server) sendToCloud(c *client, a cloudAgent, f rpc.Frame, text string) 
 	cl.sendMu.Unlock()
 	if err != nil {
 		s.broadcastEvents(a.ID, core.RefusedMessageState(f.MessageID))
-		c.enqueue(errorFrame(a.ID, "not sent to "+a.Name+": "+err.Error()))
+		// To every window: the asker may be a manager whose connection has answered and gone.
+		s.broadcast(errorFrame(a.ID, "not sent to "+a.Name+": "+err.Error()))
 		return
 	}
 	cl.update(a.ID, func(r *cloudAgent) bool {
-		r.sent = append(r.sent, cloudSent{messageID: f.MessageID, text: text})
+		if !strings.HasPrefix(text, slashPrefix) { // a command is no turn of its own to be returned
+			r.sent = append(r.sent, cloudSent{messageID: f.MessageID, text: text, at: timeNow()})
+		}
+		// The answer may come and go between two state checks: one read is owed a moment on.
+		r.edge, r.edgeAt = true, timeNow().Add(cloudSendReadAfter)
 		return r.noteCommand(text)
 	})
 	s.broadcastEvents(a.ID, core.DeliveredMessageStates(f.MessageID)...)

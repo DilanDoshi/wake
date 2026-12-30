@@ -91,10 +91,14 @@ func (s *server) dispatchCloud(c *client, f rpc.Frame) bool {
 		return false
 	}
 	switch f.Kind {
-	case rpc.FrameHistory, rpc.FrameRoomHistory:
+	case rpc.FrameHistory:
 		s.cloud().noteWatched(f.SessionID, timeNow())
 		s.cloudKick()
 		return false // history.go reads the conversation's copy
+	case rpc.FrameRoomHistory, rpc.FrameCommandNotes:
+		// Main chat's restore is no one reading the conversation; and a cloud session has no
+		// commands to list, which the ordinary answer for a session with none already says.
+		return false
 	case rpc.FrameSend:
 		s.cloudSend(c, f)
 	case rpc.FrameStop:

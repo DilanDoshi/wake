@@ -117,6 +117,8 @@ func fleetState(name string, st daemon.FleetState, ours string) string {
 		return "parked · the manager"
 	case len(left.Parked) > 0:
 		return "parked · " + agents(len(left.Parked))
+	case len(left.Cloud) > 0:
+		return "cloud · " + agents(len(left.Cloud)) + " running in Claude's cloud"
 	case len(left.Kept) > 0:
 		return fmt.Sprintf("stopped · keeps %s, which Wake does not remove", strings.Join(left.Kept, ", "))
 	case name == daemon.LegacyFleet:

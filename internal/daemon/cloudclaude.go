@@ -39,7 +39,7 @@ func newClaudeCloud(s *server) *claudeCloud { return &claudeCloud{s: s} }
 // the socket, empty of a repository, so claude finds nothing of the operator's to
 // load there.
 func (c *claudeCloud) workRoot() string {
-	return filepath.Join(filepath.Dir(c.s.socket), cloudDirName, "work")
+	return filepath.Join(filepath.Dir(c.s.socket), cloudDirName, cloudWorkDirName)
 }
 
 func (c *claudeCloud) Rows(ctx context.Context) ([]core.CloudRow, error) {
@@ -224,6 +224,14 @@ func keepCopy(local, dst string) error {
 	if !ok {
 		return errors.New("claude wrote no copy of that session to read")
 	}
+	// Whatever happens next, claude's own file does not stay among the operator's transcripts,
+	// nor the project folder it made for a folder of Wake's if that is all it holds.
+	defer func() {
+		if err := os.Remove(src); err != nil && !os.IsNotExist(err) {
+			logf("wake: could not remove claude's copy of a cloud conversation: %v", err)
+		}
+		_ = os.Remove(filepath.Dir(src)) // refused while anything else is in it
+	}()
 	info, err := os.Stat(src)
 	if err != nil || info.Size() > cloudCopyBytes {
 		return fmt.Errorf("the copy of that session is unreadable or larger than %d MB", cloudCopyBytes>>20)
@@ -235,13 +243,7 @@ func keepCopy(local, dst string) error {
 	if err := os.MkdirAll(filepath.Dir(dst), 0o700); err != nil {
 		return fmt.Errorf("the cloud directory: %w", err)
 	}
-	if err := WriteFileAtomically(dst, "cloud conversation", data, cloudBookPerm); err != nil {
-		return err
-	}
-	if err := os.Remove(src); err != nil {
-		logf("wake: could not remove claude's copy of a cloud conversation: %v", err)
-	}
-	return nil
+	return WriteFileAtomically(dst, "cloud conversation", data, cloudBookPerm)
 }
 
 // transcriptNamed is a transcript under any project directory by its file name,

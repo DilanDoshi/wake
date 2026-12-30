@@ -441,3 +441,29 @@ func TestAForwardToNothingIsSaid(t *testing.T) {
 		t.Error("the link to nothing was removed")
 	}
 }
+
+// A stopped fleet holding cloud agents keeps them, which are still running: a stop that found no
+// daemon forgets them only on the verb that forgets, names them, and takes their book and copies.
+func TestAFleetHoldingCloudAgentsStaysUntilAStopForgetsThemByName(t *testing.T) {
+	root := testRoot(t)
+	book := `[{"id":"i1","cloud_id":"session_01A","name":"nora","title":"nora-aaaaaa","started":"2026-12-29T00:00:00Z"}]`
+	socket := fleetWith(t, root, fleetPool[0], with(stoppedFiles(), cloudBookName, book))
+	if err := os.MkdirAll(filepath.Join(filepath.Dir(socket), cloudDirName), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(filepath.Dir(socket), cloudDirName, "i1.jsonl"), []byte("{}\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	kept, err := removeFleetIn(root, socket, false) // after a daemon's own stop: not this verb's to forget
+	if err != nil || kept.Removed || len(kept.Left.Cloud) != 1 {
+		t.Fatalf("removeFleetIn(forget=false) = %+v, %v; want the fleet kept with its cloud agent", kept, err)
+	}
+	end, err := removeFleetIn(root, socket, true)
+	if err != nil || !end.Removed || len(end.ForgotCloud) != 1 || end.ForgotCloud[0] != "nora" {
+		t.Fatalf("removeFleetIn(forget=true) = %+v, %v; want removed, naming nora", end, err)
+	}
+	if exists(t, filepath.Dir(socket)) {
+		t.Error("the fleet's directory, its cloud book and copies are still there")
+	}
+}

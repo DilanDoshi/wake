@@ -102,8 +102,9 @@ func (s *server) cloudRead(ctx context.Context, id string) {
 // oldest first, as live events of the session id. The copy's own stand-ins are
 // left out: a call it had not seen finish (core.IsTeleportGap) is no result.
 func newCloudRecords(old, fresh, id string) ([]core.Event, error) {
-	held := map[string]bool{}
+	held, hadOld := map[string]bool{}, false
 	if f, err := os.Open(old); err == nil {
+		hadOld = true
 		held, err = recordUUIDs(f)
 		_ = f.Close()
 		if err != nil {
@@ -124,12 +125,20 @@ func newCloudRecords(old, fresh, id string) ([]core.Event, error) {
 		}
 		if err != nil {
 			if errors.Is(err, io.EOF) {
+				// A conversation not seen before is every record new, and history serves it to
+				// whoever opens it: what a window that already has it open is shown is its tail.
+				if !hadOld && len(out) > cloudFirstEvents {
+					out = out[len(out)-cloudFirstEvents:]
+				}
 				return out, nil
 			}
 			return nil, err
 		}
 	}
 }
+
+// cloudFirstEvents bounds what the first read of a conversation announces as live events.
+const cloudFirstEvents = 100
 
 // cloudEventsOf is one record's events as live ones. A record that reads as none
 // is one claude wrote for itself.
@@ -168,6 +177,7 @@ func (a *cloudAgent) withoutEchoes(events []core.Event) []core.Event {
 // takeSent removes the oldest sent message with this text, and reports whether
 // there was one.
 func (a *cloudAgent) takeSent(text string) bool {
+	a.sent = slices.DeleteFunc(a.sent, func(m cloudSent) bool { return timeNow().Sub(m.at) > cloudSentFor })
 	for i, m := range a.sent {
 		if strings.TrimSpace(m.text) == text {
 			a.sent = append(a.sent[:i:i], a.sent[i+1:]...)
@@ -219,18 +229,13 @@ func (s *server) cloudSave(id, copied string) {
 // note claude adds to the end hangs from a record the copy does not hold), so the
 // tree walk that prunes a local transcript would drop the conversation's opening.
 // The copy's own stand-ins are left out.
-func (s *server) cloudHistory(id, before string, around bool) (historyPage, bool) {
+func (s *server) cloudHistory(id, before string, around bool) (historyPage, bool, error) {
 	c := s.cloud()
-	a, ok := c.get(id)
-	if !ok {
-		return historyPage{}, false
+	if _, ok := c.get(id); !ok {
+		return historyPage{}, false, nil
 	}
 	page, err := readCloudCopy(c.copyPath(id), id, before, around)
-	if err != nil {
-		logf("wake: could not read %s's cloud conversation: %v", a.Name, err)
-		return historyPage{}, true
-	}
-	return page, true
+	return page, true, err
 }
 
 func readCloudCopy(path, id, before string, around bool) (historyPage, error) {

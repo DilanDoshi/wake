@@ -34,7 +34,9 @@ import (
 const (
 	cloudBookName = "cloud.json"
 	cloudDirName  = "cloud"
-	cloudBookPerm = 0o600
+	// cloudWorkDirName is the folder inside it Wake runs claude in (the helper, copies).
+	cloudWorkDirName = "work"
+	cloudBookPerm    = 0o600
 )
 
 // cloudRecord is what is written down of one cloud agent.
@@ -65,7 +67,12 @@ type cloudRecord struct {
 type cloudSent struct {
 	messageID string
 	text      string
+	at        time.Time
 }
+
+// cloudSentFor is how long a sent message waits to be returned before it is forgotten: a copy
+// that never returns it would otherwise swallow the same words typed in the Claude app.
+const cloudSentFor = 10 * time.Minute
 
 // cloudAgent is one row and what the daemon has seen of it since it started.
 type cloudAgent struct {
@@ -75,7 +82,6 @@ type cloudAgent struct {
 	known   bool
 	readAt  time.Time
 	copy    string // Wake's own copy of the conversation as last read, "" before the first
-	seen    map[string]bool
 	sent    []cloudSent
 	reading bool // a copy-down is running
 	// watchedAt is when a window last said it had this conversation on screen, and
@@ -83,23 +89,27 @@ type cloudAgent struct {
 	// down again (cloudwatch.go).
 	watchedAt time.Time
 	edge      bool
+	edgeAt    time.Time // an edge is read no sooner than this: a send owes a read a moment after it
 	saved     string    // the size of the copy last saved, so one is saved once
 	retryAt   time.Time // a copy that failed is not tried again before this
 }
 
-// cloudSet is every cloud agent of this fleet. Its lock is taken last and never
-// held across a process, a file read or a write to a client.
+// cloudSet is every cloud agent of this fleet. Its lock is never held across a process or a
+// write to a client; it is held across the book's own small write (one fsync), which is why
+// the rest of the daemon takes it last and briefly.
 type cloudSet struct {
 	once sync.Once
 	mu   sync.Mutex
 	// sendMu serialises sends: two messages that swap places are two turns out of order.
 	sendMu sync.Mutex
-	path   string
-	dir    string // Wake's copies of cloud conversations, beside the socket
-	rows   map[string]*cloudAgent
-	runner cloudRunner
-	watch  cloudWatch
-	cfg    cloudSettingsFile
+	// startMu serialises starts: each is a claude under a terminal, and a manager may ask for several.
+	startMu sync.Mutex
+	path    string
+	dir     string // Wake's copies of cloud conversations, beside the socket
+	rows    map[string]*cloudAgent
+	runner  cloudRunner
+	watch   cloudWatch
+	cfg     cloudSettingsFile
 }
 
 // newCloudRunner builds the runner a daemon uses; a var only so tests can put a
@@ -114,10 +124,10 @@ func (s *server) cloud() *cloudSet {
 		c.path = filepath.Join(filepath.Dir(s.socket), cloudBookName)
 		c.dir = filepath.Join(filepath.Dir(s.socket), cloudDirName)
 		c.rows = make(map[string]*cloudAgent)
-		c.cfg = cloudSettingsFile{path: cloudSettingsPath()}
+		c.cfg = newCloudSettingsFile(cloudSettingsPath())
 		c.runner = newCloudRunner(s)
 		for _, rec := range loadCloudBook(c.path) {
-			c.rows[rec.ID] = &cloudAgent{cloudRecord: rec, seen: map[string]bool{}}
+			c.rows[rec.ID] = &cloudAgent{cloudRecord: rec}
 			if _, err := s.names.claim(rec.Name); err != nil {
 				logf("wake: cloud agent %q cannot have its name back: %v", rec.Name, err)
 			}
@@ -220,7 +230,6 @@ func (a *cloudAgent) copied() cloudAgent {
 	out := *a
 	out.Teams = slices.Clone(a.Teams)
 	out.sent = slices.Clone(a.sent)
-	out.seen = nil
 	return out
 }
 
@@ -288,7 +297,7 @@ func (c *cloudSet) forgetAll() {
 	if err := removeIfPresent(c.path); err != nil {
 		logf("wake: could not remove the cloud book: %v", err)
 	}
-	if err := os.RemoveAll(c.dir); err != nil {
+	if err := removeCloudDir(c.dir); err != nil {
 		logf("wake: could not remove the cloud conversations: %v", err)
 	}
 }

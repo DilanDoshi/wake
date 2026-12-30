@@ -97,8 +97,12 @@ func (s *server) cloudForget(c *client, id string) {
 	s.names.release(a.Name)
 	_ = removeIfPresent(cl.copyPath(id))
 	if len(cl.ids()) == 0 {
-		cl.runner.Close()
+		s.start(cl.runner.Close) // may wait for the helper's own answer: not on this connection's goroutine
 	}
+	// The ending a window drops the row on, as a local agent's quit leaves one.
+	s.mu.Lock()
+	s.rememberLocked(rpc.SessionStatus{ID: id, Name: a.Name, State: rpc.StateEnded})
+	s.mu.Unlock()
 	s.pushStatus()
 	c.enqueue(errorFrame(id, fmt.Sprintf("%s is forgotten here. Its cloud session keeps running, and using your plan, until it is stopped and archived in the Claude app: %s", a.Name, a.URL)))
 }

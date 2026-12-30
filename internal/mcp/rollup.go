@@ -131,10 +131,10 @@ func RollUp(st rpc.Status) string {
 func headline(live []rpc.SessionStatus) string {
 	counts := map[string]int{}
 	for _, s := range live {
-		counts[s.State]++
+		counts[stateWord(s)]++
 	}
-	parts := make([]string, 0, len(rollUpOrder))
-	for _, state := range rollUpOrder {
+	parts := make([]string, 0, len(rollUpOrder)+1)
+	for _, state := range append(slices.Clone(rollUpOrder), stateUnknown) {
 		if counts[state] > 0 {
 			parts = append(parts, fmt.Sprintf("%d %s", counts[state], state))
 		}

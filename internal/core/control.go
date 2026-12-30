@@ -305,11 +305,21 @@ func EncodeInitialize(requestID string) ([]byte, error) { return encodeBare(requ
 // no longer when it is turned off. The session is itself visible in the Claude app
 // while it is on, which is why Wake runs one with no tools (cloudHelperArgv).
 func EncodeRemoteControl(requestID, name string) ([]byte, error) {
+	return encodeRemoteControl(requestID, name, true)
+}
+
+// EncodeRemoteControlOff turns it off again, so the session does not stay listed in the Claude app
+// for the time a killed one would.
+func EncodeRemoteControlOff(requestID, name string) ([]byte, error) {
+	return encodeRemoteControl(requestID, name, false)
+}
+
+func encodeRemoteControl(requestID, name string, enabled bool) ([]byte, error) {
 	if requestID == "" || name == "" {
 		return nil, fmt.Errorf("%w: encode remote control: empty request id or name", ErrNotWritten)
 	}
 	return marshalLine(outControlRequest{Type: "control_request", RequestID: requestID,
-		Request: outRemoteControlRequest{Subtype: "remote_control", Enabled: true, Name: name}}, "encode remote control")
+		Request: outRemoteControlRequest{Subtype: "remote_control", Enabled: enabled, Name: name}}, "encode remote control")
 }
 
 type outRemoteControlRequest struct {
