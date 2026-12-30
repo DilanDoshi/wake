@@ -166,7 +166,7 @@ func (a App) roomHistoryArrived(f rpc.Frame) App {
 	if a.room.linesFor(f.SessionID) != ask.lines {
 		return a
 	}
-	lines := a.withManagerSender(roomHistoryLines(a.managerStarts(f.SessionID, f.Events), ask.cutoff, a.agentFor))
+	lines := a.withSenders(roomHistoryLines(a.managerStarts(f.SessionID, f.Events), ask.cutoff, a.agentFor))
 	return a.eachRoom(func(r Room) Room { return r.Before(lines) })
 }
 
@@ -308,7 +308,7 @@ func roomHistoryLines(events []core.Event, cutoff time.Time, agentOf func(string
 			by, to := agentOf(ev.SessionID), Agent{}
 			switch {
 			case isManagerSend(e):
-				// Sent by the manager (App.withManagerSender names it), read by the
+				// Sent by the manager (App.withSenders names it), read by the
 				// session whose transcript this is.
 				e, to, by = asPeer(e), by, Agent{}
 			case e.Kind == core.KindCrossSession:
@@ -454,7 +454,7 @@ func collapseBroadcasts(lines []roomLine, nextID *uint64) []roomLine {
 			// roomHistoryLines, not the receiving session's open-turn state. The
 			// manager's is public too, and so is the reply it got: live both are drawn.
 			// One taken up mid-turn starts no turn: the turn it joined keeps its own.
-			if managerSent(l.ev.MessageID) && !l.ev.Absorbed {
+			if rpc.ManagerSent(l.ev.MessageID) && !l.ev.Absorbed {
 				open[l.ev.SessionID] = true
 			}
 			out = append(out, l)

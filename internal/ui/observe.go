@@ -168,19 +168,25 @@ func (a App) observe(sessionID string, ev core.Event) App {
 			a = a.eachRoom(func(r Room) Room { return r.Append(e, agent) })
 		}
 	}
-	a = a.withSend(sessionID, ev, agent)
+	a = a.withSend(sessionID, ev, agent).withSendOutcome(sessionID, ev)
 	a = a.withManagerStart(sessionID, ev, agent)
+	dmEv := ev
+	if isManagerSend(ev) {
+		// The replayed frame of a message the manager sent: the conversation draws it
+		// as the manager's peer line, as a reopened one does (managersend.go).
+		dmEv = a.asManagerPeer(ev)
+	}
 	if dm, ok := a.dms[sessionID]; ok && !a.wants(sessionID, ev) {
 		// A token for a pane nobody is looking at: it never gets it, so it cannot
 		// vouch for the block it is in (partialchunks.go).
 		a = a.unsynced(sessionID)
-	} else if ok && !replayedUserEcho(ev) {
+	} else if ok && !replayedUserEcho(dmEv) {
 		// Named from the fold above, which has already seen this frame - an
 		// ending says what it ended only once the row is consulted. The rows
 		// are carried across in the same write rather than a second one, and
 		// held rather than projected per draw: chromeHeight counts them, so a
 		// stored DM that does not have them re-sizes on every frame.
-		a = a.withDM(sessionID, dm.Append(a.fleet.named(sessionID, ev)))
+		a = a.withDM(sessionID, dm.Append(a.fleet.named(sessionID, dmEv)))
 	}
 	a = a.foldBoard(sessionID, ev)
 	return a.settleHeld(sessionID, ev)
@@ -208,6 +214,9 @@ func (a App) withSend(sessionID string, ev core.Event, from Agent) App {
 	}
 	peer := core.Event{Kind: core.KindCrossSession, SessionID: sessionID, Text: t.Send.Text}
 	to := Agent{Name: cmp.Or(t.Send.ToName, t.Send.To)}
+	if t.ID != "" {
+		a = a.withDrawnSend(drawnSend{session: sessionID, call: t.ID, send: t.Send, from: from, to: to})
+	}
 	return a.eachRoom(func(r Room) Room { return r.appendPeer(peer, from, to) })
 }
 

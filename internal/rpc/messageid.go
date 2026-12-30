@@ -113,6 +113,12 @@ func SendOf(id string) (MessageSend, bool) {
 	return s, true
 }
 
+// ManagerSent is whether a uuid is one the manager's send tools stamped.
+func ManagerSent(id string) bool {
+	_, flags, ok := MessageOf(id)
+	return ok && flags&MessageManager != 0
+}
+
 // MessageOf reads a uuid as Wake's: which send, its flags, and whether it is
 // Wake's at all.
 func MessageOf(id string) (send [6]byte, flags byte, ok bool) {

@@ -6333,9 +6333,6 @@ this branch's to fix, and each is worth its own small PR.
   2). A team turn is left out of the seed for this reason; a lone `@name`'s is not, and since 2026-10-21 nor
   is a turn to the manager (the default addressee) or to a lone agent in the fleet, so the manager's DM can
   show a queued prompt twice (Codex, second pass). *Closes with:* a seed that leaves out what the queue pins.
-- **A wake that re-keys an agent strands its retained room lines.** After a `/clear` then a park and wake,
-  `rekeyed` moves the agent's id to the new conversation and the room does not rewrite its retained lines'
-  `SessionID`, so a narrowing on that agent (or its team) hides the lines from before the wake.
 
 ## FROM `feat/card-page-scroll`, 2026-10-20
 
@@ -7304,11 +7301,6 @@ transcript's start (`decisions.md`, 2026-12-17). Left out on purpose:
 
 ## FROM `fix/main-chat-sender-and-thread`, 2026-12-28 — what BUG-91 left out
 
-- **A reopened conversation of the agent a manager wrote to draws the message as the operator's own turn** (`› you`). The DM reads the
-  transcript, where the manager's message is a user record; the new `rpc.MessageManager` mark is on it, but `userBlock`, the prompt
-  history (`↑` recalls it as a prompt the operator typed) and the rewind targets do not read it. Not built: it is the DM's history path,
-  not main chat's, and the owner's report was of main chat. *Closes with:* drawing a marked turn as `↪ manager → you` in `dm_blocks.go`,
-  leaving it out of `promptsIn` and the rewind picker, and a reopened-conversation test.
 - **A manager's team send is N lines in main chat, each with the whole text** (a long one folds at three rows). One line `↪ manager → kit, lee`
   would need the send's bytes shared across the members, which means `mcp.Fleet.Send` taking the targets together. *Closes with:* that
   interface change and a restore that groups by the send bytes, as a room send's does.
@@ -7323,5 +7315,14 @@ transcript's start (`decisions.md`, 2026-12-17). Left out on purpose:
   it predates this change and is the operator's own send.
 - **A `⌃]` that joins two room sends, or a room send and the conversation's own words, resends them unmarked** (`sameRoomSend`), so a restore of a
   multi-agent one reads `sender unknown`; the room's own words stay out of main chat's "yours" unless one send is all that came back.
-- **A room line keeps the id its agent had when it was said**: a `/clear`ed, parked and woken agent has a new id, so a broadcast or a direct send
-  addressed by id leaves its narrowed thread (a direct `@name` send always did). *Closes with:* re-keying a room's lines at `rekeyed`.
+
+## FROM `fix/room-restore-ids`, 2026-12-29 — what BUG-99 to BUG-102 left out
+
+- **A refused send is told live only.** A restore draws no agent's `SendMessage` at all (it is the call that main chat draws, and a transcript's call is not read back
+  into it), so a reopened main chat shows neither the send nor its refusal. *Closes with:* restoring a send from the call and its result together.
+- **A restored peer line's sender is whoever holds the from-name now.** Claude Code's from-name is a name; one reissued since the message was sent names its new
+  holder in that agent's thread, as a live line does. Nothing on disk can say which session held a name then.
+- **Untested hypothesis: a peer's message may be a turn the rewind tip should count.** Another agent's `SendMessage` reaches a session as a user record on disk, and
+  `promptTarget` neither offers it as a target nor returns its uuid as the tip (it decodes to a `KindCrossSession`, no text, not absorbed), where a manager's message
+  is now counted (BUG-99). If claude counts a peer's message as its newest turn, a rewind declared behind one would be refused as `unseen later turn`. Not observed.
+  *Would be proved by:* a recording of a rewind sent from a session whose newest record is a peer's message, answered `unseen_later_turn` or not.

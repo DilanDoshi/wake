@@ -212,3 +212,43 @@ func TestChunkedFrontTrimClearsEvictedReferencesFromCurrentChunks(t *testing.T) 
 		}
 	}
 }
+
+// mapped rewrites what change says it rewrote, in the first chunk past a trimmed front
+// and in the last, shares the chunk it left alone and leaves the original as it was.
+func TestChunkedMappedRewritesOnlyWhatChangesAndLeavesTheOriginal(t *testing.T) {
+	c := filled(3*chunkSize + 40).trimBefore(chunkSize + 10)
+	target := []int{chunkSize + 10, 3*chunkSize + 39}
+	got := c.mapped(func(s string) (string, bool) {
+		if s == "" {
+			return "?", true // a slot the trim cleared must never be handed to change
+		}
+		for _, i := range target {
+			if s == element(i) {
+				return s + "!", true
+			}
+		}
+		return s, false
+	})
+
+	for i := c.first(); i < c.len(); i++ {
+		want := element(i)
+		if slices.Contains(target, i) {
+			want += "!"
+		}
+		if at(got, i) != want {
+			t.Fatalf("element %d is %q after mapped, want %q", i, at(got, i), want)
+		}
+		if at(c, i) != element(i) {
+			t.Fatalf("mapped rewrote the original: element %d is %q", i, at(c, i))
+		}
+	}
+	if got.first() != c.first() || got.len() != c.len() {
+		t.Errorf("mapped moved the bounds: [%d,%d) became [%d,%d)", c.first(), c.len(), got.first(), got.len())
+	}
+	if got.chunks[0][0] != "" {
+		t.Errorf("mapped wrote %q into a slot the front trim had cleared", got.chunks[0][0])
+	}
+	if &got.chunks[1][0] != &c.chunks[1][0] {
+		t.Error("a chunk no element of which changed was copied")
+	}
+}
