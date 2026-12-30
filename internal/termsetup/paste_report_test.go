@@ -44,7 +44,7 @@ func TestThePasteReportSaysWhatArrivedAndWhatWakeDoesWithIt(t *testing.T) {
 		{
 			name: "a terminal that pastes the image's path, as cmux does",
 			p:    arrivals(one(aPath), none),
-			want: []string{"✔ ⌘V with an image", "path", "attaches it", "✘ ⌃V", "nothing arrived"},
+			want: []string{"✔ ⌘V with an image", "path", "reads that as an image to attach", "✘ ⌃V", "nothing arrived"},
 		},
 		{
 			name:  "a path and the ⌃V byte together are both said",
@@ -55,7 +55,7 @@ func TestThePasteReportSaysWhatArrivedAndWhatWakeDoesWithIt(t *testing.T) {
 		{
 			name: "a terminal that sends nothing for ⌘V, in a build with no reader",
 			p:    arrivals(none, one(aByte)),
-			want: []string{"✘ ⌘V with an image", "nothing arrived", "drag the file", "✘ ⌃V", "a ⌃V key", "no clipboard reader"},
+			want: []string{"✘ ⌘V with an image", "nothing arrived", "drag the file", "✘ ⌃V", "a ⌃V key", "cannot read an image off the clipboard"},
 			unwant: []string{
 				"paste a copied image with ⌃V",
 			},
@@ -65,7 +65,7 @@ func TestThePasteReportSaysWhatArrivedAndWhatWakeDoesWithIt(t *testing.T) {
 			p:      arrivals(none, one(aByte)),
 			reads:  true,
 			want:   []string{"✘ ⌘V with an image", "nothing arrived", "paste a copied image with ⌃V", "✔ ⌃V", "pastes the clipboard's image"},
-			unwant: []string{"no clipboard reader", "drag the file"},
+			unwant: []string{"cannot read an image off the clipboard", "drag the file"},
 		},
 		{
 			name:  "⌘V turned into ⌃V by the terminal works where Wake reads the clipboard",
@@ -76,7 +76,7 @@ func TestThePasteReportSaysWhatArrivedAndWhatWakeDoesWithIt(t *testing.T) {
 		{
 			name: "⌘V turned into ⌃V does not work where it does not",
 			p:    arrivals(one(aByte), one(aByte)),
-			want: []string{"✘ ⌘V with an image", "⌃V key", "no clipboard reader"},
+			want: []string{"✘ ⌘V with an image", "⌃V key", "cannot read an image off the clipboard"},
 		},
 		{
 			name: "an empty paste is said, and Wake's lack of a use for it",
@@ -90,6 +90,25 @@ func TestThePasteReportSaysWhatArrivedAndWhatWakeDoesWithIt(t *testing.T) {
 			unwant: []string{
 				"nothing arrived: this terminal sends nothing for it",
 			},
+		},
+		{
+			name:   "⌃V answered by an image's path, as macOS terminals do, works and is the way",
+			p:      arrivals(none, one(aPath)),
+			want:   []string{"✘ ⌘V with an image", "✔ ⌃V", "a paste of the image's path", "paste a copied image with ⌃V"},
+			unwant: []string{"drag the file"},
+		},
+		{
+			name:   "a ⌃V that failed carries no advice of its own",
+			p:      arrivals(one(aPath), none),
+			want:   []string{"✔ ⌘V with an image", "✘ ⌃V"},
+			unwant: []string{"instead:"},
+		},
+		{
+			name:   "⌃V is not the way when it did not arrive, even in a build that reads the clipboard",
+			p:      arrivals(none, none),
+			reads:  true,
+			want:   []string{"✘ ⌘V with an image", "drag the file"},
+			unwant: []string{"paste a copied image with ⌃V"},
 		},
 		{
 			name: "a paste of text is not the image",
@@ -129,11 +148,20 @@ func TestThePasteReportNamesTheTerminalAndReadsNothing(t *testing.T) {
 }
 
 func TestThePasteReportFitsTheWindow(t *testing.T) {
-	p := arrivals([]func(PasteProbe) PasteProbe{aPath, aByte}, one(someTxt))
-	for _, width := range []int{MinWrapWidth, 80, 100} {
-		for _, row := range PasteReport(Ghostty, p, true, width) {
-			if ansi.StringWidth(row) > width {
-				t.Errorf("at %d columns this row is %d cells: %q", width, ansi.StringWidth(row), row)
+	for name, p := range map[string]PasteProbe{
+		"a path with the byte, then text": arrivals([]func(PasteProbe) PasteProbe{aPath, aByte}, one(someTxt)),
+		"nothing at all, so advice":       arrivals(none, none),
+		"ended at once, not checked":      PasteProbe{},
+		"ended after ⌘V":                  PasteProbe{}.Next(),
+		"typed characters":                arrivals(one(aTyped), one(aTyped)),
+	} {
+		for _, width := range []int{MinWrapWidth, 80, 100} {
+			for _, reads := range []bool{false, true} {
+				for _, row := range PasteReport(Ghostty, p, reads, width) {
+					if ansi.StringWidth(row) > width {
+						t.Errorf("%s, reads %v, at %d columns this row is %d cells: %q", name, reads, width, ansi.StringWidth(row), row)
+					}
+				}
 			}
 		}
 	}

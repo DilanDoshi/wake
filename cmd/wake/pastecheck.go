@@ -29,8 +29,13 @@ const pasteCheckFarewell = "The paste check was closed. Nothing was changed."
 // rather than promise a paste. The one line that changes when a clipboard reader lands.
 const buildReadsClipboardImages = false
 
-// pasteTitleWidth is the column the step counter ends at.
-const pasteTitleWidth = 46
+// pasteTitleWidth is the column the step counter ends at. pasteMinWidth and
+// pasteMinHeight are the window the screen's rows fit; a smaller one is asked to grow.
+const (
+	pasteTitleWidth = 46
+	pasteMinWidth   = 64
+	pasteMinHeight  = 12
+)
 
 // pasteCheckRunner runs the check on the real terminal. A variable only because the
 // check takes the terminal over, so a test cannot run it in-process.
@@ -90,7 +95,8 @@ func (m pasteCheckModel) key(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		}
 		m.probe = m.probe.Next()
 	default:
-		if msg.Type == tea.KeyRunes {
+		// A run of characters, not one key: a stray n or an Option-letter says nothing of the terminal.
+		if msg.Type == tea.KeyRunes && !msg.Alt && len(msg.Runes) > 1 {
 			m.probe = m.probe.Typed()
 		}
 	}
@@ -100,13 +106,16 @@ func (m pasteCheckModel) key(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 // View draws the screen, each row cut to the window with an ellipsis so a long hint
 // never wraps into the next row.
 func (m pasteCheckModel) View() string {
-	rows := []string{m.titleLine(), m.noteLine(), "", "  " + m.instruction(), ""}
+	if m.width < pasteMinWidth || m.height < pasteMinHeight {
+		return ansi.Truncate(fmt.Sprintf("Make this window bigger (at least %dx%d) to check paste; q finishes.", pasteMinWidth, pasteMinHeight), m.width, "…")
+	}
+	rows := []string{m.titleLine(), m.noteLine(), "", "  " + m.instruction(), m.hintLine(), ""}
 	rows = append(rows, m.stepLines()...)
 	rows = append(rows, "", m.footerLine())
 	for i, r := range rows {
 		rows[i] = ansi.Truncate(r, m.width, "…")
 	}
-	return strings.Join(rows[:min(len(rows), m.height)], "\n")
+	return strings.Join(rows, "\n")
 }
 
 func (m pasteCheckModel) titleLine() string {
@@ -130,8 +139,16 @@ func (m pasteCheckModel) instruction() string {
 	case k == termsetup.PasteCtrlV:
 		return "press ⌃V (the image stays copied)"
 	default:
-		return "copy an image (⌃⌘⇧4 on a Mac), then paste it: ⌘V, or Ctrl+Shift+V on Linux"
+		return "copy an image, then paste it with ⌘V (Ctrl+Shift+V on Linux)"
 	}
+}
+
+// hintLine is how to put an image on the clipboard, while that is what is asked for.
+func (m pasteCheckModel) hintLine() string {
+	if k, ok := m.probe.Asking(); ok && k == termsetup.PasteCmdV {
+		return "  tip: ⌃⌘⇧4 on a Mac copies a screenshot to the clipboard"
+	}
+	return ""
 }
 
 func (m pasteCheckModel) stepLines() []string {
@@ -139,6 +156,7 @@ func (m pasteCheckModel) stepLines() []string {
 	var lines []string
 	for _, k := range termsetup.PasteOrder {
 		seen := m.probe.Seen(k)
+		// No tick or cross: this screen says what arrived, and the report judges it.
 		mark, detail := "○", ""
 		switch {
 		case !m.probe.Done() && k == asking:
@@ -147,9 +165,9 @@ func (m pasteCheckModel) stepLines() []string {
 				detail = "arrived: " + seen.String()
 			}
 		case k < asking || m.probe.Done():
-			mark, detail = "✔", "arrived: "+seen.String()
+			mark, detail = "●", "arrived: "+seen.String()
 			if seen == 0 {
-				mark, detail = "✘", "nothing arrived"
+				mark, detail = "○", "nothing arrived"
 			}
 		}
 		lines = append(lines, fmt.Sprintf("  %s %-18s %s", mark, k, detail))

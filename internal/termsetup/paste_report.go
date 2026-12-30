@@ -10,7 +10,7 @@ import (
 // arrived, never what a terminal's docs forecast.
 
 const (
-	noClipboardReader = "this build has no clipboard reader, so ⌃V pastes text only"
+	noClipboardReader = "this build cannot read an image off the clipboard, so ⌃V pastes text only"
 	pasteReads        = "Wake pastes the clipboard's image"
 	pasteCheckNote    = "this check reads no clipboard and changes nothing: it only shows what arrived."
 	pasteViaCtrlV     = "paste a copied image with ⌃V"
@@ -45,16 +45,23 @@ func PasteReport(e Emulator, p PasteProbe, readsClipboard bool, width int) []str
 func pasteVerdict(k PasteKind, seen PasteSeen, readsClipboard bool) (bool, string) {
 	switch {
 	case seen == 0 && k == PasteCmdV:
-		return false, "nothing arrived: this terminal sends nothing for it, so Wake cannot see it"
+		return false, "nothing arrived: if you pasted, this terminal sends nothing for it, so Wake cannot see it"
 	case seen == 0:
-		return false, "nothing arrived: the terminal, or something between it and Wake, kept ⌃V"
-	case k == PasteCtrlV && !seen.Has(SawCtrlV):
-		return false, "arrived: " + seen.String() + ", instead of a key"
+		return false, "nothing arrived: if you pressed ⌃V, the terminal, or something between it and Wake, kept it"
 	}
-	// A tick means the paste attaches an image in this build, so ⌃V arriving is not one
-	// where nothing reads the clipboard; the words say what did arrive.
-	ok := seen.Has(SawImagePath) || seen.Has(SawCtrlV) && readsClipboard
-	return ok, "arrived: " + seen.String() + "; " + pasteMeaning(seen, readsClipboard)
+	words := "arrived: " + seen.String()
+	if k == PasteCtrlV && !seen.Has(SawCtrlV) {
+		words += ", instead of a key"
+	}
+	return attaches(seen, readsClipboard), words + "; " + pasteMeaning(seen, readsClipboard)
+}
+
+// attaches is whether what arrived for a paste attaches an image in this build: a path
+// (the drop's), or the ⌃V key where a reader reads the clipboard. A tick means this, so
+// the same words under ⌘V and under ⌃V get the same mark. The path is judged by its shape,
+// as the drop first does; a file that cannot be read is told when it is dropped.
+func attaches(seen PasteSeen, readsClipboard bool) bool {
+	return seen.Has(SawImagePath) || seen.Has(SawCtrlV) && readsClipboard
 }
 
 // String names what arrived, in the order Wake would act on it; nothing is "".
@@ -81,7 +88,7 @@ func (seen PasteSeen) String() string {
 func pasteMeaning(seen PasteSeen, readsClipboard bool) string {
 	var parts []string
 	if seen.Has(SawImagePath) {
-		parts = append(parts, "Wake attaches it")
+		parts = append(parts, "Wake reads that as an image to attach")
 	}
 	if seen.Has(SawText) {
 		parts = append(parts, "that is text, not the image")
@@ -100,10 +107,10 @@ func pasteMeaning(seen PasteSeen, readsClipboard bool) string {
 	return strings.Join(parts, "; ")
 }
 
-// pasteInstead is the way to attach an image where ⌘V does not: ⌃V if it arrived and
-// this build reads the clipboard, a file otherwise.
+// pasteInstead is the way to attach an image where ⌘V does not: ⌃V if it attaches one
+// here, a file otherwise.
 func pasteInstead(p PasteProbe, readsClipboard bool) string {
-	if readsClipboard && p.Seen(PasteCtrlV).Has(SawCtrlV) {
+	if attaches(p.Seen(PasteCtrlV), readsClipboard) {
 		return pasteViaCtrlV
 	}
 	return pasteViaFile

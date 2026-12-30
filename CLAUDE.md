@@ -164,8 +164,8 @@ screen-scrapes** — all state comes from structured JSON on stdout.
   terminal on a machine not yet told** (owner's ruling), so the pty harness, `demo/setup.sh` and the take tapes that re-point HOME
   mark their scratch config home told. `decisions.md` (2026-12-15). **`--check-paste`** (the terminal audit, 2026-12-30)
   is the same shape for paste: `cmd/wake/pastecheck.go` asks for ⌘V with an image copied, then ⌃V, and keeps
-  everything the terminal sent for each (`termsetup.PasteProbe`: a path paste, a text paste, an empty one, the ⌃V byte;
-  a terminal that sends two shows both); it reads no clipboard, and its words (`PasteReport`) name what Wake does with
+  everything the terminal sent for each (`termsetup.PasteProbe`: a path paste, a text paste, an empty one, the ⌃V byte, typed characters
+  for an unbracketed paste; a terminal that sends two shows both); it reads no clipboard, and its words (`PasteReport`) name what Wake does with
   what arrived, a path by `ui.PastesAnImagePath`, the drop's own rule. `buildReadsClipboardImages` is its one line that
   says whether this build reads an image off the clipboard. **⌘V is never mapped to ⌃V by `setup-terminal`**: it would
   replace ⌘V for every program in that terminal, and in a shell ⌃V quotes the next key (`decisions.md`, 2026-12-30).

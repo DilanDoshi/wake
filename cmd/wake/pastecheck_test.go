@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	tea "github.com/charmbracelet/bubbletea"
+	"github.com/charmbracelet/lipgloss"
 
 	"github.com/DilanDoshi/wake/internal/termsetup"
 )
@@ -96,7 +97,7 @@ func TestCheckPasteSaysWhatThisBuildDoesWithCtrlV(t *testing.T) {
 	if err := runSetupTerminal([]string{"--check-paste"}, strings.NewReader(""), &out); err != nil {
 		t.Fatal(err)
 	}
-	want, not := "no clipboard reader", "Wake pastes the clipboard's image"
+	want, not := "cannot read an image off the clipboard", "Wake pastes the clipboard's image"
 	if buildReadsClipboardImages {
 		want, not = not, want
 	}
@@ -232,6 +233,24 @@ func TestTypedCharactersAreShownAsTypedNotAsNothing(t *testing.T) {
 	}
 }
 
+// The screen says what arrived and judges nothing: the report is what says what Wake does
+// with it, and a tick here would contradict it (a paste of text, ticked, is no image).
+func TestTheLiveScreenJudgesNothing(t *testing.T) {
+	m := feedPaste(pasteModel(), pasted("hello"), pasteEnter, pasteCtrlVKey, pasteEnter)
+	if v := m.View(); strings.ContainsAny(v, "✔✘") {
+		t.Errorf("the screen ticks or crosses a step:\n%s", v)
+	}
+}
+
+// One key is a key, not a paste: a stray n, or an Option-letter, says nothing of the terminal.
+func TestASingleKeyIsNotTypedCharacters(t *testing.T) {
+	for _, key := range []tea.KeyMsg{typed("n"), typed("x"), {Type: tea.KeyRunes, Runes: []rune("xy"), Alt: true}} {
+		if got := feedPaste(pasteModel(), key).probe.Seen(termsetup.PasteCmdV); got != 0 {
+			t.Errorf("%v was kept as %b", key, got)
+		}
+	}
+}
+
 func TestEnterMovesOnWithNothingHavingArrived(t *testing.T) {
 	m := feedPaste(pasteModel(), pasteEnter)
 	if k, ok := m.probe.Asking(); !ok || k != termsetup.PasteCtrlV {
@@ -280,5 +299,46 @@ func TestThePasteCheckSaysWhatAMultiplexerMeans(t *testing.T) {
 	next, _ := m.Update(tea.WindowSizeMsg{Width: 80, Height: 24})
 	if v := next.(pasteCheckModel).View(); !strings.Contains(v, "inside tmux: what arrives is what tmux sends on") {
 		t.Errorf("the screen does not say what tmux means:\n%s", v)
+	}
+}
+
+func TestAWindowTooSmallForTheCheckSaysSo(t *testing.T) {
+	next, _ := newPasteCheck(termsetup.Ghostty, termsetup.NoMultiplexer).Update(tea.WindowSizeMsg{Width: 30, Height: 8})
+	m := next.(pasteCheckModel)
+	if v := m.View(); !strings.Contains(v, "bigger") {
+		t.Errorf("a window too small to read the check in does not say so:\n%s", v)
+	}
+}
+
+func TestThePasteCheckScreenFitsTheWindow(t *testing.T) {
+	m := pasteModel()
+	for _, v := range []string{m.View(), feedPaste(m, pasted("/tmp/a.png")).View(), feedPaste(m, pasteEnter, pasteEnter).View()} {
+		lines := strings.Split(v, "\n")
+		if len(lines) > 24 {
+			t.Errorf("the view is %d rows in a 24-row window", len(lines))
+		}
+		for _, l := range lines {
+			if w := lipgloss.Width(l); w > 80 {
+				t.Errorf("a %d-cell row in an 80-column window: %q", w, l)
+			}
+		}
+	}
+}
+
+// A long line is cut with an ellipsis where the window ends, never wrapped into the next row.
+func TestALongArrivalIsCutWithAnEllipsisInANarrowWindow(t *testing.T) {
+	next, _ := newPasteCheck(termsetup.Ghostty, termsetup.NoMultiplexer).Update(tea.WindowSizeMsg{Width: pasteMinWidth, Height: 24})
+	m := feedPaste(next.(pasteCheckModel), pasted("/tmp/a.png"), pasteCtrlVKey, typed("/tmp/b.png"))
+	var cut string
+	for _, l := range strings.Split(m.View(), "\n") {
+		if strings.Contains(l, "⌘V with an image") {
+			cut = l
+		}
+		if w := lipgloss.Width(l); w > pasteMinWidth {
+			t.Errorf("a %d-cell row in a %d-column window: %q", w, pasteMinWidth, l)
+		}
+	}
+	if !strings.HasSuffix(cut, "…") {
+		t.Errorf("the ⌘V step's arrival is not cut with an ellipsis: %q", cut)
 	}
 }

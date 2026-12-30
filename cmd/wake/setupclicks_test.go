@@ -458,7 +458,7 @@ func shortHome(t *testing.T) string {
 }
 
 // The keys half too: the reload hint, a multiplexer's warning, a terminal's manual
-// steps (Terminal.app's is one sentence of 298 cells) fit the window, and the lines
+// steps (Terminal.app's first is one sentence of 298 cells) fit the window, and the lines
 // to paste into a config are printed whole however narrow it is.
 func TestTheKeysHalfFitsTheTerminalsWidthAndKeepsItsConfigLinesWhole(t *testing.T) {
 	for _, tc := range []struct{ name, term, tmux string }{
