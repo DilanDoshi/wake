@@ -227,8 +227,9 @@ func (a App) rekeyed(st *rpc.Status) App {
 }
 
 // movedOnto records that the agent filed under from is now filed under to, for what
-// still names it by the old id: a fork's ParentID is the id it was cut from, which
-// never changes. A chain (the agent cleared again) points every old id at the newest.
+// still names it by the old id: a main chat history reply asked for before the wake
+// lands after it (roomHistoryArrived). A chain (the agent cleared again) points every
+// old id at the newest.
 func (a App) movedOnto(from, to string) App {
 	next := maps.Clone(a.movedTo)
 	if next == nil {

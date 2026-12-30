@@ -235,6 +235,10 @@ type agent struct {
 	// agent by it and nothing here reads it.
 	parent string
 
+	// filed is where this row is filed now, and parentFiled where its parent is: what the
+	// report reads ParentID through. Written only under server.mu; forkparent.go.
+	filed, parentFiled *filing
+
 	// forkFrom is the conversation this fork (or import) was copied from, or
 	// empty; set at launch, carried across a wake, never persisted (the park
 	// book holds no lineage). The room's history reads it: see inheritedBy.
@@ -427,6 +431,7 @@ func newAgent(id, name, label, dir, parent string, sess *core.Session, cancel co
 		label:        label,
 		dir:          dir,
 		parent:       parent,
+		filed:        &filing{id: id},
 		sess:         sess,
 		cancel:       cancel,
 		in:           make(chan pending, agentQueue),

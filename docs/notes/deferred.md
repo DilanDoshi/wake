@@ -6146,8 +6146,8 @@ that line as the ending it is, in the airlock, rather than dropping it.
 **Residuals of the resume-after-clear re-key** (2026-09-26, `fix/resume-after-clear`). A wake after
 `/clear` files the agent under its new conversation id; what still keys on the old one is display
 only. Room lines said before the wake stay attributed to the old id, so a lone `@name` narrowing
-on the woken agent hides them. A fork whose `ParentID` is the old id loses its `forked from`
-line. And one behaviour is unrecorded: rewind's `last_seen_user_message_uuid` is the newest
+on the woken agent hides them. ~~A fork whose `ParentID` is the old id loses its `forked from`
+line.~~ (Done: BUG-100 for a window that watched the re-key, BUG-119 for every other.) And one behaviour is unrecorded: rewind's `last_seen_user_message_uuid` is the newest
 genuine typed prompt, so with task-notification lines dropped it is never the injected
 notification line - whether claude counts that line when it checks for a stale target is not
 known. Record a rewind after a background task ends to settle it.
@@ -7357,11 +7357,11 @@ transcript's start (`decisions.md`, 2026-12-17). Left out on purpose:
   `promptTarget` neither offers it as a target nor returns its uuid as the tip (it decodes to a `KindCrossSession`, no text, not absorbed), where a manager's message
   is now counted (BUG-99). If claude counts a peer's message as its newest turn, a rewind declared behind one would be refused as `unseen later turn`. Not observed.
   *Would be proved by:* a recording of a rewind sent from a session whose newest record is a peer's message, answered `unseen_later_turn` or not.
-- **A window attached after a wake that re-keyed a parent draws no `forked from` for its forks.** The daemon keeps the fork's `ParentID` as the id it was cut from, the
-  report no longer lists that id, and `App.movedTo` is filled only by a window that saw the row replaced. *Closes with:* the daemon reporting the parent's current
-  conversation as the fork's `ParentID`, or the report naming an agent's earlier ids.
-- **`forkCopies` reads `by.ParentID` unmapped**, so once a parent's room lines are re-keyed to its conversation a fork's `ParentID` (the old id) no longer names a holder
-  there. Not reached: the daemon already leaves a live fork's inherited records out of its room history (`inheritedBy`), which the UI's fallback only backs up.
+- ~~**A window attached after a wake that re-keyed a parent draws no `forked from` for its forks.** The daemon keeps the fork's `ParentID` as the id it was cut from, the
+  report no longer lists that id, and `App.movedTo` is filled only by a window that saw the row replaced.~~ **DONE by BUG-119 (2026-12-29):** the daemon reports the parent's
+  current conversation as the fork's `ParentID` (`forkparent.go`), and `parentName` no longer reads `App.movedTo`.
+- **`forkCopies` reads `by.ParentID` as the line was drawn**, so a fork's line made before its parent's wake re-keyed the parent's room lines to its conversation still carries the old
+  id, which no longer names a holder there (a line made after carries the conversation, BUG-119). Not reached: the daemon already leaves a live fork's inherited records out of its room history (`inheritedBy`), which the UI's fallback only backs up.
 - **A refusal can be told for a delivered send whose recipient has a `"` or a `\` in its name.** `delivered` (the conversation's rule, shared) finds `→ <to> (` in the result's raw
   JSON, where those characters are escaped, so a delivered receipt is not recognised; the conversation shows one extra receipt, main chat says `not delivered`. Agent names rarely
   hold either. *Closes with:* reading the receipt's `success` and `message` fields, not its text.

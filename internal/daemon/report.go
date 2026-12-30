@@ -65,11 +65,12 @@ func (s *server) fleet() rpc.Status {
 		agents = append(agents, a)
 	}
 	st.Sessions = append(st.Sessions, s.recent...)
+	moved := movedParents(agents)
 	s.mu.Unlock()
 
 	held := make(map[string]bool, len(agents))
 	for _, a := range agents {
-		st.Sessions = append(st.Sessions, a.snapshot())
+		st.Sessions = append(st.Sessions, a.snapshotThrough(moved))
 		held[a.conversation()] = true
 	}
 	// What GitHub last said of each pull request, the word a window draws; the remembered endings too.
