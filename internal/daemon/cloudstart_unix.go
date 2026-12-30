@@ -83,7 +83,8 @@ func startFromTerminal(raw, dir string, ended error) (core.CloudStart, error) {
 	}
 	if errors.Is(ended, context.DeadlineExceeded) {
 		return core.CloudStart{}, fmt.Errorf("claude --cloud did not finish in %v: it is probably asking a question only you may answer "+
-			"(trust this folder, or upload this repository). Run `claude --cloud` once in %s in a terminal, answer it, and try again", cloudStartDeadline, dir)
+			"(trust this folder, or upload this repository). Run `claude --cloud` once in %s in a terminal, answer it, and try again. It had said: %s",
+			cloudStartDeadline, dir, tailOf(text))
 	}
 	return core.CloudStart{}, err
 }

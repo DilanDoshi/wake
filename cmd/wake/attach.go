@@ -769,7 +769,7 @@ func detachLine(st rpc.Status, err error) string {
 func runningCount(st rpc.Status) int {
 	n := 0
 	for _, s := range st.Sessions {
-		if s.State != rpc.StateEnded && s.State != rpc.StateParked {
+		if s.State != rpc.StateEnded && s.State != rpc.StateParked && s.Cloud == nil { // a cloud agent holds no slot
 			n++
 		}
 	}

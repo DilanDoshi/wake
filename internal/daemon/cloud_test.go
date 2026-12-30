@@ -509,3 +509,30 @@ func cloudWaitFor(t *testing.T, what string, ok func() bool) {
 		time.Sleep(20 * time.Millisecond)
 	}
 }
+
+func TestAStopForgetsTheCloudAgentsAndAParkKeepsThem(t *testing.T) {
+	for _, tc := range []struct {
+		verb string
+		kept bool
+	}{{rpc.FrameQuit, false}, {rpc.FrameParkAll, true}} {
+		t.Run(tc.verb, func(t *testing.T) {
+			installFakeCloud(t)
+			socket := tempSocket(t)
+			d := startDaemonOn(t, socket)
+			c := attach(t, d.socket)
+			attachCloud(t, c, "nora")
+			c.send(rpc.Frame{Kind: tc.verb})
+			d.waitForExit(t)
+			book := filepath.Join(filepath.Dir(socket), cloudBookName)
+			_, err := os.Stat(book)
+			if kept := err == nil; kept != tc.kept {
+				t.Fatalf("after %s the cloud book exists = %v, want %v", tc.verb, kept, tc.kept)
+			}
+			if !tc.kept {
+				if _, err := os.Stat(filepath.Join(filepath.Dir(socket), cloudDirName)); err == nil {
+					t.Fatal("the copies of cloud conversations were left behind by a stop")
+				}
+			}
+		})
+	}
+}

@@ -207,7 +207,7 @@ func transcriptNamed(id string) (string, bool) {
 // tailOf is the last of what a process said, on one line.
 func tailOf(text string) string {
 	text = strings.Join(strings.Fields(text), " ")
-	const most = 240
+	const most = 480
 	if len(text) > most {
 		text = "…" + text[len(text)-most:]
 	}

@@ -448,6 +448,7 @@ func (s *server) shutdown() error {
 		if err := s.parked.clear(); err != nil {
 			logf("wake: could not clear the park book: %v", err)
 		}
+		s.cloud().forgetAll() // the cloud agents keep running; Wake forgets them
 	case quitPark, quitSignal, quitNone:
 		// ⌃Q wrote the book above and a no-verb exit preserves it, but both
 		// must finish any add/deletion update still dirty in memory. This

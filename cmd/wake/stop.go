@@ -287,6 +287,10 @@ func stoppingLine(st rpc.Status, err error) string {
 	if err != nil {
 		return "Stopping the fleet. Waiting for the agents to end…"
 	}
+	return withCloudNote(stoppingWords(st), st)
+}
+
+func stoppingWords(st rpc.Status) string {
 	n, parked := runningCount(st), parkedCount(st)
 	switch {
 	case n == 0 && parked == 0:

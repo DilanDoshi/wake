@@ -277,3 +277,18 @@ func (a *cloudAgent) snapshot() rpc.SessionStatus {
 	}
 	return st
 }
+
+// forgetAll is `wake stop`: every cloud agent is forgotten, its book and copies are
+// removed and its names are not kept. The cloud sessions are not touched - Wake
+// cannot stop one - which `wake stop` says by name before it forgets them.
+func (c *cloudSet) forgetAll() {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.rows = map[string]*cloudAgent{}
+	if err := removeIfPresent(c.path); err != nil {
+		logf("wake: could not remove the cloud book: %v", err)
+	}
+	if err := os.RemoveAll(c.dir); err != nil {
+		logf("wake: could not remove the cloud conversations: %v", err)
+	}
+}
