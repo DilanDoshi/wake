@@ -152,10 +152,9 @@ func (p ResumePicker) filtered() []resumeRow {
 
 // openResume puts the picker up over the composer that opened it.
 func (a App) openResume(rows []resumeRow, more int) App {
+	a = a.closeMenus() // one menu at a time: a disk walk can land late, over a picker or after ⌃F
 	a.resumePicker = ResumePicker{Rows: rows, More: more, Selected: map[string]bool{}}
-	a.statusUI, a.usageUI = StatusView{}, UsageView{} // one menu at a time: a disk walk can land late
-	a = a.closePRs()
-	return a.closeJump().closeSearch().clearDraft() // or after ⌃F
+	return a.clearDraft()
 }
 
 // closeResume takes it down with nothing sent, and ends the reads behind it.
