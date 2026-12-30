@@ -192,6 +192,7 @@ command that ships without a line here fails the build; `/wake-help` draws the s
 /since                              main chat or a team's chat: jump to the "you left off here" rule, and again to come back to the newest line (see below)
 /away                               main chat or a team's chat: who said what since you left, blocked agents first (see below)
 /sent                               jump to the last message you sent in this pane, and again to the one before; Home does the same
+/unpin [all]                        dismiss the newest pin this pane shows, or every one with `all`; the pin goes for every window (see below)
 /jump [<filter>]                    find an agent by a few letters of its name and open it in a new pane; ⌃F is the same (see below)
 /search [<words>]                   find words in any agent's conversation, newest first, and open the message in a new pane (see below)
 /chat <team|none>                   open that team's group chat in a new column (in place of the pane on screen under 120 columns), or `none` for the agents with no team; a plain line in it goes to the whole group (chapter 2)
@@ -286,6 +287,19 @@ flips it, `/timestamps on` and `/timestamps off` say which, and a zone — `PT`,
 such as `Europe/London` — sets the clock and turns it on: `timestamps on · PT`. The zone is the window's one clock,
 so the done line, a loop's next run, the usage bar's and `/usage`'s resets, the usage warning, the "you left off here" time and `/away`'s title read in it too, and turning the times off leaves it be.
 One setting for every pane in the window; the machine keeps it in `~/.wake/timestamps.json` for the next window.
+
+## Pins and `/unpin`
+
+An agent can pin one short line above your message box, for what you must not miss: a decision it needs from you, a blocker. It does it by
+running `wake pin "<text>"` through its own shell (the note every agent starts with says so; `wake pin --clear` takes its own down). The newest pin is a
+box in the agent's colour with `⚑` and its name in the top edge; older ones are one-row strips, three at most, and the rest fold into `⚑ +2 more`.
+A note over three lines is cut with `… +4 lines`, and a click on it opens it whole, in place; another click folds it back. A `✕` at the right of
+a pin, or `/unpin` (the newest pin this pane shows; `/unpin all` every one), dismisses it — for every window, since the daemon holds it.
+
+A conversation shows its own agent's pins, a team's chat its members', and main chat everyone's; a channel or a lone `@name` narrows them as it narrows
+the lines. An agent that has a pin wears `⚑` after its name in the sidebar, and main chat draws one muted line when it is pinned (`⚑ maya pinned: …`).
+A pane too short for the box (under 11 rows) draws none and the strip says `⚑ 2 pinned`. An agent holds three pins and a fourth replaces its oldest.
+Pins live in the daemon's memory only: parking an agent keeps them, ending it takes them down, and quitting with `⌃Q` and reopening the fleet starts with none.
 
 ## `/since`, `/away` and `/sent` — catching up
 

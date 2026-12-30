@@ -1,0 +1,335 @@
+package ui
+
+// The pinned message bar: what a pane shows (scope), how it draws and what it
+// costs a pane's rows, the sidebar's flag, `/unpin`, the click, the chat line and
+// the strip's count for a pane too short to draw one.
+
+import (
+	"strconv"
+	"strings"
+	"testing"
+
+	tea "github.com/charmbracelet/bubbletea"
+	"github.com/charmbracelet/x/ansi"
+
+	"github.com/DilanDoshi/wake/internal/notice"
+	"github.com/DilanDoshi/wake/internal/rpc"
+)
+
+// channelSessions: s1 sydney and s2 thea are on backend, s3 delta on frontend, s4
+// iris on no team, s5 the manager.
+func pinReport(pins ...rpc.Pin) *rpc.Status {
+	st := channelReport(channelSessions()...)
+	st.Pins = pins
+	return st
+}
+
+func pinOf(id uint64, session, text string) rpc.Pin {
+	return rpc.Pin{ID: id, SessionID: session, Text: text}
+}
+
+// pinRoom is main chat over channelSessions with pins in its first report, which
+// is the baseline: nothing in it is told to the chats as news.
+func pinRoom(t *testing.T, pins ...rpc.Pin) App { return pinRoomAt(t, 200, 40, pins...) }
+
+func pinRoomAt(t *testing.T, w, h int, pins ...rpc.Pin) App {
+	t.Helper()
+	return newRoomApp(t).withSize(w, h).applyStatus(pinReport(pins...))
+}
+
+func plain(rows string) string { return ansi.Strip(rows) }
+
+// mainChat, a team's chat and a conversation each show the pins of the agents
+// whose words they would draw, and only those.
+func TestEachPaneShowsTheNotesOfTheAgentsItShows(t *testing.T) {
+	a := pinRoom(t,
+		pinOf(1, "s1", "sydney's note"), pinOf(2, "s2", "thea's note"),
+		pinOf(3, "s3", "delta's note"), pinOf(4, "s4", "iris's note"))
+	notes := func(set pinSet) string {
+		var got []string
+		for _, v := range set.views {
+			got = append(got, v.text)
+		}
+		return strings.Join(got, "|")
+	}
+	if got, want := notes(a.pinsFor("")), "sydney's note|thea's note|delta's note|iris's note"; got != want {
+		t.Errorf("main chat shows %q, want every agent's: %q", got, want)
+	}
+	a = a.openInNewPane(teamChatID("backend"), "backend")
+	if got, want := notes(a.pinsFor(teamChatID("backend"))), "sydney's note|thea's note"; got != want {
+		t.Errorf("the backend chat shows %q, want its members': %q", got, want)
+	}
+	a = a.openDMWith("s3", "delta")
+	if got, want := notes(a.pinsFor("s3")), "delta's note"; got != want {
+		t.Errorf("delta's conversation shows %q, want delta's alone", got)
+	}
+	if got := notes(a.pinsFor("s4")); got != "iris's note" {
+		t.Errorf("a conversation shows %q for iris, want her own", got)
+	}
+}
+
+// A channel (`main chat / backend`) and a lone @name narrow main chat's pins the
+// way they narrow its lines: the predicate is the room's own.
+func TestAChannelAndALoneMentionNarrowThePinsAsTheyNarrowTheLines(t *testing.T) {
+	a := pinRoom(t, pinOf(1, "s1", "sydney's note"), pinOf(2, "s3", "delta's note"))
+	a.room = a.room.WithChannel("backend", a.fleet.channelKey("backend"))
+	if got := a.pinsFor("").views; len(got) != 1 || got[0].agent != "s1" {
+		t.Errorf("the backend channel shows %+v, want sydney's alone", got)
+	}
+}
+
+func TestNothingPinnedIsNoWorkAndNoRows(t *testing.T) {
+	a := channelRoom(t)
+	if set := a.pinsFor(""); !set.empty() || set.sig != "" {
+		t.Errorf("a fleet with nothing pinned gave main chat %+v", set)
+	}
+	if got := a.roomFor("").WithMenu("").SetSize(200, 40).pinBlock().rows; len(got) != 0 {
+		t.Errorf("an empty bar reserved %d rows", len(got))
+	}
+}
+
+// The newest note is a box in its agent's name, an older one a strip, and what
+// does not fit folds to `+N more`.
+func TestTheNewestPinIsABoxOlderOnesStripsAndTheRestFold(t *testing.T) {
+	var pins []rpc.Pin
+	for i, who := range []string{"s1", "s2", "s3", "s4", "s1", "s2"} {
+		pins = append(pins, pinOf(uint64(i+1), who, "note number "+strconv.Itoa(i+1)))
+	}
+	view := plain(pinRoom(t, pins...).roomFor("").View(120, 40))
+	for _, want := range []string{"⚑ thea", "note number 6", "/unpin ✕", "note number 5", "note number 4", "note number 3", "⚑ +2 more"} {
+		if !strings.Contains(view, want) {
+			t.Errorf("the bar is missing %q:\n%s", want, view)
+		}
+	}
+	if strings.Contains(view, "note number 2") {
+		t.Errorf("a pin past the strips drew:\n%s", view)
+	}
+	if strings.Count(view, "╭─ ⚑") != 1 {
+		t.Errorf("want one box (the newest pin), got:\n%s", view)
+	}
+}
+
+func TestALongNoteIsCutInItsBoxAndOpensOnAClick(t *testing.T) {
+	long := strings.Repeat("a very long note ", 40)
+	a := pinRoom(t, pinOf(1, "s1", long))
+	closed := plain(a.roomFor("").View(80, 40))
+	if !strings.Contains(closed, "… +") || !strings.Contains(closed, "click to open") {
+		t.Errorf("a cut note does not say so:\n%s", closed)
+	}
+	a.pins.open = map[uint64]bool{1: true}
+	open := plain(a.roomFor("").View(80, 40))
+	if strings.Contains(open, "… +") || !strings.Contains(open, "click to fold") || strings.Count(open, "a very long note") < 10 {
+		t.Errorf("an opened note is not whole:\n%s", open)
+	}
+}
+
+// No pane ever draws taller because of its bar: the frame one row too tall
+// scrolls the alt screen away on every draw (queuedPinMinPane's reason).
+func TestNoPaneDrawsTallerBecauseOfItsBar(t *testing.T) {
+	rows := func(s string) int { return strings.Count(s, "\n") + 1 }
+	long := strings.Repeat("word ", 90)
+	for h := 5; h <= 40; h++ {
+		base := channelRoom(t)
+		baseChat, baseDM := rows(base.roomFor("").View(100, h)), rows(base.openDMWith("s1", "sydney").dmFor("s1").View(100, h))
+		var pins []rpc.Pin
+		for n := 1; n <= pinMaxStrips+3; n++ {
+			pins = append(pins, pinOf(uint64(n), "s1", long))
+			a := pinRoom(t, pins...)
+			if got, limit := rows(a.roomFor("").View(100, h)), max(h, baseChat); got > limit {
+				t.Errorf("chat h=%d pins=%d: %d rows, want at most %d", h, n, got, limit)
+			}
+			if got, limit := rows(a.openDMWith("s1", "sydney").dmFor("s1").View(100, h)), max(h, baseDM); got > limit {
+				t.Errorf("conversation h=%d pins=%d: %d rows, want at most %d", h, n, got, limit)
+			}
+		}
+	}
+}
+
+// Beside a queued message's pin the bar still fits: both sit above the box, and the
+// bar makes the chat no taller than the same chat without it.
+func TestTheBarAndTheQueuedPinShareAChatWithinItsRows(t *testing.T) {
+	rows := func(s string) int { return strings.Count(s, "\n") + 1 }
+	sessions := []rpc.SessionStatus{
+		{ID: "s1", Name: "sydney", State: rpc.StateWorking}, {ID: "s2", Name: "alex", State: rpc.StateWorking}, {ID: "s6", Name: "manager", State: rpc.StateIdle},
+	}
+	pins := []rpc.Pin{
+		pinOf(1, "s1", strings.Repeat("word ", 80)), pinOf(2, "s2", "two"), pinOf(3, "s1", "three"), pinOf(4, "s2", "four"), pinOf(5, "s1", "five"),
+	}
+	for h := 8; h <= 40; h++ {
+		bare := queueRoom(t).withSize(200, h)
+		barred := queueRoom(t).withSize(200, h).applyStatus(&rpc.Status{Running: true, Pins: pins, Sessions: sessions})
+		for i := 0; i < 4; i++ {
+			bare, _ = roomSends(t, bare, "@alex m"+strconv.Itoa(i))
+			barred, _ = roomSends(t, barred, "@alex m"+strconv.Itoa(i))
+		}
+		if got, limit := rows(barred.roomFor("").View(200, h)), max(h, rows(bare.roomFor("").View(200, h))); got > limit {
+			t.Errorf("h=%d: a chat with a bar and four queued messages drew %d rows, want at most %d", h, got, limit)
+		}
+	}
+}
+
+// A pane under the floor draws no bar, and the strip says how many are pinned.
+func TestAPaneTooShortForTheBarLetsTheStripSayHowManyArePinned(t *testing.T) {
+	a := pinRoom(t, pinOf(1, "s1", "one"), pinOf(2, "s2", "two"))
+	if strings.Contains(plain(a.View()), "pinned") {
+		t.Error("a pane tall enough for the bar also says it in the strip")
+	}
+	short := plain(pinRoomAt(t, 120, 12, pinOf(1, "s1", "one"), pinOf(2, "s2", "two")).View())
+	if !strings.Contains(short, "⚑ 2 pinned") {
+		t.Errorf("a short pane says nothing of its two pins:\n%s", short)
+	}
+	if strings.Contains(short, "╭─ ⚑") {
+		t.Errorf("a short pane drew the bar:\n%s", short)
+	}
+}
+
+// The sidebar's flag: after the name and the badge, before the figures, cut whole.
+func TestARowWearsTheFlagWhileItsAgentHasAPinAndCutsItWhole(t *testing.T) {
+	agent := Agent{Name: "sydney", pinned: true}
+	if got := headLine(agent, "○", false, 19); !strings.Contains(got, "sydney "+pinGlyph) {
+		t.Errorf("a pinning agent's row is %q, want the flag after the name", got)
+	}
+	if got := headLine(Agent{Name: "sydney"}, "○", false, 19); strings.Contains(got, pinGlyph) {
+		t.Errorf("an agent with no pin wears the flag: %q", got)
+	}
+	if got := headLine(agent, "○", false, 8); strings.Contains(got, pinGlyph) {
+		t.Errorf("a row with no room draws half a flag: %q", got)
+	}
+	a := pinRoom(t, pinOf(1, "s1", "note"))
+	if !a.fleet.agents["s1"].pinned || a.fleet.agents["s2"].pinned {
+		t.Error("the report's pin flagged the wrong agents")
+	}
+	if a = a.applyStatus(pinReport()); a.fleet.agents["s1"].pinned {
+		t.Error("a dismissed pin left its flag on the row")
+	}
+}
+
+func unpinFramesOf(t *testing.T, a App, cmd tea.Cmd) []rpc.Frame {
+	t.Helper()
+	var out []rpc.Frame
+	for _, f := range sentFrames(t, a, cmd) {
+		if f.Kind == rpc.FrameUnpin {
+			out = append(out, f)
+		}
+	}
+	return out
+}
+
+func TestUnpinDismissesTheNewestPinThePaneShowsOrAllOfThem(t *testing.T) {
+	a := pinRoom(t, pinOf(5, "s1", "one"), pinOf(6, "s3", "two"), pinOf(7, "s2", "three"))
+	a, cmd := a.unpin("")
+	if got := unpinFramesOf(t, a, cmd); len(got) != 1 || got[0].SessionID != "s2" || got[0].Text != "7" {
+		t.Errorf("bare /unpin sent %+v, want thea's newest pin by its id", got)
+	}
+	a, cmd = a.unpin("all")
+	got := unpinFramesOf(t, a, cmd)
+	if len(got) != 3 || got[0].Text != "5" || got[1].Text != "6" || got[2].Text != "7" {
+		t.Errorf("/unpin all sent %+v, want every pin the pane shows", got)
+	}
+	// In a team's chat, only its members'.
+	a = a.openInNewPane(teamChatID("backend"), "backend")
+	if a, cmd = a.unpin("all"); len(unpinFramesOf(t, a, cmd)) != 2 {
+		t.Error("/unpin all in the backend chat took down a pin of another team")
+	}
+}
+
+func TestUnpinWithNothingToDismissOrAWrongWordSaysSoAndSendsNothing(t *testing.T) {
+	a := pinRoom(t)
+	for arg, want := range map[string]string{"": unpinNothing, "all": unpinNothing, "newest": "/unpin takes no argument"} {
+		notice.Reset()
+		_, cmd := a.unpin(arg)
+		if cmd != nil {
+			t.Errorf("/unpin %q wrote a frame with nothing to dismiss", arg)
+		}
+		if got := noticeText(); !strings.Contains(got, want) {
+			t.Errorf("/unpin %q said %q, want %q", arg, got, want)
+		}
+	}
+}
+
+// pinRowOf finds the screen row of the first frame row containing text, and the
+// cell the glyph starts at.
+func pinRowOf(t *testing.T, a App, text, glyph string) (y, x int) {
+	t.Helper()
+	for y, row := range strings.Split(plain(a.View()), "\n") {
+		if strings.Contains(row, text) && strings.Contains(row, glyph) {
+			return y, ansi.StringWidth(row[:strings.LastIndex(row, glyph)])
+		}
+	}
+	t.Fatalf("no row with %q in:\n%s", text, plain(a.View()))
+	return 0, 0
+}
+
+func TestAClickOnTheMarkDismissesAndAClickOnACutNoteOpensAndFoldsIt(t *testing.T) {
+	long := strings.Repeat("a very long note ", 30)
+	a := pinRoomAt(t, 120, 40, pinOf(1, "s1", long))
+	y, x := pinRowOf(t, a, "⚑ sydney", pinDismissMark)
+
+	opened, _ := click(a, 20, y+2) // the note's own rows
+	if !opened.pins.open[1] {
+		t.Fatal("a click on a cut note did not open it")
+	}
+	folded, _ := click(opened, 20, y+2)
+	if folded.pins.open[1] {
+		t.Error("a second click did not fold it")
+	}
+	// Mutation: the dismissal must name the pin and its agent, and open nothing.
+	dismissed, cmd := click(a, x, y)
+	got := unpinFramesOf(t, dismissed, cmd)
+	if len(got) != 1 || got[0].SessionID != "s1" || got[0].Text != "1" {
+		t.Errorf("a click on the mark sent %+v", got)
+	}
+	if dismissed.pins.open[1] {
+		t.Error("a click on the mark opened the note too")
+	}
+	if dismissed.pins.held.id != 0 {
+		t.Error("the press stayed held after its release")
+	}
+}
+
+// A pin an agent writes is told to the chats once, as a muted line; the first
+// report a window sees is the baseline and tells nothing.
+func TestAPinIsToldToTheChatsOnceAndNotAtAttach(t *testing.T) {
+	a := pinRoom(t, pinOf(1, "s1", "the baseline pin"))
+	if strings.Contains(plain(a.roomFor("").View(120, 40)), "pinned: the baseline pin") {
+		t.Error("a pin already there at the first report was told as news")
+	}
+	a = a.applyStatus(pinReport(pinOf(1, "s1", "the baseline pin"), pinOf(2, "s2", "a news pin")))
+	view := plain(a.roomFor("").View(160, 40))
+	if strings.Count(view, "⚑ thea pinned: a news pin") != 1 {
+		t.Errorf("a new pin was not told once:\n%s", view)
+	}
+	a = a.applyStatus(pinReport(pinOf(1, "s1", "the baseline pin"), pinOf(2, "s2", "a news pin")))
+	if strings.Count(plain(a.roomFor("").View(160, 40)), "a news pin") != strings.Count(view, "a news pin") {
+		t.Error("the same pin was told again by the next report")
+	}
+}
+
+func TestWhatAWindowRemembersOfAPinGoesWithThePin(t *testing.T) {
+	a := pinRoom(t, pinOf(1, "s1", "one"), pinOf(2, "s2", "two"))
+	a.pins.open = map[uint64]bool{1: true, 2: true}
+	a = a.applyStatus(pinReport(pinOf(2, "s2", "two")))
+	if a.pins.open[1] || !a.pins.open[2] || a.pins.seen[1] {
+		t.Errorf("after pin 1 went: open %v seen %v", a.pins.open, a.pins.seen)
+	}
+}
+
+// A heartbeat frame lays the bar out again for nothing: it is kept while the pins,
+// the width and the colours are the same, and a change of what is shown is not kept.
+func TestTheBarIsKeptBetweenFramesAndNotWhenWhatItShowsChanges(t *testing.T) {
+	a := pinRoom(t, pinOf(1, "s1", "kept"))
+	a.roomFor("").View(120, 40)
+	hits := pinMemo.hits.Load()
+	a.roomFor("").View(120, 40)
+	if pinMemo.hits.Load() == hits {
+		t.Error("a second draw laid the bar out again")
+	}
+	renamed := a.applyStatus(func() *rpc.Status {
+		st := pinReport(pinOf(1, "s1", "kept"))
+		st.Sessions[0].Name = "renamed"
+		return st
+	}())
+	if view := plain(renamed.roomFor("").View(120, 40)); !strings.Contains(view, "⚑ renamed") {
+		t.Errorf("a renamed agent's pin kept its old name:\n%s", view)
+	}
+}

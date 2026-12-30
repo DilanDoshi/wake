@@ -508,6 +508,13 @@ func headLine(a Agent, glyph string, bypass bool, width int) string {
 		badge := " " + unreadBadge(a.Unread)
 		head = clip(head, width-lipgloss.Width(badge)) + badge
 	}
+	// The pin flag is what the owner asked the sidebar to say, so it follows the
+	// badge and outranks every figure: cut whole when the row has no room.
+	if a.pinned {
+		if marker := " " + pinGlyph; lipgloss.Width(head)+lipgloss.Width(marker) <= width {
+			head += marker
+		}
+	}
 	// The goal marker sits between the name and the tokens and outranks them: it
 	// is always-on (present even while the agent works, unlike the token figure)
 	// so it takes its column first, and the tokens drop before it does.

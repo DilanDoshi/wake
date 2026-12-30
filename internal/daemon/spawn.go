@@ -363,6 +363,7 @@ func (s *server) launch(c *client, cfg core.Config, parent string, replaces *age
 	}
 	settle(true)
 	s.carrySpend(a, replaces, cfg)
+	s.carryPins(replaces, cfg)
 	a.handshake() // before serveInput, so it is the session's first line
 	s.start(a.serveInput)
 	s.start(func() { s.fanOut(a) })
@@ -743,6 +744,7 @@ func (s *server) retire(a *agent) {
 	s.mu.Lock()
 	delete(s.agents, a.id)
 	s.spend.forget(a.id)
+	s.pins.forget(a.id)
 	// Remembered before it is announced. The announcement goes through the
 	// same fan-out as every other frame and is just as droppable, so the
 	// record is what makes the ending recoverable by a client that missed it.

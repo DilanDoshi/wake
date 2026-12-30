@@ -305,6 +305,13 @@ type Status struct {
 	// above the sections.
 	Teams []string `json:"teams,omitempty"`
 
+	// Pins is every note an agent has pinned and nobody has dismissed, oldest
+	// first. The daemon holds them in memory only (nothing on disk), so a fleet that
+	// was parked and reopened has none; a client scopes them to a pane. Agent-authored
+	// text, which is why it is a list of its own and not a SessionStatus field: the
+	// manager's tools read sessions, and none of them carries a pin.
+	Pins []Pin `json:"pins,omitempty"`
+
 	// ProbeIncomplete is a fail-closed signal owned SOLELY by FleetOnDisk: the
 	// roster/liveness half of this report is not authoritative, because the
 	// sweep hit its deadline before every record was verified. A consumer that

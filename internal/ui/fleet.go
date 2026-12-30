@@ -85,6 +85,10 @@ type Agent struct {
 	// is why it is not Teams); empty for the un-tagged block above the sections.
 	teams string
 
+	// pinned is whether the agent has a note pinned: the sidebar's `⚑`. A bool, so
+	// the agent stays comparable; the notes are Fleet.pins.
+	pinned bool
+
 	// Cwd is where this session is running now, which is not where it was
 	// started once an agent has used EnterWorktree. Every surface here wants
 	// the first; the startup directory is the daemon's business - park, unpark
@@ -299,6 +303,9 @@ type Fleet struct {
 	// header - checklists' own rule.
 	teamOrder []string
 
+	// pins is every pinned note off the report, oldest first (pinbar.go).
+	pins []rpc.Pin
+
 	// focused is the agent whose DM is open, or "" for none. Its arrivals are
 	// read the moment they land.
 	focused string
@@ -428,7 +435,7 @@ func (f Fleet) WithStatus(st *rpc.Status) Fleet {
 			Effort: s.Effort, State: s.State,
 		})
 	}
-	return f
+	return f.withPins(st.Pins)
 }
 
 // Parked is the park book, for the one caller that resumes out of it.

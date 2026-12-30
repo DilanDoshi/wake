@@ -63,7 +63,7 @@ screen-scrapes** — all state comes from structured JSON on stdout.
 
 - **Verbs** (`cmd/wake/main.go`): bare `wake` starts a new named fleet and opens main chat with the
   manager alone, spawning no agent (owner's 2026-10-16 ruling); `wake --fleet <name>` returns to one
-  as `⌃Q` left it (`default` = the unnamed fleet at `~/.wake`); `new`, `fork`, `import`, `attach`, `status` (`--team <name>` lists one team), `stop`
+  as `⌃Q` left it (`default` = the unnamed fleet at `~/.wake`); `new`, `fork`, `import`, `attach`, `status` (`--team <name>` lists one team), `pin` (an agent's own: `wake pin "<text>"`, `--clear`; below), `stop`
   (ends every agent and forgets the park book; a named fleet's directory goes with it, below), `fleets` (each fleet's state: `running`,
   `parked`, `crashed` or `stopped`, read off the dial and the files, never a lock), `manager`, `setup-terminal`, `upgrade`, `--version`/`help`. A new fleet
   checks `claude` is on this `PATH` first (its daemon inherits it); a spawn from any daemon without
@@ -99,7 +99,7 @@ screen-scrapes** — all state comes from structured JSON on stdout.
   lone-`@name`/`@team` narrowing · `⌃E` expand folded results / card descriptions.
 - **Wake's slash commands** (`internal/ui/slash.go`): `/resume`, `/new`, `/name`, `/task`, `/color`,
   `/team`, `/quit`, `/park`, `/pause`, `/usage`, `/adopt`, `/mcp`, `/login`, `/reauth`, `/manager`, `/manager-stop`, `/board`,
-  `/workflows`, `/groupchat-filter`, `/groupchat-fold`, `/status`, `/prs`, `/wake-name`, `/wake-help`, `/jump`, `/search`, `/fork`, `/chat`, `/friends`, `/ping`, `/timestamps`, `/since`, `/away`, `/sent`, plus bare `/effort`/`/model` menus (below), and in main chat or a team's chat alone a
+  `/workflows`, `/groupchat-filter`, `/groupchat-fold`, `/status`, `/prs`, `/wake-name`, `/wake-help`, `/jump`, `/search`, `/fork`, `/chat`, `/friends`, `/ping`, `/timestamps`, `/since`, `/away`, `/sent`, `/unpin`, plus bare `/effort`/`/model` menus (below), and in main chat or a team's chat alone a
   bare `/clear` (`roomCommands`, `roomclear.go`): it empties that chat in this window and reaches no agent,
   keeps ↑'s prompts and keeps restored history older than it out. **Main chat trims itself too** (owner's
   2026-11-23 ruling, `roomtrim.go`): the moment it holds `roomRetentionEvents` (3,000) messages - lines of its
@@ -326,6 +326,20 @@ screen-scrapes** — all state comes from structured JSON on stdout.
   never the listing.
   `⇥` and `↵` accept. `internal/ui/completionpeers.go`, `completionindex.go`; rulings in
   `decisions.md` (2026-09-27, 2026-10-03, 2026-10-12).
+- **The pinned message bar** (owner's 2026-12-30 ask; option A of the mockups): an agent runs `wake pin "<text>"` through its own Bash and
+  one line stays above the box of the chats that show it until it is dismissed. `core.AgentSessionEnv` (`WAKE_SESSION_ID`, set in
+  `startAgent` by replacing whatever was inherited) names who ran it; `rpc.FramePin`/`FrameUnpin` (no new `Frame` field: `Text` is the note, or the
+  pin's id on an unpin) carry it, and **the id is a claim like every frame's: the socket has no caller auth** (`decisions.md`). The daemon fences the note
+  (`rpc.NormalizePin`: control characters out, one line, 500 runes), refuses the manager, a parked or ended agent and no words, keeps three per agent
+  (a fourth replaces the oldest, the same note twice is one) and ships them as `rpc.Status.Pins` - **not on `SessionStatus`**, so no manager tool
+  carries agent-authored pin text (`TestNoManagerToolShowsAPin`). **Memory only** (`daemon/pins.go`): a ⌃C park keeps them, a wake files them under the
+  id the agent came back as, an ending takes them down, `⌃Q` and reopen starts with none. A window shows the pins of the agents whose words the pane
+  draws (`Room.admits`: a conversation its agent's, a team's chat its members', main chat all, a channel or a lone `@name` narrowing as it narrows lines),
+  the newest as a box and up to three older as strips, the rest `⚑ +N more`, in the rows the pane has spare once its box, menu and queue are counted
+  (so it yields to a growing draft and to a card, and a pane under `pinMinPane` rows draws none; the strip says `⚑ N pinned`), kept in `pinMemo`
+  so a heartbeat frame lays out nothing. A click on `✕` or `/unpin [all]` dismisses (fleet-wide: `FrameUnpin` by the pin's id; a stale id is nothing);
+  a click on a cut pin opens it whole in this window. The sidebar row wears `⚑` while its agent has a pin, and main chat draws one muted line when a
+  report brings a pin it has not seen (live only, never restored). `internal/ui/pinbar.go`, `pinbardraw.go`, `pinbarapp.go`, `cmd/wake/pin.go`.
 - **Manager:** started by default by every verb that opens main chat. `/manager` toggles
   (absent→spawn, parked→wake, running→park); `/manager-stop` ends it.
 - **Rendering:** folded tool runs (`⌃E`/click opens), `Edit` diffs drawn whole, task board pinned
@@ -346,7 +360,7 @@ Violating one is a design regression, not a style nit.
 | **Claude's CLI identity flags are spelled only in `internal/core/argv.go`** — `--session-id`, `--resume`, `--fork-session`, `--continue`. Use `core.SessionArgvMarkers`. | Enforced by `argv_test.go` tree-wide. |
 | **`attention.go` stays a pure function.** | Hardest logic; testable without spawning. |
 | **The UI never touches an agent's process.** | Keeps the daemon boundary real. |
-| **Wake owns almost no state.** Transcripts are Claude's (`~/.claude/projects/…`); Wake reads them back (`internal/daemon/history.go`). Wake stores roster, park book, park-ready file, groups, the machine's friend on the usage bar (`friends.json`, the owner's 2026-10-27 OK), and the machine's message-time setting (`timestamps.json`: on or off and a zone, the owner's 2026-12-23 OK). A closed conversation's reader (`App.bookmarks`) is in memory, never written. The park book holds id, directory, name, label, parked-at — never a PID or ParentID; the park-ready file is its rows for live agents, so a crash hands them to it. | Wake can crash and lose nothing. |
+| **Wake owns almost no state.** Transcripts are Claude's (`~/.claude/projects/…`); Wake reads them back (`internal/daemon/history.go`). Wake stores roster, park book, park-ready file, groups, the machine's friend on the usage bar (`friends.json`, the owner's 2026-10-27 OK), and the machine's message-time setting (`timestamps.json`: on or off and a zone, the owner's 2026-12-23 OK). A closed conversation's reader (`App.bookmarks`) is in memory, never written, and so are the agents' pinned notes (`daemon/pins.go`). The park book holds id, directory, name, label, parked-at — never a PID or ParentID; the park-ready file is its rows for live agents, so a crash hands them to it. | Wake can crash and lose nothing. |
 | **Never copy cmux source.** CLI only. | cmux is GPL-3.0-or-later. |
 | **No parallel implementations.** Extend in place, or delete and replace. | Grep first; name what you extend or remove. |
 
@@ -465,7 +479,7 @@ One line each; the full argument is in the named file or `docs/notes/decisions.m
   teammate. **An id and fenced tokens only** (a name, a team — the manager can choose either, so the
   line calls them labels) — never free text such as a label, cwd or title; an id that is not a UUID gets no
   note. A team is set after spawn (`/team`) unless a `/new` was typed in a team's chat, so the team line (own
-  teams and teammates that have a process) is a launch-time snapshot only a wake or such a spawn has, and nothing re-sends it. Read-only: it names no other `wake` verb and starts no turn; the manager keeps its own scope.
+  teams and teammates that have a process) is a launch-time snapshot only a wake or such a spawn has, and nothing re-sends it. **It names two `wake` verbs and starts no turn** (owner's 2026-12-30 ruling, `decisions.md`): `status`, which reads, and `pin`, which writes one note (the pinned message bar, below) - the note's limits are `rpc.MaxPinRunes` and `rpc.MaxPinsPerAgent`, never a copy of them; the manager keeps its own scope.
 - **A `/clear` moves an agent onto a new claude conversation** (`a.claudeID`, via
   `agent.conversation()`). Park records it, a wake resumes it and files the woken agent under it
   (clients follow via `rpc.SessionStatus.Conversation`), and `/fork` forks it. `resumeSafe` cannot see
@@ -1222,6 +1236,7 @@ yet says so in bold.**
 | Routing | `internal/core/router.go` |
 | Transport | `internal/rpc/wire.go` · reading and writing frames `conn.go` (`ReadFrames` ends cleanly on `ECONNRESET` as on EOF: Linux resets a queued connection whose listener closes; `connreset_test.go`) · Wake's message uuids `messageid.go` (room sends, resumes) · `lifecycle.go` · `peers.go` · `search.go` (`FrameSearch`, its snapshots) · `subagent.go` (a subagent's own file) · `usage.go` (the account's session window) · `commandnotes.go` (`FrameCommandNotes` and its reply) · `pr.go` (a pull request on the report, `/prs`'s three frames and its answer) · fences: `worktree.go`, `paths.go`, `color.go`, `team.go`, `name.go` |
 | Daemon | `internal/daemon/daemon.go` · `server.go` · `agent.go` · `agentsent.go` (what Wake wrote to an agent's stdin and whether it reached claude) · `claudestate.go` (what claude says the session is doing, read into the agent's state) · `world.go`/`world_unix.go`/`worldsweep.go`/`heldopen.go` (what an agent started, noted and swept; a held-open stop ended) · `agentend.go` · `agentask.go` · `apply.go` · `spawn.go` (`forkturn.go`: a fork's parent must have a conversation on disk) · `fanout.go` · `launcher.go` · `mayspawn.go` · `worktree.go` · `park.go`/`parkbook.go` · `parkready.go` (a crash's hand-over to the park book) · `reopen.go` (a quit's marks brought back, a working agent's `continue` held for the window's history) · `shutdownstop.go` (every stop interrupts, then stops, then ends by force after the grace: `quitAgent`, `endAfterGrace`) · `resume.go` · `discover.go` (`discoverscan.go` the line scanner, `discovercache.go` the per-file memory, `discoverstream.go` the listing and its fills, `discoverread.go` the stat and read fan-out the walk, the lookup and the stream share) · `history.go` (a page of a conversation; `Around` holds a record) · `search.go`, `searchscan.go`, `searchterms.go` (searching the fleet's conversations: the one search a client has, the newest-first read of a transcript, what a query means) · `rewindtargets.go` · `rewindmarker.go` (a rewind's receipt held until its marker is on disk) · `manager.go` · `mcpselftest.go` · `probe.go`/`effort.go` · `fleetbrief.go` · `prs.go` · `loop.go` · `askreplay.go` · `taskreplay.go` · `subagenttrack.go` · `names.go`, `rename.go`, `renamesync.go`, `color.go`, `team.go` · `peers.go` · `sendto.go` (a send by address, named from Claude's session registry) · `fleetrename.go` (`/wake-name`: the move, the old names' links) · `fleetend.go` (a fleet's end: when it is done, removing it, the listing's states) · `commandnotes.go` (a session's commands' words, held and answered to the window that asked) · `usagelimit.go` (resuming limited agents; the watch in `configwatch_darwin.go`/`_linux.go`/`_other.go`, `WatchConfig`, which the room's sign-in pin holds too) · `loginretry.go` (retrying a login's resume the old login answered) · `logincheck.go` (the look before a login's resume) · `unreachable.go` (resuming agents an unreachable API stopped; the watch in `netwatch_darwin.go`/`_linux.go`/`_other.go`) · `usage.go` (the account's session-usage reading) · `prask.go` (`/prs`'s asks and a turn end's), `prview.go` (what `gh pr view` said, read), `prbook.go` (the answers kept) · `transcriptindex.go` (what a report remembers of the park book's transcripts) |
+| Pinned message bar | `internal/rpc/pin.go` (`FramePin`, `FrameUnpin`, `Pin`, `NormalizePin`) · `internal/core/process.go`'s `AgentSessionEnv`, `withSessionID` (the agent's own id in its environment) · `cmd/wake/pin.go` (`wake pin`, through `socketFleet.act`) · `internal/daemon/pins.go` (the book, the handlers, the wake's move, an ending's forget) · the fleet note's line in `fleetbrief.go` · ui: `pinbar.go` (scope, memo), `pinbardraw.go` (layout), `pinbarapp.go` (`/unpin`, the click, the strip's count, the chat line, `pinBlock`) · tests `internal/daemon/pin_test.go`, `internal/ui/pinbar_test.go`, `cmd/wake/pin_test.go` |
 | MCP server for the manager | `internal/mcp/` — `tools.go`, `spawnopts.go`, `spawndirs.go` (the directories a spawn accepts, and are shown), `sendteam.go`, `grouping.go`, `selftest.go` · verdicts in `cmd/wake/mcpguard_test.go` · `spawnguard.go` (the guards on a new directory) · `spawntrust.go` (claude's folder trust) · `internal/core/managerstart.go`, `internal/ui/managerstart.go` (a start somewhere new, drawn in main chat) |
 | Bubble Tea root | `internal/ui/app.go` (start at `apply`) · `appupdate.go` (the message loop: `Update`, `update`, `stream`) · `observe.go` · `report.go` · `keys.go` · `appview.go` · `panedraw.go` |
 | Fleet model | `internal/ui/fleet.go` · `fleetquery.go` · `fleettasks.go` · `fleetsubs.go` · `fleetagents.go` · `sections.go` (a section per team; an agent on several once per box) |
@@ -1579,7 +1594,7 @@ corpus captured at 2.1.226–2.1.329. A fixture's `init` names its version. Find
 - **Nothing parallel. No dead code.** A guard's domain is what can *arrive*.
 - **Immutable by default**, especially `attention` and `router`.
 - **Small files: 200–400 typical, 800 hard max.** The two largest non-test files are
-  `internal/core/vocabulary.go` at 798 and `internal/daemon/server.go` at 796 — derived by
+  `internal/daemon/server.go` at 799 and `internal/core/vocabulary.go` at 798 — derived by
   `TestCLAUDEmdNamesTheTwoLargestNonTestFiles`. Split by subject, never by line count.
 - **Functions under 50 lines. Nesting under 4 levels.**
 - **Handle every error explicitly.** A malformed JSON line logs and skips. Under a TUI, failures go

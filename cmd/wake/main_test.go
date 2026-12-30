@@ -386,7 +386,7 @@ func (d *fakeDaemon) serve(conn net.Conn) {
 				// refusal is: the client is waiting on that id.
 				_ = rpc.WriteFrameTo(conn, rpc.Frame{Kind: rpc.FrameError, SessionID: f.SessionID, Text: d.spawnRefusal})
 			}
-		case rpc.FrameSend, rpc.FrameInterrupt:
+		case rpc.FrameSend, rpc.FrameInterrupt, rpc.FramePin:
 			if d.sendRefusal != "" {
 				// Addressed to refusalAddress rather than to f.SessionID, which
 				// is the whole reason that field exists: the daemon fans every

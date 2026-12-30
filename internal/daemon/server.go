@@ -99,6 +99,7 @@ type server struct {
 	usage     usageBook  // the account's newest plan readings; its own lock
 	planRun   planRun    // /usage's one-shot in flight and its askers; its own lock
 	spend     spendBook  // each agent's turns and tokens, in memory; its own lock
+	pins      pinBook    // the notes agents pinned, in memory only; pins.go
 	prBook    prBook     // what GitHub last said of each pull request the fleet named, in memory (prbook.go); its own lock
 
 	// prSlots are the gh processes this daemon may run at once (prAsksAtOnce), and life is what a daemon's own asks
@@ -680,6 +681,8 @@ func (s *server) dispatch(ctx context.Context, c *client, f rpc.Frame) {
 		s.renameSession(c, f)
 	case rpc.FrameLabel:
 		s.relabelSession(c, f)
+	case rpc.FramePin, rpc.FrameUnpin:
+		s.servePin(c, f)
 	case rpc.FrameColor:
 		s.colorSession(c, f)
 	case rpc.FrameTeam:

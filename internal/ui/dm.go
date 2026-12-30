@@ -91,6 +91,7 @@ type DM struct {
 	// type-ahead is visible. Draw-time state, set by App.dmFor off App.queued; the
 	// messages themselves live on App (queue.go). See WithQueued, queuedPin.
 	queued []string
+	pins   pinSet // the notes this agent pinned, set for the draw (pinbar.go)
 	// queuedHint is whether the pin draws its hint: a message ↑ can take back is queued.
 	queuedHint bool
 
@@ -629,6 +630,7 @@ func (d DM) View(width, height int) string {
 	// The messages typed ahead while this agent works, waiting for its turn to
 	// end. Above the composer like the board, since both are "what happens next"
 	// rather than transcript; counted in baseChrome as queuedRows. See queue.go.
+	rows = append(rows, d.pinBlock().rows...)
 	if pin := d.queuedPin(w); pin != "" {
 		rows = append(rows, pin)
 	}

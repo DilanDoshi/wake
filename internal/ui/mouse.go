@@ -328,6 +328,10 @@ func (a App) startSelection(id string, col, top, height, x, y int, r Regions, re
 		if boxAway { // a card taller than its pane has no composer under it
 			return a.startScreenSelection(x, y)
 		}
+		if hit, ok := a.pinHitAt(id, y-top-rows, x-a.layout.PaneLeft(r, col)); ok {
+			a.pins.held, a.sel, a.selecting = hit, selection{pane: id, refocused: refocused}, true
+			return a // its release says whether it was a dismissal or a fold
+		}
 		// Below the transcript is chrome and the query box. The box's own draft
 		// rows are text you typed and select like the transcript; the menu, the
 		// preview, the working line and the borders around them are not.
@@ -416,6 +420,9 @@ func (a App) endSelection() (App, tea.Cmd) {
 		return a, nil
 	}
 	a.selecting = false
+	if a.pins.held.id != 0 {
+		return a.clickedPin()
+	}
 	if a.sel.onScreen {
 		// A frame-wide drag copies the cells it crossed; a click resolves to the
 		// chrome's own gesture (a roster row opens) and takes no text.
