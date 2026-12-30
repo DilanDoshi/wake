@@ -6,6 +6,7 @@ package ui
 import (
 	"fmt"
 	"path"
+	"slices"
 	"strings"
 
 	"github.com/charmbracelet/lipgloss"
@@ -64,6 +65,7 @@ const (
 	prsMissingHint  = "Install it from https://cli.github.com and sign in with gh auth login; a fleet started before that needs ⌃Q and a new wake to find it. r asks again."
 	prsAuthWords    = "gh is not signed in, so GitHub will not answer."
 	prsAuthHint     = "Run gh auth login in a terminal, then press r."
+	prsStaleWords   = "Showing what GitHub last said."
 	prsNoneWords    = "no agent has printed a pull request address yet"
 )
 
@@ -133,7 +135,7 @@ func (a App) prsLines(w int) (lines []string, spans [][2]int) {
 	if len(rows) == 0 {
 		return []string{HintStyle.Render(ansi.Truncate(a.prsNoneWords(), w, ellipsis))}, nil
 	}
-	lines = a.prsBanner(w)
+	lines = a.prsBanner(w, rows)
 	nameW, refW := ansi.StringWidth(prsAgentHead), 0 // never narrower than its own heading
 	single := a.prsUI.Agent != ""
 	for _, r := range rows {
@@ -170,7 +172,7 @@ func (a App) prsNoneWords() string {
 }
 
 // prsBanner says, wrapped to the width, why GitHub cannot be asked, when that is so.
-func (a App) prsBanner(w int) []string {
+func (a App) prsBanner(w int, rows []prRow) []string {
 	var words, hint string
 	switch a.prsUI.Problem {
 	case rpc.PRProblemMissing:
@@ -187,7 +189,15 @@ func (a App) prsBanner(w int) []string {
 	for _, l := range strings.Split(ansi.Wrap(hint, w, ""), "\n") {
 		out = append(out, HintStyle.Render(l))
 	}
+	if anyStale(rows) {
+		out = append(out, HintStyle.Render(prsStaleWords))
+	}
 	return append(out, "")
+}
+
+// anyStale is whether a row drawn shows an answer the daemon replayed from its book, gh not being askable.
+func anyStale(rows []prRow) bool {
+	return slices.ContainsFunc(rows, func(r prRow) bool { return r.state == rowAnswered && r.ans.Stale })
 }
 
 // prsRef names a PR with its repository's short name, always: a list of several agents' PRs has no "own".
@@ -322,7 +332,7 @@ func (c prsColumns) record(r prRow, cursor bool) []string {
 func (c prsColumns) title(r prRow) (string, lipgloss.Style) {
 	switch r.state {
 	case rowAnswered:
-		if r.ans.Final() {
+		if r.ans.Final() || r.ans.Stale { // a stale one is what GitHub said, not what it says
 			return collapseWhitespaceOneLine(r.ans.Title), HintStyle
 		}
 		return collapseWhitespaceOneLine(r.ans.Title), TextStyle

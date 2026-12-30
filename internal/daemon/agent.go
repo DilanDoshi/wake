@@ -272,6 +272,8 @@ type agent struct {
 	// claudeSaid is claude's last word on what the session is doing, empty until a
 	// state frame arrives (claudestate.go). Per process: a wake makes a new agent.
 	claudeSaid core.SessionState
+	// claudeBusyAt is when claude last said running or requires_action.
+	claudeBusyAt time.Time
 	// claudeID is the session id claude is currently writing this conversation
 	// under, which is the one its transcript is named after. Equal to the
 	// agent's own id until a /clear mints a new one. See observe.
@@ -349,10 +351,15 @@ type agent struct {
 
 	// parking records that this session's process is being stopped in order to
 	// park it, which is the only thing that tells retire a park from an
-	// ending: both arrive as the events channel closing. It is cleared by
-	// kill, because a session SIGKILLed mid-anything is not something any
-	// recording says --resume can pick up.
+	// ending: both arrive as the events channel closing. It is cleared by kill,
+	// which means end this, except for the two parks endForShutdown keeps.
 	parking bool
+
+	// handParked is a ⌃C park still in flight, its stdin closed so no interrupt
+	// can reach the turn it waits on, when a parking quit began: the grace's kill
+	// then keeps the park (markLeft). A --resume closes a turn a kill cut
+	// (resume-killed.jsonl).
+	handParked bool
 
 	// reopenFor is the window a reopen woke this agent for: its "continue" waits
 	// until that window has the agent's history, or goes (reopen.go). Nil for any
@@ -734,7 +741,7 @@ func (a *agent) stateLocked(now time.Time) string {
 		// and the agent must not read idle for that moment. Working and never silent:
 		// silence is a message Wake wrote and claude did not answer, and a subagent can
 		// be quiet past the limit while it works.
-		if a.claudeSaid == core.SessionRunning || a.claudeSaid == core.SessionRequiresAction {
+		if a.claudeBusyLocked() {
 			return rpc.StateWorking
 		}
 		return rpc.StateIdle

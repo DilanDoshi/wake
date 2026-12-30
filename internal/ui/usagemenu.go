@@ -63,8 +63,7 @@ func (a App) usage(arg string) (App, tea.Cmd) {
 	} else if agent, ok := a.conversationAgent(); ok {
 		aimed = agent.ID
 	}
-	a.statusUI = StatusView{} // one menu at a time
-	a = a.closePRs()
+	a = a.closeMenus() // one menu at a time
 	a.usageUI = UsageView{Up: true, Pane: a.focus, Aimed: aimed, named: named}
 	return a, a.write(usageFailed, rpc.Frame{Kind: rpc.FrameUsage})
 }

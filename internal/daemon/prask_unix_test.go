@@ -804,3 +804,89 @@ func TestShuttingTheDaemonDownKillsATurnEndsGh(t *testing.T) {
 	waitGone(t, pid, "the turn end's gh")
 	waitGone(t, child, "its child")
 }
+
+// An open pull request answered once is in the book, and a later ask that finds gh signed out or off the PATH says
+// what the book holds of it, marked stale, rather than nothing (BUG-111). One never answered gets nothing.
+func TestAnAskWithGhUnavailableReplaysWhatTheBookHoldsOfAnOpenPR(t *testing.T) {
+	for name, unavailable := range map[string]struct {
+		problem string
+		make    func(*testing.T, *ghDir)
+	}{
+		"signed out":   {rpc.PRProblemAuth, func(_ *testing.T, g *ghDir) { g.signedOut() }},
+		"off the PATH": {rpc.PRProblemMissing, func(t *testing.T, _ *ghDir) { t.Setenv("PATH", t.TempDir()) }},
+	} {
+		t.Run(name, func(t *testing.T) {
+			g := fakeGh(t)
+			g.answer(widgets1, ghBody("OPEN", "CHANGES_REQUESTED", "BLOCKED", false, "FAILURE"), 0)
+			d := startDaemon(t)
+			c := attach(t, d.socket)
+			if answers, _ := askPRs(c, "r1", widgets1); len(answers) != 1 || answers[0].Stale {
+				t.Fatalf("setup: the first ask answered %+v", answers)
+			}
+
+			unavailable.make(t, g)
+			answers, last := askPRs(c, "r2", widgets1, widgets2)
+
+			if last.Problem != unavailable.problem {
+				t.Fatalf("the second ask ended %+v, want %s", last, unavailable.problem)
+			}
+			if len(answers) != 1 || answers[0].Key() != widgets1.Key() || !answers[0].Stale ||
+				answers[0].State != rpc.PROpen || answers[0].Review != rpc.PRReviewChanges || answers[0].Checks.Failed != 1 {
+				t.Errorf("the second ask answered %+v, want #1's last answer marked stale and nothing for #2", answers)
+			}
+		})
+	}
+}
+
+// A merged pull request needs no gh: it is replayed as itself, once and not stale, whether gh is signed out or off
+// the PATH, and the open one beside it is the stale replay.
+func TestAFinalAnswerIsReplayedAsItselfWhateverIsWrongWithGh(t *testing.T) {
+	for name, unavailable := range map[string]func(*testing.T, *ghDir){
+		"signed out":   func(_ *testing.T, g *ghDir) { g.signedOut() },
+		"off the PATH": func(t *testing.T, _ *ghDir) { t.Setenv("PATH", t.TempDir()) },
+	} {
+		t.Run(name, func(t *testing.T) {
+			g := fakeGh(t)
+			g.answer(widgets1, ghBody("MERGED", "APPROVED", "UNKNOWN", false, "SUCCESS"), 0)
+			g.answer(widgets2, ghOpen(), 0)
+			d := startDaemon(t)
+			c := attach(t, d.socket)
+			askPRs(c, "r1", widgets1, widgets2)
+
+			unavailable(t, g)
+			answers, _ := askPRs(c, "r2", widgets1, widgets2)
+
+			got := map[string][]bool{}
+			for _, a := range answers {
+				got[a.Key()] = append(got[a.Key()], a.Stale)
+			}
+			if len(answers) != 2 || len(got[widgets1.Key()]) != 1 || got[widgets1.Key()][0] || len(got[widgets2.Key()]) != 1 || !got[widgets2.Key()][0] {
+				t.Errorf("answers %+v: want #1 once as itself (not stale) and #2 once, stale", answers)
+			}
+		})
+	}
+}
+
+// An ask that answers one PR fresh and meets gh's sign-in failure on another says the first once, fresh: the replay is
+// for what got no answer, and a row GitHub just answered must not be overwritten by its stale copy.
+func TestAFreshAnswerBesideASignInFailureIsNotReplayedStale(t *testing.T) {
+	g := fakeGh(t)
+	g.answer(widgets1, ghOpen(), 0)
+	g.answer(widgets2, ghOpen(), 0)
+	d := startDaemon(t)
+	c := attach(t, d.socket)
+	askPRs(c, "r1", widgets1, widgets2)
+
+	g.fail(widgets2, 4, "To get started with GitHub CLI, please run:  gh auth login")
+	g.write(widgets2, "delay", "300") // after #1 has answered
+	answers, last := askPRs(c, "r2", widgets1, widgets2)
+
+	got := map[string][]bool{}
+	for _, a := range answers {
+		got[a.Key()] = append(got[a.Key()], a.Stale)
+	}
+	if last.Problem != rpc.PRProblemAuth || len(got[widgets1.Key()]) != 1 || got[widgets1.Key()][0] ||
+		len(got[widgets2.Key()]) != 1 || !got[widgets2.Key()][0] {
+		t.Errorf("ended %+v with answers %+v: want #1 once, fresh, and #2 once, stale", last, answers)
+	}
+}

@@ -80,7 +80,7 @@ const shutdownBudgetMargin = 5 * time.Second
 // satisfy, written once so that the guard below and the seam that changes a
 // grace cannot drift apart.
 func shutdownSlack(grace time.Duration) time.Duration {
-	return testTimeout - (grace + shutdownWait)
+	return testTimeout - (grace + keptEndWait + shutdownWait)
 }
 
 // TestTheShutdownBudgetKeepsItsMargin asserts the coupling that decides

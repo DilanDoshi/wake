@@ -226,18 +226,20 @@ func absentBlurred(t *testing.T, break_ func(App) App) App {
 // Anything drawn over the pane, or holding the keys, keeps the offer from opening over it.
 func TestTheRefocusOfferNeverOpensOverWhatHoldsTheKeys(t *testing.T) {
 	for name, hold := range map[string]func(App) App{
-		"a picker":      func(a App) App { a.picker = Picker{Word: effortCommand, Options: []string{"low"}}; return a },
-		"the jump box":  func(a App) App { a.jumpPicker.up = true; return a },
-		"the resume":    func(a App) App { a.resumePicker.Rows = []resumeRow{{}}; return a },
-		"a rewind":      func(a App) App { a.rewind.Session = "s1"; return a },
-		"the workflows": func(a App) App { a.workflow.view.Up = true; return a },
-		"the help":      func(a App) App { a.help.view.Up = true; return a },
-		"the mcp menu":  func(a App) App { a.mcpUI.menu.Session = "s1"; return a },
-		"the status":    func(a App) App { a.statusUI.Session = "s1"; return a },
-		"the usage":     func(a App) App { a.usageUI.Up = true; return a },
-		"the board":     func(a App) App { a.board.Up = true; return a },
-		"the search":    func(a App) App { a.sideSearch.Focus = true; return a.withSize(160, 40) },
-		"a space typed": func(a App) App { return a.withDraft(" ") },
+		"a picker":       func(a App) App { a.picker = Picker{Word: effortCommand, Options: []string{"low"}}; return a },
+		"the jump box":   func(a App) App { a.jumpPicker.up = true; return a },
+		"the resume":     func(a App) App { a.resumePicker.Rows = []resumeRow{{}}; return a },
+		"a rewind":       func(a App) App { a.rewind.Session = "s1"; return a },
+		"the workflows":  func(a App) App { a.workflow.view.Up = true; return a },
+		"the help":       func(a App) App { a.help.view.Up = true; return a },
+		"the mcp menu":   func(a App) App { a.mcpUI.menu.Session = "s1"; return a },
+		"the status":     func(a App) App { a.statusUI.Session = "s1"; return a },
+		"the usage":      func(a App) App { a.usageUI.Up = true; return a },
+		"the prs":        func(a App) App { a.prsUI.Up = true; return a },
+		"the search box": func(a App) App { a.searchBox.up = true; return a },
+		"the board":      func(a App) App { a.board.Up = true; return a },
+		"the search":     func(a App) App { a.sideSearch.Focus = true; return a.withSize(160, 40) },
+		"a space typed":  func(a App) App { return a.withDraft(" ") },
 	} {
 		t.Run(name, func(t *testing.T) {
 			got := absentBlurred(t, hold)
@@ -321,5 +323,35 @@ func TestAwayWithOnlyAgentlessLinesOpensNothing(t *testing.T) {
 	}
 	if _, ok := a.awayPicker(); ok {
 		t.Fatal("an empty box was offered")
+	}
+}
+
+// A reply that opens with a list reads as its first item: the row is `name · words`, and a
+// bullet in front of the words is the list's mark, not what the agent said (BUG-110).
+func TestAReplyOpeningWithAListMarkIsReadWithoutTheMark(t *testing.T) {
+	for _, tc := range []struct{ reply, want string }{
+		{"- 41 tests pass\n- 2 are skipped", "41 tests pass"},
+		{"* 41 tests pass", "41 tests pass"},
+		{"+ 41 tests pass", "41 tests pass"},
+		{"• 41 tests pass", "41 tests pass"},
+		{"1. 41 tests pass\n2. none fail", "41 tests pass"},
+		{"3) 41 tests pass", "41 tests pass"},
+		{"  - 41 tests pass", "41 tests pass"},
+		{"41 tests pass", "41 tests pass"},
+		{"-41 is a number", "-41 is a number"},
+		{"-\n41 tests pass", "41 tests pass"},
+		{"- \n\n  \n* 41 tests pass", "41 tests pass"},
+		{"  \n41 tests pass\n- more", "41 tests pass"},
+	} {
+		a := absent(t, awayApp(t), awayAfter)
+		a = said(a, "s1", tc.reply)
+		a, _ = a.away("")
+		if !a.picker.Open() {
+			t.Fatalf("%q: no picker", tc.reply)
+		}
+		got := ansi.Strip(a.picker.Options[0])
+		if !strings.HasSuffix(got, awayNameSep+tc.want) {
+			t.Errorf("a reply %q reads %q, want it to end in %q", tc.reply, got, awayNameSep+tc.want)
+		}
 	}
 }

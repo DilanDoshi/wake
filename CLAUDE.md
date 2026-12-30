@@ -187,7 +187,7 @@ screen-scrapes** — all state comes from structured JSON on stdout.
   PR's one-word verdict (`rpc.PR.Verdict`). Rows are ordered what needs you first, then approved and mergeable, then waiting, drafts, then
   merged and closed dim. `↵` opens the agent, `o` opens the PR with `open`/`xdg-open`/`wslview` (`openurl.go`, the window's), `r` asks
   again, `d` hides a row from this window's list, sidebar row and status bar for the PR an agent only read (window memory, nothing
-  written), `⌃C` closes and parks, any other key closes. gh missing or signed out is said plainly and the daemon's `PATH` is the one searched.
+  written), `⌃C` closes and parks, any other key closes. gh missing or signed out is said plainly and the daemon's `PATH` is the one searched. **With gh missing or signed out the daemon replays what its book last held of each PR asked about, marked `rpc.PRAnswer.Stale`** (BUG-111): the title draws dim and the banner adds `Showing what GitHub last said.`; a PR it never answered has nothing to replay, and the replay writes nothing to the book.
   **The sidebar's `↗ PR #412` row takes one word once GitHub has answered** (`merged`, `closed`, `checks ✘`, `changes`, `approved`, else
   `review`; the daemon also asks at the end of the turn that printed an own-repository PR, once per PR per five minutes); a merge made on
   GitHub shows at the next `/prs` or `r`. The manager is refused both frames. `internal/ui/prsmenu.go`, `prsrows.go`, `prsdraw.go`,
@@ -273,7 +273,7 @@ screen-scrapes** — all state comes from structured JSON on stdout.
   first edit stops the read behind it, and the answer is a snapshot of the newest 200 hits. The daemon reads each roster agent's
   **current** conversation (live, parked in this run, the manager; not before a `/clear`, not an earlier run's) **newest line first**, four
   transcripts at once, decoding only a line that holds the query's longest JSON-plain run and stopping at an agent's newest 20
-  (`searchscan.go`); prose only - the operator's turns, agents' replies, peers' messages. No index, no cache, nothing while the box is closed.
+  (`searchscan.go`); prose only - the operator's turns, agents' replies, peers' messages (a manager's message is a hit of the peer kind, `hitOf`). No index, no cache, nothing while the box is closed.
   `↵` opens the agent through `openedBy` and **lands on the message**: the first read is `FrameHistory` with `Around`, the page that holds
   the record and the next messages, so a hit thousands of turns back is reached; that window is detached (`… newer messages not loaded`,
   click it or scroll to its bottom to follow the newest again), and a record a rewind left on a dead branch says so. The manager is refused
@@ -413,7 +413,13 @@ One line each; the full argument is in the named file or `docs/notes/decisions.m
 - `⌃Q` waits for the daemon to confirm the park (a `FrameStatus` written behind `FrameParkAll`)
   before closing — `internal/ui/park.go`, and names what it drops — `parkdropped.go`. The keypress notice and the exit line say
   what this `⌃Q` parks and what it found parked already, `Parking 4 agents (1 already parked)` (`ui.ParkingWords`); the count
-  `ParkedFleet` returns is still every agent carried forward.
+  `ParkedFleet` returns is still every agent carried forward. **The answer is not lost with the connection** (BUG-107): the daemon
+  answers `FrameParkAll`'s asker with a status reply where it reads the verb, before it records it (`parkAll`), and shutdown
+  hangs up on each client only after its writer has sent what was queued (`closeAfterDrain`, one second at most for a client that takes nothing).
+  **A `⌃C` park still in flight when `⌃Q` begins** (stdin closed behind a turn, so no interrupt can reach it) is waited out to the grace
+  and, if the turn outlasts it, ended by force and **kept parked** (BUG-106, `markLeft`'s `handParked`; a `--resume` closes a turn a kill
+  cut, `resume-killed.jsonl`). **A park by hand is booked parked whatever its turn was doing** (`leftParked`: the reopen brings back a `▪` row and sends
+  nothing, the owner's 2026-12-09 ruling), kept past the kill or finished inside the grace. A session that ignored every stop and had to be killed is still never booked.
 - **A daemon starts empty; a verb that opens the room reopens the fleet as `⌃Q` left it** (owner's 2026-12-09 ruling,
   reversing "a daemon restores nothing"). Bare `wake`, `--fleet`, `new`, `fork` and `import` write `rpc.FrameReopen` on
   the verb's own connection, after the cap and before their first question (`cmd/wake/reopen.go`), and so does
@@ -426,7 +432,8 @@ One line each; the full argument is in the named file or `docs/notes/decisions.m
   turn has no transcript for claude to resume, so it is neither woken nor drawn (a manager nobody spoke to is
   started afresh); the opening window is told which, in one error frame naming them all, `<name> has no saved conversation to
   resume, so there was nothing to bring back`, the manager excepted (`noConversationToResume`). An idle agent comes back idle and is sent nothing; a
-  working one (a blocked ask included) is sent one `continue`, stamped `rpc.MessageReopened`, drawn `↻ … resumed after
+  working one (a blocked ask included, and one a usage limit or an unreachable API had stopped, whose resume lived in the old daemon's
+  memory alone: BUG-104) is sent one `continue`, stamped `rpc.MessageReopened`, drawn `↻ … resumed after
   the fleet was reopened` and held until the opening window's room history is queued; one parked by hand comes back as a
   `▪` row. A mark is spent as it is read. **A crash marks nothing**: a crashed fleet reopens empty and `/resume` brings it
   back (the reaper's hand-over is unchanged). The room and sidebar come back, panes and layout do not (`deferred.md`).
@@ -474,6 +481,11 @@ One line each; the full argument is in the named file or `docs/notes/decisions.m
   running background work running** (claude 2.1.319; owner's 2026-11-11 ruling): a running agent, shell or
   workflow keeps its sidebar row and backlog across a `/clear`, in the fleet and in the daemon's replay, its
   ending arrives under the new conversation and is named, and a finished one goes (`Fleet.keepRunning`).
+  **A wake that re-keys the agent files what main chat and every team chat held under the old id under the new one**
+  (the lines, the restored copy a later history reply re-derives them from, an open run of folded resumes, a resume line still being told, and a late restore reply for the old id), so its narrowed
+  thread and its teams' keep what was said before, and a fork of it keeps naming it **in a window that watched the re-key**
+  (`App.movedTo`, `parentName`; a window attached after the wake sees only the fork's `ParentID`, the old id: `deferred.md`; BUG-100).
+  `internal/ui/roomrekey.go`, `resume.go`'s `rekeyed`.
 - `/quit` ends one agent (`FrameStop`: interrupted, stopped, swept, above) and drops its row **per window**
   once the ending is confirmed; refuses the manager (use `/manager-stop`) and parked agents. `internal/ui/quit.go`.
 - **`/pause`** (owner's 2026-12-19 OK) is `⎋` for one agent or a team: a `FrameInterrupt` to each one mid-turn (working,
@@ -576,7 +588,7 @@ One line each; the full argument is in the named file or `docs/notes/decisions.m
   agent's pane forward by name); vertical pane movement has no key.
 - **Plain `↑↓`** recall prompt history unless the cursor can move within a multi-line draft —
   decided by simulating bubbles' move on a copy (`Composer.CanCursorUp/Down`), not by counting rows.
-  The roster is `⇧↑↓`. `internal/ui/keys.go`, `composer.go`.
+  The roster is `⇧↑↓`. `internal/ui/keys.go`, `composer.go`. **⌥↑ and ⌥↓ are history over a picker too** (`/friends`, `/away`, the quit and bypass confirms; BUG-114): the menu closes and the key goes on, so a recalled draft never hands its `↵` to it; the `/model` and `/effort` boxes read every key themselves.
 - **`⌥←`/`⌥B` with no non-space left of the caret do nothing** (BUG-78): from there bubbles' `wordLeft` never
   returns (bar the draft's very start), so `Composer.Update` answers the key first (`wordLeftStuck`, on the text
   area's own `WordBackward` binding). Fixed Wake-side, never via `replace`. The other word keys neither loop nor
@@ -597,6 +609,11 @@ One line each; the full argument is in the named file or `docs/notes/decisions.m
   picker - and the report's tail typed into the box. A press or a release keeps its place (what Esc does depends on what the click
   focused), and so does a read with anything else in it (typed text, an arrow, an X10 report, a second Esc after the motion), so those
   still read as alt+esc and runes; `internal/ui/agentdrag.go` drops that report's runes for the one case where an Esc ends an agent drag. `cmd/wake/escreport.go`.
+- **One menu is open over the composer at a time** (BUG-112): the picker (`/model`, `/effort`, `/friends`, the team-quit and bypass confirms, `/away`),
+  the rewind picker, `/resume`, the jump box, the search box, `/status`, `/usage`, `/prs` and `/mcp` (`/workflows` and `/wake-help` are views of the pane, not these, and close every one of these when they open). **Every opener calls `closeMenus` first and
+  `menuOpen` is the one list of what is up** (`panes.go`; `paneFree` and the rewind gate read it), so a late reply, a disk walk landing or a
+  refocus can never stack a second. An `App` field, or a field of one, with an `Open()` or an `Up` and no row in `onemenu_test.go`'s table fails
+  `TestEveryMenuFieldOfTheAppIsHeldToTheOneMenuRule`.
 - **A pane that holds the keys is always drawn**; every focus change goes through `App.refocus`.
 - **A window the terminal reports blurred draws no caret and no focus colour** (owner's 2026-11-18 ask).
   `tea.WithReportFocus` (DECSET 1004) delivers `BlurMsg`/`FocusMsg`; the zero value is focused, so a
@@ -622,8 +639,8 @@ One line each; the full argument is in the named file or `docs/notes/decisions.m
   lands after turn one of every agent) or **a message it took up mid-turn**. Declared as the prompt before one, a
   rewind is refused as an `unseen later turn` (`rewound:false`, `reason:"unseen_later_turn"`; 2.1.288 to 2.1.356).
   `RewindTargets` returns the tip beside the
-  prompts (`RewindLastSeen` on the reply) and the picker sends it; the command and the absorbed message are never
-  targets (`core.IsLocalCommandRecord`, `localCommandTip`).
+  prompts (`RewindLastSeen` on the reply) and the picker sends it; the command, the absorbed message and a message
+  the manager sent (`rpc.ManagerSent`) are never targets (`core.IsLocalCommandRecord`, `localCommandTip`).
 - The on-disk transcript is an append-only tree; `core.ActiveBranch` walks `parentUuid` from the live
   leaf. A marker's leaf is the last user or assistant record before the cut (`null` for a rewind to the first
   prompt), not the parent of the prompt sent next, so the walk first hops the attachment and system records claude
@@ -860,7 +877,8 @@ One line each; the full argument is in the named file or `docs/notes/decisions.m
   before; nothing keys on a version. **A tail reads working, so it is claude's, not idle's, to act on**: `esc esc` does not
   open the rewind picker, a file restore and a fork are refused as mid-turn, and `/pause` interrupts it, which stops the
   subagent and its shell (an `esc` already sent an interrupt whatever the state); and a `⌃Q` over one marks it working, so
-  the reopen sends it one `continue` where it used to come back idle with nothing sent. The window follows the report unchanged: a subagent's tail draws the working line through the result and
+  the reopen sends it one `continue` where it used to come back idle with nothing sent; and **the daemon's own resume `continue`
+  waits for such a turn too, one that began after the stop (`betweenTurnsLocked`; claude's idle word nudges it: BUG-109). The window follows the report unchanged: a subagent's tail draws the working line through the result and
   one done line at idle that counts all of it, and a self-started turn draws a working line and a done line of its
   own. `CLAUDE_CODE_BG_TASKS_REPORT_RUNNING` is left unset (no effect at 2.1.357). `internal/daemon/claudestate.go`,
   `decisions.md` (2026-12-23), findings `docs/superpowers/notes/2026-12-23-session-state-findings.md`.
@@ -947,9 +965,10 @@ One line each; the full argument is in the named file or `docs/notes/decisions.m
   broadcast, or was stamped by a room send (`roomprovenance.go`: the uuid Wake stamps is the one on
   disk; a send marked as reaching one session - a direct `@name` (`@manager` too, BUG-94), the manager's default turn - comes
   back in that session's thread, a team send in its members', **and a broadcast in the threads of the sessions that
-  hold it**); agent prose is restored only inside a public turn. **In the restore, a record claude wrote that nobody typed - a compaction's summary, a local command's output - is no turn** (`core.Event.Generated`, set by the airlock; `roomHistoryLines` leaves it out, so it neither closes a public turn nor passes for a broadcast, BUG-103; a summary inside a turn claude started itself stays that turn's start). **A conversation reads it the same way** (BUG-117): drawn under the transcript's label, never recalled by `↑`, never found by `/search`; the rewind picker still lists it (needs a live probe, BUG-99's `promptTarget`). **A turn the manager's tools sent carries its own mark**
+  hold it**); agent prose is restored only inside a public turn. **In the restore, a record claude wrote that nobody typed - a compaction's summary, a local command's output - is no turn** (`core.Event.Generated`, set by the airlock; `roomHistoryLines` leaves it out, so it neither closes a public turn nor passes for a broadcast, BUG-103; a summary inside a turn claude started itself stays that turn's start). **A conversation reads it the same way** (BUG-117): drawn under the transcript's label, never recalled by `↑`, never found by `/search`; the rewind picker still lists it (`promptTarget` reads no `Generated`; whether claude counts a summary as a turn there needs a live probe). **A turn the manager's tools sent carries its own mark**
   (`rpc.MessageManager`) and is drawn, live and restored, as the manager's message to the agent that got it, `↪ manager →
-  kit`, never as the operator's; **a turn found in two or more transcripts with no mark, from 2026-10-01 on, is drawn
+  kit`, never as the operator's - **and a conversation draws it the same way, open or reopened, as a peer line from the
+  manager, which `↑` and the rewind picker leave out** (`withManagerPeers`, `promptTarget`; BUG-99); **a turn found in two or more transcripts with no mark, from 2026-10-01 on, is drawn
   `↪ sender unknown → kit, lee`** - "you" is claimed only with proof (`managersend.go`, BUG-91, `decisions.md` 2026-12-28). A record in two transcripts (same uuid, `Event.MessageID`) is a fork's copy, drawn once
   (`forkCopies`); the daemon also leaves a fork's inherited records out of its room history
   (`inheritedBy`), so forks are asked like any session.
@@ -1035,7 +1054,7 @@ One line each; the full argument is in the named file or `docs/notes/decisions.m
   `/clear`, a merge or a re-wrap re-derives it. The time is `stampTime` in the window's zone (#323). `↑ N new since 3:25pm ·
   /since jumps there` stands on the transcript's first row while the rule is above the view **and no key or click has come since it was drawn**
   (a refocus is no input, and nor is a wheel notch, a drag or a paste: they only keep the reader from being idle); `/since` goes to the rule and, from near it, back to the newest line; both rows cover a transcript row and add none.
-  **B:** the away picker, a `Picker` over the composer - a row per agent since the rule (the first line of its newest message, `⚠ … waiting on you` first, the peers' talk
+  **B:** the away picker, a `Picker` over the composer - a row per agent since the rule (the first line of its newest message with a list's mark taken off, `awayWords`, `⚠ … waiting on you` first, the peers' talk
   in one row), ↵ opens the agent through `openedBy`, `l` goes to the rule - opened by `/away`, or by a `FocusMsg` after a blur of `awayAfter` or more
   over a free pane (`paneFree`: main chat or a team's chat, a box with nothing in it, no card, none of `closeModalsExcept`'s menus, neither the board nor the
   sidebar's search bar) and only when the newest rule was drawn during that blur, never over a draft; a typed key that healed a missed report is not a refocus. **`End` and `Home` on an empty box** are `App.toNewest` and `App.jumpSent` (`/sent` too): the last
@@ -1059,7 +1078,10 @@ One line each; the full argument is in the named file or `docs/notes/decisions.m
   Muted; `⌃E` or a click opens it (`peerfold.go`). **A conversation draws its own agent's
   `SendMessage` the same way**, `↪ <agent> → <recipient>` and the words, every pane (`dm_blocks.go`'s
   `sentBlock`; a delivered send's receipt is hidden, a failed one's error shows), and the room draws any
-  agent's send to a session outside the fleet (`observe.go`'s `withSend`). **A send by address** - the
+  agent's send to a session outside the fleet (`observe.go`'s `withSend`) **and says under it when its result is a refusal
+  or anything but the delivery receipt**, one `⚠ <sender> → <to> not delivered: <reason>` line (the reason cut at 300 cells), live only
+  (`sendfailed.go`, BUG-102). A restored peer message heads its sender as the fleet agent of that from-name, so it is in
+  that agent's thread too (`withSenders`, BUG-101). **A send by address** - the
   `uds:` socket a reply copies from the message it answers, or `name [ref]` - is named by the daemon from
   Claude Code's session registry (`daemon/sendto.go`): one to a fleet agent is left to that agent's own
   stream, as a send by name is, and any other is headed by the registry's name. A reopened conversation
@@ -1078,7 +1100,7 @@ One line each; the full argument is in the named file or `docs/notes/decisions.m
   !cmd` run in that agent's `Cwd` and reach it (a parked one runs and says so), `@team`/`@all` are refused, a
   bare `!cmd` reaches nobody; the room draws it as `@who !cmd` on the operator's own row with what it printed folded
   under it (three rows and a pointer, `⌃E` or a click opens; `… exited N` stays drawn; owner's 2026-11-18 ask), and a reopened
-  room draws a room-aimed one the same way (`roombang.go`). The record reads back off disk as the same echoed block. `bangapp.go`, `decisions.md` (2026-10-25).
+  room draws a room-aimed one the same way (`roombang.go`). The record reads back off disk as the same echoed block. `bangapp.go`, `decisions.md` (2026-10-25). **The group kill after a bang waits out an `EPERM` (macOS answers it for a group of zombies) for at most 250 ms before saying the reclaim failed** (`killGroupSettled`, BUG-113); every caller runs off the draw goroutine.
 - **Completion offers and never routes; `⇥` and `↵` accept the cursored offer** (owner, 2026-10-12,
   reversing 2026-09-27's "never takes `↵`"). `↵` accepts only while that changes the draft, so a word
   typed in full (`/clear`; `@manager` where Wake reads it - the room's leading mention, an `@who`
@@ -1117,6 +1139,7 @@ One line each; the full argument is in the named file or `docs/notes/decisions.m
 **Cards and asks**
 - **An ask belongs to its agent's conversation; the room draws none** (`Cards.For`, `App.cardOf`).
   The roster row (which says what it asks, `rosterask.go`), the strip's `N need you` and `⌃X` announce it. Nothing on that wire times out.
+  **It goes with its process**: an agent that ends or parks holds no ask to report or replay (`finish` clears them, BUG-108).
 - **A pane drawing a card scrolls as one page** (owner's 2026-10-20 ask): the wheel slides the card and
   composer off the bottom and pulls the older transcript in at the top. **A card the pane cannot hold
   opens on its foot** (owner's 2026-11-02 ruling, reversing 2026-10-20's top): the key line and the rows
@@ -1247,7 +1270,7 @@ yet says so in bold.**
 | Slash commands | `internal/ui/slash.go` · `slashtables.go` (the room's, target and bare-only command tables) · `slashhelp.go` (each command's help line and menu line) · `help.go`/`helpcontent.go`/`helpdraw.go` (`/wake-help`) · `statuscmd.go` · `friendsmenu.go` (`/friends`) · `fleetname.go` (`/wake-name`) · `new.go`/`newflags.go` · `resume.go`/`resumepicker.go`/`resumefill.go` (the picker's rows read behind it)/`resumeticks.go` (its ticks, `⌃A`, the cap; pty test `cmd/wake/resumeticksscreen_unix_test.go`) · `jumppicker.go` (`⌃F` and `/jump`; pty test `cmd/wake/jumpscreen_unix_test.go`) · `searchbox.go`, `searchboxdraw.go`, `searchland.go` (`/search`: the box, its rows, and landing on a hit; pty test `cmd/wake/searchscreen_unix_test.go`) · `queryedit.go` (the jump box's and `/resume`'s filter line: caret, edit keys, paste at the caret) · `fork.go` (`/fork`) · `chatcmd.go` (`/chat`) · `agentfind.go` (finding an agent by its name) · `quit.go` · `teamverbs.go` (a team's park, quit and resume; pty test `cmd/wake/teamverbsscreen_unix_test.go`) · `quitconfirm.go` (the team-quit confirm, drawn as a card) · `choicepicker.go` (`/model` and `/effort`: rows, filter, tick, keys; pty tests `cmd/wake/modelmenuscreen_unix_test.go`, `pickerscreen_unix_test.go`) · `pickerecho.go` (how a pick is drawn in main chat and a team's chat, and the typed form's echo they share; pty test `cmd/wake/pickechoscreen_unix_test.go`) · `querybox.go` (the frame `⌃F` and those menus share) · `service.go` · `adopt.go` · `color.go` · `team.go` (`/team`, `leave`; pty test `cmd/wake/severalteamsscreen_unix_test.go`) · `board.go` · `authapp.go` (`core.AuthStatusArgs` is shared by its check and the daemon's one-shot) · `signin.go` (the not-signed-in pin; pty test `cmd/wake/signinscreen_unix_test.go`) · `reauth.go` · `apirecover.go` · `picker.go` · `statusmemory.go` (`/status`'s memory rows) · `teampause.go` (`/pause`; pty test `cmd/wake/teampausescreen_unix_test.go`) · `prsmenu.go`, `prsrows.go`, `prsdraw.go`, `openurl.go` (`/prs`; pty test `cmd/wake/prsmenuscreen_unix_test.go`, its fake gh `fakegh_test.go`) · `usagemenu.go`, `usagedraw.go` (`/usage`; daemon `spend.go`, `usageask.go`; rpc `usage.go`; core `plan.go`; pty test `cmd/wake/usagemenuscreen_unix_test.go`) |
 | Legend, arms, escape, rewind | `internal/ui/legend.go` · `detach.go` · `escape.go` · `rewind.go` · `rewindmenu.go` (the code/conversation step) · `prompts.go` · `mode.go` · `bypass.go` (the confirm before plan and bypass for an opted-in agent, its marker; pty test `cmd/wake/bypassscreen_unix_test.go`, fixtures `testdata/stream/mode-bypass-*.jsonl`) · frames `internal/rpc/rewind.go` · daemon `rewindtargets.go`, `rewindfiles.go`, `rewindmarker.go` · findings `docs/superpowers/notes/2026-10-02-file-rewind-findings.md` |
 | Cards | `internal/ui/cards.go` · `cards_blocks.go` · `cardkeys.go` · `cardsteps.go` · `cardreview.go` · `cardanswer.go` · `cardmulti.go` (a multi-select question's ticks) · `cardroom.go` · `pagescroll.go` (the page a card scrolls with its pane) · the box every card is drawn in, `titledbox.go` and `cardFrame` (`cards_blocks.go`): its right wall and its key line's room, `cardwall_test.go` · pty tests `cmd/wake/cardscrollscreen_unix_test.go`, `cardwallscreen_unix_test.go` |
-| Room | `internal/ui/managersend.go` (the manager's marked sends as its lines, a turn no mark vouches for) · `internal/ui/chat.go` (`roomName`, `Room.name` and `Room.title`: the one place the room's name and its filter forms are composed; tests `roomtitle_test.go`, pty `cmd/wake/maintitlescreen_unix_test.go`; the words an operator and a model read, pinned by their text in `internal/ui/mainchatwords_test.go`, `internal/mcp/mainchatwords_test.go` and `internal/daemon/manager_test.go`, and held tree-wide by `internal/core/mainchatword_test.go` (strings) and `mainchatdocs_test.go` (README, manual)) · `teamchat.go` (a team's chat: pane id, seed, open, close, `roomAt`, `chatTeam`) · `teamchatroute.go` (`teamDraft`, the empty-team refusal) · `roomselection.go` (`withRoomIn`, `eachRoom`) · `chat_blocks.go` · `peerfold.go` (a peer message's fold, the DM's too, and an agent's long reply's) · `roomfold.go` (`/groupchat-fold`) · `roomhistory.go` · `roomprovenance.go` · `roomfocus.go` · `roomfilter.go` · `roomchannel.go` (the channel a roster header picks) · `roomclear.go` (the room's `/clear`) · `roomtrim.go` (the cap, the chunk, the trim's notice and `reclaimOldest`) · `roomresumefold.go` (an agent's repeated resumes, folded) · `roomresumestate.go` (how a live resume's line is told) · `roomlinemoves.go` (where each line's rows sit, and how a rebuild moves them) · pty tests `cmd/wake/roomresumefoldscreen_unix_test.go`, `loginresumescreen_unix_test.go`, `roomtrimscreen_unix_test.go`, `foldscreen_unix_test.go` (a long reply folded, opened, `/groupchat-fold`; its agent is `fakeagentlongreply_test.go`), `teamchatscreen_unix_test.go`, `newinchatscreen_unix_test.go` (`/new` in a team chat) and `noteamchatscreen_unix_test.go` (the no-team chat; its agent, `fakeagentchatter_test.go`, paces its burst: unpaced, the daemon drops frames) |
+| Room | `internal/ui/managersend.go` (the manager's marked sends as its lines, a turn no mark vouches for, a restored peer line's sender) · `roomrekey.go` (a re-keyed agent's lines moved to its new id) · `sendfailed.go` (a drawn send's refusal) · `internal/ui/chat.go` (`roomName`, `Room.name` and `Room.title`: the one place the room's name and its filter forms are composed; tests `roomtitle_test.go`, pty `cmd/wake/maintitlescreen_unix_test.go`; the words an operator and a model read, pinned by their text in `internal/ui/mainchatwords_test.go`, `internal/mcp/mainchatwords_test.go` and `internal/daemon/manager_test.go`, and held tree-wide by `internal/core/mainchatword_test.go` (strings) and `mainchatdocs_test.go` (README, manual)) · `teamchat.go` (a team's chat: pane id, seed, open, close, `roomAt`, `chatTeam`) · `teamchatroute.go` (`teamDraft`, the empty-team refusal) · `roomselection.go` (`withRoomIn`, `eachRoom`) · `chat_blocks.go` · `peerfold.go` (a peer message's fold, the DM's too, and an agent's long reply's) · `roomfold.go` (`/groupchat-fold`) · `roomhistory.go` · `roomprovenance.go` · `roomfocus.go` · `roomfilter.go` · `roomchannel.go` (the channel a roster header picks) · `roomclear.go` (the room's `/clear`) · `roomtrim.go` (the cap, the chunk, the trim's notice and `reclaimOldest`) · `roomresumefold.go` (an agent's repeated resumes, folded) · `roomresumestate.go` (how a live resume's line is told) · `roomlinemoves.go` (where each line's rows sit, and how a rebuild moves them) · pty tests `cmd/wake/roomresumefoldscreen_unix_test.go`, `loginresumescreen_unix_test.go`, `roomtrimscreen_unix_test.go`, `foldscreen_unix_test.go` (a long reply folded, opened, `/groupchat-fold`; its agent is `fakeagentlongreply_test.go`), `teamchatscreen_unix_test.go`, `newinchatscreen_unix_test.go` (`/new` in a team chat) and `noteamchatscreen_unix_test.go` (the no-team chat; its agent, `fakeagentchatter_test.go`, paces its burst: unpaced, the daemon drops frames) |
 | DM | `internal/ui/dm.go` · `dm_blocks.go` · `dmtranscript.go` · `dmretention.go` · `dmbeat.go` · `partial.go` · `partialchunks.go` (the preview's finished blocks and the synced rule) · `previewrows.go` (the answer's rows under the transcript's last line) · `toolblocks.go` · `rollup.go` · `checklist.go`/`checklistpin.go` · `followbanner.go` · `compacting.go` · `loop.go` · `subretention.go` (the bound on a dispatch's frames) · `dmbookmark.go` · `dmwindow.go` · `dmload.go` · `dmposition.go` (a closed conversation's bookmark, its page window, loading older) |
 | Times on messages | `internal/ui/stamps.go` (the style, the text of a time, the head's stamp) · `stampzone.go` (a zone word to a location, `time/tzdata` embedded) · `stampsroom.go` (main chat's and a team chat's heads) · `stampsdm.go` (your turn's head in a conversation) · `stampscmd.go` (`/timestamps`, `Timestamps`, the ordered keep) · `cmd/wake/timestamps.go` (the machine's `~/.wake/timestamps.json`, `WAKE_TIMESTAMPS_FILE`) · `cmd/wake/statefile.go` (the one reader and writer of the machine's small state files, friends.json's too) · pty test `cmd/wake/timestampsscreen_unix_test.go` |
 | Catching up | `internal/ui/presence.go` (where the reader is: last input, blur, refocus; `WithAwayAfter`) · `roomrule.go` ("you left off here" in a chat: the anchors, `earned`, `ruleAbove`) · `roomcatchup.go` (the count banner, the pointer row, `/since`, the marks cache) · `awaypicker.go` (`/away`, the refocus offer, `l`) · `lastsent.go` (`Home`, `End`, `/sent`) · `followbanner.go`'s `toNewest` and `bannerRow` · `cmd/wake/awayafter.go` (`WAKE_AWAY_AFTER`) · pty test `cmd/wake/catchupscreen_unix_test.go` (its agent `fakeagentcatchup_test.go`) |

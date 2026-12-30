@@ -168,21 +168,27 @@ func (a App) observe(sessionID string, ev core.Event) App {
 			a = a.eachRoom(func(r Room) Room { return r.Append(e, agent) })
 		}
 	}
-	a = a.withSend(sessionID, ev, agent)
+	a = a.withSend(sessionID, ev, agent).withSendOutcome(sessionID, ev)
 	a = a.withManagerStart(sessionID, ev, agent)
+	dmEv := ev
+	if isManagerSend(ev) {
+		// The replayed frame of a message the manager sent: the conversation draws it
+		// as the manager's peer line, as a reopened one does (managersend.go).
+		dmEv = a.asManagerPeer(ev)
+	}
 	if dm, ok := a.dms[sessionID]; ok && !a.wants(sessionID, ev) {
 		// A token for a pane nobody is looking at: it never gets it, so it cannot
 		// vouch for the block it is in (partialchunks.go).
 		a = a.unsynced(sessionID)
-	} else if ok && !replayedUserEcho(ev) {
+	} else if ok && !replayedUserEcho(dmEv) {
 		// Named from the fold above, which has already seen this frame - an
 		// ending says what it ended only once the row is consulted. The rows
 		// are carried across in the same write rather than a second one, and
 		// held rather than projected per draw: chromeHeight counts them, so a
 		// stored DM that does not have them re-sizes on every frame.
-		a = a.withDM(sessionID, dm.Append(a.fleet.named(sessionID, ev)))
+		a = a.withDM(sessionID, dm.Append(a.fleet.named(sessionID, dmEv)))
 	}
-	a = a.foldBoard(sessionID, ev)
+	a = a.foldBoard(sessionID, dmEv)
 	return a.settleHeld(sessionID, ev)
 }
 
@@ -207,7 +213,10 @@ func (a App) withSend(sessionID string, ev core.Event, from Agent) App {
 		return a
 	}
 	peer := core.Event{Kind: core.KindCrossSession, SessionID: sessionID, Text: t.Send.Text}
-	to := Agent{Name: cmp.Or(t.Send.ToName, t.Send.To)}
+	to := Agent{Name: plainWords(cmp.Or(t.Send.ToName, t.Send.To))} // the model's own words reach two lines
+	if t.ID != "" {
+		a = a.withDrawnSend(drawnSend{session: sessionID, call: t.ID, send: t.Send, from: from, to: to})
+	}
 	return a.eachRoom(func(r Room) Room { return r.appendPeer(peer, from, to) })
 }
 
@@ -254,8 +263,9 @@ func pruneRoomAsked(asked map[[2]string]struct{}, st *rpc.Status) map[[2]string]
 // --replay-user-messages replays every inbound user message on the stream, so
 // without this the DM's live feed fills with echoes: the operator's own sends
 // (sendDM already drew the local echo - a second copy double-renders, and the
-// DM does not de-duplicate), the manager's sends, and Claude's own user-frame
-// echoes. The room already drops all of these (fold's typedByHand), and the DM
+// DM does not de-duplicate), and Claude's own user-frame echoes. A manager's send
+// has no local echo, so observe turns its replayed frame into the manager's peer
+// line before this asks (managersend.go). The room already drops all of these (fold's typedByHand), and the DM
 // live feed is the same conversation, so it drops them too and stays what it
 // was before the flag - the single-source rule core/event.go's Echoed comment
 // reserves for the App that owns the local echo.

@@ -286,7 +286,7 @@ func listen(socket string) (net.Listener, error) {
 // daemon that stayed in the TUI's process group would die with the ^C that is
 // supposed to mean "detach". That is the whole product in one flag.
 //
-// # A connection this returns can be silent for up to quitGrace + shutdownWait
+// # A connection this returns can be silent for up to quitGrace + keptEndWait + shutdownWait
 //
 // The ordinary motion "quit, then start again" now blocks, and the next caller
 // should know why rather than rediscover it. A quitting daemon holds its
@@ -323,7 +323,7 @@ func listen(socket string) (net.Listener, error) {
 // sessions on the way out, which takes as long as N stops take. It does not
 // move the edge, because all of it happens inside shutdown() and shutdown()
 // returns before any of these defers run - and the wait it lengthens is the
-// same quitGrace + shutdownWait the paragraph above already bounds.
+// same quitGrace + keptEndWait + shutdownWait the paragraph above already bounds.
 //
 // Building that wait is cmd/wake's job (Task 10), not this function's - it is
 // a policy about how long a person is willing to stare at a terminal, and it
