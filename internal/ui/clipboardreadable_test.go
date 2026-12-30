@@ -2,6 +2,9 @@ package ui
 
 import (
 	"errors"
+	"os"
+	"path/filepath"
+	"runtime"
 	"testing"
 )
 
@@ -39,6 +42,8 @@ func TestTheClipboardIsReadableWhereTheReaderHasATool(t *testing.T) {
 		{"a Mac without osascript", "darwin", env(), has(), false},
 		{"Wayland with wl-paste", "linux", env("WAYLAND_DISPLAY"), has("wl-paste"), true},
 		{"X with xclip", "linux", env("DISPLAY"), has("xclip"), true},
+		{"both displays and only xclip (XWayland)", "linux", env("WAYLAND_DISPLAY", "DISPLAY"), has("xclip"), true},
+		{"both displays and only wl-paste", "linux", env("WAYLAND_DISPLAY", "DISPLAY"), has("wl-paste"), true},
 		{"Wayland with only xclip, and no X", "linux", env("WAYLAND_DISPLAY"), has("xclip"), false},
 		{"a display and no tool", "linux", env("DISPLAY"), has(), false},
 		{"a tool and no display", "linux", env(), has("wl-paste", "xclip"), false},
@@ -47,5 +52,34 @@ func TestTheClipboardIsReadableWhereTheReaderHasATool(t *testing.T) {
 		if got := clipboardImageReadable(tc.goos, tc.env, tc.look); got != tc.want {
 			t.Errorf("%s: readable = %v, want %v", tc.name, got, tc.want)
 		}
+	}
+}
+
+// The wrapper a person's machine goes through reads this process's PATH and environment, so a
+// tool on the PATH is what makes it true; the table above holds the rules.
+func TestTheRealCheckLooksAtThisMachinesPathAndEnvironment(t *testing.T) {
+	tool, display := macClipboardTool, ""
+	switch runtime.GOOS {
+	case "darwin":
+	case "linux":
+		tool, display = "wl-paste", "WAYLAND_DISPLAY"
+	default:
+		t.Skip("the reader exists for a Mac and Linux only")
+	}
+	dir := t.TempDir()
+	t.Setenv("PATH", dir)
+	t.Setenv("WAYLAND_DISPLAY", "")
+	t.Setenv("DISPLAY", "")
+	if ClipboardImageReadable() {
+		t.Fatal("readable with no clipboard tool on the PATH")
+	}
+	if err := os.WriteFile(filepath.Join(dir, tool), []byte("#!/bin/sh\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if display != "" {
+		t.Setenv(display, "wake-test")
+	}
+	if !ClipboardImageReadable() {
+		t.Errorf("not readable with %s on the PATH", tool)
 	}
 }

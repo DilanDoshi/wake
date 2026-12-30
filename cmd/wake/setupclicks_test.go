@@ -565,9 +565,10 @@ func TestSetupTerminalEndsBySayingHowToPasteAnImage(t *testing.T) {
 		if !strings.HasSuffix(strings.TrimSpace(s), termsetup.PasteNote(readable)) {
 			t.Errorf("readable %v: the paste note is not the last thing said:\n%s", readable, s)
 		}
-		for _, args := range [][]string{{"--undo"}, {"--check-clicks"}} {
+		for _, args := range [][]string{{"--undo"}, {"--check-clicks"}, {"--check-paste"}} {
 			out.Reset()
 			installFakeCheck(t, true)
+			installFakePasteCheck(t, true)
 			if err := runSetupTerminal(args, strings.NewReader(""), &out); err != nil {
 				t.Fatal(err)
 			}

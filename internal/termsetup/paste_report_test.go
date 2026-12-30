@@ -59,7 +59,7 @@ func TestThePasteReportSaysWhatArrivedAndWhatWakeDoesWithIt(t *testing.T) {
 			unwant: []string{"attaches the image once"},
 		},
 		{
-			name: "a terminal that sends nothing for ⌘V, in a build with no reader",
+			name: "a terminal that sends nothing for ⌘V, where Wake cannot read the clipboard",
 			p:    arrivals(none, one(aByte)),
 			want: []string{"✘ ⌘V with an image", "nothing arrived", "drag the file", "✘ ⌃V", "a ⌃V key", "no way to read an image off this machine's clipboard"},
 			unwant: []string{
@@ -67,7 +67,7 @@ func TestThePasteReportSaysWhatArrivedAndWhatWakeDoesWithIt(t *testing.T) {
 			},
 		},
 		{
-			name:   "the same, in a build that reads the clipboard",
+			name:   "the same, where Wake can read the clipboard",
 			p:      arrivals(none, one(aByte)),
 			reads:  true,
 			want:   []string{"✘ ⌘V with an image", "nothing arrived", "paste a copied image with ⌃V", "✔ ⌃V", "pastes the clipboard's image"},
@@ -111,7 +111,7 @@ func TestThePasteReportSaysWhatArrivedAndWhatWakeDoesWithIt(t *testing.T) {
 			unwant: []string{"instead:"},
 		},
 		{
-			name:   "⌃V is not the way when it did not arrive, even in a build that reads the clipboard",
+			name:   "⌃V is not the way when it did not arrive, even where Wake can read the clipboard",
 			p:      arrivals(none, none),
 			reads:  true,
 			want:   []string{"✘ ⌘V with an image", "drag the file"},
@@ -223,10 +223,13 @@ func TestAnEarlyEndLeavesTheUnaskedPastesNotChecked(t *testing.T) {
 // person to a Ctrl+V that would only paste text.
 func TestThePasteNoteSaysHowToPasteAnImageWhereItCanBeRead(t *testing.T) {
 	got := PasteNote(true)
-	for _, want := range []string{"paste an image with Ctrl+V", "--check-paste"} {
+	for _, want := range []string{"paste an image with Ctrl+V", "--check-paste", "turns the image into a file path (cmux does)"} {
 		if !strings.Contains(got, want) {
 			t.Errorf("the note does not say %q: %q", want, got)
 		}
+	}
+	if strings.Contains(got, "anywhere") {
+		t.Errorf("the note says Ctrl+V works anywhere, which the check can show it does not: %q", got)
 	}
 	if strings.ContainsAny(got, "\n\r") || strings.Count(got, "`")%2 != 0 {
 		t.Errorf("the note is not one line with its backticks closed: %q", got)
@@ -238,7 +241,7 @@ func TestThePasteNoteDoesNotSendYouToACtrlVThatCannotPasteAnImage(t *testing.T) 
 	if strings.Contains(got, "paste an image with Ctrl+V") {
 		t.Errorf("the note sends the person to Ctrl+V where Wake cannot read an image: %q", got)
 	}
-	for _, want := range []string{"Ctrl+V cannot read one", "wl-clipboard or xclip", "--check-paste"} {
+	for _, want := range []string{"Ctrl+V cannot read one", "wl-clipboard or xclip", "--check-paste", "turns the image into a file path (cmux does)"} {
 		if !strings.Contains(got, want) {
 			t.Errorf("the note does not say %q: %q", want, got)
 		}

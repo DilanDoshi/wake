@@ -24,7 +24,7 @@ func PasteNote(readsClipboard bool) string {
 	const lead = "pasting an image: \u2318V does it where your terminal turns the image into a file path (cmux does)"
 	const tail = "`wake setup-terminal --check-paste` shows what yours sends."
 	if readsClipboard {
-		return lead + "; anywhere, paste an image with Ctrl+V. " + tail
+		return lead + "; otherwise, paste an image with Ctrl+V. " + tail
 	}
 	return lead + "; Ctrl+V cannot read one off this machine's clipboard (on Linux it needs wl-clipboard or xclip and a display). " + tail
 }
@@ -68,7 +68,7 @@ func pasteVerdict(k PasteKind, seen PasteSeen, readsClipboard bool) (bool, strin
 	return attaches(seen, readsClipboard), words + "; " + pasteMeaning(seen, readsClipboard)
 }
 
-// attaches is whether what arrived for a paste attaches an image in this build: a path
+// attaches is whether what arrived for a paste attaches an image on this machine: a path
 // (the drop's), or the ⌃V key where a reader reads the clipboard. A tick means this, so
 // the same words under ⌘V and under ⌃V get the same mark. The path is judged by its shape,
 // as the drop first does; a file that cannot be read is told when it is dropped.

@@ -347,3 +347,18 @@ func TestALongArrivalIsCutWithAnEllipsisInANarrowWindow(t *testing.T) {
 		t.Errorf("the ⌘V step's arrival is not cut with an ellipsis: %q", cut)
 	}
 }
+
+// Unstubbed, the verb asks the machine: the fake clipboard tools (the ones a pty test puts
+// on the PATH) make it true, and an empty PATH makes it false.
+func TestTheVerbAsksTheMachineByDefault(t *testing.T) {
+	withFakeClipboard(t)
+	if !clipboardImageReadable() {
+		t.Error("not readable with the clipboard tools on the PATH")
+	}
+	t.Setenv("PATH", t.TempDir())
+	t.Setenv("WAYLAND_DISPLAY", "")
+	t.Setenv("DISPLAY", "")
+	if clipboardImageReadable() {
+		t.Error("readable with no clipboard tool on the PATH")
+	}
+}

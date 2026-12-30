@@ -207,6 +207,9 @@ func TestVSCodeStepsSayWhereOptionIsMadeMeta(t *testing.T) {
 			t.Errorf("VS Code's steps do not say %q:\n%s", want, joined)
 		}
 	}
+	if hint := InfoFor(VSCode).ReloadHint; !strings.Contains(hint, "settings.json") {
+		t.Errorf("the reload hint does not name settings.json: %q", hint)
+	}
 	if !slices.Contains(steps, snippet(`"terminal.integrated.macOptionIsMeta": true`)) {
 		t.Errorf("the setting is not a step of its own, so it is not printed whole at every width:\n%s", joined)
 	}

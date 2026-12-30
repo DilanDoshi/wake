@@ -179,5 +179,8 @@ func TestThePromptSaysHowToPasteAnImageOnlyWhereTheClipboardCanBeRead(t *testing
 		if got := strings.Contains(n.Text, "paste an image with Ctrl+V"); got != readable {
 			t.Errorf("readable %v: the notice says to paste with Ctrl+V = %v: %q", readable, got, n.Text)
 		}
+		if !readable && strings.Contains(n.Text, "Ctrl+V") {
+			t.Errorf("the notice promises Ctrl+V where Wake cannot read an image: %q", n.Text)
+		}
 	}
 }
