@@ -99,6 +99,7 @@ var frameKinds = map[string]string{
 	"FrameSaveWorkflow":       FrameSaveWorkflow,
 	"FrameWorkflowSaved":      FrameWorkflowSaved,
 	"FrameCloudHome":          FrameCloudHome,
+	"FrameCloudWatch":         FrameCloudWatch,
 	"FrameCloudConfig":        FrameCloudConfig,
 }
 

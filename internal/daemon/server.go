@@ -93,13 +93,14 @@ type server struct {
 	// roster and board draw their sections. Maintained and shipped by orderTeams
 	// (team.go); held here rather than derived by a client because only the daemon
 	// sees the whole fleet. Not persisted - see the teams spec.
-	teamOrder []string
-	peers     peerBook   // the /list-agents run in flight and its askers; its own lock
-	limits    limitWatch // resuming agents a usage limit stopped; its own lock
-	usage     usageBook  // the account's newest plan readings; its own lock
-	planRun   planRun    // /usage's one-shot in flight and its askers; its own lock
-	spend     spendBook  // each agent's turns and tokens, in memory; its own lock
-	prBook    prBook     // what GitHub last said of each pull request the fleet named, in memory (prbook.go); its own lock
+	teamOrder   []string
+	peers       peerBook   // the /list-agents run in flight and its askers; its own lock
+	limits      limitWatch // resuming agents a usage limit stopped; its own lock
+	usage       usageBook  // the account's newest plan readings; its own lock
+	planRun     planRun    // /usage's one-shot in flight and its askers; its own lock
+	spend       spendBook  // each agent's turns and tokens, in memory; its own lock
+	prBook      prBook     // what GitHub last said of each pull request the fleet named, in memory (prbook.go); its own lock
+	cloudAgents cloudSet   // the fleet's cloud agents (cloud.go); its own lock
 
 	// prSlots are the gh processes this daemon may run at once (prAsksAtOnce), and life is what a daemon's own asks
 	// run under: cancelled as shutdown begins, so none outlives it.
@@ -352,6 +353,7 @@ func (s *server) quitReason() quitVerb {
 // mind halfway through a fleet.
 func (s *server) shutdown() error {
 	s.stopLife() // a gh an ask has running is killed with the rest
+	s.cloud().runner.Close()
 	verb := s.quitReason()
 	agents := s.takeAgents()
 	if verb == quitStop {
@@ -531,7 +533,7 @@ func (s *server) serveClient(ctx context.Context, c *client) {
 	// an early return parks that goroutine on a send for good. Ending this
 	// loop early means closing the connection, which is what c.close does.
 	for f := range frames {
-		s.dispatch(ctx, c, f)
+		s.route(ctx, c, f)
 	}
 	// A client that vanished is the ordinary case and reads as a clean end: an
 	// EOF, or on Linux a reset, which rpc.ReadFrames reads alike.

@@ -796,3 +796,19 @@ func (e Event) MessageStarted() bool { return e.Kind == KindMessageState && e.Te
 // MessageCancelled reports a message that will never run: taken back before
 // claude took it up (midturn-cancel.jsonl:32), or the running one an interrupt ended.
 func (e Event) MessageCancelled() bool { return e.Kind == KindMessageState && e.Text == "cancelled" }
+
+// DeliveredMessageStates are the lifecycle a message to a cloud session gets once
+// claude has taken it: started, then completed, since a cloud session has no wire
+// of Wake's to queue behind. Wake writes them itself because that session's own
+// frames never reach it (see daemon/cloudsend.go).
+func DeliveredMessageStates(messageID string) []Event {
+	return []Event{
+		{Kind: KindMessageState, Text: "started", MessageID: messageID},
+		{Kind: KindMessageState, Text: "completed", MessageID: messageID},
+	}
+}
+
+// RefusedMessageState is the lifecycle of a message a cloud session did not take.
+func RefusedMessageState(messageID string) Event {
+	return Event{Kind: KindMessageState, Text: "cancelled", MessageID: messageID}
+}

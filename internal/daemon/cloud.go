@@ -78,14 +78,22 @@ type cloudAgent struct {
 	seen    map[string]bool
 	sent    []cloudSent
 	reading bool // a copy-down is running
-	saved   string
+	// watchedAt is when a window last said it had this conversation on screen, and
+	// edge that its state changed since it was last read: the two reasons to copy it
+	// down again (cloudwatch.go).
+	watchedAt time.Time
+	edge      bool
+	saved     string    // the size of the copy last saved, so one is saved once
+	retryAt   time.Time // a copy that failed is not tried again before this
 }
 
 // cloudSet is every cloud agent of this fleet. Its lock is taken last and never
 // held across a process, a file read or a write to a client.
 type cloudSet struct {
-	once   sync.Once
-	mu     sync.Mutex
+	once sync.Once
+	mu   sync.Mutex
+	// sendMu serialises sends: two messages that swap places are two turns out of order.
+	sendMu sync.Mutex
 	path   string
 	dir    string // Wake's copies of cloud conversations, beside the socket
 	rows   map[string]*cloudAgent
@@ -110,7 +118,9 @@ func (s *server) cloud() *cloudSet {
 		c.runner = newCloudRunner(s)
 		for _, rec := range loadCloudBook(c.path) {
 			c.rows[rec.ID] = &cloudAgent{cloudRecord: rec, seen: map[string]bool{}}
-			s.names.reserve(rec.Name)
+			if _, err := s.names.claim(rec.Name); err != nil {
+				logf("wake: cloud agent %q cannot have its name back: %v", rec.Name, err)
+			}
 		}
 	})
 	return c

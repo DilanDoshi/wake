@@ -62,6 +62,8 @@ func (s *server) fleet() rpc.Status {
 		st.Sessions = append(st.Sessions, a.snapshot())
 		held[a.conversation()] = true
 	}
+	st.Sessions = append(st.Sessions, s.cloudSessions()...)
+	st.CloudSettings = s.cloud().cfg.load().report()
 	// What GitHub last said of each pull request, the word a window draws; the remembered endings too.
 	for i := range st.Sessions {
 		st.Sessions[i].PRs = s.prBook.joined(st.Sessions[i].PRs)
