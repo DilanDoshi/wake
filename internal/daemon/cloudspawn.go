@@ -175,7 +175,7 @@ func originRepo(dir string) string { return gitref.Origin(dir) }
 // session exists. A refusal is told to the window that asked and changes nothing.
 func (s *server) settleCloudModel(c *client, row *cloudAgent, f rpc.Frame) {
 	// The model was given at the start; the effort can only follow it.
-	for _, cmd := range []string{commandWith("/effort", f.Effort)} {
+	for _, cmd := range []string{commandWith(slashPrefix+"effort", f.Effort)} {
 		if cmd == "" {
 			continue
 		}

@@ -1595,7 +1595,7 @@ corpus captured at 2.1.226–2.1.329. A fixture's `init` names its version. Find
 - **Nothing parallel. No dead code.** A guard's domain is what can *arrive*.
 - **Immutable by default**, especially `attention` and `router`.
 - **Small files: 200–400 typical, 800 hard max.** The two largest non-test files are
-  `internal/core/vocabulary.go` at 798 and `internal/daemon/server.go` at 796 — derived by
+  `internal/daemon/server.go` at 799 and `internal/core/vocabulary.go` at 798 — derived by
   `TestCLAUDEmdNamesTheTwoLargestNonTestFiles`. Split by subject, never by line count.
 - **Functions under 50 lines. Nesting under 4 levels.**
 - **Handle every error explicitly.** A malformed JSON line logs and skips. Under a TUI, failures go

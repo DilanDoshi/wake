@@ -66,9 +66,9 @@ func (a *cloudAgent) noteCommand(text string) bool {
 		return false
 	}
 	switch words[0] {
-	case "/model":
+	case slashPrefix + "model":
 		a.Model = words[1]
-	case "/effort":
+	case slashPrefix + "effort":
 		a.Effort = words[1]
 	default:
 		return false
