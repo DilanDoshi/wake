@@ -31,6 +31,7 @@ import (
 
 	"github.com/DilanDoshi/wake/internal/core"
 	"github.com/DilanDoshi/wake/internal/termsetup"
+	"github.com/DilanDoshi/wake/internal/testtmp"
 )
 
 // screenTimeout bounds every wait for something to appear on screen. Generous,
@@ -54,7 +55,7 @@ var homeAtStart, homeWasSet = os.LookupEnv("HOME")
 func wakeBinary(t *testing.T) string {
 	t.Helper()
 	buildOnce.Do(func() {
-		buildDir, buildErr = os.MkdirTemp("", "wake-screen")
+		buildDir, buildErr = testtmp.New(testtmp.Screen)
 		if buildErr != nil {
 			return
 		}
