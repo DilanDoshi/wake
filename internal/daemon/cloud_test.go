@@ -536,3 +536,22 @@ func TestAStopForgetsTheCloudAgentsAndAParkKeepsThem(t *testing.T) {
 		})
 	}
 }
+
+func TestACloudAgentFromAnEarlierDaemonIsListedOnceAWindowAsks(t *testing.T) {
+	fake := installFakeCloud(t)
+	socket := tempSocket(t)
+	d := startDaemonOn(t, socket)
+	c := attach(t, d.socket)
+	id := attachCloud(t, c, "nora")
+	c.close()
+	d.stop(t)
+
+	fake.setRows(core.CloudRow{Name: "nora", State: core.CloudRunning})
+	d2 := startDaemonOn(t, socket)
+	c2 := attach(t, d2.socket)
+	c2.send(rpc.Frame{Kind: rpc.FrameStatus})
+	c2.await("working and known after a restart", func(f rpc.Frame) bool {
+		row, ok := statusRow(f, id)
+		return ok && row.State == rpc.StateWorking && row.Cloud.StateKnown
+	})
+}

@@ -22,6 +22,7 @@ func (s *server) replyStatus(c *client) {
 	defer s.reportMu.Unlock()
 	st := s.fleet()
 	c.enqueue(rpc.Frame{Kind: rpc.FrameStatusReply, Status: &st})
+	s.cloudKick() // a window that asks has come: cloud agents it can see are listed from now
 }
 
 // pushStatus is the same report sent unasked. It is never a reply.
