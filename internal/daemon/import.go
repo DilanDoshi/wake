@@ -208,8 +208,16 @@ func (s *server) heldRefusal(sourceID string) string {
 // second holder from none - so the sentence says that rather than implying the
 // coast is clear.
 func (s *server) explainHeldSource(sourceID string, why error) error {
+	// The edge a live row was cut with, not the report's reading of it (forkparent.go): the id
+	// that matters here is the one in the row's command line.
+	s.mu.Lock()
+	cutFrom := make(map[string]string, len(s.agents))
+	for id, a := range s.agents {
+		cutFrom[id] = a.parent
+	}
+	s.mu.Unlock()
 	for _, p := range s.fleet().Sessions {
-		if p.ParentID != sourceID {
+		if parent, live := cutFrom[p.ID]; (live && parent != sourceID) || (!live && p.ParentID != sourceID) {
 			continue
 		}
 		who := p.Name

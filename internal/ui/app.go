@@ -449,7 +449,8 @@ type App struct {
 	waking map[string]struct{}
 
 	// movedTo is where an agent a wake re-keyed went, by the id it was filed under:
-	// what names the old id (a fork's parent) follows it. Copy-on-write; see movedOnto.
+	// what names the old id (a history reply asked for before the wake) follows it.
+	// Copy-on-write; see movedOnto.
 	movedTo map[string]string
 
 	// modes is the permission mode this client believes each session is in,

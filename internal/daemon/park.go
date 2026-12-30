@@ -774,5 +774,7 @@ func (s *server) replaceParked(a, was *agent) bool {
 	delete(s.agents, was.id)
 	s.agents[a.id] = a
 	s.forgetLocked(a.id)
+	a.filed, a.parentFiled = was.filed, was.parentFiled // forkparent.go
+	was.filed.id = a.id
 	return true
 }
