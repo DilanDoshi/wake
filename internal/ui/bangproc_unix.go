@@ -16,19 +16,11 @@
 package ui
 
 import (
-	"errors"
 	"os"
 	"os/exec"
 	"syscall"
-	"time"
 
 	"github.com/DilanDoshi/wake/internal/core"
-)
-
-const (
-	// bangZombieWait is how long a group that answers EPERM is waited on, bangZombieStep the look between.
-	bangZombieWait = 250 * time.Millisecond
-	bangZombieStep = 5 * time.Millisecond
 )
 
 // bangSetGroup puts the shell in a new process group it leads, so bangKillGroup
@@ -65,7 +57,7 @@ func bangSetGroup(cmd *exec.Cmd) {
 // already finished" rather than as a failure to cancel, and core.KillGroup
 // already answers an empty group that way.
 //
-// It may wait up to bangZombieWait, so it runs only off the draw goroutine: inside
+// core.KillGroup may wait out an EPERM (BUG-113), so this runs only off the draw goroutine: inside
 // a tea.Cmd, or exec's own cancel goroutine, as every caller does.
 func bangKillGroup(cmd *exec.Cmd) error {
 	if cmd.Process == nil {
@@ -74,17 +66,5 @@ func bangKillGroup(cmd *exec.Cmd) error {
 	if cmd.SysProcAttr == nil || !cmd.SysProcAttr.Setpgid || cmd.SysProcAttr.Pgid != 0 {
 		return cmd.Process.Kill()
 	}
-	return killGroupSettled(cmd.Process.Pid)
-}
-
-// killGroupSettled is core.KillGroup with an EPERM waited out (BUG-113): macOS answers EPERM, not ESRCH, for a group
-// of only zombies, which go once their parent waits. It is not taken for "gone": it also means a member Wake may not
-// signal, and one that outlasts bangZombieWait is reported.
-func killGroupSettled(pgid int) error {
-	err := core.KillGroup(pgid)
-	for deadline := time.Now().Add(bangZombieWait); errors.Is(err, syscall.EPERM) && time.Now().Before(deadline); {
-		time.Sleep(bangZombieStep)
-		err = core.KillGroup(pgid)
-	}
-	return err
+	return core.KillGroup(cmd.Process.Pid)
 }
