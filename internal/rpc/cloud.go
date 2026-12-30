@@ -50,10 +50,8 @@ type CloudFrame struct {
 	// Task is the words that follow the instructions in a new session's first
 	// message. Empty starts the session waiting for its task as a next message.
 	Task string `json:"task,omitempty"`
-	// Repo and Environment are the repository (an owner/name) and the cloud
-	// environment a new session runs in; empty is the directory's own remote and
-	// the account's default.
-	Repo        string `json:"repo,omitempty"`
+	// Environment is the cloud environment a new session runs in; empty is the account's default. The
+	// repository is the directory's own remote (claude --cloud has no repository flag).
 	Environment string `json:"environment,omitempty"`
 	// Title is, with an attach, the title the session has in the cloud: the listing that
 	// tells a session's state carries titles and no ids, and an attached session's title is
