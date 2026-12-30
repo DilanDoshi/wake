@@ -26,9 +26,10 @@ type setupTerminalOpts struct {
 	Yes         bool
 	Undo        bool
 	CheckClicks bool
+	CheckPaste  bool
 }
 
-// setupTerminalFlags parses this verb's own three flags. Separate from
+// setupTerminalFlags parses this verb's own four flags. Separate from
 // spawnFlags because these mean something on no other verb, the same
 // reasoning fleetFlag's header gives for staying its own function.
 func setupTerminalFlags(args []string) (setupTerminalOpts, error) {
@@ -41,13 +42,18 @@ func setupTerminalFlags(args []string) (setupTerminalOpts, error) {
 			opts.Undo = true
 		case "--check-clicks":
 			opts.CheckClicks = true
+		case "--check-paste":
+			opts.CheckPaste = true
 		default:
 			return setupTerminalOpts{}, fmt.Errorf(
-				"wake setup-terminal does not take %q; it takes --yes/-y, --undo and --check-clicks\n\n%s", a, usage)
+				"wake setup-terminal does not take %q; it takes --yes/-y, --undo, --check-clicks and --check-paste\n\n%s", a, usage)
 		}
 	}
 	if opts.CheckClicks && (opts.Yes || opts.Undo) {
 		return setupTerminalOpts{}, errors.New("wake setup-terminal --check-clicks runs by itself: it takes neither --yes nor --undo")
+	}
+	if opts.CheckPaste && (opts.Yes || opts.Undo || opts.CheckClicks) {
+		return setupTerminalOpts{}, errors.New("wake setup-terminal --check-paste runs by itself: it takes none of --yes, --undo and --check-clicks")
 	}
 	return opts, nil
 }
@@ -78,6 +84,9 @@ func runSetupTerminal(args []string, in io.Reader, out io.Writer) error {
 	}
 	if opts.CheckClicks {
 		return runCheckClicksOnly(term, env, mux, out)
+	}
+	if opts.CheckPaste {
+		return runCheckPasteOnly(term, mux, out)
 	}
 	if inMux {
 		if err := sayWrapped(out, "", termsetup.MultiplexerWarning(mux)); err != nil {

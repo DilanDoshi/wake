@@ -172,7 +172,8 @@ flags, on wake status:
 flags, on wake setup-terminal:
   --yes, -y               skip the confirmation prompt
   --undo                  remove what wake setup-terminal added
-  --check-clicks          click, Shift-click, Ctrl-click and drag in a box, and say which reach Wake; changes nothing`
+  --check-clicks          click, Shift-click, Ctrl-click and drag in a box, and say which reach Wake; changes nothing
+  --check-paste           paste a copied image with ⌘V and press ⌃V, and say what each sends; changes nothing`
 
 func main() {
 	// Before any verb dispatch: a wake binary re-exec'd as an agent's supervisor
