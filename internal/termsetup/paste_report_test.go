@@ -1,0 +1,131 @@
+package termsetup
+
+import (
+	"strings"
+	"testing"
+
+	"github.com/charmbracelet/x/ansi"
+)
+
+// arrivals builds a finished check: what ⌘V saw, then what ⌃V saw.
+func arrivals(cmdV, ctrlV []func(PasteProbe) PasteProbe) PasteProbe {
+	p := PasteProbe{}
+	for _, f := range cmdV {
+		p = f(p)
+	}
+	p = p.Next()
+	for _, f := range ctrlV {
+		p = f(p)
+	}
+	return p.Next()
+}
+
+var (
+	aPath   = func(p PasteProbe) PasteProbe { return p.Pasted("/tmp/shot.png", true) }
+	someTxt = func(p PasteProbe) PasteProbe { return p.Pasted("hello", false) }
+	nothing = func(p PasteProbe) PasteProbe { return p.Pasted("", false) }
+	aByte   = func(p PasteProbe) PasteProbe { return p.CtrlV() }
+	none    = []func(PasteProbe) PasteProbe(nil)
+)
+
+func one(f func(PasteProbe) PasteProbe) []func(PasteProbe) PasteProbe {
+	return []func(PasteProbe) PasteProbe{f}
+}
+
+func TestThePasteReportSaysWhatArrivedAndWhatWakeDoesWithIt(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		p      PasteProbe
+		reads  bool
+		want   []string
+		unwant []string
+	}{
+		{
+			name: "a terminal that pastes the image's path, as cmux does",
+			p:    arrivals(one(aPath), none),
+			want: []string{"✔ ⌘V with an image", "path", "attaches it", "✘ ⌃V", "nothing arrived"},
+		},
+		{
+			name:  "a path and the ⌃V byte together are both said",
+			p:     arrivals([]func(PasteProbe) PasteProbe{aPath, aByte}, one(aByte)),
+			reads: true,
+			want:  []string{"✔ ⌘V with an image", "path", "⌃V key", "✔ ⌃V"},
+		},
+		{
+			name: "a terminal that sends nothing for ⌘V, in a build with no reader",
+			p:    arrivals(none, one(aByte)),
+			want: []string{"✘ ⌘V with an image", "nothing arrived", "drag the file", "✔ ⌃V", "no clipboard reader"},
+			unwant: []string{
+				"paste a copied image with ⌃V",
+			},
+		},
+		{
+			name:   "the same, in a build that reads the clipboard",
+			p:      arrivals(none, one(aByte)),
+			reads:  true,
+			want:   []string{"✘ ⌘V with an image", "nothing arrived", "paste a copied image with ⌃V", "✔ ⌃V", "pastes the clipboard's image"},
+			unwant: []string{"no clipboard reader", "drag the file"},
+		},
+		{
+			name:  "⌘V turned into ⌃V by the terminal works where Wake reads the clipboard",
+			p:     arrivals(one(aByte), one(aByte)),
+			reads: true,
+			want:  []string{"✔ ⌘V with an image", "⌃V key"},
+		},
+		{
+			name: "⌘V turned into ⌃V does not work where it does not",
+			p:    arrivals(one(aByte), one(aByte)),
+			want: []string{"✘ ⌘V with an image", "⌃V key", "no clipboard reader"},
+		},
+		{
+			name: "an empty paste is said, and Wake's lack of a use for it",
+			p:    arrivals(one(nothing), none),
+			want: []string{"✘ ⌘V with an image", "empty paste", "does not act on"},
+		},
+		{
+			name: "a paste of text is not the image",
+			p:    arrivals(one(someTxt), none),
+			want: []string{"✘ ⌘V with an image", "text", "not the image"},
+		},
+		{
+			name: "a ⌃V that arrives as a paste, not a key",
+			p:    arrivals(none, one(someTxt)),
+			want: []string{"✘ ⌃V", "text", "instead of a key"},
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			got := strings.Join(PasteReport(AppleTerminal, tc.p, tc.reads, 0), "\n")
+			for _, want := range tc.want {
+				if !strings.Contains(got, want) {
+					t.Errorf("the report does not say %q:\n%s", want, got)
+				}
+			}
+			for _, unwant := range tc.unwant {
+				if strings.Contains(got, unwant) {
+					t.Errorf("the report says %q:\n%s", unwant, got)
+				}
+			}
+		})
+	}
+}
+
+func TestThePasteReportNamesTheTerminalAndReadsNothing(t *testing.T) {
+	lines := PasteReport(ITerm2, arrivals(none, none), false, 0)
+	if !strings.Contains(lines[0], "paste check - iTerm2") {
+		t.Errorf("the first line does not name the check and the terminal: %q", lines[0])
+	}
+	if !strings.Contains(strings.Join(lines, "\n"), "reads no clipboard") {
+		t.Errorf("the report does not say it read no clipboard:\n%s", strings.Join(lines, "\n"))
+	}
+}
+
+func TestThePasteReportFitsTheWindow(t *testing.T) {
+	p := arrivals([]func(PasteProbe) PasteProbe{aPath, aByte}, one(someTxt))
+	for _, width := range []int{MinWrapWidth, 80, 100} {
+		for _, row := range PasteReport(Ghostty, p, true, width) {
+			if ansi.StringWidth(row) > width {
+				t.Errorf("at %d columns this row is %d cells: %q", width, ansi.StringWidth(row), row)
+			}
+		}
+	}
+}

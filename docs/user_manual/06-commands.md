@@ -33,8 +33,11 @@ file up and writes them (**`--undo`** removes exactly what it added); for iTerm2
 Terminal.app it prints the steps. It then lists which clicks your terminal gives Wake and, on a terminal,
 offers to check them. **`--check-clicks`** runs only that check: click, Shift-click, Ctrl-click and drag
 in a box, and it reports which arrived and what each is for. It writes nothing and touches no fleet, and
-`⌃C⌃C` leaves it. **`--yes`** skips the confirmation and the offer, so it is the unattended form;
-`--check-clicks` takes neither `--yes` nor `--undo`. See [the mouse](03-keyboard.md#the-mouse).
+`⌃C⌃C` leaves it. **`--check-paste`** asks you to copy an image and paste it with `⌘V`, then to press
+`⌃V`, and reports what your terminal sent for each and what Wake does with it; it reads no clipboard and
+writes nothing either. **`--yes`** skips the confirmation and the offer, so it is the unattended form;
+`--check-clicks` and `--check-paste` take neither `--yes` nor `--undo`, and neither takes the other.
+See [the mouse](03-keyboard.md#the-mouse).
 
 **`<who>`** is a name or a session id, and a unique prefix of either works — `wake attach syd`, or
 the first few characters of the id `wake status` prints. If a prefix is ambiguous Wake lists the

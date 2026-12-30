@@ -216,6 +216,9 @@ var knownInfo = map[Emulator]Info{
 				"keyboard preferences remap menu shortcuts, not what gets sent to the shell. Ctrl+J " +
 				"already inserts a newline here with nothing to configure, or switch to iTerm2, " +
 				"Ghostty, Kitty or Alacritty, which all support this.",
+			"Option+Enter (a newline) and Option+Up/Down (your earlier prompts) reach Wake only if " +
+				"Option is sent as Meta: Terminal > Settings > Profiles > your profile > Keyboard > " +
+				"tick \"Use Option as Meta key\".",
 		},
 	},
 	VSCode: {

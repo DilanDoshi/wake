@@ -184,6 +184,18 @@ func TestManualStepsCoverCmdArrowBindings(t *testing.T) {
 	}
 }
 
+// ⌥↵ (a newline) and ⌥↑/⌥↓ (prompt history) reach Wake as Meta only when Terminal.app
+// is told to send Option that way, and it is not by default (live-testing.md): the
+// steps it prints must say where, in Apple's own words for the checkbox.
+func TestTerminalAppStepsSayWhereOptionIsMadeMeta(t *testing.T) {
+	joined := strings.Join(InfoFor(AppleTerminal).ManualSteps, "\n")
+	for _, want := range []string{"Use Option as Meta key", "Keyboard", "Option+Enter"} {
+		if !strings.Contains(joined, want) {
+			t.Errorf("Terminal.app's steps do not say %q:\n%s", want, joined)
+		}
+	}
+}
+
 // A raw ESC byte in any of this package's text is exactly the bug this
 // package exists to avoid writing into somebody's config - every one of
 // these strings must be the literal escape *text*, never the control byte

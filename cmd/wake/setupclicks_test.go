@@ -92,9 +92,9 @@ func TestCheckClicksIsRefusedWithYesAndWithUndo(t *testing.T) {
 	}
 }
 
-func TestAnUnknownFlagNamesTheThreeThatExist(t *testing.T) {
+func TestAnUnknownFlagNamesTheOnesThatExist(t *testing.T) {
 	_, err := setupTerminalFlags([]string{"--force"})
-	for _, want := range []string{"--yes", "--undo", "--check-clicks"} {
+	for _, want := range []string{"--yes", "--undo", "--check-clicks", "--check-paste"} {
 		if err == nil || !strings.Contains(err.Error(), want) {
 			t.Errorf("the refusal does not name %s: %v", want, err)
 		}
