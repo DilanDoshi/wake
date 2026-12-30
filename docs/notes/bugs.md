@@ -2607,11 +2607,9 @@ an alias, a variable or another function making the directory is not seen). The 
 (12-12 to 12-27, 29 MB) were removed by hand once `lsof` showed nothing open in them; today's were left. **Shown live:** a `cmd/wake` run killed by
 its own `-timeout` left `wake-screen-<pid>-3`, `wakeh-<pid>-2` and `waketconfig-<pid>-1`; the next run removed them, and a second binary starting
 while a 150-iteration run was still going left that run's three directories alone.
-**Not covered, and why:** **`internal/daemon`'s `tempRoot` (`harness_test.go`), still leaking: 41 `wk########` directories in `$TMPDIR` at the time of
-this fix.** It is a second maker (`os.Mkdir` of `wk` and eight random digits under `os.TempDir()`, 193 call sites through `tempRoot`, `tempSocket`
-and `tempHome`) that the guard does not read, and it is fixed-width on purpose: `TestEverySocketPathThisSuiteBuildsFitsInSunPath` measures its paths
-against the 103-byte limit and a name that carries a pid and a serial varies in width from run to run. Converting it wants that test's budget
-reworked and is left for its own change. Also left: directories made at a spelled-out path on purpose (`os.MkdirTemp("/tmp", …)`, which is the temp directory on a Linux with no `$TMPDIR`, in
+**Not covered at the time, and fixed by BUG-120:** `internal/daemon`'s `tempRoot` (`harness_test.go`), a second maker (`os.Mkdir` of `wk` and eight random digits under
+`os.TempDir()`, 193 call sites through `tempRoot`, `tempSocket` and `tempHome`), still leaked 41 `wk########` directories, because `TestEverySocketPathThisSuiteBuildsFitsInSunPath`
+measured its paths against the 103-byte limit and relied on that name's fixed width. Also left: directories made at a spelled-out path on purpose (`os.MkdirTemp("/tmp", …)`, which is the temp directory on a Linux with no `$TMPDIR`, in
 `setupclicks_test.go`, `internal/core/recordsh_unix_test.go`, `internal/mcp/spawnnewdir_unix_test.go` and `internal/daemon/fleet_test.go`; a project
 root in `livegate_unix_test.go`), `t.TempDir()`'s own, and a daemon a killed run had forked, which keeps running until it exits itself (BUG-16's open
 question, not this one).
@@ -2679,6 +2677,34 @@ follows its parent as it did through `movedTo`, and draws no `forked from`; and 
 and its own admission, while another window wakes that parent, finds no row to take a filing from and reads the id as before. Tests: `internal/daemon/forkparentrekey_test.go` (one and two re-keys,
 a failed wake, a failed wake whose old id was taken, a wake that keeps its id, a woken fork, an ending before and after, a report that writes nothing, a holder of the old id, an import of it, the holder's failed wake, a refused wake, a second re-key after a fork, an import's refusal, wakes against forks coming and going under `-race`),
 `restoreids_test.go` (a window attached after the wake, BUG-100's two moved to the daemon's `ParentID`), and the real binary, `cmd/wake/forkparentscreen_unix_test.go`.
+
+## BUG-120 — the daemon tests' scratch directories were left in the temp directory by every killed run
+
+**Found 2026-12-29** while closing out BUG-115, which left `internal/daemon`'s `tempRoot` for its own change. **Cause, read in the code:** `tempRoot` made `wk` and eight
+random digits under `os.TempDir()` with `os.Mkdir` and removed it in a `t.Cleanup`, which a timeout, a `⌃C` or a SIGKILL skips; nothing ever reaped it, and
+`internal/core/tempdirs_test.go` named it outside the guard. **Shown on the base (5f82f281):** a daemon test binary run with a private `TMPDIR` and
+`-test.timeout=3s` died with `test timed out` and left `wk96309203`; a second run in the same `TMPDIR` passed and left it there.
+**Fixed:** `tempRoot` makes its directory with `testtmp.New(testtmp.Daemon)`, so a name is `wk-<pid>-<n>` (the old `wk########` has no dashes, so `Reap` never reads
+it back, as BUG-115's rule says of a name with no readable owner), and the daemon's `TestMain` calls `testtmp.Reap()` after its re-exec switch (the fake daemon, agent, `ps`,
+`gh` and `mcp` children are this binary and exit inside the switch, so only a run reaps). **The sun_path budget** was the reason `tempRoot` stayed fixed-width, and it is
+kept by budgeting the widest name instead of the drawn one: `testtmp.Widest(kind)` is the kind, two dashes, seven pid digits and six serial digits (17 bytes for `wk`),
+`New` refuses a pid or serial wider than that (`newFor`), and `TestEverySocketPathThisSuiteBuildsFitsInSunPath` swaps the drawn name in each real path for `Widest`, so
+the verdict depends on `$TMPDIR` alone and not on a run's pid. Measured with the real helpers at a 48-byte `$TMPDIR`: the deepest path the test measures (`SocketPath` under `tempHome`) was 77 bytes
+(+29 past `$TMPDIR`) and is now 84 at its widest (+36), 19 under the limit. **The cost is 7 bytes of what the budget test certifies:** the longest `$TMPDIR` it passes is 67 (a 67-byte one passes, 68 reads `104-byte path at its widest (97 as drawn)`),
+where it was 74. **That figure is not the suite's real tolerance** (found by the code review; older than this fix, left for its own change): three tests bind a named fleet's socket under
+`tempHome` (`build_test.go`, `fleetrename_test.go`; `FleetSocketPath`, `.wake/fleets/<name>/daemon.sock`, 32 bytes past the directory for `canyon` against the 18 of `.wake/daemon.sock`
+that the table measures), so at a 64-byte `$TMPDIR` the budget test passes and those two fail on `SocketPath`'s own refusal (`socket path is 107 bytes and the limit is 103`), and at 58 all pass: the
+suite tolerates about 60 on macOS: exactly 60 with the old 10-byte name, and now 57 to 61 by the name drawn (`wk-<pid>-<n>` is 9 to 13 bytes), so a `$TMPDIR` of 58 to 61 passes those two or fails them by the run (found by the adversarial review), which the budget test, measuring at the widest name, does not see (a known gap, left for its own change: `deferred.md`, "what BUG-120 left out"). Putting `FleetSocketPath` under `tempHome` in the table would
+certify +50 at the widest name (98 bytes at 48, the longest `$TMPDIR` 53), and `cmd/wake`'s pty tests that start a named fleet under a scratch HOME are probably deeper still (read, not measured).
+`maxPidDigits = 7` is an assumption written from memory of the kernels' documented limits (Linux's `pid_max` tops out at
+2^22, macOS at 99999) and not measured here; `New` fails loudly on a wider pid. The guard grew two rules: `internal/daemon` is on the packages that must reap, and no test file may `os.Mkdir`
+or `os.MkdirAll` a path built from `os.TempDir()` in the same function (`handMadeTempDirs`; the old `tempRoot` is its test's first case). **Shown live:** a timeout-killed run's
+`wk-<pid>-1` was removed by the next run; a second binary starting while a run was alive left that run's directory alone, and the run killed by its exact pid had its directory removed by the
+next. Mutation-checked red: `pidAlive` always false (the live run's directory goes), `TestMain` without `Reap` (the dead run's directory stays; the guard names it too), the old `tempRoot`
+shape (the new rule), `New` past `Widest` (`TestNewRefusesAPidOrASerialWiderThanWidestAllows`) and the guard's fixed-point loop cut to one pass (its `assigned in reverse` case). **The 39 old directories** (12-08 to 12-25, 24 KB) were removed one at a time by literal path
+once `lsof +D` showed nothing open in each. **Not changed:** a fake daemon a killed run forked keeps running (BUG-16's open question) and the next run's `Reap` removes its directory under it;
+`internal/daemon/fleet_test.go`'s `os.MkdirTemp("/tmp", "wkf")` and the other spelled-out paths stay as BUG-115 left them. Tests: `TestWidestIsTheLongestNameNewMayMake`,
+`TestNewRefusesAPidOrASerialWiderThanWidestAllows`, `TestTheHandMadeDirectoryRuleSeesWhatTempRootDid`, `TestNoTestMakesItsTempDirectoryOutsideTesttmp`.
 
 ## BUG-121 — a parked agent could not be woken while a fork cut from its conversation was running
 
