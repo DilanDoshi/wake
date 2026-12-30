@@ -2299,3 +2299,31 @@ manager and still does not; `#340`'s thread rules hold (the manager's own thread
 stay as they are**: a turn sent before this has no direct mark and the mention is on no disk, so it still restores bare. Tests:
 `managermention_test.go` (the `r.Text != typed` and `Targets[0] == service.ID` terms, the send's use of `viaService` and the route's setting it
 were each mutation-checked red).
+
+## BUG-115 — a killed test run left its scratch directories in the temp directory for good
+
+**Found 2026-12-29** by a read-only triage of the harness: `$TMPDIR` held 14 `wake-screen` (13 empty, one with a 30 MB built binary), 13 `waket`,
+15 `waketconfig` and one `wake-mcp-home`, dated 12-17 to 12-25. The same cause BUG-16's entry already named (22 `wake-screen` directories, 373 MB):
+the cleanup does not survive the test binary dying. **Cause, read in the code:** each directory was removed only by a `t.Cleanup` or by `TestMain`'s
+`RemoveAll` after `m.Run`, and a package timeout, a `⌃C` or a SIGKILL skips both - the ordinary end of a `make ci` somebody abandons.
+**Fixed:** `internal/testtmp` names each directory for the process that made it, `<kind>-<pid>-<n>`, from a closed set of kinds (`wake-screen`,
+`waketconfig`, `waket`, `wakeh`, `wakepr`, `wakew`), and `Reap`, called first in a `TestMain`, removes the ones whose pid is gone (`kill(pid, 0)`
+says ESRCH; a process this user may not signal answers EPERM and counts as alive). **A live owner's directory is never touched** - gates run side by
+side in parallel worktrees - nor is a name with no readable owner (what `os.MkdirTemp` made before), a file or a link; a reused pid keeps a dead
+run's directory until that process is gone too. `cmd/wake` (12 sites), `internal/mcp` (its scratch HOME) and `internal/rpc` (its socket directory,
+which gains a `TestMain`) make theirs with `testtmp.New`; for a macOS pid the name is no longer than `os.MkdirTemp`'s would be for the same kind (`<kind>-<pid>-<n>` against
+the kind and ten digits), so a socket under a scratch HOME fits where it fitted (`pr` and `w` became `wakepr` and `wakew`, and hold no deep socket). `internal/core/tempdirs_test.go` holds the whole tree to it: no test asks
+`os.MkdirTemp` for the temp directory, and a package that calls `New` calls `Reap` (each rule mutation-checked red). The 49 old-named directories
+(12-12 to 12-27, 29 MB) were removed by hand once `lsof` showed nothing open in them; today's were left. **Shown live:** a `cmd/wake` run killed by
+its own `-timeout` left `wake-screen-<pid>-3`, `wakeh-<pid>-2` and `waketconfig-<pid>-1`; the next run removed them, and a second binary starting
+while a 150-iteration run was still going left that run's three directories alone.
+**Not covered, and why:** directories made outside the temp directory on purpose (`os.MkdirTemp("/tmp", …)` in `setupclicks_test.go`,
+`internal/core/recordsh_unix_test.go` and `internal/mcp/spawnnewdir_unix_test.go`; a project root in `livegate_unix_test.go`), `t.TempDir()`'s own,
+and a daemon a killed run had forked, which keeps running until it exits itself (BUG-16's open question, not this one).
+
+## BUG-116 — no test drew a Sonnet 5.6 row in `/usage`'s tokens by model
+
+**Found 2026-12-29** by the same triage. Not a defect in the product: `modelDisplay` has `claude-sonnet-5-6`, and the table draws it. It was a hole
+in the tests: `TestAModelIsOneRowHoweverItsIDIsSpelled` only spelled Opus 5.5 and Haiku 4.5, so deleting that entry left every test green and the
+row drawn as the raw id. **Fixed:** the same test now spends on `claude-sonnet-5-6[1m]` and `claude-sonnet-5-6` and reads one `Sonnet 5.6` row with
+the summed 750.0k. Mutation-checked: without the `modelDisplay` entry the row reads `claude-sonnet-5-6` and the test fails.
