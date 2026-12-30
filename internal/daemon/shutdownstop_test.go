@@ -221,3 +221,39 @@ func TestWakeStopWithdrawsAnOutstandingAskRatherThanDenyingIt(t *testing.T) {
 		t.Errorf("the blocked agent was sent %d interrupts before its stdin closed on `wake stop`, want 1: the ask died as a denial", n)
 	}
 }
+
+// `⌃C` closes stdin and lets the turn finish, so a `⌃Q` that follows has no stdin
+// left to write the interrupt to. The quit waits out the grace for the turn and,
+// if it outlasts it, ends the agent by force - and keeps the park the operator asked
+// for: a --resume closes a turn a kill cut (resume-killed.jsonl), so the session is
+// booked parked, as the operator left it, and the reopen brings back a ▪ row and
+// sends it nothing (BUG-106).
+func TestAQuitThatEndsAHandParkedBusyAgentByForceKeepsItParkedAndAReopenLeavesItParked(t *testing.T) {
+	socket := tempSocket(t)
+	fakeClaudeOnPath(t, "busy")
+	plantTranscript(t, idAlpha)
+	shortQuitGrace(t, 2*time.Second)
+	d := startDaemonOn(t, socket)
+	c := attach(t, socket)
+	busyAgent(t, c, idAlpha, "alex")
+	c.send(rpc.Frame{Kind: rpc.FramePark, SessionID: idAlpha})
+	// The write that follows the park finds no stdin: the park ahead of it has been applied.
+	c.send(rpc.Frame{Kind: rpc.FrameSend, SessionID: idAlpha, Text: "after the park"})
+	c.awaitErrorFor(idAlpha)
+
+	c.send(rpc.Frame{Kind: rpc.FrameParkAll})
+	c.awaitClose() // the book is read from here on: the kept park is in it by now
+	got, ok := bookedLeft(t, socket)[idAlpha]
+	d.waitForExit(t)
+	if !ok || got != leftParked {
+		t.Fatalf("the hand-parked agent a quit had to end by force is booked %q (in book: %v), want it parked as %q",
+			got, ok, leftParked)
+	}
+
+	fakeClaudeOnPath(t, reopenScript)
+	log := reopenLog(t)
+	r := reopened(t, socket)
+	r.awaitState(idAlpha, rpc.StateParked)                            // a ▪ row, not a woken agent
+	r.send(rpc.Frame{Kind: rpc.FrameRoomHistory, SessionID: idAlpha}) // what the window asks of every agent
+	stays(t, log)                                                     // and nothing is sent to the operator's parked agent
+}

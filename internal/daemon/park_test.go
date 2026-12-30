@@ -208,9 +208,8 @@ func TestParkingTakesTheSessionOutOfTheOnDiskRoster(t *testing.T) {
 // A killed session is never a parked one, and this is the arm the whole
 // park/wake feature is unsafe without.
 //
-// What a --resume of a transcript a SIGKILL cut mid-turn loads is unrecorded,
-// and this project's rule is that unrecorded behaviour is refused rather than
-// designed around. kill() clears the parking flag for exactly that, and nothing
+// kill means end this, and a session that had to be killed ignored every stop.
+// kill() clears the parking flag for exactly that, and nothing
 // else in the suite reaches those three lines: every other kill test drives an
 // agent nobody asked to park.
 //

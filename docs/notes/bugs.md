@@ -2440,6 +2440,68 @@ sequence or a row of its own from it (the review's probe; a recipient the words 
 (an error, an unmarked refusal, an error quoting a receipt, another recipient's receipt, a delivered one), `TestOnlyASendMainChatDrewIsSaidToHaveFailed`,
 `TestDrawnSendsAreBoundedAndSettleOnTheirResult`, `TestAFailedSendsReasonIsPlainAndWrapped`; each term mutation-checked red.
 
+## BUG-104 — an agent a usage limit or an unreachable API had stopped came back idle after `⌃Q`, its `continue` forgotten
+
+**Found 2026-12-29** by wake-orch's read-only triage of the daemon's park and reopen paths. **Cause, read in the code:** `markLeft` marked an
+agent by the state the roster draws, and a stopped agent reads idle; only a reopen's own owed `continue` (`reopenFor`, `limit.reopened`) made
+it `working`. The limit's and the unreachable API's resume lives in `agent.limit`, in this daemon's memory, so the next daemon owed nothing and
+the agent sat idle until somebody typed. **Fixed:** `markLeft` marks any agent with a stop pending (`a.limit.stopped()`) working, so the reopen
+sends the one `continue`; a limit that still holds fails it, `noteLimit` records a fresh stop with its reset and the ordinary resume takes over.
+Tests: `reopenmarks_test.go` (both stops marked working; end to end, the usagelimit fake stopped, `⌃Q`, a login to another account, reopen: one
+marked `continue`).
+
+## BUG-105 — a `/resume` in the tens of milliseconds after `⌃C` is refused "not parked" — recorded, not fixed
+
+**Found 2026-12-29** (triage, read in the code). `markParked` publishes the parked state before `completePark` has removed the roster row and
+written the book; a wake is accepted only once `markWakeable` says so, and one in between is refused "is not parked". **Not fixed, wake-orch's
+call:** the refusal is deliberate (`TestParkIsNotWakeableUntilItsOldGenerationFinishesStorage` holds it: a wake before the old finalizer is done
+lets that finalizer erase the successor's roster row or park generation), it is the residual BUG-53's entry already lists ("a wake is accepted only once `completePark` has written the park
+down"), and a person typing `/resume` does not reach it. If it is ever fixed the shape is a bounded wait for `markWakeable` in `unpark`.
+
+## BUG-106 — `⌃Q` killed an agent `⌃C` had parked mid-turn and left it out of the park book
+
+**Found 2026-12-29** (triage; `deferred.md` carried it since 2026-11-07). `⌃C` closes stdin and lets the turn finish, so a `⌃Q` that follows has no
+stdin left for its interrupt. A turn that outlasted the grace was killed, and a kill withdraws the park (`endForShutdown`), so the agent ended
+as an ordinary ending: no book record, no reopen, only `/resume`'s discovery. Reproduced: busy fake, `⌃C`, `⌃Q`, the whole grace, an empty book.
+**Fixed (option D, wake-orch's):** `markLeft` notes a park in flight with stdin closed (`handParked`); `endForShutdown` keeps that park when the
+grace ends the agent by force, `endAfterGrace` waits (half a second at most, `keptEndWait`) for the kept ending so the book is complete before the clients close,
+and the record carries `Left: parked`, so the reopen brings back a `▪` row and sends nothing: the operator parked it (the owner's 2026-12-09 ruling; wake-orch's
+first spec booked it working, and the code review's objection won). The same mark covers a hand park that finishes its turn inside the grace, which
+used to be booked working. `⌃C` keeps its meaning, and a session killed for any other reason is
+still never booked (`TestASessionThatHadToBeKilledIsNotParked`, `TestAWedgedSessionKilledAfterAParkRequestIsReportedEndedAndNeverParked`). What
+made the old rule: "what `--resume` loads from a transcript a kill cut is unrecorded"; it has been recorded since BUG-65 (`resume-killed.jsonl`).
+Tests: `shutdownstop_test.go`'s `TestAQuitThatEndsAHandParkedBusyAgentByForceKeepsItParkedAndAReopenLeavesItParked`, `reopenmarks_test.go`'s
+`TestAHandParkInFlightAtAParkingQuitIsMarkedParkedWhateverItsTurnIsDoing` (a `/quit` in flight stays working).
+
+## BUG-107 — `⌃Q` over a fleet with nothing live sometimes said "Could not confirm" after parking fine
+
+**Found 2026-12-29** (triage; `deferred.md` measured 15 of 25 replies arriving in 2026-08). The window writes `FrameParkAll` and a `FrameStatus`
+behind it and takes the first status reply as the answer. With nothing live, shutdown reached `closeClients` in microseconds: it closed the
+connection without sending what was queued, and a `FrameStatus` dispatched after it enqueued into a client whose writer had gone. **Measured on
+this branch's base:** 2 of 40 runs lost the reply. **Fixed in two halves, each needed** (a 200-run trial with either one reverted
+still lost the reply; the committed tests pin each half on its own): `parkAll` answers the asker with a status reply where it reads the verb, before it records it, and `closeClients` lets each client's
+writer send its queue before it closes (`closeAfterDrain`; a client that takes nothing is closed after one second). **The window's second write**
+(the status behind the verb) can find the connection closed by a daemon that read the verb and hung up in between; `askParkAll` no longer settles
+on that error (`internal/ui/parkackwrite_test.go`), or the exit line could still say it could not confirm (the adversarial review estimated one quit in 1,500). Tests: `parkallack_test.go`
+(a 30-run e2e, the drain, the dispatch of the frame and its order) and `internal/ui/parkackwrite_test.go`.
+
+## BUG-108 — an agent that ended or parked with an ask outstanding went on reporting it
+
+**Found 2026-12-29** (triage). Only a withdrawal or a turn's end cleared `a.pending`, so a killed, crashed or parked agent kept its asks in its
+report (`RequestIDs`) and in the replay a window attaching later is handed (`pendingAskFrames`): a card nobody could answer. **Fixed:** `finish`
+clears them, and every ending goes through it. Tests: `askreplay_test.go` (the agent; a kill and a park end to end).
+
+## BUG-109 — the daemon's resume `continue` could be written into a turn claude had started itself
+
+**Found 2026-12-29** (triage). `stateLocked` has read claude's own state word since 2026-12-23, but the resume's readiness (`limited()`,
+`sendResume`) did not: a login or a reset landing while claude ran a turn of its own (a background shell's ending woke it) wrote a `continue`
+into it. **Fixed:** one `betweenTurnsLocked` (nothing owed, no ask or tool, and no turn claude began after the stop) for both, and claude's `idle` word
+nudges the resume goroutine for a stopped agent, since the turn's result, which already did, arrives before it. Only a `running` word *after* the
+stop holds a resume (`claudeBusyAt`): no recording shows claude following a limit's or an unreachable API's failure with `idle`
+(`2026-12-23-session-state-findings.md` lists both under "Not observed"), and the failed turn's own `running` must never hold the resume it caused. Tests: `resumeturn_e2e_test.go`
+(the unit pair, and end to end the `limitself` fake: a login mid-turn holds, the idle word lets it go; the nudge's mutation is caught only with
+the result and the idle word apart, which the test places).
+
 ## BUG-110 — the `/away` row read `zed · - 41` when a reply opened with a list
 
 **Found 2026-12-25** in v0.1.23's QA, filed then in `deferred.md`. **Cause, read in the code:** `awayTallies` took `firstLine` of an agent's
@@ -2499,6 +2561,7 @@ boxes read every key themselves and are unchanged. **Not changed, and filed in `
 read ⌥↑↓ as ↑↓. Test: `TestAnAltArrowIsPromptHistoryNotAMenusCursor` (each picker kind, both keys, and the bare arrow; the close,
 the Alt term and the ↓ half were each mutation-checked red).
 
+
 ## BUG-115 — a killed test run left its scratch directories in the temp directory for good
 
 **Found 2026-12-29** by a read-only triage of the harness: `$TMPDIR` held 14 `wake-screen` (13 empty, one with a 30 MB built binary), 13 `waket`,
@@ -2533,3 +2596,4 @@ question, not this one).
 in the tests: `TestAModelIsOneRowHoweverItsIDIsSpelled` only spelled Opus 5.5 and Haiku 4.5, so deleting that entry left every test green and the
 row drawn as the raw id. **Fixed:** the same test now spends on `claude-sonnet-5-6[1m]` and `claude-sonnet-5-6` and reads one `Sonnet 5.6` row with
 the summed 750.0k. Mutation-checked: without the `modelDisplay` entry the row reads `claude-sonnet-5-6` and the test fails.
+

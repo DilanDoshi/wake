@@ -40,7 +40,9 @@ package ui
 // it needs **no new frame kind and no daemon change**: serveClient dispatches
 // one connection's frames synchronously and in order, so a FrameStatus written
 // *behind* FrameParkAll cannot be answered until the ParkAll has been
-// dispatched. Reaching the reply means this daemon is provably ending as a park.
+// dispatched. Reaching the reply means this daemon read the park verb, and it
+// answers where it reads it, before it records it (daemon's parkAll): a reply
+// is the daemon's word that it took the verb, which is all this wait asks.
 //
 // **What did not transfer from there is the wait itself.** `wake mcp` dials a
 // connection per call and blocks reading it, and there is nothing else on it. A
@@ -391,7 +393,10 @@ func (a App) askParkAll() tea.Cmd {
 		if write == nil {
 			return parkAllMsg{err: errParkAllUnsent}
 		}
-		if failed, bad := write().(errMsg); bad {
+		// A failure with only the status behind the verb unsent is no failure: the daemon
+		// read the verb, answered it and hung up before the second write, and the answer is
+		// on its way (BUG-107).
+		if failed, bad := write().(errMsg); bad && len(failed.Unsent) > 1 {
 			return parkAllMsg{err: failed.Err}
 		}
 		// Written, not answered. The reply is what settles it.

@@ -114,8 +114,8 @@ func (a *agent) markParkDurable(rec parkedRecord) {
 //
 // A killed session answers false through these same flags rather than through a
 // second check - kill clears `parking` and markParked is never reached
-// afterwards - so what a --resume of a transcript a SIGKILL cut mid-turn loads
-// stays unrecorded and unoffered.
+// afterwards - so a session that had to be killed is neither booked nor offered.
+// The two parks endForShutdown keeps through a kill keep `parking` and are booked.
 func (a *agent) bookable() bool {
 	a.mu.Lock()
 	defer a.mu.Unlock()
@@ -293,10 +293,10 @@ func (s *server) warnUnbooked(id string) {
 // It is deliberately not "every agent that was asked to park". Two of them are
 // excluded and each exclusion is a recording that does not exist:
 //
-//   - a session that had to be **killed**, because it did not end within the
-//     grace. kill() clears parking, so it cannot be bookable. What a --resume
-//     of a transcript a SIGKILL cut mid-turn loads is unrecorded, and this
-//     project refuses unrecorded behaviour rather than designing around it.
+//   - a session that had to be **killed**, because it ignored every stop and did
+//     not end within the grace. kill() clears parking, so it cannot be bookable.
+//     The two parks endForShutdown keeps through a kill (a hand park in flight,
+//     OS proof the process was gone) keep it, and are booked.
 //   - a session that had already lost its process before shutdown began -
 //     unreachableNow - which is killed rather than stopped for the same
 //     reason and is excluded by the same flag.
@@ -321,8 +321,9 @@ func (s *server) warnUnbooked(id string) {
 //
 // Nothing here waits, and that is deliberate: a park that will not complete is
 // already bounded by the grace above and has ended as a kill by the time this
-// runs, and a book that cannot be written is reported per session with the rest
-// still written - one failed write must not cost the other nineteen.
+// runs - endAfterGrace waits for the ones whose park it kept - and a book that
+// cannot be written is reported per session with the rest still written - one
+// failed write must not cost the other nineteen.
 func (s *server) bookParked(agents []*agent) {
 	held := s.parked.protectedIDs()
 

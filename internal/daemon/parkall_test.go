@@ -177,13 +177,10 @@ func TestTheParkBookIsWrittenEarlyAndForgottenLate(t *testing.T) {
 	})
 }
 
-// A session that had to be killed is not parked, and the reason is a missing
-// recording rather than a policy.
-//
-// The transcript is on disk either way; what nobody has recorded is what
-// --resume loads from one a SIGKILL cut mid-turn. Offering it back would be a
-// guess dressed as a feature, and the operator would find out by resuming into
-// a conversation that is missing its last turn - or is not, nobody knows.
+// A session that had to be killed is not parked: it ignored every stop, and a
+// kill means end this. (A --resume of a transcript a kill cut is recorded since
+// BUG-65, which is why the one park kept past the grace's kill is a ⌃C park the
+// operator asked for before the quit: shutdownstop_test.go.)
 //
 // `deaf` is the fake for it: it says `ready` and then ignores its stdin for
 // far longer than any grace, so closing stdin cannot end it and the kill at the
@@ -207,9 +204,8 @@ func TestASessionThatHadToBeKilledIsNotParked(t *testing.T) {
 
 	for _, rec := range loadParkBook(parkBookPath(d.socket)) {
 		if rec.ID == idAlpha {
-			t.Errorf("session %s was killed at shutdown and written to the park book anyway. What a "+
-				"--resume of a transcript a SIGKILL cut mid-turn loads is unrecorded, so offering it "+
-				"back is a guess", idAlpha)
+			t.Errorf("session %s ignored every stop, was killed at shutdown and written to the park book "+
+				"anyway: only a ⌃C park the operator asked for before the quit is kept past the kill", idAlpha)
 		}
 	}
 }
@@ -371,8 +367,8 @@ func TestTheParkBookRecordsExactlyTheSessionsThatParked(t *testing.T) {
 			what:  "killed at the end of the grace, then retired",
 			reach: func(a *agent) { a.beginPark(); a.kill(); a.finish(nil) },
 			want:  false,
-			why: "what a --resume of a transcript a SIGKILL cut mid-turn loads is unrecorded, and this " +
-				"project refuses unrecorded behaviour rather than designing around it",
+			why: "a session that had to be killed ignored every stop, and kill means end this: the " +
+				"park is withdrawn unless it is a hand park kept past the kill (handParked)",
 		},
 		{
 			what:  "killed at the end of the grace and not yet retired",
@@ -638,10 +634,9 @@ func TestAskingAnAlreadyParkedSessionToParkAgainLeavesItParked(t *testing.T) {
 // A kill withdraws a park only from a session that has not already ended, and
 // both halves are load-bearing in opposite directions.
 //
-// Withdrawing from a *running* session is the rule the whole feature is unsafe
-// without: what a --resume of a transcript a SIGKILL cut mid-turn loads is
-// unrecorded, so a park request that has not completed by the time somebody
-// reaches for kill is refused rather than guessed at.
+// Withdrawing from a *running* session is the rule: kill means end this, so a
+// park request that has not completed by the time somebody reaches for it is
+// refused rather than honoured.
 //
 // Not withdrawing from one that has already ended is what makes the rule
 // correct rather than merely early. `ended` is set in retire, after core's Wait
