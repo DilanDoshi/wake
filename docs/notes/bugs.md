@@ -2312,9 +2312,8 @@ the agent's answer after it was dropped; the same text in two transcripts inside
 broadcast and was drawn as the operator's own line. A fork's copy of such a record closed the fork's turn through the same arm. **Fixed:**
 `core.Event.Generated`, set in the airlock (`protocol.go`: `isCompactSummary`, one new policed word; `localreply.go`'s `isLocalCommandStdout`, which
 `stripLocalCommandStdout` now asks too), and `roomHistoryLines` - the one place the restore's lines are built - leaves a Generated event out, so no
-reader of `Room.raw` sees it. **Not changed, and still wrong outside the restore:** on disk neither record carries `Echoed` (the stream's copies do), so a
-reopened conversation draws both as the operator's own `› you` block, `↑` recalls them (`typedByHand`), the rewind picker offers them as targets
-(`promptTarget`) and `/search` finds them as the operator's words (`isProse`); nothing there reads `Generated` yet, which is a follow-up and not this fix.
+reader of `Room.raw` sees it. **Not changed here, and BUG-117's:** on disk neither record carries `Echoed` (the stream's copies do), so a reopened conversation drew
+both as the operator's own `› you` block, `↑` recalled them and `/search` found them; the rewind picker still offers them as targets.
 The 2.1.347 `/model` shape is a `system` record core already drops; a stream summary frame carries `isSynthetic`, not the mark, and is not a restore
 input. An envelope counts only as one pair of tags (every one of this machine's 89 has exactly one), so two typed into one string are left as typed. Tests: `roomrestoregenerated_test.go` (both fixtures through `DecodeTranscriptLine` into a restored main chat, red before the fix, and the
 false broadcast with its control), `generated_test.go` (the airlock; a typed turn quoting either record is never marked), and `isCompactSummary` joined
@@ -2327,3 +2326,17 @@ dropped whole (`origin: task-notification`), is `isMeta` (a scheduled wakeup) or
 already true of the prose before a summary, and is now true of the prose after one, where the summary used to close the turn by accident (the review counted
 114 summaries on this machine that follow a task-notification record). No private turn is exposed - a typed turn closes it. Closing it takes a start marker
 from the airlock for those records, which touches the rewind tip (`promptTarget`, BUG-99), so it is its own bug.
+
+## BUG-117 — a reopened conversation took a compaction's summary and a local command's output for the operator's own words
+
+**Found 2026-12-29** by the code review of BUG-103's fix. Same records, same cause, a different reader: on the stream both arrive `Echoed` (`isReplay`,
+`isSynthetic`), but on disk neither carries a mark `Echoed` reads, so what a reopened conversation read back was a plain `KindUserText`. **Cause, read in
+the code:** `userBlock` headed it `› you` (only `Echoed` took the transcript's label, so the live stream and the reopened view disagreed),
+`typedByHand` let `↑` recall it (the draft got the summary's text, and `↵` sends a draft back to the model as the operator's words) and `isProse` made
+`/search` find it as one of the operator's messages (and count it toward an around page). **Fixed:** each reads the airlock's `Generated` beside
+`Echoed` (`userBlock`: the transcript's label; `typedByHand`: not a prompt, which the room's `fold` shares; `isProse`: not a message). **Not changed:** the
+rewind picker still lists such a record as a target, because `promptTarget` skips only `Echoed`, `Absorbed` and a notice; whether claude counts a
+summary as a turn when it checks a rewind's last-seen message (`unseen_later_turn`) needs a live probe first, and BUG-99 (`fix/room-restore-ids`) is
+changing `promptTarget` and the rewind tip, so it is left to that work. Tests: `generatedrecords_test.go` (both BUG-103 fixtures through
+`DecodeTranscriptLine` into a conversation: the labels, and the prompt history) and `searchgenerated_test.go`; each of the three reads was
+mutation-checked red.

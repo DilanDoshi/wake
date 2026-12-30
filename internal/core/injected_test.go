@@ -96,7 +96,7 @@ func (m userMarks) injected() bool {
 		m.WakeupSource != "" || m.TurnOrigin == "scheduled" || m.CompactSummary
 }
 
-// operatorTurn is an event the airlock does not mark as claude's own.
+// operatorTurn is an event a view draws as the operator's own words.
 func operatorTurn(ev Event) bool {
 	return ev.Kind == KindUserText && !ev.Echoed && !ev.Generated && ev.Notice == "" && ev.Subagent == nil && strings.TrimSpace(ev.Text) != ""
 }
