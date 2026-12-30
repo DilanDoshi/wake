@@ -2312,6 +2312,10 @@ already call the tail themselves. **Fixed:** `walkPrompts` calls `retarget()` af
 instead of going further back; recall stays menu-less and the next typed key opens one, as before. Tests (`recallretarget_test.go`): the target and
 narrowing after ↑ and after ↓ equal what typing the same words gives, in main chat and a team's chat; a recall ending in an open mention opens no menu
 and the next ↑ reaches the prompt before it (mutation-checked: dropping `retarget()` reds the first three, adding `recompleted()` reds the last).
+**Cost, stated:** a recall now pays what typing the same mention pays, once per ↑ whose prompt narrows main chat to a different agent than the one before:
+measured over alternating `@sydney`/`@thea` drafts, a narrowing change re-renders the chat in about 20 ms at 500 lines, 78 ms at 2,000 and 104 ms at 5,800
+(`retarget` itself, 0.24 ms when the target does not change). Holding ↑ through history that alternates agents, in a long main chat, therefore steps at
+that rate; a walk through prompts to one agent, or to nobody, pays none of it.
 
 ## BUG-97 — a directory listing cut at 512 was never read again, so `@node_modules/react` was never offered
 
@@ -2325,11 +2329,16 @@ what it passes), `pathMenu.filter` records which prefix the listing was read for
 answer: it is for another directory, the typed prefix does not extend the one it was read for (a backspace past it), or it was cut and the typed prefix is
 longer than its own. A listing that was not cut answers every longer prefix, so typing on costs no further read; a directory of 512 or fewer is read once, as
 before (`TestADirectoryOneReadHoldsIsReadOnce`). **Cost, stated:** one read is the directory's size in entries (a `getdents` loop, nothing held), off the draw
-goroutine and one at a time as before; in a directory of millions it is seconds, and the menu says what it has meanwhile. `deferred.md`'s gap is closed
-(its `index.left` note stays). Tests (`completioncut_test.go`): a name the first read left out is offered when typed; typing on through a cut
+goroutine and one at a time as before: measured over 100,000 entries, a prefix with no match takes 0.2 s (1.4 ms for the first 512 as before), so a directory of
+millions is seconds, and a read still out when the draft moves to another directory holds up that directory's read until it finishes (a read cannot be
+cancelled). Meanwhile the menu shows the listing it holds narrowed by the new prefix - empty, or after a backspace past the read prefix a subset of what the shorter one
+has - until the read lands; nothing signals a read in flight. A read that fails part-way through a directory records what it had as nothing and whole, as a failed single read always did. `deferred.md`'s gap is closed
+(its `index.left` note stays). The key line of a cut listing now asks for typing, `listing cut at 512 - keep typing`, as the menu does past its ceiling
+(`keyLine`; the owner's go, via wake-orch; `TestACutListingSaysSo`). Tests (`completioncut_test.go`): a name the first read left out is offered when typed; typing on through a cut
 directory reads only until the listing is whole; a backspace within the read prefix reads nothing and one past it reads again; the filtered read keeps
 only the prefix, any case, and says when it was cut. Mutation-checked: `answers` as the old skip, without the same-prefix clause (which loops reads),
-treating a cut listing as covering, and a read that ignores its prefix each red the tests above.
+treating a cut listing as covering, a read that ignores its prefix, and a dispatch that reads with the wrong filter or does not lower-case it each red the tests above
+(they run the Cmd `scanningPaths` returns, `theReadOut`, not a read they rebuild: the review found a mutation of the dispatch green until they did).
 
 ## BUG-98 — an Esc pressed during a mouse drag typed `[<32;61;6M` into the draft, and was read as ⎋⎋
 
@@ -2345,7 +2354,9 @@ which Bubble Tea takes as a keypress; no timer, nothing held back. Two fast real
 motion and the wheel move** (`orderFree`): a press or a release keeps its place, since what Esc does depends on which pane the click focused, so an Esc
 read with the click it was pressed before must not be undone by moving it behind. **Left as it was:** an Esc sharing a read with a press or release is still
 alt+esc and runes (the agent drag's drop in `agentdrag.go` still covers its release), and so is any read with typed text, an arrow or a paste in it; a paste's
-body is never touched. Tests: `escreport_test.go` (the table, and a 50,000-read property: only Escape moves, only behind order-free reports, a press or
+body is never touched. Also left: an Esc, motion and a second Esc in one read (the second Esc is a keypress after the report, so the read is not
+one run of keypresses and `escLast` leaves it whole). Tests: `escreport_test.go` (the table, and a 50,000-read property: only Escape moves, only behind order-free reports, a press or
 release stays put, idempotent), `escreportpipe_unix_test.go` (the pipe, a paste's body left alone), and the pty `escreportscreen_unix_test.go` (one ⎋ and a
-drag's report keep the draft and type nothing; two fast escapes and a report still clear it). Mutation-checked: treating a press as order-free, running
+drag's report keep the draft and type nothing; two fast escapes and a report still clear it), and `TestOrderFreeIsOnlyMotionAndTheWheel` (the button table, with the release
+and past-255 checks no terminal exercises). Mutation-checked: treating a press as order-free, running
 `escLast` inside a paste, doing nothing and letting separate Escape runs merge each red a test.

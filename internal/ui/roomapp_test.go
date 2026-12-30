@@ -474,7 +474,7 @@ func (a App) scanned() App {
 		case p.indexing != "":
 			msg = indexPaths(p.indexing)()
 		case p.out != "":
-			msg = scanPaths(p.out, p.outFilter)()
+			msg = scanPaths(p.out, strings.ToLower(p.base))()
 		default:
 			return a
 		}

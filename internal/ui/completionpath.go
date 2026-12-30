@@ -18,8 +18,9 @@ package ui
 // leaves the path half silent until it answers, the names and the commands
 // still being offered meanwhile. And a read is a *listing*, held on the menu
 // and narrowed per keystroke, so typing a path costs one read rather than one
-// per character. The listing is dropped when the menu closes, so a menu opened
-// again is a directory read again.
+// per character - until a listing is cut, which is read again for what is typed
+// (below). The listing is dropped when the menu closes, so a menu opened again is
+// a directory read again.
 //
 // **A listing steps; the index searches.** This file lists one directory, for
 // a draft that is walking them - a bare `@`, a path ending in a separator or
@@ -39,7 +40,9 @@ package ui
 // the first pathScanMax names that begin with it, so `@node_modules/react` is
 // offered whatever its place in the directory's order. A listing that was not
 // cut answers every longer prefix, so typing on costs no further read; the work
-// of one read is the directory's size, none of it held, off the draw goroutine.
+// of one read is the directory's size, none of it held, off the draw goroutine
+// (about 0.2 s for 100,000 entries and no match) - and, reads being one at a
+// time, a slow one holds up the read for wherever the draft has moved on to.
 //
 // Paths resolve against the target session's Dir, because that is where the
 // agent resolves the reference. `@../` reaches outside it: that is what the
@@ -90,8 +93,9 @@ type pathMenu struct {
 	typed, base string
 
 	// dir is what entries is a listing of, and entries is that listing:
-	// bounded, and unfiltered, because the prefix and the dotfile rule are a
-	// scan of a slice and belong to the keystroke rather than to the read.
+	// bounded, and read for a prefix (filter, below); what is typed past that
+	// prefix and the dotfile rule are a scan of a slice and belong to the
+	// keystroke rather than to the read.
 	dir     string
 	entries []pathEntry
 	cut     bool // the read stopped at pathScanMax: the directory holds more
@@ -100,9 +104,8 @@ type pathMenu struct {
 	// begin with it, up to pathScanMax, and every one of them when cut is false.
 	filter string
 
-	// out is the directory a read is on a goroutine for, empty for none, and
-	// outFilter the prefix it is read for.
-	out, outFilter string
+	// out is the directory a read is on a goroutine for, empty for none.
+	out string
 
 	// query is the typed text when it searches rather than steps, and root the
 	// directory the search is over: the session's own.
@@ -197,7 +200,7 @@ func (p pathMenu) listed() []string {
 // goroutine exists whether or not anything still wants its answer - dropping it
 // here is what would let a second one start beside it.
 func (p pathMenu) carrying(prev pathMenu) pathMenu {
-	p.out, p.outFilter, p.indexing = prev.out, prev.outFilter, prev.indexing
+	p.out, p.indexing = prev.out, prev.indexing
 	if p.want != "" && p.want == prev.dir {
 		p.dir, p.entries, p.cut, p.filter = prev.dir, prev.entries, prev.cut, prev.filter
 	}
@@ -230,7 +233,7 @@ func (a App) scanningPaths() (App, tea.Cmd) {
 		return a, index
 	}
 	filter := strings.ToLower(p.base)
-	a.completion.paths.out, a.completion.paths.outFilter = p.want, filter
+	a.completion.paths.out = p.want
 	return a, tea.Batch(index, scanPaths(p.want, filter))
 }
 
@@ -266,7 +269,7 @@ func (a App) pathsScanned(m pathScanMsg) (App, tea.Cmd) {
 		// menu was rebuilt for another directory before this answered.
 		return a, nil
 	}
-	a.completion.paths.out, a.completion.paths.outFilter = "", ""
+	a.completion.paths.out = ""
 	a.completion.paths.dir, a.completion.paths.entries, a.completion.paths.cut = m.dir, m.entries, m.cut
 	a.completion.paths.filter = m.filter
 	a.completion = a.completion.bounded()
@@ -294,7 +297,7 @@ func readDirBounded(dir, prefix string) (entries []pathEntry, cut bool) {
 	}
 	defer func() { _ = f.Close() }()
 
-	out := make([]pathEntry, 0, pathScanMax)
+	var out []pathEntry
 	for {
 		read, err := f.ReadDir(pathScanMax + 1)
 		// io.EOF is the directory's end, or an empty directory - ReadDir(n)
@@ -308,7 +311,7 @@ func readDirBounded(dir, prefix string) (entries []pathEntry, cut bool) {
 			// An agent writes files, so a name carrying an escape sequence is a
 			// delivery route rather than a curiosity. docs/notes/bugs.md BUG-9.
 			name := core.Contained(e.Name())
-			if !strings.HasPrefix(strings.ToLower(name), prefix) {
+			if prefix != "" && !strings.HasPrefix(strings.ToLower(name), prefix) {
 				continue
 			}
 			if len(out) == pathScanMax {

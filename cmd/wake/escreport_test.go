@@ -141,3 +141,28 @@ func TestEscLastOnlyEverMovesAnEscapeBehindOrderFreeReports(t *testing.T) {
 		}
 	}
 }
+
+// Which button numbers say a report means the same wherever it sits. The release
+// and overflow checks are for input no terminal sends (a release carries no motion
+// or wheel bit; a button number past 255 is not one), and a table pins them.
+func TestOrderFreeIsOnlyMotionAndTheWheel(t *testing.T) {
+	for _, tc := range []struct {
+		report string
+		want   bool
+	}{
+		{"\x1b[<32;1;1M", true},   // left button dragged
+		{"\x1b[<35;1;1M", true},   // moved, no button
+		{"\x1b[<64;1;1M", true},   // wheel up
+		{"\x1b[<65;1;1M", true},   // wheel down
+		{"\x1b[<0;1;1M", false},   // left press
+		{"\x1b[<2;1;1M", false},   // right press
+		{"\x1b[<0;1;1m", false},   // release
+		{"\x1b[<32;1;1m", false},  // a release is never free, whatever its bits
+		{"\x1b[<288;1;1M", false}, // past 255 is not a button, though 288 has the motion bit
+		{"\x1b[<99999999999;1;1M", false},
+	} {
+		if got := orderFree([]byte(tc.report)); got != tc.want {
+			t.Errorf("orderFree(%q) = %v, want %v", tc.report, got, tc.want)
+		}
+	}
+}

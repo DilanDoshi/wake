@@ -54,6 +54,25 @@ func listingApp(t *testing.T, dir string) App {
 	)
 }
 
+// theReadOut is the read the menu is waiting on, run as production dispatched it:
+// scanningPaths is the one place that builds the Cmd, so it is asked again (with
+// nothing out) and what it hands back is run, rather than a read the test
+// rebuilds with a filter of its own. A room's menu has no git to ask, so the
+// Cmd is the read alone.
+func theReadOut(t *testing.T, a App) tea.Msg {
+	t.Helper()
+	a.completion.paths.out = ""
+	_, cmd := a.scanningPaths()
+	if cmd == nil {
+		t.Fatalf("the menu is waiting on a read that scanningPaths does not dispatch")
+	}
+	msg := cmd()
+	if _, ok := msg.(pathScanMsg); !ok {
+		t.Fatalf("the dispatch returned %T, want the directory read alone", msg)
+	}
+	return msg
+}
+
 // typeAnswering types text a rune at a time, answering each directory read the
 // moment it is out the way Bubble Tea would, and counts the reads.
 func typeAnswering(t *testing.T, a App, text string) (App, int) {
@@ -66,7 +85,7 @@ func typeAnswering(t *testing.T, a App, text string) (App, int) {
 			if reads++; reads > 3*len(text) {
 				t.Fatalf("%d reads typing %q: the menu keeps asking for a listing it already holds", reads, text)
 			}
-			m, _ = a.Update(scanPaths(a.completion.paths.out, a.completion.paths.outFilter)())
+			m, _ = a.Update(theReadOut(t, a))
 			a = m.(App)
 		}
 	}
@@ -77,11 +96,11 @@ func typeAnswering(t *testing.T, a App, text string) (App, int) {
 func TestANameBeyondTheFirstReadOfABigDirectoryIsOfferedWhenTyped(t *testing.T) {
 	dir, unread := bigDir(t)
 	want := agentPrefix + unread[0]
-	got := listingApp(t, dir).withDraft(want).completion.offers
-	if !slices.Contains(got, want) {
-		t.Errorf("typing %q in a directory of %d files offered %d names, none of them it: "+
+	a, _ := typeAnswering(t, listingApp(t, dir), want)
+	if got := a.completion.offers; !slices.Contains(got, want) {
+		t.Errorf("typing %q in a directory of %d files offered %q, not it: "+
 			"it was past the %d the first read took and was never read for",
-			want, pathScanMax+88, len(got), pathScanMax)
+			want, pathScanMax+88, got, pathScanMax)
 	}
 }
 
@@ -121,7 +140,7 @@ func TestABackspaceBeyondTheReadPrefixReadsAgain(t *testing.T) {
 	if a.completion.paths.out == "" {
 		t.Fatalf("`@f1` asked for no read: its listing holds only what begins f15")
 	}
-	m, _ := a.Update(scanPaths(a.completion.paths.out, a.completion.paths.outFilter)())
+	m, _ := a.Update(theReadOut(t, a))
 	a = m.(App)
 	if got := len(a.completion.offers); got != pathScanMax {
 		t.Errorf("`@f1` offers %d names, want the %d one read keeps of the %d that begin f1", got, pathScanMax, pathScanMax+88)
@@ -163,5 +182,26 @@ func TestAFilteredReadKeepsOnlyThePrefixAndSaysWhenItIsCut(t *testing.T) {
 	}
 	if got, cut := readDirBounded(big, "f15"); len(got) != 100 || cut {
 		t.Errorf("the read for `f15` kept %d cut=%v, want the hundred whole", len(got), cut)
+	}
+}
+
+// The read is for what was typed in any case: the filter is lower-cased where
+// it is dispatched, and the names are compared lower-cased.
+func TestAPrefixTypedInCapitalsIsReadForInAnyCase(t *testing.T) {
+	dir := workdir(t)
+	for i := range pathScanMax + 88 {
+		if err := os.WriteFile(filepath.Join(dir, "Foo"+strconv.Itoa(1000+i)), nil, 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	a, _ := typeAnswering(t, listingApp(t, dir), agentPrefix+"FOO15")
+	var want []string
+	for i := 500; i < 600; i++ { // Foo1500-Foo1599
+		want = append(want, agentPrefix+"Foo"+strconv.Itoa(1000+i))
+	}
+	got := slices.Clone(a.completion.offers)
+	slices.Sort(got)
+	if !slices.Equal(got, want) {
+		t.Errorf("`@FOO15` offers %d names (first %q), want the hundred Foo1500-Foo1599", len(got), got[:min(3, len(got))])
 	}
 }

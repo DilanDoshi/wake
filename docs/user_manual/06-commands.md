@@ -488,8 +488,8 @@ Start a draft with `/` or `@` and a menu appears above the conversation with wha
 A flat menu (`@`, `/team`, `/resume`) draws as many rows as the pane has and scrolls under the highlight one row at a
 time; a `/` menu scrolls by entry (below). Either way every match can be reached; the line under it says how many lie `+N above` and `+M below`.
 Past 512 matches the rest are not kept: it adds `+K more - keep typing`. A directory with more than
-512 entries lists the first 512 the filesystem returns and says `listing cut at 512`; as you type a name it
-reads again for the names that begin with what you typed, so the one you want is offered wherever it sits.
+512 entries lists the first 512 the filesystem returns and says `listing cut at 512 - keep typing`; as you type a
+name it reads again for the names that begin with what you typed, so the one you want is offered wherever it sits.
 
 `↵` takes the highlighted one, so a half-typed skill is completed instead of sent as it stands — unless
 the word is already typed out exactly as offered (`/clear`), when `↵` sends it; the exact word is

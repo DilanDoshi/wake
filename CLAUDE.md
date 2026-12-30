@@ -595,8 +595,8 @@ One line each; the full argument is in the named file or `docs/notes/decisions.m
   tty reads back as one whenever Bubble Tea reads late) **is moved behind them** (`escLast`, beside `focusLast` in the pipe's read,
   never inside a paste, BUG-98): `\x1b\x1b[<32;61;6M` is otherwise alt+esc - two fast escapes, which clear a draft and open the rewind
   picker - and the report's tail typed into the box. A press or a release keeps its place (what Esc does depends on what the click
-  focused), and so does a read with anything else in it, so those still read as alt+esc and runes; `internal/ui/agentdrag.go` drops
-  that report's runes for the one case where an Esc ends an agent drag. `cmd/wake/escreport.go`.
+  focused), and so does a read with anything else in it (typed text, an arrow, an X10 report, a second Esc after the motion), so those
+  still read as alt+esc and runes; `internal/ui/agentdrag.go` drops that report's runes for the one case where an Esc ends an agent drag. `cmd/wake/escreport.go`.
 - **A pane that holds the keys is always drawn**; every focus change goes through `App.refocus`.
 - **A window the terminal reports blurred draws no caret and no focus colour** (owner's 2026-11-18 ask).
   `tea.WithReportFocus` (DECSET 1004) delivers `BlurMsg`/`FocusMsg`; the zero value is focused, so a
@@ -1093,7 +1093,7 @@ One line each; the full argument is in the named file or `docs/notes/decisions.m
   `decisions.md`). **A directory listing the read cut at `pathScanMax` is read again for what is typed** (BUG-97): the read
   keeps the names that begin with the typed prefix, so `@node_modules/react` is offered wherever the filesystem puts it; a listing that
   was not cut answers every longer prefix, a cut one only its own, and a backspace past the prefix it was read for reads again
-  (`pathMenu.answers`). **A session's `/` menu is two columns** (owner's 2026-12-26 picks, `completiondesc.go`): the name at the left
+  (`pathMenu.answers`); the key line says `listing cut at 512 - keep typing`. **A session's `/` menu is two columns** (owner's 2026-12-26 picks, `completiondesc.go`): the name at the left
   and, from a third of the pane across, what it does - two rows cut with `…`, a blank row between entries, the cursored one
   in the accent with Wake's `›`; **at most six entries with words at once**, ↑↓ walking the rest through a window counted in
   rows and moved the least that shows the cursor, the key line as before; **a pane under `fullRowsMin` rows (8: three entries

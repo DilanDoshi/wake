@@ -1,8 +1,8 @@
 package ui
 
 // A recalled prompt is a changed draft: ↑ and ↓ put words in the box, so the
-// target line, the lone-@ narrowing and the `@` menu must follow them as they
-// follow a typed key (BUG-96).
+// target line and the lone-@ narrowing must follow them as they follow a typed
+// key (BUG-96). The `@` menu does not: it is not re-asked on a recall.
 
 import (
 	"testing"
