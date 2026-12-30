@@ -36,7 +36,9 @@ in a box, and it reports which arrived and what each is for. It writes nothing a
 `⌃C⌃C` leaves it. **`--check-paste`** asks you to copy an image and paste it with `⌘V`, then to press
 `⌃V`, and reports what your terminal sent for each and what Wake does with it; it reads no clipboard and
 writes nothing either. **`--yes`** skips the confirmation and the offer, so it is the unattended form;
-`--check-clicks` and `--check-paste` take neither `--yes` nor `--undo`, and neither takes the other.
+`--check-clicks` and `--check-paste` take neither `--yes` nor `--undo`, and neither takes the other. A plain run ends by
+saying how to paste an image: with `⌃V` where Wake can read an image off your clipboard (a Mac, or Linux with
+`wl-paste` or `xclip` and a display), and with `⌘V` where your terminal turns the image into a file path.
 See [the mouse](03-keyboard.md#the-mouse).
 
 **`<who>`** is a name or a session id, and a unique prefix of either works — `wake attach syd`, or

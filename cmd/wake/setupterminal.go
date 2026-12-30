@@ -99,7 +99,10 @@ func runSetupTerminal(args []string, in io.Reader, out io.Writer) error {
 	if err := runSetupTerminalApply(term, configHome, opts.Yes, mux == termsetup.Cmux, in, out); err != nil {
 		return err
 	}
-	return runSetupTerminalClicks(term, env, mux, opts.Yes, in, out)
+	if err := runSetupTerminalClicks(term, env, mux, opts.Yes, in, out); err != nil {
+		return err
+	}
+	return sayWrapped(out, "", termsetup.PasteNote(clipboardImageReadable()))
 }
 
 // runSetupTerminalUndo removes what Apply added. A manual-only terminal has

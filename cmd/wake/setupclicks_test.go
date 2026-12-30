@@ -542,3 +542,39 @@ func TestAPathWithSpacesInASentenceIsKeptWhole(t *testing.T) {
 		}
 	}
 }
+
+// The verb ends by saying how to paste an image, after the keys and the clicks, and only
+// then: not for an undo or a check, which have their own say. Where Wake cannot read an
+// image off this machine's clipboard it says so and does not send the person to Ctrl+V.
+func TestSetupTerminalEndsBySayingHowToPasteAnImage(t *testing.T) {
+	for _, readable := range []bool{true, false} {
+		scratchTerminal(t, "ghostty")
+		installFakeCheck(t, false)
+		old := clipboardImageReadable
+		clipboardImageReadable = func() bool { return readable }
+		t.Cleanup(func() { clipboardImageReadable = old })
+		var out bytes.Buffer
+		if err := runSetupTerminal([]string{"--yes"}, strings.NewReader(""), &out); err != nil {
+			t.Fatal(err)
+		}
+		s := out.String()
+		clicks, paste := strings.Index(s, "clicks in Ghostty"), strings.Index(s, "pasting an image")
+		if clicks < 0 || paste < clicks {
+			t.Errorf("readable %v: the paste note does not follow the clicks:\n%s", readable, s)
+		}
+		if !strings.HasSuffix(strings.TrimSpace(s), termsetup.PasteNote(readable)) {
+			t.Errorf("readable %v: the paste note is not the last thing said:\n%s", readable, s)
+		}
+		for _, args := range [][]string{{"--undo"}, {"--check-clicks"}, {"--check-paste"}} {
+			out.Reset()
+			installFakeCheck(t, true)
+			installFakePasteCheck(t, true)
+			if err := runSetupTerminal(args, strings.NewReader(""), &out); err != nil {
+				t.Fatal(err)
+			}
+			if strings.Contains(out.String(), "pasting an image") {
+				t.Errorf("%v said how to paste an image:\n%s", args, out.String())
+			}
+		}
+	}
+}

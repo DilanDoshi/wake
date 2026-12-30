@@ -24,10 +24,9 @@ import (
 // fleet, since the check has none.
 const pasteCheckFarewell = "The paste check was closed. Nothing was changed."
 
-// buildReadsClipboardImages is whether this build pastes the clipboard's image on ⌃V.
-// It does not: ⌃V is the composer's own text paste, and the report says so beside ⌃V
-// rather than promise a paste. The one line that changes when a clipboard reader lands.
-const buildReadsClipboardImages = false
+// clipboardImageReadable is whether Wake can read an image off this machine's clipboard,
+// which is what a ⌃V that arrives is worth. A variable only so a test can say either.
+var clipboardImageReadable = ui.ClipboardImageReadable
 
 // pasteTitleWidth is the column the step counter ends at. pasteMinWidth and
 // pasteMinHeight are the window the screen's rows fit; a smaller one is asked to grow.
@@ -50,7 +49,7 @@ func runCheckPasteOnly(e termsetup.Emulator, mux termsetup.Multiplexer, out io.W
 	if err != nil {
 		return fmt.Errorf("paste check: %w", err)
 	}
-	return sayLines(out, termsetup.PasteReport(e, probe, buildReadsClipboardImages, outputWidth()))
+	return sayLines(out, termsetup.PasteReport(e, probe, clipboardImageReadable(), outputWidth()))
 }
 
 type pasteCheckModel struct {

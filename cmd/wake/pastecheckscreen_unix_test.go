@@ -48,10 +48,10 @@ func TestThePasteCheckShowsWhatATerminalSendsAndReportsIt(t *testing.T) {
 	}
 	// Left the alt screen, so the report is on the shell's own screen.
 	s.await("paste check - your terminal")
-	// ⌃V arrived, and what it is worth is this build's: a tick only where it reads the clipboard.
-	ctrlV := []string{"✘ ⌃V", "cannot read an image off the clipboard"}
-	if buildReadsClipboardImages {
-		ctrlV = []string{"✔ ⌃V", "Wake pastes the clipboard's image"}
+	// ⌃V arrived, and what it is worth is this machine's: a tick only where it reads the clipboard.
+	ctrlV := []string{"✘ ⌃V", "no way to read an image off this"}
+	if ui.ClipboardImageReadable() {
+		ctrlV = []string{"✔ ⌃V", "Wake pastes the clipboard's"}
 	}
 	for _, want := range append([]string{"✔ ⌘V with an image", "Wake reads that as an", "image to attach", "a ⌃V key"}, ctrlV...) {
 		s.await(want)
