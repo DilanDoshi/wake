@@ -11,19 +11,6 @@ import (
 	"github.com/DilanDoshi/wake/internal/rpc"
 )
 
-var cloudMarkStyles = []struct {
-	name  string
-	style cloudMarkStyle
-}{{"after the name", cloudMarkAfter}, {"chip before the name", cloudMarkChip}, {"tool line", cloudMarkLine}}
-
-// withCloudMark runs a test body with one candidate drawn, and puts the selector back.
-func withCloudMark(t *testing.T, style cloudMarkStyle) {
-	t.Helper()
-	was := cloudMark
-	cloudMark = style
-	t.Cleanup(func() { cloudMark = was })
-}
-
 // cloudAgent is a cloud row as the fleet folds it.
 func cloudAgent(t *testing.T, name, state string, c rpc.CloudStatus) Agent {
 	t.Helper()
@@ -48,7 +35,7 @@ var cloudStates = []struct {
 	name  string
 	state string
 	c     rpc.CloudStatus
-	words string // what a row says of the state, in every style that says it
+	words string // what a row says of the state, when it says one
 }{
 	{"working", rpc.StateWorking, rpc.CloudStatus{StateKnown: true}, "working"},
 	{"idle", rpc.StateIdle, rpc.CloudStatus{StateKnown: true}, "idle"},
@@ -56,92 +43,68 @@ var cloudStates = []struct {
 	{"unknown", rpc.StateIdle, rpc.CloudStatus{}, "state unknown"},
 }
 
-// Every candidate marks a cloud row with the cloud, at the default width and a narrow one, and
-// draws exactly the rows rowsFor promised.
-func TestEveryCloudMarkDrawsWithinTheRowAndAsManyRowsAsPromised(t *testing.T) {
+// A cloud row is marked with the cloud, at the default width and a narrow one, and draws exactly
+// the rows rowsFor promised.
+func TestACloudRowDrawsWithinTheRowAndAsManyRowsAsPromised(t *testing.T) {
 	forceColour(t)
-	for _, m := range cloudMarkStyles {
-		for _, s := range cloudStates {
-			for _, width := range []int{19, 13} {
-				t.Run(fmt.Sprintf("%s/%s/%d", m.name, s.name, width), func(t *testing.T) {
-					withCloudMark(t, m.style)
-					a := cloudAgent(t, "nora", s.state, s.c)
-					rows := Roster{}.rows(a, nil, width)
-					if len(rows) != rowsFor(a, nil) {
-						t.Fatalf("drew %d rows, rowsFor said %d:\n%s", len(rows), rowsFor(a, nil), strings.Join(rows, "\n"))
+	for _, s := range cloudStates {
+		for _, width := range []int{19, 13} {
+			t.Run(fmt.Sprintf("%s/%d", s.name, width), func(t *testing.T) {
+				a := cloudAgent(t, "nora", s.state, s.c)
+				rows := Roster{}.rows(a, nil, width)
+				if len(rows) != rowsFor(a, nil) {
+					t.Fatalf("drew %d rows, rowsFor said %d:\n%s", len(rows), rowsFor(a, nil), strings.Join(rows, "\n"))
+				}
+				plain := cloudRowOf(a, width)
+				if !strings.Contains(strings.Join(plain, "\n"), "☁") {
+					t.Errorf("no cloud on the row:\n%s", strings.Join(plain, "\n"))
+				}
+				for _, line := range rows {
+					if w := lipgloss.Width(line); w > width {
+						t.Errorf("a row is %d cells in a %d-cell room: %q", w, width, stripANSI(line))
 					}
-					plain := cloudRowOf(a, width)
-					if !strings.Contains(strings.Join(plain, "\n"), "☁") {
-						t.Errorf("no cloud on the row:\n%s", strings.Join(plain, "\n"))
-					}
-					for _, line := range rows {
-						if w := lipgloss.Width(line); w > width {
-							t.Errorf("a row is %d cells in a %d-cell room: %q", w, width, stripANSI(line))
-						}
-					}
-				})
-			}
+				}
+			})
 		}
 	}
 }
 
-// The state says what claude said, and a state claude did not say is never drawn as idle.
+// The state says what claude said, and a state claude did not say is never drawn as idle. A working
+// or idle row is its glyph and draws no line of words.
 func TestACloudRowSaysItsStateAndNeverDrawsAnUnknownOneAsIdle(t *testing.T) {
-	for _, m := range cloudMarkStyles {
-		withCloudMark(t, m.style)
-		unknown := cloudAgent(t, "nora", rpc.StateIdle, rpc.CloudStatus{})
-		rows := cloudRowOf(unknown, 19)
-		if !strings.HasPrefix(rows[0], unknownGlyph+" nora") && m.style != cloudMarkChip {
-			t.Errorf("%s: an unknown state opens %q, want the unknown glyph %q", m.name, rows[0], unknownGlyph)
-		}
-		if got := strings.Join(rows, "\n"); !strings.Contains(got, "state unknown") || strings.Contains(got, "idle") || strings.Contains(got, glyphOf(rpc.StateIdle)) {
-			t.Errorf("%s: an unknown state draws\n%s", m.name, got)
-		}
+	unknown := cloudAgent(t, "nora", rpc.StateIdle, rpc.CloudStatus{})
+	rows := cloudRowOf(unknown, 19)
+	if !strings.HasPrefix(rows[0], unknownGlyph) {
+		t.Errorf("an unknown state opens %q, want the unknown glyph %q", rows[0], unknownGlyph)
 	}
-	withCloudMark(t, cloudMarkLine)
+	if got := strings.Join(rows, "\n"); !strings.Contains(got, "state unknown") || strings.Contains(got, "idle") || strings.Contains(got, glyphOf(rpc.StateIdle)) {
+		t.Errorf("an unknown state draws\n%s", got)
+	}
 	for _, s := range cloudStates[:2] {
-		if got := strings.Join(cloudRowOf(cloudAgent(t, "nora", s.state, s.c), 19), "\n"); !strings.Contains(got, s.words) {
-			t.Errorf("%s row draws\n%s\nwant %q", s.name, got, s.words)
+		if rows := cloudRowOf(cloudAgent(t, "nora", s.state, s.c), 19); len(rows) != 1 {
+			t.Errorf("a %s row draws %d rows, want its head alone:\n%s", s.name, len(rows), strings.Join(rows, "\n"))
 		}
 	}
 }
 
 // A session asking its operator something is a blocked row that says where to answer it.
 func TestAWaitingCloudRowSaysWhereToAnswer(t *testing.T) {
-	for _, m := range cloudMarkStyles {
-		withCloudMark(t, m.style)
-		a := cloudAgent(t, "nora", rpc.StateBlocked, rpc.CloudStatus{StateKnown: true, Waiting: true})
-		if got := strings.Join(cloudRowOf(a, 40), "\n"); !strings.Contains(got, "waiting in the Claude app") {
-			t.Errorf("%s at 40 columns: %q", m.name, got)
-		}
-		if got := strings.Join(cloudRowOf(a, 19), "\n"); !strings.Contains(got, "waiting in app") {
-			t.Errorf("%s at the row's 19 columns: %q", m.name, got)
-		}
+	a := cloudAgent(t, "nora", rpc.StateBlocked, rpc.CloudStatus{StateKnown: true, Waiting: true})
+	if got := strings.Join(cloudRowOf(a, 40), "\n"); !strings.Contains(got, "waiting in the Claude app") {
+		t.Errorf("at 40 columns: %q", got)
+	}
+	if got := strings.Join(cloudRowOf(a, 19), "\n"); !strings.Contains(got, "waiting in app") {
+		t.Errorf("at the row's 19 columns: %q", got)
 	}
 }
 
 // A local agent is drawn as it was, and a cloud row's own tool line (history copied down brings
 // tool calls) never takes the place of the cloud's.
 func TestACloudRowShowsNoToolLine(t *testing.T) {
-	withCloudMark(t, cloudMarkLine)
 	a := cloudAgent(t, "nora", rpc.StateWorking, rpc.CloudStatus{StateKnown: true})
 	a.Tool, a.ToolArg = "Bash", "go test"
-	if got := strings.Join(cloudRowOf(a, 19), "\n"); strings.Contains(got, "Bash") || !strings.Contains(got, "cloud · working") {
-		t.Errorf("a cloud row draws\n%s", got)
-	}
-}
-
-// The selector is an input to a row, so a kept row of another candidate is never served.
-func TestACloudRowsKeptDrawingFollowsTheSelector(t *testing.T) {
-	t.Cleanup(emptyMemos())
-	forceColour(t)
-	a := cloudAgent(t, "nora", rpc.StateIdle, rpc.CloudStatus{StateKnown: true})
-	draw := func(style cloudMarkStyle) string {
-		withCloudMark(t, style)
-		return strings.Join(Roster{}.rowLines(rosterItem{agent: a}, noSubsOf, memoRowWidth), "\n")
-	}
-	if line, after := draw(cloudMarkLine), draw(cloudMarkAfter); line == after {
-		t.Errorf("two candidates drew one row: %q", stripANSI(after))
+	if got := strings.Join(cloudRowOf(a, 19), "\n"); strings.Contains(got, "Bash") {
+		t.Errorf("a cloud row draws a tool line:\n%s", got)
 	}
 }
 

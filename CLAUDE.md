@@ -193,9 +193,8 @@ screen-scrapes** — all state comes from structured JSON on stdout.
   GitHub shows at the next `/prs` or `r`. The manager is refused both frames. `internal/ui/prsmenu.go`, `prsrows.go`, `prsdraw.go`,
   `rosterask.go`; `decisions.md` (2026-12-24).
 - **Cloud agents** (a test branch; the daemon half is `daemon/cloud*.go`, the wire `rpc/cloud.go`): a session that runs on Claude's cloud is an
-  ordinary roster row (`SessionStatus.Cloud`, folded onto `Agent.cloud`, a pointer replaced only when a field moves), marked by one of three candidate
-  marks behind `cloudMark` until the owner picks (`cloudrow.go`: a bold cloud after the name, a reversed chip before it, or `☁ cloud · working` on the line under
-  it; the row memo's key holds the selector). A state claude did not say draws a muted `?` and `state unknown`, counted apart in the strip, never as idle or done;
+  ordinary roster row (`SessionStatus.Cloud`, folded onto `Agent.cloud`, a pointer replaced only when a field moves), marked by a reversed cloud chip
+  in the agent's hue before its name (`cloudrow.go`; the owner's pick of three marks, 2026-12-29: it costs three cells of the name's room and no row). A state claude did not say draws a muted `?` and `state unknown`, counted apart in the strip, never as idle or done;
   one asking its operator something is a blocked row saying `waiting in the Claude app`, counted in `N need you` and `⌃X`, and its conversation pins
   `waiting on you: open it in the Claude app (/app)` (`cloudbar.go`: the bar names the cloud, its repo and `read 10s ago` in 5 s steps off `Cloud.ReadAt`, no
   model, context or mode). **`/app [@who]`** opens `Cloud.URL` through `openurl.go`'s own fence (`cloudArgv`: only an address `core.CloudIDFromLink` reads, never fetched; no

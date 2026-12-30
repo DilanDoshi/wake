@@ -1,16 +1,15 @@
 package ui
 
-// How a cloud agent's roster row says it is one. Three candidates sit behind one
-// selector until the owner picks (a mark beside the name, a chip before it, or
-// the tool line a cloud row never has); the selector is set only by tests and
-// the stills, and the row memo's key holds it.
+// How a cloud agent's roster row says it is one: a cloud chip before the name, the
+// agent's hue reversed (the owner's pick of three, 2026-12-29), which costs three
+// cells of the name's room and no row.
 //
-// A cloud row has no tool call of its own, so the line under its name is free
-// for what the row cannot say in a glyph: that it is the cloud's, and its state
-// in words. The state is claude's word, not Wake's: one claude did not say is
-// drawn `state unknown` with a muted `?`, never as idle, and a session asking
-// its operator something is a blocked row that says where to answer it, since
-// no card can.
+// A cloud row has no tool call of its own, so the line under its name is free for
+// what a glyph cannot say. The state is claude's word, not Wake's: one claude did
+// not say is drawn `state unknown` with a muted `?`, never as idle, and a session
+// asking its operator something is a blocked row that says where to answer it,
+// since no card can. Only those two draw the line; a working or idle row is its
+// glyph.
 
 import (
 	"strings"
@@ -21,33 +20,11 @@ import (
 	"github.com/DilanDoshi/wake/internal/rpc"
 )
 
-// cloudMarkStyle is which of the candidate roster marks is drawn.
-type cloudMarkStyle int
-
-const (
-	// cloudMarkAfter is a wide bold cloud after the name.
-	cloudMarkAfter cloudMarkStyle = iota
-	// cloudMarkChip is a cloud reversed in the agent's hue, before the name.
-	cloudMarkChip
-	// cloudMarkLine is `☁ cloud · working` on the line under the name, in the agent's hue.
-	cloudMarkLine
-)
-
-// cloudMark is the candidate drawn (the implementer's pick, until the owner's). A
-// package variable only so the stills can show each; nothing outside a test assigns it.
-var cloudMark = cloudMarkChip
-
 const (
 	cloudGlyph = "☁"
 
-	// cloudWide is the cloud with a cell of its own beside it, after a name, and
-	// cloudChip the same cloud padded one cell each side, before it.
-	cloudWide = cloudGlyph + " "
+	// cloudChip is the cloud padded one cell each side, drawn reversed before the name.
 	cloudChip = " " + cloudGlyph + " "
-
-	// cloudKind and cloudKindShort open the tool-line candidate's words.
-	cloudKind      = cloudGlyph + " cloud · "
-	cloudKindShort = cloudGlyph + " "
 
 	cloudStateUnknown = "state unknown"
 
@@ -93,54 +70,36 @@ func cloudStateWords(a Agent) []string {
 	return []string{"idle"}
 }
 
-// cloudLineShown is whether a cloud row draws a line under its name, which
-// rowsFor counts without a width: always in the tool-line candidate, and in the
-// other two only when the state is one a glyph cannot say.
+// cloudLineShown is whether a cloud row draws a line under its name, which rowsFor
+// counts without a width: only when the state is one a glyph cannot say.
 func cloudLineShown(a Agent) bool {
-	if a.cloud == nil {
-		return false
-	}
-	return cloudMark == cloudMarkLine || a.cloudUnknown() || a.cloudWaiting()
+	return a.cloud != nil && (a.cloudUnknown() || a.cloudWaiting())
 }
 
-// cloudLine is that line cut to room, styled: the agent's hue for the tool-line
-// candidate while the state is an ordinary one, the warning colour for a wait
-// and muted for a state nobody said.
+// cloudLine is that line cut to room, styled: the warning colour for a wait and
+// muted for a state nobody said.
 func cloudLine(a Agent, room int) string {
 	words := cloudStateWords(a)
-	prefixes := []string{""}
-	if cloudMark == cloudMarkLine {
-		prefixes = []string{cloudKind, cloudKindShort}
-	}
-	text := ansi.Truncate(prefixes[len(prefixes)-1]+words[len(words)-1], max(room, 0), "")
-search:
+	text := ansi.Truncate(words[len(words)-1], max(room, 0), "")
 	for _, w := range words {
-		for _, p := range prefixes {
-			if ansi.StringWidth(p+w) <= room {
-				text = p + w
-				break search
-			}
+		if ansi.StringWidth(w) <= room {
+			text = w
+			break
 		}
 	}
 	return cloudLineStyle(a).Render(text)
 }
 
 func cloudLineStyle(a Agent) lipgloss.Style {
-	switch {
-	case a.cloudWaiting():
+	if a.cloudWaiting() {
 		return warnStyle
-	case a.cloudUnknown():
-		return HintStyle
-	}
-	if style, colored := identityStyleFor(a); colored {
-		return style
 	}
 	return HintStyle
 }
 
 // cloudHead is a cloud row's first line, drawn in pieces because the chip carries
 // a style of its own and a style wrapped round another ends at its reset. Its
-// budget is the local row's, in a cloud's order: the mark is spent first, then the
+// budget is the local row's, in a cloud's order: the chip is spent first, then the
 // unread badge, and the name is cut for both.
 func (r Roster) cloudHead(a Agent, glyph string, width int) string {
 	row := r.headStyle(a)
@@ -148,26 +107,12 @@ func (r Roster) cloudHead(a Agent, glyph string, width int) string {
 	if a.cloudUnknown() {
 		glyphStyle = HintStyle
 	}
-	chip, tail, badge := "", "", ""
-	switch cloudMark {
-	case cloudMarkChip:
-		chip = cloudChip
-	case cloudMarkAfter:
-		tail = " " + cloudWide
-	}
+	badge := ""
 	if a.Unread > 0 {
 		badge = " " + unreadBadge(a.Unread)
 	}
-	name := ansi.Truncate(a.Name, max(width-lipgloss.Width(glyph+chip+" "+tail+badge), 0), "")
-	out := glyphStyle.Render(glyph)
-	if chip != "" {
-		out += cloudChipStyle(a).Render(chip)
-	}
-	out += row.Render(" " + name)
-	if tail != "" {
-		out += row.Bold(true).Render(tail)
-	}
-	return out + row.Render(badge)
+	name := ansi.Truncate(a.Name, max(width-lipgloss.Width(glyph+cloudChip+" "+badge), 0), "")
+	return glyphStyle.Render(glyph) + cloudChipStyle(a).Render(cloudChip) + row.Render(" "+name+badge)
 }
 
 // cloudChipStyle is the chip: the agent's hue reversed, or muted reversed for one with no hue.
