@@ -119,8 +119,12 @@ func fakeSpender(sid string) int {
 	for line := range stdinLines() {
 		switch {
 		case strings.Contains(line, `"type":"control_request"`):
-		case strings.Contains(line, `"text":"/model"`), strings.Contains(line, `"text":"/rename`):
-			result(0) // the daemon's probes: local commands, as claude answers them
+		case strings.Contains(line, `"text":"/model"`):
+			// A reply the daemon swallows, then its end; a bare result reaches clients
+			// as a turn end, and turn() counted it as the turn's own.
+			emitLocalReply(sid, "Current model: claude-sonnet-5-5")
+		case strings.Contains(line, `"text":"/rename`):
+			result(0)
 		case strings.Contains(line, clearCommand):
 			fmt.Printf(`{"type":"conversation_reset","session_id":%q,"new_conversation_id":%q}`+"\n", sid, uuid.NewString())
 			sid, total = uuid.NewString(), 0
