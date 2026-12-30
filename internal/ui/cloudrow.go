@@ -33,9 +33,9 @@ const (
 	cloudMarkLine
 )
 
-// cloudMark is the candidate drawn. A package variable only so the stills can
-// show each; nothing outside a test assigns it.
-var cloudMark = cloudMarkAfter
+// cloudMark is the candidate drawn (the implementer's pick, until the owner's). A
+// package variable only so the stills can show each; nothing outside a test assigns it.
+var cloudMark = cloudMarkChip
 
 const (
 	cloudGlyph = "☁"
@@ -72,7 +72,7 @@ func showsTool(a Agent) bool { return a.Tool != "" && a.cloud == nil }
 func cloudStateWords(a Agent) []string {
 	switch {
 	case a.cloudUnknown():
-		return []string{cloudStateUnknown}
+		return []string{cloudStateUnknown, "unknown"}
 	case a.cloudWaiting():
 		return []string{"waiting in the Claude app", "waiting in app", "waiting"}
 	case a.State == rpc.StateWorking:

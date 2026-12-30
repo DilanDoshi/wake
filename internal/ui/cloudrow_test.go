@@ -5,6 +5,7 @@ import (
 	"strings"
 	"testing"
 
+	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
 
 	"github.com/DilanDoshi/wake/internal/rpc"
@@ -151,5 +152,19 @@ func TestTheStripCountsAnUnknownCloudStateApart(t *testing.T) {
 	got := stripANSI(awarenessStrip([]Agent{a, b}, noSubsOf, "", 80))
 	if !strings.Contains(got, "1 idle") || !strings.Contains(got, "1 unknown") {
 		t.Errorf("the strip reads %q, want one idle and one unknown", got)
+	}
+}
+
+// A cloud agent waiting on its operator is a stop like any agent's: counted as needing you, and
+// the place ⌃X goes to.
+func TestAWaitingCloudAgentNeedsYouInTheStripAndForCtrlX(t *testing.T) {
+	a := cloudRoom(t) // luca waits; nora works; sydney, thea and the others are local
+	got := stripANSI(awarenessStrip(a.fleet.Agents(), noSubsOf, "", 120))
+	if !strings.Contains(got, "1 need you") {
+		t.Errorf("the strip reads %q, want luca counted as needing you", got)
+	}
+	a, _ = pressKey(a, tea.KeyMsg{Type: tea.KeyCtrlX})
+	if a.focus != "c2" {
+		t.Errorf("⌃X went to %q, want luca (c2), the one agent waiting", a.focus)
 	}
 }
