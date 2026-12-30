@@ -549,10 +549,10 @@ func todoStatus(raw string) TodoStatus {
 // Applied to user text only, which is the only side of the transcript it has
 // ever appeared on.
 func stripLocalCommandStdout(s string) string {
-	t := strings.TrimSpace(s)
-	if !strings.HasPrefix(t, localStdoutOpen) || !strings.HasSuffix(t, localStdoutClose) {
+	if !isLocalCommandStdout(s) {
 		return s
 	}
+	t := strings.TrimSpace(s)
 	return strings.TrimSpace(strings.TrimSuffix(strings.TrimPrefix(t, localStdoutOpen), localStdoutClose))
 }
 

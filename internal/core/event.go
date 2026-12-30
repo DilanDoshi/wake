@@ -621,6 +621,10 @@ type Event struct {
 	// answers it, so a room restore reads it as the turn it opens.
 	Shell bool `json:"shell,omitempty"`
 
+	// Generated marks a KindUserText claude wrote that nobody typed: a compaction's summary or a local
+	// command's output. A room restore reads neither as a turn. Among the bools, as LoopWakeup is.
+	Generated bool `json:"generated,omitempty"`
+
 	// LoopWakeup marks a KindMessageState for a turn claude started for a self-paced loop; daemon-only,
 	// and among these bools so it fills their padding: a retained event may not grow (room_retention).
 	LoopWakeup bool `json:"-"`

@@ -59,7 +59,9 @@ type userMarks struct {
 	// wakeup, a scheduled task - on the user record that carries its prompt.
 	WakeupSource string `json:"wakeupSource"`
 	TurnOrigin   string `json:"turnOrigin"`
-	Origin       struct {
+	// CompactSummary marks the record of what a compaction dropped (Event.Generated).
+	CompactSummary bool `json:"isCompactSummary"`
+	Origin         struct {
 		Kind string `json:"kind"`
 	} `json:"origin"`
 }
@@ -81,7 +83,7 @@ func marksOf(line []byte) (m userMarks, ok bool, err error) {
 	// writing as null would otherwise read as absent.
 	var raw map[string]json.RawMessage
 	_ = json.Unmarshal(line, &raw)
-	for _, key := range []string{"isMeta", "isSynthetic", "promptSource", "origin", "wakeupSource", "turnOrigin"} {
+	for _, key := range []string{"isMeta", "isSynthetic", "promptSource", "origin", "wakeupSource", "turnOrigin", "isCompactSummary"} {
 		if string(raw[key]) == "null" {
 			return userMarks{}, false, fmt.Errorf("mark %s is null", key)
 		}
@@ -91,12 +93,12 @@ func marksOf(line []byte) (m userMarks, ok bool, err error) {
 
 func (m userMarks) injected() bool {
 	return m.Meta || m.Synthetic || m.PromptSource == "system" || (m.Origin.Kind != "" && m.Origin.Kind != "human") ||
-		m.WakeupSource != "" || m.TurnOrigin == "scheduled"
+		m.WakeupSource != "" || m.TurnOrigin == "scheduled" || m.CompactSummary
 }
 
-// operatorTurn is an event a view draws as the operator's own words.
+// operatorTurn is an event the airlock does not mark as claude's own.
 func operatorTurn(ev Event) bool {
-	return ev.Kind == KindUserText && !ev.Echoed && ev.Notice == "" && ev.Subagent == nil && strings.TrimSpace(ev.Text) != ""
+	return ev.Kind == KindUserText && !ev.Echoed && !ev.Generated && ev.Notice == "" && ev.Subagent == nil && strings.TrimSpace(ev.Text) != ""
 }
 
 // Every line the corpus records as claude's own decodes to something other than
@@ -136,7 +138,7 @@ func TestNoInjectedLineInTheCorpusIsTheOperatorsTurn(t *testing.T) {
 		check("stream", f, DecodeLine)
 	}
 	// Each mark on the wire that carries it, so neither half can go unasserted.
-	for _, want := range []string{"transcript isMeta", "transcript origin", "transcript system", "transcript wakeupSource", "transcript scheduled", "stream isSynthetic", "stream origin"} {
+	for _, want := range []string{"transcript isMeta", "transcript origin", "transcript system", "transcript wakeupSource", "transcript scheduled", "transcript isCompactSummary", "stream isSynthetic", "stream origin"} {
 		if seen[want] == 0 {
 			t.Errorf("no recorded %s line: this guard is asserting nothing about it", want)
 		}
@@ -149,6 +151,7 @@ func (m userMarks) present() map[string]bool {
 		"isMeta": m.Meta, "isSynthetic": m.Synthetic, "system": m.PromptSource == "system",
 		"origin":       m.Origin.Kind != "" && m.Origin.Kind != "human",
 		"wakeupSource": m.WakeupSource != "", "scheduled": m.TurnOrigin == "scheduled",
+		"isCompactSummary": m.CompactSummary,
 	}
 }
 
@@ -163,6 +166,8 @@ func TestEachMarkAloneMakesALineInjected(t *testing.T) {
 		`{"type":"user","origin":{"kind":"human"}}`:          false,
 		`{"type":"user","wakeupSource":"loop_wakeup"}`:       true,
 		`{"type":"user","turnOrigin":"scheduled"}`:           true,
+		`{"type":"user","isCompactSummary":true}`:            true,
+		`{"type":"user","isCompactSummary":false}`:           false,
 		`{"type":"user","turnOrigin":"sdk"}`:                 false,
 		`{"type":"user","turnOrigin":"human"}`:               false,
 		`{"type":"user","promptSource":"sdk"}`:               false,
@@ -174,7 +179,7 @@ func TestEachMarkAloneMakesALineInjected(t *testing.T) {
 		}
 	}
 	for _, changed := range []string{`{"type":"user","isMeta":"yes"}`, `{"type":"user","isMeta":null}`, `{"type":"user","origin":null}`,
-		`{"type":"user","wakeupSource":null}`, `{"type":"user","turnOrigin":null}`} {
+		`{"type":"user","wakeupSource":null}`, `{"type":"user","turnOrigin":null}`, `{"type":"user","isCompactSummary":null}`} {
 		if _, ok, err := marksOf([]byte(changed)); ok || err == nil {
 			t.Errorf("%s: a mark that changed type was read as unmarked rather than reported", changed)
 		}
