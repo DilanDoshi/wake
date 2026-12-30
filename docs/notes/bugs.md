@@ -2309,7 +2309,8 @@ configuration directory and with it session history, to `$CLAUDE_CONFIG_DIR/proj
 honoured the variable. Everything keyed on it missed: `History` (a woken pane opened empty), `discover` and `discoverStream` (`/resume` and
 `wake import` listed nothing), `discoverID` (a pick by id), `parkedStatuses` through `transcriptPath` and `transcriptindex.go`'s stamps (a `⌃Q`'d
 fleet dropped out of the park book as "nothing to bring back"), and the other `transcriptPath` readers: the reopen (`reopen.go`), a fork's
-parent check (`forkturn.go`), rewind targets and the rewind marker, spend (`spend.go`) and a workflow's records (`workflowdisk.go`). **The same
+parent check (`forkturn.go`) and its size (`transcriptSize`), a fork's or cleared pane's history and `/search` (`agent.transcriptFile`), a fork's
+room history (`inheritedBy`), rewind targets and the rewind marker, spend (`spend.go`) and a workflow's records (`workflowdisk.go`). **The same
 readers used `os.UserHomeDir`**, so under a relative `HOME` they read relative paths (`deferred.md`, 2026-11-10). **Fixed:** `core.ClaudeConfigDir`
 (`internal/core/home.go`) is the one place that says where claude keeps its files: `$CLAUDE_CONFIG_DIR`, else `.claude` under `core.HomeDir`.
 `ProjectsDir` is its `projects` (the `WAKE_PROJECTS` override stays), `userWorkflowDir` and `sendto.go`'s registry lookup call it, the daemon's own
@@ -2322,4 +2323,7 @@ the `drift`/`live` lanes' helpers still spell `~/.claude`. Tests: `claudeconfigd
 `parkedStatuses`, `importSource` and `resumeSource`, `userWorkflowDir`, under the variable, a relative `HOME` and no home) and `home_test.go`
 (`ClaudeConfigDir`, `ConfigFile`); each of `ClaudeConfigDir` ignoring the variable or reading `os.UserHomeDir`, `ConfigFile` reading
 `os.UserHomeDir`, `ProjectsDir`, `userWorkflowDir`, `sendto`, `importSource` and `resumeSource` reading elsewhere, and the error paths ignored,
-was mutation-checked red.
+was mutation-checked red. Two of the tests are guards that pass before the fix and go red only under their mutation
+(`TestWakeProjectsStillBeatsTheConfigDir`, the no-home pair). **Switching the variable on after sessions exist** hides the ones under `~/.claude/projects`
+(claude cannot resume those ids either); a reopen then finds no transcript, spends each mark and says `has no saved conversation to resume`, which unsetting
+the variable does not undo.

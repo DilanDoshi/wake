@@ -94,16 +94,19 @@ func TestAParkedSessionWhoseTranscriptIsUnderTheConfigDirIsOfferedBack(t *testin
 }
 
 // The two verbs that confirm a pick by id read the same tree the listing does.
+// importSource asks the OS whether the id is running (resumeSafe), so the id is
+// one no test's fake agent runs under, as its neighbours' are.
 func TestAnImportAndAResumeFindTheirSourceUnderTheConfigDir(t *testing.T) {
+	const id = "bbbbbbbb-9595-4959-8959-959595959595"
 	projects := underConfigDir(t)
 	real := t.TempDir()
-	writeTranscript(t, projects, slugOf(real), idAlpha, real)
+	writeTranscript(t, projects, slugOf(real), id, real)
 	s := newServer(filepath.Join(t.TempDir(), "wake.sock"))
 
-	if src, err := s.importSource(idAlpha); err != nil || src.ID != idAlpha || src.Dir == "" {
+	if src, err := s.importSource(id); err != nil || src.ID != id || src.Dir == "" {
 		t.Errorf("importSource under CLAUDE_CONFIG_DIR = %+v, %v; want the session claude wrote there, with its directory", src, err)
 	}
-	if src, err := s.resumeSource(idAlpha); err != nil || src.ID != idAlpha || src.Dir == "" {
+	if src, err := s.resumeSource(id); err != nil || src.ID != id || src.Dir == "" {
 		t.Errorf("resumeSource under CLAUDE_CONFIG_DIR = %+v, %v; want the session claude wrote there, with its directory", src, err)
 	}
 }
