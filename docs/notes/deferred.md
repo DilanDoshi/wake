@@ -285,15 +285,11 @@ menu scrolls the transcript under it. A possible feature, the owner's call (wake
 
 ---
 
-## KNOWN GAP, 2026-11-12 — a cut directory listing is never read again, so typing cannot reach what it left out
+## KNOWN GAP, 2026-11-12 — a search's `+K more - keep typing` never shrinks as one types
 
-`readDirBounded` takes the first 512 entries the filesystem returns, an arbitrary subset, and typing only narrows
-those (`listed()` prefix-filters what was read; `scanningPaths` does not read the directory again). The room always
-lists, and a conversation lists any directory git did not index (`node_modules`, build output) - the usual 512+ ones -
-so `@node_modules/react` may never appear however much is typed. The key line says `listing cut at 512` rather than
-asking for typing. *Closes with:* a re-read with the typed prefix as the filter when the listing was cut, so the
-512 bound applies to the matches. Beside it, `index.left` (names past the 50,000 git bound) is counted into `+K more -
-keep typing` on every search and never shrinks as one types; older than the window.
+`index.left` (names past the 50,000 git bound) is counted into `+K more - keep typing` on every search and never
+shrinks as one types; older than the window. (The cut directory listing that sat beside it, never read again, is
+closed: BUG-97, a re-read with the typed prefix as the filter.)
 
 ---
 
