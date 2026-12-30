@@ -188,6 +188,7 @@ type Agent struct {
 	advertised    *commandSet
 	subagentTypes *agentSet // init.agents, pointer-held for advertised's reason. See fleetagents.go.
 	prs           *prSet    // GitHub PRs a session's tools printed, off the report, pointer-held for advertised's reason. See prSet, statusbar.go.
+	cloud         *cloudSet // set for a session that runs on Claude's cloud, off the report, pointer-held for advertised's reason. See cloud.go.
 
 	// goal is the native /goal this agent has active, folded from the live
 	// KindGoal event and from the report. A value struct so Agent stays
@@ -385,7 +386,7 @@ func (f Fleet) WithStatus(st *rpc.Status) Fleet {
 		}
 		// The report is the only route to these for a client that
 		// attached after they were set. See rpc.SessionStatus.Commands.
-		a = a.withCommands(s.Commands).withAgents(s.Agents).withCredential(s.Credential)
+		a = a.withCommands(s.Commands).withAgents(s.Agents).withCredential(s.Credential).withCloud(s.Cloud)
 		// The goal both sets and clears from the report (unlike Commands): the
 		// daemon holds it authoritatively, so its snapshot is never spuriously
 		// empty. The live KindGoal fold is the fresher source for a watching client.

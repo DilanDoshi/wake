@@ -94,7 +94,7 @@ func (d DM) showsDone() bool {
 // is not done: it is waiting for its next wakeup (showsLoopWait). Nor is a turn
 // the API failed: it ended, but nothing was done (withTurnOutcome).
 func turnDone(a Agent, subRunning bool) bool {
-	return a.State == rpc.StateIdle && !a.doneAt.IsZero() && !a.failed && !a.loop.Active && !subRunning
+	return a.State == rpc.StateIdle && !a.doneAt.IsZero() && !a.failed && !a.loop.Active && !subRunning && !a.cloudUnknown()
 }
 
 // hasBeat is whether the pane draws the line above the composer at all - the one
