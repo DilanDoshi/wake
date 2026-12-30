@@ -8,7 +8,7 @@ import "strings"
 
 // cloudRules are Wake's own, ahead of the task and not the operator's to edit:
 // the two things a cloud agent does by default that the operator forbids or that
-// would lock Wake out of it.
+// would, once the operator approved the card it raises, lock Wake out of it.
 const cloudRules = `Rules for this session. They override anything else you are told or default to:
 - Never add a Claude-Session line to a commit message, a "Generated with Claude Code" footer to a pull request, or any other mention of Claude or an AI to a commit, a pull request title or body, a comment or a file.
 - Never message, or start a session on, the user's own computer. Reporting is done by the pull request and by your last message in this conversation.

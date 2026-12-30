@@ -34,8 +34,8 @@ proposed in the PR and not written into the spec.
   the refusal says to run `claude --cloud` once in that folder in a terminal. Smaller than re-adding a terminal lend.
 - **The first message** is the `--cloud` description (it arrives verbatim, 6.7 KB tried): the operator's instructions file, Wake's
   own rules (`daemon/cloudfirst.go`: no Claude attribution anywhere - a cloud agent adds a `Claude-Session` line and a "Generated
-  with Claude Code" footer by default; never message or start a session on the operator's computer, which trips a trust card that
-  locks Wake out of that session for good; a question can only be answered in the Claude app), then `Task:`. `--append-system-prompt`
+  with Claude Code" footer by default; never message or start a session on the operator's computer, which asks for an approval that,
+  once given, locks Wake out of that session for good; a question can only be answered in the Claude app), then `Task:`. `--append-system-prompt`
   is accepted and ignored by cloud sessions. The instructions path is the machine's, `~/.wake/cloud-settings.json` (`WAKE_CLOUD_FILE`),
   never committed: a default and one per team, and `save_dir`.
 - **How it reports back:** the pull request is the report and its last message is a fixed shape (STATUS, PR, TESTS, OPEN QUESTIONS).
@@ -71,7 +71,8 @@ proposed in the PR and not written into the spec.
   not lost; claude's own copy and the project folder it made are removed on every path; the helper is replaced every 360 listings (a
   local command's reply stays in its memory) and turns Remote Control off before it ends; a fleet with cloud agents is kept by a stop
   that finds no daemon only until the verb that forgets, which names them.
-- **Not tested:** a repository the Claude GitHub App cannot reach makes `claude --cloud` ask to upload it (see the PR); environments
+- **Not tested:** copying down a session that has pushed its own branch (the docs suggest teleport checks that branch out), and whether
+  starting a cloud agent in auto mode skips the question before it reaches the Mac; a repository the Claude GitHub App cannot reach makes `claude --cloud` ask to upload it (see the PR); environments
   other than self-hosted ones (`--environment`); long runs; a plan at its limit.
 
 ## 2026-12-26 — a session's `/` menu says what each command does, in Claude Code's look (the owner's ask, via wake-orch)
