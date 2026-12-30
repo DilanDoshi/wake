@@ -25,7 +25,7 @@ const dividerGlyph = "│"
 // the same idea.
 const dividerRow = "─"
 
-// View draws the frame and lays a frame-wide selection's highlight over it.
+// View draws the frame and lays a screen selection's highlight over it.
 //
 // The overlay is a no-op unless a screen selection is live, so an ordinary
 // frame is byte-identical to what assembleFrame produced - and endSelection

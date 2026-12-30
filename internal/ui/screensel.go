@@ -9,7 +9,10 @@ package ui
 // card, a menu, a preview, the composer's borders - is chrome that neither
 // scrolls nor renumbers, so it needs none of that: a drag over it anchors to an
 // absolute (row, column) on screen, and the highlight is drawn once over the
-// whole assembled frame rather than by any one pane.
+// assembled frame rather than by any one pane.
+//
+// A screen selection belongs to the surface it began in (owner's 2026-12-30 report): the press
+// records it as selection.within, the head is clamped into it and every row is cut to its columns.
 //
 // It reuses selection/marked/covers/selectedText unchanged; only the anchor's
 // meaning differs, which is what onScreen records. A press routes here when it
@@ -30,39 +33,74 @@ import (
 	"github.com/charmbracelet/x/ansi"
 )
 
-// startScreenSelection takes the anchor a frame-wide drag runs from. Nothing
-// follows it, so there is no pane, no scroll and no draft row to record - just
-// the cell the press landed on.
-func (a App) startScreenSelection(x, y int) App {
-	p := a.screenPoint(x, y)
-	a.sel, a.selecting = selection{onScreen: true, anchor: p, head: p}, true
-	return a
-}
+// rect is a span of the frame: the columns [c0, c1) and the rows [r0, r1).
+type rect struct{ c0, c1, r0, r1 int }
 
-// extendScreenSelection moves the end the pointer is on, clamped to the frame.
-// Unlike the transcript it does not scroll a pane off its edge - the frame is
-// the whole screen, there is nowhere further to reach.
-func (a App) extendScreenSelection(x, y int) App {
-	a.sel.head = a.screenPoint(x, y)
-	return a
-}
-
-// screenPoint maps a terminal cell to a place in the frame: an absolute row and
-// column, clamped to what is drawn.
-func (a App) screenPoint(x, y int) point {
+// point is the cell of the frame nearest a terminal cell that lies inside r.
+func (r rect) point(x, y int) point {
 	return point{
-		line: clamp(y, 0, max(a.layout.Height-1, 0)),
-		col:  clamp(x, 0, max(a.layout.Width-1, 0)),
+		line: clamp(y, r.r0, max(r.r1-1, r.r0)),
+		col:  clamp(x, r.c0, max(r.c1-1, r.c0)),
 	}
 }
 
-// screenSelectedText is what the current frame-wide drag covers, off the frame
-// as it is drawn - styling stripped and the pad trimmed, selectedText's own
-// rule. Read live at release rather than snapshotted: chrome does not change
-// under a drag the way a transcript appends, but reading it off the frame is
-// what keeps this in step with what the highlight drew.
+// startScreenSelection takes the anchor a drag over chrome runs from, and the
+// surface it may not leave. Nothing follows it, so there is no pane, no scroll
+// and no draft row to record - just the cell the press landed on.
+func (a App) startScreenSelection(x, y int) App {
+	within := a.screenSpan(x, y)
+	p := within.point(x, y)
+	a.sel, a.selecting = selection{onScreen: true, within: within, anchor: p, head: p}, true
+	return a
+}
+
+// extendScreenSelection moves the end the pointer is on, clamped to the surface
+// the press landed in. Unlike the transcript it does not scroll a pane off its
+// edge - the frame is nailed down, there is nowhere further to reach.
+func (a App) extendScreenSelection(x, y int) App {
+	p := a.sel.within.point(x, y)
+	// A pointer that left the surface is clamped onto its edge; clamped onto the press cell
+	// it is still the drag it was, never a click.
+	a.sel.span = a.sel.span || (p == a.sel.anchor && (p.col != x || p.line != y))
+	a.sel.head = p
+	return a
+}
+
+// screenSpan is the surface the frame cell (x, y) belongs to: a pane (its own
+// rows in a stacked column), the roster or the workspaces sidebar, or the strip
+// and notice rows that run edge to edge under the panes. Each leaves out the
+// divider glyph beside it. A drag is confined to it, and a double- or
+// triple-click reads its word or row in it, so neither runs across a divider.
+func (a App) screenSpan(x, y int) rect {
+	w, h := a.layout.Width, max(a.paneHeight(), 0)
+	if y >= h {
+		return rect{0, w, h, a.layout.Height}
+	}
+	r := a.regions()
+	switch region, at := a.layout.Hit(r, x); region {
+	case RegionRoster: // the divider is its first cell
+		return rect{w - r.Roster + dividerWidth, w, 0, h}
+	case RegionGroups: // and this one's last
+		return rect{0, r.Groups - dividerWidth, 0, h}
+	case RegionPane:
+		if id, _, _, ok := a.paneAt(at, y); ok {
+			if left, top, width, rows, ok := a.paneRect(id); ok {
+				return rect{left, left + width, top, top + rows}
+			}
+		}
+	}
+	return rect{0, w, 0, h}
+}
+
+// screenSelectedText is what the current screen drag covers, off the frame as
+// it is drawn - styling stripped and the pad trimmed, selectedText's own rule,
+// with a link the surface wrapped joined back into one line (linkrows.go). Read
+// live at release rather than snapshotted: chrome does not change under a drag
+// the way a transcript appends, but reading it off the frame is what keeps this
+// in step with what the highlight drew.
 func (a App) screenSelectedText() string {
-	return selectedText(strings.Split(a.assembleFrame(), "\n"), 0, a.sel.marked(), nil)
+	rows, joins := rejoinLinks(strings.Split(a.assembleFrame(), "\n"), a.sel.within)
+	return selectedText(rows, 0, a.sel.marked(), joins)
 }
 
 // rosterHit is the header or dispatch row a press landed on, resolved at press
@@ -77,7 +115,7 @@ type rosterHit struct {
 }
 
 // pressRoster is a press on the right sidebar. An agent's own row arms a drag and
-// takes no selection; any other row takes the frame-wide one so its text can be
+// takes no selection; any other row takes a screen selection so its text can be
 // copied, and a header or dispatch row resolves its click on release. The target
 // is resolved *now*, not then: the roster reorders by attention on every fleet
 // report, so a report between press and release would otherwise open whatever
@@ -129,7 +167,7 @@ func (a App) screenClick() App {
 	return a.viewingPicked(h.id)
 }
 
-// overlayScreenSelection draws the highlight of a frame-wide selection over the
+// overlayScreenSelection draws the highlight of a screen selection over the
 // assembled frame. A no-op for every other kind, and for none at all, so it
 // costs nothing on a frame that is not being screen-selected - the one place a
 // price would multiply by thirty is per token, not per selection.

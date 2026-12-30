@@ -526,7 +526,7 @@ func (v WorkflowView) agentsOf(s core.WorkflowSnapshot) []core.WorkflowAgent {
 
 // workflowPress is a press on the view's own pane: it takes the keys there and
 // makes the row under the pointer the cursor. Its text is copied by the
-// frame-wide screen selection press takes first, never a transcript one: the
+// screen selection the press takes first, never a transcript one: the
 // transcript under the view is not what is drawn, and the view is re-laid every
 // frame, so like the roster it is read off the cells at release. The pane is
 // measured with the regions the press landed in, before the keys move

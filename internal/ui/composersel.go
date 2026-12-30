@@ -107,7 +107,7 @@ func (a App) composerSelectionIn(id string) marked {
 }
 
 // startComposerSelection takes the anchor a query-box drag runs from. A press
-// not on a draft row falls through to a frame-wide screen selection (the menu
+// not on a draft row falls through to a screen selection (the menu
 // above the box, the box borders, the status bar, the armed cue - all rendered
 // text); a press on a draft row but off its typed characters takes nothing,
 // because the prompt, the border and the blank past a short line are not text

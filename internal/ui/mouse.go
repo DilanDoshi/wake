@@ -417,7 +417,7 @@ func (a App) endSelection() (App, tea.Cmd) {
 	}
 	a.selecting = false
 	if a.sel.onScreen {
-		// A frame-wide drag copies the cells it crossed; a click resolves to the
+		// A screen drag copies the cells it crossed; a click resolves to the
 		// chrome's own gesture (a roster row opens) and takes no text.
 		if a.sel.empty() {
 			return a.screenClick(), nil
