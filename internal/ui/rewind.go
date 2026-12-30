@@ -89,7 +89,7 @@ func (a App) rewindArmable() bool {
 		return false
 	}
 	agent, ok := a.fleet.Agent(a.focus)
-	return ok && !turnInFlight(agent.State)
+	return ok && !turnInFlight(agent.State) && !agent.IsCloud() // a cloud agent has no transcript here to rewind
 }
 
 // askRewindTargets asks the daemon what the focused session could be rewound

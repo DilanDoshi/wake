@@ -1,0 +1,88 @@
+package ui
+
+// The shapes a cloud verb's words may take, checked here before a socket is dialled
+// (the daemon checks them again): `/new --cloud` and `/cloud` both read them, so a
+// path, a repository and an id are fenced once.
+
+import (
+	"errors"
+	"fmt"
+	"path/filepath"
+	"regexp"
+	"strings"
+	"unicode"
+
+	"github.com/DilanDoshi/wake/internal/core"
+)
+
+const (
+	// maxCloudPath bounds a path that reaches an argv: rpc's own bound for a directory.
+	maxCloudPath = 4096
+
+	// maxCloudTask bounds a new session's task, which becomes one message.
+	maxCloudTask = 8192
+
+	// cloudNone clears a setting; cloudOff turns saving off.
+	cloudNone = "none"
+	cloudOff  = "off"
+)
+
+var (
+	// cloudRepoShape is an owner/name as GitHub spells one.
+	cloudRepoShape = regexp.MustCompile(`^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})/[A-Za-z0-9._-]{1,100}$`)
+
+	// cloudEnvShape is a cloud environment's id: one bounded token.
+	cloudEnvShape = regexp.MustCompile(`^[A-Za-z0-9_-]{1,100}$`)
+)
+
+// cloudPath is a path as the daemon wants it: absolute (a leading ~ is this
+// machine's home, as /new's directory takes it), one line, bounded.
+func cloudPath(what, typed string) (string, error) {
+	if typed == homePrefix || strings.HasPrefix(typed, homePrefix+string(filepath.Separator)) {
+		home, err := core.HomeDir()
+		if err != nil {
+			return "", fmt.Errorf("%s: %w", noHomeDir, err)
+		}
+		typed = home + strings.TrimPrefix(typed, homePrefix)
+	}
+	switch {
+	case typed == "":
+		return "", fmt.Errorf("%s needs a path", what)
+	case strings.IndexFunc(typed, unicode.IsControl) >= 0:
+		return "", fmt.Errorf("%s cannot hold a control character", what)
+	case len(typed) > maxCloudPath:
+		return "", fmt.Errorf("%s is at most %d characters, got %d", what, maxCloudPath, len(typed))
+	case !filepath.IsAbs(typed):
+		return "", fmt.Errorf("%s must be an absolute path, got %q", what, typed)
+	}
+	return typed, nil
+}
+
+// cloudRepo is an owner/name, or why not.
+func cloudRepo(typed string) error {
+	if !cloudRepoShape.MatchString(typed) {
+		return fmt.Errorf("%q is not a repository: an owner and a name, as in acme/widgets", typed)
+	}
+	return nil
+}
+
+// cloudEnv is an environment id, or why not.
+func cloudEnv(typed string) error {
+	if !cloudEnvShape.MatchString(typed) {
+		return fmt.Errorf("%q is not an environment id: letters, digits, dash and underscore, at most 100", typed)
+	}
+	return nil
+}
+
+// cloudTask is the words a new session starts on, or why not.
+func cloudTask(typed string) error {
+	switch {
+	case typed == "":
+		return errors.New("a task needs words")
+	case strings.IndexFunc(typed, unicode.IsControl) >= 0:
+		return errors.New("a task cannot hold a control character")
+	case len(typed) > maxCloudTask:
+		return fmt.Errorf("a task is at most %d characters, got %d", maxCloudTask, len(typed))
+	}
+	return nil
+}

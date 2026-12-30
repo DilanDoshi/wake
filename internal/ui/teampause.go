@@ -31,6 +31,7 @@ const (
 	pausedTeam   = "paused %d of %s%s (%s)"
 	pausedNone   = "no agent of %s%s is mid-turn"
 	waitingCount = " · %d waiting on you, left alone"
+	cloudSkipped = " · %s cloud, cannot be interrupted from here, left alone"
 	waitingAlone = "%s%s is waiting on you, left alone"
 	noTurnToStop = "%s%s has no turn running"
 	parkedNoTurn = "%s%s is parked - there is no turn to pause"
@@ -85,6 +86,10 @@ func (a App) midTurn(id string) bool {
 // pauseOne pauses the one agent named.
 func (a App) pauseOne(agent Agent) (App, tea.Cmd) {
 	id := agent.ID
+	if said := cloudRefusal(agent, cloudInterrupt); said != "" {
+		notice.Report("%s", said)
+		return a, nil
+	}
 	switch {
 	case a.parkedAgent(id):
 		notice.Report(parkedNoTurn, agentPrefix, agent.Name)
@@ -103,11 +108,13 @@ func (a App) pauseOne(agent Agent) (App, tea.Cmd) {
 // pauseTeam pauses the members with a turn to stop, naming them and counting the
 // ones it left for an ask.
 func (a App) pauseTeam(team string, members []core.Addressee) (App, tea.Cmd) {
-	var about, stop, names []string
+	var about, stop, names, cloud []string
 	waiting := 0
 	for _, m := range members {
 		about = append(about, m.ID)
 		switch {
+		case a.isCloud(m.ID):
+			cloud = append(cloud, agentPrefix+m.Name)
 		case a.waiting(m.ID):
 			waiting++
 		case a.midTurn(m.ID):
@@ -120,6 +127,9 @@ func (a App) pauseTeam(team string, members []core.Addressee) (App, tea.Cmd) {
 	}
 	if waiting > 0 {
 		line += fmt.Sprintf(waitingCount, waiting)
+	}
+	if len(cloud) > 0 {
+		line += fmt.Sprintf(cloudSkipped, strings.Join(cloud, " "))
 	}
 	return a.pause(line, about, stop)
 }

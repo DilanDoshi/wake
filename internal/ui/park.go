@@ -249,6 +249,9 @@ func (a App) park() (tea.Model, tea.Cmd, bool) {
 // parkOne parks one session for ⌃C and /park, reporting false only when it
 // refused (parkTarget's blocked ask).
 func (a App) parkOne(id string) (App, tea.Cmd, bool) {
+	if a.cloudRefused(id, cloudPark) {
+		return a, nil, false
+	}
 	if a.endedAgent(id) || a.parkedAgent(id) {
 		// Nothing to park and nothing lost, so this is silent - the same trade
 		// interrupt makes for an ended session.

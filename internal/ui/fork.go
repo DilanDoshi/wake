@@ -116,6 +116,10 @@ func (a App) forkAgent(arg string) (App, tea.Cmd) {
 
 // forkOf asks the daemon to branch one agent's conversation, and waits on the id it minted.
 func (a App) forkOf(agent Agent) (App, tea.Cmd) {
+	if said := cloudRefusal(agent, cloudFork); said != "" {
+		notice.Report("%s", said)
+		return a, nil
+	}
 	forkID := uuid.NewString()
 	a = a.awaitingStart(forkID, "")
 	notice.Report("%s", forkAskedOf(agent.Name))

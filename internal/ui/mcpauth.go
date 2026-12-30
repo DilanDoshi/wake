@@ -198,7 +198,7 @@ func (a App) signedIn(menu MCPMenu) App {
 	a = a.closeMCP()
 	sw := mcpSweep{server: menu.Server, asked: map[string]bool{}, redial: map[string]bool{}, done: []string{a.agentName(menu.Session)}}
 	for _, agent := range a.live() {
-		if agent.ID != menu.Session {
+		if agent.ID != menu.Session && !a.isCloud(agent.ID) {
 			sw.asked[agent.ID] = true
 			a = a.oweMCP(rpc.Frame{Kind: rpc.FrameMCPList, SessionID: agent.ID})
 		}

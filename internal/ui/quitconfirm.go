@@ -32,6 +32,9 @@ const (
 	quitEndsMany        = "Ends them now. Their conversations stay; " + resumeVerb + " can reopen one."
 	quitEndsOne         = "Ends it now. Its conversation stays; " + resumeVerb + " can reopen it."
 
+	// quitCloudStays is said under the card of a team with cloud members.
+	quitCloudStays = "%s runs on Claude's cloud: quitting drops its row here and the session keeps running, using your plan, until you stop it in the Claude app."
+
 	// quitConfirmKeys is the confirm's key line: the card's move pair and esc.
 	quitConfirmKeys = cardMoveKeys + cardDot + escGlyph + " cancel"
 )
@@ -98,6 +101,9 @@ func (p Picker) quitBody(inner, tier int) string {
 	if whole {
 		rows = append(rows, "", quitSlot([]string{quitNeverMindDetail, ends}, p.Cursor, inner))
 	}
+	if whole && len(p.Cloud) > 0 {
+		rows = append(rows, "", detailBlock(quitCloudNote(p.Cloud), inner))
+	}
 	if whole && len(p.Parked) > 0 {
 		stays, them := "stays", "it"
 		if len(p.Parked) > 1 {
@@ -108,6 +114,12 @@ func (p Picker) quitBody(inner, tier int) string {
 		rows = append(rows, "", detailBlock(parked, inner))
 	}
 	return strings.Join(rows, "\n")
+}
+
+// quitCloudNote is what a quit leaves alone: the cloud members' sessions, which go
+// on running and using the plan, with only their rows dropped here.
+func quitCloudNote(names []string) string {
+	return fmt.Sprintf(quitCloudStays, agentPrefix+strings.Join(names, " "+agentPrefix))
 }
 
 // quitSlot is the cursored option's description, drawn as the card's own detail
