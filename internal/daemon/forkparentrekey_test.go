@@ -2,6 +2,7 @@ package daemon
 
 import (
 	"errors"
+	"fmt"
 	"strings"
 	"testing"
 
@@ -354,6 +355,117 @@ func TestReportsAndWakesRunAtOnceWithoutARace(t *testing.T) {
 		case <-done:
 			return
 		default:
+			s.fleet()
+		}
+	}
+}
+
+// A fork cut from a row carries the id its argv names, and its parent being re-keyed does not
+// change what a second import of that id is told: the fork is what holds it.
+func TestAnImportRefusalStillNamesTheForkOfARowThatWasReKeyed(t *testing.T) {
+	s := newServer(tempSocket(t))
+	was := parkedRow(t, s, idAlpha, "alex")
+	liveFork(t, s, idKitFork, "kit", idAlpha)
+	clearTo(was, idAlpha, idBeta)
+	if !s.replaceParked(wokenAs(was, idBeta), was) {
+		t.Fatal("the wake could not take the row")
+	}
+
+	err := s.explainHeldSource(idAlpha, errors.New("a process is still running"))
+	if err == nil || !strings.Contains(err.Error(), "@kit") {
+		t.Errorf("an import of the id the fork's argv names is told %v, want the sentence naming @kit", err)
+	}
+}
+
+// And what a re-keyed fork now reports is not the source of someone else's import: after the
+// row it was re-keyed onto ended, an import of that id is its own holder's, not the fork's.
+func TestAnImportRefusalNamesTheImportAndNotAForkReKeyedOntoTheSameId(t *testing.T) {
+	s := newServer(tempSocket(t))
+	was := parkedRow(t, s, idAlpha, "alex")
+	liveFork(t, s, idKitFork, "kit", idAlpha)
+	clearTo(was, idAlpha, idBeta)
+	woken := wokenAs(was, idBeta)
+	if !s.replaceParked(woken, was) {
+		t.Fatal("the wake could not take the row")
+	}
+	s.retire(woken)
+	liveFork(t, s, idLeeFork, "lee", idBeta) // an import of the id the woken row left behind
+
+	err := s.explainHeldSource(idBeta, errors.New("a process is still running"))
+	if err == nil || !strings.Contains(err.Error(), "@lee") {
+		t.Errorf("an import of %s is told %v, want the sentence naming @lee", idBeta, err)
+	}
+}
+
+// A wake the fleet refuses changes nothing the report reads.
+func TestARefusedWakeLeavesTheForksParentWhereItWas(t *testing.T) {
+	s := newServer(tempSocket(t))
+	was := parkedRow(t, s, idAlpha, "alex")
+	fork := liveFork(t, s, idKitFork, "kit", idAlpha)
+	clearTo(was, idAlpha, idBeta)
+	parkedRow(t, s, idBeta, "sydney") // the conversation's id is another row's
+
+	if s.replaceParked(wokenAs(was, idBeta), was) {
+		t.Fatal("a wake re-keyed onto an id another row holds")
+	}
+	if got := parentOf(s, fork.id); got != idAlpha {
+		t.Errorf("a refused wake moved the fork's parent to %s, want %s", got, idAlpha)
+	}
+}
+
+// A fork cut from a row after its first re-key shares that row's filing, so the next re-key
+// moves both forks: the filing is shared, never copied.
+func TestAForkCutAfterTheFirstReKeyFollowsTheSecond(t *testing.T) {
+	s := newServer(tempSocket(t))
+	was := parkedRow(t, s, idAlpha, "alex")
+	older := liveFork(t, s, idKitFork, "kit", idAlpha)
+	clearTo(was, idAlpha, idBeta)
+	first := wokenAs(was, idBeta)
+	if !s.replaceParked(first, was) {
+		t.Fatal("the first wake could not take the row")
+	}
+	newer := liveFork(t, s, idLeeFork, "lee", idBeta)
+	first.markParked()
+	clearTo(first, idBeta, idGamma)
+	if !s.replaceParked(wokenAs(first, idGamma), first) {
+		t.Fatal("the second wake could not take the row")
+	}
+
+	for _, f := range []*agent{older, newer} {
+		if got := parentOf(s, f.id); got != idGamma {
+			t.Errorf("%s names parent %s after the second wake, want %s", f.name, got, idGamma)
+		}
+	}
+}
+
+// Admitting and ending forks run at once with a wake and a report, so a read of a filing outside
+// the lock in register or retire is a data race (the race lane holds it).
+func TestForksComingAndGoingRunAtOnceWithAWakeWithoutARace(t *testing.T) {
+	s := newServer(tempSocket(t))
+	was := parkedRow(t, s, idAlpha, "alex")
+	clearTo(was, idAlpha, idBeta)
+
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		for i := range 100 {
+			woken := wokenAs(was, idBeta)
+			if s.replaceParked(woken, was) {
+				s.withdraw(woken, was, nil)
+			}
+			_ = i
+		}
+	}()
+	for n := 0; ; n++ {
+		select {
+		case <-done:
+			return
+		default:
+			id := testSessionID(fmt.Sprintf("%04x", n%0xffff))
+			f := newAgent(id, "fk", "dev", "", idAlpha, core.NewSession(core.Config{SessionID: id}), func() {})
+			if s.register(f) {
+				s.retire(f)
+			}
 			s.fleet()
 		}
 	}

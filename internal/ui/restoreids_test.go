@@ -505,3 +505,29 @@ func TestAWindowAttachedAfterTheWakeNamesTheForksParent(t *testing.T) {
 		t.Errorf("the fork's header does not say who it was forked from:\n%s", out)
 	}
 }
+
+// A wake reports its row before the process starts, so for a report or more the window still
+// holds the parent's old parked row beside the new one, both named alex: the fork's header keeps
+// the parent's name through them, and after the process is running.
+func TestAForkKeepsItsHeaderWhileItsParentsWokenProcessIsStarting(t *testing.T) {
+	fresh(t)
+	forkOf := func(parent string) rpc.SessionStatus {
+		return rpc.SessionStatus{ID: "f1", Name: "kit", State: rpc.StateIdle, PID: 102, ParentID: parent}
+	}
+	a := NewRoomApp(newRecorder(t), Stream{}, seedOf(
+		rpc.SessionStatus{ID: "s1", Name: "alex", State: rpc.StateParked, Conversation: "c1"}, forkOf("s1"),
+	)).withSize(200, 40)
+	a = a.openDMWith("f1", "kit")
+	push := func(sessions ...rpc.SessionStatus) {
+		a = a.applyFrame(rpc.Frame{Kind: rpc.FrameStatusPush, Status: seedOf(sessions...)})
+	}
+
+	push(rpc.SessionStatus{ID: "c1", Name: "alex", State: rpc.StateIdle}, forkOf("c1")) // the row, before its process exists
+	if got := a.dms["f1"].ParentName; got != "alex" {
+		t.Errorf("the fork's header names %q while its parent's process is starting, want alex", got)
+	}
+	push(rpc.SessionStatus{ID: "c1", Name: "alex", State: rpc.StateIdle, PID: 4242}, forkOf("c1"))
+	if got := a.dms["f1"].ParentName; got != "alex" {
+		t.Errorf("the fork's header names %q once its parent's process runs, want alex", got)
+	}
+}

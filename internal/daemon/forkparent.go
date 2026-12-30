@@ -11,7 +11,8 @@ import "github.com/DilanDoshi/wake/internal/rpc"
 // resumed under it is another agent whose forks are its own. So the row's filing is shared,
 // not named - the row, and each row a wake of it files in its place, hold one *filing; a fork
 // holds its parent's when it is admitted. A holder of the old id gets a filing of its own, and
-// an import, whose source is a transcript no row holds, gets none.
+// an import gets none, because its source is a transcript no row holds (importSource refuses a
+// held one) and so fileUnder finds no row.
 //
 // agent.parent never changes (a woken fork carries it as it was). The filing is daemon memory
 // only: the park book holds no parent, and every row that holds a filing dies with the daemon.
@@ -22,9 +23,6 @@ type filing struct{ id string }
 // fileUnder gives a row being admitted the filing of the row it was forked from, when a row
 // holds that id. The caller holds s.mu.
 func (s *server) fileUnder(a *agent) {
-	if a.parent == "" || a.parentFiled != nil {
-		return
-	}
 	if row, ok := s.agents[a.parent]; ok {
 		a.parentFiled = row.filed
 	}

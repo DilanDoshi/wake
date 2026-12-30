@@ -230,9 +230,9 @@ type agent struct {
 	// tool_use calls. See loop.go.
 	loop loopState
 
-	// parent is the session this one was forked from, or empty. Immutable
-	// after newAgent and display only, exactly like label: nothing addresses an
-	// agent by it and nothing here reads it.
+	// parent is the session this one was forked from, or empty: the id as it was when the
+	// fork was cut, immutable after newAgent. A report names where that row is filed now
+	// (forkparent.go) and an import's refusal reads this one; nothing addresses an agent by it.
 	parent string
 
 	// filed is where this row is filed now, and parentFiled where its parent is: what the

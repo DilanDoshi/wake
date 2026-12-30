@@ -2409,9 +2409,9 @@ offers no target for it but keeps its uuid as the tip, as for an absorbed messag
 **Found 2026-12-29** (triage after BUG-91; `deferred.md` carried the first half). **Cause, read in the code:** `rekeyed` moves the pane, the wake ask and the
 room's asked-at to the conversation's id, and `focusAdmits` is a comparison of ids, so the lines main chat held under the old id (`SessionID`,
 `by.ID`, `recipient.ID`, the `to` key; the restored copy `raw` too, which a later history reply re-derives the leading lines from) were no longer the
-agent's. Its fork's `ParentID` is the id the daemon cut it from and never changes, so once `rekeyed` dropped the old row, `parentName` found no parent
+agent's. Its fork's `ParentID` was the id the daemon cut it from and never changed (BUG-119 moved it), so once `rekeyed` dropped the old row, `parentName` found no parent
 on the next report. **Fixed:** `Room.rekeyed` files every line of the room and each team chat under the new id (`chunked.mapped` copies only the
-chunks that moved), called from `rekeyed`; `App.movedTo` keeps old id to new, chains collapsed, and `parentName` follows it; an open run of folded resumes, a resume line still being told (`resumeNote.agent`) and the thread's
+chunks that moved), called from `rekeyed`; `App.movedTo` keeps old id to new, chains collapsed, and `parentName` followed it (BUG-119 replaced that with the daemon's report; `movedTo` stays for a late history reply); an open run of folded resumes, a resume line still being told (`resumeNote.agent`) and the thread's
 focus move with the agent (so a `⌃A` that widened the chat stays widened), and a restore reply for the old id that lands after the wake is filed under the new
 one and named as the agent (`relabeled`). The narrowed thread is re-derived from the draft by the same report's `retarget`, so nothing here draws again. **Not changed:** a parked fork a daemon restart brings back
 still has no `forked from` (the park book carries no parent: its ruling), and **a window attached after the wake** (a second terminal, a detach and
@@ -2665,12 +2665,29 @@ and its forks were named after the first; an import's `ParentID` is the id of a 
 of the source was told "close it there first"); and a failed wake of the new holder erased the first row's entry. A holder of the old id now has a filing of its own and an import has none.
 **One more, in the UI, found the same way:** in a window that watched the re-key the report named the fork's parent by its new row while the stale parked row was still in the fleet, so
 `parentName`'s name-reuse guard saw two `alex` rows and the header read blank for that report (`renamed` ran before `rekeyed` dropped the old row); a second terminal hears only the push and stayed blank until the
-next report. `rekeyed` now runs first (`applyStatus`), and `TestAForkStillNamesItsParentAfterTheParentsWakeReKeyedIt` feeds one push, where it used to feed two.
+next report. `rekeyed` now runs first (`applyStatus`), and `TestAForkStillNamesItsParentAfterTheParentsWakeReKeyedIt` feeds one push, where it used to feed two. **And once more on the re-review:** a wake reports its row before its process
+runs (`rekeyed` waits for a PID), so for those reports the window still holds the old parked row beside the new one, both named the same, and the guard blanked the header again; it now tells them apart by the old
+row's `Conversation` (`TestAForkKeepsItsHeaderWhileItsParentsWokenProcessIsStarting`). `explainHeldSource` read the report's `ParentID`, which is now where a parent is filed, so it missed a fork whose
+parent was re-keyed (an import's refusal then told the operator to "close it there first" of a process that is Wake's own) and could name that fork for someone else's import of the id the woken row left; it reads
+the edge each live row was cut with (`agent.parent`) as it always meant to.
 **The park book still holds no parent**: a filing is daemon memory, never written, and every row that holds one dies with the daemon. The UI's own route to the same fact is gone: `parentName`
 no longer reads `App.movedTo` (kept, with `movedOnto`, for a history reply that lands after the wake). **A skew:** a UI on this build against a daemon on an older one draws no `forked from` for a
 fork whose parent was re-keyed, in a window that watched it too, until the daemon restarts (the status line already names a differing daemon build). `wake status` reads the same report,
 so it names the parent in these cases where it printed a short id. **Not changed:** a parked fork a daemon restart brings back still has no `forked from` (the book carries no parent: its ruling);
-a fork that ended before its parent was re-keyed is remembered with the id it was cut from (nothing re-reads an ending); and a fork admitted in the milliseconds between its parent being read
+a fork that ended before its parent was re-keyed is remembered with the id it was cut from (nothing re-reads an ending), so in a window that watched the re-key the ended fork's open DM no longer
+follows its parent as it did through `movedTo`, and draws no `forked from`; and a fork admitted in the milliseconds between its parent being read
 and its own admission, while another window wakes that parent, finds no row to take a filing from and reads the id as before. Tests: `internal/daemon/forkparentrekey_test.go` (one and two re-keys,
-a failed wake, a failed wake whose old id was taken, a wake that keeps its id, a woken fork, an ending before and after, a report that writes nothing, a holder of the old id, an import of it, the holder's failed wake),
+a failed wake, a failed wake whose old id was taken, a wake that keeps its id, a woken fork, an ending before and after, a report that writes nothing, a holder of the old id, an import of it, the holder's failed wake, a refused wake, a second re-key after a fork, an import's refusal, wakes against forks coming and going under `-race`),
 `restoreids_test.go` (a window attached after the wake, BUG-100's two moved to the daemon's `ParentID`), and the real binary, `cmd/wake/forkparentscreen_unix_test.go`.
+
+## BUG-121 — a parked agent could not be woken while a fork cut from its conversation was running
+
+**Found 2026-12-29** by BUG-119's real-binary scenario. **Open, not started**: whether a live fork should block its parent's wake is the owner's call. **Reproduced** on the real binary with the scripted fake
+agent (`scriptClears`; not a live model, though the argv is the one `core.identityArgs` builds): `wake new alex`, `/fork` (a fork, `@kit`, that stays running), park alex (`/park @alex`), then `/resume alex` is refused:
+`@alex: a process is still running under session <alex's conversation>, so resuming it would put two processes on one transcript and silently lose one of them; close it there first`. The same without and with a
+`/clear` first (the fork then names the conversation alex is on); by the code it ends with the fork's process. **Cause, read in the code:** `unpark` asks `resumeSafe` for the conversation it would resume; `idsInUse` matches
+`core.SessionArgvMarkers`, which includes `--resume <id>`; and a fork's argv is `--resume <the conversation it was cut from> --fork-session --session-id <its own id>` for the whole life of its process. The marker's
+own comment keeps `--resume` for "a fork in flight ... a parent whose fork is still starting reads as held" and calls that the right answer, which is about forking a parent a second process is resuming, not about waking
+it while a finished-starting fork runs. The fork writes its own transcript (a snapshot), so waking the parent there branches nothing - but `resumeSafe` cannot tell that process from a second `claude --resume`. **What is wrong
+either way:** the sentence tells the operator to close a process "there" when the holder is Wake's own fork, which `wake status` lists under another name. **Not changed here.** BUG-119's scenario cuts its fork *before* the
+`/clear`, so the fork names the old conversation and the wake (under the new one) is not refused.
