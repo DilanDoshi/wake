@@ -5463,8 +5463,9 @@ those words, because it conflates replay with synthesis — now confirmed by obs
 isSynthetic:true` and an ordinary replayed send as `isReplay:true` alone, and both fold to `Echoed:true`.
 *Closed by* `core.Event.Generated` (BUG-103): the airlock marks the summary by its on-disk `isCompactSummary` and a local
 command's output by its whole `<local-command-stdout>` envelope, and `roomHistoryLines` leaves both out of the restore.
-*Not as safe as the direction above:* a turn claude starts itself with no decoded start (a task-notification, a scheduled wakeup, a peer's message)
-leaves a broadcast's turn open, and a summary inside one used to close it by accident and no longer does (bugs.md, BUG-103 and BUG-118). A
+*Was not as safe as the direction above:* a turn claude starts itself with no decoded start (a task-notification, a scheduled wakeup, a peer's message)
+left a broadcast's turn open, and a summary inside one used to close it by accident and no longer did. *Closed by* BUG-118 (bugs.md): the airlock gives the first
+two the started marker a loop's wakeup has, and a peer's message that found the agent idle ends the turn in `collapseBroadcasts`. A
 `<local-command-stderr>` record is unobserved (0 of this machine's 89 stdout-shaped ones), so none is marked.
 
 ---
@@ -7358,10 +7359,27 @@ transcript's start (`decisions.md`, 2026-12-17). Left out on purpose:
   into it), so a reopened main chat shows neither the send nor its refusal. *Closes with:* restoring a send from the call and its result together.
 - **A restored peer line's sender is whoever holds the from-name now.** Claude Code's from-name is a name; one reissued since the message was sent names its new
   holder in that agent's thread, as a live line does. Nothing on disk can say which session held a name then.
+- **Untested hypothesis, from BUG-118: claude may count a task notification, an isMeta wakeup, a subagent's hand-back or a peer's message as a turn for the rewind tip.** The restore now ends a
+  broadcast's turn at each (`core.Event.Uncounted`), but `promptTarget` reads `CountedStart` and leaves the tip behind the last prompt, as before: no recording shows claude counts
+  them, and declaring an uncounted record is untried. BUG-81's probe found claude counts a command's invocation record and a message taken up mid-turn and not the command's isMeta
+  caveat, so a non-meta task notification is the likelier to count. If it does, a rewind behind one is refused as `unseen later turn` today. *Would be proved by:* a rewind from a session
+  whose newest record is each, declaring the prompt before it and then the record itself, which needs a real claude (a hand-written transcript `--resume`d, no model turn). *Then:* drop
+  `Uncounted` from the marker that proves counted (`notificationStart`, `claudesTurn`'s `m.Meta`), and move each pin in `daemon/rewindselfstarted_test.go`.
+- **Two other isMeta records start turns and still decode to nothing** (BUG-118). A `[Cross-session idle notice]` (a peer finished a turn you asked to hear about; 2 on this machine in 14 days)
+  and an `origin.kind:"auto-continuation"` record (claude resuming after a usage limit, "Your response above was cut off mid-stream"; 1) are isMeta user records `injected-meta.jsonl` holds,
+  dropped by the decoder, so a turn they start leaves a broadcast's open. The idle notice starts an unrelated turn and wants a marker like the hand-back's. The continuation resumes the
+  broadcast's own work, so leaving it public is arguably right (a guess). *Closes with:* a start for the idle notice once it is common; a ruling on the continuation.
+- **A restored turn's silence is read off the room's lines, which hold only non-blank assistant text** (BUG-118's `spoke`). A broadcast answered by tool calls alone, then a peer's message that found the agent idle,
+  leaves that peer turn's answer public; and a fork's copied assistant record sets nothing, so a fork's own peer message straight after its copied prefix does not close the turn. Neither was seen (no peer record on this
+  machine follows tool-only output), and both are as before BUG-118. *Closes with:* carrying a turn-end mark on the decoded events, the airlock's own word on where a turn ended.
+- **The history ring and `Room.raw` count the new markers** (BUG-118). Each self-started turn's marker takes a slot in the daemon's 400-event history ring and the room's 1,600, so a restore reaches back
+  less far for an agent with many notifications (one broadcast and 250 notification-and-answer pairs no longer fits the ring). *Closes with:* leaving a marker out of the ring's count, as an event that draws
+  nothing; not needed until a fleet shows it.
 - **Untested hypothesis: a peer's message may be a turn the rewind tip should count.** Another agent's `SendMessage` reaches a session as a user record on disk, and
   `promptTarget` neither offers it as a target nor returns its uuid as the tip (it decodes to a `KindCrossSession`, no text, not absorbed), where a manager's message
   is now counted (BUG-99). If claude counts a peer's message as its newest turn, a rewind declared behind one would be refused as `unseen later turn`. Not observed.
   *Would be proved by:* a recording of a rewind sent from a session whose newest record is a peer's message, answered `unseen_later_turn` or not.
+  The same probe answers BUG-118's bullet above, which names a task notification, an isMeta wakeup and a hand-back too.
 - ~~**A window attached after a wake that re-keyed a parent draws no `forked from` for its forks.** The daemon keeps the fork's `ParentID` as the id it was cut from, the
   report no longer lists that id, and `App.movedTo` is filled only by a window that saw the row replaced.~~ **DONE by BUG-119 (2026-12-29):** the daemon reports the parent's
   current conversation as the fork's `ParentID` (`forkparent.go`), and `parentName` no longer reads `App.movedTo`.

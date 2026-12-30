@@ -647,6 +647,10 @@ One line each; the full argument is in the named file or `docs/notes/decisions.m
   `RewindTargets` returns the tip beside the
   prompts (`RewindLastSeen` on the reply) and the picker sends it; the command, the absorbed message and a message
   the manager sent (`rpc.ManagerSent`) are never targets (`core.IsLocalCommandRecord`, `localCommandTip`).
+  **A turn claude started for a task notification, an isMeta wakeup, a hand-back or a peer's message is not the tip** (BUG-118): the restore ends a
+  broadcast's turn at it, but no recording shows claude counts one for `unseen_later_turn`, and declaring a record it does not
+  count is untried, so `promptTarget` reads `core.Event.CountedStart` and the tip stays where it was; a non-meta wakeup still counts
+  (2.1.329). Needs a live probe with a real claude (`deferred.md`).
 - The on-disk transcript is an append-only tree; `core.ActiveBranch` walks `parentUuid` from the live
   leaf. A marker's leaf is the last user or assistant record before the cut (`null` for a rewind to the first
   prompt), not the parent of the prompt sent next, so the walk first hops the attachment and system records claude
@@ -971,7 +975,7 @@ One line each; the full argument is in the named file or `docs/notes/decisions.m
   broadcast, or was stamped by a room send (`roomprovenance.go`: the uuid Wake stamps is the one on
   disk; a send marked as reaching one session - a direct `@name` (`@manager` too, BUG-94), the manager's default turn - comes
   back in that session's thread, a team send in its members', **and a broadcast in the threads of the sessions that
-  hold it**); agent prose is restored only inside a public turn. **In the restore, a record claude wrote that nobody typed - a compaction's summary, a local command's output - is no turn** (`core.Event.Generated`, set by the airlock; `roomHistoryLines` leaves it out, so it neither closes a public turn nor passes for a broadcast, BUG-103; a summary inside a turn claude started itself stays that turn's start). **A conversation reads it the same way** (BUG-117): drawn under the transcript's label, never recalled by `↑`, never found by `/search`; the rewind picker still lists it (`promptTarget` reads no `Generated`; whether claude counts a summary as a turn there needs a live probe). **A turn the manager's tools sent carries its own mark**
+  hold it**); agent prose is restored only inside a public turn. **In the restore, a record claude wrote that nobody typed - a compaction's summary, a local command's output - is no turn** (`core.Event.Generated`, set by the airlock; `roomHistoryLines` leaves it out, so it neither closes a public turn nor passes for a broadcast, BUG-103; a summary inside a turn claude started itself stays that turn's start). **A conversation reads it the same way** (BUG-117): drawn under the transcript's label, never recalled by `↑`, never found by `/search`; the rewind picker still lists it (`promptTarget` reads no `Generated`; whether claude counts a summary as a turn there needs a live probe). **A turn claude starts itself ends a broadcast's turn** (BUG-118): a task notification's record, an isMeta wakeup's and a subagent's hand-back's decode, on disk only, to the started marker a loop's wakeup has (`core.Event.Uncounted`; `notificationStart`, `claudesTurn`), and a peer's message that found the agent idle closes it in `collapseBroadcasts` (one taken up mid-turn, `Absorbed`, or written before the agent had said anything, joined the turn it found); what the agent says in it is not the broadcast's, so it is not restored, and a conversation draws the marker as nothing. **A turn the manager's tools sent carries its own mark**
   (`rpc.MessageManager`) and is drawn, live and restored, as the manager's message to the agent that got it, `↪ manager →
   kit`, never as the operator's - **and a conversation draws it the same way, open or reopened, as a peer line from the
   manager, which `↑` and the rewind picker leave out** (`withManagerPeers`, `promptTarget`; BUG-99); **a turn found in two or more transcripts with no mark, from 2026-10-01 on, is drawn
@@ -1258,7 +1262,7 @@ yet says so in bold.**
 | Click setup and check | `internal/termsetup/clicks.go` (kinds, statuses, what each click is for and its keys) · `knowledge_clicks.go` (each terminal's answer) · `clicks_audit.go` (Ghostty's refusing settings) · `clicks_probe.go` (the check's state) · `clicks_report.go` (the report, and the section `setup-terminal` prints) · `cmd/wake/setupclicks.go` (the verb's half) · `clickcheck.go` (the program) · pty test `cmd/wake/clickcheckscreen_unix_test.go` · `internal/termsetup/wrap.go` (`Wrap`, `Fit`, `snippet`, `MinWrapWidth`) · `cmd/wake/setupwidth.go` (the width and the prose printers) · pty test `cmd/wake/setupterminalwidthscreen_unix_test.go` |
 | Emergency exit | `cmd/wake/killswitch.go` (and `alignedPipe`, the pipe Bubble Tea reads, and `focusLast`; `pipequeue_unix.go`/`_other.go`) · `escreport.go` (an Esc moved behind the motion reports it shares a read with; pty tests `escreportscreen_unix_test.go`) · `shiftescape.go` (Shift-clicks asked for, and given back on every way out) |
 | Window focus (blur hides the caret and accent) | `internal/ui/windowfocus.go` · `beat.go`'s `blurredBeatStep` and `beatRegained` (the slow tick and the refocus; test `beatblur_test.go`, pty `cmd/wake/blurtickscreen_unix_test.go`) · `Composer.windowBlurred` (`composer.go`) · `composersFocused` (`panes.go`) · `ResumePicker.windowBlurred` · tests `internal/ui/windowfocus_test.go`, `cmd/wake/focusreport_unix_test.go`, `focuslastprop_unix_test.go` (50,000 random reads), `focuspaste_unix_test.go`, pty `cmd/wake/focusscreen_unix_test.go` |
-| Claude JSON airlock | `internal/core/protocol.go` · `wire.go` · `vocabulary.go` · `encode.go` · `localreply.go` (`/model`, `/list-agents`, `/rename` replies, bash mode's `!cmd` records, a skill call's record read back as typed, a local command's invocation record, a peer's relays-others trailer (`peerEvent`); Wake's `Peer` is `peers.go`) · `control.go` (interrupt, mode, rewind, stop, MCP requests and their receipts) · `ask.go` (what a permission request asks: kind, questions, plan) · `account.go` (the signed-in account, a usage limit's reset, the session window, `claude auth status`'s answer) · `state.go` (claude's own word on a session: running, idle or requires_action) |
+| Claude JSON airlock | `internal/core/protocol.go` · `wire.go` · `vocabulary.go` · `encode.go` · `localreply.go` (`/model`, `/list-agents`, `/rename` replies, bash mode's `!cmd` records, a skill call's record read back as typed, a local command's invocation record, a peer's relays-others trailer (`peerEvent`), the user records claude wrote itself and the turns it starts with them (`claudeOwnMarks`, `claudesTurn`, `notificationStart`); Wake's `Peer` is `peers.go`) · `control.go` (interrupt, mode, rewind, stop, MCP requests and their receipts) · `ask.go` (what a permission request asks: kind, questions, plan) · `account.go` (the signed-in account, a usage limit's reset, the session window, `claude auth status`'s answer) · `state.go` (claude's own word on a session: running, idle or requires_action) |
 | One agent | `internal/core/session.go` · write path `write.go` · argv `argv.go` · ending `ending.go` · process `process.go` · the `/list-agents` one-shot: `process.go`'s `ListAgentsCommand`, `argv.go`'s `listAgentsArgv` |
 | Live-cap scheduler | **NOT BUILT** — `internal/core/pool.go` is planned |
 | Routing | `internal/core/router.go` |
@@ -1520,7 +1524,8 @@ corpus captured at 2.1.226–2.1.329. A fixture's `init` names its version. Find
   `docs/superpowers/notes/2026-09-27-at-menu-findings.md`.
 - **A subagent in auto mode can report through `SubagentHandback`** (2.1.271+): an `<agent-message>`
   user line in place of the `<task-notification>`, replayed live and `isMeta` on disk. Core drops it on
-  both wires, and **an `isMeta` line no decoder claims is never the operator's turn**.
+  the stream and reads it on disk as a started marker with none of its text (BUG-118), and **an `isMeta` line no decoder
+  claims is never the operator's turn**.
   `docs/superpowers/notes/2026-10-03-subagent-handback-findings.md`.
 - **Interactive `!` (2.1.310) writes string-content `<bash-input>` and `<bash-stdout>`/`<bash-stderr>` records**
   (merged output; stderr when it failed) **and starts a turn every time**. Wake writes the same tags in one line;
@@ -1622,7 +1627,7 @@ corpus captured at 2.1.226–2.1.329. A fixture's `init` names its version. Find
 - **Nothing parallel. No dead code.** A guard's domain is what can *arrive*.
 - **Immutable by default**, especially `attention` and `router`.
 - **Small files: 200–400 typical, 800 hard max.** The two largest non-test files are
-  `internal/core/event.go` at 798 and `internal/core/vocabulary.go` at 798 — derived by
+  `internal/core/event.go` at 800 and `internal/core/protocol.go` at 798 — derived by
   `TestCLAUDEmdNamesTheTwoLargestNonTestFiles`. Split by subject, never by line count.
 - **Functions under 50 lines. Nesting under 4 levels.**
 - **Handle every error explicitly.** A malformed JSON line logs and skips. Under a TUI, failures go
