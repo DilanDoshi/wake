@@ -2703,7 +2703,7 @@ a fork that ended before its parent was re-keyed is remembered with the id it wa
 follows its parent as it did through `movedTo`, and draws no `forked from`; and a fork admitted in the milliseconds between its parent being read
 and its own admission, while another window wakes that parent, finds no row to take a filing from and reads the id as before. Tests: `internal/daemon/forkparentrekey_test.go` (one and two re-keys,
 a failed wake, a failed wake whose old id was taken, a wake that keeps its id, a woken fork, an ending before and after, a report that writes nothing, a holder of the old id, an import of it, the holder's failed wake, a refused wake, a second re-key after a fork, an import's refusal, wakes against forks coming and going under `-race`),
-`restoreids_test.go` (a window attached after the wake, BUG-100's two moved to the daemon's `ParentID`), and the real binary, `cmd/wake/forkparentscreen_unix_test.go`.
+`restoreids_test.go` (a window attached after the wake, BUG-100's two moved to the daemon's `ParentID`), and the real binary, `cmd/wake/forkparentscreen_unix_test.go`. **Since BUG-121:** `explainHeldSource` and the tests that read its sentence (here, "an import's refusal" and two more; in `import_test.go` and `fleetlines_unix_test.go`) are gone - a fork is no longer a holder of its source, so there is no import refusal left for a fork to explain.
 
 ## BUG-120 — the daemon tests' scratch directories were left in the temp directory by every killed run
 
@@ -2735,12 +2735,29 @@ once `lsof +D` showed nothing open in each. **Not changed:** a fake daemon a kil
 
 ## BUG-121 — a parked agent could not be woken while a fork cut from its conversation was running
 
-**Found 2026-12-29** by BUG-119's real-binary scenario. **Open, not started**: whether a live fork should block its parent's wake is the owner's call. **Reproduced** on the real binary with the scripted fake
-agent (`scriptClears`; not a live model, though the argv is the one `core.identityArgs` builds): `wake new alex`, `/fork` (a fork, `@kit`, that stays running), park alex (`/park @alex`), then `/resume alex` is refused:
+**Found 2026-12-29** by BUG-119's real-binary scenario. **Fixed** (wake-orch's GO: a fork is no holder of its parent; the owner reviews it in the PR). **Reproduced** on the real binary with the scripted fake
+agent (`scriptClears`; not a live model, though the argv is the one `core.identityArgs` builds): `wake new alex`, `/fork` (a fork that stays running), park alex (`/park @alex`), then `/resume alex` was refused:
 `@alex: a process is still running under session <alex's conversation>, so resuming it would put two processes on one transcript and silently lose one of them; close it there first`. The same without and with a
-`/clear` first (the fork then names the conversation alex is on); by the code it ends with the fork's process. **Cause, read in the code:** `unpark` asks `resumeSafe` for the conversation it would resume; `idsInUse` matches
-`core.SessionArgvMarkers`, which includes `--resume <id>`; and a fork's argv is `--resume <the conversation it was cut from> --fork-session --session-id <its own id>` for the whole life of its process. The marker's
-own comment keeps `--resume` for "a fork in flight ... a parent whose fork is still starting reads as held" and calls that the right answer, which is about forking a parent a second process is resuming, not about waking
-it while a finished-starting fork runs. The fork writes its own transcript (a snapshot), so waking the parent there branches nothing - but `resumeSafe` cannot tell that process from a second `claude --resume`. **What is wrong
-either way:** the sentence tells the operator to close a process "there" when the holder is Wake's own fork, which `wake status` lists under another name. **Not changed here.** BUG-119's scenario cuts its fork *before* the
-`/clear`, so the fork names the old conversation and the wake (under the new one) is not refused.
+`/clear` first. **Cause, read in the code:** `unpark` asks `resumeSafe` for the conversation it would resume; `idsInUse` matched `core.SessionArgvMarkers` over the whole `ps` listing, which includes `--resume <id>`;
+and a fork's argv is `--resume <the conversation it was cut from> --fork-session --session-id <its own id>` for the whole life of its process. The marker's own comment kept `--resume` for "a fork in flight ... a parent
+whose fork is still starting reads as held", written for *starting*, and it held for the fork's whole life. **The refusal's sentence was false either way**: it told the operator to close a process "there" when the
+holder was Wake's own fork, which `wake status` lists under another name.
+**Fixed in core, by what a process writes** (`core.HoldsSession`, `argv.go`; `idsInUse` asks it one `ps` line at a time, still one `ps`): a process holds the id after `--session-id`, and the id after `--resume`
+unless it is the one adjacent pair `--resume <id> --fork-session` that `identityArgs` builds for every fork and import. A fork reads its parent and writes its own id (the parent's file is byte-identical across a
+fork's life while its parent sat idle, `2026-08-10-live-fork-findings.md` §5, `2026-08-09-resume-fork-findings.md` §7; and a fork writes no file at all before its first prompt, `2026-10-29-fork-transcript-findings.md`), so it
+holds only its own id: a fork *onto* the id asked about still holds it, and a line that is a fork and a plain resume of the same id still holds it. **Every other arrangement of the two flags keeps the answer it had, a refusal** - a flag between
+`--resume <id>` and `--fork-session`, `--fork-session` first - because the unsafe error here is the other one. (Spellings the markers never saw, `--resume=<id>` and `-r <id>`, are still not seen: unchanged.) `SessionArgvMarkers` is unchanged: it says what
+names a session, `HoldsSession` says what writes one.
+**Import, the same root:** `explainHeldSource` existed only because a Wake fork's `--resume <src>` matched the source's marker forever (the I2 case), and its sentence ("Wake can no longer tell whether
+anything else is holding it") is false now that a fork is told apart. It and its tests are gone (`import_test.go`, `fleetlines_unix_test.go`; BUG-119's `forkparentrekey_test.go` kept its `ParentID` assertions and lost the three that read the
+sentence). **What changes for an operator:** a second import of a source Wake already imported is allowed, as a second `/fork` of one agent is (two snapshots); a plain `claude --resume <src>` still refuses an import, and says so.
+**The accepted risk, unrecorded - and wider than "starting":** a wake (or an import) at any time between a fork's start and its first prompt. A fork's argv is the same in its first second and its last, `init`
+is per turn, and **the fork writes no transcript of its own until its first prompt** (`2026-10-29-fork-transcript-findings.md`: about fourteen seconds in that run, and an operator may leave a fork unprompted for minutes or hours),
+so nothing on claude's wire or disk says it has finished reading its parent; such a fork is treated as a running one and does not hold its parent. Before this fix it held its parent for that whole stretch. What is unknown is what a fork copies
+when its parent's file is appended to between its start and that first prompt: whether the copy is the conversation loaded at start (what `agent.forkBytes` assumes, a guess) or a read of the file then
+(`2026-08-10-live-fork-findings.md` §12, "the nastiest composition available"). It puts the fork's copy at risk, not the parent's file, which no recording shows a fork writing (the recordings had an idle parent throughout), and it is the same composition
+Wake already permits by forking a live idle parent and then messaging it (`deferred.md`, "Fork - Wake does not stop a parent taking a turn while a fork of it is running"). **The alternative, a Wake-owned fork with no transcript of its own holding its parent,
+would bring the bug back for the commonest case**: `/fork`, then park and wake the parent before typing to the fork. **The evidence for "a fork never writes its parent" is old:** the comparison of the parent's bytes was made at claude 2.1.226 (2026-08-10), with the parent idle throughout, and nothing re-checks it at the 2.1.329 to 2.1.358 Wake targets
+(2.1.311's note is about when a fork's own file appears). A parent parked with a turn left open is a case no recording covers: a plain `--resume` of it appends a synthetic close (`2026-11-07-interrupted-turn-resume-findings.md`), and whether a fork of the same parent writes its own close only into its
+own copy is unrecorded (a guess that it does). **It is unrecorded, and stays so here: recording it needs a real `claude`**, and this change ran none. Tests: `internal/core/argvholds_test.go` (derived from every argv `identityArgs` builds, plus spelled shapes), `internal/daemon/parentwake_unix_test.go` (a real fork
+running, a hand fork, and the shapes that still refuse), `import_unix_test.go`, and the real binary, `cmd/wake/parentwakescreen_unix_test.go`.

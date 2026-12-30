@@ -1,9 +1,7 @@
 package daemon
 
 import (
-	"errors"
 	"fmt"
-	"strings"
 	"testing"
 
 	"github.com/DilanDoshi/wake/internal/core"
@@ -251,7 +249,7 @@ func TestAForkOfARowThatReoccupiesAnOldIdNamesThatRowNotTheOneTheWakeMoved(t *te
 }
 
 // The edge an import carries is the id of the transcript it copied, which a wake never moved:
-// it is reported as it is, and the import's own refusal still finds it.
+// it is reported as it is.
 func TestAnImportOfAnOldIdIsNotMovedWithTheRowThatOnceHeldIt(t *testing.T) {
 	s := newServer(tempSocket(t))
 	was := parkedRow(t, s, idAlpha, "alex")
@@ -263,10 +261,6 @@ func TestAnImportOfAnOldIdIsNotMovedWithTheRowThatOnceHeldIt(t *testing.T) {
 
 	if got := parentOf(s, imported.id); got != idAlpha {
 		t.Errorf("the import's source is reported as %s, want the transcript's id, %s", got, idAlpha)
-	}
-	err := s.explainHeldSource(idAlpha, errors.New("a process is still running"))
-	if err == nil || !strings.Contains(err.Error(), "has already been imported, as @kit") {
-		t.Errorf("a second import of the source is told %v, want the already-imported sentence", err)
 	}
 }
 
@@ -357,43 +351,6 @@ func TestReportsAndWakesRunAtOnceWithoutARace(t *testing.T) {
 		default:
 			s.fleet()
 		}
-	}
-}
-
-// A fork cut from a row carries the id its argv names, and its parent being re-keyed does not
-// change what a second import of that id is told: the fork is what holds it.
-func TestAnImportRefusalStillNamesTheForkOfARowThatWasReKeyed(t *testing.T) {
-	s := newServer(tempSocket(t))
-	was := parkedRow(t, s, idAlpha, "alex")
-	liveFork(t, s, idKitFork, "kit", idAlpha)
-	clearTo(was, idAlpha, idBeta)
-	if !s.replaceParked(wokenAs(was, idBeta), was) {
-		t.Fatal("the wake could not take the row")
-	}
-
-	err := s.explainHeldSource(idAlpha, errors.New("a process is still running"))
-	if err == nil || !strings.Contains(err.Error(), "@kit") {
-		t.Errorf("an import of the id the fork's argv names is told %v, want the sentence naming @kit", err)
-	}
-}
-
-// And what a re-keyed fork now reports is not the source of someone else's import: after the
-// row it was re-keyed onto ended, an import of that id is its own holder's, not the fork's.
-func TestAnImportRefusalNamesTheImportAndNotAForkReKeyedOntoTheSameId(t *testing.T) {
-	s := newServer(tempSocket(t))
-	was := parkedRow(t, s, idAlpha, "alex")
-	liveFork(t, s, idKitFork, "kit", idAlpha)
-	clearTo(was, idAlpha, idBeta)
-	woken := wokenAs(was, idBeta)
-	if !s.replaceParked(woken, was) {
-		t.Fatal("the wake could not take the row")
-	}
-	s.retire(woken)
-	liveFork(t, s, idLeeFork, "lee", idBeta) // an import of the id the woken row left behind
-
-	err := s.explainHeldSource(idBeta, errors.New("a process is still running"))
-	if err == nil || !strings.Contains(err.Error(), "@lee") {
-		t.Errorf("an import of %s is told %v, want the sentence naming @lee", idBeta, err)
 	}
 }
 

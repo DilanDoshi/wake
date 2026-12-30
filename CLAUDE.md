@@ -343,7 +343,7 @@ Violating one is a design regression, not a style nit.
 | **Not a terminal emulator or multiplexer.** No PTY, no VT100, no browser panes, no arbitrary shells. | Chasing it is how this project dies at 40%. |
 | **Cheap to leave open.** No per-frame work that could be per-change, no poll where a wait will do, no process on a timer. **One ruled exception** (the owner's 2026-12-28 go, `decisions.md`): the `/mcp` sign-in page's 2-second check, because a headless claude reports no sign-in finishing, so there is nothing to wait on; it runs only while the operator's own page is up, asks one agent, takes no model turn and stops at success, 5 minutes or `esc`. | A per-agent cost multiplies by 30. |
 | **Only `internal/core`'s nine airlock files know Claude's JSON** — `protocol.go`, `wire.go`, `vocabulary.go`, `encode.go`, `localreply.go` for the text replies of local commands (owner's 2026-09-27 ruling), `control.go` for the control requests Wake writes and their receipts (2026-10-02), `ask.go` for an interactive ask's kind and payload (2026-10-07), `account.go` for the signed-in account in Claude's config file, a usage limit's reset (2026-10-17), the session window (2026-10-24) and whether claude is signed in at all, `claude auth status`'s answer (2026-12-12), and `state.go` for claude's own word on whether a session is running, idle or asking (2026-12-23). | Stays Codex-ready. Enforced by `airlock_test.go`, which also pins the file set. |
-| **Claude's CLI identity flags are spelled only in `internal/core/argv.go`** — `--session-id`, `--resume`, `--fork-session`, `--continue`. Use `core.SessionArgvMarkers`. | Enforced by `argv_test.go` tree-wide. |
+| **Claude's CLI identity flags are spelled only in `internal/core/argv.go`** — `--session-id`, `--resume`, `--fork-session`, `--continue`. Use `core.SessionArgvMarkers`, or `core.HoldsSession` to ask whether a process writes an id. | Enforced by `argv_test.go` tree-wide. |
 | **`attention.go` stays a pure function.** | Hardest logic; testable without spawning. |
 | **The UI never touches an agent's process.** | Keeps the daemon boundary real. |
 | **Wake owns almost no state.** Transcripts are Claude's (`~/.claude/projects/…`); Wake reads them back (`internal/daemon/history.go`). Wake stores roster, park book, park-ready file, groups, the machine's friend on the usage bar (`friends.json`, the owner's 2026-10-27 OK), and the machine's message-time setting (`timestamps.json`: on or off and a zone, the owner's 2026-12-23 OK). A closed conversation's reader (`App.bookmarks`) is in memory, never written. The park book holds id, directory, name, label, parked-at — never a PID or ParentID; the park-ready file is its rows for live agents, so a crash hands them to it. | Wake can crash and lose nothing. |
@@ -443,12 +443,16 @@ One line each; the full argument is in the named file or `docs/notes/decisions.m
   wake, `/resume`, a crash's hand-over and `parkready.json` all put it back on each, and a fresh daemon's report counts a book's
   teams, so a team's menus and header exist before anyone is woken. A book-parked agent with no quit's mark (a crash's, an older build's) is still no sidebar row. `⌃C` refuses a blocked agent (closing stdin reads as an operator deny).
 - **Two live processes on one session id branch silently.** Every check happens before the second
-  process exists: `resumeSafe` asks the OS; `launch` takes the row before starting anything.
+  process exists: `resumeSafe` asks the OS; `launch` takes the row before starting anything. **It asks what a process's
+  command line says it writes, not what it names** (`core.HoldsSession`, each `ps` line; BUG-121): a fork's adjacent
+  `--resume <parent> --fork-session` only reads its parent and holds just its own `--session-id`, and every other arrangement of the two flags still refuses.
 - **Forks and imports are snapshots** (`--resume <parent> --fork-session --session-id <new>`).
   Import is a fork, the only guaranteed-safe primitive for a hand-started `claude`. **A fork needs its parent's conversation on
   disk**: claude writes a transcript on a session's first turn, a fork's too, and exits 1 on a `--resume` of an id with none, so `forkSource`
   refuses a parent without one - `<name> has no conversation to fork yet: send it a message first.` - after its mid-turn, `/clear` and
-  subagent refusals (`daemon/forkturn.go`, BUG-92).
+  subagent refusals (`daemon/forkturn.go`, BUG-92). **A running fork does not hold its parent**: its parent can be woken, and a source
+  can be imported again, while it runs. A fork writes no file of its own before its first prompt, so a wake any time from its start
+  until then is an accepted, unrecorded risk (`bugs.md`, BUG-121).
 - **`/resume` resumes in place and skips `resumeSafe`** — the one deliberate exception, matching
   Claude Code (owner's 2026-09-20 ruling). Parked rows keep `resumeSafe`. `internal/daemon/resume.go`.
   It keeps the name the transcript recorded (newest `customTitle`, hyphenated), else a pooled one —
