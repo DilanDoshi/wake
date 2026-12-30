@@ -107,7 +107,7 @@ func TestWakeOwnsNoCommandClaudeAlsoHas(t *testing.T) {
 	// decisions.md's rule for one of those is that it carries a count, so a
 	// command cannot be added without the passthrough guard being looked at. Named
 	// for its half of the overload: commandCount is how many goroutines a Cmd costs.
-	const wakeCommandCount = 34 // 33 → 34: /ping, no claude command of the name
+	const wakeCommandCount = 37 // 33 → 34: /ping, no claude command of the name; 34 → 37: /app, /home, /cloud, none in a recorded slash_commands
 	if len(commands) != wakeCommandCount {
 		t.Fatalf("Wake owns %d slash commands and wakeCommandCount says %d: a command added without "+
 			"looking at the passthrough list is one that may already work for the agent", len(commands), wakeCommandCount)
@@ -281,7 +281,7 @@ func TestRoomTargetCommandsAreASubsetOfCommands(t *testing.T) {
 			t.Errorf("teamTargetCommands has %q and roomTargetCommands does not, so `@team /%s` folds into nothing", word, word)
 		}
 	}
-	const roomTargetCommandCount = 14 // 13 → 14: /ping, aimed like /status
+	const roomTargetCommandCount = 16 // 13 → 14: /ping, aimed like /status; 14 → 16: /app and /home, aimed like /status
 	if len(roomTargetCommands) != roomTargetCommandCount {
 		t.Errorf("roomTargetCommands has %d entries, want %d: a change to the set of @who commands has to be "+
 			"looked at, not slipped in", len(roomTargetCommands), roomTargetCommandCount)

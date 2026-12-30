@@ -182,7 +182,7 @@ var wakeDir = sync.OnceValue(func() string {
 // for the same reason.
 func dmBanner(a Agent, width int) block {
 	b := bannerBlock(single(), []string{shortPath(a.Cwd), sessionLine(a)}, width)
-	if w := mcpWarning(a.MCPNeedsAuth); w != "" {
+	if w := mcpWarning(int(a.MCPNeedsAuth)); w != "" {
 		// Under the block rather than inside it, which is where Claude Code
 		// draws it: the facts describe the session and this is a thing to *do*,
 		// so it gets its own row and its own colour instead of joining a list
@@ -244,6 +244,13 @@ func sessionLine(a Agent) string {
 	parts := make([]string, 0, 4)
 	if a.Name != "" {
 		parts = append(parts, a.Name)
+	}
+	if a.IsCloud() {
+		parts = append(parts, cloudGlyph+" cloud agent")
+		if a.cloud.repo != "" {
+			parts = append(parts, a.cloud.repo)
+		}
+		return strings.Join(parts, factSep)
 	}
 	if model := barModel(a); model != "" {
 		parts = append(parts, model)

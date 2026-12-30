@@ -59,6 +59,10 @@ type Picker struct {
 	Team   string
 	Parked []string
 
+	// Cloud is the names of its members that run on Claude's cloud, which a quit
+	// leaves running: the confirm says so.
+	Cloud []string
+
 	// Mode is the mode the ⇧⇥ confirm would move its one target to (noAskCommand).
 	Mode string
 

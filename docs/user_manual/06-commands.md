@@ -196,6 +196,9 @@ command that ships without a line here fails the build; `/wake-help` draws the s
 /search [<words>]                   find words in any agent's conversation, newest first, and open the message in a new pane (see below)
 /chat <team|none>                   open that team's group chat in a new column (in place of the pane on screen under 120 columns), or `none` for the agents with no team; a plain line in it goes to the whole group (chapter 2)
 /fork [@who]                        branch a conversation: a new agent with its history so far; bare is the one with the keys, or in main chat the one the sidebar has picked
+/app [@who]                         open a cloud agent in the Claude app, where a question it is waiting on is answered (see below)
+/home [@who]                        bring a cloud agent home: copied down and resumed here as a local agent; the cloud session keeps running
+/cloud [instructions|save …]        the machine's cloud settings: bare shows them; instructions and save set them (see below)
 /wake-help [<filter>]               every key and command Wake has, narrowed as you type; read-only (see below)
 /friends [skip|ollie|bo|puff|none]  the friend on the usage bar; bare opens a picker that previews in the corner
 /ping [on|off|@who]                 a ping when an agent starts waiting on you while this window is away, or when an agent's turn ends
@@ -216,6 +219,18 @@ in ~/api`, in any order. The spend pair is here because it has no runtime comman
 without a budget is uncapped for its whole life, where `/effort` and `/model` fix their spawn gap
 one turn later — which is why those two stay shell-only, refused with the usage line rather than
 ignored.
+
+**Cloud agents.** `/new nora --cloud` (or `wake new nora --cloud`) starts an agent on Claude's cloud
+instead of here; `--cloud <link>` (a `claude.ai/code` address or a `session_…` id) takes up one you
+started in the Claude app. `--repo <owner/name>`, `--env <id>`, `--instructions <absolute path>`,
+`--save <absolute dir>` and `--task <words>` (every word after it is the task) say where, with what and
+on what, and each needs `--cloud`; `--cloud` itself refuses `--worktree`, `--add-dir`, `--debug`,
+`--debug-file`, `--max-budget-usd`, `--fallback-model` and `--bypass-permissions`, which are about a process
+on this machine, and `manager`. A cloud agent is a row like any other (a cloud mark, its state in words, `waiting
+in the Claude app` when it asks you something, `state unknown` when claude has not said), it takes messages
+and `/quit`, and Wake says so before a key does anything local to one: `⌃C`, `esc`, `⇧⇥`, `/fork`, `/mcp` and
+a team's `/park` and `/pause` leave it alone. `/app` opens it in the Claude app, `/home` brings it home, and
+`⌃Q` names the cloud agents it leaves running, since they go on using your plan.
 
 Two differences from the shell. A flag's value is a **single word** here, so a directory with a
 space in it can only be given to `in <dir>`, which is the last thing on the line and takes the rest

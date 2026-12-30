@@ -248,7 +248,7 @@ func moreRow(text string, width int) string {
 func rowsFor(a Agent, subs []Task) int {
 	n := 1
 	_, hasPR := finishedPR(a, len(subs) > 0)
-	if a.Tool != "" || idleActivityShown(a) || hasPR {
+	if showsTool(a) || cloudLineShown(a) || idleActivityShown(a) || hasPR {
 		n++
 	}
 	return n + len(subs)
@@ -315,6 +315,9 @@ func (r Roster) At(agents []Agent, subs subsOf, width, height, y int) (rosterSpo
 // rowGlyphOf is the glyph a row opens with. **It is the one place a roster row reads the
 // clock** (rowmemo.go keeps a row's lines under it).
 func (r Roster) rowGlyphOf(a Agent, subRunning bool) string {
+	if a.cloudUnknown() {
+		return unknownGlyph // claude has not said, so no state glyph is true
+	}
 	glyph := rowGlyph(a, turnDone(a, subRunning))
 	// Only a working row, as the DM and the room draw it: a turn the daemon reads
 	// as idle (a peer's message, a background task's note) is pruned on the next
@@ -342,8 +345,11 @@ func (r Roster) rowGlyphOf(a Agent, subRunning bool) string {
 // in this package still green - a bound whose failure nothing reaches, sitting
 // beside the one thing this file must not get wrong.
 func (r Roster) rowsAt(a Agent, subs []Task, width int, glyph string) []string {
-	out := []string{r.headStyle(a).Render(headLine(a, glyph, r.bypassing(a.ID) && markable(a.State), width))}
-	if a.Tool != "" {
+	out := r.cloudRows(a, glyph, width)
+	if !a.IsCloud() {
+		out = []string{r.headStyle(a).Render(headLine(a, glyph, r.bypassing(a.ID) && markable(a.State), width))}
+	}
+	if showsTool(a) {
 		// Indented to sit under the name rather than under the glyph: the glyph
 		// is the row's own column and what follows it is about the agent. Muted,
 		// because the roster is a glance at what an agent is doing, not the

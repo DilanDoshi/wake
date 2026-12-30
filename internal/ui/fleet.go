@@ -50,6 +50,7 @@ package ui
 
 import (
 	"cmp"
+	"math"
 	"slices"
 	"strings"
 	"time"
@@ -145,19 +146,6 @@ type Agent struct {
 	// it costs every event (TestRoomBeforeMetadataAllocationStaysBoundedAtTheCap).
 	login loginKind
 
-	Tool    string
-	ToolArg string
-
-	// Effort is the reasoning level this session runs at, or "" for one Wake
-	// chose nothing for. It comes from the report alone: nothing on claude's
-	// wire says it, so the daemon's record is the only source there is.
-	Effort string
-
-	// Budget is the spend ceiling this session was started under, from the
-	// report for Effort's reason. It is what Wake **asked for** - see
-	// rpc.SessionStatus.Budget, which refuses to let it be drawn as progress.
-	Budget string
-
 	// MCPNeedsAuth is how many of this session's MCP servers are waiting to be
 	// authenticated - the count Claude Code puts a warning row on.
 	//
@@ -173,7 +161,24 @@ type Agent struct {
 	// same reason: a session this client has not watched take a turn has not
 	// described itself yet. init arrives at the start of every turn, so the row
 	// appears within seconds of a live agent doing anything.
-	MCPNeedsAuth int
+	//
+	// A byte beside the small fields, as login is, saturating at 255: an Agent is copied into
+	// every retained room line, and the cloud mark's pointer would otherwise grow it past
+	// TestRoomBeforeMetadataAllocationStaysBoundedAtTheCap's bytes per event.
+	MCPNeedsAuth uint8
+
+	Tool    string
+	ToolArg string
+
+	// Effort is the reasoning level this session runs at, or "" for one Wake
+	// chose nothing for. It comes from the report alone: nothing on claude's
+	// wire says it, so the daemon's record is the only source there is.
+	Effort string
+
+	// Budget is the spend ceiling this session was started under, from the
+	// report for Effort's reason. It is what Wake **asked for** - see
+	// rpc.SessionStatus.Budget, which refuses to let it be drawn as progress.
+	Budget string
 
 	// advertised is every slash command this session's claude announced on its
 	// last init, or nil for one that has not taken a turn yet. The completion
@@ -188,6 +193,7 @@ type Agent struct {
 	advertised    *commandSet
 	subagentTypes *agentSet // init.agents, pointer-held for advertised's reason. See fleetagents.go.
 	prs           *prSet    // GitHub PRs a session's tools printed, off the report, pointer-held for advertised's reason. See prSet, statusbar.go.
+	cloud         *cloudSet // set for a session that runs on Claude's cloud, off the report, pointer-held for advertised's reason. See cloud.go.
 
 	// goal is the native /goal this agent has active, folded from the live
 	// KindGoal event and from the report. A value struct so Agent stays
@@ -385,7 +391,7 @@ func (f Fleet) WithStatus(st *rpc.Status) Fleet {
 		}
 		// The report is the only route to these for a client that
 		// attached after they were set. See rpc.SessionStatus.Commands.
-		a = a.withCommands(s.Commands).withAgents(s.Agents).withCredential(s.Credential)
+		a = a.withCommands(s.Commands).withAgents(s.Agents).withCredential(s.Credential).withCloud(s.Cloud)
 		// The goal both sets and clears from the report (unlike Commands): the
 		// daemon holds it authoritatively, so its snapshot is never spuriously
 		// empty. The live KindGoal fold is the fresher source for a watching client.
@@ -535,7 +541,7 @@ func (a Agent) withFacts(f *core.SessionFacts) Agent {
 	// servers, so counting unconditionally would zero the warning once per turn
 	// - the same trap Model and the window are guarded against just above.
 	if len(f.MCPServers) > 0 {
-		a.MCPNeedsAuth = needsAuth(f.MCPServers)
+		a.MCPNeedsAuth = uint8(min(needsAuth(f.MCPServers), math.MaxUint8))
 	}
 	a = a.withCommands(f.SlashCommands).withAgents(f.Agents).withEnvKey(f.KeySource)
 	// Summed, not replaced: every result reports its own turn's output.

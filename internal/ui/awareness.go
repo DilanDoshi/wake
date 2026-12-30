@@ -64,6 +64,10 @@ func awarenessStrip(agents []Agent, subs subsOf, workspace string, width int) st
 	counts := map[string]int{}
 	done := 0
 	for _, a := range agents {
+		if a.cloudUnknown() { // claude has not said: counted apart, never as idle or done
+			counts[cloudUnknownCount]++
+			continue
+		}
 		// A finished agent is counted as done and not as idle too, so the figures
 		// still sum to the fleet. An annotation, not a state: see turnDone.
 		if turnDone(a, len(subsFor(subs, a.ID)) > 0) {

@@ -1,8 +1,9 @@
 package ui
 
 // Where Wake asks the machine to open an address, and the only place it does: `o` in /prs (a GitHub
-// pull request) and the /mcp sign-in page (the address an MCP server's own sign-in lives at). Both
-// share the opener and differ in the fence an address passes first.
+// pull request), the /mcp sign-in page (the address an MCP server's own sign-in lives at) and /app (a
+// cloud agent's session in the Claude app). All share the opener and differ in the fence an address
+// passes first.
 
 import (
 	"errors"
@@ -10,6 +11,8 @@ import (
 	"os/exec"
 	"runtime"
 	"strings"
+
+	"github.com/DilanDoshi/wake/internal/core"
 )
 
 // browserCommands are the programs that open an address on each system, in the order tried: macOS's own, then on
@@ -53,6 +56,20 @@ func signInArgv(goos, url string, lookPath func(string) (string, error)) ([]stri
 		return nil, fmt.Errorf("not a web address: %q", url)
 	}
 	return openerArgv(goos, url, lookPath)
+}
+
+// cloudArgv is openerArgv for a cloud session's address: only the one core reads as a session's
+// (https, claude.ai, /code/<id>), never fetched, and never a bare id or a flag-shaped word.
+func cloudArgv(goos, url string, lookPath func(string) (string, error)) ([]string, error) {
+	if _, ok := core.CloudIDFromLink(url); !ok || !strings.HasPrefix(url, "https://") {
+		return nil, fmt.Errorf("not a Claude app address: %q", url)
+	}
+	return openerArgv(goos, url, lookPath)
+}
+
+// openCloudApp opens a cloud session's address.
+func openCloudApp(url string) error {
+	return startOpener(cloudArgv(runtime.GOOS, url, exec.LookPath))
 }
 
 // openInBrowser opens a pull request's address.

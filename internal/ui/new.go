@@ -158,6 +158,7 @@ func (a App) newAgent(arg string) (App, tea.Cmd) {
 		MaxBudgetUSD:  req.MaxBudgetUSD,
 		FallbackModel: req.FallbackModel,
 		AllowBypass:   req.AllowBypass,
+		Cloud:         req.cloudFrame(),
 	})
 }
 
@@ -277,3 +278,8 @@ const newUsage = newVerb + " [name] [" + dirKeyword + " <dir>]" +
 	"; flags: " + worktreeFlag + " <name> · " + addDirFlag + " <dir> (repeatable) · " +
 	debugFileFlag + " <name> · " + debugFlag + " <categories> · " +
 	budgetNewFlag + " <usd> · " + fallbackNewFlag + " <m,m> · " + bypassNewFlag
+
+// cloudNewUsage is the cloud words, said where one of them is refused: the usage line above fills the
+// notice row at 200 columns, and the manual and /wake-help have every flag.
+const cloudNewUsage = newVerb + " <name> " + cloudFlag + " [<link>] [" + repoFlag + " <owner/name>] [" + envFlag + " <id>] [" +
+	instructionsFlag + " <path>] [" + saveFlag + " <dir>] [" + taskFlag + " <words>]"

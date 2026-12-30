@@ -32,6 +32,8 @@ const (
 	// every member it asked for parked - once, rather than a line per member
 	// fighting over the one notice slot.
 	teamParking       = "parking %s…"
+	teamParkCloud     = "; %s is a cloud agent and keeps running: it cannot be parked from here"
+	teamParkCloudOnly = "%s is a cloud agent and cannot be parked from here: it keeps running in the Claude app"
 	teamParkSkipped   = "; skipped %s, blocked on a permission ask - answer it, or esc withdraws it, then %s %s"
 	teamParkConfirmed = "%s%s is parked - " + resumeVerb + " %s%s brings it back"
 	teamParkBlocked   = "every live %s%s agent is blocked on a permission ask, and parking closes stdin under it - " +
@@ -179,8 +181,12 @@ func (a App) parkTyped(id string) (App, tea.Cmd) {
 func (a App) parkTeam(team string, members []core.Addressee) (App, tea.Cmd) {
 	a = a.unfiled(func(_, held string) bool { return held == team })
 	var frames []rpc.Frame
-	var blocked []string
+	var blocked, cloud []string
 	for _, m := range members {
+		if a.isCloud(m.ID) {
+			cloud = append(cloud, agentPrefix+m.Name)
+			continue
+		}
 		next, park, ok := a.parkable(m.ID)
 		if !ok {
 			blocked = append(blocked, agentPrefix+m.Name) // parkWouldDeny's reason
@@ -189,11 +195,18 @@ func (a App) parkTeam(team string, members []core.Addressee) (App, tea.Cmd) {
 		a = next.awaitingTeamPark(m.ID, team)
 		frames = append(frames, park)
 	}
+	if len(frames) == 0 && len(cloud) > 0 && len(blocked) == 0 {
+		notice.Report(teamParkCloudOnly, strings.Join(cloud, " "))
+		return a, nil
+	}
 	if len(frames) == 0 {
 		notice.Report(teamParkBlocked, agentPrefix, team, agentPrefix, team)
 		return a, nil
 	}
 	said := fmt.Sprintf(teamParking, plural(len(frames), agentPrefix+team+" agent"))
+	if len(cloud) > 0 {
+		said += fmt.Sprintf(teamParkCloud, strings.Join(cloud, " "))
+	}
 	if len(blocked) > 0 {
 		retry := blocked[0]
 		if len(blocked) > 1 {
@@ -248,13 +261,19 @@ func (a App) confirmTeamQuit(team string, members []core.Addressee) (App, tea.Cm
 	for _, m := range members {
 		ids, names = append(ids, m.ID), append(names, m.Name)
 	}
+	var cloud []string
+	for _, m := range members {
+		if a.isCloud(m.ID) {
+			cloud = append(cloud, m.Name)
+		}
+	}
 	parked := a.teamParked(team)
 	held := make([]string, 0, len(parked))
 	for _, p := range parked {
 		held = append(held, p.Name)
 	}
 	a.picker = Picker{
-		Word: quitCommand, Team: team, Targets: ids, Names: names, Parked: held,
+		Word: quitCommand, Team: team, Targets: ids, Names: names, Parked: held, Cloud: cloud,
 		Options: []string{quitNeverMind, fmt.Sprintf(quitTeamOption, plural(len(ids), "agent"))},
 	}
 	return a.clearDraft(), nil

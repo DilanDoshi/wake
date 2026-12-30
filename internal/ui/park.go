@@ -249,6 +249,9 @@ func (a App) park() (tea.Model, tea.Cmd, bool) {
 // parkOne parks one session for ⌃C and /park, reporting false only when it
 // refused (parkTarget's blocked ask).
 func (a App) parkOne(id string) (App, tea.Cmd, bool) {
+	if a.cloudRefused(id, cloudPark) {
+		return a, nil, false
+	}
 	if a.endedAgent(id) || a.parkedAgent(id) {
 		// Nothing to park and nothing lost, so this is silent - the same trade
 		// interrupt makes for an ended session.
@@ -354,9 +357,9 @@ func (a App) parkFleet() (tea.Model, tea.Cmd, bool) {
 	// ⌃Q never re-asks and never schedules a second deadline racing the first.
 	// beginQuit's first verb wins at the daemon regardless.
 	a.pinger.armed = nil // the interrupts end every turn: that is no ping to ring
-	queue := QueueAtQuit{Messages: a.queuedNow(), Cancelled: a.daemon.build == version.Build()}
+	queue := QueueAtQuit{Messages: a.queuedNow(), Cancelled: a.daemon.build == version.Build(), Cloud: a.cloudRunning()}
 	a.quit = parkAll{asked: a.carriedForward(), already: a.alreadyParked(), pressed: true, queue: queue}
-	said := fmt.Sprintf(parkingFleet, ParkingWords(a.quit.asked, a.quit.already), WayBack(a.daemon.fleet, queue.Cancelled))
+	said := fmt.Sprintf(parkingFleet, ParkingWords(a.quit.asked, a.quit.already), CloudRunningWords(queue.Cloud)+WayBack(a.daemon.fleet, queue.Cancelled))
 	if n := len(queue.Messages); n > 0 {
 		said += fmt.Sprintf(parkingQueued, plural(n, "message"))
 	}
@@ -496,7 +499,7 @@ func (a App) reading() tea.Cmd {
 func (a App) carriedForward() int {
 	n := 0
 	for _, agent := range a.fleet.Agents() {
-		if agent.State != rpc.StateEnded {
+		if agent.State != rpc.StateEnded && !agent.IsCloud() { // a cloud agent is not ours to park
 			n++
 		}
 	}

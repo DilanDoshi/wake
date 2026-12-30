@@ -55,6 +55,9 @@ const (
 	// the command was read. The row leaving is the confirmation; this is the ask.
 	quitAsked = "quitting %s%s…"
 
+	// quitCloudAsked is quitAsked's second line for a cloud agent, whose session a stop leaves running.
+	quitCloudAsked = "%s%s runs on Claude's cloud: its session keeps running, using your plan, until you stop it in the Claude app"
+
 	// quitUsage is what /quit takes: nothing (the conversation you are in) or one
 	// @who, an agent or a team. No value, unlike /name and /color - the target is
 	// the whole of it.
@@ -132,6 +135,9 @@ func (a App) quitOne(agent Agent) (App, tea.Cmd) {
 	}
 	a = a.clearDraft()
 	notice.Report(quitAsked, agentPrefix, agent.Name)
+	if agent.IsCloud() {
+		notice.Report(quitCloudAsked, agentPrefix, agent.Name)
+	}
 	return a.awaitingQuit(agent.ID), a.write(quitFailed, rpc.Frame{Kind: rpc.FrameStop, SessionID: agent.ID})
 }
 
