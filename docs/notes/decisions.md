@@ -9463,3 +9463,59 @@ The owner's words (2026-12-30): "Command-V works for me in cmux but also should 
   reading the frame, and joins. On the sign-in page a blank row follows the link.
 - **A drag that leaves its surface stays a drag.** Clamped back onto the cell it began on it would read as a click (`selection.empty`) and, from a roster
   header or a dispatch row, pick the channel or open the agent; `extendScreenSelection` marks it `span`, so the release copies that cell and clicks nothing.
+
+## 2026-12-30 — agents pin a note above the operator's box with `wake pin`; the fleet note names two verbs (the owner, via wake-orch; option A of the mockups)
+
+The owner liked the mockups of a pinned message bar ("a flag in the status bar of the agent on the right side; the chat shows the pins of the
+agents in the chat; a DM only its agent's; a team's chat all of its team's") and, asked how an agent should pin, picked option A: "ok try option a
+for the pin for now". An agent runs `wake pin "<text>"` through its own Bash tool; `wake pin --clear` takes its own down.
+
+- **The fleet note's rule changed** (it said, since 2026-10-10, that the note "names no other `wake` verb and starts no turn"). It now names two:
+  `status`, which reads, and `pin`, which writes one note. It still starts no turn. The line's limits (500 characters, three pins) are
+  `rpc.MaxPinRunes` and `rpc.MaxPinsPerAgent` put into the text, never a copy of them (`TestTheFleetNoteTeachesWakePin`,
+  `TestTheFleetNoteNamesNoWakeVerbButStatusAndPin`). The note still holds an id, fenced tokens and now one fixed sentence about a verb - no free text.
+- **Who pinned is a claim, as every frame's is.** `startAgent` puts `WAKE_SESSION_ID=<the id the row is filed under>` in the agent's environment,
+  replacing whatever was inherited, and `wake pin` sends it. The socket has no caller auth, so another process on this machine can name any agent -
+  the exposure `wake stop` already has, which the fleet note's header has recorded since 2026-10-10. **It is the first surface that draws
+  agent-written text under an agent's name**, so a false claim misattributes a note in the operator's own chrome: an agent can run
+  `WAKE_SESSION_ID=<another's id> wake pin …` (ids are what `wake status` prints, which the fleet note points every agent to), and a
+  `FrameUnpin` names no identity at all. Recorded, not hardened (wake-orch approved the claim model in the plan): reading the peer's pid off
+  the socket and walking up to an agent's process group would, and nothing in the tree does it today. There is no rate limit either: a
+  note identical to one the agent holds is nothing, but each distinct one is a report and a chat line, next to the event stream the same
+  agent already produces.
+- **Two frames, no new `Frame` field** (`rpc.FramePin`, `FrameUnpin`: `Text` is the note, or a pin's id on an unpin, which names nothing for all of the
+  agent's own). Pins ride the report as `rpc.Status.Pins`, **not as a `SessionStatus` field**: they are agent-authored text, the manager's tools read
+  sessions, and none of them may carry one (`TestNoManagerToolShowsAPin`). The three reflective guards over `SessionStatus` stay untouched.
+- **The daemon refuses** an unknown session, the manager (it has no shell to run the verb from, and its verdict for both frames is argued in
+  `cmd/wake/mcpguard_test.go`), a parked or ended agent, and a note with no words. It keeps three pins per agent (a fourth replaces the oldest;
+  the same note twice is one and pushes no report). A dismissal of a pin that is gone is accepted, so two windows dismissing at once raise nothing.
+- **Pins are memory only**: nothing in the park book, `parkready.json` or the roster. A ⌃C park keeps an agent's pins; a wake that files it under
+  the id it came back as (after a `/clear`) moves them; **an ending takes them down** - the owner's pick was "no expiry", and this narrows it for one
+  reason: an ended agent's row leaves the report after the last 32 endings, and a pin with no name, colour or team left to scope or draw it by could
+  say nothing of who wrote it. `⌃Q` and reopen, and a daemon restart, start with none.
+- **What a pane shows is a scope**, asked of the room's own predicate (`Room.admits` over a prose line of the agent's): a conversation its agent's pins,
+  a team's chat its members', main chat everyone's, and a channel or a lone `@name` narrows them as it narrows lines. The newest pin is a box in its
+  agent's colour, up to three older ones strips, the rest `⚑ +N more`; a note over three lines is cut with `… +N lines` and a click opens it whole in
+  this window. The bar takes the rows the pane has spare once its box, queue and any card or completion menu are counted, never more than a third of
+  the pane, and **none under `pinMinPane` (11) rows**, where the strip says `⚑ N pinned` instead - so it yields to a growing draft and a card and
+  never makes a frame taller (`TestNoPaneDrawsTallerBecauseOfItsBar`). Its rows are kept in `pinMemo`, keyed on the pins, the note's hash, the width,
+  the rows and the colours, so a heartbeat frame lays out nothing; with nothing pinned nothing is scanned.
+- **Dismissal is the operator's and fleet-wide**: a click on a pin's `✕`, or `/unpin` (the newest pin the pane shows) and `/unpin all`. A click is a press and a release in one cell of the left button, and **a repeated click never dismisses**: the first one's pin has gone and the strips below have moved up under the pointer, so the second would take down a pin nobody aimed at (the adversarial review's finding). **Not a key**:
+  ⌃G was drawn in the mockups, and is Claude Code's external-editor key, which the reflex fires mid-draft - a fleet-wide dismissal with no undo does
+  not belong on a reflex key even with a gate, so there is no key and no legend or keymap change (wake-orch's ruling the same day).
+- **The sidebar row wears `⚑` while its agent has a pin**, after the name and the unread badge and before every figure, cut whole when the row has
+  no room. Main chat and a team's chat draw one muted `⚑ maya pinned: …` line when a report brings a pin the window has not seen (the first report
+  is the baseline); live only, never restored from a transcript.
+- **Option C, rejected**: claude's own `PushNotification` with a `pin:` prefix would have used no verb and no environment variable. Probed live on
+  2.1.358 (eleven short Sonnet 5.5 calls under the real HOME, transcripts deleted): `SendUserMessage`, which `--brief` was said to enable, is not in
+  the tool list at all; `PushNotification` is deferred (a `ToolSearch` first), takes `message` (a line under 200 characters) and an optional
+  `status:"proactive"`, runs headless with no permission ask, and is used unprompted for "tell me when you're done", so every call cannot be a pin;
+  a `pin: ` prefix told pins from ordinary use in a small sample (2 of 2 and 2 of 2) and is a convention the model could drop. Its costs: a
+  200-character cap, a phone push under Remote Control, and a tool that is not in `claude --help`.
+- **Proved live** (one real Sonnet 5.5 low-effort agent on a scratch daemon, real HOME, twice - with `CLAUDE_CODE_SAFE_MODE=1` and without): told the
+  operator must see a blocker, it ran `wake pin "…"` from the fleet note alone, **auto mode raised no permission request**, the verb answered `pinned`
+  and the report carried the pin within a second. Told it was away and wanted to notice the end, it used its own `PushNotification` and did not pin.
+  Not proved: a Bash call in a mode other than `auto`, which Wake never starts an agent in.
+- **Not in this change**: an operator `/pin`, a manager tool to pin (it would be a `pin_message` on its MCP, with its own verdict), persistence,
+  and a pin on the board's tiles.
+

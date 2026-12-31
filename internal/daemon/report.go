@@ -58,6 +58,7 @@ func (s *server) fleet() rpc.Status {
 	at := s.fleetSocket()
 	st := rpc.Status{Running: true, PID: os.Getpid(), Socket: at, Fleet: fleetNameOf(root, at), Build: version.Build(), MaxAgents: s.agentCap(), NoAPIKey: s.noEnvCredentials.Load()}
 	st.SessionUsage = s.usage.report()
+	st.Pins = s.pins.list()
 
 	s.mu.Lock()
 	agents := make([]*agent, 0, len(s.agents))

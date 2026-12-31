@@ -401,7 +401,7 @@ func TestEveryReferenceAnAgentOrARosterHoldsIsAccountedForByTheRowKey(t *testing
 		}
 		return out
 	}
-	if got, want := refs(Roster{}), []string{"retrying", "modes", "asks"}; !slices.Equal(got, want) {
+	if got, want := refs(Roster{}), []string{"retrying", "modes", "pinned", "asks"}; !slices.Equal(got, want) {
 		t.Errorf("Roster holds references %v, want %v: clear a new one in rowLinesKeyOf or key what it reads", got, want)
 	}
 	if got, want := refs(Agent{}), []string{"advertised", "subagentTypes", "prs"}; !slices.Equal(got, want) {

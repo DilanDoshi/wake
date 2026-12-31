@@ -52,6 +52,7 @@ func (a App) applyStatus(st *rpc.Status) App {
 	// names that this client never saw arrived while it was detached. See
 	// Cards.Reconcile.
 	a.cards = a.cards.Reconcile(st)
+	a = a.foldPins(st)
 	// The room's announcement record is reconciled with it, so it retires an ask
 	// the same moment the card does and stays bounded. See pruneRoomAsked.
 	a.roomAsked = pruneRoomAsked(a.roomAsked, st)

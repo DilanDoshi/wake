@@ -98,6 +98,8 @@ var frameKinds = map[string]string{
 	"FrameSubagentReply":      FrameSubagentReply,
 	"FrameSaveWorkflow":       FrameSaveWorkflow,
 	"FrameWorkflowSaved":      FrameWorkflowSaved,
+	"FramePin":                FramePin,
+	"FrameUnpin":              FrameUnpin,
 }
 
 // The verbs must not collide with each other or with the existing kinds. A

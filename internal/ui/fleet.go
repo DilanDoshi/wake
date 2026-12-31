@@ -300,6 +300,9 @@ type Fleet struct {
 	// header - checklists' own rule.
 	teamOrder []string
 
+	// pins is every pinned note off the report, oldest first (pinbar.go).
+	pins []rpc.Pin
+
 	// focused is the agent whose DM is open, or "" for none. Its arrivals are
 	// read the moment they land.
 	focused string
@@ -357,6 +360,7 @@ func (f Fleet) WithStatus(st *rpc.Status) Fleet {
 	// live-team list every report, so a fold rather than an append is right, and a
 	// team that emptied stops drawing by leaving it. See sections().
 	f.teamOrder, f.managerClaude = st.Teams, st.ManagerClaude
+	f.pins = st.Pins
 	for _, s := range st.Sessions {
 		a := f.agents[s.ID]
 		if a.ID == "" {

@@ -128,6 +128,25 @@ const fileCheckpointingEnv = "CLAUDE_CODE_ENABLE_SDK_FILE_CHECKPOINTING"
 // the docs tie to the same feature, changed nothing at 2.1.357 and is not set.
 const sessionStateEnv = "CLAUDE_CODE_EMIT_SESSION_STATE_EVENTS"
 
+// AgentSessionEnv names the session an agent was started as, in its own
+// environment: the id its row is filed under, so a `wake pin` run through its Bash
+// tool says whose pin it is. The agent has WAKE_SOCKET already (the daemon passes
+// its own environment on); this is the one per-agent variable.
+const AgentSessionEnv = "WAKE_SESSION_ID"
+
+// withSessionID is env with AgentSessionEnv set to id and no other value of it: one
+// inherited from a parent shell (a daemon started from inside an agent) is dropped,
+// and an empty id leaves none. env is not written.
+func withSessionID(env []string, id string) []string {
+	out := slices.DeleteFunc(slices.Clone(env), func(kv string) bool {
+		return strings.HasPrefix(kv, AgentSessionEnv+"=")
+	})
+	if id == "" {
+		return out
+	}
+	return append(out, AgentSessionEnv+"="+id)
+}
+
 // agentEnv is the environment an agent's claude runs with: scrubbedEnv, with
 // file checkpointing on and session state events asked for unless the
 // operator's environment already names either, and without EnvCredentials when

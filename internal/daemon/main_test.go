@@ -988,6 +988,7 @@ func writeRecord(config, file string, pid int, id, name, socket string) error {
 // startup with nothing on stdout.
 func fakeArgv(sid string) int {
 	emitText(sid, "argv: "+strings.Join(os.Args, " "))
+	emitText(sid, "session env: WAKE_SESSION_ID="+os.Getenv("WAKE_SESSION_ID"))
 	emitResult(sid)
 	for line := range stdinLines() {
 		if strings.Contains(line, clearCommand) {

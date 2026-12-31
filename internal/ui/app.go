@@ -165,6 +165,8 @@ type App struct {
 	corner   corner     // the friend on the usage bar; see friends.go
 	stamps   stampStyle // whether a head wears the time, and where its clock is; see stamps.go
 
+	pins pinState // the bar's memory in this window: opened pins, lines drawn; see pinbarapp.go
+
 	// presence is whether the reader is at the window and awayAfter how long with
 	// no input makes them away (0 is the default); every room is handed both as
 	// lines arrive and at the draw. See presence.go, roomrule.go.

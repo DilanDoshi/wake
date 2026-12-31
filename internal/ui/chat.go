@@ -140,6 +140,10 @@ type Room struct {
 	// set for the draw by App.roomFor the way beat is (roomqueue.go).
 	queued []string
 
+	// pins is the notes this chat's agents pinned, set for the draw like queued
+	// (pinbar.go).
+	pins *pinSet // a pointer: Room is copied by value per line, and nothing is pinned almost always
+
 	// focus narrows the transcript to one thread, an agent's or a team's (the
 	// key joinIDs makes of its members); "" is the unfocused room. focusName
 	// rides with it - the header needs the focused agent's or team's name.
@@ -579,6 +583,7 @@ func (r Room) View(width, height int) string {
 	}
 	// What this chat sent and claude has not read, where the conversation's own
 	// pin is: under the working line, over the box; baseChrome counts its rows.
+	rows = append(rows, r.pinBlock().rows...)
 	if pin := queuedPinOf(r.queued, w, r.height, true); pin != "" {
 		rows = append(rows, pin)
 	}
@@ -697,7 +702,7 @@ func (r Room) chromeHeight() int { return r.baseChrome() + r.menuRows() }
 // allowance is measured against. Split from chromeHeight so menuRows can ask
 // for it without asking for itself.
 func (r Room) baseChrome() int {
-	return r.composer.drawnRows(r.width) + r.aboveComposerExtra()
+	return r.composer.drawnRows(r.width) + r.aboveComposerExtra() + len(r.pinBlock().rows)
 }
 
 // aboveComposerExtra is the rows above the composer that are not transcript: the

@@ -28,6 +28,7 @@ type rowLinesKey struct {
 	width   int
 	glyph   string // the heartbeat, or the retry mark
 	bypass  bool   // the agent is believed in bypass: its row wears the marker
+	pinned  bool   // the agent has a note pinned: its row wears the flag
 	dark    bool   // the terminal's background, which resolves every adaptive colour
 	profile int
 }
@@ -39,8 +40,9 @@ var rowLinesMemo = newMemoTable[rowLinesKey, []string](rowMemoGeneration)
 func rowLinesKeyOf(r Roster, item rosterItem, width int, glyph string) rowLinesKey {
 	key := rowLinesKey{item: item, roster: r, width: width, glyph: glyph,
 		dark: lipgloss.HasDarkBackground(), profile: int(lipgloss.ColorProfile())}
-	key.roster.retrying, key.roster.modes, key.roster.asks = nil, nil, nil
+	key.roster.retrying, key.roster.modes, key.roster.asks, key.roster.pinned = nil, nil, nil, nil
 	key.bypass = r.bypassing(item.agent.ID) && markable(item.agent.State)
+	key.pinned = r.pinning(item.agent.ID)
 	key.item.agent.QuietMS = 0
 	return key
 }

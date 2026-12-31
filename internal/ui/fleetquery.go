@@ -45,6 +45,7 @@ func (f Fleet) copy() Fleet {
 	// Carried by header, not rebuilt: WithStatus replaces it wholesale off the
 	// report, so it is never appended in place - checklists' rule.
 	out.teamOrder, out.managerClaude = f.teamOrder, f.managerClaude
+	out.pins = f.pins // replaced wholesale off each report, like the team order
 	// Carried, not rebuilt: Observe copies for every event that moves an agent,
 	// and a book dropped there would take /resume's only index with it between
 	// one status report and the next.

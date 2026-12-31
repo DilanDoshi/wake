@@ -47,7 +47,12 @@ func serveMCP(socket string, in io.Reader, out io.Writer) error {
 // manager asks a question every few minutes at most, and a connection held open
 // for the life of a manager session is one more client the daemon fans every
 // event out to - at 30 agents that is a stream nobody reads.
-type socketFleet struct{ socket string }
+type socketFleet struct {
+	socket string
+	// noDaemon is what a missing daemon is called by a caller that is not the
+	// manager's tools; empty is the manager's own sentence.
+	noDaemon string
+}
 
 // List is the fleet report.
 //
@@ -186,6 +191,9 @@ func (f socketFleet) actReport(verb rpc.Frame) (rpc.Status, error) {
 		// by somebody who asked for a fleet, and the daemon it forked would
 		// hold no sessions - so every later tool call would answer confidently
 		// about an empty fleet that is not the one being managed.
+		if f.noDaemon != "" {
+			return rpc.Status{}, errors.New(f.noDaemon)
+		}
 		return rpc.Status{}, fmt.Errorf("no daemon is listening on %s, so nothing could be sent; call list_agents to see what is running", f.socket)
 	}
 	defer func() { _ = conn.Close() }()
