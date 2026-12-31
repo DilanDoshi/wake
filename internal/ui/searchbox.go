@@ -100,8 +100,7 @@ func (a App) openSearch(query string) App {
 		notice.Report("%s", searchTooShort)
 		return a
 	}
-	a = a.closePicker().closeRewind().closeJump().closeSearch().pageHome(a.focus)
-	a.statusUI, a.usageUI = StatusView{}, UsageView{}
+	a = a.closeMenus().pageHome(a.focus)
 	a.searchBox = SearchBox{up: true, Pane: a.focus, Query: query}
 	return a.askedSearch()
 }

@@ -180,18 +180,13 @@ func (a App) openWorkflow(session, task string) App {
 	return a.askWorkflows(session)
 }
 
-// showWorkflow opens v, closing first the pane-scoped modal it would cover in
-// that pane: esc on the view would otherwise uncover it still open.
+// showWorkflow opens v, closing first the help view and every menu it would cover:
+// esc on the view would otherwise uncover one still open.
 func (a App) showWorkflow(v WorkflowView) App {
 	if a.helpIn(v.Pane) {
 		a = a.closeHelp()
 	}
-	if a.mcpUI.menu.Open() && a.mcpUI.menu.Pane == v.Pane {
-		a = a.closeMCP()
-	}
-	if a.rewind.Session != "" && a.rewind.Session == v.Pane {
-		a = a.closeRewind()
-	}
+	a = a.closeMenus()
 	a.workflow.view = v
 	return a
 }

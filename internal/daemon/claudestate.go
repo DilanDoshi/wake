@@ -6,6 +6,7 @@ package daemon
 
 import (
 	"slices"
+	"time"
 
 	"github.com/DilanDoshi/wake/internal/core"
 )
@@ -19,5 +20,24 @@ func (a *agent) noteClaudeStateLocked(ev core.Event) {
 	if state == core.SessionRunning && slices.Max(a.pendingProbes[:]) > 0 {
 		return
 	}
+	if state == core.SessionRunning || state == core.SessionRequiresAction {
+		a.claudeBusyAt = time.Now()
+	}
 	a.claudeSaid = state
+}
+
+// claudeBusyLocked reports whether claude says it is in a turn Wake wrote nothing
+// for: one it started itself, a background subagent's tail, or the moment before an
+// ask. requires_action counts, since it arrives just before the ask it announces.
+// The caller holds a.mu.
+func (a *agent) claudeBusyLocked() bool {
+	return a.claudeSaid == core.SessionRunning || a.claudeSaid == core.SessionRequiresAction
+}
+
+// claudeBusySinceLocked is claudeBusyLocked for a stop that hit at at: only a turn
+// claude began after the stop is one a resume must wait out. The failed turn's own
+// running word came before it, and no recording says claude follows a limit's or an
+// unreachable API's failure with idle, so it must never hold the resume it caused.
+func (a *agent) claudeBusySinceLocked(at time.Time) bool {
+	return a.claudeBusyLocked() && a.claudeBusyAt.After(at)
 }

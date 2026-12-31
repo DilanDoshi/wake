@@ -2,6 +2,7 @@ package termsetup
 
 import (
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -181,6 +182,36 @@ func TestManualStepsCoverCmdArrowBindings(t *testing.T) {
 				t.Errorf("%v manual steps missing %q:\n%s", tc.e, want, joined)
 			}
 		}
+	}
+}
+
+// ⌥↵ (a newline) and ⌥↑/⌥↓ (prompt history) reach Wake as Meta only when Terminal.app
+// is told to send Option that way, and it is not by default (live-testing.md): the
+// steps it prints must say where, in Apple's own words for the checkbox.
+func TestTerminalAppStepsSayWhereOptionIsMadeMeta(t *testing.T) {
+	joined := strings.Join(InfoFor(AppleTerminal).ManualSteps, "\n")
+	for _, want := range []string{"Use Option as Meta key", "Keyboard", "Option+Enter"} {
+		if !strings.Contains(joined, want) {
+			t.Errorf("Terminal.app's steps do not say %q:\n%s", want, joined)
+		}
+	}
+}
+
+// ⌥↵ and ⌥↑/⌥↓ reach Wake from VS Code's terminal (and Cursor's, which Wake detects as VS
+// Code) only with terminal.integrated.macOptionIsMeta, which is off by default in both.
+func TestVSCodeStepsSayWhereOptionIsMadeMeta(t *testing.T) {
+	steps := InfoFor(VSCode).ManualSteps
+	joined := strings.Join(steps, "\n")
+	for _, want := range []string{"Option+Enter", "Option+Up/Down"} {
+		if !strings.Contains(joined, want) {
+			t.Errorf("VS Code's steps do not say %q:\n%s", want, joined)
+		}
+	}
+	if hint := InfoFor(VSCode).ReloadHint; !strings.Contains(hint, "settings.json") {
+		t.Errorf("the reload hint does not name settings.json: %q", hint)
+	}
+	if !slices.Contains(steps, snippet(`"terminal.integrated.macOptionIsMeta": true`)) {
+		t.Errorf("the setting is not a step of its own, so it is not printed whole at every width:\n%s", joined)
 	}
 }
 

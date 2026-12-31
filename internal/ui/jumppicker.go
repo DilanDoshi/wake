@@ -110,9 +110,7 @@ func (a App) openJump(query string) App {
 		notice.Report("%s", jumpTooShort)
 		return a
 	}
-	a = a.closePicker().closeRewind().closeSearch().pageHome(a.focus) // a card's page the wheel moved has the box off screen
-	a.statusUI, a.usageUI = StatusView{}, UsageView{}
-	a = a.closePRs()
+	a = a.closeMenus().pageHome(a.focus) // a card's page the wheel moved has the box off screen
 	a.jumpPicker = JumpPicker{up: true, Pane: a.focus, Query: query}
 	return a.jumpHomed()
 }

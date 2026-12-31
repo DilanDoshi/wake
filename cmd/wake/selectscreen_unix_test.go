@@ -94,6 +94,9 @@ func TestAClickLeavesNoHighlight(t *testing.T) {
 
 	s := startWakeInAConversation(t, 100, 30)
 	s.await("ready")
+	// The manager comes on its own spawn's time and its first turn changes its row; counted
+	// before it is idle, the click would be charged with their colour.
+	s.awaitFrame("both agents idle", func(rows []string) bool { return strings.Contains(strings.Join(rows, "\n"), "2 idle") })
 	s.settle()
 
 	row := s.rowOf("ready")

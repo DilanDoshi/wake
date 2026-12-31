@@ -83,10 +83,17 @@ func MultiplexerWarning(m Multiplexer) string {
 			"automatically. Run `cmux reload-config` after applying this, then Shift+Enter sends the newline."
 	}
 	name := m.String()
-	return "you're running inside " + name + ", which can buffer or delay a raw escape sequence " +
+	warning := "you're running inside " + name + ", which can buffer or delay a raw escape sequence " +
 		"like the one Shift+Enter now sends, independently of the terminal config below - if it " +
 		"still doesn't work after this, check " + name + "'s own passthrough of extended keys " +
 		"(tmux: `set -s extended-keys on` and a short `escape-time`)."
+	if m == Tmux {
+		warning += " tmux also takes its prefix key before Wake sees it, Ctrl+B by default, which is " +
+			"Wake's open-below key: press it twice (tmux's `send-prefix`) to send one through, or change " +
+			"tmux's prefix. Focus reports, which hide the caret in a window you have left and let a " +
+			"/ping ring there, reach Wake only with `set -g focus-events on`."
+	}
+	return warning
 }
 
 // MultiplexerClickNote is what a multiplexer means for clicks: they reach Wake

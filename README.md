@@ -136,7 +136,7 @@ wake new [name]         open a conversation with a new agent, with a name you ch
 wake attach <who>       open a conversation with one already running, by name or id
 wake fork <who> [name]  branch a conversation: a new agent with the same history so far
 wake import [<id>]      list the claude sessions on this machine, or adopt one
-wake setup-terminal     configure your terminal: Shift+Enter → a newline, Cmd+←/→ → line start/end; which clicks reach Wake (`--check-clicks` tests them)
+wake setup-terminal     configure your terminal: Shift+Enter → a newline, Cmd+←/→ → line start/end; which clicks reach Wake (`--check-clicks` tests them); what ⌘V and ⌃V send with an image copied (`--check-paste`)
 wake upgrade            install the newest release over this one
 wake --version          which build you have
 wake manager            start the manager from a shell (a fleet seats one by default)

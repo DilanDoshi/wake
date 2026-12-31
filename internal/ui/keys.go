@@ -163,6 +163,10 @@ func (a App) key(m tea.KeyMsg) (tea.Model, tea.Cmd, bool) {
 			return model, cmd, true
 		}
 	}
+	// ⌥↑ and ⌥↓ are prompt history, which closes a picker as any key reaching the composer does.
+	if a.altArrowHandsBack(m) {
+		a = a.closePicker()
+	}
 	// Above the switch for cardKey's reason - it claims ↑↓ and ↵, which mean
 	// something else while a menu is up - and below the card, because a card is
 	// an agent waiting on an answer and a picker is not.
@@ -358,6 +362,8 @@ func (a App) key(m tea.KeyMsg) (tea.Model, tea.Cmd, bool) {
 		return a.flipMention()
 	case tea.KeyCtrlA:
 		return a.toggleRoomFilter()
+	case tea.KeyCtrlV:
+		return a.pasteClipboardImage()
 	case tea.KeyHome, tea.KeyEnd:
 		if next, ok := a.emptyBoxJump(m); ok {
 			return next, nil, true

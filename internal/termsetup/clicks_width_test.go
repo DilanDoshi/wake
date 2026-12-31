@@ -196,7 +196,7 @@ func TestOnlyTheConfigLinesAreMarkedAsSnippets(t *testing.T) {
 			count(e.String()+" (clicks)", info.Clicks[k].Steps)
 		}
 	}
-	want := map[string]int{"VS Code": 3, "WezTerm": 4, "Alacritty (conflict)": 3, "Kitty (clicks)": 2, "WezTerm (clicks)": 1}
+	want := map[string]int{"VS Code": 4, "WezTerm": 4, "Alacritty (conflict)": 3, "Kitty (clicks)": 2, "WezTerm (clicks)": 1}
 	if !maps.Equal(got, want) {
 		t.Errorf("the config lines marked as snippets are %v, want %v", got, want)
 	}

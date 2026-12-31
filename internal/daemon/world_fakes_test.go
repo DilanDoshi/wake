@@ -37,6 +37,9 @@ const (
 	fakeLateEnv         = "WAKE_FAKE_LATE"
 	fakeLateInTurn      = "1"
 	fakeLateOnInterrupt = "interrupt"
+	// fakeLateGateEnv names a file the fake waits for, after reading its first interrupt, before it
+	// starts its shell: the test opens it at the moment it chooses, not after a delay.
+	fakeLateGateEnv = "WAKE_FAKE_LATE_GATE"
 	// fakeSelfTurnEnv makes the agent open a turn of its own after "ready", this
 	// long: claude does, when a background task finishes.
 	fakeSelfTurnEnv = "WAKE_FAKE_SELFTURN"
@@ -102,6 +105,15 @@ func launchShell(sid, pidfile string) *exec.Cmd {
 	return shell
 }
 
+// awaitGateFile waits for a file to appear: a test's gate. Empty names no gate.
+func awaitGateFile(path string) {
+	for deadline := time.Now().Add(testTimeout); path != "" && time.Now().Before(deadline); time.Sleep(5 * time.Millisecond) {
+		if _, err := os.Stat(path); err == nil {
+			return
+		}
+	}
+}
+
 var lineUUID = regexp.MustCompile(`"uuid":"([0-9a-fA-F-]{36})"`)
 
 // fakeShellGroup is an agent with two kinds of leftover: a child that stays in
@@ -143,6 +155,7 @@ func fakeShellGroup(sid string) int {
 				fmt.Printf(`{"type":"control_response","response":{"subtype":"success","request_id":%q,"response":{"still_queued":[]}}}`+"\n",
 					controlRequestID(line))
 				if lateMode == fakeLateOnInterrupt && shell == nil {
+					awaitGateFile(os.Getenv(fakeLateGateEnv))
 					shell = launchShell(sid, pidfile)
 				}
 			}

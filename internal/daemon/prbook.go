@@ -105,6 +105,14 @@ func (b *prBook) final(pr rpc.PR) (rpc.PRAnswer, bool) {
 	return e.ans, true
 }
 
+// last is the answer the book holds of a pull request, final or not: a stamp that never had one is no answer.
+func (b *prBook) last(pr rpc.PR) (rpc.PRAnswer, bool) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	e, ok := b.m[pr.Key()]
+	return e.ans, ok && e.ans.State != ""
+}
+
 // joined is prs with each Verdict taken from its stored answer: a copy, since a report's slices are shared (the
 // remembered endings are served to every window that asks).
 func (b *prBook) joined(prs []rpc.PR) []rpc.PR {

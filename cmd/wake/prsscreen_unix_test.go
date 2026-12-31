@@ -12,13 +12,15 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/DilanDoshi/wake/internal/testtmp"
 )
 
 // repoDirWithOrigin is a directory in a repository whose origin is url, with a branch.
 func repoDirWithOrigin(t *testing.T, url string) string {
 	t.Helper()
 	// A short path: the bar's first row is the directory, and t.TempDir's carries the test's name.
-	dir, err := os.MkdirTemp("", "pr")
+	dir, err := testtmp.New(testtmp.Repo)
 	if err != nil {
 		t.Fatal(err)
 	}

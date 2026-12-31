@@ -76,7 +76,7 @@ func (a App) helpIn(id string) bool { return a.help.view.Open() && a.help.view.P
 
 // openHelp is /wake-help: the view over this pane, its argument the first filter.
 func (a App) openHelp(arg string) (App, tea.Cmd) {
-	a = a.clearDraft()
+	a = a.clearDraft().closeMenus() // one the view would cover stays open under it otherwise
 	a.help.view = HelpView{Up: true, Pane: a.focus}.typed(strings.TrimSpace(arg))
 	return a, nil
 }

@@ -81,7 +81,7 @@ func TestWakingARestoredSessionStillProvesNothingHoldsItsId(t *testing.T) {
 
 	// Started while no daemon is running, which is the honest shape of it: the
 	// window this covers is exactly the one in which Wake is not watching.
-	if argv := bystander(t, "--session-id", idAlpha); !holdsTheSession(argv, idAlpha) {
+	if argv := bystander(t, "--session-id", idAlpha); !namesTheSession(argv, idAlpha) {
 		t.Fatalf("the bystander runs as %q and core would not read that as a process holding session %s: "+
 			"nothing is holding it, so a refusal below would be about something else and its absence "+
 			"about nothing", argv, idAlpha)

@@ -159,7 +159,10 @@ func (a App) selectOpened(id, box string) App {
 // mouse report in one go: Bubble Tea decodes `\x1b\x1b[<32;61;6M` as alt+esc and
 // the runes `[<32;61;6M`, which would land in the composer. A drag in flight is
 // exactly when reports are arriving, so the Esc that ends one can bring a report
-// with it.
+// with it. The pump already moves an Esc behind the motion and wheel reports it
+// shares a read with (cmd/wake's escLast), so what can still reach here is a press
+// or a release, whose order with the Esc is not the pump's to change, or a read
+// with more in it than that (escLast leaves those whole).
 var strayReport = regexp.MustCompile(`^\[<\d+;\d+;\d+[Mm]$`)
 
 // dragKey is a key arriving with a drag armed: any key ends it, and esc is only

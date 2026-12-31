@@ -15,6 +15,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/DilanDoshi/wake/internal/core"
 	"github.com/DilanDoshi/wake/internal/rpc"
 )
 
@@ -103,27 +104,13 @@ func repositoryRoot(cwd string) (string, bool) {
 }
 
 // userWorkflowDir is Claude Code's own personal scope, the workflows directory
-// under claudeConfigDir - "" when there is none to name.
+// under core.ClaudeConfigDir - "" when there is none to name.
 func userWorkflowDir() string {
-	dir := claudeConfigDir()
-	if dir == "" {
-		return ""
-	}
-	return filepath.Join(dir, "workflows")
-}
-
-// claudeConfigDir is where claude keeps its own configuration:
-// $CLAUDE_CONFIG_DIR when that is set, else ~/.claude. Read from the daemon's
-// environment, which is the one every agent it spawns inherits.
-func claudeConfigDir() string {
-	if dir := os.Getenv("CLAUDE_CONFIG_DIR"); dir != "" {
-		return dir
-	}
-	home, err := os.UserHomeDir()
+	dir, err := core.ClaudeConfigDir()
 	if err != nil {
 		return ""
 	}
-	return filepath.Join(home, ".claude")
+	return filepath.Join(dir, "workflows")
 }
 
 func existingDir(path string) bool {
