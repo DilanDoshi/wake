@@ -436,13 +436,12 @@ func (s *screen) awaitFrame(what string, ok func(rows []string) bool) []string {
 	return nil
 }
 
-// awaitAgentRow waits for a named agent's roster row on a whole frame: the daemon's
-// report is what draws it. A string the keypress draws ("starting @robin…") is on
-// screen before the agent exists, so a wait on it counts the roster too early.
+// awaitAgentRow waits for a named agent's roster row on a whole frame. Not for its name:
+// "starting @robin…" is drawn on the keypress, before the daemon has started anything.
 func (s *screen) awaitAgentRow(name string) {
 	s.t.Helper()
-	s.awaitFrame("@"+name+"'s roster row", func(rows []string) bool {
-		return slices.Contains(agentsIn(rows), name)
+	s.awaitFrame(name+"'s roster row", func(rows []string) bool {
+		return slices.Contains(rosterNamesIn(rows), name)
 	})
 }
 
