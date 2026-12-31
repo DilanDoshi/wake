@@ -83,13 +83,13 @@ come back.
 | `⌃D` open DM | `⌃Y` open right | `⌃B` open below | `⌃W` close pane |
 | `⌃R` activity | `⇞⇟` scroll | `⌃E` expand | `⌃F` jump to an agent |
 | `⌃T` mention mode | `⌃A` show all | `⌥↵`/`⌃J` newline | `⌃]` send now |
-| `End` newest line | `Home` last message you sent | | |
+| `End` newest line | `Home` last message you sent | `⌃V` paste image | |
 
 `↑↓` recall your previous prompts into the query bar (Claude Code's own history keys); `⇧↑↓` walk the
 roster instead — including a conversation's running subagents in the right sidebar, a subagent's own nested under it — and `↵` or `⌃D`
 opens the one the cursor is on. The roster's team headers are channels: `↵` or a click on one shows
 only that team's thread in main chat, and `all`, the list's first row, shows everyone again. `⌃O` arms the detach and `↵` finishes it; a second `⌃O` cancels.
-While a completion menu is up, `⌃N`/`⌃P` walk it and `⇥` or `↵` completes. `⇥` does nothing else in main chat or a conversation; `⇧←→` alone move between panes.
+`⌃V` pastes the system clipboard's image as an `[Image #N]` chip, for a terminal whose `⌘V` sends Wake nothing for an image (a Mac, or Linux with `wl-paste` or `xclip` and a display); a clipboard with no image pastes its text, and `wake setup-terminal --check-paste` shows what your terminal does with each. While a completion menu is up, `⌃N`/`⌃P` walk it and `⇥` or `↵` completes. `⇥` does nothing else in main chat or a conversation; `⇧←→` alone move between panes.
 
 Come back to main chat after being away (the window blurred, or three minutes with no input) and it says where you left off: a purple `you left off here · 3:25pm` rule above the first
 line that came while you were away, and a row at the top while that rule is above the view, `↑ 32 new since 3:25pm · /since jumps there`.
