@@ -145,7 +145,7 @@ func (a App) helpLaidOut() App {
 }
 
 // helpPress is a press on the view's pane: it takes the keys there. Its text is
-// copied by the frame-wide screen selection the press starts, as any chrome's.
+// copied by the screen selection the press starts, as any chrome's.
 func (a App) helpPress(id string) App {
 	a.fleet = a.fleet.Focus(id)
 	return a.refocus(id)

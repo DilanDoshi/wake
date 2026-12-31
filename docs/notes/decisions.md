@@ -9440,6 +9440,30 @@ The owner's words (2026-12-30): "Command-V works for me in cmux but also should 
 - Not here: reading an empty bracketed paste as an image paste (no terminal is shown to send one) and the live-testing items from the audit, which follow the live checks.
 - **Known and not changed here (the reader's, #344's):** `ClipboardImageReadable` is true over ssh to a Mac, where `osascript` would read the remote Mac's pasteboard and not the one the person copied to; a stale `DISPLAY` with `xclip` installed is true too and fails at the press. The check inherits what the reader does; ⌃V itself still says what went wrong.
 
+## 2026-12-30 — a screen selection belongs to the surface it began in (the owner's report via wake-orch; BUG-124)
+
+- **The ruling:** a drag over chrome never leaves the pane, the sidebar or the strip band its press landed in. The report: a drag over the `/mcp` sign-in
+  link, wrapped over six rows, highlighted every row between its ends across the whole frame, main chat in the next pane included. Nothing earlier
+  said a screen selection may cross panes: `screensel.go` was a stream from the press cell to the release cell over the frame, chosen so that every
+  surface is selectable "without a geometry mapper per surface" (its header), not so that one drag could span two.
+- **One rect, set at the press:** `selection.within` (columns and rows) comes from `App.screenSpan`, the lookup double- and triple-click already
+  made for their word or row, now the only one. Rows as well as columns: columns alone would let a drag begun in a pane run down into the strip,
+  cut to the pane's width. The strip and notice rows run edge to edge, as the press there always took them. The head is clamped into the rect on
+  the pointer's own column; `marked.covers` cuts every row to it, so the overlay and the copy cannot disagree. A sidebar's rect leaves out the divider glyph
+  that is its first cell (the roster) or last (the workspaces sidebar), as a pane's leaves out the divider after it. The transcript and query-box
+  selections (`pane`, `clampedTo`) and the sidebar agent-row drag are not screen selections and are unchanged.
+- **A wrapped link copies as one line** (`rejoinLinks`): the one place the screen selection no longer copies exactly as drawn (the 2026-09 entry above).
+  A run of rows is one link when its first row is a lone `scheme://` token that fills its box, each later row is one space-free token at the same
+  column, and each but the last fills the box; its walls and pad are dropped and its rows join with nothing. Prose, a rule pair, a table and a link
+  short of the wall copy as drawn (`linkrows_test.go`).
+- **Rejected:** (a) the sign-in page declaring its link rows - it needs the frame-to-view geometry mapper the screen selection exists to avoid, and
+  covers no other wrapped link; (b) joining any full-width space-free rows - two `─` rule rows would join; (c) a head row that may open with words
+  before the link - it widens the ambiguity below for a page that never draws one (a word wrap puts a link too long for its row on a row of its own).
+- **The cost:** a link that ends exactly at the wall, followed by a space-free row starting at the same column, cannot be told from a wrapped one by
+  reading the frame, and joins. On the sign-in page a blank row follows the link.
+- **A drag that leaves its surface stays a drag.** Clamped back onto the cell it began on it would read as a click (`selection.empty`) and, from a roster
+  header or a dispatch row, pick the channel or open the agent; `extendScreenSelection` marks it `span`, so the release copies that cell and clicks nothing.
+
 ## 2026-12-30 — agents pin a note above the operator's box with `wake pin`; the fleet note names two verbs (the owner, via wake-orch; option A of the mockups)
 
 The owner liked the mockups of a pinned message bar ("a flag in the status bar of the agent on the right side; the chat shows the pins of the

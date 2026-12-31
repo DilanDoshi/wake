@@ -109,12 +109,13 @@ func (a App) widen(row bool) App {
 
 // selectedRow is the text of the row the selection is anchored on, styling
 // stripped, in the columns its points use, and the columns of it the click's
-// surface owns: a pane's line, the typed part of a draft row, or the region of
-// the frame the press landed in - so a word never runs across a divider.
+// surface owns: a pane's line, the typed part of a draft row, or the surface of
+// the frame the press landed in (screenSpan) - so a word never runs across a
+// divider.
 func (a App) selectedRow() (text string, lo, hi int) {
 	switch {
 	case a.sel.onScreen:
-		lo, hi = a.screenBounds(a.sel.anchor.col, a.sel.anchor.line)
+		lo, hi = a.sel.within.c0, a.sel.within.c1
 		rows := strings.Split(a.assembleFrame(), "\n")
 		return ansi.Strip(rows[min(a.sel.anchor.line, len(rows)-1)]), lo, hi
 	case a.sel.inComposer:
@@ -129,26 +130,6 @@ func (a App) selectedRow() (text string, lo, hi int) {
 	}
 	text = ansi.Strip(lines[0])
 	return text, 0, ansi.StringWidth(text)
-}
-
-// screenBounds is the columns of the frame row y the surface at column x owns:
-// its pane, the roster or the workspaces sidebar, or the whole width below the
-// panes, where the awareness strip and the notice row run edge to edge.
-func (a App) screenBounds(x, y int) (lo, hi int) {
-	if y >= a.paneHeight() {
-		return 0, a.layout.Width
-	}
-	r := a.regions()
-	switch region, at := a.layout.Hit(r, x); region {
-	case RegionRoster:
-		return a.layout.Width - r.Roster, a.layout.Width
-	case RegionGroups:
-		return 0, r.Groups
-	case RegionPane:
-		left := a.layout.PaneLeft(r, at)
-		return left, left + r.Cols[at]
-	}
-	return 0, a.layout.Width
 }
 
 // cell is one character of a row: the columns it covers, and whether it

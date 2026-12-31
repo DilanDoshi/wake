@@ -60,7 +60,7 @@ func (a App) holdAtEdge(moved bool) (App, tea.Cmd) {
 }
 
 // edgeTicked is a tick landing: the drag moves again from where its pointer
-// rests. A frame-wide or query-box drag has nothing to scroll.
+// rests. A screen or query-box drag has nothing to scroll.
 func (a App) edgeTicked() (App, tea.Cmd) {
 	a.edge.armed = false
 	if !a.selecting || a.sel.onScreen || a.sel.inComposer {
