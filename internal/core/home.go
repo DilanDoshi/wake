@@ -19,3 +19,17 @@ func HomeDir() (string, error) {
 	}
 	return abs, nil
 }
+
+// ClaudeConfigDir is where claude keeps its own files, transcripts included:
+// $CLAUDE_CONFIG_DIR when that is set, else .claude under HomeDir. The one place
+// that says so; the daemon's environment is the one every agent inherits.
+func ClaudeConfigDir() (string, error) {
+	if dir := os.Getenv(claudeConfigDirEnv); dir != "" {
+		return dir, nil
+	}
+	home, err := HomeDir()
+	if err != nil {
+		return "", err
+	}
+	return filepath.Join(home, ".claude"), nil
+}

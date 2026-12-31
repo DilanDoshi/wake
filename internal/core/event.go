@@ -621,6 +621,10 @@ type Event struct {
 	// answers it, so a room restore reads it as the turn it opens.
 	Shell bool `json:"shell,omitempty"`
 
+	// Generated marks a KindUserText claude wrote that nobody typed: a compaction's summary or a local
+	// command's output. A room restore reads neither as a turn. Among the bools, as LoopWakeup is.
+	Generated bool `json:"generated,omitempty"`
+
 	// LoopWakeup marks a KindMessageState for a turn claude started for a self-paced loop; daemon-only,
 	// and among these bools so it fills their padding: a retained event may not grow (room_retention).
 	LoopWakeup bool `json:"-"`
@@ -654,6 +658,8 @@ type Event struct {
 	// of a "<synthetic>" reply such as /context's. So it is never proof the
 	// API answered (apirecover.go).
 	LocalCommand bool `json:"local_command,omitempty"`
+
+	Uncounted bool `json:"-"` // a transcript's started marker no recording shows claude counts for a rewind (CountedStart); LocalCommand's padding, so a retained event does not grow
 
 	// Subagent is set on every event a subagent produced, and on the receipt
 	// the parent gets back for one. Nil means the agent itself. See Subagent

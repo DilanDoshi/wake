@@ -532,6 +532,20 @@ func (a App) withFocus(f string) App {
 // onlyTheBar is the pane no menu is drawn over: moving the keys to the search bar closes every one.
 const onlyTheBar = "\x00"
 
+// menuOpen is whether a menu is drawn over the composer: a picker, the rewind picker, /resume, the jump box, the
+// search box, /status, /usage, /prs or /mcp. (/workflows and /wake-help are views of the pane, not these.)
+func (a App) menuOpen() bool {
+	return a.picker.Open() || a.rewind.Open() || a.resumePicker.Open() || a.jumpPicker.Open() || a.searchBox.Open() ||
+		a.statusUI.Open() || a.usageUI.Up || a.prsUI.Up || a.mcpUI.menu.Open()
+}
+
+// closeMenus takes every one of them down, the one place that list lives (BUG-112): an opener calls it first, so one
+// menu is up at a time. onemenu_test.go holds the list to the App's fields.
+func (a App) closeMenus() App {
+	a.statusUI = StatusView{}
+	return a.closePicker().closeRewind().closeResume().closeJump().closeSearch().closeUsage().closePRs().closeMCP()
+}
+
 // closeModalsExcept closes every menu and view drawn over a pane other than keep: left open it
 // would read keys undrawn, or come back over whatever the slot drew next.
 func (a App) closeModalsExcept(f string) App {

@@ -56,6 +56,9 @@ func bangSetGroup(cmd *exec.Cmd) {
 // os.ErrProcessDone is the vocabulary os/exec's cancel path reads as "it had
 // already finished" rather than as a failure to cancel, and core.KillGroup
 // already answers an empty group that way.
+//
+// core.KillGroup may wait out an EPERM (BUG-113), so this runs only off the draw goroutine: inside
+// a tea.Cmd, or exec's own cancel goroutine, as every caller does.
 func bangKillGroup(cmd *exec.Cmd) error {
 	if cmd.Process == nil {
 		return os.ErrProcessDone

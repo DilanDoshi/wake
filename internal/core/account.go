@@ -141,7 +141,7 @@ func ConfigFile() (string, error) {
 	if dir := os.Getenv(claudeConfigDirEnv); dir != "" {
 		return filepath.Join(dir, claudeConfigName), nil
 	}
-	home, err := os.UserHomeDir()
+	home, err := HomeDir()
 	if err != nil {
 		return "", err
 	}

@@ -253,6 +253,7 @@ func (a App) confirmTeamQuit(team string, members []core.Addressee) (App, tea.Cm
 	for _, p := range parked {
 		held = append(held, p.Name)
 	}
+	a = a.closeMenus()
 	a.picker = Picker{
 		Word: quitCommand, Team: team, Targets: ids, Names: names, Parked: held,
 		Options: []string{quitNeverMind, fmt.Sprintf(quitTeamOption, plural(len(ids), "agent"))},

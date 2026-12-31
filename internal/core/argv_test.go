@@ -289,9 +289,9 @@ func collectIDMarkers(out map[string]bool, cfg Config, want string) {
 // and no shape it cannot.
 //
 // Both directions, because the two failures are opposite and both are silent. A
-// missing marker is a false *negative*: a fork in flight carries
-// `--resume <parent>` in its argv, so a parent whose fork is still starting
-// would read as free at the moment something is about to hold it. A surplus
+// missing marker is a false *negative*: a woken agent carries `--resume <id>`
+// in its argv, so a stray resume would read as free at the moment something is
+// about to hold it (HoldsSession then decides which of those spellings holds). A surplus
 // marker is a false positive over a shape no argv here produces, which is a
 // verdict about an input that cannot arrive - and this project has a name for
 // asserting over one of those.

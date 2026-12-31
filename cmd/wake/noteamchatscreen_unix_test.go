@@ -67,7 +67,13 @@ func TestAnAgentGivenATeamLeavesTheNoTeamChat(t *testing.T) {
 	s.send("/chat none\r")
 	s.await(noTeamTitle)
 	s.send("@n1 /team backend\r")
-	s.await("assigning")
+	// Until the report that puts n1 on backend, this window still counts it a loose agent
+	// and the chat writes to it: the asking notice and a quiet frame say only that the
+	// request left.
+	s.awaitFrame("n1 under backend", func(rows []string) bool {
+		backend, n1 := sidebarRowOf(rows, cols, "─ backend ─"), sidebarRowOf(rows, cols, " n1")
+		return backend >= 0 && n1 > backend
+	})
 	s.settle()
 	s.send("second round\r")
 	s.awaitCount(heardPrefix+"second round", 2) // the one loose agent left, in the chat and in the room

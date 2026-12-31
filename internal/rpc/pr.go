@@ -130,6 +130,10 @@ type PRAnswer struct {
 
 	// Last marks the end of the ask: no answer follows under this RequestID.
 	Last bool `json:"last,omitempty"`
+
+	// Stale marks an answer the daemon replayed from its book because gh could not be asked (PRProblemMissing or
+	// PRProblemAuth): what GitHub said when it was last asked, not now.
+	Stale bool `json:"stale,omitempty"`
 }
 
 // Key is the pull request this answers.

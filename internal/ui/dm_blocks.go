@@ -539,7 +539,7 @@ func userBlock(ev core.Event, width int) string {
 	switch {
 	case ev.Subagent != nil:
 		return joinBlock(mutedLine(promptLabel, width), renderMarkdown(ev.Text, width))
-	case ev.Echoed:
+	case ev.Echoed || ev.Generated:
 		return joinBlock(mutedLine(echoedLabel, width), renderMarkdown(ev.Text, width))
 	case ev.FromRoom:
 		// Still your own words, so it keeps the accent and the shading rather

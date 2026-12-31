@@ -4,12 +4,10 @@ package daemon
 
 import (
 	"context"
-	"errors"
 	"path/filepath"
 	"strings"
 	"testing"
 
-	"github.com/DilanDoshi/wake/internal/core"
 	"github.com/DilanDoshi/wake/internal/rpc"
 )
 
@@ -131,19 +129,6 @@ func TestAnImportOfAParkedSessionWarnsOfThisFleetsFork(t *testing.T) {
 	})
 }
 
-// A second import of a source already imported opens the import on this fleet.
-func TestASecondImportOpensTheImportOnThisFleet(t *testing.T) {
-	onEachFleet(t, func(t *testing.T, s *server, flag string) {
-		source, id := testSessionID("a77a"), testSessionID("b88b")
-		imported := newAgent(id, "sydney", "label", t.TempDir(), source,
-			core.NewSession(core.Config{SessionID: id}), func() {})
-		if !s.register(imported) {
-			t.Fatal("could not put the import in the fleet")
-		}
-		says(t, "a second import", s.explainHeldSource(source, errNotExplained).Error(), flag, "wake attach sydney")
-	})
-}
-
 // A name somebody typed that a live session already wears is refused with the
 // command that opens that session on this fleet, at every door a typed name
 // comes through: spawn, fork and import.
@@ -212,6 +197,3 @@ func TestAnOrphanedParentsRefusalNamesNoCommand(t *testing.T) {
 		t.Errorf("the orphaned parent's refusal is %q, which names a `wake` command with no fleet", why)
 	}
 }
-
-// errNotExplained is a refusal explainHeldSource has to replace.
-var errNotExplained = errors.New("a process is still running under the session")

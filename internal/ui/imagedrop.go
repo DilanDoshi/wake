@@ -21,6 +21,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
 
@@ -57,12 +58,29 @@ type imageDropMsg struct {
 	results []droppedImage
 }
 
-// droppedImage is one path's outcome: a decoded block, or the error that keeps
-// it from becoming one.
+// droppedImage is one image's outcome: a decoded block, or the error that keeps
+// it from becoming one. Its path is empty for the clipboard's image.
 type droppedImage struct {
 	path  string
 	block core.ImageBlock
 	err   error
+}
+
+// verb is what a notice about this image calls the act: a file dropped in, or the
+// clipboard's image pasted (⌃V, imagepaste.go), which has no path.
+func (d droppedImage) verb() string {
+	if d.path == "" {
+		return "image paste"
+	}
+	return "image drop"
+}
+
+// label is what a notice calls it.
+func (d droppedImage) label() string {
+	if d.path == "" {
+		return "the clipboard image"
+	}
+	return filepath.Base(d.path)
 }
 
 // imageDropPaths returns the paths a paste carries if it is entirely absolute
@@ -154,14 +172,18 @@ func readOneImage(path string) droppedImage {
 	if err != nil {
 		return droppedImage{path: path, err: err}
 	}
+	block, err := imageBlockOf(data, filepath.Base(path))
+	return droppedImage{path: path, block: block, err: err}
+}
+
+// imageBlockOf sniffs image bytes and encodes them for the wire, whoever read
+// them - a dropped file or the clipboard. name is what the refusal calls them.
+func imageBlockOf(data []byte, name string) (core.ImageBlock, error) {
 	media := strings.SplitN(http.DetectContentType(data), ";", 2)[0]
 	if !supportedImageType(media) {
-		return droppedImage{path: path, err: fmt.Errorf("%s is not a PNG, JPEG, GIF, or WebP", filepath.Base(path))}
+		return core.ImageBlock{}, fmt.Errorf("%s is not a PNG, JPEG, GIF, or WebP", name)
 	}
-	return droppedImage{path: path, block: core.ImageBlock{
-		MediaType: media,
-		Data:      base64.StdEncoding.EncodeToString(data),
-	}}
+	return core.ImageBlock{MediaType: media, Data: base64.StdEncoding.EncodeToString(data)}, nil
 }
 
 // supportedImageType is the four media types a headless session reads. An
@@ -187,7 +209,7 @@ func (a App) droppedImage(m tea.KeyMsg) (tea.Model, tea.Cmd, bool) {
 	if len(paths) == 0 {
 		return a, nil, false
 	}
-	return a.disarmed().closePicker().closeJump().closeSearch().closeBoard().letGoOfBar(), readDroppedImages(a.focus, paths), true
+	return a.forImagePaste(), readDroppedImages(a.focus, paths), true
 }
 
 // imageDropped folds a finished read into the draft it was dropped into. A
@@ -201,20 +223,26 @@ func (a App) imageDropped(m imageDropMsg) (App, tea.Cmd) {
 	}
 	for _, r := range m.results {
 		if r.err != nil {
-			notice.Report("image drop: %v", r.err)
-			comp = comp.InsertText(r.path)
+			notice.Report("%s: %v", r.verb(), r.err)
+			if r.path != "" {
+				comp = comp.InsertText(r.path)
+			}
 			continue
+		}
+		if a.attached.twinOf(r.path == "") {
+			continue // the other source attached this image a moment ago: a terminal sent both
 		}
 		// Refused up front rather than at send: an image that would push the
 		// message past the frame cap is dropped here with a notice, so the send
 		// path never builds a frame the daemon would refuse - and no chip is left
 		// promising an image that would not go.
 		if comp.imageBytes()+len(r.block.Data) > maxTotalImageBytes {
-			notice.Report("image drop: %s would take the message past the %dMB limit",
-				filepath.Base(r.path), maxTotalImageBytes>>20)
+			notice.Report("%s: %s would take the message past the %dMB limit",
+				r.verb(), r.label(), maxTotalImageBytes>>20)
 			continue
 		}
 		comp = comp.Attach(r.block)
+		a.attached = imageAttached{at: time.Now(), clip: r.path == ""}
 	}
 	// The draft changed, so the room's target line and any open completion menu
 	// are re-derived, exactly as they are after a keystroke. No directory read:
