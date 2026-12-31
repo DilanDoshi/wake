@@ -167,7 +167,7 @@ func (s *server) pinTo(a *agent, text string) (bool, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.agents[a.id] != a {
-		return false, errors.New(a.name + " has ended, so it cannot pin")
+		return false, errors.New("this session has ended, so it cannot pin") // no name: it is written under the agent's own lock, which is never taken under s.mu
 	}
 	return s.pins.add(a.id, text), nil
 }
