@@ -30,7 +30,7 @@ absent — and is not drawn from the bindings.
 | `End` | Jump to the pane's newest line and follow it again — on an **empty box**; with a draft it moves the caret to the end of the line |
 | `Home` | Jump to the last message **you sent** in this pane (main chat, a team's chat or a conversation); again, to the one before it — on an empty box; with a draft it moves the caret to the start of the line. `/sent` is the same jump as a command |
 | `⌃E` | Expand what the pane folded — a conversation's tool results, or main chat's folded responses — and collapse it again |
-| `⌃V` | **Paste an image** from the system clipboard as an `[Image #N]` chip (a Mac, or Linux with `wl-paste` or `xclip` and a display); with no image on the clipboard it pastes the text. For a terminal whose `⌘V` sends Wake nothing for an image; `wake setup-terminal --check-paste` shows which yours is |
+| `⌃V` | **Paste an image** from the system clipboard as an `[Image #N]` chip (a Mac, or Linux with `wl-paste` or `xclip` and a display); with no image on the clipboard it pastes the text. For a terminal that does not turn a copied image into a file path; `wake setup-terminal --check-paste` shows what yours does |
 
 A long tool result is cut to its first ten lines with a `… +N lines` footer, so an agent that read a
 300-line file shows you thirty of them. `⌃E` shows the whole of every result in that conversation,
