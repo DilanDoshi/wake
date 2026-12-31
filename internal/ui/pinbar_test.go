@@ -184,24 +184,38 @@ func TestAPaneTooShortForTheBarLetsTheStripSayHowManyArePinned(t *testing.T) {
 	}
 }
 
-// The sidebar's flag: after the name and the badge, before the figures, cut whole.
+// The sidebar's flag: after the name and the badge, before the figures, cut whole,
+// and on the row exactly while the agent has a pin.
 func TestARowWearsTheFlagWhileItsAgentHasAPinAndCutsItWhole(t *testing.T) {
-	agent := Agent{Name: "sydney", pinned: true}
-	if got := headLine(agent, "○", false, 19); !strings.Contains(got, "sydney "+pinGlyph) {
+	agent := Agent{Name: "sydney"}
+	if got := headLine(agent, "○", false, true, 19); !strings.Contains(got, "sydney "+pinGlyph) {
 		t.Errorf("a pinning agent's row is %q, want the flag after the name", got)
 	}
-	if got := headLine(Agent{Name: "sydney"}, "○", false, 19); strings.Contains(got, pinGlyph) {
+	if got := headLine(agent, "○", false, false, 19); strings.Contains(got, pinGlyph) {
 		t.Errorf("an agent with no pin wears the flag: %q", got)
 	}
-	if got := headLine(agent, "○", false, 8); strings.Contains(got, pinGlyph) {
+	if got := headLine(agent, "○", false, true, 8); strings.Contains(got, pinGlyph) {
 		t.Errorf("a row with no room draws half a flag: %q", got)
 	}
 	a := pinRoom(t, pinOf(1, "s1", "note"))
-	if !a.fleet.agents["s1"].pinned || a.fleet.agents["s2"].pinned {
-		t.Error("the report's pin flagged the wrong agents")
+	if got := a.fleet.pinnedBy(); !got["s1"] || got["s2"] || len(got) != 1 {
+		t.Errorf("the report's pin flagged %v, want sydney alone", got)
 	}
-	if a = a.applyStatus(pinReport()); a.fleet.agents["s1"].pinned {
-		t.Error("a dismissed pin left its flag on the row")
+	if got := a.applyStatus(pinReport()).fleet.pinnedBy(); got != nil {
+		t.Errorf("a dismissed pin left %v flagged", got)
+	}
+	// In a whole frame the sidebar's row of the pinning agent wears it, and the others' do not.
+	frame := plain(pinRoomAt(t, 200, 40, pinOf(1, "s1", "note")).View())
+	if !strings.Contains(frame, "sydney "+pinGlyph) || strings.Contains(frame, "thea "+pinGlyph) {
+		t.Errorf("the sidebar's rows are wrong in a frame:\n%s", frame)
+	}
+	// Through the roster as the sidebar draws it, and the kept rows follow the flag.
+	r := a.rosterDrawn().WithPinned(a.fleet.pinnedBy())
+	item := rosterItem{agent: a.fleet.agents["s1"]}
+	flagged := strings.Join(r.rowLines(item, nil, 19), "\n")
+	plainRow := strings.Join(a.rosterDrawn().rowLines(item, nil, 19), "\n")
+	if !strings.Contains(ansi.Strip(flagged), pinGlyph) || strings.Contains(ansi.Strip(plainRow), pinGlyph) {
+		t.Errorf("a kept row ignored the flag: flagged %q, plain %q", ansi.Strip(flagged), ansi.Strip(plainRow))
 	}
 }
 
@@ -341,14 +355,16 @@ func TestTheBarIsKeptBetweenFramesAndNotWhenWhatItShowsChanges(t *testing.T) {
 // as they were, so the kept layout must not be found by those alone.
 func TestAKeptBarNamesTheAgentThePinIsFiledUnderNow(t *testing.T) {
 	a := pinRoom(t, pinOf(1, "s1", "carry me"))
-	first := a.pinsFor("").block(120, 40, 20)
+	firstSet := a.pinsFor("")
+	first := firstSet.block(120, 40, 20)
 	if got := first.parts[len(first.parts)-1].agent; got != "s1" {
 		t.Fatalf("the first layout names %q", got)
 	}
 	moved := a.applyStatus(&rpc.Status{Running: true, Teams: []string{"backend", "frontend"}, Pins: []rpc.Pin{pinOf(1, "s9", "carry me")}, Sessions: []rpc.SessionStatus{
 		{ID: "s9", Name: "sydney", Team: "backend", State: rpc.StateIdle},
 	}})
-	second := moved.pinsFor("").block(120, 40, 20)
+	secondSet := moved.pinsFor("")
+	second := secondSet.block(120, 40, 20)
 	if got := second.parts[len(second.parts)-1].agent; got != "s9" {
 		t.Errorf("after the pin moved to s9 a click on its mark would name %q: the kept layout outlived the move", got)
 	}

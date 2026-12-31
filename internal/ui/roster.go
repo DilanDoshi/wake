@@ -96,6 +96,10 @@ type Roster struct {
 	// reason, and nil on the App's own.
 	modes *map[string]string
 
+	// pinned is the agents with a note pinned, set on the drawn copy by WithPinned like
+	// modes: the row wears the sidebar's `⚑`. Nil when nothing is pinned.
+	pinned *map[string]bool
+
 	// asks is the cards, set on the drawn copy by WithAsks: a blocked agent's row
 	// says the question it is putting. A pointer for retrying's reason.
 	asks *Cards
@@ -155,6 +159,17 @@ func (r Roster) WithModes(modes map[string]string) Roster {
 	r.modes = &modes
 	return r
 }
+
+// WithPinned is the agents with a note pinned, for the draw.
+func (r Roster) WithPinned(pinned map[string]bool) Roster {
+	if pinned != nil {
+		r.pinned = &pinned
+	}
+	return r
+}
+
+// pinning is whether id has a note pinned, off the set the draw gave.
+func (r Roster) pinning(id string) bool { return r.pinned != nil && (*r.pinned)[id] }
 
 // bypassing is whether id is believed to be in bypass, off the set the draw gave.
 func (r Roster) bypassing(id string) bool {
@@ -342,7 +357,7 @@ func (r Roster) rowGlyphOf(a Agent, subRunning bool) string {
 // in this package still green - a bound whose failure nothing reaches, sitting
 // beside the one thing this file must not get wrong.
 func (r Roster) rowsAt(a Agent, subs []Task, width int, glyph string) []string {
-	out := []string{r.headStyle(a).Render(headLine(a, glyph, r.bypassing(a.ID) && markable(a.State), width))}
+	out := []string{r.headStyle(a).Render(headLine(a, glyph, r.bypassing(a.ID) && markable(a.State), r.pinning(a.ID), width))}
 	if a.Tool != "" {
 		// Indented to sit under the name rather than under the glyph: the glyph
 		// is the row's own column and what follows it is about the agent. Muted,
@@ -502,7 +517,7 @@ func copyStyle(a Agent) lipgloss.Style { return identityRowStyle(a, true).Faint(
 // Dropped rather than abbreviated further for the same reason `⌃Q` reads
 // `quit & park all`: a partial `↓ 12` is a *different number*, and a wrong
 // figure on screen is worse than no figure.
-func headLine(a Agent, glyph string, bypass bool, width int) string {
+func headLine(a Agent, glyph string, bypass, pinned bool, width int) string {
 	head := glyph + " " + a.Name
 	if a.Unread > 0 {
 		badge := " " + unreadBadge(a.Unread)
@@ -510,7 +525,7 @@ func headLine(a Agent, glyph string, bypass bool, width int) string {
 	}
 	// The pin flag is what the owner asked the sidebar to say, so it follows the
 	// badge and outranks every figure: cut whole when the row has no room.
-	if a.pinned {
+	if pinned {
 		if marker := " " + pinGlyph; lipgloss.Width(head)+lipgloss.Width(marker) <= width {
 			head += marker
 		}

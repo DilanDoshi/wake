@@ -53,25 +53,18 @@ type pinTarget struct {
 	refocused bool
 }
 
-// withPins folds a report's pins into the fleet: the list as the daemon holds it,
-// and a flag on each agent that has one - the sidebar's `⚑`.
-func (f Fleet) withPins(pins []rpc.Pin) Fleet {
-	had := len(f.pins) > 0
-	f.pins = pins
-	if len(pins) == 0 && !had {
-		return f
+// pinnedBy is the agents with a note pinned, for the roster's flag: nil - and no work -
+// while nothing is. Not a field on Agent: an Agent is held twice by every line main chat
+// retains, and a word more of it is two on each (TestRoomBeforeMetadataAllocationStays...).
+func (f Fleet) pinnedBy() map[string]bool {
+	if len(f.pins) == 0 {
+		return nil
 	}
-	pinned := make(map[string]bool, len(pins))
-	for _, p := range pins {
-		pinned[p.SessionID] = true
+	out := make(map[string]bool, len(f.pins))
+	for _, p := range f.pins {
+		out[p.SessionID] = true
 	}
-	for id, agent := range f.agents {
-		if agent.pinned != pinned[id] {
-			agent.pinned = pinned[id]
-			f.agents[id] = agent
-		}
-	}
-	return f
+	return out
 }
 
 // foldPins is what a report does to the window's own memory: a pin that is gone
@@ -235,14 +228,22 @@ func (a App) pinReleased(x, y int) (App, tea.Cmd) {
 
 // WithPins is the bar this pane draws, for the draw only.
 func (r Room) WithPins(s pinSet) Room {
-	r.pins = s
+	r.pins = keepPins(s)
 	return r
 }
 
 // WithPins is the bar this conversation draws, for the draw only.
 func (d DM) WithPins(s pinSet) DM {
-	d.pins = s
+	d.pins = keepPins(s)
 	return d
+}
+
+// keepPins is the set a pane holds for the draw: nothing at all when nothing is pinned.
+func keepPins(s pinSet) *pinSet {
+	if s.empty() {
+		return nil
+	}
+	return &s
 }
 
 // pinBlock is the bar this chat draws. Its rows are what its other chrome leaves

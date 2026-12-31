@@ -91,7 +91,7 @@ type DM struct {
 	// type-ahead is visible. Draw-time state, set by App.dmFor off App.queued; the
 	// messages themselves live on App (queue.go). See WithQueued, queuedPin.
 	queued []string
-	pins   pinSet // the notes this agent pinned, set for the draw (pinbar.go)
+	pins   *pinSet // the notes this agent pinned, set for the draw (pinbar.go)
 	// queuedHint is whether the pin draws its hint: a message ↑ can take back is queued.
 	queuedHint bool
 

@@ -85,10 +85,6 @@ type Agent struct {
 	// is why it is not Teams); empty for the un-tagged block above the sections.
 	teams string
 
-	// pinned is whether the agent has a note pinned: the sidebar's `⚑`. A bool, so
-	// the agent stays comparable; the notes are Fleet.pins.
-	pinned bool
-
 	// Cwd is where this session is running now, which is not where it was
 	// started once an agent has used EnterWorktree. Every surface here wants
 	// the first; the startup directory is the daemon's business - park, unpark
@@ -363,6 +359,7 @@ func (f Fleet) WithStatus(st *rpc.Status) Fleet {
 	// live-team list every report, so a fold rather than an append is right, and a
 	// team that emptied stops drawing by leaving it. See sections().
 	f.teamOrder, f.managerClaude = st.Teams, st.ManagerClaude
+	f.pins = st.Pins
 	for _, s := range st.Sessions {
 		a := f.agents[s.ID]
 		if a.ID == "" {
@@ -435,7 +432,7 @@ func (f Fleet) WithStatus(st *rpc.Status) Fleet {
 			Effort: s.Effort, State: s.State,
 		})
 	}
-	return f.withPins(st.Pins)
+	return f
 }
 
 // Parked is the park book, for the one caller that resumes out of it.

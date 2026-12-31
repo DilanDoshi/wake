@@ -78,7 +78,7 @@ type pinSet struct {
 	sig   string
 }
 
-func (s pinSet) empty() bool { return len(s.views) == 0 }
+func (s *pinSet) empty() bool { return s == nil || len(s.views) == 0 }
 
 // pinPart is one pin's rows in a block, or the `+N more` row (id 0).
 type pinPart struct {
@@ -115,7 +115,7 @@ var pinSeed = maphash.MakeSeed()
 // spare once its other chrome (and a card or menu's own rows) is counted - never in
 // more than pinBudget gives that height. Kept while neither the set, the rows nor the
 // colours changed.
-func (s pinSet) block(width, height, spare int) pinBlock {
+func (s *pinSet) block(width, height, spare int) pinBlock {
 	budget := min(pinBudget(height), spare)
 	if s.empty() || budget < pinBudgetMin {
 		return pinBlock{}

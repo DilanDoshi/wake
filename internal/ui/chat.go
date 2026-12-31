@@ -142,7 +142,7 @@ type Room struct {
 
 	// pins is the notes this chat's agents pinned, set for the draw like queued
 	// (pinbar.go).
-	pins pinSet
+	pins *pinSet // a pointer: Room is copied by value per line, and nothing is pinned almost always
 
 	// focus narrows the transcript to one thread, an agent's or a team's (the
 	// key joinIDs makes of its members); "" is the unfocused room. focusName
