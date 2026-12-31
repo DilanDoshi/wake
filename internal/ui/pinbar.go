@@ -18,16 +18,18 @@ package ui
 // the alt screen), and the awareness strip says `⚑ N pinned` instead, so a pin is
 // never invisible.
 //
-// **No work per frame.** A report with no pins leaves every pane's set empty with no
-// scan at all; with pins, a pane's rows are laid out once for what it shows, at its
-// width, and kept (pinMemo, the row and box memos' shape and the same verifyMemo
-// check), so a heartbeat frame lays out nothing.
+// **Per frame, a scan and no layout.** A report with no pins leaves every pane's set
+// empty with no scan at all. With pins, a draw asks each pin whether the pane shows it
+// (a microsecond or so each: measured at about 100 µs for ninety, far more than a
+// fleet pins) and builds the key; the rows themselves are laid out once for what the
+// pane shows, at its width, and kept (pinMemo, the row and box memos' shape and the
+// same verifyMemo check), so a heartbeat frame lays nothing out.
 
 import (
 	"fmt"
 	"hash/maphash"
 	"reflect"
-	"strings"
+	"strconv"
 
 	"github.com/charmbracelet/lipgloss"
 
@@ -45,7 +47,8 @@ const (
 	pinBudgetShare = 3                // a pane gives the bar up to a third of its rows
 	pinBudgetMin   = 3                // the least that draws a bar: a one-line box
 	pinBudgetMax   = 14
-	pinHitCols     = 5 // the right-hand columns of a pin's first row that dismiss it
+	pinStripMark   = 3 // a strip's dismissal: its last three cells, the mark and a cell either side
+	pinBoxMark     = 4 // a box's: the mark, its margin, the corner and the space before it
 
 	pinMemoGeneration = 4 * rpc.MaxAgentsCeiling
 )
@@ -142,7 +145,7 @@ func (a App) pinsFor(id string) pinSet {
 		room = a.roomAt(id)
 	}
 	var set pinSet
-	var sig strings.Builder
+	var sig []byte
 	for _, p := range a.fleet.pins {
 		if chat && !room.admits(roomLine{ev: core.Event{Kind: core.KindAssistantText, SessionID: p.SessionID}}) || !chat && p.SessionID != id {
 			continue
@@ -153,8 +156,19 @@ func (a App) pinsFor(id string) pinSet {
 		}
 		v := pinView{id: p.ID, agent: p.SessionID, name: agent.Name, color: agent.Color, text: p.Text, open: a.pins.open[p.ID]}
 		set.views = append(set.views, v)
-		fmt.Fprintf(&sig, "%d|%s|%s|%s|%t|%x;", v.id, v.agent, v.name, v.color, v.open, maphash.String(pinSeed, v.text))
+		sig = strconv.AppendUint(sig, v.id, 10)
+		sig = append(sig, '|')
+		sig = append(sig, v.agent...)
+		sig = append(sig, '|')
+		sig = append(sig, v.name...)
+		sig = append(sig, '|')
+		sig = append(sig, v.color...)
+		sig = append(sig, '|')
+		sig = strconv.AppendBool(sig, v.open)
+		sig = append(sig, '|')
+		sig = strconv.AppendUint(sig, maphash.String(pinSeed, v.text), 16)
+		sig = append(sig, ';')
 	}
-	set.sig = sig.String()
+	set.sig = string(sig)
 	return set
 }

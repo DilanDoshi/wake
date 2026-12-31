@@ -9383,7 +9383,7 @@ for the pin for now". An agent runs `wake pin "<text>"` through its own Bash too
   the pane, and **none under `pinMinPane` (11) rows**, where the strip says `⚑ N pinned` instead - so it yields to a growing draft and a card and
   never makes a frame taller (`TestNoPaneDrawsTallerBecauseOfItsBar`). Its rows are kept in `pinMemo`, keyed on the pins, the note's hash, the width,
   the rows and the colours, so a heartbeat frame lays out nothing; with nothing pinned nothing is scanned.
-- **Dismissal is the operator's and fleet-wide**: a click on a pin's `✕`, or `/unpin` (the newest pin the pane shows) and `/unpin all`. **Not a key**:
+- **Dismissal is the operator's and fleet-wide**: a click on a pin's `✕`, or `/unpin` (the newest pin the pane shows) and `/unpin all`. A click is a press and a release in one cell of the left button, and **a repeated click never dismisses**: the first one's pin has gone and the strips below have moved up under the pointer, so the second would take down a pin nobody aimed at (the adversarial review's finding). **Not a key**:
   ⌃G was drawn in the mockups, and is Claude Code's external-editor key, which the reflex fires mid-draft - a fleet-wide dismissal with no undo does
   not belong on a reflex key even with a gate, so there is no key and no legend or keymap change (wake-orch's ruling the same day).
 - **The sidebar row wears `⚑` while its agent has a pin**, after the name and the unread badge and before every figure, cut whole when the row has

@@ -166,6 +166,15 @@ func (a App) pinMarked(row string) string {
 	return row
 }
 
+// pinMarkReach is how many of a pin's last cells dismiss it: the mark and a cell
+// of slack either side, never the note beside it.
+func pinMarkReach(p pinPart) int {
+	if p.box {
+		return pinBoxMark
+	}
+	return pinStripMark
+}
+
 // pinHitAt is the pin under a press, if any: below is the row under the pane's
 // transcript (0 is the first row of its chrome) and x the column in the pane.
 func (a App) pinHitAt(id string, below, x int) (pinTarget, bool) {
@@ -182,7 +191,7 @@ func (a App) pinHitAt(id string, below, x int) (pinTarget, bool) {
 		}
 		switch {
 		case p.id == 0:
-		case row == 0 && x >= w-pinHitCols:
+		case row == 0 && x >= w-pinMarkReach(p):
 			return pinTarget{id: p.id, agent: p.agent, dismiss: true}, true
 		case p.canOpen():
 			return pinTarget{id: p.id, agent: p.agent}, true
@@ -201,6 +210,10 @@ func (a App) pinReleased(x, y int) (App, tea.Cmd) {
 	a.pins.held = pinTarget{}
 	switch {
 	case x != hit.x || y != hit.y:
+		return a, nil
+	case hit.dismiss && a.clicks.n > 1:
+		// The second click of a run: the first one's pin has gone and the strips below it
+		// have moved up under the pointer, so this one would take down a pin nobody aimed at.
 		return a, nil
 	case hit.dismiss:
 		return a, a.write(unpinFailed, rpc.Frame{Kind: rpc.FrameUnpin, SessionID: hit.agent, Text: strconv.FormatUint(hit.id, 10)})

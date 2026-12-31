@@ -80,7 +80,7 @@ func NormalizePin(requested string) (text string, cut bool, err error) {
 // the embeddings and isolates): a terminal draws them as nothing, so a note could
 // read as one thing and be another. Joiners are left: emoji are made of them.
 func dropBidi(r rune) rune {
-	if r == '\u200e' || r == '\u200f' || r >= '\u202a' && r <= '\u202e' || r >= '\u2066' && r <= '\u2069' {
+	if r == '\u200e' || r == '\u200f' || r == '\u061c' || r >= '\u202a' && r <= '\u202e' || r >= '\u2066' && r <= '\u2069' {
 		return -1
 	}
 	return r
@@ -92,10 +92,7 @@ func ParsePinID(text string) (id uint64, all bool, err error) {
 	if text == "" {
 		return 0, true, nil
 	}
-	if strings.Trim(text, "0123456789") != "" {
-		return 0, false, errors.New("a pin id is a number: " + strconv.Quote(text))
-	}
-	id, err = strconv.ParseUint(text, 10, 64)
+	id, err = strconv.ParseUint(text, 10, 64) // digits only: it takes no sign, no space, no word
 	if err != nil || id == 0 {
 		return 0, false, errors.New("a pin id is a positive number: " + strconv.Quote(text))
 	}

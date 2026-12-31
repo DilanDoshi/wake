@@ -16,6 +16,7 @@ package daemon
 // comes in.
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"slices"
@@ -96,7 +97,9 @@ func (b *pinBook) move(from, to string) bool {
 	for i := range moved {
 		moved[i].SessionID = to
 	}
-	b.by[to] = slices.Concat(b.by[to], moved)
+	merged := slices.Concat(b.by[to], moved)
+	slices.SortFunc(merged, func(x, y rpc.Pin) int { return cmp.Compare(x.ID, y.ID) })
+	b.by[to] = merged[max(len(merged)-rpc.MaxPinsPerAgent, 0):]
 	return true
 }
 
@@ -108,7 +111,7 @@ func (b *pinBook) list() []rpc.Pin {
 	for _, held := range b.by {
 		out = append(out, held...)
 	}
-	slices.SortFunc(out, func(x, y rpc.Pin) int { return int(x.ID) - int(y.ID) })
+	slices.SortFunc(out, func(x, y rpc.Pin) int { return cmp.Compare(x.ID, y.ID) })
 	return out
 }
 

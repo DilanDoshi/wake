@@ -60,7 +60,7 @@ func (a App) mouse(m tea.MouseMsg) (App, tea.Cmd) {
 		return a.pressedBy(m), nil
 	case a.dragged.id != "" && (m.Action == tea.MouseActionRelease || m.Action == tea.MouseActionMotion):
 		return a.dragMouse(m), nil
-	case m.Action == tea.MouseActionRelease && a.pins.held.id != 0:
+	case m.Action == tea.MouseActionRelease && a.pins.held.id != 0 && (m.Button == tea.MouseButtonLeft || m.Button == tea.MouseButtonNone):
 		return a.pinReleased(m.X, m.Y)
 	case m.Action == tea.MouseActionRelease:
 		// The button may be reported as None here: X10 encoding loses which one
