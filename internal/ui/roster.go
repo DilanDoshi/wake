@@ -160,17 +160,6 @@ func (r Roster) WithModes(modes map[string]string) Roster {
 	return r
 }
 
-// WithPinned is the agents with a note pinned, for the draw.
-func (r Roster) WithPinned(pinned map[string]bool) Roster {
-	if pinned != nil {
-		r.pinned = &pinned
-	}
-	return r
-}
-
-// pinning is whether id has a note pinned, off the set the draw gave.
-func (r Roster) pinning(id string) bool { return r.pinned != nil && (*r.pinned)[id] }
-
 // bypassing is whether id is believed to be in bypass, off the set the draw gave.
 func (r Roster) bypassing(id string) bool {
 	return r.modes != nil && (*r.modes)[id] == core.PermissionModeBypass

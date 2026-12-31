@@ -226,6 +226,17 @@ func (a App) pinReleased(x, y int) (App, tea.Cmd) {
 	return a, nil
 }
 
+// WithPinned is the agents with a note pinned, for the draw.
+func (r Roster) WithPinned(pinned map[string]bool) Roster {
+	if pinned != nil {
+		r.pinned = &pinned
+	}
+	return r
+}
+
+// pinning is whether id has a note pinned, off the set the draw gave.
+func (r Roster) pinning(id string) bool { return r.pinned != nil && (*r.pinned)[id] }
+
 // WithPins is the bar this pane draws, for the draw only.
 func (r Room) WithPins(s pinSet) Room {
 	r.pins = keepPins(s)
