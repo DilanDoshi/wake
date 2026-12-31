@@ -26,7 +26,7 @@ func TestShiftArrowsPickAnAgentAndCtrlDOpensIt(t *testing.T) {
 	s.send("\x17") // ⌃W
 	s.await("main chat")
 	s.send("/new robin\r")
-	s.await("@robin")
+	s.awaitAgentRow("robin")
 	s.send("\x17")
 	s.await("main chat")
 
@@ -64,7 +64,7 @@ func TestClickingARosterRowOpensThatAgent(t *testing.T) {
 	s.send("\x17")
 	s.await("main chat")
 	s.send("/new robin\r")
-	s.await("@robin")
+	s.awaitAgentRow("robin")
 	// No ⌃R: the sidebar is open on arrival and nothing here closes it.
 	s.send("\x17")
 	s.await("main chat")
