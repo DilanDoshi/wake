@@ -18,6 +18,7 @@ func TestNormalizePin(t *testing.T) {
 		{"trims and collapses", "  need \t the\n\nkey  ", "need the key", false},
 		{"an escape sequence is no longer one", "ok\x1b[2Jdone", "ok [2Jdone", false},
 		{"C1 and DEL and the Unicode line separators", "a\u009bb\x7fc\u2028d\u2029e", "a b c d e", false},
+		{"bidi overrides go: they reorder the words around them", "a\u202eb\u2066c\u2069d\u200fe", "abcde", false},
 		{"exactly the bound is not cut", strings.Repeat("a", MaxPinRunes), strings.Repeat("a", MaxPinRunes), false},
 		{"one past the bound is cut, the cut included in the bound", strings.Repeat("a", MaxPinRunes+1), strings.Repeat("a", MaxPinRunes-1) + "…", true},
 		{"a multi-byte rune is never split", strings.Repeat("é", MaxPinRunes+9), strings.Repeat("é", MaxPinRunes-1) + "…", true},

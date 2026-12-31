@@ -43,11 +43,14 @@ type pinState struct {
 	held  pinTarget       // the pin a press is on, until its release says what it was
 }
 
-// pinTarget is what a press landed on: which pin, and whether on its dismissal.
+// pinTarget is what a press landed on: which pin, whether on its dismissal, the cell
+// it was pressed in and whether the press moved the keys to this pane.
 type pinTarget struct {
-	id      uint64
-	agent   string
-	dismiss bool
+	id        uint64
+	agent     string
+	dismiss   bool
+	x, y      int
+	refocused bool
 }
 
 // withPins folds a report's pins into the fleet: the list as the daemon holds it,
@@ -189,15 +192,19 @@ func (a App) pinHitAt(id string, below, x int) (pinTarget, bool) {
 	return pinTarget{}, false
 }
 
-// clickedPin is a release on a pin: its dismissal, or its fold. A click that moved
-// the keys to this pane only focuses it for the fold, as a tool result's does.
-func (a App) clickedPin() (App, tea.Cmd) {
+// pinReleased is the release of a press on a pin: its dismissal, or its fold. It
+// acts only if the button came up in the cell it went down in - letting go
+// somewhere else cancels, as it does for any button - and a click that moved the
+// keys to this pane only focuses it for the fold, as a tool result's does.
+func (a App) pinReleased(x, y int) (App, tea.Cmd) {
 	hit := a.pins.held
 	a.pins.held = pinTarget{}
-	if hit.dismiss {
+	switch {
+	case x != hit.x || y != hit.y:
+		return a, nil
+	case hit.dismiss:
 		return a, a.write(unpinFailed, rpc.Frame{Kind: rpc.FrameUnpin, SessionID: hit.agent, Text: strconv.FormatUint(hit.id, 10)})
-	}
-	if a.sel.refocused {
+	case hit.refocused:
 		return a, nil
 	}
 	open := make(map[uint64]bool, len(a.pins.open)+1)

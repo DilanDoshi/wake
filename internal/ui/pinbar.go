@@ -153,7 +153,7 @@ func (a App) pinsFor(id string) pinSet {
 		}
 		v := pinView{id: p.ID, agent: p.SessionID, name: agent.Name, color: agent.Color, text: p.Text, open: a.pins.open[p.ID]}
 		set.views = append(set.views, v)
-		fmt.Fprintf(&sig, "%d|%s|%s|%t|%x;", v.id, v.name, v.color, v.open, maphash.String(pinSeed, v.text))
+		fmt.Fprintf(&sig, "%d|%s|%s|%s|%t|%x;", v.id, v.agent, v.name, v.color, v.open, maphash.String(pinSeed, v.text))
 	}
 	set.sig = sig.String()
 	return set

@@ -131,8 +131,11 @@ func pinMoreRow(n, width int) string {
 // pinStrip is an older pin as one row - ` ⚑ name  the note…   ✕ ` - and whether
 // the note did not fit it.
 func pinStrip(v pinView, width int) (rows []string, cut bool) {
-	head := pinGlyph + " " + v.name
-	room := max(width-lipgloss.Width(head)-lipgloss.Width(pinDismissMark)-6, 1) // the margins, and a gap either side of the note
+	// The row is a margin, the name, two spaces, the note, a gap of at least one, the
+	// mark and a margin: the name gives way first (to leave the note one cell), so
+	// a long name in a narrow pane never makes the row wider than the pane.
+	head := ansi.Truncate(pinGlyph+" "+v.name, max(width-7, 1), ellipsis)
+	room := max(width-lipgloss.Width(head)-lipgloss.Width(pinDismissMark)-5, 0)
 	flat := strings.Join(strings.Fields(oneLine(v.text)), " ")
 	if cut = lipgloss.Width(flat) > room; cut {
 		flat = ansi.Truncate(flat, room, ellipsis)
@@ -162,6 +165,9 @@ func pinBox(v pinView, lines []string, shown, width int) []string {
 		row := lines[i]
 		if cut > 0 && i == shown-1 {
 			tail := fmt.Sprintf(" … +%d lines", cut)
+			if lipgloss.Width(tail)+2 > inside { // a pane too narrow for the count shows the cut alone
+				tail = ellipsis
+			}
 			row = ansi.Truncate(row, max(inside-lipgloss.Width(tail), 1), "")
 			if at := strings.LastIndex(row, " "); at > inside/3 {
 				row = row[:at] // a word is not left half-drawn

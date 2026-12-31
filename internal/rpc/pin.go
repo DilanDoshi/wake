@@ -65,7 +65,7 @@ type Pin struct {
 // ends are trimmed, and a note over MaxPinRunes is cut to it with a cut mark,
 // reported so the verb can say so. A note with no words is refused.
 func NormalizePin(requested string) (text string, cut bool, err error) {
-	text = strings.Join(strings.Fields(core.Contained(requested)), " ")
+	text = strings.Join(strings.Fields(strings.Map(dropBidi, core.Contained(requested))), " ")
 	if text == "" {
 		return "", false, errors.New(PinNeedsWords)
 	}
@@ -74,6 +74,16 @@ func NormalizePin(requested string) (text string, cut bool, err error) {
 	}
 	runes := []rune(text)
 	return strings.TrimRight(string(runes[:MaxPinRunes-1]), " ") + pinCutMark, true, nil
+}
+
+// dropBidi removes the characters that reorder the text around them (the marks and
+// the embeddings and isolates): a terminal draws them as nothing, so a note could
+// read as one thing and be another. Joiners are left: emoji are made of them.
+func dropBidi(r rune) rune {
+	if r == '\u200e' || r == '\u200f' || r >= '\u202a' && r <= '\u202e' || r >= '\u2066' && r <= '\u2069' {
+		return -1
+	}
+	return r
 }
 
 // ParsePinID reads an unpin's Text: the id of one pin, or nothing for all of an

@@ -9359,8 +9359,13 @@ for the pin for now". An agent runs `wake pin "<text>"` through its own Bash too
   `TestTheFleetNoteNamesNoWakeVerbButStatusAndPin`). The note still holds an id, fenced tokens and now one fixed sentence about a verb - no free text.
 - **Who pinned is a claim, as every frame's is.** `startAgent` puts `WAKE_SESSION_ID=<the id the row is filed under>` in the agent's environment,
   replacing whatever was inherited, and `wake pin` sends it. The socket has no caller auth, so another process on this machine can name any agent -
-  the exposure `wake stop` already has, which the fleet note's header has recorded since 2026-10-10. Not hardened: reading the peer's pid off the
-  socket and walking up to an agent's process group would, and nothing in the tree does it today.
+  the exposure `wake stop` already has, which the fleet note's header has recorded since 2026-10-10. **It is the first surface that draws
+  agent-written text under an agent's name**, so a false claim misattributes a note in the operator's own chrome: an agent can run
+  `WAKE_SESSION_ID=<another's id> wake pin …` (ids are what `wake status` prints, which the fleet note points every agent to), and a
+  `FrameUnpin` names no identity at all. Recorded, not hardened (wake-orch approved the claim model in the plan): reading the peer's pid off
+  the socket and walking up to an agent's process group would, and nothing in the tree does it today. There is no rate limit either: a
+  note identical to one the agent holds is nothing, but each distinct one is a report and a chat line, next to the event stream the same
+  agent already produces.
 - **Two frames, no new `Frame` field** (`rpc.FramePin`, `FrameUnpin`: `Text` is the note, or a pin's id on an unpin, which names nothing for all of the
   agent's own). Pins ride the report as `rpc.Status.Pins`, **not as a `SessionStatus` field**: they are agent-authored text, the manager's tools read
   sessions, and none of them may carry one (`TestNoManagerToolShowsAPin`). The three reflective guards over `SessionStatus` stay untouched.

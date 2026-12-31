@@ -251,3 +251,42 @@ func TestAPinIsWrittenNowhereOnDisk(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+// A pin cannot land after its agent's ending took the agent's pins down: the check
+// that the agent is still held and the add are one step under the fleet's lock, as
+// retire's delete and forget are.
+func TestAPinCannotLandOnAnAgentThatHasEnded(t *testing.T) {
+	s := newServer(tempSocket(t))
+	held, gone := &agent{id: idBeta}, &agent{id: idAlpha}
+	s.agents[idBeta] = held
+	if changed, err := s.pinTo(held, "kept"); !changed || err != nil {
+		t.Fatalf("a held agent's pin: changed %v, err %v", changed, err)
+	}
+	if changed, err := s.pinTo(gone, "late"); changed || err == nil {
+		t.Errorf("a pin for an agent the fleet no longer holds: changed %v, err %v, want a refusal", changed, err)
+	}
+	if got := pinTexts(s.pins.list()); !slices.Equal(got, []string{"kept"}) {
+		t.Errorf("the book holds %q, want only the held agent's note", got)
+	}
+}
+
+// Every launch path puts the agent's own id in its environment - a wake after a
+// /clear files the agent under its conversation, and its new process is told that.
+func TestAWokenAgentIsStartedWithTheIdItWasFiledUnder(t *testing.T) {
+	fakeClaudeOnPath(t, "argv")
+	d := startDaemon(t)
+	c := attach(t, d.socket)
+	spawnFor(c, idBeta, "alex", t.TempDir())
+	c.send(rpc.Frame{Kind: rpc.FrameSend, SessionID: idBeta, Text: clearCommand})
+	var conversation string
+	awaitReport(c, "the conversation after a /clear", func(st rpc.Status) bool {
+		conversation = sessionRow(st, idBeta).Conversation
+		return conversation != "" && conversation != idBeta
+	})
+	c.send(rpc.Frame{Kind: rpc.FramePark, SessionID: idBeta})
+	awaitReport(c, "the park", func(st rpc.Status) bool { return stateOf(st, idBeta) == rpc.StateParked })
+	c.send(rpc.Frame{Kind: rpc.FrameWake, SessionID: conversation})
+	c.await("the woken agent reporting its session id", func(f rpc.Frame) bool {
+		return f.Kind == rpc.FrameEvent && f.Event != nil && strings.Contains(f.Event.Text, "session env: WAKE_SESSION_ID="+conversation)
+	})
+}

@@ -75,7 +75,7 @@ func (a App) pressed(x, y int) App {
 	}
 	run.on = a.sel.surfaceOf()
 	a.clicks = run
-	if run.n > 1 && a.selecting && a.pins.held.id == 0 { // a pin has no text to widen: its second click folds it
+	if run.n > 1 && a.selecting {
 		a = a.widen(run.n == 3)
 	}
 	return a

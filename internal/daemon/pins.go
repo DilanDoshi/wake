@@ -148,11 +148,25 @@ func (s *server) pinSession(c *client, f rpc.Frame) {
 		if err != nil {
 			return err
 		}
-		if s.pins.add(a.id, text) {
+		changed, err := s.pinTo(a, text)
+		if changed {
 			s.pushStatus()
 		}
-		return nil
+		return err
 	})
+}
+
+// pinTo files a note under an agent the fleet still holds, in one step under the
+// fleet's lock: retire deletes the agent and forgets its pins under that same lock,
+// so a pin cannot land after the ending and stay until the daemon exits. It reports
+// whether the book changed (an identical note is no change).
+func (s *server) pinTo(a *agent, text string) (bool, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.agents[a.id] != a {
+		return false, errors.New(a.name + " has ended, so it cannot pin")
+	}
+	return s.pins.add(a.id, text), nil
 }
 
 // unpinSession is the FrameUnpin handler. It asks for no live agent: a window's

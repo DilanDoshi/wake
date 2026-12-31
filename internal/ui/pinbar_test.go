@@ -5,6 +5,7 @@ package ui
 // the strip's count for a pane too short to draw one.
 
 import (
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -315,14 +316,15 @@ func TestWhatAWindowRemembersOfAPinGoesWithThePin(t *testing.T) {
 }
 
 // A heartbeat frame lays the bar out again for nothing: it is kept while the pins,
-// the width and the colours are the same, and a change of what is shown is not kept.
+// the width and the colours are the same (a second frame lays nothing out), and a
+// change of what is shown is not kept.
 func TestTheBarIsKeptBetweenFramesAndNotWhenWhatItShowsChanges(t *testing.T) {
 	a := pinRoom(t, pinOf(1, "s1", "kept"))
 	a.roomFor("").View(120, 40)
-	hits := pinMemo.hits.Load()
+	laidOut := pinMemo.misses.Load()
 	a.roomFor("").View(120, 40)
-	if pinMemo.hits.Load() == hits {
-		t.Error("a second draw laid the bar out again")
+	if got := pinMemo.misses.Load(); got != laidOut {
+		t.Errorf("a second draw laid the bar out %d more time(s)", got-laidOut)
 	}
 	renamed := a.applyStatus(func() *rpc.Status {
 		st := pinReport(pinOf(1, "s1", "kept"))
@@ -331,5 +333,111 @@ func TestTheBarIsKeptBetweenFramesAndNotWhenWhatItShowsChanges(t *testing.T) {
 	}())
 	if view := plain(renamed.roomFor("").View(120, 40)); !strings.Contains(view, "⚑ renamed") {
 		t.Errorf("a renamed agent's pin kept its old name:\n%s", view)
+	}
+}
+
+// What a dismissal names is the agent the pin is filed under now: a wake after a
+// /clear re-keys the pin and leaves its id, text, and its agent's name and colour
+// as they were, so the kept layout must not be found by those alone.
+func TestAKeptBarNamesTheAgentThePinIsFiledUnderNow(t *testing.T) {
+	a := pinRoom(t, pinOf(1, "s1", "carry me"))
+	first := a.pinsFor("").block(120, 40, 20)
+	if got := first.parts[len(first.parts)-1].agent; got != "s1" {
+		t.Fatalf("the first layout names %q", got)
+	}
+	moved := a.applyStatus(&rpc.Status{Running: true, Teams: []string{"backend", "frontend"}, Pins: []rpc.Pin{pinOf(1, "s9", "carry me")}, Sessions: []rpc.SessionStatus{
+		{ID: "s9", Name: "sydney", Team: "backend", State: rpc.StateIdle},
+	}})
+	second := moved.pinsFor("").block(120, 40, 20)
+	if got := second.parts[len(second.parts)-1].agent; got != "s9" {
+		t.Errorf("after the pin moved to s9 a click on its mark would name %q: the kept layout outlived the move", got)
+	}
+}
+
+// Every row the bar draws fits the pane, at every width a pane can have and for the
+// longest name an agent can wear: a row wider than its pane widens the whole frame.
+func TestNoRowOfTheBarIsWiderThanItsPane(t *testing.T) {
+	text := strings.Repeat("a note that runs on ", 12)
+	for width := minComposerWidth; width <= 70; width++ {
+		for _, nameLen := range []int{1, 8, 16, 24} {
+			name := strings.Repeat("n", nameLen)
+			var views []pinView
+			for i := 1; i <= 5; i++ {
+				views = append(views, pinView{id: uint64(i), agent: "s1", name: name, text: text, open: i == 2})
+			}
+			for _, row := range layoutPins(views, width, pinBudgetMax).rows {
+				if got := ansi.StringWidth(row); got > width {
+					t.Fatalf("width %d, name of %d: a row is %d wide: %q", width, nameLen, got, ansi.Strip(row))
+				}
+			}
+		}
+	}
+}
+
+// A lone mention narrows the bar as it narrows the lines.
+func TestALoneMentionNarrowsThePinsToThatAgent(t *testing.T) {
+	a := pinRoom(t, pinOf(1, "s1", "sydney's note"), pinOf(2, "s3", "delta's note")).withDraft("@sydney ")
+	if got := a.pinsFor("").views; len(got) != 1 || got[0].agent != "s1" {
+		t.Errorf("with @sydney typed the bar shows %+v, want sydney's alone", got)
+	}
+}
+
+// The bar yields to a draft that grows and to a menu: neither is ever pushed out of
+// the pane by it.
+func TestTheBarYieldsToAGrowingDraftAndToAMenu(t *testing.T) {
+	rows := func(s string) int { return strings.Count(s, "\n") + 1 }
+	for h := 11; h <= 30; h++ {
+		bare := pinRoom(t)
+		barred := pinRoom(t, pinOf(1, "s1", strings.Repeat("word ", 60)), pinOf(2, "s2", "two"))
+		for _, draft := range []string{strings.Repeat("a long line of a draft\n", 8), "/"} {
+			base := bare.withSize(200, h).withDraft(draft)
+			with := barred.withSize(200, h).withDraft(draft)
+			if got, limit := rows(plain(with.roomFor("").View(200, h))), max(h, rows(plain(base.roomFor("").View(200, h)))); got > limit {
+				t.Errorf("h=%d, draft %.12q: %d rows with a bar, want at most %d", h, draft, got, limit)
+			}
+		}
+	}
+}
+
+// A pin press is a click and nothing else: no highlight, no scrolling, and what a
+// press left behind never fires on a later click.
+func TestAPinPressTakesNoSelectionAndAStaleOneNeverFiresLater(t *testing.T) {
+	long := strings.Repeat("a very long note ", 30)
+	a := pinRoomAt(t, 120, 40, pinOf(1, "s1", long))
+	y, x := pinRowOf(t, a, "⚑ sydney", pinDismissMark)
+
+	moved, _ := a.mouse(pressAt(x, y))
+	scroll := moved.room.tr.scroll
+	moved, _ = moved.mouse(tea.MouseMsg{Action: tea.MouseActionMotion, Button: tea.MouseButtonLeft, X: x - 3, Y: y - 4})
+	if !moved.sel.empty() || moved.selecting || moved.room.tr.scroll != scroll {
+		t.Errorf("motion during a pin press selected or scrolled: sel %+v selecting %v scroll %d -> %d", moved.sel, moved.selecting, scroll, moved.room.tr.scroll)
+	}
+	away, cmd := moved.mouse(tea.MouseMsg{Action: tea.MouseActionRelease, X: x - 3, Y: y - 4})
+	if cmd != nil || away.pins.held.id != 0 {
+		t.Errorf("a release somewhere else from the press acted (cmd %v, held %+v): letting go elsewhere cancels", cmd != nil, away.pins.held)
+	}
+
+	pressed, _ := a.mouse(pressAt(x, y)) // a press whose release never comes: a key arrives instead
+	m, _ := pressed.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'x'}})
+	if later, _ := m.(App).mouse(pressAt(20, y-6)); later.pins.held.id != 0 {
+		t.Errorf("a fresh press kept the abandoned press's pin held: %+v", later.pins.held)
+	}
+	stale, cmd := click(m.(App), 20, y-6)
+	if cmd != nil {
+		t.Errorf("a later click on text wrote %+v: it dismissed the pin an abandoned press was on", unpinFramesOf(t, stale, cmd))
+	}
+}
+
+// A fourth rapid click is a click like the first: it toggles.
+func TestFourRapidClicksOnACutNoteOpenAndFoldItTwice(t *testing.T) {
+	a := pinRoomAt(t, 120, 40, pinOf(1, "s1", strings.Repeat("a very long note ", 30)))
+	y, _ := pinRowOf(t, a, "⚑ sydney", pinDismissMark)
+	var states []bool
+	for range 4 {
+		a, _ = click(a, 20, y+2)
+		states = append(states, a.pins.open[1])
+	}
+	if want := []bool{true, false, true, false}; !slices.Equal(states, want) {
+		t.Errorf("four rapid clicks left the note open as %v, want %v", states, want)
 	}
 }

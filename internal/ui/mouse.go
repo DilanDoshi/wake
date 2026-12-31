@@ -60,6 +60,8 @@ func (a App) mouse(m tea.MouseMsg) (App, tea.Cmd) {
 		return a.pressedBy(m), nil
 	case a.dragged.id != "" && (m.Action == tea.MouseActionRelease || m.Action == tea.MouseActionMotion):
 		return a.dragMouse(m), nil
+	case m.Action == tea.MouseActionRelease && a.pins.held.id != 0:
+		return a.pinReleased(m.X, m.Y)
 	case m.Action == tea.MouseActionRelease:
 		// The button may be reported as None here: X10 encoding loses which one
 		// was let go of, and there is only one drag to end.
@@ -132,6 +134,7 @@ func (a App) rowsOf(col int) (top, bottom int) {
 // there is no verb for one yet.
 func (a App) press(x, y int) App {
 	a.rosterHit = rosterHit{}  // a fresh press; only a roster press below re-arms it
+	a.pins.held = pinTarget{}  // and no pin is held until a press on one says so
 	a.dragged = agentDrag{}    // and no agent is held until a roster press says so
 	a.selecting = false        // and a new gesture: a drag whose release was lost is over
 	a.sideSearch.Focus = false // the search bar holds the keys only while a press lands on it
@@ -329,8 +332,9 @@ func (a App) startSelection(id string, col, top, height, x, y int, r Regions, re
 			return a.startScreenSelection(x, y)
 		}
 		if hit, ok := a.pinHitAt(id, y-top-rows, x-a.layout.PaneLeft(r, col)); ok {
-			a.pins.held, a.sel, a.selecting = hit, selection{pane: id, refocused: refocused}, true
-			return a // its release says whether it was a dismissal or a fold
+			hit.x, hit.y, hit.refocused = x, y, refocused
+			a.pins.held, a.sel = hit, selection{}
+			return a // a click and nothing else: its release says whether it was a dismissal or a fold
 		}
 		// Below the transcript is chrome and the query box. The box's own draft
 		// rows are text you typed and select like the transcript; the menu, the
@@ -420,9 +424,6 @@ func (a App) endSelection() (App, tea.Cmd) {
 		return a, nil
 	}
 	a.selecting = false
-	if a.pins.held.id != 0 {
-		return a.clickedPin()
-	}
 	if a.sel.onScreen {
 		// A frame-wide drag copies the cells it crossed; a click resolves to the
 		// chrome's own gesture (a roster row opens) and takes no text.
