@@ -299,12 +299,12 @@ An agent can pin one short line above your message box, for what you must not mi
 running `wake pin "<text>"` through its own shell (the note every agent starts with says so; `wake pin --clear` takes its own down). The newest pin is a
 box in the agent's colour with `⚑` and its name in the top edge; older ones are one-row strips, three at most, and the rest fold into `⚑ +2 more`.
 A note over three lines is cut with `… +4 lines`, and a click on it opens it whole, in place; another click folds it back. A `✕` at the right of
-a pin, or `/unpin` (the newest pin this pane shows; `/unpin all` every one), dismisses it — for every window, since the daemon holds it.
+a pin, or `/unpin` (the newest pin this pane shows; `/unpin all` every pin it shows), dismisses it — for every window, since the daemon holds it.
 
 A conversation shows its own agent's pins, a team's chat its members', and main chat everyone's; a channel or a lone `@name` narrows them as it narrows
 the lines. An agent that has a pin wears `⚑` after its name in the sidebar, and main chat draws one muted line when it is pinned (`⚑ maya pinned: …`).
 A pane too short for the box (under 11 rows) draws none and the strip says `⚑ 2 pinned`. An agent holds three pins and a fourth replaces its oldest.
-Pins live in the daemon's memory only: parking an agent keeps them, ending it takes them down, and quitting with `⌃Q` and reopening the fleet starts with none.
+Pins live in the daemon's memory only: parking an agent with `⌃C` keeps them, ending it takes them down, and quitting with `⌃Q` and reopening the fleet starts with none.
 
 ## `/since`, `/away` and `/sent` — catching up
 
