@@ -2799,3 +2799,22 @@ core's `TestFreezeGroupStopsAGroupAndThawGroupLetsItGo`, `TestAFrozenGroupIsStil
 the wait removed, a thaw that does nothing, a freeze that records nothing, the leader check removed, a thaw that sends SIGSTOP and a freeze that keeps `EPERM`. With the kill skipped and the thaw kept the state-T test passes: the thaw alone keeps a frozen group from outliving the function, and the daemon's exit sweep would end it after that.
 **Not reached, in `deferred.md`:** the other hard endings take no listing at all, and a child forked a few microseconds before the freeze that has not yet left the agent's group.
 
+## BUG-124 — a drag over the `/mcp` sign-in page's link highlighted, and would have copied, main chat beside it
+
+**Found 2026-12-30** by the owner, in a window split into main chat and an agent's pane with the sign-in page open (#341): a drag from the link's
+first character to the end of its last wrapped row highlighted every row between them across the whole frame, main chat's text, the divider and the
+sidebar included, and what the release copies is those cells. **Cause, read in the code:** a press that is chrome rather than a transcript or a
+query-box row takes a screen selection (`screensel.go`), whose ends were clamped to the frame alone, and `marked.covers` gives a middle row the
+columns 0 to the end of the line, which on a frame row is every pane. The link is `ansi.Hardwrap` into rows inside the page's box (`signInLines`),
+and nothing told a copy those rows are one token, so what it copied had the box's walls and a break after every row. **Older than #341:** every
+screen-selected surface (`/status`, `/usage`, `/prs`, `/workflows`, `/wake-help`, a card, a menu, the roster, the strip) had it; the sign-in page
+is where a long wrapped line made it visible. **Fixed:** a screen selection records the surface its press landed in (`selection.within`, from
+`App.screenSpan`: a pane's columns and its own rows in a stacked column, the roster or the workspaces sidebar, or the strip and notice rows under
+the panes, each without the divider glyph beside it), the head is clamped into it (`rect.point`) and `marked.covers` cuts every row to its columns, so the highlight and the copy read the
+same cells. Double- and triple-click read the stored surface instead of a lookup of their own (`screenBounds` is gone). A run of rows that is one
+`scheme://` token cut at a box's wall - the first row alone and filling the box, each later row one space-free token at the same column, each but the
+last filling it - copies as one line with the walls and pad dropped (`rejoinLinks`, `linkrows.go`); every other row copies as drawn. **Not changed:**
+the transcript and query-box selections, the agent-row drag, the board. **Accepted:** a link that ends exactly at the wall, followed directly by a
+space-free row at the same column, joins with it (decisions.md, 2026-12-30). Tests: `screenselpane_test.go` (the real sign-in page in a split
+window: the highlight, the copy, a drag past the edge in every direction, the roster and the workspaces sidebar, the strip, a stacked column, double- and triple-click, a drag out of a roster header that is not a click, a window with no height), `linkrows_test.go` (prose,
+a rule pair, a table and a link short of the wall copy exactly as drawn), pty `selectpanescreen_unix_test.go`.
