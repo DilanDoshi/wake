@@ -426,7 +426,8 @@ type SessionStatus struct {
 	Cwd string `json:"cwd,omitempty"`
 
 	// ParentID is the session this one was forked from, or empty for a session
-	// that is nobody's fork.
+	// that is nobody's fork. A parent a wake re-keyed onto its conversation is
+	// named by that id, where it is filed now, not the id the fork was cut from.
 	//
 	// Wake's own memory, and it has to be: **nothing on Claude's wire says a
 	// session was forked or from what.** A fork's `init` carries 23 top-level

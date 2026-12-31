@@ -186,6 +186,9 @@ var agrees = map[collision]string{
 	{"up", "history:previous"}: "Both recall the previous prompt, and both take back what is queued " +
 		"instead while something is - Claude Code's ↑ over its queue, Wake's recall.go.",
 	{"down", "history:next"}: "Both walk forward through the prompt history.",
+	{"ctrl+v", "chat:imagePaste"}: "Both paste an image from the system clipboard as an [Image #N] chip at " +
+		"the cursor. Wake's reads the clipboard itself on the key (clipboardimage.go) and, with no image on " +
+		"it, pastes its text as before; Claude Code's own text paste is the terminal's. imagepaste.go.",
 	{"ctrl+e", "transcript:toggleShowAll"}: "Both reveal what the pane folded away: Claude Code shows " +
 		"the whole transcript, Wake shows its tool results whole (expand.go). **Reached by accident** - " +
 		"⌃E was picked because ⌃O was spent on detach and ⌃E shadows only the text area's line-end - " +

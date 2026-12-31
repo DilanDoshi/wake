@@ -111,3 +111,53 @@ func TestASecondClientAttachingAfterAnAskCanStillAnswerIt(t *testing.T) {
 		t.Fatalf("the model was told nobody answered: %q - the second client's answer was lost", told)
 	}
 }
+
+// An ask belongs to a process that can answer it. One the process never withdrew -
+// it was killed, crashed or parked with the ask outstanding - is no card anybody
+// can answer, and a window attaching later would be handed it as live (BUG-108).
+func TestAnEndedSessionHoldsNoAskToReportOrReplay(t *testing.T) {
+	a := newAgent(idAlpha, "sydney", "dev-1", "/repo/api", "", core.NewSession(core.Config{SessionID: idAlpha}), func() {})
+	a.observe(core.Event{Kind: core.KindPermissionRequest, RequestID: "r1", Ask: core.AskChoice,
+		Tool: &core.ToolCall{ID: "t1", Name: "Bash"}})
+	if len(a.snapshot().RequestIDs) != 1 {
+		t.Fatal("the agent reports no ask to start with")
+	}
+
+	a.finish(nil)
+
+	if ids := a.snapshot().RequestIDs; len(ids) != 0 {
+		t.Errorf("an ended agent still reports asks %v", ids)
+	}
+	if frames := a.pendingAskFrames(); frames != nil {
+		t.Errorf("an ended agent still offers %d asks for replay", len(frames))
+	}
+}
+
+// End to end, through the two endings that leave an ask behind: a kill, and a park
+// the daemon takes even though ⌃C would refuse (a quit's own parks, a crash).
+func TestAKilledOrParkedSessionReportsNoAskItCannotAnswer(t *testing.T) {
+	for _, tc := range []struct {
+		name  string
+		frame rpc.Frame
+		state string
+	}{
+		{"killed", rpc.Frame{Kind: rpc.FrameKill, SessionID: idAlpha}, rpc.StateEnded},
+		{"parked", rpc.Frame{Kind: rpc.FramePark, SessionID: idAlpha}, rpc.StateParked},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			fakeClaudeOnPath(t, "ask")
+			d := startDaemon(t)
+			c := attach(t, d.socket)
+			c.spawn(idAlpha, "sydney")
+			if row := c.pollState(idAlpha, rpc.StateBlocked); len(row.RequestIDs) == 0 {
+				t.Fatal("the blocked agent reports no ask")
+			}
+
+			c.send(tc.frame)
+
+			if row := c.pollState(idAlpha, tc.state); len(row.RequestIDs) != 0 {
+				t.Errorf("a %s session still reports asks %v: a card nobody can answer", tc.state, row.RequestIDs)
+			}
+		})
+	}
+}

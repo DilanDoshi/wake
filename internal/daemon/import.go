@@ -16,11 +16,11 @@
 // For a session Wake parked, that check is sound: the park completed in retire,
 // after core's Wait returned, so the process is provably gone. For a stranger's
 // session there is no such proof, and resumeSafe cannot manufacture one.
-// idsInUse matches core.SessionArgvMarkers - a flag and its value - and
+// idsInUse matches a flag and its value (core.HoldsSession) and
 // 2026-08-12 findings §5 counted, on the machine this was written on, **four
 // live `claude` processes whose entire command line is the word `claude`**. The
 // CLI minted their ids itself; no id appears in any argv; SessionArgvMarkers
-// cannot see them. And that is precisely the shape the feature was asked for:
+// cannot match them. And that is precisely the shape the feature was asked for:
 // *"a bunch of sessions open in terminals scattered."*
 //
 // So a resume here would be a guess, and a wrong guess silently corrupts
@@ -144,7 +144,7 @@ func (s *server) importSource(sourceID string) (FoundSession, error) {
 	// discover.go's own doc calls a hint. See
 	// TestAnImportAsksResumeSafeUnconditionally.
 	if err := s.resumeSafe(sourceID); err != nil {
-		return FoundSession{}, s.explainHeldSource(sourceID, err)
+		return FoundSession{}, err
 	}
 	return src, nil
 }
@@ -186,42 +186,6 @@ func (s *server) heldRefusal(sourceID string) string {
 	return fmt.Sprintf("session %s is already in this fleet, so there is nothing to import: "+
 		"open it with `%s`, or branch it with `%s`", sourceID,
 		rpc.FleetCommand(fleet, "attach", short(sourceID)), rpc.FleetCommand(fleet, "fork", short(sourceID)))
-}
-
-// explainHeldSource replaces resumeSafe's sentence when the process it saw is
-// provably one of Wake's own.
-//
-// **An imported agent carries `--resume <src>` in its argv for its whole life**,
-// and `core.SessionArgvMarkers` matches a flag and its value - so from the
-// moment one import succeeds, `idsInUse(src)` matches Wake's own agent forever.
-// A second import of that source then gets resumeSafe's sentence, and every
-// clause of it is false here: the process is Wake's own rather than a terminal's,
-// the import would fork rather than resume, and **"close it there first"
-// instructs a destructive action** against the only session the operator can
-// find to close - which is the real terminal one, possibly mid-turn, and which
-// `wake status` will not even list, because the fleet carries the import's id
-// and not the source's.
-//
-// It is a **different sentence and not a suppressed refusal**: the import is
-// still refused. What it cannot claim is that nothing else is also holding the
-// id - once Wake's own agent is in the `ps` output there is no way to tell a
-// second holder from none - so the sentence says that rather than implying the
-// coast is clear.
-func (s *server) explainHeldSource(sourceID string, why error) error {
-	for _, p := range s.fleet().Sessions {
-		if p.ParentID != sourceID {
-			continue
-		}
-		who := p.Name
-		if who == "" {
-			who = short(p.ID)
-		}
-		return fmt.Errorf("session %s has already been imported, as @%s, and that agent carries the source id in "+
-			"its own command line for as long as it runs - so Wake can no longer tell whether anything else is "+
-			"holding it. Open the import with `%s`, or stop it and import again", sourceID, who,
-			rpc.FleetCommand(s.fleetName(), "attach", who))
-	}
-	return why
 }
 
 // short is the eight characters `wake status` prints and invites somebody to

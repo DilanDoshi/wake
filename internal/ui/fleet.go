@@ -94,7 +94,8 @@ type Agent struct {
 	// ParentID is the session this agent was forked from, or empty. It comes
 	// from the report alone - nothing on Claude's wire says a session was
 	// forked or from what, in either direction, so there is no event to derive
-	// it from and no staleness to worry about: it never changes.
+	// it from. It is the row the fork was cut from where that row is filed now:
+	// a wake after a /clear moves it, and the next report says so.
 	ParentID string
 
 	// Conversation is the claude conversation a /clear moved this agent onto,

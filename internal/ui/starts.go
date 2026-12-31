@@ -25,8 +25,8 @@ package ui
 // obvious design remembers which verb asked, and then holds two facts that can
 // disagree — a fork announced as fresh is a lie about what its transcript
 // contains. The report already carries the answer: `SessionStatus.ParentID` is
-// written by `daemon.launch` and is the parent's id for a fork and empty for a
-// spawn. `startedNotice` is the one place that reads it. Today there is one
+// set by `daemon.launch` and is the parent's id for a fork and empty for a
+// spawn (the report names where a re-keyed parent is filed now). `startedNotice` is the one place that reads it. Today there is one
 // sentence, because /fork is the only verb in the set.
 
 import (

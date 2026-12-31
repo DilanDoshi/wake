@@ -627,6 +627,7 @@ func (s *server) withdraw(a, replaces *agent, ending *rpc.SessionStatus) {
 		// only while nothing has taken that id since.
 		if _, taken := s.agents[replaces.id]; !taken {
 			s.agents[replaces.id] = replaces
+			replaces.filed.id = replaces.id
 		}
 		return
 	}
@@ -677,6 +678,7 @@ func (s *server) register(a *agent) bool {
 		return false
 	}
 	s.agents[a.id] = a
+	s.fileUnder(a)
 	s.forgetLocked(a.id)
 	return true
 }
@@ -742,6 +744,7 @@ func (s *server) retire(a *agent) {
 	// prefix.
 	s.names.release(a.name)
 	s.mu.Lock()
+	ended.ParentID = a.parentNow()
 	delete(s.agents, a.id)
 	s.spend.forget(a.id)
 	s.pins.forget(a.id)

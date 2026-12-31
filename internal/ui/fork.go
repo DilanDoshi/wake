@@ -143,6 +143,16 @@ func forkAskedOf(parent string) string {
 // `wake status` is where an id fragment is the right answer, because that is
 // where ids are printed and where `wake attach` resolves them.
 //
+// # A parent a wake re-keyed
+//
+// The report names it where the wake filed it (the daemon reads a fork's ParentID
+// through the move, forkparent.go), so a window attached before or after the wake
+// finds its row under the one id. A daemon on a build before that still reports the
+// id the fork was cut from, and a window then draws no ancestry once the row is
+// gone: a name or nothing, as above. And for the reports between the wake's row appearing and its
+// process running, this window still holds the old parked row beside the new one, both named the
+// same: the guard below tells them apart by the old row's conversation.
+//
 // # And a reused name is not ancestry
 //
 // A name goes back to the pool when its session ends, while the ended session
@@ -163,7 +173,9 @@ func (a App) parentName(sessionID string) string {
 	if !ok {
 		return ""
 	}
-	if live, ok := a.fleet.ByName(parent.Name); ok && live.ID != parent.ID {
+	// Another row that is the parent filed earlier - a parked row whose conversation is the
+	// parent's id, still held until the woken process runs - is the same agent, not a reuse.
+	if live, ok := a.fleet.ByName(parent.Name); ok && live.ID != parent.ID && live.Conversation != parent.ID {
 		return ""
 	}
 	return parent.Name

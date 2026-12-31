@@ -95,6 +95,25 @@ func TestAManagerSendKeepsItsMark(t *testing.T) {
 	}
 }
 
+// ManagerSent says yes to the manager's mark alone: not to an operator's send with
+// every other flag, a resume, nor a uuid that is not Wake's.
+func TestManagerSentIsTrueOnlyForTheManagersMark(t *testing.T) {
+	if !ManagerSent(NewMessageSend(MessageManager).ID()) || !ManagerSent(NewMessageSend(MessageManager|MessageSolo).ID()) {
+		t.Error("the manager's send does not read as the manager's")
+	}
+	every := MessageDirect | MessageResumed | MessageTeam | MessageSolo | MessageReconnected | MessageShell | MessageReopened
+	for name, id := range map[string]string{
+		"an operator's send with every other flag": NewMessageSend(every).ID(),
+		"an operator's room send":                  NewMessageSend(MessageDirect).ID(),
+		"a random uuid":                            uuid.NewString(),
+		"nothing":                                  "",
+	} {
+		if ManagerSent(id) {
+			t.Errorf("%s reads as the manager's", name)
+		}
+	}
+}
+
 // A message written again is one more target of the send it was: the same send
 // and flags, a uuid of its own.
 func TestSendOfMintsAnotherTargetOfTheSameSend(t *testing.T) {

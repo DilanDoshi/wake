@@ -517,7 +517,7 @@ func (s *server) closeClients() {
 	s.mu.Unlock()
 
 	for _, c := range clients {
-		c.close()
+		c.closeAfterDrain()
 	}
 }
 
@@ -694,7 +694,7 @@ func (s *server) dispatch(ctx context.Context, c *client, f rpc.Frame) {
 	case rpc.FrameQuit:
 		s.beginQuit(quitStop)
 	case rpc.FrameParkAll:
-		s.beginQuit(quitPark)
+		s.parkAll(c)
 	case rpc.FrameReopen:
 		s.reopen(ctx, c)
 	case rpc.FrameSetMaxAgents:

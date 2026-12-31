@@ -33,8 +33,13 @@ file up and writes them (**`--undo`** removes exactly what it added); for iTerm2
 Terminal.app it prints the steps. It then lists which clicks your terminal gives Wake and, on a terminal,
 offers to check them. **`--check-clicks`** runs only that check: click, Shift-click, Ctrl-click and drag
 in a box, and it reports which arrived and what each is for. It writes nothing and touches no fleet, and
-`⌃C⌃C` leaves it. **`--yes`** skips the confirmation and the offer, so it is the unattended form;
-`--check-clicks` takes neither `--yes` nor `--undo`. See [the mouse](03-keyboard.md#the-mouse).
+`⌃C⌃C` leaves it. **`--check-paste`** asks you to copy an image and paste it with `⌘V`, then to press
+`⌃V`, and reports what your terminal sent for each and what Wake does with it; it reads no clipboard and
+writes nothing either. **`--yes`** skips the confirmation and the offer, so it is the unattended form;
+`--check-clicks` and `--check-paste` take neither `--yes` nor `--undo`, and neither takes the other. A plain run ends by
+saying how to paste an image: with `⌃V` where Wake can read an image off your clipboard (a Mac, or Linux with
+`wl-paste` or `xclip` and a display), and with `⌘V` where your terminal turns the image into a file path.
+See [the mouse](03-keyboard.md#the-mouse).
 
 **`<who>`** is a name or a session id, and a unique prefix of either works — `wake attach syd`, or
 the first few characters of the id `wake status` prints. If a prefix is ambiguous Wake lists the
@@ -502,7 +507,8 @@ Start a draft with `/` or `@` and a menu appears above the conversation with wha
 A flat menu (`@`, `/team`, `/resume`) draws as many rows as the pane has and scrolls under the highlight one row at a
 time; a `/` menu scrolls by entry (below). Either way every match can be reached; the line under it says how many lie `+N above` and `+M below`.
 Past 512 matches the rest are not kept: it adds `+K more - keep typing`. A directory with more than
-512 entries lists the first 512 the filesystem returns and says `listing cut at 512`.
+512 entries lists the first 512 the filesystem returns and says `listing cut at 512 - keep typing`; as you type a
+name it reads again for the names that begin with what you typed, so the one you want is offered wherever it sits.
 
 `↵` takes the highlighted one, so a half-typed skill is completed instead of sent as it stands — unless
 the word is already typed out exactly as offered (`/clear`), when `↵` sends it; the exact word is
@@ -534,8 +540,8 @@ and a team's chat they are those of the agent a leading `@name` addresses, else 
 **The `@` list is names first, then paths**, which is the same order the router reads them in: a live
 agent wins, and anything else is a file. Paths are relative to the session's own directory, one
 directory at a time — `⇥` on a directory steps into it. A big directory is read up to 512 entries
-and the menu says the listing was cut (typing narrows those 512; in a git repository the file search
-reaches the rest). The names appear at once and the
+and the menu says the listing was cut (typing reads it again for the names that begin with what you
+typed, up to 512 of those). The names appear at once and the
 paths a moment later, because the directory is read off the goroutine that draws: a file share that
 has stopped answering costs you the file list and never the window.
 

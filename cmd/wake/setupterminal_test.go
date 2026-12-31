@@ -9,6 +9,7 @@ import (
 
 	"github.com/DilanDoshi/wake/internal/daemon"
 	"github.com/DilanDoshi/wake/internal/termsetup"
+	"github.com/DilanDoshi/wake/internal/testtmp"
 )
 
 // clearDetectionEnv neutralises every environment variable termsetup.Detect
@@ -345,7 +346,7 @@ func TestSetupTerminalCreatesNoFleetDirectory(t *testing.T) {
 	// path length check before ever reaching the MkdirAll this test exists to
 	// catch - which is a false pass for an unrelated reason, not evidence the
 	// fix works. tempSocket (main_test.go) documents the same constraint.
-	home, err := os.MkdirTemp("", "waketh")
+	home, err := testtmp.New(testtmp.Home)
 	if err != nil {
 		t.Fatal(err)
 	}

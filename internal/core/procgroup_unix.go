@@ -18,6 +18,14 @@ import (
 	"os"
 	"os/exec"
 	"syscall"
+	"time"
+)
+
+const (
+	// groupZombieWait is how long KillGroup waits on a group that answers EPERM, and groupZombieStep the look between.
+	// Measured settles are 0.1 to 77 ms at a load of 66 (BUG-122).
+	groupZombieWait = 250 * time.Millisecond
+	groupZombieStep = groupZombieWait / 50
 )
 
 // setProcessGroup puts the child in a new process group it leads, so
@@ -132,14 +140,65 @@ func processGroup(cmd *exec.Cmd) int {
 // init's, and the caller's own group would take down the daemon, its terminal
 // job and every session it had just started. A stale or truncated roster entry
 // is a realistic way to arrive here with any of them.
+//
+// **It waits out an EPERM** (BUG-113, BUG-122): macOS answers EPERM, not ESRCH, for a group whose every member is a
+// zombie - a SIGKILLed tree for the moments before its new parent reaps it, which is where every sweep of an agent's own
+// group lands - and success for a group with one member it may signal. It looks again every groupZombieStep for at most
+// groupZombieWait, then reports what it has: EPERM also means a member Wake may not signal (a `sudo cmd &`), so it is
+// never taken for "gone". It may block that long, inside a cmd.Cancel too, so no caller is a draw goroutine.
 func KillGroup(pgid int) error {
+	if err := refuseGroup(pgid); err != nil {
+		return err
+	}
+	err := signalGroup(pgid, syscall.SIGKILL)
+	for deadline := time.Now().Add(groupZombieWait); errors.Is(err, syscall.EPERM) && time.Now().Before(deadline); {
+		time.Sleep(groupZombieStep)
+		err = signalGroup(pgid, syscall.SIGKILL)
+	}
+	return err
+}
+
+// FreezeGroup stops every member of a group where it stands (SIGSTOP), so nothing in it can start another process, and
+// ThawGroup lets it go on (SIGCONT). The grace's end freezes an agent before its last listing (BUG-123). Both share
+// KillGroup's refusals, and a stopped group is still ended by SIGKILL. **Whoever freezes owes a thaw on every way out**
+// (`TestEveryFreezeIsPrecededByADeferredThaw`): a stopped agent nobody kills is worse than the leak. os.ErrProcessDone
+// says nothing was signalled: an empty group, one macOS answers EPERM for, or - for a freeze - one whose leader is gone.
+func FreezeGroup(pgid int) error { return holdGroup(pgid, syscall.SIGSTOP) }
+
+// ThawGroup is FreezeGroup undone; see there.
+func ThawGroup(pgid int) error { return holdGroup(pgid, syscall.SIGCONT) }
+
+func holdGroup(pgid int, sig syscall.Signal) error {
+	if err := refuseGroup(pgid); err != nil {
+		return err
+	}
+	// A group nothing leads is nobody's to name (world.go), and it is already orphaned, so the kernel's hang-up of an
+	// orphaned stopped group would never come for it and the next daemon's reaper, which needs a live leader, would skip
+	// it: stopped, it could stay so for good if this daemon died. A leader's pid is its group's.
+	if sig == syscall.SIGSTOP && syscall.Kill(pgid, 0) != nil {
+		return os.ErrProcessDone
+	}
+	err := signalGroup(pgid, sig)
+	if errors.Is(err, syscall.EPERM) {
+		return os.ErrProcessDone
+	}
+	return err
+}
+
+// refuseGroup is the four ids no signal to a group may be sent to; see KillGroup.
+func refuseGroup(pgid int) error {
 	if pgid <= 1 {
 		return fmt.Errorf("refusing to signal process group %d", pgid)
 	}
 	if pgid == syscall.Getpgrp() {
 		return fmt.Errorf("refusing to signal process group %d: it is Wake's own", pgid)
 	}
-	return killGroupError(syscall.Kill(-pgid, syscall.SIGKILL))
+	return nil
+}
+
+// signalGroup is one signal to the group, in killGroupError's vocabulary.
+func signalGroup(pgid int, sig syscall.Signal) error {
+	return killGroupError(syscall.Kill(-pgid, sig))
 }
 
 // killGroupError puts a kill(2) result into the vocabulary os/exec's cancel

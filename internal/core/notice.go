@@ -115,4 +115,10 @@ const (
 	// a directory the fleet had no agent in (owner's 2026-12-19 ruling), read off
 	// the manager's own spawn_agent answer (ManagerStart), never off a frame.
 	NoticeManagerStarted Notice = "manager_started"
+
+	// NoticeSendFailed is main chat's line for a SendMessage it drew from the call
+	// that came back refused, or with anything but the delivery receipt: Text is
+	// what the result said. Authored above the airlock, never decoded from a frame
+	// (internal/ui/sendfailed.go).
+	NoticeSendFailed Notice = "send_failed"
 )

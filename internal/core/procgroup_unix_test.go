@@ -338,6 +338,9 @@ func waitForPid(t *testing.T, path string) int {
 // moment finish reaps: the pid must be captured while the process exists and
 // kept after it does not.
 func TestSessionReportsTheGroupItCanBeReapedByEvenAfterItEnds(t *testing.T) {
+	// The default helper ends within moments of its turn, which a loaded machine can
+	// outlast before the group is asked about; idle holds it until stdin closes.
+	t.Setenv("WAKE_HELPER_SCRIPT", "idle")
 	s := startFake(t, Config{SessionID: "s1", Dir: t.TempDir()})
 
 	pgid := s.Pgid()
@@ -354,6 +357,9 @@ func TestSessionReportsTheGroupItCanBeReapedByEvenAfterItEnds(t *testing.T) {
 		t.Fatalf("Pgid() = %d, which is Wake's own process group", pgid)
 	}
 
+	if err := s.Stop(); err != nil {
+		t.Fatalf("Stop: %v", err)
+	}
 	drain(s)
 
 	if after := s.Pgid(); after != pgid {

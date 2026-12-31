@@ -134,6 +134,7 @@ func (a App) mcp(arg string) (App, tea.Cmd) {
 		notice.Report(mcpNotLive, agentPrefix, agent.Name, agent.State)
 		return a, nil
 	}
+	a = a.closeMenus() // one menu at a time
 	a.mcpUI.menu = MCPMenu{Session: agent.ID, Name: agent.Name, Pane: a.focus}
 	return a, a.write(mcpFailed, rpc.Frame{Kind: rpc.FrameMCPList, SessionID: agent.ID})
 }

@@ -93,11 +93,20 @@ func (s *server) runPRAsk(ctx context.Context, c *client, req string, prs []rpc.
 			c.enqueue(rpc.Frame{Kind: rpc.FramePRStatusReply, RequestID: req, PRAnswer: &a})
 		}
 	}
+	answered := make([]bool, len(prs)) // each goroutine writes its own slot; wg.Wait orders the reads after
+	for i, pr := range prs {
+		if final, ok := s.prBook.final(pr); ok { // needs no gh: merged and closed are never asked again
+			final.Repo, final.Num = pr.Repo, pr.Num
+			reply(final)
+			answered[i] = true
+		}
+	}
 	gh, err := exec.LookPath("gh")
 	if err != nil {
 		for _, release := range stamps {
 			release()
 		}
+		s.replayStale(reply, prs, answered)
 		reply(rpc.PRAnswer{Last: true, Problem: rpc.PRProblemMissing})
 		return
 	}
@@ -106,9 +115,7 @@ func (s *server) runPRAsk(ctx context.Context, c *client, req string, prs []rpc.
 	run := &prRun{}
 	var wg sync.WaitGroup
 	for i, pr := range prs {
-		if final, ok := s.prBook.final(pr); ok {
-			final.Repo, final.Num = pr.Repo, pr.Num
-			reply(final)
+		if answered[i] {
 			continue
 		}
 		wg.Add(1)
@@ -116,6 +123,7 @@ func (s *server) runPRAsk(ctx context.Context, c *client, req string, prs []rpc.
 			defer wg.Done()
 			if ans, asked := s.askGitHub(ctx, gh, pr, run); asked {
 				reply(ans)
+				answered[i] = true
 			} else {
 				stamps[i]()
 			}
@@ -125,8 +133,24 @@ func (s *server) runPRAsk(ctx context.Context, c *client, req string, prs []rpc.
 	end := rpc.PRAnswer{Last: true}
 	if run.signedOut.Load() {
 		end.Problem = rpc.PRProblemAuth
+		s.replayStale(reply, prs, answered)
 	}
 	reply(end)
+}
+
+// replayStale answers each pull request the ask got no answer for from what the book last held of it, marked
+// Stale: gh cannot be asked, and a row that read GitHub's answer a moment ago should not read nothing. The book
+// is not written (BUG-111).
+func (s *server) replayStale(reply func(rpc.PRAnswer), prs []rpc.PR, answered []bool) {
+	for i, pr := range prs {
+		if answered[i] {
+			continue
+		}
+		if ans, ok := s.prBook.last(pr); ok {
+			ans.Repo, ans.Num, ans.Stale = pr.Repo, pr.Num, true
+			reply(ans)
+		}
+	}
 }
 
 // askGitHub runs gh for one pull request under the daemon's slots and keeps what it says. asked is false when it

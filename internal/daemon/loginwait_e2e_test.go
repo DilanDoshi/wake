@@ -45,8 +45,10 @@ func fakeAuthStatus() int {
 	if os.Getenv(core.EnvAPIKey) != "" {
 		noteFakeLine(".keyset") // the look ran with a credential from the environment
 	}
-	noteFakeLine(".asked") // last, so a test that waits for it sees the rest
+	// Read before the look is counted: a login file made on seeing look n must not
+	// change what look n said.
 	signedIn := loginReadable()
+	noteFakeLine(".asked") // last, so a test that waits for it sees the rest
 	out, _ := json.Marshal(map[string]any{"loggedIn": signedIn, "authMethod": map[bool]string{true: "claude.ai", false: "none"}[signedIn]})
 	fmt.Println(string(out))
 	if !signedIn {
@@ -104,7 +106,9 @@ func awaitLooks(t *testing.T, loginFile string, n int) {
 // "continue": the daemon looks again, and writes it once, when they can.
 func TestALoginsResumeWaitsUntilTheNewLoginReads(t *testing.T) {
 	compressLoginWaits(t)
-	loginWaits = []time.Duration{300 * time.Millisecond, 300 * time.Millisecond, 300 * time.Millisecond, 300 * time.Millisecond}
+	// The second wait is the time the test has, after seeing look 2, to make the login
+	// before look 3 reads it.
+	loginWaits = []time.Duration{300 * time.Millisecond, 1500 * time.Millisecond, 1500 * time.Millisecond, 1500 * time.Millisecond}
 	loginFile := filepath.Join(t.TempDir(), "login")
 	t.Setenv(fakeLoginFileEnv, loginFile)
 	c, dir := limitedFleet(t, noResetNamed)

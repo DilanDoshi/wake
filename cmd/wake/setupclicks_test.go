@@ -92,9 +92,9 @@ func TestCheckClicksIsRefusedWithYesAndWithUndo(t *testing.T) {
 	}
 }
 
-func TestAnUnknownFlagNamesTheThreeThatExist(t *testing.T) {
+func TestAnUnknownFlagNamesTheOnesThatExist(t *testing.T) {
 	_, err := setupTerminalFlags([]string{"--force"})
-	for _, want := range []string{"--yes", "--undo", "--check-clicks"} {
+	for _, want := range []string{"--yes", "--undo", "--check-clicks", "--check-paste"} {
 		if err == nil || !strings.Contains(err.Error(), want) {
 			t.Errorf("the refusal does not name %s: %v", want, err)
 		}
@@ -458,7 +458,7 @@ func shortHome(t *testing.T) string {
 }
 
 // The keys half too: the reload hint, a multiplexer's warning, a terminal's manual
-// steps (Terminal.app's is one sentence of 298 cells) fit the window, and the lines
+// steps (Terminal.app's first is one sentence of 298 cells) fit the window, and the lines
 // to paste into a config are printed whole however narrow it is.
 func TestTheKeysHalfFitsTheTerminalsWidthAndKeepsItsConfigLinesWhole(t *testing.T) {
 	for _, tc := range []struct{ name, term, tmux string }{
@@ -539,6 +539,42 @@ func TestAPathWithSpacesInASentenceIsKeptWhole(t *testing.T) {
 		// Past the path the sentence goes on as words, not as one word it swallowed.
 		if width > 0 && width < 90 && !strings.Contains(out.String(), path+":\n") {
 			t.Errorf("at %d the words after the path did not wrap onto their own row:\n%s", width, out.String())
+		}
+	}
+}
+
+// The verb ends by saying how to paste an image, after the keys and the clicks, and only
+// then: not for an undo or a check, which have their own say. Where Wake cannot read an
+// image off this machine's clipboard it says so and does not send the person to Ctrl+V.
+func TestSetupTerminalEndsBySayingHowToPasteAnImage(t *testing.T) {
+	for _, readable := range []bool{true, false} {
+		scratchTerminal(t, "ghostty")
+		installFakeCheck(t, false)
+		old := clipboardImageReadable
+		clipboardImageReadable = func() bool { return readable }
+		t.Cleanup(func() { clipboardImageReadable = old })
+		var out bytes.Buffer
+		if err := runSetupTerminal([]string{"--yes"}, strings.NewReader(""), &out); err != nil {
+			t.Fatal(err)
+		}
+		s := out.String()
+		clicks, paste := strings.Index(s, "clicks in Ghostty"), strings.Index(s, "pasting an image")
+		if clicks < 0 || paste < clicks {
+			t.Errorf("readable %v: the paste note does not follow the clicks:\n%s", readable, s)
+		}
+		if !strings.HasSuffix(strings.TrimSpace(s), termsetup.PasteNote(readable)) {
+			t.Errorf("readable %v: the paste note is not the last thing said:\n%s", readable, s)
+		}
+		for _, args := range [][]string{{"--undo"}, {"--check-clicks"}, {"--check-paste"}} {
+			out.Reset()
+			installFakeCheck(t, true)
+			installFakePasteCheck(t, true)
+			if err := runSetupTerminal(args, strings.NewReader(""), &out); err != nil {
+				t.Fatal(err)
+			}
+			if strings.Contains(out.String(), "pasting an image") {
+				t.Errorf("%v said how to paste an image:\n%s", args, out.String())
+			}
 		}
 	}
 }

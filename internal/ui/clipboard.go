@@ -261,14 +261,22 @@ func linuxClipboardTool(env func(string) string, look func(string) (string, erro
 		{"DISPLAY", []string{"xclip", "-selection", "clipboard"}},
 		{"DISPLAY", []string{"xsel", "--clipboard", "--input"}},
 	} {
-		if env(c.display) == "" {
-			continue
-		}
-		if _, err := look(c.argv[0]); err == nil {
+		if hasDisplayTool(env, look, c.display, c.argv[0]) {
 			return c.argv
 		}
 	}
 	return nil
+}
+
+// hasDisplayTool is whether this session has the display a clipboard tool
+// serves (its environment variable is set) and the tool is installed. Reading
+// the clipboard (clipboardimage.go) picks its tool by the same test.
+func hasDisplayTool(env func(string) string, look func(string) (string, error), display, program string) bool {
+	if env(display) == "" {
+		return false
+	}
+	_, err := look(program)
+	return err == nil
 }
 
 // run feeds text to a command's stdin, bounded so a clipboard tool that hangs

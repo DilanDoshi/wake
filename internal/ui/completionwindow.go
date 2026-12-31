@@ -76,9 +76,8 @@ func (c completion) View(width int) string {
 // keyLine is the menu's own advertisement, with what the window leaves out folded
 // into it, and which way - two rows for that would be a row per menu spent on
 // chrome. Below is what ↓ reaches; more is what only typing does (matches past
-// the ceiling, names git never indexed). A listing the read cut says so, and
-// does not ask for typing: typing narrows the 512 entries read, it never reads
-// the rest.
+// the ceiling, names git never indexed). A listing the read cut says so and asks
+// for typing, which reads the directory again for the prefix typed (BUG-97).
 func (c completion) keyLine() string {
 	below := len(c.offers) - c.top - c.drawn()
 	counts := []string{countWords(c.top, below)}
@@ -89,7 +88,7 @@ func (c completion) keyLine() string {
 		counts = append(counts, "+"+strconv.Itoa(c.more)+" more")
 	}
 	line := joinedWords(" · ", counts...)
-	if c.more > 0 {
+	if c.more > 0 || c.cut {
 		line = joinedWords(" - ", line, keepTyping)
 	}
 	if line == "" {

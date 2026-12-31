@@ -53,13 +53,15 @@ func TestARefocusOffersWhatHappenedAndLTakesYouToWhereYouLeftOff(t *testing.T) {
 		t.Fatalf("the picker names no agent or its last words.\n%s", s.dump())
 	}
 
+	// One whole frame: the rule shows as the view reaches it, while the picker's rows may
+	// not be repainted yet.
 	s.send("l")
-	s.await(lastReadMark)
-	if strings.Contains(s.text(), "while you were away") {
-		t.Errorf("l left the picker open.\n%s", s.dump())
-	}
-	if row := rowIn(s.lines(), "main chat"); row >= 0 {
-		if box := s.lines()[row+1]; strings.Contains(box, "│ > l") {
+	frame := s.awaitFrame("the picker closed on the rule", func(rows []string) bool {
+		text := strings.Join(rows, "\n")
+		return strings.Contains(text, lastReadMark) && !strings.Contains(text, "while you were away")
+	})
+	if row := rowIn(frame, "main chat"); row >= 0 {
+		if box := frame[row+1]; strings.Contains(box, "│ > l") {
 			t.Errorf("the l was typed into the draft.\n%s", s.dump())
 		}
 	}

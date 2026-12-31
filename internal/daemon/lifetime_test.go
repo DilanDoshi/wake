@@ -46,17 +46,28 @@ func TestFinalLiveSessionRetiringAfterTheLastClientEndsTheDaemon(t *testing.T) {
 
 // Removing the completePark-side empty-exit check must leave the first daemon
 // alive. Clearing the book on that exit must make the second report empty.
+//
+// The client leaves only once the agent has seen its stdin close, i.e. the park was read:
+// a client that closes at once can lose the frame to the daemon's writer hanging up first.
+// The agent then ends on the test's say, after the client is gone. The wait is for the
+// exit itself, so it is bounded only by the failure bound, testTimeout.
 func TestParkedOnlyDaemonEndsAndItsBookSurvivesTheRestart(t *testing.T) {
-	fakeClaudeOnPath(t, "")
+	fakeClaudeOnPath(t, "exitgated")
+	gate := filepath.Join(t.TempDir(), "gate")
+	t.Setenv(fakeExitGateEnv, gate)
 	socket := tempSocket(t)
 	first := startDaemonOn(t, socket)
 	c := attach(t, socket)
 	c.spawn(idAlpha, "sydney")
 	c.awaitEvent(idAlpha, "ready")
 	c.send(rpc.Frame{Kind: rpc.FramePark, SessionID: idAlpha})
+	awaitFile(t, gate+".closed", "the daemon read the park and closed the agent's stdin")
 	c.close()
+	if err := os.WriteFile(gate, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
 
-	if !first.waitForExitWithin(t, 3*time.Second) {
+	if !first.waitForExitWithin(t, testTimeout) {
 		t.Fatal("the only live session completed a park with no clients, but the parked-only daemon stayed alive")
 	}
 

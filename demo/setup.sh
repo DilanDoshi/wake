@@ -42,8 +42,9 @@ ln -sf "$here/agent/claude" "$work/bin/claude"
 ( cd "$root" && go build -buildvcs=false -o "$work/bin/wake" ./cmd/wake )
 
 # A scratch HOME for the whole recording. Wake reads conversations back from
-# $HOME/.claude/projects, so this both gives the fake somewhere to journal and
-# guarantees nothing of the operator's real Claude data can reach the camera.
+# $HOME/.claude/projects (or $CLAUDE_CONFIG_DIR/projects, which env.sh clears), so
+# this both gives the fake somewhere to journal and guarantees nothing of the
+# operator's real Claude data can reach the camera.
 #
 # Named `claudehome` rather than `home` because internal/core's corpus guard
 # matches a unix home path with an owner attached, tree-wide, to catch a leaked
@@ -70,7 +71,7 @@ export HARBOR="$harbor"
 export PS1="%F{244}harbor%f %F{209}\$%f "
 export WAKE_FRIEND_ART=blocks COLORTERM=truecolor
 for v in \$(env | sed -n 's/^\\(CMUX[A-Za-z0-9_]*\\)=.*/\\1/p'); do unset "\$v"; done
-unset XDG_CONFIG_HOME TERM_PROGRAM TERM_PROGRAM_VERSION GHOSTTY_RESOURCES_DIR GHOSTTY_SURFACE_ID GHOSTTY_BIN GHOSTTY_SHELL_FEATURES KITTY_WINDOW_ID WEZTERM_PANE TMUX STY
+unset CLAUDE_CONFIG_DIR XDG_CONFIG_HOME TERM_PROGRAM TERM_PROGRAM_VERSION GHOSTTY_RESOURCES_DIR GHOSTTY_SURFACE_ID GHOSTTY_BIN GHOSTTY_SHELL_FEATURES KITTY_WINDOW_ID WEZTERM_PANE TMUX STY
 wake() { "$here/shiftkeys.py" wake "\$@"; }
 EOF
 

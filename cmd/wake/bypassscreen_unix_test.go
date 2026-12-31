@@ -24,11 +24,15 @@ const (
 	escapeKeyByte = "\x1b"
 )
 
-// cycleTo presses ⇧⇥ until the bar says want, in at most len(modes) presses.
+// cycleTo presses ⇧⇥ once and waits for one more bar to say want. Counted, not looked for:
+// main chat's bar reads auto throughout, so a wait for auto returns before the receipt and
+// the next press can reach the socket ahead of this one's write.
 func (s *screen) cycleTo(want string) {
 	s.t.Helper()
+	bar := "permissions: " + want
+	n := strings.Count(strings.Join(s.settle(), "\n"), bar) + 1
 	s.send(shiftTab)
-	s.await("permissions: " + want)
+	s.awaitCount(bar, n)
 }
 
 func TestAnOptedInAgentReachesPlanAndBypassOnlyThroughTheConfirms(t *testing.T) {
@@ -150,6 +154,7 @@ func TestAnAgentThatDidNotOptInIsNeverOfferedTheConfirm(t *testing.T) {
 
 	s := startWakeInAConversation(t, 260, 44)
 	s.await("bypass allowed: false")
+	s.awaitManagerRow() // main chat's bar, which cycleTo counts, is the manager's
 	s.await("permissions: auto")
 	// auto → default → acceptEdits → plan → auto, twice round: never a confirm.
 	for _, want := range []string{"default", "acceptEdits", "plan", "auto", "default", "acceptEdits", "plan", "auto"} {
