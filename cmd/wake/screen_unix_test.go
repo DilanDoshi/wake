@@ -436,6 +436,15 @@ func (s *screen) awaitFrame(what string, ok func(rows []string) bool) []string {
 	return nil
 }
 
+// awaitAgentRow waits for a named agent's roster row on a whole frame. Not for its name:
+// "starting @robin…" is drawn on the keypress, before the daemon has started anything.
+func (s *screen) awaitAgentRow(name string) {
+	s.t.Helper()
+	s.awaitFrame(name+"'s roster row", func(rows []string) bool {
+		return slices.Contains(rosterNamesIn(rows), name)
+	})
+}
+
 // awaitManagerRow waits for the manager's row on a whole frame; before it,
 // `/manager` reads "none" and spawns a second one, which the daemon refuses.
 func (s *screen) awaitManagerRow() {
