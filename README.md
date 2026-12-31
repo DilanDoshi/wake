@@ -141,6 +141,7 @@ wake upgrade            install the newest release over this one
 wake --version          which build you have
 wake manager            start the manager from a shell (a fleet seats one by default)
 wake status             what is running, and each agent's teams (`--team <name>`: one team's members)
+wake pin "<text>"       for an agent: pin one line above your message box; --clear takes its own down
 wake stop               stop every session and the daemon, forget what was parked, and remove the fleet — the most final verb
 ```
 
@@ -163,7 +164,7 @@ Flags on the verbs that start a session (`new`, `manager`):
 **Slash commands**
 
 - `/new` takes `--worktree`, `--add-dir`, `--debug-file`, `--debug`, `--max-budget-usd`, `--fallback-model` and `--bypass-permissions` too (`--effort` and `--model` are `/effort` and `/model`).
-- The other slash commands are `/resume`, `/park`, `/pause`, `/name`, `/task`, `/color`, `/team`, `/quit`, `/adopt`, `/mcp`, `/login`, `/reauth`, `/manager`, `/manager-stop`, `/board`, `/workflows`, `/status`, `/usage`, `/prs`, `/groupchat-filter`, `/groupchat-fold`, `/timestamps`, `/since`, `/away`, `/sent`, `/wake-name`, `/wake-help`, `/jump`, `/search`, `/fork`, `/chat`, `/friends` and `/ping`.
+- The other slash commands are `/resume`, `/park`, `/pause`, `/name`, `/task`, `/color`, `/team`, `/quit`, `/adopt`, `/mcp`, `/login`, `/reauth`, `/manager`, `/manager-stop`, `/board`, `/workflows`, `/status`, `/usage`, `/prs`, `/groupchat-filter`, `/groupchat-fold`, `/timestamps`, `/since`, `/away`, `/sent`, `/unpin`, `/wake-name`, `/wake-help`, `/jump`, `/search`, `/fork`, `/chat`, `/friends` and `/ping`.
 - `/effort` and `/model` configure the session they are addressed to. Bare, each opens a box over the message box in the jump box's shape: `/model` lists the models by version, each with the full id it sends beside it (Opus 5.6, Opus 5.5, Sonnet 5.6, Sonnet 5.5, Haiku 5.5, Fable 5.2), then `default` and `opusplan`; `/effort` lists claude's seven levels. The agent's current one is ticked and the cursor starts on it, typing narrows the list, and on `/model` what you typed is a last row, `as typed`, so a model released after your Wake needs no update. With an argument (`/model opus`, `/effort max`) the command reaches the agent as typed.
 - `/jump [filter]` is `⌃F`.
 - `/search [words]` finds words in any agent's current conversation, newest message first, in a box like the jump box: every word must be in one message, `↵` opens the agent in a new column on the message (`⌃B` below, `⌃D` here), and `⎋` stops the reading. The pane it opens is not following the newest message and says so in a `… newer messages not loaded` line; scrolling to its bottom or clicking that line goes back to the newest page.
@@ -224,6 +225,7 @@ Flags on the verbs that start a session (`new`, `manager`):
 - A window the terminal reports as unfocused draws no caret and no focus colour, so it no longer claims "type here", and its animations (the working line's shimmer and spinner, the friend, the counting seconds) step once a second instead of twenty times, which is most of what a window with agents working, left in the background, costs. Messages draw as they arrive; a refocus, or a key typed in that window, brings the fast steps back at once.
 - A `/loop`'s wakeup is no longer drawn as your turn when a conversation is reopened.
 - A subagent that hands its report back early says "finished" once.
+- An agent can pin one short line above your message box by running `wake pin "<text>"` in its shell (the note every agent starts with says how; `wake pin --clear` takes its own down), for what you must not miss: a decision it needs from you. The newest pin is a three-row box, up to three older ones are one-row strips, and the rest fold into `⚑ +N more`. Main chat shows everyone's pins, a team's chat its members', a conversation its own agent's, and an agent with a pin wears `⚑` in the sidebar. A click on a pin's `✕`, `/unpin` (the newest this pane shows) or `/unpin all` dismisses it for every window. Pins live in the daemon's memory: a `⌃C` park keeps them, `⌃Q` and a reopen start with none.
 
 **Usage limits and lost connections**
 
