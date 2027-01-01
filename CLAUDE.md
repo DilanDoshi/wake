@@ -1740,9 +1740,10 @@ first, and read it.
     ```
 - Conventional commits (`feat:`, `fix:`, `refactor:`, `docs:`, `test:`, `chore:`, `perf:`, `ci:`);
   branches are `<type>/<kebab-description>` (`fix/`, never `bugfix/`).
-- **Every new worktree is created inside the repo, at `.worktrees/<name>`** (gitignored) — by you or
-  any agent that runs `git worktree add`. Never outside the repo directory: not `$HOME`,
-  `~/Documents`, `/tmp` or beside the repo. Remove with `git worktree remove` after merge.
+- **A new worktree is created inside the repo, at `.worktrees/<name>` (gitignored), or in the operator's
+  own work folder outside the repo when the brief names one** — by you or any agent that runs
+  `git worktree add`. Nowhere else: not `$HOME` itself and not `/tmp`. Remove with
+  `git worktree remove` after merge.
 - **Never add Claude attribution** in commits, PR titles or bodies.
 - **Docs-only commits go straight to `main` and are pushed immediately** so other worktrees see them.
   Read another worktree's notes via `git fetch origin main && git show origin/main:<path>`.
