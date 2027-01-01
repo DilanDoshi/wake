@@ -156,7 +156,7 @@ func roomBlock(ev core.Event, a, to Agent, width int, expanded bool) block {
 	}
 	switch ev.Kind {
 	case core.KindAssistantText:
-		return block{text: agentSaid(ev.Text, a, w, expanded), copied: markdownRows, src: strings.TrimSpace(ev.Text)}
+		return block{text: agentSaid(ev.Text, a, w, expanded, foldKey(ev)), copied: markdownRows, src: strings.TrimSpace(ev.Text)}
 	case core.KindCrossSession:
 		return block{text: crossSaid(ev, a, to, w, expanded)}
 	case core.KindUserText:
@@ -206,14 +206,14 @@ func roomBlock(ev core.Event, a, to Agent, width int, expanded bool) block {
 // height decision and the fold are taken from: a long message is exactly the case
 // glamour's process-global mutex makes expensive, so it is never put through it
 // twice.
-func agentSaid(text string, a Agent, width int, expanded bool) string {
+func agentSaid(text string, a Agent, width int, expanded bool, key string) string {
 	head := speakerStyle(a).MaxWidth(width).Render(speaker(a))
 	body := renderMarkdown(strings.TrimSpace(text), width)
 	rows := renderedRows(body)
 	if expanded || rows <= roomInlineRows {
 		return joinBlock(head, body)
 	}
-	return joinBlock(head, foldWithPointer(body, foldPointer(rows-replyFoldRows, expandKey, replyFoldTail, width), width, replyFoldRows))
+	return joinBlock(head, foldWithPointer(body, foldPointer(rows-replyFoldRows, key, replyFoldTail, width), width, replyFoldRows))
 }
 
 // crossSaid draws a peer's cross-session message: the sender's name-tag with a

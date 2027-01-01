@@ -2,7 +2,8 @@ package ui
 
 // A peer's cross-session message folds past peerFoldRows, in the room and in a
 // conversation, and the pointer under it is the body's own Muted so a fold reads
-// as one colour. ⌃E opens every fold; a click opens one - the room's by its line
+// as one colour. A conversation's ⌃E opens every fold and the room's second ⌃E opens
+// this one; a click opens one - the room's by its line
 // id (roomexpand.go), a conversation's by peerKey through openTool. An agent's long
 // reply folds the room's way too, to replyFoldRows under the same pointer.
 
@@ -78,8 +79,8 @@ func bodyFolds(body string) bool { return renderedRows(body) > peerFoldRows }
 func peerFolds(text string, width int) bool { return bodyFolds(crossSessionBody(text, width)) }
 
 // peerBody is a peer's message as drawn: foldRows of its body.
-func peerBody(text string, width int, expanded bool, key string) string {
-	return foldRows(crossSessionBody(text, width), width, expanded, key)
+func peerBody(text string, width int, expanded bool) string {
+	return foldRows(crossSessionBody(text, width), width, expanded, expandKey)
 }
 
 // foldRows is a drawn body whole when it fits peerFoldRows or is expanded, else its

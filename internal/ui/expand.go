@@ -19,11 +19,11 @@ import (
 )
 
 // toggleExpanded is ⌃E on the pane with the keys: a conversation shows its tool
-// results whole, and the room shows every response it had collapsed into a
-// pointer. Two surfaces fold different things, so ⌃E expands what each one
-// folded - the room learning the DM's affordance, spelled as expand-all so it
-// needs no line cursor the room does not have and no mouse anchor a keystroke
-// would already have cleared.
+// results whole, and the room opens the responses it had collapsed into a
+// pointer, in steps (roomexpand.go). Two surfaces fold different things, so ⌃E
+// expands what each one folded - the room learning the DM's affordance, spelled
+// as a key that needs no line cursor the room does not have and no mouse anchor
+// a keystroke would already have cleared.
 //
 // The focused pane and not the roster's pick, which is what ⌃D, ⌃Y and ⌃B read:
 // expanding is about what is being *read*, and the cursor names an agent that

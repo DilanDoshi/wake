@@ -29,7 +29,8 @@ const (
 	// expandSteps is the presses in one cycle.
 	expandSteps
 
-	// secondKey is how a pointer names the second press, true at whatever step the room is at.
+	// secondKey is how a pointer names the second press of the cycle, whatever step the room
+	// is at; read after the first press, it means one more.
 	secondKey = "2nd " + expandKey
 )
 

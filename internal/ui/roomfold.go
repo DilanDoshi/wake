@@ -12,7 +12,7 @@ import (
 // state file for a view choice (decisions.md, 2026-12-23).
 
 const (
-	roomFoldOn    = "folding is on: a long reply, peer message or command output folds to a few rows in main chat and team chats (⌃E or a click opens one)"
+	roomFoldOn    = "folding is on: a long reply, peer message or command output folds to a few rows in main chat and team chats (a click opens one; ⌃E opens them in steps)"
 	roomFoldOff   = "folding is off: main chat and team chats draw a long reply, peer message or command output whole"
 	roomFoldUsage = "/groupchat-fold takes on or off"
 )

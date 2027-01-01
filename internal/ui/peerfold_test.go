@@ -343,7 +343,7 @@ func TestAFoldedPeerMessageIsOneColourUnderItsHead(t *testing.T) {
 func TestAPeerFoldNeverExceedsItsWidth(t *testing.T) {
 	body := strings.Repeat("an incoming peer message long enough to wrap at any column width ", 6)
 	for _, w := range []int{1, 2, 3, 8, 20, 40} {
-		for i, row := range strings.Split(peerBody(body, w, false, expandKey), "\n") {
+		for i, row := range strings.Split(peerBody(body, w, false), "\n") {
 			if got := lipgloss.Width(row); got > w {
 				t.Errorf("width %d: row %d is %d cells, wider than the column: %q", w, i, got, row)
 			}
