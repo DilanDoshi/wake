@@ -249,7 +249,7 @@ func TestActiveBranch(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			set := ActiveBranch(tc.in)
+			set := ActiveBranch(tc.in).Live
 			for _, w := range tc.want {
 				if !set[w] {
 					t.Errorf("%s: %q missing from the active set", tc.name, w)
@@ -275,7 +275,7 @@ func TestActiveBranchOverTheRecordedRewind(t *testing.T) {
 			nodes = append(nodes, n)
 		}
 	}
-	set := ActiveBranch(nodes)
+	set := ActiveBranch(nodes).Live
 
 	const (
 		liveTarget = "e1a3188f-12d6-4b11-9ba5-86f2a346ac32" // "ok" - the rewind leaf
@@ -329,7 +329,7 @@ func TestFileHistoryLinesAreNeitherNodesNorEvents(t *testing.T) {
 	if history < 5 {
 		t.Fatalf("found %d file-history lines, want the fixture's snapshots and deltas", history)
 	}
-	if got, want := ActiveBranch(all), ActiveBranch(without); !maps.Equal(got, want) || len(got) == 0 {
+	if got, want := ActiveBranch(all).Live, ActiveBranch(without).Live; !maps.Equal(got, want) || len(got) == 0 {
 		t.Errorf("the active branch moved with file-history lines in it: %d nodes, want %d", len(got), len(want))
 	}
 }
@@ -359,7 +359,7 @@ func TestActiveBranchKeepsTheReplacementAfterARewindOnEveryRecordedVersion(t *te
 					nodes = append(nodes, n)
 				}
 			}
-			set := ActiveBranch(nodes)
+			set := ActiveBranch(nodes).Live
 			byText := recordedPrompts(t, lines)
 			for _, word := range tc.live {
 				if !set[byText[word]] {
@@ -424,7 +424,7 @@ func recordedCut(t *testing.T, lines [][]byte) (string, map[string]string) {
 
 // A parent cycle among hops is a malformed transcript, and must end the walk.
 func TestActiveBranchEndsOnACycleOfHops(t *testing.T) {
-	done := make(chan map[string]bool, 1)
+	done := make(chan Branch, 1)
 	go func() { done <- ActiveBranch([]TranscriptNode{att("x", "y"), att("y", "x"), marker("x")}) }()
 	select {
 	case <-done:

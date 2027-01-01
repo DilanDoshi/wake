@@ -5,7 +5,9 @@ package daemon
 // are a transcript message's own uuid, and core.Event carries neither - the
 // UI has no other source for one, since only the daemon reads claude's disk.
 // This reuses history.go's active-branch reconstruction rather than a second
-// walk of the tree.
+// walk of the tree. The turns before a compaction are on that branch for history,
+// but claude cannot rewind to one, so the picker reads the branch through
+// Branch.Rewindable and starts at the compaction's boundary.
 
 import (
 	"bufio"
@@ -57,14 +59,14 @@ func RewindTargets(id string) ([]rpc.RewindTarget, string, error) {
 	}
 	defer func() { _ = f.Close() }()
 
-	active, err := activeBranchOf(f)
+	branch, err := activeBranchOf(f)
 	if err != nil {
 		return nil, "", err
 	}
 	if _, err := f.Seek(0, io.SeekStart); err != nil {
 		return nil, "", err
 	}
-	return livePrompts(f, active)
+	return livePrompts(f, branch)
 }
 
 // rewindTargetsMax bounds how many prompts one reply carries: the tail, not
@@ -81,14 +83,14 @@ const rewindTargetsMax = 100
 //
 // A ring rather than everything-then-slice, liveHistory's own reason: memory
 // stays proportional to the bound rather than to the whole active branch.
-func livePrompts(r io.Reader, active map[string]bool) ([]rpc.RewindTarget, string, error) {
+func livePrompts(r io.Reader, branch core.Branch) ([]rpc.RewindTarget, string, error) {
 	ring := make([]rpc.RewindTarget, 0, rewindTargetsMax)
 	var tip string
 	br := bufio.NewReaderSize(r, 64*1024)
 	for {
 		line, err := readTranscriptLine(br)
 		if len(line) > 0 {
-			if t, started, ok := promptTarget(line, active); ok {
+			if t, started, ok := promptTarget(line, branch); ok {
 				tip = t.UUID
 				if !started {
 					ring = append(ring, t)
@@ -97,7 +99,7 @@ func livePrompts(r io.Reader, active map[string]bool) ([]rpc.RewindTarget, strin
 						ring = ring[1:]
 					}
 				}
-			} else if cmd, ok := localCommandTip(line, active); ok {
+			} else if cmd, ok := localCommandTip(line, branch); ok {
 				tip = cmd
 			}
 		}
@@ -129,9 +131,9 @@ func livePrompts(r io.Reader, active map[string]bool) ([]rpc.RewindTarget, strin
 // the tip. So is a message the manager sent: the operator typed none of it, and
 // claude counts it. A turn it started for a task notification or an isMeta wakeup is not
 // (Event.Uncounted): no recording shows claude counts one, so the tip stays where it was.
-func promptTarget(line []byte, active map[string]bool) (t rpc.RewindTarget, started, ok bool) {
+func promptTarget(line []byte, branch core.Branch) (t rpc.RewindTarget, started, ok bool) {
 	node, ok := core.DecodeTranscriptNode(line)
-	if !ok || !active[node.UUID] {
+	if !ok || !branch.Rewindable(node.UUID) {
 		return rpc.RewindTarget{}, false, false
 	}
 	events, err := core.DecodeTranscriptLine(line)
@@ -166,10 +168,10 @@ func promptTarget(line []byte, active map[string]bool) (t rpc.RewindTarget, star
 // localCommandTip is the uuid of a built-in local command's invocation on the
 // active branch: no prompt and no target, but a turn claude counts, so a rewind
 // that declares an earlier tip is refused as an "unseen later turn" (2.1.347).
-func localCommandTip(line []byte, active map[string]bool) (string, bool) {
+func localCommandTip(line []byte, branch core.Branch) (string, bool) {
 	if !core.IsLocalCommandRecord(line) {
 		return "", false
 	}
 	node, ok := core.DecodeTranscriptNode(line)
-	return node.UUID, ok && active[node.UUID]
+	return node.UUID, ok && branch.Rewindable(node.UUID)
 }
