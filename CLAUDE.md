@@ -1118,10 +1118,17 @@ One line each; the full argument is in the named file or `docs/notes/decisions.m
 - **An agent's long reply folds as a peer's message does** (owner's 2026-12-23 ask): taller than `roomInlineRows` (24 rows at
   the pane's width) it keeps `replyFoldRows` (6) under `⤷ +N lines · ⌃E or click to expand · ⌃D open DM`, the one
   pointer `peerfold.go` draws (`foldPointer`; the `⌃D` hint goes whole or not at all in a pane too narrow for it), and
-  counts lines, never tokens. `⌃E` or a click opens it in place and a click folds it back. **`/groupchat-fold on|off`** (bare
+  counts lines, never tokens. The first `⌃E` or a click opens it in place and a click folds it back. **`/groupchat-fold on|off`** (bare
   flips; default on) is this window's switch for every fold in main chat and every team chat, a peer's message and a
   `!cmd`'s output with them: off, nothing folds, a click and `⌃E` open nothing and no peer line wears the relays mark; either way, what `⌃E` or a click had opened
   is dropped. Never written (`roomfold.go`, `decisions.md` 2026-12-23).
+- **`⌃E` in main chat and every team chat takes three presses** (owner's 2027-01-01 ruling): the first opens what agents said to
+  the operator (a long reply, and a `!cmd`'s output, which is the operator's own), the second opens the messages agents sent each other too,
+  the third folds it all back and drops what a click opened. `Room.step` (`expandStep`, `roomexpand.go`) is the one state, and
+  `foldOpensAt` the one table that says which press opens a kind: `cycleExpand`, a line arriving under a step (`renderAll`,
+  `appendLine`) and a fold's pointer words all read it, so a peer message's pointer says `2nd ⌃E or click to expand`. Strictly three
+  presses, even with no peer fold held; `/groupchat-fold off` still makes `⌃E` do nothing. A conversation is unchanged (one press).
+  `decisions.md` (2027-01-01).
 - **Peer cross-session messages** show in the room as `↪ sender → recipient`
   (`--replay-user-messages`; `core.KindCrossSession`). The envelope is recognised only on *string*
   content, so pasted text can't forge one. A sender's Claude Code appends a relays-others paragraph to a peer's message once it
@@ -1130,7 +1137,7 @@ One line each; the full argument is in the named file or `docs/notes/decisions.m
   peer line's head carries a muted `· may relay others' content`, whole or not at all, only where the message is open
   (`decisions.md` 2026-12-16). DM replays of Wake's own sends are dropped. A message
   past three rows folds to them in the room and a conversation, under a pointer in the body's own
-  Muted; `⌃E` or a click opens it (`peerfold.go`). **A conversation draws its own agent's
+  Muted; in a conversation `⌃E` or a click opens it, in the room the second `⌃E` or a click (`peerfold.go`). **A conversation draws its own agent's
   `SendMessage` the same way**, `↪ <agent> → <recipient>` and the words, every pane (`dm_blocks.go`'s
   `sentBlock`; a delivered send's receipt is hidden, a failed one's error shows), and the room draws any
   agent's send to a session outside the fleet (`observe.go`'s `withSend`) **and says under it when its result is a refusal

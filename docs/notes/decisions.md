@@ -9519,3 +9519,26 @@ for the pin for now". An agent runs `wake pin "<text>"` through its own Bash too
 - **Not in this change**: an operator `/pin`, a manager tool to pin (it would be a `pin_message` on its MCP, with its own verdict), persistence,
   and a pin on the board's tiles.
 
+
+## 2027-01-01 — `⌃E` in main chat and team chats takes three presses: replies, then messages between agents, then fold (the owner, via wake-orch)
+
+The owner's words: "CTRL E SHOULD HAVE TWO MODES, ONE THAT EXPANDS AGENT TO AGENT MESSAGES (SECOND E ALONG WITH OTHER MESSAGE) AND FIRST
+CTRL E DOES JUST MESSAGES THAT AGENTS OUTPUT TO USER". Until then one `Room.expandAll` bool opened every fold at once and a second press
+folded them all.
+
+- **Three presses.** The first opens what agents said to the operator; the second opens the messages agents sent each other too, so
+  everything is open; the third folds everything and drops what a click opened, as the second press did. A click still opens one line, and
+  the reader's place survives it. A card's description still comes before all of this; `/groupchat-fold off` still means `⌃E` does nothing.
+- **One state, one table.** `Room.step` (`expandStep`: folded, replies, all) replaces the bool, and `foldOpensAt` says which step opens a
+  kind of fold. `cycleExpand`, the render of every held line, a line arriving under a step and a pointer's key words all read that table,
+  so none of them can disagree. An event past the press that opens its kind lands open; one before it lands folded.
+- **Strictly three.** The second press does nothing visible in a room with no peer fold held. A cycle whose length depends on what is held
+  would need a scan of every held line on a keypress, and a press that sometimes skips a step is the one the reader cannot predict (wake-orch's
+  pick, 2027-01-01).
+- **A `!cmd`'s output opens on the first press**: it is the operator's own command's output, not a message between agents, so the second press
+  stays "messages between agents". One line in `foldOpensAt` moves it.
+- **The words.** A peer message's pointer in main chat and team chats reads `⤷ +N lines · 2nd ⌃E or click to expand` - true at whichever step
+  the room is at, where "⌃E twice" is wrong after one press. A reply's and a bang's pointer stay `⌃E or click to expand`; a conversation's
+  peer message keeps `⌃E or click to expand`, since a conversation is unchanged. `peerFoldFormat` takes the key as an argument.
+- **A conversation is unchanged** for now: `DM.expanded` is still one flag over tool results and peer messages. The owner has not said
+  whether it takes the same two steps; if it does, it reuses `expandStep` and a table of its own.
