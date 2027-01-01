@@ -7418,6 +7418,10 @@ transcript's start (`decisions.md`, 2026-12-17). Left out on purpose:
   `FleetSocketPath` under `tempHome` at the longest fleet name the tests bind (+50 at the widest name, certifying a `$TMPDIR` of 53), and a budget for `cmd/wake`'s scratch HOMEs
   (`testtmp.Widest(testtmp.Home)` is 20 bytes, so +53 there) once it is measured.
 
+## FROM `fix/quit-grace-late-turn-gate`, 2026-12-31 — what the late-turn gate left out
+
+- **Every fake agent sleeps a second at exit under `-race`.** The fakes are this test binary run again, and the race detector's default `GORACE=atexit_sleep_ms=1000` holds each one's exit for a second, so an agent a test ends reads as ended a second later than without `-race`. That second is what put a 3 s turn on a 4 s grace in `TestAQuitDoesNotKillATurnThatEndsLateInTheGrace` (10 runs in 20 failed on main); the PR gates that turn and leaves the sleep. *Closes with:* `TestMain` adding `atexit_sleep_ms=0` to the `GORACE` of the fakes it starts (keeping any `GORACE` already set), checked against the suite's other timing-sensitive tests; it would probably also shorten every test that ends an agent.
+
 ## FROM `chore/bump-version-0.1.25`, 2026-12-31 — what the v0.1.25 live run found
 
 - **`TestLiveJourney` fails its `mode` step in a checkout whose `cmd/wake` reads longer than 64 cells.** The conversation's status bar leaves the mode out whole when the path and `permissions: default` (20 cells, the

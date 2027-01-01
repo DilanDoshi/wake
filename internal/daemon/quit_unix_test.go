@@ -7,6 +7,7 @@
 package daemon
 
 import (
+	"os"
 	"path/filepath"
 	"strings"
 	"syscall"
@@ -53,28 +54,63 @@ func TestAQuitEndsAnAgentThatIgnoredBothAndSweepsAGroupItStartedMeanwhile(t *tes
 	read().wantGone(t, "a quit of an agent that ignored the interrupt and the stop") // the daemon is still running
 }
 
-// A turn that ends late in the grace still ends the agent by itself: the grace is
-// waited out in full, and nothing is killed before it has run.
+// A turn still running when the quit lands, and ending only once the daemon has
+// done all it does short of the kill, is not killed. (That nothing is killed
+// before the grace has run is the full-queue tests' lower bound.)
 func TestAQuitDoesNotKillATurnThatEndsLateInTheGrace(t *testing.T) {
-	t.Setenv(fakeDelayEnv, "3s")
-	t.Setenv(fakeInstantControlEnv, "1")
-	logs := captureLog(t)
-	shortQuitGrace(t, 4*time.Second)
-	fakeClaudeOnPath(t, "slow")
-	d := startDaemon(t)
-	c := attach(t, d.socket)
-	c.spawn(idAlpha, "alex")
-	c.awaitEvent(idAlpha, "ready")
+	_, c, logs, gate := lateTurnFleet(t)
+	startTheTurn(t, c, gate)
 
-	c.send(rpc.Frame{Kind: rpc.FrameSend, SessionID: idAlpha, Text: "work"})
 	c.send(rpc.Frame{Kind: rpc.FrameStop, SessionID: idAlpha})
-	c.awaitEvent(idAlpha, `echo: {`) // the turn's last words: a kill mid-turn never lets them out
+	endTheTurn(t, gate)
+	c.awaitEvent(idAlpha, `"work"`) // the turn's last words: a kill mid-turn never lets them out
 	c.pollState(idAlpha, rpc.StateEnded)
 
-	// No elapsed-time bound: a 3 s turn in a 4 s grace leaves too little slack for
-	// status polling under -race on a loaded machine. The kill logs, and nothing did.
 	if got := logs.String(); strings.Contains(got, "did not end within") {
 		t.Errorf("an agent whose turn ended inside the grace was killed:\n%s", got)
+	}
+}
+
+// lateTurnFleet is an agent whose turns end only when the test opens the gate,
+// under a grace nearly the longest this suite allows. A timed turn raced that
+// grace: the race detector holds the fake's exit a second, which put a 3 s turn at
+// 4 s. The gate is opened on cleanup too, or a failed test holds its daemon to the grace.
+func lateTurnFleet(t *testing.T) (d *testDaemon, c *testClient, logs *logBuffer, gate string) {
+	t.Helper()
+	gate = filepath.Join(t.TempDir(), "turn-ends")
+	t.Setenv(fakeTurnAfterEnv, gate)
+	logs = captureLog(t)
+	shortQuitGrace(t, 4*time.Second)
+	fakeClaudeOnPath(t, "slow")
+	d = startDaemon(t)
+	c = attach(t, d.socket)
+	c.spawn(idAlpha, "alex")
+	c.awaitEvent(idAlpha, "ready")
+	t.Cleanup(func() { openTheGate(t, gate) })
+	return d, c, logs, gate
+}
+
+// startTheTurn sends the work and waits until the agent has read it, so the turn
+// is in flight when the stop lands and not lost behind it.
+func startTheTurn(t *testing.T, c *testClient, gate string) {
+	t.Helper()
+	c.send(rpc.Frame{Kind: rpc.FrameSend, SessionID: idAlpha, Text: "work"})
+	awaitFile(t, gate+".started", "the agent to read the work")
+}
+
+// endTheTurn waits until the agent has read the end of its stdin, which a stop
+// writes after its interrupt, and then ends the turn: the daemon has only the
+// grace left to do, so the turn ends inside it by the order of events.
+func endTheTurn(t *testing.T, gate string) {
+	t.Helper()
+	awaitFile(t, gate+".closed", "the agent to read the end of its stdin (a daemon that killed it first never lets it)")
+	openTheGate(t, gate)
+}
+
+func openTheGate(t *testing.T, gate string) {
+	t.Helper()
+	if err := os.WriteFile(gate, nil, 0o600); err != nil {
+		t.Fatalf("end the turn: %v", err)
 	}
 }
 
@@ -181,7 +217,8 @@ func TestASecondQuitOfTheSameAgentStartsNothingMore(t *testing.T) {
 // is armed whatever became of the interrupt.
 func TestAQuitOfAnAgentWithAFullQueueIsEndedAfterTheGrace(t *testing.T) {
 	logs := captureLog(t)
-	shortQuitGrace(t, 2*time.Second)
+	grace := 2 * time.Second
+	shortQuitGrace(t, grace)
 	fakeClaudeOnPath(t, "deaf")
 	d := startDaemon(t)
 	c := attach(t, d.socket)
@@ -189,11 +226,24 @@ func TestAQuitOfAnAgentWithAFullQueueIsEndedAfterTheGrace(t *testing.T) {
 	c.awaitEvent(idAlpha, "ready")
 	fillTheQueue(t, c)
 
+	start := time.Now()
 	c.send(rpc.Frame{Kind: rpc.FrameStop, SessionID: idAlpha})
 	c.pollState(idAlpha, rpc.StateEnded)
 
 	if got := logs.String(); !strings.Contains(got, "did not end within") {
 		t.Errorf("the wedged agent ended without the kill the grace is for:\n%s", got)
+	}
+	wantAfterTheGrace(t, start, grace)
+}
+
+// wantAfterTheGrace fails a kill that landed before the grace had run. A timer
+// cannot fire early, so this bound holds however loaded the machine is: the other
+// side of "a turn that ends inside the grace is not killed", which no clock can
+// check without racing the turn.
+func wantAfterTheGrace(t *testing.T, stopped time.Time, grace time.Duration) {
+	t.Helper()
+	if took := time.Since(stopped); took < grace {
+		t.Errorf("the wedged agent was ended %v after the stop, before the grace of %v had run", took, grace)
 	}
 }
 
@@ -345,7 +395,8 @@ func fillTheQueue(t *testing.T, c *testClient) {
 // own, or the shutdown would wait on it for ever.
 func TestWakeStopOfAnAgentWithAFullQueueStillEndsTheFleet(t *testing.T) {
 	logs := captureLog(t)
-	shortQuitGrace(t, 2*time.Second)
+	grace := 2 * time.Second
+	shortQuitGrace(t, grace)
 	fakeClaudeOnPath(t, "deaf")
 	d := startDaemon(t)
 	c := attach(t, d.socket)
@@ -353,12 +404,14 @@ func TestWakeStopOfAnAgentWithAFullQueueStillEndsTheFleet(t *testing.T) {
 	c.awaitEvent(idAlpha, "ready")
 	fillTheQueue(t, c)
 
+	start := time.Now()
 	c.send(rpc.Frame{Kind: rpc.FrameQuit})
 	d.waitForExit(t)
 
 	if got := logs.String(); !strings.Contains(got, "did not end within") {
 		t.Errorf("the wedged agent ended without the kill the grace is for:\n%s", got)
 	}
+	wantAfterTheGrace(t, start, grace)
 }
 
 // lateGroupFleet is an agent that ignores the interrupt and the stop and starts a
@@ -407,21 +460,14 @@ func TestTheFleetsEndingSweepsAGroupAnIgnoringAgentStartedDuringTheGrace(t *test
 	}
 }
 
-// And for `wake stop`: a turn that ends late in the grace is waited for.
+// And for `wake stop`.
 func TestWakeStopDoesNotKillATurnThatEndsLateInTheGrace(t *testing.T) {
-	t.Setenv(fakeDelayEnv, "3s")
-	t.Setenv(fakeInstantControlEnv, "1")
-	logs := captureLog(t)
-	shortQuitGrace(t, 4*time.Second)
-	fakeClaudeOnPath(t, "slow")
-	d := startDaemon(t)
-	c := attach(t, d.socket)
-	c.spawn(idAlpha, "alex")
-	c.awaitEvent(idAlpha, "ready")
+	d, c, logs, gate := lateTurnFleet(t)
+	startTheTurn(t, c, gate)
 
-	c.send(rpc.Frame{Kind: rpc.FrameSend, SessionID: idAlpha, Text: "work"})
 	c.send(rpc.Frame{Kind: rpc.FrameQuit})
-	c.awaitEvent(idAlpha, `echo: {`) // the turn's last words
+	endTheTurn(t, gate)
+	c.awaitEvent(idAlpha, `"work"`) // the turn's last words
 	d.waitForExit(t)
 
 	if got := logs.String(); strings.Contains(got, "did not end within") {

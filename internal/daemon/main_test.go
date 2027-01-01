@@ -42,6 +42,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"syscall"
 	"testing"
 	"time"
@@ -492,30 +493,60 @@ func fakeNoisyExit(sid string) int {
 	return 3
 }
 
-// fakeInstantControlEnv makes fakeSlowTurns answer control requests (an
-// interrupt) without its delay, as a real claude does.
-const fakeInstantControlEnv = "WAKE_FAKE_INSTANT_CONTROL"
-
 // fakeSlowTurns takes its time over a turn, which is what makes stop and kill
 // distinguishable at all: stop has something to wait for, and kill has
 // something to interrupt.
+//
+// With fakeTurnAfterEnv set a turn is not timed at all: it ends when the test
+// writes that file, and stdin is read meanwhile as claude reads it mid-turn. A
+// turn's start is said in <file>.started and the end of stdin in <file>.closed;
+// a control request is answered at once, and the process exits once its turns
+// have. The test, not a clock, decides what happens before the turn ends.
 func fakeSlowTurns(sid string) int {
 	delay, err := time.ParseDuration(os.Getenv(fakeDelayEnv))
 	if err != nil {
 		delay = 100 * time.Millisecond
 	}
+	gate := os.Getenv(fakeTurnAfterEnv)
+	var turns sync.WaitGroup
 	emitText(sid, "ready")
 	emitResult(sid)
 	for line := range stdinLines() {
-		// A real claude answers a control request at once; the knob lets a test have
-		// that, where the default keeps every line as slow as the turns.
-		if os.Getenv(fakeInstantControlEnv) != "1" || !strings.Contains(line, `"type":"control_request"`) {
-			time.Sleep(delay)
+		if gate != "" {
+			fakeGatedLine(sid, line, gate, &turns)
+			continue
 		}
+		time.Sleep(delay)
 		emitText(sid, "echo: "+line)
 		emitResult(sid)
 	}
+	if gate != "" {
+		if err := os.WriteFile(gate+".closed", nil, 0o600); err != nil {
+			fmt.Fprintln(os.Stderr, "slow:", err)
+		}
+		turns.Wait()
+	}
 	return 0
+}
+
+// fakeGatedLine answers one line of fakeSlowTurns's gated mode: a control request
+// with the receipt an interrupt gets, anything else as a turn that ends on the gate.
+func fakeGatedLine(sid, line, gate string, turns *sync.WaitGroup) {
+	if strings.Contains(line, `"type":"control_request"`) {
+		fmt.Printf(`{"type":"control_response","response":{"subtype":"success","request_id":%q,"response":{"still_queued":[]}}}`+"\n",
+			controlRequestID(line))
+		return
+	}
+	if err := os.WriteFile(gate+".started", nil, 0o600); err != nil {
+		fmt.Fprintln(os.Stderr, "slow:", err)
+	}
+	turns.Add(1)
+	go func() {
+		defer turns.Done()
+		awaitGateFile(gate)
+		emitText(sid, "echo: "+line)
+		emitResult(sid)
+	}()
 }
 
 // writeFakeDaemonPID records the fake daemon's pid whole or not at all: a poller
