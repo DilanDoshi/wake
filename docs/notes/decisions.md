@@ -9536,11 +9536,18 @@ for the pin for now". An agent runs `wake pin "<text>"` through its own Bash too
   session with many turns after it still restores its newest. The room's trim, its `/clear` watermark and `internal/ui` did not change. A fork's
   copy of a compacted source is left out of the room as every copy is (`inheritedBy` reads every uuid of the source's file) and drawn in the fork's
   own conversation.
+- **What it costs.** Memory and the reply stay bounded, but the work grows: a line before the boundary used to be off the branch and skipped without
+  being decoded, and is now decoded on every read and every page back (each starts at byte 0), as any line of an uncompacted conversation of that size
+  is. The code review measured a synthetic 99 MB transcript, 20,000 turns before the boundary, at 5.7-6.4 s and 880 MB allocated, against 1.5-1.7 s and
+  237 MB with no link; main chat asks once per live agent. A cheaper read (decoding only the lines that can land in the tail) is not done here.
 - **Not covered.** A boundary that names a record written after it (claude 2.1.278, .283 and .303) makes no link, as in BUG-125, so such a session reads
   back from its boundary. Whether claude refuses a rewind to a message from before a compaction (QA's reading, `target not found`) is unprobed; the
-  picker keeps to the boundary either way, and offering those prompts would be a separate ask of the owner.
-- **Held by** `internal/daemon/historycompact_test.go` (the conversation and the room's reply, a compaction alone and a rewind then one; 837 turns
-  paged back and tiled; the room's newest-400 tail; a fork; the picker's uuids and tip pinned) and `internal/core/activebranchcompact_test.go` (the
-  `Live`/`Summarized` split over two compactions, a rewind after one, a rewind to the first prompt, a name that matches nothing). Each arm was
-  mutation-checked red: the link not followed, `Summarized` left empty, a dead branch let in, the boundary counted as summarized, a later-naming
-  boundary linked, history reading the picker's set, the picker reading `Live`.
+  picker keeps to the boundary either way, and offering those prompts would be a separate ask of the owner. Which leaf claude writes when a rewind is
+  to the compaction's own summary (the picker offers it) is not recorded either.
+- **Held by** `internal/daemon/historycompact_test.go` (the conversation and the room's reply, a compaction alone and a rewind then one; a rewind
+  after one; 837 turns paged back and tiled; the room's newest-400 tail; a fork; the picker's uuids and tip pinned) and
+  `internal/core/activebranchcompact_test.go` (the `Live`/`Summarized` split over two compactions, a rewind after one, a rewind to the first prompt, a
+  name that matches nothing, a name that is a sibling branch written later). Each arm was mutation-checked red: the link not followed, `Summarized`
+  left empty, a dead branch let in, the boundary counted as summarized, a later-naming boundary linked (on both walks, and on the walk back alone),
+  history reading the picker's set, the picker's prompt targets reading `Live`. One the tests cannot tell: `localCommandTip` reading `Live`, since the
+  summary is always a target and comes after any local command before the boundary.
