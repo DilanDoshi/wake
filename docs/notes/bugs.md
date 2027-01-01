@@ -2818,3 +2818,24 @@ the transcript and query-box selections, the agent-row drag, the board. **Accept
 space-free row at the same column, joins with it (decisions.md, 2026-12-30). Tests: `screenselpane_test.go` (the real sign-in page in a split
 window: the highlight, the copy, a drag past the edge in every direction, the roster and the workspaces sidebar, the strip, a stacked column, double- and triple-click, a drag out of a roster header that is not a click, a window with no height), `linkrows_test.go` (prose,
 a rule pair, a table and a link short of the wall copy exactly as drawn), pty `selectpanescreen_unix_test.go`.
+
+## BUG-125 — a session rewound and then compacted lost every turn after the compaction on a reopen
+
+**Found 2026-12-31** by release QA on the v0.1.25 candidate (and the same on v0.1.24): send two turns, `esc esc` to an earlier prompt and restore the
+conversation, keep talking, `/compact`, send two more turns, `⌃Q⌃Q`, reopen. Main chat and the conversation stopped at the last turn before the
+`/compact`, and the rewind picker offered only prompts from before it (choosing one was refused, `target not found`: QA's reading, not probed here).
+A session that was compacted and never rewound read back fine. **Cause, read in the code:** claude 2.1.358 writes a compaction's `compact_boundary`
+with a null `parentUuid` and the record it follows in `logicalParentUuid`. With a rewind marker, `core.ActiveBranch` starts at the marker's leaf and
+walks forward through `children`, which was keyed on `parentUuid` alone, so nothing led to the boundary and the live leaf ended at the last record
+before it; with no marker it walks back from the last record written, which reaches the boundary. `DecodeTranscriptNode` never read the field.
+History, the room's reply and `RewindTargets` (its prompts and the tip a rewind declares) all read `activeBranchOf`, so all three lost the turns.
+**Fixed:** the decoder reads `logicalParentUuid` into `TranscriptNode.LogicalParentUUID`, and a parentless node that names an earlier record is
+registered as that record's child for the walk forward only; `parent` is untouched, so the walk back still stops at the boundary exactly as it does
+with no rewind. A name that matches no earlier record changes nothing. **Not changed:** a compaction alone (and now a rewound one) reads back from its
+boundary, so the turns before it are not drawn on a reopen; the picker still lists the compaction's summary and its `Compacted` record (BUG-103's
+deferral). **Not covered:** claude 2.1.278, .283 and .303 wrote a boundary naming a record written *after* it (50 of 971 boundaries in one machine's
+transcripts, none since), which is not a link the walk can follow, so a session from those versions that was rewound and then compacted still loses what
+follows; and a rewind directly followed by `/compact`, with no prompt between, is unprobed (which record claude names there is not recorded). Tests: `activebranchcompact_test.go` (the hand-built `rewind-then-compact.jsonl`, two compactions, a rewind after one, a rewind to the
+first prompt, a name that matches nothing, the decoder), `internal/daemon/rewindcompact_test.go` (the conversation, the room's reply over the socket,
+the picker's prompts and tip; a control for a compaction alone in core and in the daemon); each mutation-checked red (the link removed, the field
+unread, the walk back made to cross the boundary, a record with a parent re-parented, a name taken that is not of an earlier record).
