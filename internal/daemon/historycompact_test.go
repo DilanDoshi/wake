@@ -221,3 +221,36 @@ func TestAForkOfACompactedSessionShowsWhatWasSaidBeforeTheCompactionOnlyInItsCon
 		t.Errorf("the fork's conversation begins %q, want the turns before the compaction it copied, from %q", conv, "turn 0")
 	}
 }
+
+// The room's restore is one tail per agent, as before: a compacted session with more turns
+// after its compaction than the tail holds restores the newest of them, never the oldest, and
+// says older ones remain - what was said before the compaction is behind them.
+func TestTheRoomsTailOfALongCompactedSessionIsItsNewestTurns(t *testing.T) {
+	fakeClaudeOnPath(t, "")
+	projects := t.TempDir()
+	t.Setenv("WAKE_PROJECTS", projects)
+	d := startDaemon(t)
+	c := attach(t, d.socket)
+
+	dir := filepath.Join(projects, "-repo")
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		t.Fatalf("mkdir: %v", err)
+	}
+	id, post := uuid.NewString(), 2*historyEvents+37
+	writeTranscriptLines(t, dir, id, compactedTurns(50, post)...)
+
+	c.send(rpc.Frame{Kind: rpc.FrameRoomHistory, SessionID: id})
+	f := c.await("the room history reply", func(f rpc.Frame) bool {
+		return f.Kind == rpc.FrameRoomHistoryReply && f.SessionID == id
+	})
+	got := inOrder(f.Events)
+	if len(got) != historyEvents {
+		t.Fatalf("the room's tail holds %d events, want the bound, %d", len(got), historyEvents)
+	}
+	if first, last := fmt.Sprintf("after %d", post-historyEvents), fmt.Sprintf("after %d", post-1); got[0] != first || got[len(got)-1] != last {
+		t.Errorf("the room's tail runs from %q to %q, want the newest %d turns, %q to %q", got[0], got[len(got)-1], historyEvents, first, last)
+	}
+	if !f.More {
+		t.Error("the room's reply does not say older turns remain, with the compaction's and everything before it unread")
+	}
+}
