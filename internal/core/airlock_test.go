@@ -208,6 +208,8 @@ var claudeWireVocabulary = wordSet([]string{
 	// this package. They reach a reader as core.TranscriptNode's fields,
 	// which are Wake's words for them.
 	"uuid", "parentUuid", "leafUuid", "last-prompt",
+	// The record a compaction's boundary follows, which has no parent of its own.
+	"logicalParentUuid",
 
 	// A user line's provenance on disk, which DecodeTranscriptLine reads to drop
 	// the note claude injects when a background task ends ("task-notification",
@@ -953,7 +955,10 @@ var notNamedByTheAirlock = map[string]string{
 // 297 → 298: "isCompactSummary", the on-disk mark of a compaction's summary record, which
 // DecodeTranscriptLine reads so a room restore never takes it for a turn (BUG-103).
 // compaction-summary.jsonl.
-const policedWordCount = 298
+// 298 → 299: "logicalParentUuid", the record a compaction's parentless boundary follows, which
+// DecodeTranscriptNode reads so a rewound session's walk reaches what came after the
+// compaction (BUG-125). rewind-then-compact.jsonl.
+const policedWordCount = 299
 
 // notWireVocabulary is every remaining string the airlock names: Wake's own
 // error text and the formatting constants. Import paths are skipped

@@ -14,11 +14,12 @@ package core
 // still reads that for the lines the active-branch walk in daemon/history.go
 // keeps.
 type TranscriptNode struct {
-	UUID, ParentUUID string
-	Kind             string // "user" | "assistant" | "last-prompt" | other
-	Rewound          bool   // true only on a last-prompt rewind marker
-	LeafUUID         string // the active leaf, on a last-prompt marker
-	Source           string // the uuid Wake stamped, on a message claude took up mid-turn
+	UUID, ParentUUID  string
+	Kind              string // "user" | "assistant" | "last-prompt" | other
+	Rewound           bool   // true only on a last-prompt rewind marker
+	LeafUUID          string // the active leaf, on a last-prompt marker
+	Source            string // the uuid Wake stamped, on a message claude took up mid-turn
+	LogicalParentUUID string // the record a compaction's parentless boundary follows
 }
 
 // ActiveBranch returns the uuids on the live path of a conversation's tree,
@@ -50,6 +51,15 @@ type TranscriptNode struct {
 // earlier marker's own cutoff in force instead of discarding it. Not
 // reachable from a real Claude Code transcript; bulletproofing all the same.
 //
+// A compaction's boundary has no parent and names the record it follows
+// (LogicalParentUUID), so the walk forward from a marker reaches it as that
+// record's child, and what came after the compaction stays on the branch. The
+// walk back still stops at it, as it does with no rewind: the compaction's
+// summary stands in for everything before. A name that matches no record written
+// before the boundary leaves it a parentless record, as it was: claude 2.1.278,
+// .283 and .303 name a record written after it, so a session from those versions
+// that was rewound and then compacted still loses what follows (BUG-125).
+//
 // Pure: nodes in, uuid set out. It reads only tree structure - identity,
 // parentage and the rewind markers - never message content.
 func ActiveBranch(nodes []TranscriptNode) map[string]bool {
@@ -74,10 +84,16 @@ func ActiveBranch(nodes []TranscriptNode) map[string]bool {
 		if n.UUID == "" {
 			continue
 		}
+		// Only the walk forward is given a boundary's link; parent stays as written. The
+		// name is looked up before this node is recorded, so one naming itself is no link.
+		from := n.ParentUUID
+		if _, written := order[n.LogicalParentUUID]; from == "" && written {
+			from = n.LogicalParentUUID
+		}
 		parent[n.UUID] = n.ParentUUID
 		order[n.UUID] = i
 		message[n.UUID] = n.IsMessage()
-		children[n.ParentUUID] = append(children[n.ParentUUID], n.UUID)
+		children[from] = append(children[from], n.UUID)
 	}
 
 	// The newest marker whose leaf actually names a node. None resolving - no

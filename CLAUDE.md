@@ -693,10 +693,12 @@ One line each; the full argument is in the named file or `docs/notes/decisions.m
 - The on-disk transcript is an append-only tree; `core.ActiveBranch` walks `parentUuid` from the live
   leaf. A marker's leaf is the last user or assistant record before the cut (`null` for a rewind to the first
   prompt), not the parent of the prompt sent next, so the walk first hops the attachment and system records claude
-  chains between them (`startsFrom`). History, room restore and `RewindTargets` share that one reconstruction. On
-  `rewound:true` the pane re-reads itself (`noteRewind`) — the only mechanism, an emptied conversation included — and
-  **the daemon holds that receipt until claude's marker is on disk** (`daemon/rewindmarker.go`: that agent's
-  `fanOut` alone, a kqueue or inotify wait, bounded at 2 s, then forwarded). The manager is refused every rewind frame.
+  chains between them (`startsFrom`). A compaction's boundary has no parent and names the record it follows
+  (`logicalParentUuid`): the walk forward crosses it, the walk back stops there (BUG-125). History, room restore
+  and `RewindTargets` share that one reconstruction. On `rewound:true` the pane re-reads itself (`noteRewind`) — the
+  only mechanism, an emptied conversation included — and **the daemon holds that receipt until claude's marker is on
+  disk** (`daemon/rewindmarker.go`: that agent's `fanOut` alone, a kqueue or inotify wait, bounded at 2 s, then
+  forwarded). The manager is refused every rewind frame.
 - **Code is restored by claude's own checkpoints** (owner's 2026-10-02 scope-in). Every agent starts
   with `CLAUDE_CODE_ENABLE_SDK_FILE_CHECKPOINTING=true` unless the operator names it (`core.agentEnv`).
   ↵ on a prompt previews its files (`FrameRewindPreview`, a `rewind_files` dry run, answered to the
