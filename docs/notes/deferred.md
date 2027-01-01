@@ -7417,3 +7417,9 @@ transcript's start (`decisions.md`, 2026-12-17). Left out on purpose:
   Linux `/tmp` is short. `cmd/wake`'s pty tests that start a named fleet under a scratch HOME are probably deeper still (read, not measured). *Closes with:* the table holding
   `FleetSocketPath` under `tempHome` at the longest fleet name the tests bind (+50 at the widest name, certifying a `$TMPDIR` of 53), and a budget for `cmd/wake`'s scratch HOMEs
   (`testtmp.Widest(testtmp.Home)` is 20 bytes, so +53 there) once it is measured.
+
+## FROM `chore/bump-version-0.1.25`, 2026-12-31 — what the v0.1.25 live run found
+
+- **`TestLiveJourney` fails its `mode` step in a checkout whose `cmd/wake` reads longer than 64 cells.** The conversation's status bar leaves the mode out whole when the path and `permissions: default` (20 cells, the
+  separator 2) do not fit its pane, 86 cells at the journey's 200x50, and the step waits for that word after a `⇧⇥` (the first wait is met by main chat's bar, which always says `auto`); at 68 cells neither word was drawn,
+  at 65 only `auto`. The bar is as designed (BUG-1, BUG-8); two v0.1.25 runs failed on it before a 64-cell checkout passed. *Closes with:* the journey running from a short scratch cwd.
