@@ -66,3 +66,123 @@ func TestActiveBranchOfACompactionAloneIsTheChainFromItsBoundary(t *testing.T) {
 		}
 	}
 }
+
+// boundary is a compaction's boundary: no parent, the record it follows in logical.
+func boundary(uuid, logical string) TranscriptNode {
+	return TranscriptNode{UUID: uuid, Kind: "system", LogicalParentUUID: logical}
+}
+
+// The decoder hands the walk the boundary's link, and a record with a parent has none.
+func TestDecodeTranscriptNodeReadsACompactionBoundarysLogicalParent(t *testing.T) {
+	var got, plain TranscriptNode
+	for _, l := range readLines(t, "testdata/transcript/rewind-then-compact.jsonl") {
+		n, ok := DecodeTranscriptNode(l)
+		switch {
+		case ok && n.UUID == compactFixtureID(10):
+			got = n
+		case ok && n.UUID == compactFixtureID(11):
+			plain = n
+		}
+	}
+	if got.ParentUUID != "" || got.LogicalParentUUID != compactFixtureID(9) {
+		t.Errorf("the boundary decoded as parent %q, logical parent %q, want no parent and %q", got.ParentUUID, got.LogicalParentUUID, compactFixtureID(9))
+	}
+	if plain.LogicalParentUUID != "" || plain.ParentUUID != compactFixtureID(10) {
+		t.Errorf("the summary decoded as parent %q, logical parent %q, want %q and none", plain.ParentUUID, plain.LogicalParentUUID, compactFixtureID(10))
+	}
+}
+
+// The live branch, built by hand, across shapes the fixture does not have.
+func TestActiveBranchAcrossCompactions(t *testing.T) {
+	cases := []struct {
+		name string
+		in   []TranscriptNode
+		want []string
+		gone []string
+	}{
+		{
+			name: "two compactions after a rewind",
+			in: []TranscriptNode{
+				u("a", ""), a("b", "a"),
+				u("c", "b"), a("d", "c"), marker("b"),
+				u("e", "b"), a("f", "e"),
+				boundary("g", "f"), u("h", "g"), a("i", "h"),
+				boundary("j", "i"), u("k", "j"), a("l", "k"),
+			},
+			want: []string{"j", "k", "l"},
+			gone: []string{"c", "d", "g", "h", "i"},
+		},
+		{
+			name: "a rewind after a compaction keeps its own replacement",
+			in: []TranscriptNode{
+				u("a", ""), a("b", "a"),
+				boundary("c", "b"), u("d", "c"), a("e", "d"),
+				u("f", "e"), a("g", "f"), marker("e"),
+				u("h", "e"), a("i", "h"),
+			},
+			want: []string{"c", "d", "e", "h", "i"},
+			gone: []string{"a", "b", "f", "g"},
+		},
+		{
+			name: "a rewind to the first prompt, then a compaction",
+			in: []TranscriptNode{
+				u("a", ""), a("b", "a"), marker(""),
+				u("c", ""), a("d", "c"),
+				boundary("e", "d"), u("f", "e"), a("g", "f"),
+			},
+			want: []string{"e", "f", "g"},
+			gone: []string{"a", "b", "c", "d"},
+		},
+		{
+			name: "a rewind, then a compaction with nothing after it yet",
+			in: []TranscriptNode{
+				u("a", ""), a("b", "a"),
+				u("c", "b"), a("d", "c"), marker("b"),
+				u("e", "b"), a("f", "e"),
+				boundary("g", "f"), u("h", "g"),
+			},
+			want: []string{"g", "h"},
+			gone: []string{"c", "d", "e", "f"},
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			set := ActiveBranch(tc.in)
+			for _, id := range tc.want {
+				if !set[id] {
+					t.Errorf("%s is on the live branch but the reconstruction dropped it", id)
+				}
+			}
+			for _, id := range tc.gone {
+				if set[id] {
+					t.Errorf("%s is not on the live branch but the reconstruction kept it", id)
+				}
+			}
+		})
+	}
+}
+
+// A boundary naming a record that is not there is a parentless record and nothing more: the
+// branch is what it is with the name left off, rewound or not.
+func TestActiveBranchIgnoresALogicalParentThatNamesNothing(t *testing.T) {
+	for _, rewound := range []bool{false, true} {
+		in := []TranscriptNode{u("a", ""), a("b", "a")}
+		if rewound {
+			in = append(in, u("c", "b"), a("d", "c"), marker("b"), u("e", "b"), a("f", "e"))
+		}
+		in = append(in, boundary("g", "not-a-record"), u("h", "g"))
+		bare := append([]TranscriptNode(nil), in...)
+		for i := range bare {
+			bare[i].LogicalParentUUID = ""
+		}
+		got, want := ActiveBranch(in), ActiveBranch(bare)
+		if len(got) != len(want) {
+			t.Errorf("rewound=%v: %d nodes with a dangling name, %d without it", rewound, len(got), len(want))
+		}
+		for id := range want {
+			if !got[id] {
+				t.Errorf("rewound=%v: %s is on the branch without the dangling name and not with it", rewound, id)
+			}
+		}
+	}
+}

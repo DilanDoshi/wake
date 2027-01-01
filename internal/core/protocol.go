@@ -274,12 +274,13 @@ func decodeTranscript(line []byte, keepSidechain bool) ([]Event, error) {
 // subagent leaf as the active one.
 func DecodeTranscriptNode(line []byte) (TranscriptNode, bool) {
 	var f struct {
-		Type       string `json:"type"`
-		UUID       string `json:"uuid"`
-		ParentUUID string `json:"parentUuid"`
-		Rewound    bool   `json:"rewound"`
-		LeafUUID   string `json:"leafUuid"`
-		Sidechain  bool   `json:"isSidechain"`
+		Type              string `json:"type"`
+		UUID              string `json:"uuid"`
+		ParentUUID        string `json:"parentUuid"`
+		LogicalParentUUID string `json:"logicalParentUuid"`
+		Rewound           bool   `json:"rewound"`
+		LeafUUID          string `json:"leafUuid"`
+		Sidechain         bool   `json:"isSidechain"`
 		// any rather than string: only a queued_command's is read, and an
 		// attachment of another shape must not cost its node.
 		Attachment struct {
@@ -299,7 +300,7 @@ func DecodeTranscriptNode(line []byte) (TranscriptNode, bool) {
 		return TranscriptNode{}, false
 	}
 	source, _ := f.Attachment.SourceUUID.(string)
-	return TranscriptNode{UUID: f.UUID, ParentUUID: f.ParentUUID, Kind: f.Type, Source: source}, true
+	return TranscriptNode{UUID: f.UUID, ParentUUID: f.ParentUUID, LogicalParentUUID: f.LogicalParentUUID, Kind: f.Type, Source: source}, true
 }
 
 func one(ev Event) []Event { return []Event{ev} }
