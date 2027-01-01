@@ -206,7 +206,8 @@ func TestASecondQuitOfTheSameAgentStartsNothingMore(t *testing.T) {
 // is armed whatever became of the interrupt.
 func TestAQuitOfAnAgentWithAFullQueueIsEndedAfterTheGrace(t *testing.T) {
 	logs := captureLog(t)
-	shortQuitGrace(t, 2*time.Second)
+	grace := 2 * time.Second
+	shortQuitGrace(t, grace)
 	fakeClaudeOnPath(t, "deaf")
 	d := startDaemon(t)
 	c := attach(t, d.socket)
@@ -214,11 +215,24 @@ func TestAQuitOfAnAgentWithAFullQueueIsEndedAfterTheGrace(t *testing.T) {
 	c.awaitEvent(idAlpha, "ready")
 	fillTheQueue(t, c)
 
+	start := time.Now()
 	c.send(rpc.Frame{Kind: rpc.FrameStop, SessionID: idAlpha})
 	c.pollState(idAlpha, rpc.StateEnded)
 
 	if got := logs.String(); !strings.Contains(got, "did not end within") {
 		t.Errorf("the wedged agent ended without the kill the grace is for:\n%s", got)
+	}
+	wantAfterTheGrace(t, start, grace)
+}
+
+// wantAfterTheGrace fails a kill that landed before the grace had run. A timer
+// cannot fire early, so this bound holds however loaded the machine is: the other
+// side of "a turn that ends inside the grace is not killed", which no clock can
+// check without racing the turn.
+func wantAfterTheGrace(t *testing.T, stopped time.Time, grace time.Duration) {
+	t.Helper()
+	if took := time.Since(stopped); took < grace {
+		t.Errorf("the wedged agent was ended %v after the stop, before the grace of %v had run", took, grace)
 	}
 }
 
@@ -370,7 +384,8 @@ func fillTheQueue(t *testing.T, c *testClient) {
 // own, or the shutdown would wait on it for ever.
 func TestWakeStopOfAnAgentWithAFullQueueStillEndsTheFleet(t *testing.T) {
 	logs := captureLog(t)
-	shortQuitGrace(t, 2*time.Second)
+	grace := 2 * time.Second
+	shortQuitGrace(t, grace)
 	fakeClaudeOnPath(t, "deaf")
 	d := startDaemon(t)
 	c := attach(t, d.socket)
@@ -378,12 +393,14 @@ func TestWakeStopOfAnAgentWithAFullQueueStillEndsTheFleet(t *testing.T) {
 	c.awaitEvent(idAlpha, "ready")
 	fillTheQueue(t, c)
 
+	start := time.Now()
 	c.send(rpc.Frame{Kind: rpc.FrameQuit})
 	d.waitForExit(t)
 
 	if got := logs.String(); !strings.Contains(got, "did not end within") {
 		t.Errorf("the wedged agent ended without the kill the grace is for:\n%s", got)
 	}
+	wantAfterTheGrace(t, start, grace)
 }
 
 // lateGroupFleet is an agent that ignores the interrupt and the stop and starts a
