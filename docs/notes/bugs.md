@@ -2833,7 +2833,9 @@ History, the room's reply and `RewindTargets` (its prompts and the tip a rewind 
 registered as that record's child for the walk forward only; `parent` is untouched, so the walk back still stops at the boundary exactly as it does
 with no rewind. A name that matches no earlier record changes nothing. **Not changed:** a compaction alone (and now a rewound one) reads back from its
 boundary, so the turns before it are not drawn on a reopen; the picker still lists the compaction's summary and its `Compacted` record (BUG-103's
-deferral). Tests: `activebranchcompact_test.go` (the hand-built `rewind-then-compact.jsonl`, two compactions, a rewind after one, a rewind to the
+deferral). **Not covered:** claude 2.1.278, .283 and .303 wrote a boundary naming a record written *after* it (50 of 971 boundaries in one machine's
+transcripts, none since), which is not a link the walk can follow, so a session from those versions that was rewound and then compacted still loses what
+follows; and a rewind directly followed by `/compact`, with no prompt between, is unprobed (which record claude names there is not recorded). Tests: `activebranchcompact_test.go` (the hand-built `rewind-then-compact.jsonl`, two compactions, a rewind after one, a rewind to the
 first prompt, a name that matches nothing, the decoder), `internal/daemon/rewindcompact_test.go` (the conversation, the room's reply over the socket,
-the picker's prompts and tip; the two controls for a compaction alone); each mutation-checked red (the link removed, the field unread, the walk back
-made to cross the boundary).
+the picker's prompts and tip; a control for a compaction alone in core and in the daemon); each mutation-checked red (the link removed, the field
+unread, the walk back made to cross the boundary, a record with a parent re-parented, a name taken that is not of an earlier record).
