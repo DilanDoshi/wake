@@ -30,6 +30,7 @@ absent — and is not drawn from the bindings.
 | `End` | Jump to the pane's newest line and follow it again — on an **empty box**; with a draft it moves the caret to the end of the line |
 | `Home` | Jump to the last message **you sent** in this pane (main chat, a team's chat or a conversation); again, to the one before it — on an empty box; with a draft it moves the caret to the start of the line. `/sent` is the same jump as a command |
 | `⌃E` | Expand what the pane folded — a conversation's tool results, or main chat's folded responses — and collapse it again |
+| `⌃V` | **Paste an image** from the system clipboard as an `[Image #N]` chip (a Mac, or Linux with `wl-paste` or `xclip` and a display); with no image on the clipboard it pastes the text. For a terminal that does not turn a copied image into a file path; `wake setup-terminal --check-paste` shows what yours does |
 
 A long tool result is cut to its first ten lines with a `… +N lines` footer, so an agent that read a
 300-line file shows you thirty of them. `⌃E` shows the whole of every result in that conversation,
@@ -222,6 +223,7 @@ hand in `claude-keymap.json` — one nobody has ruled on is a build failure rath
 | `⌃B` | Background the running task | Open the picked agent below the focused pane — `⌃W` closes it |
 | `⌃E` | Show the whole transcript / edit a custom theme / expand a confirmation's explanation | Expand this conversation's tool results. The first of those is the same meaning on both sides, reached by accident |
 | `⇧⇥` | Cycle the permission mode | Cycle the permission mode of the agent the roster has selected. The closest thing here to an alignment |
+| `⌃V` | Paste an image from the system clipboard | Paste an image from the system clipboard as an `[Image #N]` chip — **the same job on both sides.** With no image on it, the text pastes |
 | `⌃N` `⌃P` | Walk its own footer list | Walk the dispatch list, or the completion menu while one is open — **the same job on both sides.** Claude Code binds `up`/`⌃P` and `down`/`⌃N` for it; Wake can have the second pair and not the first, because `↑↓` are prompt history — recall on an empty draft, the query cursor in a multi-line one — and `⇧↑↓` are the roster's |
 
 ## Shadowed keys
