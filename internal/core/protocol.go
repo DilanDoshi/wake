@@ -263,7 +263,7 @@ func decodeTranscript(line []byte, keepSidechain bool) ([]Event, error) {
 }
 
 // DecodeTranscriptNode reads only the tree structure of one on-disk
-// transcript line - identity and rewind markers - for the active-branch
+// transcript line - identity, parentage, rewind markers - for the active-branch
 // reconstruction in daemon/history.go. It decodes no message content;
 // DecodeTranscriptLine still does that for the lines the walk keeps. ok is
 // false for a line that carries no uuid and is not a rewind marker - a

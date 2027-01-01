@@ -134,6 +134,29 @@ func TestActiveBranchAcrossCompactions(t *testing.T) {
 			gone: []string{"a", "b", "c", "d"},
 		},
 		{
+			// 2.1.278, .283 and .303 name a record written after the boundary, one that hangs off
+			// the boundary itself: no link is made, and the boundary is a root as it always was.
+			name: "a boundary naming a record written after it stays a parentless record",
+			in: []TranscriptNode{
+				u("a", ""), a("b", "a"), marker(""),
+				u("c", ""), a("d", "c"),
+				boundary("e", "x"), att("f", "e"), u("g", "f"), att("x", "g"), u("h", "x"), a("i", "h"),
+			},
+			want: []string{"e", "f", "g", "x", "h", "i"},
+			gone: []string{"a", "b", "c", "d"},
+		},
+		{
+			name: "a record that has a parent keeps it whatever it names",
+			in: []TranscriptNode{
+				u("a", ""), a("b", "a"),
+				u("c", "b"), a("d", "c"), marker("b"),
+				u("e", "b"), a("f", "e"),
+				{UUID: "g", ParentUUID: "f", LogicalParentUUID: "d", Kind: "system"}, u("h", "g"),
+			},
+			want: []string{"a", "b", "e", "f", "g", "h"},
+			gone: []string{"c", "d"},
+		},
+		{
 			name: "a rewind, then a compaction with nothing after it yet",
 			in: []TranscriptNode{
 				u("a", ""), a("b", "a"),
@@ -162,27 +185,34 @@ func TestActiveBranchAcrossCompactions(t *testing.T) {
 	}
 }
 
-// A boundary naming a record that is not there is a parentless record and nothing more: the
-// branch is what it is with the name left off, rewound or not.
-func TestActiveBranchIgnoresALogicalParentThatNamesNothing(t *testing.T) {
-	for _, rewound := range []bool{false, true} {
-		in := []TranscriptNode{u("a", ""), a("b", "a")}
-		if rewound {
-			in = append(in, u("c", "b"), a("d", "c"), marker("b"), u("e", "b"), a("f", "e"))
-		}
-		in = append(in, boundary("g", "not-a-record"), u("h", "g"))
-		bare := append([]TranscriptNode(nil), in...)
-		for i := range bare {
-			bare[i].LogicalParentUUID = ""
-		}
-		got, want := ActiveBranch(in), ActiveBranch(bare)
-		if len(got) != len(want) {
-			t.Errorf("rewound=%v: %d nodes with a dangling name, %d without it", rewound, len(got), len(want))
-		}
-		for id := range want {
-			if !got[id] {
-				t.Errorf("rewound=%v: %s is on the branch without the dangling name and not with it", rewound, id)
-			}
+// A boundary whose name matches no record written before it - nothing, or itself - is a
+// parentless record and nothing more: the branch is what it is with the name left off. The
+// rewind to the first prompt is the arm where it matters, since a parentless record is then a
+// candidate root.
+func TestActiveBranchIgnoresALogicalParentThatNamesNothingEarlier(t *testing.T) {
+	sessions := map[string][]TranscriptNode{
+		"no rewind":                    {u("a", ""), a("b", "a")},
+		"a rewind":                     {u("a", ""), a("b", "a"), u("c", "b"), a("d", "c"), marker("b"), u("e", "b"), a("f", "e")},
+		"a rewind to the first prompt": {u("a", ""), a("b", "a"), marker(""), u("c", ""), a("d", "c")},
+	}
+	for name, before := range sessions {
+		for _, logical := range []string{"not-a-record", "g"} { // nothing, and itself
+			t.Run(name+" naming "+logical, func(t *testing.T) {
+				in := append(append([]TranscriptNode(nil), before...), boundary("g", logical), u("h", "g"), a("i", "h"))
+				bare := append([]TranscriptNode(nil), in...)
+				for i := range bare {
+					bare[i].LogicalParentUUID = ""
+				}
+				got, want := ActiveBranch(in), ActiveBranch(bare)
+				if len(got) != len(want) {
+					t.Errorf("%d nodes with the name, %d without it", len(got), len(want))
+				}
+				for id := range want {
+					if !got[id] {
+						t.Errorf("%s is on the branch without the name and not with it", id)
+					}
+				}
+			})
 		}
 	}
 }

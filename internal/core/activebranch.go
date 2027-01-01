@@ -55,8 +55,10 @@ type TranscriptNode struct {
 // (LogicalParentUUID), so the walk forward from a marker reaches it as that
 // record's child, and what came after the compaction stays on the branch. The
 // walk back still stops at it, as it does with no rewind: the compaction's
-// summary stands in for everything before. A name that matches no earlier
-// node changes nothing.
+// summary stands in for everything before. A name that matches no record written
+// before the boundary leaves it a parentless record, as it was: claude 2.1.278,
+// .283 and .303 name a record written after it, so a session from those versions
+// that was rewound and then compacted still loses what follows (BUG-125).
 //
 // Pure: nodes in, uuid set out. It reads only tree structure - identity,
 // parentage and the rewind markers - never message content.
@@ -82,14 +84,15 @@ func ActiveBranch(nodes []TranscriptNode) map[string]bool {
 		if n.UUID == "" {
 			continue
 		}
-		parent[n.UUID] = n.ParentUUID
-		order[n.UUID] = i
-		message[n.UUID] = n.IsMessage()
-		// Only the walk forward is given the boundary's link; parent stays as written.
+		// Only the walk forward is given a boundary's link; parent stays as written. The
+		// name is looked up before this node is recorded, so one naming itself is no link.
 		from := n.ParentUUID
 		if _, written := order[n.LogicalParentUUID]; from == "" && written {
 			from = n.LogicalParentUUID
 		}
+		parent[n.UUID] = n.ParentUUID
+		order[n.UUID] = i
+		message[n.UUID] = n.IsMessage()
 		children[from] = append(children[from], n.UUID)
 	}
 
