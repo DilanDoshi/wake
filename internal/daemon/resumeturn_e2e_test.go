@@ -155,6 +155,10 @@ func TestAResumeWaitsForATurnClaudeStartedItselfAndGoesOutWhenItEnds(t *testing.
 	c := attach(t, d.socket)
 	stopOnLimit(t, c, idAlpha, "sydney")
 
+	// The limit's turn pushed working too, and awaitState takes a held frame: clear
+	// it, so the wait below ends on claude's running word being read and on nothing older.
+	c.pollState(idAlpha, rpc.StateIdle)
+	c.held = nil
 	touchStateFile("start")
 	c.awaitState(idAlpha, rpc.StateWorking)
 	signIn(t, configDir, "acct-b", "2")
