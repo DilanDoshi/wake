@@ -47,7 +47,13 @@ func TestAPeerMessageThatRelaysOthersContentIsQuietUntilTheReaderOpensIt(t *test
 		t.Errorf("the folded line carries the mark\n%s", s.dump())
 	}
 
-	s.send("\x05") // ⌃E opens every fold
+	// A peer message is the second ⌃E's: the first opens replies and leaves it folded.
+	s.send("\x05")
+	s.settle()
+	if strings.Contains(s.text(), "note-05") || strings.Contains(s.text(), relaysMark) {
+		t.Errorf("the first ⌃E opened a peer message\n%s", s.dump())
+	}
+	s.send("\x05")
 	s.await(relaysMark)
 	s.settle()
 	noParagraph("main chat, opened")
@@ -55,7 +61,7 @@ func TestAPeerMessageThatRelaysOthersContentIsQuietUntilTheReaderOpensIt(t *test
 		t.Errorf("⌃E did not open the whole message\n%s", s.dump())
 	}
 
-	s.send("\x05")
+	s.send("\x05") // the third folds it
 	s.await("+3 lines")
 	s.settle()
 	if strings.Contains(s.text(), relaysMark) {

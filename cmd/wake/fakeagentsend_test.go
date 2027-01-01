@@ -17,12 +17,15 @@ import (
 const scriptSends = "sends"
 
 // The words sendsTurn reads: `send <name> <word>` sends <name> a message by its
-// socket address, `sendref <name> <word>` by `name [ref]`, and `hear <name>
-// <word>` replays one from <name> as received.
+// socket address, `sendref <name> <word>` by `name [ref]`, `hear <name> <word>`
+// replays one from <name> as received, `hearrows <name> <rows>` one of <rows> short
+// rows, and a bare `list` answers with the long ticket list (fakeagentlongreply_test.go).
 const (
-	sendWord    = "send"
-	sendRefWord = "sendref"
-	hearWord    = "hear"
+	sendWord     = "send"
+	sendRefWord  = "sendref"
+	hearWord     = "hear"
+	hearRowsWord = "hearrows"
+	listWord     = "list"
 )
 
 // sentPrefix heads a message's words, so the room's line is told apart from the
@@ -96,6 +99,10 @@ func sendsTurn(sid, config, text string) {
 	for len(f) > 0 && strings.HasPrefix(f[0], "@") {
 		f = f[1:] // the room's mention, which the message keeps
 	}
+	if len(f) == 1 && f[0] == listWord {
+		sayText(sid, longReplyText())
+		return
+	}
 	if len(f) != 3 {
 		sayText(sid, heardPrefix+text)
 		return
@@ -111,6 +118,10 @@ func sendsTurn(sid, config, text string) {
 		sayText(sid, sentSaid+f[2])
 	case f[0] == hearWord && ok:
 		sayHeard(sid, "uds:"+peer.Socket, peer.Name, words)
+		sayText(sid, heardSaid+f[2])
+	case f[0] == hearRowsWord && ok:
+		rows, _ := strconv.Atoi(f[2])
+		sayHeard(sid, "uds:"+peer.Socket, peer.Name, noteRows(rows))
 		sayText(sid, heardSaid+f[2])
 	case f[0] == hearRelaysWord && ok:
 		rows, _ := strconv.Atoi(f[2])
