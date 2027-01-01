@@ -54,14 +54,15 @@ func TestAQuitEndsAnAgentThatIgnoredBothAndSweepsAGroupItStartedMeanwhile(t *tes
 	read().wantGone(t, "a quit of an agent that ignored the interrupt and the stop") // the daemon is still running
 }
 
-// A turn that ends late in the grace still ends the agent by itself: the grace is
-// waited out in full, and nothing is killed before it has run.
+// A turn still running when the quit lands, and ending only once the daemon has
+// done all it does short of the kill, is not killed. (That nothing is killed
+// before the grace has run is the full-queue tests' lower bound.)
 func TestAQuitDoesNotKillATurnThatEndsLateInTheGrace(t *testing.T) {
-	_, c, logs, endTheTurn := lateTurnFleet(t)
+	_, c, logs, gate := lateTurnFleet(t)
+	startTheTurn(t, c, gate)
 
-	c.send(rpc.Frame{Kind: rpc.FrameSend, SessionID: idAlpha, Text: "work"})
 	c.send(rpc.Frame{Kind: rpc.FrameStop, SessionID: idAlpha})
-	endTheTurn()
+	endTheTurn(t, gate)
 	c.awaitEvent(idAlpha, `"work"`) // the turn's last words: a kill mid-turn never lets them out
 	c.pollState(idAlpha, rpc.StateEnded)
 
@@ -70,17 +71,13 @@ func TestAQuitDoesNotKillATurnThatEndsLateInTheGrace(t *testing.T) {
 	}
 }
 
-// lateTurnFleet is an agent whose turn ends only when the test says so, under a
-// grace nearly the longest this suite allows. endTheTurn waits until the agent has
-// read the end of its stdin, which a stop writes after its interrupt, and then ends
-// the turn: from there the daemon has only the grace left to do, so the turn ends
-// inside it by the order things happen in, and not by how long a turn and a grace
-// each are. (A timed turn raced it: the race detector's one-second sleep at the
-// fake's exit put a 3 s turn at 4 s.) The turn is ended on cleanup too, or a
-// failed test would hold its daemon to the grace.
-func lateTurnFleet(t *testing.T) (d *testDaemon, c *testClient, logs *logBuffer, endTheTurn func()) {
+// lateTurnFleet is an agent whose turns end only when the test opens the gate,
+// under a grace nearly the longest this suite allows. A timed turn raced that
+// grace: the race detector holds the fake's exit a second, which put a 3 s turn at
+// 4 s. The gate is opened on cleanup too, or a failed test holds its daemon to the grace.
+func lateTurnFleet(t *testing.T) (d *testDaemon, c *testClient, logs *logBuffer, gate string) {
 	t.Helper()
-	gate := filepath.Join(t.TempDir(), "turn-ends")
+	gate = filepath.Join(t.TempDir(), "turn-ends")
 	t.Setenv(fakeTurnAfterEnv, gate)
 	logs = captureLog(t)
 	shortQuitGrace(t, 4*time.Second)
@@ -89,17 +86,31 @@ func lateTurnFleet(t *testing.T) (d *testDaemon, c *testClient, logs *logBuffer,
 	c = attach(t, d.socket)
 	c.spawn(idAlpha, "alex")
 	c.awaitEvent(idAlpha, "ready")
+	t.Cleanup(func() { openTheGate(t, gate) })
+	return d, c, logs, gate
+}
 
-	open := func() {
-		if err := os.WriteFile(gate, nil, 0o600); err != nil {
-			t.Fatalf("end the turn: %v", err)
-		}
-	}
-	t.Cleanup(open)
-	return d, c, logs, func() {
-		t.Helper()
-		awaitFile(t, gate+".closed", "the agent to read the end of its stdin")
-		open()
+// startTheTurn sends the work and waits until the agent has read it, so the turn
+// is in flight when the stop lands and not lost behind it.
+func startTheTurn(t *testing.T, c *testClient, gate string) {
+	t.Helper()
+	c.send(rpc.Frame{Kind: rpc.FrameSend, SessionID: idAlpha, Text: "work"})
+	awaitFile(t, gate+".started", "the agent to read the work")
+}
+
+// endTheTurn waits until the agent has read the end of its stdin, which a stop
+// writes after its interrupt, and then ends the turn: the daemon has only the
+// grace left to do, so the turn ends inside it by the order of events.
+func endTheTurn(t *testing.T, gate string) {
+	t.Helper()
+	awaitFile(t, gate+".closed", "the agent to read the end of its stdin (a daemon that killed it first never lets it)")
+	openTheGate(t, gate)
+}
+
+func openTheGate(t *testing.T, gate string) {
+	t.Helper()
+	if err := os.WriteFile(gate, nil, 0o600); err != nil {
+		t.Fatalf("end the turn: %v", err)
 	}
 }
 
@@ -449,13 +460,13 @@ func TestTheFleetsEndingSweepsAGroupAnIgnoringAgentStartedDuringTheGrace(t *test
 	}
 }
 
-// And for `wake stop`: a turn that ends late in the grace is waited for.
+// And for `wake stop`.
 func TestWakeStopDoesNotKillATurnThatEndsLateInTheGrace(t *testing.T) {
-	d, c, logs, endTheTurn := lateTurnFleet(t)
+	d, c, logs, gate := lateTurnFleet(t)
+	startTheTurn(t, c, gate)
 
-	c.send(rpc.Frame{Kind: rpc.FrameSend, SessionID: idAlpha, Text: "work"})
 	c.send(rpc.Frame{Kind: rpc.FrameQuit})
-	endTheTurn()
+	endTheTurn(t, gate)
 	c.awaitEvent(idAlpha, `"work"`) // the turn's last words
 	d.waitForExit(t)
 
