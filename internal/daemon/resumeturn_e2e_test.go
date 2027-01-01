@@ -155,6 +155,11 @@ func TestAResumeWaitsForATurnClaudeStartedItselfAndGoesOutWhenItEnds(t *testing.
 	c := attach(t, d.socket)
 	stopOnLimit(t, c, idAlpha, "sydney")
 
+	// The limit's turn also pushed working, and awaitState takes a held frame: left
+	// in c.held it would end the wait below before the daemon read claude's running
+	// word, and the login's resume (about 4 ms) beat that word (the fake's 5 ms poll).
+	c.pollState(idAlpha, rpc.StateIdle) // the turn's result and its idle word are read
+	c.held = nil
 	touchStateFile("start")
 	c.awaitState(idAlpha, rpc.StateWorking)
 	signIn(t, configDir, "acct-b", "2")
