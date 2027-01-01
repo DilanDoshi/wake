@@ -25,8 +25,9 @@ type TranscriptNode struct {
 // Branch is a conversation's live path, read once and held two ways. Live is every
 // uuid on it, from the root: what was said, a compaction's earlier turns included.
 // Summarized is the part of Live written before the newest compaction boundary on
-// it, which the compaction's summary stands in for: claude cannot rewind to one of
-// those, so the rewind picker reads Live without Summarized, and history reads Live.
+// it, which the compaction's summary stands in for. The rewind picker keeps to the
+// records from the boundary on, as it always has (QA read claude as refusing a rewind
+// to an earlier one; unprobed), so it reads Live without Summarized, and history reads Live.
 type Branch struct {
 	Live, Summarized map[string]bool
 }
@@ -127,7 +128,15 @@ func ActiveBranch(nodes []TranscriptNode) Branch {
 	}
 	leaf := descendNewest(startsFrom(start, children, order, message, markerOrder), children, order, markerOrder)
 
-	b := Branch{Live: make(map[string]bool, len(nodes)), Summarized: map[string]bool{}}
+	return walkBack(leaf, parent, link, len(nodes))
+}
+
+// walkBack is the live leaf's path to the root: up each parent, and across a boundary's
+// link where a record has none. Everything reached after the first crossing - the newest
+// boundary on the path - is Summarized. A link is only ever made for a parentless record,
+// so the parent check matters for a malformed file that writes one uuid twice.
+func walkBack(leaf string, parent, link map[string]string, size int) Branch {
+	b := Branch{Live: make(map[string]bool, size), Summarized: map[string]bool{}}
 	crossed := false
 	for u := leaf; u != ""; {
 		if b.Live[u] {

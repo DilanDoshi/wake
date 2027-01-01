@@ -2,9 +2,9 @@ package daemon
 
 // A compacted conversation, reopened, shows what was said before the compaction too
 // (the owner's 2027-01-01 yes), in its order: the turns before, the summary and the
-// `Compacted` line, the turns after. The rewind picker is not moved by it: claude
-// cannot rewind to a message before a compaction, so the picker keeps offering the
-// records from the boundary on (BUG-125, BUG-103's deferral). The same file as
+// `Compacted` line, the turns after. The rewind picker is not moved by it: it keeps
+// offering the records from the boundary on (BUG-125, BUG-103's deferral; QA read claude
+// as refusing a rewind to an earlier message, unprobed). The same file as
 // rewindcompact_test.go, and the same two shapes: a compaction alone, and a rewind
 // before one.
 
@@ -99,15 +99,35 @@ func TestTheRoomsRestoreOfACompactedSessionHoldsWhatWasSaidBeforeTheCompaction(t
 	}
 }
 
-// Held: a rewound-away turn stays out of a reopen, before the compaction or after it.
-func TestARewoundAwayTurnStaysOutOfACompactedConversation(t *testing.T) {
-	plantTranscript(t, histID, compactFixtureLines(t)...)
+// A rewind after a compaction: what was said before it stays, the turns rewound away stay out, and the
+// picker offers the summary, the turns after it and the replacement - never a turn from before it.
+func TestARewindAfterACompactionKeepsWhatWasSaidBeforeItAndDropsTheRewoundTurns(t *testing.T) {
+	lines := append(compactedTurns(4, 4),
+		`{"type":"last-prompt","rewound":true,"leafUuid":"after-1"}`,
+		recordLine("user", "new-2", "after-1", "replacement after the compaction"),
+		recordLine("assistant", "new-3", "new-2", "replacement answer"),
+	)
+	plantTranscript(t, histID, lines...)
+
 	events, err := History(histID)
 	if err != nil {
 		t.Fatalf("History: %v", err)
 	}
-	if got := strings.Join(inOrder(events), "\n"); strings.Contains(got, "rewound away") {
-		t.Errorf("the reopened conversation holds the turn that was rewound away:\n%s", got)
+	want := []string{"turn 0", "turn 1", "turn 2", "turn 3", summaryOpening, "after 0", "after 1", "replacement after the compaction", "replacement answer"}
+	if got := inOrder(events); !slices.Equal(got, want) {
+		t.Errorf("the reopened conversation reads\n  %q\nwant\n  %q", got, want)
+	}
+
+	targets, tip, err := RewindTargets(histID)
+	if err != nil {
+		t.Fatalf("RewindTargets: %v", err)
+	}
+	got := make([]string, 0, len(targets))
+	for _, tg := range targets {
+		got = append(got, tg.UUID)
+	}
+	if wantTargets := []string{"summary", "after-0", "new-2"}; !slices.Equal(got, wantTargets) || tip != "new-2" {
+		t.Errorf("the picker offers %v with tip %q, want %v with tip %q", got, tip, wantTargets, "new-2")
 	}
 }
 

@@ -6,8 +6,8 @@ package daemon
 // UI has no other source for one, since only the daemon reads claude's disk.
 // This reuses history.go's active-branch reconstruction rather than a second
 // walk of the tree. The turns before a compaction are on that branch for history,
-// but claude cannot rewind to one, so the picker reads the branch through
-// Branch.Rewindable and starts at the compaction's boundary.
+// but the picker reads it through Branch.Rewindable and starts at the compaction's
+// boundary, as it always has (QA read claude as refusing an earlier one; unprobed).
 
 import (
 	"bufio"

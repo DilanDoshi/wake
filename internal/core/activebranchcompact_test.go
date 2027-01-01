@@ -158,6 +158,18 @@ func TestActiveBranchAcrossCompactions(t *testing.T) {
 			gone: []string{"a", "b", "c", "d"}, // no link was made: nothing before the boundary is reached
 		},
 		{
+			// x is a sibling branch written after the boundary: naming it makes no link, and it is no
+			// part of the conversation.
+			name: "a boundary naming a sibling branch written after it reaches nothing before it",
+			in: []TranscriptNode{
+				u("a", ""), a("b", "a"),
+				boundary("e", "x"), u("f", "e"), a("g", "f"),
+				a("x", "b"), marker("g"), u("h", "g"),
+			},
+			want: []string{"e", "f", "g", "h"},
+			gone: []string{"a", "b", "x"},
+		},
+		{
 			name: "a record that has a parent keeps it whatever it names",
 			in: []TranscriptNode{
 				u("a", ""), a("b", "a"),
