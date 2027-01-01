@@ -4,7 +4,7 @@ package ui
 //
 // The Room-side half of the ⌃E feature whose App-level key handling lives in
 // expand.go. A long agent reply, peer message or bang's output draws as a pointer in the room
-// (agentSaid's and peerBody's boundaries); these methods flip it open - globally with ⌃E (toggleExpandAll),
+// (agentSaid's and peerBody's boundaries); these methods open it - in steps with ⌃E (cycleExpand),
 // one line with a click (toggleLine, hit-tested by blockAt) - and keep the
 // expand set bounded as lines leave the room (forgotten, keptOn).
 // Split from chat.go to keep that file under the hard max; no logic changed.
@@ -12,7 +12,47 @@ package ui
 import (
 	"maps"
 	"slices"
+
+	"github.com/DilanDoshi/wake/internal/core"
 )
+
+// expandStep is how far ⌃E has opened the room (owner's 2027-01-01 ruling): the first press
+// opens what agents said to the operator, the second the messages they sent each other too,
+// the third folds it all back.
+type expandStep uint8
+
+const (
+	stepFolded expandStep = iota
+	stepReplies
+	stepAll
+
+	// expandSteps is the presses in one cycle.
+	expandSteps
+
+	// secondKey is how a pointer names the second press, true at whatever step the room is at.
+	secondKey = "2nd " + expandKey
+)
+
+// foldOpensAt is the step that opens an event's fold: the one table ⌃E, a line arriving under
+// a step and a pointer's words all read. An agent's reply and a `!cmd`'s output, which is the
+// operator's own, open on the first press; a message agents sent each other on the second.
+func foldOpensAt(ev core.Event) expandStep {
+	if ev.Kind == core.KindAssistantText || ev.Kind == core.KindUserText && ev.Shell {
+		return stepReplies
+	}
+	return stepAll
+}
+
+// opens reports whether this step has opened the fold an event draws.
+func (s expandStep) opens(ev core.Event) bool { return s >= foldOpensAt(ev) }
+
+// foldKey is how the pointer under an event's fold names the press that opens it.
+func foldKey(ev core.Event) string {
+	if foldOpensAt(ev) == stepAll {
+		return secondKey
+	}
+	return expandKey
+}
 
 // blockAt is the room line whose rendered rows contain an absolute transcript
 // line, and whether one does. Built from roomSpans so it reads the same layout
@@ -98,20 +138,19 @@ func (r Room) relaid(old Room, lines []roomLine, changed uint64) Room {
 	return r
 }
 
-// toggleExpandAll flips ⌃E's global expand and re-renders. It returns the
-// reader to the newest line the way the DM's ⌃E does, and for the same reason:
-// the offset a scroll held points at lines that have renumbered, so following
-// the conversation is a truer answer than restoring it. Collapsing also drops
-// the per-line opens a click made, so ⌃E means show-everything then
-// hide-everything, exactly as DM.toggleExpanded does with its own per-item
-// opens. No lineMoves: the keystroke that reaches this already cleared the
-// selection (App.cleared), so there is nothing to carry across the re-render.
-func (r Room) toggleExpandAll() Room {
+// cycleExpand is ⌃E: the next step, and a re-render. It returns the reader to the newest
+// line the way the DM's ⌃E does, and for the same reason: the offset a scroll held points at
+// lines that have renumbered, so following the conversation is a truer answer than restoring
+// it. The step that folds the room also drops the per-line opens a click made, so the cycle
+// ends with everything hidden, as DM.toggleExpanded does with its own per-item opens. No
+// lineMoves: the keystroke that reaches this already cleared the selection (App.cleared), so
+// there is nothing to carry across the re-render.
+func (r Room) cycleExpand() Room {
 	if r.foldOff {
 		return r // nothing is folded, so there is nothing to open or fold back
 	}
-	r.expandAll = !r.expandAll
-	if !r.expandAll {
+	r.step = (r.step + 1) % expandSteps
+	if r.step == stepFolded {
 		r.expanded = nil
 	}
 	return r.rerendered()
@@ -119,7 +158,7 @@ func (r Room) toggleExpandAll() Room {
 
 // rerendered draws every held line again and returns the reader to the newest
 // line: what ⌃E and /groupchat-fold both do to the whole room. No lineMoves, for
-// toggleExpandAll's reason: the key that reaches either already cleared the selection.
+// cycleExpand's reason: the key that reaches either already cleared the selection.
 func (r Room) rerendered() Room {
 	r.lineMoves = nil
 	lines := r.said.slice(r.said.first(), r.said.len())

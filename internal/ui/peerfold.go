@@ -31,8 +31,9 @@ const (
 	// read in earnest.
 	replyFoldTail = " · " + openDMHint
 
-	// peerFoldFormat is the pointer under a fold; %s is the rows it hides.
-	peerFoldFormat = "⤷ +%s · " + expandKey + " or click to expand"
+	// peerFoldFormat is the pointer under a fold: the rows it hides, then the press
+	// that opens it (expandKey, or roomexpand.go's secondKey).
+	peerFoldFormat = "⤷ +%s · %s or click to expand"
 
 	// peerKeyPrefix keeps a peer message's click key apart from a tool_use id.
 	peerKeyPrefix = "peer:"
@@ -77,25 +78,25 @@ func bodyFolds(body string) bool { return renderedRows(body) > peerFoldRows }
 func peerFolds(text string, width int) bool { return bodyFolds(crossSessionBody(text, width)) }
 
 // peerBody is a peer's message as drawn: foldRows of its body.
-func peerBody(text string, width int, expanded bool) string {
-	return foldRows(crossSessionBody(text, width), width, expanded)
+func peerBody(text string, width int, expanded bool, key string) string {
+	return foldRows(crossSessionBody(text, width), width, expanded, key)
 }
 
 // foldRows is a drawn body whole when it fits peerFoldRows or is expanded, else its
-// first peerFoldRows rows under the pointer - a peer's message, and what a room
-// bang printed (roombang.go).
-func foldRows(body string, width int, expanded bool) string {
+// first peerFoldRows rows under the pointer, which names key - a peer's message, and
+// what a room bang printed (roombang.go).
+func foldRows(body string, width int, expanded bool, key string) string {
 	if expanded || !bodyFolds(body) {
 		return body
 	}
-	return foldWithPointer(body, foldPointer(renderedRows(body)-peerFoldRows, "", width), width, peerFoldRows)
+	return foldWithPointer(body, foldPointer(renderedRows(body)-peerFoldRows, key, "", width), width, peerFoldRows)
 }
 
-// foldPointer is the line under a fold: the rows it hides, how to open them, and
-// tail - what else the reader can do from there - when the whole of it fits width:
-// a hint cut mid-phrase reads worse than none.
-func foldPointer(hidden int, tail string, width int) string {
-	line := fmt.Sprintf(peerFoldFormat, plural(hidden, "line"))
+// foldPointer is the line under a fold: the rows it hides, how to open them (key
+// names the press), and tail - what else the reader can do from there - when the
+// whole of it fits width: a hint cut mid-phrase reads worse than none.
+func foldPointer(hidden int, key, tail string, width int) string {
+	line := fmt.Sprintf(peerFoldFormat, plural(hidden, "line"), key)
 	if lipgloss.Width(line+tail) > width {
 		return line
 	}

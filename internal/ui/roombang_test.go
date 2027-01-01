@@ -103,14 +103,20 @@ func TestARoomBangThatPrintedNothingDrawsOnlyItsMessage(t *testing.T) {
 	}
 }
 
-func TestCtrlEOpensARoomBangsOutputAndAgainFoldsIt(t *testing.T) {
+// A bang's output is the operator's own, not a message between agents, so the first ⌃E opens
+// it, the second leaves it open and the third folds it.
+func TestCtrlEOpensARoomBangsOutputAndTheThirdFoldsIt(t *testing.T) {
 	a, _ := pressKey(roomBanged(t, printRows(6)), tea.KeyMsg{Type: tea.KeyCtrlE})
 	if room := bangRoomText(a); !strings.Contains(room, "out-05") || strings.Contains(room, "to expand") {
 		t.Errorf("⌃E did not open the fold:\n%s", room)
 	}
 	a, _ = pressKey(a, tea.KeyMsg{Type: tea.KeyCtrlE})
+	if room := bangRoomText(a); !strings.Contains(room, "out-05") {
+		t.Errorf("a second ⌃E folded what the first opened:\n%s", room)
+	}
+	a, _ = pressKey(a, tea.KeyMsg{Type: tea.KeyCtrlE})
 	if room := bangRoomText(a); strings.Contains(room, "out-05") {
-		t.Errorf("a second ⌃E did not fold it back:\n%s", room)
+		t.Errorf("a third ⌃E did not fold it back:\n%s", room)
 	}
 }
 
@@ -334,7 +340,7 @@ func TestAReopenedRoomDrawsTheBangItSentFolded(t *testing.T) {
 	if strings.Contains(room, "out-03") || strings.Contains(room, "```") {
 		t.Errorf("the reopened bang is unfolded or shows its fence:\n%s", room)
 	}
-	r = r.toggleExpandAll()
+	r = r.cycleExpand()
 	if !strings.Contains(roomShown(r, 100, 24), "out-05") {
 		t.Error("⌃E did not open the reopened fold")
 	}

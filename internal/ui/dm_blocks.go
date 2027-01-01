@@ -449,7 +449,7 @@ func crossSessionBlock(ev core.Event, width int, expanded bool) string {
 	body := crossSessionBody(ev.Text, width)
 	whole := expanded || !bodyFolds(body)
 	head := withRelaysMark(accentLine(crossSessionLead+ev.FromName, width), ev, whole, width)
-	return joinBlock(head, foldRows(body, width, expanded))
+	return joinBlock(head, foldRows(body, width, expanded, expandKey))
 }
 
 // namedSend stamps the conversation's name on one of its own sends, so the block
@@ -476,7 +476,7 @@ func (d DM) namedSends(events []core.Event) []core.Event {
 // `to` as sent - then the same Muted, folded body. Drawn from the call - the
 // agent's intent, not proof of delivery - and a failed send's error follows.
 func sentBlock(from string, s *core.PeerSend, width int, expanded bool) string {
-	return joinBlock(accentLine(crossSessionLead+from+crossSessionArrow+cmp.Or(s.ToName, s.To), width), peerBody(s.Text, width, expanded))
+	return joinBlock(accentLine(crossSessionLead+from+crossSessionArrow+cmp.Or(s.ToName, s.To), width), peerBody(s.Text, width, expanded, expandKey))
 }
 
 // crossSessionBody draws a received peer message's body in Muted - Claude's

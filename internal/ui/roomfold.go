@@ -22,7 +22,7 @@ const (
 // look and turning it off leaves no stale open to surface when it comes back.
 func (r Room) WithFolding(on bool) Room {
 	r.foldOff = !on
-	r.expandAll, r.expanded = false, nil
+	r.step, r.expanded = stepFolded, nil
 	return r.rerendered()
 }
 

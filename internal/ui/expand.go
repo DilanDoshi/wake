@@ -40,7 +40,7 @@ func (a App) toggleExpanded() (tea.Model, tea.Cmd, bool) {
 	if dm, ok := a.dms[a.focus]; ok && !a.inRoom() {
 		return a.withDM(a.focus, dm.toggleExpanded()), nil, true
 	}
-	return a.withRoomIn(a.focus, a.roomAt(a.focus).toggleExpandAll()), nil, true
+	return a.withRoomIn(a.focus, a.roomAt(a.focus).cycleExpand()), nil, true
 }
 
 // toggleCardDetail flips the focused pane's question card between one truncated

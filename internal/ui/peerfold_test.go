@@ -262,7 +262,7 @@ func TestTheRoomFoldsAPeerMessageAtTheSameThreeRows(t *testing.T) {
 	if !strings.Contains(folded, "peer-02") || strings.Contains(folded, "peer-03") {
 		t.Errorf("a peer message past %d rows did not keep exactly its first %d:\n%s", peerFoldRows, peerFoldRows, folded)
 	}
-	for _, want := range []string{"+3 lines", expandKey + " or click to expand"} {
+	for _, want := range []string{"+3 lines", secondKey + " or click to expand"} {
 		if !strings.Contains(folded, want) {
 			t.Errorf("the room's pointer lacks %q:\n%s", want, folded)
 		}
@@ -305,8 +305,8 @@ func TestAClickOpensOneFoldedPeerMessageInTheRoom(t *testing.T) {
 	if out := roomShown(next, 80, 200); !strings.Contains(out, "peer-05") {
 		t.Errorf("the clicked peer message did not expand:\n%s", out)
 	}
-	if out := roomShown(next.toggleExpandAll().toggleExpandAll(), 80, 200); strings.Contains(out, "peer-05") {
-		t.Errorf("⌃E twice did not fold the room's peer messages back:\n%s", out)
+	if out := roomShown(next.cycleExpand().cycleExpand().cycleExpand(), 80, 200); strings.Contains(out, "peer-05") {
+		t.Errorf("⌃E three times did not fold the room's peer messages back:\n%s", out)
 	}
 }
 
@@ -343,7 +343,7 @@ func TestAFoldedPeerMessageIsOneColourUnderItsHead(t *testing.T) {
 func TestAPeerFoldNeverExceedsItsWidth(t *testing.T) {
 	body := strings.Repeat("an incoming peer message long enough to wrap at any column width ", 6)
 	for _, w := range []int{1, 2, 3, 8, 20, 40} {
-		for i, row := range strings.Split(peerBody(body, w, false), "\n") {
+		for i, row := range strings.Split(peerBody(body, w, false, expandKey), "\n") {
 			if got := lipgloss.Width(row); got > w {
 				t.Errorf("width %d: row %d is %d cells, wider than the column: %q", w, i, got, row)
 			}

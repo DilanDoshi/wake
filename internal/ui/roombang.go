@@ -45,10 +45,10 @@ func bangBody(out string, width int) string {
 
 // bangSaid draws a room bang: the message, what it printed folded, then the notes. A
 // copy rejoins what the pane wrapped as far as the text goes, a fold's pointer ending it.
-func bangSaid(text string, width int, expanded bool) block {
+func bangSaid(text string, width int, expanded bool, key string) block {
 	head, out, notes := bangParts(text)
 	return block{
-		text:   joinBlock(youSaid(head, width), foldRows(bangBody(out, width), width, expanded), crossSessionBody(notes, width)),
+		text:   joinBlock(youSaid(head, width), foldRows(bangBody(out, width), width, expanded, key), crossSessionBody(notes, width)),
 		copied: typedLeadRows,
 		src:    text,
 	}

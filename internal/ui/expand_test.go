@@ -139,9 +139,10 @@ func TestExpandingOneConversationLeavesTheOthersCollapsed(t *testing.T) {
 }
 
 // The room folds a long reply into a pointer rather than a tool result, so ⌃E
-// here expands what the room folded - every collapsed response at once, the
-// room learning the DM's ⌃E. It used to refuse by name; that was before the
-// room could show a full response without opening the agent's DM.
+// here expands what the room folded - the room learning the DM's ⌃E. It used to
+// refuse by name; that was before the room could show a full response without
+// opening the agent's DM. A reply opens on the first press, stays open on the
+// second (which opens peer messages, of which this room has none) and folds on the third.
 func TestCtrlEInTheRoomExpandsEveryCollapsedResponse(t *testing.T) {
 	a := newRoomApp(t).withSize(200, 40).withAgents("sydney")
 	if a.focus != "" {
@@ -169,8 +170,14 @@ func TestCtrlEInTheRoomExpandsEveryCollapsedResponse(t *testing.T) {
 
 	a, _ = pressKey(a, tea.KeyMsg{Type: tea.KeyCtrlE})
 
+	if !strings.Contains(shown(a), "TAIL_OF_THE_REPLY") {
+		t.Errorf("a second ⌃E folded the reply it had opened:\n%s", shown(a))
+	}
+
+	a, _ = pressKey(a, tea.KeyMsg{Type: tea.KeyCtrlE})
+
 	if strings.Contains(shown(a), "TAIL_OF_THE_REPLY") {
-		t.Errorf("a second ⌃E did not re-collapse the room:\n%s", shown(a))
+		t.Errorf("a third ⌃E did not re-collapse the room:\n%s", shown(a))
 	}
 }
 

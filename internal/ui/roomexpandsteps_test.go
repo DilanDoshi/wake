@@ -45,7 +45,7 @@ func roomRowOf(t *testing.T, r Room, needle string) int {
 }
 
 func TestTheFirstCtrlEOpensAReplyAndLeavesAPeerMessageFolded(t *testing.T) {
-	r := roomWithAReplyAndAPeer(t).toggleExpandAll()
+	r := roomWithAReplyAndAPeer(t).cycleExpand()
 
 	out := roomShown(r, 80, 200)
 	if !strings.Contains(out, stepReplyTail) {
@@ -57,7 +57,7 @@ func TestTheFirstCtrlEOpensAReplyAndLeavesAPeerMessageFolded(t *testing.T) {
 }
 
 func TestTheSecondCtrlEOpensThePeerMessageToo(t *testing.T) {
-	r := roomWithAReplyAndAPeer(t).toggleExpandAll().toggleExpandAll()
+	r := roomWithAReplyAndAPeer(t).cycleExpand().cycleExpand()
 
 	out := roomShown(r, 80, 200)
 	if !strings.Contains(out, stepReplyTail) || !strings.Contains(out, stepPeerTail) {
@@ -66,13 +66,13 @@ func TestTheSecondCtrlEOpensThePeerMessageToo(t *testing.T) {
 }
 
 func TestTheThirdCtrlEFoldsEverythingAndDropsWhatAClickOpened(t *testing.T) {
-	r := roomWithAReplyAndAPeer(t).toggleExpandAll()
+	r := roomWithAReplyAndAPeer(t).cycleExpand()
 	r, hit := r.toggleLine(roomRowOf(t, r, "peer-00")) // a click opens the peer message alone
 	if !hit || !strings.Contains(roomShown(r, 80, 200), stepPeerTail) {
 		t.Fatalf("a click did not open the peer message")
 	}
 
-	r = r.toggleExpandAll().toggleExpandAll()
+	r = r.cycleExpand().cycleExpand()
 
 	out := roomShown(r, 80, 200)
 	if strings.Contains(out, stepReplyTail) || strings.Contains(out, stepPeerTail) {
@@ -87,14 +87,38 @@ func TestAMessageArrivingUnderAStepDrawsAsTheStepDoes(t *testing.T) {
 	late := peerMessage(peerFoldRows + 3)
 	late.Text = strings.ReplaceAll(late.Text, "peer-05", "LATE_PEER")
 
-	first := roomWithAReplyAndAPeer(t).toggleExpandAll()
+	first := roomWithAReplyAndAPeer(t).cycleExpand()
 	first = first.Append(reply, Agent{Name: "iris"}).Append(late, Agent{Name: "planner"})
 	if out := roomShown(first, 80, 200); !strings.Contains(out, "LATE_REPLY") || strings.Contains(out, "LATE_PEER") {
 		t.Errorf("after one press a late reply must land open and a late peer message folded:\n%s", out)
 	}
 
-	second := first.toggleExpandAll().Append(reply, Agent{Name: "iris"}).Append(late, Agent{Name: "planner"})
+	second := first.cycleExpand().Append(reply, Agent{Name: "iris"}).Append(late, Agent{Name: "planner"})
 	if out := roomShown(second, 80, 200); strings.Count(out, "LATE_PEER") != 2 {
 		t.Errorf("after two presses both late peer messages must be open, the one that arrived before and the one after:\n%s", out)
+	}
+}
+
+// A pointer names the press that opens its fold: the second ⌃E for a message agents sent each
+// other, whatever step the room is at, and plain ⌃E for what the first press opens - an
+// agent's reply, a `!cmd`'s output - and for a conversation, which keeps one press.
+func TestEachFoldsPointerNamesThePressThatOpensIt(t *testing.T) {
+	bang := core.Event{Kind: core.KindUserText, Shell: true, Text: "@alex !cmd\n" + strings.Join(repeatLines("out", peerFoldRows+3), "\n")}
+	cases := []struct {
+		name, drawn, want string
+	}{
+		{"a reply", roomBlock(core.Event{Kind: core.KindAssistantText, Text: longRoomReply("t")}, Agent{Name: "sydney"}, Agent{}, roomWidth, false).text, expandKey + " or click to expand"},
+		{"a peer message", roomBlock(peerMessage(peerFoldRows+3), Agent{Name: "planner"}, Agent{Name: "sydney"}, roomWidth, false).text, secondKey + " or click to expand"},
+		{"a bang's output", roomBlock(bang, Agent{}, Agent{}, roomWidth, false).text, expandKey + " or click to expand"},
+		{"a conversation's peer message", crossSessionBlock(peerMessage(peerFoldRows+3), roomWidth, false), expandKey + " or click to expand"},
+	}
+	for _, c := range cases {
+		out := ansi.Strip(c.drawn)
+		if !strings.Contains(out, c.want) {
+			t.Errorf("%s: the pointer does not say %q:\n%s", c.name, c.want, out)
+		}
+		if c.want == expandKey+" or click to expand" && strings.Contains(out, secondKey) {
+			t.Errorf("%s: the pointer names a second press:\n%s", c.name, out)
+		}
 	}
 }
