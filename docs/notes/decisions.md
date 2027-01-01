@@ -9532,13 +9532,15 @@ folded them all.
 - **One state, one table.** `Room.step` (`expandStep`: folded, replies, all) replaces the bool, and `foldOpensAt` says which step opens a
   kind of fold. `cycleExpand`, the render of every held line, a line arriving under a step and a pointer's key words all read that table,
   so none of them can disagree. An event past the press that opens its kind lands open; one before it lands folded.
-- **Strictly three.** The second press does nothing visible in a room with no peer fold held. A cycle whose length depends on what is held
-  would need a scan of every held line on a keypress, and a press that sometimes skips a step is the one the reader cannot predict (wake-orch's
-  pick, 2027-01-01).
+- **Strictly three.** The second press opens nothing in a room with no peer fold held (it still returns the reader to the newest line, as every
+  ⌃E does). A cycle whose length depends on what is held would need a scan of every held line on a keypress, and a press that sometimes skips a
+  step is the one the reader cannot predict (wake-orch's pick, 2027-01-01).
 - **A `!cmd`'s output opens on the first press**: it is the operator's own command's output, not a message between agents, so the second press
   stays "messages between agents". One line in `foldOpensAt` moves it.
-- **The words.** A peer message's pointer in main chat and team chats reads `⤷ +N lines · 2nd ⌃E or click to expand` - true at whichever step
-  the room is at, where "⌃E twice" is wrong after one press. A reply's and a bang's pointer stay `⌃E or click to expand`; a conversation's
-  peer message keeps `⌃E or click to expand`, since a conversation is unchanged. `peerFoldFormat` takes the key as an argument.
+- **The words.** A peer message's pointer in main chat and team chats reads `⤷ +N lines · 2nd ⌃E or click to expand` - the second press of the
+  cycle, where "⌃E twice" is wrong after one press. Read after the first press it means one more press; the pointer does not know the step, and
+  threading it down to the draw would make the words track the room (`⌃E again` at step one) at the cost of the step in every block's arguments.
+  A reply's and a bang's pointer stay `⌃E or click to expand`; a conversation's peer message keeps `⌃E or click to expand`, since a conversation
+  is unchanged. `peerFoldFormat` takes the key as an argument, and every pointer's key comes from `foldOpensAt` through `foldKey`.
 - **A conversation is unchanged** for now: `DM.expanded` is still one flag over tool results and peer messages. The owner has not said
   whether it takes the same two steps; if it does, it reuses `expandStep` and a table of its own.
