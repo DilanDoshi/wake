@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 
+	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/DilanDoshi/wake/internal/core"
@@ -111,6 +112,7 @@ func TestEachFoldsPointerNamesThePressThatOpensIt(t *testing.T) {
 		{"a peer message", roomBlock(peerMessage(peerFoldRows+3), Agent{Name: "planner"}, Agent{Name: "sydney"}, roomWidth, false).text, secondKey + " or click to expand"},
 		{"a bang's output", roomBlock(bang, Agent{}, Agent{}, roomWidth, false).text, expandKey + " or click to expand"},
 		{"a conversation's peer message", crossSessionBlock(peerMessage(peerFoldRows+3), roomWidth, false), expandKey + " or click to expand"},
+		{"a conversation's own send", sentBlock("sydney", &core.PeerSend{To: "planner", Text: peerMessage(peerFoldRows + 3).Text}, roomWidth, false), expandKey + " or click to expand"},
 	}
 	for _, c := range cases {
 		out := ansi.Strip(c.drawn)
@@ -120,5 +122,66 @@ func TestEachFoldsPointerNamesThePressThatOpensIt(t *testing.T) {
 		if c.want == expandKey+" or click to expand" && strings.Contains(out, secondKey) {
 			t.Errorf("%s: the pointer names a second press:\n%s", c.name, out)
 		}
+	}
+}
+
+// ⌃E reaches the chat holding the keys and cycles that one alone, in three presses: a team
+// chat is a Room of its own, and main chat's step is not the pane's.
+func TestCtrlEInEachChatCyclesThatChatAloneInThreePresses(t *testing.T) {
+	key := teamChatID("api")
+	a := newRoomApp(t).withSize(200, 40).withAgents("john")
+	a = a.withChat(key, a.seededChat("api", "key"))
+
+	for _, c := range []struct{ name, focus string }{{"main chat", ""}, {"a team chat", key}} {
+		t.Run(c.name, func(t *testing.T) {
+			b := a.withFocus(c.focus)
+			other := func(b App) expandStep {
+				if c.focus == "" {
+					return b.roomAt(key).step
+				}
+				return b.room.step
+			}
+			for i, want := range []expandStep{stepReplies, stepAll, stepFolded} {
+				b, _ = pressKey(b, tea.KeyMsg{Type: tea.KeyCtrlE})
+				if got := b.roomAt(c.focus).step; got != want {
+					t.Errorf("press %d took the chat to step %d, want %d", i+1, got, want)
+				}
+				if got := other(b); got != stepFolded {
+					t.Errorf("press %d moved the other chat to step %d", i+1, got)
+				}
+			}
+		})
+	}
+}
+
+// A team chat is seeded from main chat as it stands, but never with main chat's open folds:
+// it starts at the default look.
+func TestATeamChatSeededFromASteppedMainChatStartsFolded(t *testing.T) {
+	a := newRoomApp(t).withAgents("john")
+	a.room = a.room.cycleExpand().cycleExpand()
+	if a.room.step != stepAll {
+		t.Fatalf("setup: main chat is at step %d, want %d", a.room.step, stepAll)
+	}
+	if got := a.seededChat("api", "key").step; got != stepFolded {
+		t.Errorf("a team chat seeded from main chat at step %d starts at step %d, want folded", a.room.step, got)
+	}
+}
+
+// What a click opened stays open through the first and second presses; only the press that
+// folds the room drops it.
+func TestAClickedPeerMessageStaysOpenThroughTheFirstTwoPresses(t *testing.T) {
+	r := roomWithAReplyAndAPeer(t)
+	r, hit := r.toggleLine(roomRowOf(t, r, "peer-00"))
+	if !hit {
+		t.Fatal("a click did not open the peer message")
+	}
+	for i := range 2 {
+		r = r.cycleExpand()
+		if out := roomShown(r, 80, 200); !strings.Contains(out, stepPeerTail) {
+			t.Fatalf("press %d folded what a click opened:\n%s", i+1, out)
+		}
+	}
+	if out := roomShown(r.cycleExpand(), 80, 200); strings.Contains(out, stepPeerTail) {
+		t.Errorf("the third press left what a click opened:\n%s", out)
 	}
 }
