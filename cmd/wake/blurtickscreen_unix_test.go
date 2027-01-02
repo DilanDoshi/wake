@@ -2,8 +2,8 @@
 
 package main
 
-// A window the terminal reports blurred draws its working line once a second
-// instead of twenty times, and draws it fast again the moment focus returns.
+// A window the terminal reports blurred draws its working line once per spinner
+// frame instead of twenty times a second, and draws it fast again the moment focus returns.
 //
 // The unit tests (internal/ui/beatblur_test.go) read the period the App asks its
 // timer for. This reads what the real binary writes to a real pty: the shimmer
@@ -27,10 +27,10 @@ func (s *screen) drawnIn(d time.Duration) int64 {
 }
 
 // Mutation check: a tick that ignores the window's focus (the blurred period
-// left at the focused one) fails the blurred ratio; a refocus that waits out the
+// left at the focused one) fails the blurred ratio (a step under 0.7 of the focused bytes); a refocus that waits out the
 // slow tick fails nothing here (a second is inside the span) and is the unit
 // test's.
-func TestABlurredWindowsWorkingLineIsDrawnFarLessOftenAndRecoversOnFocus(t *testing.T) {
+func TestABlurredWindowsWorkingLineIsDrawnAtTheSpinnersStepAndRecoversOnFocus(t *testing.T) {
 	withScriptedAgent(t, scriptInterruptible)
 	t.Setenv("WAKE_SOCKET", tempSocket(t))
 
@@ -46,7 +46,7 @@ func TestABlurredWindowsWorkingLineIsDrawnFarLessOftenAndRecoversOnFocus(t *test
 
 	s.send("\x1b[O") // the terminal window lost focus
 	s.awaitBorder("draft", accent, false)
-	time.Sleep(1500 * time.Millisecond) // the fast tick in flight lands and the next one is slow
+	time.Sleep(1500 * time.Millisecond) // the fast tick in flight lands and the next one is at the spinner's step
 	blurred := s.drawnIn(tickSpan)
 
 	s.send("\x1b[I") // and got it back
@@ -57,8 +57,8 @@ func TestABlurredWindowsWorkingLineIsDrawnFarLessOftenAndRecoversOnFocus(t *test
 	if focused == 0 {
 		t.Fatalf("control: a focused window with an agent working drew nothing.\n%s", s.dump())
 	}
-	if blurred*8 > focused {
-		t.Errorf("a blurred window drew %d bytes against a focused one's %d: its heartbeat did not slow.\n%s", blurred, focused, s.dump())
+	if blurred == 0 || blurred*10 > focused*7 {
+		t.Errorf("a blurred window drew %d bytes against a focused one's %d: its heartbeat did not slow to the spinner's step.\n%s", blurred, focused, s.dump())
 	}
 	if refocused*2 < focused {
 		t.Errorf("a refocused window drew %d bytes against %d before it lost focus: the fast tick did not come back.\n%s", refocused, focused, s.dump())

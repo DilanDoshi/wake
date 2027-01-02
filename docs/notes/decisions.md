@@ -9401,6 +9401,21 @@ with a test hook; this is the shipped form. The pick was to slow it the moment t
   mutation-checked, and by two tests that guard the design rather than the new code (a frame drawn at once, the clock read
   at draw time), plus the pty `blurtickscreen_unix_test.go` (bytes drawn blurred against focused).
 
+## 2027-01-02 — a blurred window's heartbeat ticks once per spinner frame, not once a second (the owner)
+
+The ask, after a few days with the 2026-12-27 rate: the sidebar's working spinners "blink slower ... it looks like its lagging
+and not working that well so we should change it back to look better". A blurred window stepped the asterisk once a second
+against its 120 ms frame.
+
+- **`blurredBeatStep` is `glyphStep`** (120 ms), derived, not a second number: the one ticker, the `beating` guard, the
+  generation and the refocus (`beatRegained`) are unchanged, so the spinner reaches a new frame on every blurred tick. The shimmer
+  (50 ms focused) steps coarser while blurred.
+- **Replaces** the 1/s blurred rate picked 2026-12-27 (above); that entry's other rulings stand.
+- **Cost, unmeasured.** `docs/reports/2026-12-27-battery-and-performance.html` measured a busy blurred window at 62.9 to 14.8 mW
+  at 1/s. About 8 ticks a second is between that and the focused 20, and this change's battery cost has not been measured.
+- **Held by** `internal/ui/beatblur_test.go` (the period per state now reads `glyphStep`; `TestABlurredWindowsSpinnerMovesOnAtEachTick`)
+  and the pty `blurtickscreen_unix_test.go` (blurred bytes under 0.7 of focused, not an eighth).
+
 ## 2026-12-28 — the manager's sends are its own lines, and a thread holds only what its agent read (the owner, via wake-orch)
 
 The owner, on a reopened main chat (v0.1.23): lines the manager had sent other agents drew as his own, with no sender, and showed in the

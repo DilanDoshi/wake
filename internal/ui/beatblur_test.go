@@ -1,7 +1,7 @@
 package ui
 
-// A window the terminal reports blurred ticks its heartbeat once a second, and
-// the moment it is focused again the fast tick is back. The tick is the one
+// A window the terminal reports blurred ticks its heartbeat at the spinner's own
+// step (glyphStep), and the moment it is focused again the fast tick is back. The tick is the one
 // timer (beat.go); only its period depends on the window, so a quiet fleet, a
 // stale tick and a terminal that never reports are the properties to hold.
 
@@ -65,7 +65,7 @@ func (a App) withWorkingAgent(t *testing.T) App {
 }
 
 // The period a working fleet's tick is scheduled at follows the window: 20 a
-// second focused, once a second blurred.
+// second focused, one per spinner frame blurred.
 //
 // Mutation check: reading shimmerStep in every case fails the blurred row.
 func TestTheHeartbeatsPeriodFollowsTheWindowsFocus(t *testing.T) {
@@ -75,7 +75,7 @@ func TestTheHeartbeatsPeriodFollowsTheWindowsFocus(t *testing.T) {
 		want    time.Duration
 	}{
 		{"focused", false, 50 * time.Millisecond},
-		{"blurred", true, time.Second},
+		{"blurred", true, glyphStep},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			log := countTicks(t)
@@ -125,8 +125,8 @@ func TestABlurSlowsTheNextTickToLand(t *testing.T) {
 	if !m.(App).beating {
 		t.Fatal("the tick that landed in a blurred window did not reschedule")
 	}
-	if got := log.last(); got != time.Second {
-		t.Errorf("the tick after a blur was scheduled at %v, want 1s", got)
+	if got := log.last(); got != glyphStep {
+		t.Errorf("the tick after a blur was scheduled at %v, want %v", got, glyphStep)
 	}
 }
 
@@ -142,15 +142,15 @@ func TestRefocusStartsTheFastTickAtOnceAndTheSlowOneIsDropped(t *testing.T) {
 	a, _ = windowBlur(a)
 	a = a.withWorkingAgent(t)
 	slow := log.msgs[0]
-	if log.last() != time.Second {
-		t.Fatalf("setup: the blurred tick was %v, want 1s", log.last())
+	if log.last() != glyphStep {
+		t.Fatalf("setup: the blurred tick was %v, want %v", log.last(), glyphStep)
 	}
 
 	a = fastBlink(a)
 	m, cmd := a.Update(tea.FocusMsg{})
 	a = m.(App)
 	if got := log.every; len(got) != 2 || got[1] != shimmerStep {
-		t.Fatalf("refocus scheduled %v, want the 1s tick then one of %v", got, shimmerStep)
+		t.Fatalf("refocus scheduled %v, want the blurred tick then one of %v", got, shimmerStep)
 	}
 	if !a.beating {
 		t.Error("refocus left no heartbeat in flight")
@@ -190,8 +190,8 @@ func TestATypedKeyThatHealsTheWindowRestoresTheFastTick(t *testing.T) {
 
 	a = fastBlink(a)
 	m, cmd := a.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("x")})
-	if got := log.every; len(got) != 2 || got[0] != time.Second || got[1] != shimmerStep {
-		t.Errorf("a typed key into a window thought blurred scheduled %v, want the 1s tick then one of %v", got, shimmerStep)
+	if got := log.every; len(got) != 2 || got[0] != glyphStep || got[1] != shimmerStep {
+		t.Errorf("a typed key into a window thought blurred scheduled %v, want the blurred tick then one of %v", got, shimmerStep)
 	}
 	if m.(App).windowBlurred {
 		t.Error("the typed key did not heal the window")
@@ -208,7 +208,7 @@ func TestAPasteIntoABlurredWindowLeavesTheSlowTick(t *testing.T) {
 	a = a.withWorkingAgent(t)
 
 	m, _ := a.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("x"), Paste: true})
-	if !m.(App).windowBlurred || log.n() != 1 || log.last() != time.Second {
+	if !m.(App).windowBlurred || log.n() != 1 || log.last() != glyphStep {
 		t.Errorf("a paste changed the window or its tick: blurred %v, ticks %v", m.(App).windowBlurred, log.every)
 	}
 }
@@ -305,10 +305,10 @@ func TestABlurAndARefocusBeforeTheTickLandsLeaveOneTicker(t *testing.T) {
 }
 
 // A compaction animates on the same tick with no turn in flight, so a blurred
-// window ticks it slowly too.
+// window ticks it at the same step.
 //
 // Mutation check: slowing only a working fleet's tick fails this.
-func TestABlurredCompactionTicksOnceASecond(t *testing.T) {
+func TestABlurredCompactionTicksAtTheSpinnersStep(t *testing.T) {
 	ticks := countTicks(t)
 	var a App
 	a.fleet = NewFleet()
@@ -316,7 +316,42 @@ func TestABlurredCompactionTicksOnceASecond(t *testing.T) {
 	a = a.observeCompaction("s1", compactStart("s1"))
 
 	a.beat()
-	if ticks.n() != 1 || ticks.last() != time.Second {
-		t.Errorf("a blurred compaction scheduled %v, want one tick of 1s", ticks.every)
+	if ticks.n() != 1 || ticks.last() != glyphStep {
+		t.Errorf("a blurred compaction scheduled %v, want one tick of %v", ticks.every, glyphStep)
+	}
+}
+
+// A blurred window with a working agent asks for its next tick at the spinner's
+// own step, and the spinner moves on at every tick it lands: the asterisk keeps
+// its true speed in a window without focus. The pulse holds each end frame for two
+// steps, so a full cycle of twelve ticks changes frame ten times.
+//
+// Mutation check: a blurred period above glyphStep fails the period (and leaves
+// frames out); one below it repeats frames and fails the count.
+func TestABlurredWindowsSpinnerMovesOnAtEachTick(t *testing.T) {
+	log := countTicks(t)
+	start := time.Now()
+	clock = func() time.Time { return start }
+	t.Cleanup(func() { clock = time.Now })
+
+	a := newRoomApp(t).withSize(120, 40)
+	a, _ = windowBlur(a)
+	a = a.withWorkingAgent(t)
+
+	prev, changes := heartbeatGlyph(0), 0
+	for i := range 2 * len(heartbeatFrames) {
+		if got := log.last(); got != glyphStep {
+			t.Fatalf("tick %d was scheduled at %v, want %v", i, got, glyphStep)
+		}
+		now := clock().Add(log.last())
+		clock = func() time.Time { return now }
+		m, _ := a.Update(log.msgs[len(log.msgs)-1])
+		a = m.(App)
+		if g := heartbeatGlyph(now.Sub(start)); g != prev {
+			changes, prev = changes+1, g
+		}
+	}
+	if want := 2*len(heartbeatFrames) - 2; changes != want {
+		t.Errorf("a cycle of ticks changed frame %d times, want %d", changes, want)
 	}
 }
