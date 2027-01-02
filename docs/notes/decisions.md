@@ -9519,6 +9519,59 @@ for the pin for now". An agent runs `wake pin "<text>"` through its own Bash too
 - **Not in this change**: an operator `/pin`, a manager tool to pin (it would be a `pin_message` on its MCP, with its own verdict), persistence,
   and a pin on the board's tiles.
 
+
+## 2027-01-01 — `⌃E` in main chat and team chats takes three presses: replies, then messages between agents, then fold (the owner, via wake-orch)
+
+The owner's words: "CTRL E SHOULD HAVE TWO MODES, ONE THAT EXPANDS AGENT TO AGENT MESSAGES (SECOND E ALONG WITH OTHER MESSAGE) AND FIRST
+CTRL E DOES JUST MESSAGES THAT AGENTS OUTPUT TO USER". Until then one `Room.expandAll` bool opened every fold at once and a second press
+folded them all.
+
+- **Three presses.** The first opens what agents said to the operator; the second opens the messages agents sent each other too, so
+  everything is open; the third folds everything and drops what a click opened, as the second press did. A click still opens one line, and
+  the reader's place survives it. A card's description still comes before all of this; `/groupchat-fold off` still means `⌃E` does nothing.
+- **One state, one table.** `Room.step` (`expandStep`: folded, replies, all) replaces the bool, and `foldOpensAt` says which step opens a
+  kind of fold. `cycleExpand`, the render of every held line, a line arriving under a step and a pointer's key words all read that table,
+  so none of them can disagree. An event past the press that opens its kind lands open; one before it lands folded.
+- **Strictly three.** The second press opens nothing in a room with no peer fold held (it still returns the reader to the newest line, as every
+  ⌃E does). A cycle whose length depends on what is held would need a scan of every held line on a keypress, and a press that sometimes skips a
+  step is the one the reader cannot predict (wake-orch's pick, 2027-01-01).
+- **A `!cmd`'s output opens on the first press**: it is the operator's own command's output, not a message between agents, so the second press
+  stays "messages between agents". One line in `foldOpensAt` moves it.
+- **The words.** A peer message's pointer in main chat and team chats reads `⤷ +N lines · 2nd ⌃E or click to expand` - the second press of the
+  cycle, where "⌃E twice" is wrong after one press. Read after the first press it means one more press; the pointer does not know the step, and
+  threading it down to the draw would make the words track the room (`⌃E again` at step one) at the cost of the step in every block's arguments.
+  A reply's and a bang's pointer stay `⌃E or click to expand`; a conversation's peer message keeps `⌃E or click to expand`, since a conversation
+  was unchanged at first (it is not, below). `peerFoldFormat` takes the key as an argument, and every pointer's key comes from `foldOpensAt`
+  through `expandCycle.keyFor`.
+- **A conversation was left unchanged at first**, `DM.expanded` still one flag over tool results and peer messages, until the owner said
+  whether it takes the same steps; the addendum below is his answer and supersedes this line and the `Room.expandAll` wording above.
+
+### Addendum, 2027-01-01: a conversation takes the same three presses, with tool output last (the owner, via wake-orch)
+
+The owner's words: "it should be ctrl E (1) to expand agent messages to me. ctrl E (2) to open agent to agent message. and the another for
+also tool output i think. fix the broken test and everything in this pr". One order everywhere: what agents said to the operator, then
+messages between agents, then tool output; a press past the last folds it all.
+
+- **One type, one table, a cycle per pane.** `expandStep` (folded, replies, peers, tools) is `Room.step` and now `DM.step`, replacing
+  `DM.expanded`; `foldOpensAt` maps each kind to its step (a reply and a `!cmd`'s output to replies, a peer message and a conversation's own
+  `SendMessage` to peers, a tool result and a folded tool run to tools); a pane's `expandCycle` lists the steps it walks. Main chat and team
+  chats walk folded, replies, peers - they draw no tool output. A conversation walks folded, peers, tools - it folds no replies. The
+  cycle is chosen by pane type, never by scanning what a pane holds, so the strict three presses of the room hold in a conversation too.
+- **What read `DM.expanded`, and what it does now.** `expandedTool` (a result's fold, and a peer message's, by click key) became
+  `DM.opens(ev, key)`: the step reached the event's kind, or a click opened it. `expandedRun` (a folded run of tool calls, in
+  `renderAll` and the live `drawFold`) reads the step through the run's own event. The one nil-call result path reads the step directly.
+  A board tile's DM has a step of its own that nothing presses, so tiles stay folded. A subagent's frames are drawn only in its own view,
+  in the same pane and under the same `DM.step` (`appendForwarded`, `Viewing`); that view folds nothing but tool output - a subagent's send is
+  no peer fold (`sentOf`) and none of its frames is a peer message - so it walks `subagentCycle` (folded, tools) and its first ⌃E opens its
+  results, with the plain `⌃E` in their pointer. `expandCycle.next` is "the first step this pane walks past the current one", so a view opened
+  at the step its conversation took (peers, which it does not walk) goes on to tools rather than folding with nothing drawn. The `/workflows` agent view keeps its own `Expanded` flag
+  and key and reads no step.
+- **Pointers follow the table.** A pane's first press is named `⌃E` and its second `2nd ⌃E` (`expandCycle.key`): in a conversation a peer
+  message says `⌃E or click to expand` and a tool result's and a rollup's say `(2nd ⌃E to expand)`; in the room a peer message says `2nd ⌃E`.
+  The legend and `/wake-help` line says it per pane. The detach hint now says ⌃E expands what is folded, not a tool result.
+- **Unchanged.** A click opens one fold; a question card's description comes before all of this; the reader follows the newest line after a
+  press; `/groupchat-fold off` still makes the room's ⌃E do nothing (a conversation has no such switch).
+
 ## 2027-01-01 — a reopened compacted conversation, and main chat, show what was said before the compaction (the owner's yes via wake-orch; follows BUG-125)
 
 - **The ruling.** Asked whether a reopened agent should bring back what was said before a `/compact`, the owner said yes, for the conversation and for

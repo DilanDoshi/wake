@@ -481,7 +481,7 @@ func (a App) clickedTool() App {
 	}
 	// The room folds responses rather than tool blocks, so its click resolves a
 	// line to a collapsed reply and toggles that one - the per-line half of the
-	// ask, where ⌃E is the expand-all half.
+	// ask, where ⌃E is the stepwise, whole-room half.
 	if pane := a.sel.pane; a.isRoom(pane) {
 		if a.sel.bannerHit {
 			return a.toNewest(pane)

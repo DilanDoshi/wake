@@ -63,7 +63,7 @@ func TestDMDrawsTheBarAboveTheLegend(t *testing.T) {
 // arrives is drawn whole.
 func expandedDM(id, name string) DM {
 	d := NewDM(id, name)
-	d.expanded = true
+	d.step = stepTools
 	return d
 }
 
@@ -549,7 +549,7 @@ func TestToolResultIsCollapsedWithACount(t *testing.T) {
 		Append(core.Event{Kind: core.KindToolResult, Text: strings.Join(lines, "\n")})
 
 	assertShows(t, d, 60, 20, "output line 0")
-	assertShows(t, d, 60, 20, "lines (⌃E to expand)")
+	assertShows(t, d, 60, 20, "lines ("+secondKey+" to expand)")
 	assertHides(t, d, 60, 20, "output line 24")
 }
 

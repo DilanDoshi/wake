@@ -109,9 +109,10 @@ func outcomeBullet(failed, settled bool) lipgloss.Style {
 	}
 }
 
-// expandedTool reports whether this call's result is drawn whole: either the
-// whole conversation is expanded, or this one was opened by a click.
-func (d DM) expandedTool(id string) bool { return d.expanded || d.opened[id] }
+// opens reports whether the fold an event draws is open: either the conversation's step
+// has reached it (expandstep.go), or this one - keyed by its tool_use id, or a peer
+// message's key - was opened by a click.
+func (d DM) opens(ev core.Event, key string) bool { return d.step.opens(ev) || d.opened[key] }
 
 // observedTool files a tool call and its outcome as events arrive.
 //

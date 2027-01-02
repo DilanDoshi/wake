@@ -1,7 +1,7 @@
 //go:build unix
 
 // A `!cmd` sent from the room on a real screen: its message on one row, what it
-// printed folded under it, and ⌃E opening the rest. internal/ui proves the fold
+// printed folded under it, and the first ⌃E opening the rest. internal/ui proves the fold
 // and the read-back in process; this is the half a person sees.
 
 package main
@@ -41,6 +41,13 @@ func TestARoomBangFoldsItsOutputAndCtrlEOpensIt(t *testing.T) {
 	}
 	t.Logf("SCREENSHOT opened:\n%s", s.dump())
 
+	// The bang's output is the operator's own, so the first press opens it, the second leaves it
+	// open (it opens the messages between agents) and the third folds it.
+	s.send("\x05")
+	s.settle()
+	if !strings.Contains(s.text(), "row-5") {
+		t.Fatalf("a second ⌃E folded what the first opened:\n%s", s.dump())
+	}
 	s.send("\x05")
 	s.awaitGone("row-5")
 }

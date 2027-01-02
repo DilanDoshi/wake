@@ -254,8 +254,8 @@ func TestCallsRestoredFromHistoryCarryTheirOutcomes(t *testing.T) {
 func TestAnExpandedResultDoesNotMarkEveryLineItHas(t *testing.T) {
 	d := NewDM("s1", "alex").SetSize(60, 40).
 		Append(bashCall("t1")).
-		Append(result("t1", strings.Join(repeatLines("out", 60), "\n"), false)).
-		toggleExpanded()
+		Append(result("t1", strings.Join(repeatLines("out", 60), "\n"), false))
+	d = withToolOutputOpened(d)
 
 	if got, limit := len(d.tr.tools), clickableRows+1; got > limit {
 		t.Errorf("an expanded result marks %d clickable lines, want at most %d", got, limit)

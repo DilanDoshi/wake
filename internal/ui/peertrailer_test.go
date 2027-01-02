@@ -100,11 +100,14 @@ func TestOpeningAFoldedPeerLineInTheRoomShowsTheMarkAndFoldingHidesIt(t *testing
 	if out := roomShown(clickedAgain(t, clicked), 80, 200); strings.Contains(out, relayMark) {
 		t.Errorf("folding the line again left the mark:\n%s", out)
 	}
-	if out := roomShown(r.toggleExpandAll(), 80, 200); !strings.Contains(out, relayMark) {
-		t.Errorf("⌃E opened the line but it carries no mark:\n%s", out)
+	if out := roomShown(r.cycleExpand(), 80, 200); strings.Contains(out, relayMark) {
+		t.Errorf("the first ⌃E, which leaves a peer line folded, drew the mark:\n%s", out)
 	}
-	if out := roomShown(r.toggleExpandAll().toggleExpandAll(), 80, 200); strings.Contains(out, relayMark) {
-		t.Errorf("⌃E twice left the mark:\n%s", out)
+	if out := roomShown(r.cycleExpand().cycleExpand(), 80, 200); !strings.Contains(out, relayMark) {
+		t.Errorf("the second ⌃E opened the line but it carries no mark:\n%s", out)
+	}
+	if out := roomShown(r.cycleExpand().cycleExpand().cycleExpand(), 80, 200); strings.Contains(out, relayMark) {
+		t.Errorf("⌃E three times left the mark:\n%s", out)
 	}
 }
 
@@ -316,7 +319,7 @@ func TestARestoredPeerLineKeepsItsRelayMarkForWhenItIsOpened(t *testing.T) {
 	if out := roomShown(r, 80, 200); strings.Contains(out, relayMark) || !strings.Contains(out, "peer-02") {
 		t.Errorf("the restored folded line is not clean and folded:\n%s", out)
 	}
-	if out := roomShown(r.toggleExpandAll(), 80, 200); !strings.Contains(out, relayMark) {
+	if out := roomShown(r.cycleExpand().cycleExpand(), 80, 200); !strings.Contains(out, relayMark) {
 		t.Errorf("the restored line opened with ⌃E carries no mark:\n%s", out)
 	}
 }

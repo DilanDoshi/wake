@@ -127,7 +127,7 @@ function step(state, e, nowMs, prefixes) {
   // Composing text with an input method: Enter, the arrows and Esc belong to the composition.
   if (e.isComposing || e.keyCode === 229) return { state, prevent: false };
   const chord = chordOf(e);
-  // A chord the page has no row for (paste, undo, reload) is shown but left to the browser.
+  // A chord the page has no row for (undo, view source, the address bar) is shown but left to the browser.
   if (e.repeat && chord) return { state, prevent: prefixes.has(chord) };
   if (e.key === "Backspace" && state.text === "" && state.chips.length) {
     return { state: { ...state, chips: state.chips.slice(0, -1) }, prevent: true };

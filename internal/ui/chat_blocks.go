@@ -156,12 +156,12 @@ func roomBlock(ev core.Event, a, to Agent, width int, expanded bool) block {
 	}
 	switch ev.Kind {
 	case core.KindAssistantText:
-		return block{text: agentSaid(ev.Text, a, w, expanded), copied: markdownRows, src: strings.TrimSpace(ev.Text)}
+		return block{text: agentSaid(ev.Text, a, w, expanded, roomCycle.keyFor(ev)), copied: markdownRows, src: strings.TrimSpace(ev.Text)}
 	case core.KindCrossSession:
 		return block{text: crossSaid(ev, a, to, w, expanded)}
 	case core.KindUserText:
 		if ev.Shell {
-			return bangSaid(ev.Text, w, expanded)
+			return bangSaid(ev.Text, w, expanded, roomCycle.keyFor(ev))
 		}
 		return block{text: youSaid(ev.Text, w), copied: typedRows, src: ev.Text}
 	case core.KindTurnEnd:
@@ -206,14 +206,14 @@ func roomBlock(ev core.Event, a, to Agent, width int, expanded bool) block {
 // height decision and the fold are taken from: a long message is exactly the case
 // glamour's process-global mutex makes expensive, so it is never put through it
 // twice.
-func agentSaid(text string, a Agent, width int, expanded bool) string {
+func agentSaid(text string, a Agent, width int, expanded bool, key string) string {
 	head := speakerStyle(a).MaxWidth(width).Render(speaker(a))
 	body := renderMarkdown(strings.TrimSpace(text), width)
 	rows := renderedRows(body)
 	if expanded || rows <= roomInlineRows {
 		return joinBlock(head, body)
 	}
-	return joinBlock(head, foldWithPointer(body, foldPointer(rows-replyFoldRows, replyFoldTail, width), width, replyFoldRows))
+	return joinBlock(head, foldWithPointer(body, foldPointer(rows-replyFoldRows, key, replyFoldTail, width), width, replyFoldRows))
 }
 
 // crossSaid draws a peer's cross-session message: the sender's name-tag with a
@@ -232,7 +232,7 @@ func crossSaid(ev core.Event, a, to Agent, width int, expanded bool) string {
 	head := clip(speakerStyle(a).Render(name)+recipient, width)
 	// ⌃E opens a short line too, which has no fold to open: only a real fold is marked.
 	head = withRelaysMark(head, ev, expanded && bodyFolds(body), width)
-	return joinBlock(head, foldRows(body, width, expanded))
+	return joinBlock(head, foldRows(body, width, expanded, roomCycle.keyFor(ev)))
 }
 
 // roomCollapsible reports whether an event draws as a pointer at this width -

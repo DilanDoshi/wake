@@ -51,6 +51,13 @@ KEY_GROUPS = [
                 ("⌃J",),
             ),
             key(
+                ["⌃V"],
+                "Paste image",
+                "Pastes the image on your clipboard into your message as an [Image #N] "
+                "chip. With no image on the clipboard, it pastes the clipboard's text.",
+                ("⌃V",),
+            ),
+            key(
                 ["esc"],
                 "Interrupt",
                 "Stops the turn the agent is working on.",
@@ -154,7 +161,10 @@ KEY_GROUPS = [
                 ["⌃E"],
                 "Expand",
                 "Opens what the pane has folded away, such as tool results and long "
-                "messages, and folds it again.",
+                "messages. It takes three presses: in main chat, replies first, then "
+                "messages between agents too, then everything folds back; in a "
+                "conversation, messages between agents first, then tool output too, "
+                "then everything folds back.",
                 ("⌃E",),
             ),
         ],

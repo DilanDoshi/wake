@@ -85,14 +85,14 @@ func TestTurningFoldingOffDrawsEveryLongMessageWhole(t *testing.T) {
 // ⌃E and a click open what a fold hides. Folding back on is a clean slate: what
 // was open stays shut, so "on" always draws the default.
 func TestTurningFoldingOnDropsWhatWasOpened(t *testing.T) {
-	opened := foldedRoom(t).toggleExpandAll()
+	opened := foldedRoom(t).cycleExpand()
 	if !strings.Contains(roomShown(opened, 80, 300), foldTail) {
 		t.Fatal("setup: ⌃E did not open the reply")
 	}
-	if off := opened.WithFolding(false); off.expandAll || len(off.expanded) != 0 {
+	if off := opened.WithFolding(false); off.step != stepFolded || len(off.expanded) != 0 {
 		t.Error("turning folding off left what ⌃E opened set")
 	}
-	if on := opened.WithFolding(true); on.expandAll || len(on.expanded) != 0 {
+	if on := opened.WithFolding(true); on.step != stepFolded || len(on.expanded) != 0 {
 		t.Error("turning folding on, while it was on, left what ⌃E opened set")
 	}
 	back := opened.WithFolding(false).WithFolding(true)
@@ -142,9 +142,9 @@ func TestAClickOnAWholeMessageWhileFoldingIsOffOpensNothing(t *testing.T) {
 
 func TestCtrlEWhileFoldingIsOffChangesNothingAndMovesNobody(t *testing.T) {
 	off := foldedRoom(t).WithFolding(false).ScrollUp(4)
-	got := off.toggleExpandAll()
-	if got.expandAll || got.tr.scroll != off.tr.scroll {
-		t.Errorf("⌃E with nothing folded set expandAll=%v and moved the reader from %d to %d", got.expandAll, off.tr.scroll, got.tr.scroll)
+	got := off.cycleExpand()
+	if got.step != stepFolded || got.tr.scroll != off.tr.scroll {
+		t.Errorf("⌃E with nothing folded took step %d and moved the reader from %d to %d", got.step, off.tr.scroll, got.tr.scroll)
 	}
 }
 
@@ -175,7 +175,7 @@ func TestNoPeerLineWearsTheRelayMarkWhileFoldingIsOff(t *testing.T) {
 	if shown := roomShown(on, 80, 300); strings.Contains(shown, relayMark) {
 		t.Fatalf("setup: a folded peer line wears the mark:\n%s", shown)
 	}
-	if shown := roomShown(on.toggleExpandAll(), 80, 300); !strings.Contains(shown, relayMark) {
+	if shown := roomShown(on.cycleExpand().cycleExpand(), 80, 300); !strings.Contains(shown, relayMark) {
 		t.Fatalf("setup: an opened peer line does not wear the mark:\n%s", shown)
 	}
 	off := NewRoom().SetSize(80, 300).WithFolding(false).Append(peer, switchSydney)
@@ -188,11 +188,11 @@ func TestNoPeerLineWearsTheRelayMarkWhileFoldingIsOff(t *testing.T) {
 // goes one column under.
 func TestTheDMHintGoesAtExactlyTheWidthThatCannotHoldIt(t *testing.T) {
 	const hidden = 24
-	fits := lipgloss.Width(foldPointer(hidden, "", 1000) + replyFoldTail)
-	if got := foldPointer(hidden, replyFoldTail, fits); !strings.HasSuffix(got, openDMHint) {
+	fits := lipgloss.Width(foldPointer(hidden, expandKey, "", 1000) + replyFoldTail)
+	if got := foldPointer(hidden, expandKey, replyFoldTail, fits); !strings.HasSuffix(got, openDMHint) {
 		t.Errorf("the hint was dropped at width %d, which holds the whole pointer: %q", fits, got)
 	}
-	if got := foldPointer(hidden, replyFoldTail, fits-1); strings.Contains(got, openDMHint) {
+	if got := foldPointer(hidden, expandKey, replyFoldTail, fits-1); strings.Contains(got, openDMHint) {
 		t.Errorf("the hint was kept at width %d, one under the whole pointer: %q", fits-1, got)
 	}
 }

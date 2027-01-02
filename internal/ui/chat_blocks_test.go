@@ -296,7 +296,7 @@ func TestYourOwnRoomTurnAlignsWithAnAgentsReply(t *testing.T) {
 	const body = "check the retry header on a 401 refresh path and then report what you find"
 
 	// Where an agent's prose starts in the room, off the real agentSaid render.
-	reply := agentSaid(body, Agent{Name: "sydney"}, w, false)
+	reply := agentSaid(body, Agent{Name: "sydney"}, w, false, expandKey)
 	want := indentOf(stripANSI(reply), "check")
 	if want != bodyIndent {
 		t.Fatalf("precondition: an agent's room reply starts at column %d, not bodyIndent (%d)", want, bodyIndent)

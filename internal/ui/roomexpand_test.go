@@ -104,9 +104,10 @@ func TestRoomCollapsibleMatchesWhatDrawsAsAPointer(t *testing.T) {
 	}
 }
 
-// ⌃E is expand-everything, and a second press is hide-everything. Two long
-// replies both open; a short one is unaffected because there was nothing folded.
-func TestToggleExpandAllOpensThenClosesEveryCollapsedReply(t *testing.T) {
+// The first ⌃E opens every reply, the second leaves them open (it is the one that opens peer
+// messages) and the third hides everything. Two long replies both open; a short one is
+// unaffected because there was nothing folded.
+func TestCycleExpandOpensEveryCollapsedReplyAndTheThirdPressClosesThem(t *testing.T) {
 	r := NewRoom().SetSize(80, 200)
 	r = r.Append(core.Event{Kind: core.KindAssistantText, Text: longRoomReply("TAIL_ONE")}, Agent{Name: "sydney"})
 	r = r.Append(core.Event{Kind: core.KindAssistantText, Text: "short and whole"}, Agent{Name: "john"})
@@ -115,7 +116,7 @@ func TestToggleExpandAllOpensThenClosesEveryCollapsedReply(t *testing.T) {
 		t.Fatalf("want two collapsed replies to begin with, got %d pointers", c)
 	}
 
-	r = r.toggleExpandAll()
+	r = r.cycleExpand()
 
 	out := roomShown(r, 80, 200)
 	for _, tail := range []string{"TAIL_ONE", "TAIL_TWO"} {
@@ -130,9 +131,14 @@ func TestToggleExpandAllOpensThenClosesEveryCollapsedReply(t *testing.T) {
 		t.Errorf("expand-all lost a short reply that was never folded:\n%s", out)
 	}
 
-	r = r.toggleExpandAll()
+	r = r.cycleExpand()
+	if out := roomShown(r, 80, 200); !strings.Contains(out, "TAIL_ONE") || !strings.Contains(out, "TAIL_TWO") {
+		t.Errorf("a second ⌃E folded the replies the first opened:\n%s", out)
+	}
+
+	r = r.cycleExpand()
 	if out := roomShown(r, 80, 200); strings.Contains(out, "TAIL_ONE") || strings.Contains(out, "TAIL_TWO") {
-		t.Errorf("a second ⌃E did not hide everything:\n%s", out)
+		t.Errorf("a third ⌃E did not hide everything:\n%s", out)
 	}
 }
 
@@ -282,7 +288,7 @@ func TestExpandSetIsPrunedWhenAnOpenedReplyIsReclaimed(t *testing.T) {
 // ⌃E returns the reader to the newest line, the way the DM's ⌃E does: it
 // re-renders everything, so the offset a scroll held points at lines that have
 // renumbered.
-func TestToggleExpandAllReturnsToTheNewestLine(t *testing.T) {
+func TestCycleExpandReturnsToTheNewestLine(t *testing.T) {
 	r := NewRoom().SetSize(80, 8)
 	for range 6 {
 		r = r.Append(core.Event{Kind: core.KindAssistantText, Text: longRoomReply("tail")}, Agent{Name: "sydney"})
@@ -292,23 +298,23 @@ func TestToggleExpandAllReturnsToTheNewestLine(t *testing.T) {
 		t.Fatal("the reader is at the bottom, so this test proves nothing")
 	}
 
-	r = r.toggleExpandAll()
+	r = r.cycleExpand()
 
 	if !r.tr.atBottom() {
-		t.Errorf("expand-all left the reader at a stale offset pointing at renumbered lines")
+		t.Errorf("⌃E left the reader at a stale offset pointing at renumbered lines")
 	}
 }
 
-// Expand-all is a standing choice, so a long reply arriving while it is on lands
-// expanded rather than folded - ⌃E's "everything" keeps meaning everything.
-func TestALongReplyArrivingUnderExpandAllLandsExpanded(t *testing.T) {
-	r := NewRoom().SetSize(80, 200).toggleExpandAll()
+// The step is a standing choice, so a long reply arriving after the press that opens
+// replies lands expanded rather than folded - what ⌃E opened keeps meaning every reply.
+func TestALongReplyArrivingAfterTheFirstCtrlELandsExpanded(t *testing.T) {
+	r := NewRoom().SetSize(80, 200).cycleExpand()
 
 	r = r.Append(core.Event{Kind: core.KindAssistantText, Text: longRoomReply("FRESH_TAIL")}, Agent{Name: "sydney"})
 
 	out := roomShown(r, 80, 200)
 	if !strings.Contains(out, "FRESH_TAIL") || strings.Contains(out, openDMHint) {
-		t.Errorf("a reply arriving under expand-all was folded anyway:\n%s", out)
+		t.Errorf("a reply arriving after the first ⌃E was folded anyway:\n%s", out)
 	}
 }
 
@@ -327,9 +333,9 @@ func TestExpandingARoomIsImmutable(t *testing.T) {
 		t.Errorf("the returned room is not expanded:\n%s", roomShown(next, 80, 200))
 	}
 
-	all := base.toggleExpandAll()
+	all := base.cycleExpand()
 	if strings.Contains(roomShown(base, 80, 200), "TAIL") {
-		t.Errorf("toggleExpandAll expanded the original room, not a copy:\n%s", roomShown(base, 80, 200))
+		t.Errorf("cycleExpand expanded the original room, not a copy:\n%s", roomShown(base, 80, 200))
 	}
 	if !strings.Contains(roomShown(all, 80, 200), "TAIL") {
 		t.Errorf("the room returned by expand-all is not expanded:\n%s", roomShown(all, 80, 200))
@@ -353,7 +359,7 @@ func TestExpandingWorksAfterTheRoomHasReclaimed(t *testing.T) {
 		t.Fatalf("the reply is not folded in the reclaimed room:\n%s", roomShown(r, 80, 200))
 	}
 
-	if out := roomShown(r.toggleExpandAll(), 80, 200); !strings.Contains(out, "RECLAIM_TAIL") {
+	if out := roomShown(r.cycleExpand(), 80, 200); !strings.Contains(out, "RECLAIM_TAIL") {
 		t.Errorf("expand-all did not expand the reply in a reclaimed room:\n%s", out)
 	}
 

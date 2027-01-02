@@ -78,16 +78,16 @@ type Room struct {
 	// order the replies happen to arrive in.
 	raw []roomLine
 
-	// expandAll is ⌃E's global toggle: while it is set, every response the room
-	// would collapse into a pointer draws its full render instead. It is the
-	// room learning the DM's ⌃E - expand-everything, then a second press
-	// hides-everything, which is why toggling it off also drops the per-line
-	// opens below (see toggleExpandAll). A bool rather than the DM's key, and it
-	// survives a Before rebuild because it is not keyed on a block id.
-	expandAll bool
+	// step is how far ⌃E has opened the room: nothing, the agents' replies, then
+	// every fold (expandstep.go). Each kind of response opens at a step of its own
+	// (foldOpensAt), and a third press folds the room back - which is why returning
+	// to nothing also drops the per-line opens below (see cycleExpand). A step
+	// rather than the DM's key, and it survives a Before rebuild because it is not
+	// keyed on a block id.
+	step expandStep
 
 	// expanded is the set of collapsed responses a click has opened one at a
-	// time, keyed on roomLine.id. A line draws full while expandAll is set or
+	// time, keyed on roomLine.id. A line draws full while step opens it or
 	// its id is here; a click flips one entry (toggleLine). Copied on write, so
 	// a Room handed around by value cannot mutate a copy's opens. Keyed on the
 	// block id rather than a position so it is stable across a re-wrap; a Before
@@ -387,10 +387,10 @@ func (r Room) appendLine(line roomLine) Room {
 	note, told := headNote(line.ev, step)
 	var b block
 	if !hidden {
-		// A new event carries no per-line open of its own, but expandAll is a
-		// standing choice: while it is set, a long reply arriving lands expanded
-		// too, so ⌃E's "show everything" keeps meaning everything.
-		b = r.drawnAs(line, note, told, r.expandAll)
+		// A new event carries no per-line open of its own, but the step is a
+		// standing choice: a response arriving after the press that opens its kind
+		// lands open too, so what ⌃E opened keeps meaning everything of that kind.
+		b = r.drawnAs(line, note, told, r.step.opens(line.ev))
 		if b.text == "" {
 			return r
 		}
@@ -782,7 +782,7 @@ func (r Room) renderAll(lines []roomLine) []block {
 		if !r.admits(lines[i]) {
 			continue
 		}
-		b := r.drawn(lines[i], r.expandAll || r.expanded[lines[i].id])
+		b := r.drawn(lines[i], r.step.opens(lines[i].ev) || r.expanded[lines[i].id])
 		if b.text != "" {
 			blocks, lines[i].rows = r.renderedWithRule(blocks, b, i, rules, &nextRule)
 		}

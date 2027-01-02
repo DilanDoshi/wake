@@ -103,7 +103,7 @@ CARD_GROUPS = [
                 "Messages between agents",
                 "When one Claude session sends a message to another, it appears in main "
                 "chat as <code>↪ sender → recipient</code>, folded to three lines if it is "
-                "long; click it or press <code>⌃E</code> to open it. A conversation shows "
+                "long; click it, or press <code>⌃E</code> twice, to open it. A conversation shows "
                 "the messages its own agent sends the same way, and a pasted look-alike is "
                 "not mistaken for a real one.",
             ),

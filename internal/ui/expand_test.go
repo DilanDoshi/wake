@@ -32,23 +32,27 @@ func longResult(n int) core.Event {
 func TestAToolResultIsCollapsedUntilItIsExpanded(t *testing.T) {
 	d := NewDM("s1", "alex").SetSize(60, 20).Append(longResult(30))
 
-	assertShows(t, d, 60, 20, "lines (⌃E to expand)")
+	assertShows(t, d, 60, 20, "lines ("+secondKey+" to expand)")
 	assertHides(t, d, 60, 20, "line-30")
 
-	d = d.toggleExpanded()
+	d = withToolOutputOpened(d)
 
 	assertShows(t, d, 60, 20, "line-30")
-	assertHides(t, d, 60, 20, "lines (⌃E to expand)")
+	assertHides(t, d, 60, 20, "lines ("+secondKey+" to expand)")
 }
 
+// withToolOutputOpened takes a conversation through the two presses that reach tool output:
+// the first opens the messages agents sent each other.
+func withToolOutputOpened(d DM) DM { return d.toggleExpanded().toggleExpanded() }
+
 // And back, because a toggle that only opens is a one-way door on the pane an
-// operator reads most.
+// operator reads most: the third press folds.
 func TestExpandingTogglesBothWays(t *testing.T) {
 	d := NewDM("s1", "alex").SetSize(60, 20).Append(longResult(30))
 
-	d = d.toggleExpanded().toggleExpanded()
+	d = withToolOutputOpened(d).toggleExpanded()
 
-	assertShows(t, d, 60, 20, "lines (⌃E to expand)")
+	assertShows(t, d, 60, 20, "lines ("+secondKey+" to expand)")
 	assertHides(t, d, 60, 20, "line-30")
 }
 
@@ -58,7 +62,7 @@ func TestExpandingTogglesBothWays(t *testing.T) {
 func TestExpandingIsImmutable(t *testing.T) {
 	base := NewDM("s1", "alex").SetSize(60, 20).Append(longResult(30))
 
-	next := base.toggleExpanded()
+	next := withToolOutputOpened(base)
 
 	assertHides(t, base, 60, 20, "line-30")
 	assertShows(t, next, 60, 20, "line-30")
@@ -101,11 +105,12 @@ func TestCtrlEExpandsTheConversationWithTheKeys(t *testing.T) {
 		Kind: rpc.FrameEvent, SessionID: "s1",
 		Event: &core.Event{Kind: core.KindToolResult, SessionID: "s1", Text: longResult(30).Text},
 	})
-	if !strings.Contains(shown(a), "lines (⌃E to expand)") {
+	if !strings.Contains(shown(a), "lines ("+secondKey+" to expand)") {
 		t.Fatalf("the result is not collapsed to begin with:\n%s", shown(a))
 	}
 
 	a, _ = pressKey(a, tea.KeyMsg{Type: tea.KeyCtrlE})
+	a, _ = pressKey(a, tea.KeyMsg{Type: tea.KeyCtrlE}) // the first press opens peer messages, the second tool output
 
 	if !strings.Contains(shown(a), "line-30") {
 		t.Errorf("⌃E did not expand the focused conversation:\n%s", shown(a))
@@ -130,18 +135,19 @@ func TestExpandingOneConversationLeavesTheOthersCollapsed(t *testing.T) {
 
 	a, _ = pressKey(a, tea.KeyMsg{Type: tea.KeyCtrlE})
 
-	if !a.dms["s1"].expanded {
-		t.Error("⌃E did not expand the conversation it was pressed in")
+	if a.dms["s1"].step != stepPeers {
+		t.Error("⌃E did not take the conversation it was pressed in a step")
 	}
-	if a.dms["s2"].expanded {
-		t.Error("⌃E expanded a conversation that was not on the keys")
+	if a.dms["s2"].step != stepFolded {
+		t.Error("⌃E opened a conversation that was not on the keys")
 	}
 }
 
 // The room folds a long reply into a pointer rather than a tool result, so ⌃E
-// here expands what the room folded - every collapsed response at once, the
-// room learning the DM's ⌃E. It used to refuse by name; that was before the
-// room could show a full response without opening the agent's DM.
+// here expands what the room folded - the room learning the DM's ⌃E. It used to
+// refuse by name; that was before the room could show a full response without
+// opening the agent's DM. A reply opens on the first press, stays open on the
+// second (which opens peer messages, of which this room has none) and folds on the third.
 func TestCtrlEInTheRoomExpandsEveryCollapsedResponse(t *testing.T) {
 	a := newRoomApp(t).withSize(200, 40).withAgents("sydney")
 	if a.focus != "" {
@@ -169,8 +175,14 @@ func TestCtrlEInTheRoomExpandsEveryCollapsedResponse(t *testing.T) {
 
 	a, _ = pressKey(a, tea.KeyMsg{Type: tea.KeyCtrlE})
 
+	if !strings.Contains(shown(a), "TAIL_OF_THE_REPLY") {
+		t.Errorf("a second ⌃E folded the reply it had opened:\n%s", shown(a))
+	}
+
+	a, _ = pressKey(a, tea.KeyMsg{Type: tea.KeyCtrlE})
+
 	if strings.Contains(shown(a), "TAIL_OF_THE_REPLY") {
-		t.Errorf("a second ⌃E did not re-collapse the room:\n%s", shown(a))
+		t.Errorf("a third ⌃E did not re-collapse the room:\n%s", shown(a))
 	}
 }
 

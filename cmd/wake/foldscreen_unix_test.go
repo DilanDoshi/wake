@@ -12,8 +12,8 @@ import (
 var foldPointerLine = regexp.MustCompile(`\+\d+ lines · ⌃E or click to expand`)
 
 // On a real screen: a long reply folds in main chat to its first rows and a
-// pointer that counts lines, not the stub tokens claude wrote on the frame; ⌃E
-// opens it where it stands and a second ⌃E folds it back; /groupchat-fold off
+// pointer that counts lines, not the stub tokens claude wrote on the frame; the first ⌃E
+// opens it where it stands, a second leaves it open and a third folds it back; /groupchat-fold off
 // draws it whole, and on folds it again. internal/ui proves each rule in process;
 // this is the half a person sees.
 func TestALongReplyFoldsToItsFirstRowsAndTheSwitchDrawsItWhole(t *testing.T) {
@@ -43,6 +43,11 @@ func TestALongReplyFoldsToItsFirstRowsAndTheSwitchDrawsItWhole(t *testing.T) {
 		t.Fatalf("the pointer is still drawn after ⌃E:\n%s", s.dump())
 	}
 	t.Logf("SCREENSHOT opened:\n%s", s.dump())
+	s.send("\x05") // the second press opens peer messages; the reply stays open
+	s.settle()
+	if !strings.Contains(s.text(), longReplyTicket(longReplyTickets)) {
+		t.Fatalf("a second ⌃E folded the reply the first opened:\n%s", s.dump())
+	}
 	s.send("\x05")
 	s.awaitGone(longReplyTicket(longReplyTickets))
 	s.await("click to expand")

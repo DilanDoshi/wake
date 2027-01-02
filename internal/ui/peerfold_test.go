@@ -84,7 +84,7 @@ func TestClickingAShortPeerMessageOpensNothing(t *testing.T) {
 	}
 }
 
-func TestCtrlEOpensEveryFoldedPeerMessageAndAgainFoldsThem(t *testing.T) {
+func TestCtrlEOpensEveryFoldedPeerMessageAndTheThirdFoldsThem(t *testing.T) {
 	d := peerDM(peerFoldRows + 3).Append(peerMessage(peerFoldRows + 4))
 	assertHides(t, d, 60, 40, "peer-05")
 
@@ -92,7 +92,9 @@ func TestCtrlEOpensEveryFoldedPeerMessageAndAgainFoldsThem(t *testing.T) {
 	assertShows(t, opened, 60, 40, "peer-05")
 	assertShows(t, opened, 60, 40, "peer-06")
 
-	assertHides(t, opened.toggleExpanded(), 60, 40, "peer-05")
+	// The second press opens tool output, of which there is none, and leaves the messages open.
+	assertShows(t, opened.toggleExpanded(), 60, 40, "peer-05")
+	assertHides(t, opened.toggleExpanded().toggleExpanded(), 60, 40, "peer-05")
 }
 
 // The same words twice are one message to read, so opening one opens both; what
@@ -144,9 +146,13 @@ func TestCtrlEOpensAFoldedPeerMessageThroughTheApp(t *testing.T) {
 	if !strings.Contains(shown(a), "peer-05") {
 		t.Errorf("⌃E did not open a folded peer message:\n%s", shown(a))
 	}
+	a, _ = pressKey(a, tea.KeyMsg{Type: tea.KeyCtrlE}) // tool output: none, and the message stays open
+	if !strings.Contains(shown(a), "peer-05") {
+		t.Errorf("a second ⌃E folded the message the first opened:\n%s", shown(a))
+	}
 	a, _ = pressKey(a, tea.KeyMsg{Type: tea.KeyCtrlE})
 	if strings.Contains(shown(a), "peer-05") {
-		t.Errorf("a second ⌃E did not fold it back:\n%s", shown(a))
+		t.Errorf("a third ⌃E did not fold it back:\n%s", shown(a))
 	}
 }
 
@@ -262,7 +268,7 @@ func TestTheRoomFoldsAPeerMessageAtTheSameThreeRows(t *testing.T) {
 	if !strings.Contains(folded, "peer-02") || strings.Contains(folded, "peer-03") {
 		t.Errorf("a peer message past %d rows did not keep exactly its first %d:\n%s", peerFoldRows, peerFoldRows, folded)
 	}
-	for _, want := range []string{"+3 lines", expandKey + " or click to expand"} {
+	for _, want := range []string{"+3 lines", secondKey + " or click to expand"} {
 		if !strings.Contains(folded, want) {
 			t.Errorf("the room's pointer lacks %q:\n%s", want, folded)
 		}
@@ -305,8 +311,8 @@ func TestAClickOpensOneFoldedPeerMessageInTheRoom(t *testing.T) {
 	if out := roomShown(next, 80, 200); !strings.Contains(out, "peer-05") {
 		t.Errorf("the clicked peer message did not expand:\n%s", out)
 	}
-	if out := roomShown(next.toggleExpandAll().toggleExpandAll(), 80, 200); strings.Contains(out, "peer-05") {
-		t.Errorf("⌃E twice did not fold the room's peer messages back:\n%s", out)
+	if out := roomShown(next.cycleExpand().cycleExpand().cycleExpand(), 80, 200); strings.Contains(out, "peer-05") {
+		t.Errorf("⌃E three times did not fold the room's peer messages back:\n%s", out)
 	}
 }
 

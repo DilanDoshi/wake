@@ -23,14 +23,19 @@ const longReplyStubTokens = 8
 // longReplyTicket is the nth row of the list.
 func longReplyTicket(n int) string { return fmt.Sprintf("ticket-%02d", n) }
 
-func fakeAgentLongReply(sid string) int {
-	sayText(sid, "ready")
-	sayResult(sid)
+// longReplyText is the list the agent says: a sentence, then longReplyTickets rows.
+func longReplyText() string {
 	var list []string
 	for n := 1; n <= longReplyTickets; n++ {
 		list = append(list, "- "+longReplyTicket(n))
 	}
-	text := "Here is the latest ticket list.\n\n" + strings.Join(list, "\n")
+	return "Here is the latest ticket list.\n\n" + strings.Join(list, "\n")
+}
+
+func fakeAgentLongReply(sid string) int {
+	sayText(sid, "ready")
+	sayResult(sid)
+	text := longReplyText()
 	for line := range agentStdin() {
 		if _, ok := userTextOf(line); !ok {
 			continue

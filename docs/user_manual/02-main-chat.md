@@ -304,7 +304,8 @@ message shows in full when main chat has the whole terminal and folds when it is
 beside a conversation — main chat shows more when it has the space and defers to the DM when it
 does not.
 
-`⌃E` opens every fold in the pane and a second `⌃E` closes them again; a click on a fold opens that
+`⌃E` opens what the pane folded in steps — the first press a long reply and a `!cmd`'s output, the second
+the peer messages too, the third folds them all again; a click on a fold opens that
 one where it stands, and a click on it once open folds it back. A peer's message and what a `!cmd`
 printed fold the same way (three rows, rather than six), and so do team chats. `/groupchat-fold off`
 turns folding off in this window, main chat and every team chat, so a long message always draws
