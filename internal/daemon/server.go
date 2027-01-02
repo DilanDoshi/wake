@@ -99,6 +99,7 @@ type server struct {
 	usage       usageBook  // the account's newest plan readings; its own lock
 	planRun     planRun    // /usage's one-shot in flight and its askers; its own lock
 	spend       spendBook  // each agent's turns and tokens, in memory; its own lock
+	pins        pinBook    // the notes agents pinned, in memory only; pins.go
 	prBook      prBook     // what GitHub last said of each pull request the fleet named, in memory (prbook.go); its own lock
 	cloudAgents cloudSet   // the fleet's cloud agents (cloud.go); its own lock
 
@@ -475,21 +476,6 @@ func (s *server) shutdown() error {
 	return errors.Join(s.roster.clear(), s.ready.clear())
 }
 
-// waitFor waits on wg, reporting whether everything retired within d.
-func waitFor(wg *sync.WaitGroup, d time.Duration) bool {
-	done := make(chan struct{})
-	go func() {
-		wg.Wait()
-		close(done)
-	}()
-	select {
-	case <-done:
-		return true
-	case <-time.After(d):
-		return false
-	}
-}
-
 // takeAgents empties the map and returns what was in it, so shutdown works on
 // a stable set with no lock held.
 func (s *server) takeAgents() []*agent {
@@ -519,7 +505,7 @@ func (s *server) closeClients() {
 	s.mu.Unlock()
 
 	for _, c := range clients {
-		c.close()
+		c.closeAfterDrain()
 	}
 }
 
@@ -683,6 +669,8 @@ func (s *server) dispatch(ctx context.Context, c *client, f rpc.Frame) {
 		s.renameSession(c, f)
 	case rpc.FrameLabel:
 		s.relabelSession(c, f)
+	case rpc.FramePin, rpc.FrameUnpin:
+		s.servePin(c, f)
 	case rpc.FrameColor:
 		s.colorSession(c, f)
 	case rpc.FrameTeam:
@@ -694,7 +682,7 @@ func (s *server) dispatch(ctx context.Context, c *client, f rpc.Frame) {
 	case rpc.FrameQuit:
 		s.beginQuit(quitStop)
 	case rpc.FrameParkAll:
-		s.beginQuit(quitPark)
+		s.parkAll(c)
 	case rpc.FrameReopen:
 		s.reopen(ctx, c)
 	case rpc.FrameSetMaxAgents:

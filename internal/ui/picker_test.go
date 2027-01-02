@@ -231,3 +231,57 @@ func contains(items []string, want string) bool {
 	}
 	return false
 }
+
+// A menu keeps the bare arrows and hands back the ⌥ ones, as a question card does: ⌥↑ and ⌥↓ are prompt
+// history (the legend says so), not a menu's cursor, and the menu goes, so a recalled draft does not hand its
+// ↵ to it (BUG-10's residue, BUG-114).
+func TestAnAltArrowIsPromptHistoryNotAMenusCursor(t *testing.T) {
+	for _, menu := range []struct {
+		name string
+		open func(App) App
+	}{
+		{"/friends", func(a App) App { a, _ = a.friends(""); return a }},
+		{"a team's quit confirm", func(a App) App {
+			a, _ = a.confirmTeamQuit("web", []core.Addressee{{ID: "s1", Name: "alex"}})
+			return a
+		}},
+		{"a bypass confirm", func(a App) App { return a.confirmNoAsk("s1", core.PermissionModeBypass) }},
+	} {
+		for _, tc := range []struct {
+			key  string
+			t    tea.KeyType
+			want string
+		}{{"⌥↑", tea.KeyUp, "the second thing"}, {"⌥↓", tea.KeyDown, ""}} {
+			a := menu.open(spokenApp(t, "the first thing", "the second thing")).movePicker(1)
+			if !a.picker.Open() || a.picker.Cursor != 1 {
+				t.Fatalf("setup: %s is %+v", menu.name, a.picker)
+			}
+
+			got, _ := pressKey(a, alt(tc.t))
+
+			if got.picker.Open() || got.composer().Value() != tc.want {
+				t.Errorf("%s over %s left it open (%v, cursor %d) and %q in the draft, want it gone and %q (history) there",
+					tc.key, menu.name, got.picker.Open(), got.picker.Cursor, got.composer().Value(), tc.want)
+			}
+		}
+		// The bare arrow is still the menu's own.
+		a := menu.open(spokenApp(t, "the first thing"))
+		if got, _ := pressKey(a, tea.KeyMsg{Type: tea.KeyDown}); !got.picker.Open() || got.picker.Cursor != 1 {
+			t.Errorf("↓ over %s left %+v, want the menu up with its cursor moved", menu.name, got.picker)
+		}
+	}
+}
+
+// The away picker is one of the menus a picker serves, and gives the ⌥ arrows back too.
+func TestAnAltArrowOverTheAwayPickerIsHistoryToo(t *testing.T) {
+	a := said(absent(t, awayApp(t), awayAfter), "s1", "alex has news")
+	a, _ = a.away("")
+	if !a.picker.Open() || a.picker.Word != awayCommand {
+		t.Fatalf("setup: the away picker is %+v", a.picker)
+	}
+	for _, key := range []tea.KeyType{tea.KeyUp, tea.KeyDown} {
+		if got, _ := pressKey(a, alt(key)); got.picker.Open() {
+			t.Errorf("%v over the away picker left it open: it is prompt history", key)
+		}
+	}
+}

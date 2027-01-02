@@ -76,7 +76,7 @@ func (a App) helpIn(id string) bool { return a.help.view.Open() && a.help.view.P
 
 // openHelp is /wake-help: the view over this pane, its argument the first filter.
 func (a App) openHelp(arg string) (App, tea.Cmd) {
-	a = a.clearDraft()
+	a = a.clearDraft().closeMenus() // one the view would cover stays open under it otherwise
 	a.help.view = HelpView{Up: true, Pane: a.focus}.typed(strings.TrimSpace(arg))
 	return a, nil
 }
@@ -145,7 +145,7 @@ func (a App) helpLaidOut() App {
 }
 
 // helpPress is a press on the view's pane: it takes the keys there. Its text is
-// copied by the frame-wide screen selection the press starts, as any chrome's.
+// copied by the screen selection the press starts, as any chrome's.
 func (a App) helpPress(id string) App {
 	a.fleet = a.fleet.Focus(id)
 	return a.refocus(id)

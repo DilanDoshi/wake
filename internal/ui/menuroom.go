@@ -27,7 +27,7 @@ func (d DM) composerRows() int {
 
 // baseChromeWith is baseChrome for a composer measured at box rows.
 func (d DM) baseChromeWith(box int) int {
-	return box + d.beatBarRows() + d.checklistRows() + d.queuedRows() + d.cloudPinRows()
+	return box + d.beatBarRows() + d.checklistRows() + d.queuedRows() + d.cloudPinRows() + len(d.pinBlockAt(box).rows)
 }
 
 // menuRoom is the room's, DM.menuRoom's rule.

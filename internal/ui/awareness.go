@@ -219,5 +219,5 @@ func upgradeMarked(row, newer string, width int) string {
 
 // strip is the awareness strip as the frame draws it.
 func (a App) strip(agents []Agent) string {
-	return upgradeMarked(awarenessStrip(agents, a.fleet.RunningTasks, a.stripWorkspace(), a.layout.Width), a.upgrade.newer, a.layout.Width)
+	return a.pinMarked(upgradeMarked(awarenessStrip(agents, a.fleet.RunningTasks, a.stripWorkspace(), a.layout.Width), a.upgrade.newer, a.layout.Width))
 }

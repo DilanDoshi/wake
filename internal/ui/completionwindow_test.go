@@ -116,7 +116,9 @@ func TestAnIndexLandingInAShortPaneIsWindowedToIt(t *testing.T) {
 		a, _ = pressKey(a, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{r}})
 	}
 	for _, land := range []func(App) tea.Msg{
-		func(a App) tea.Msg { return scanPaths(a.completion.paths.out)() },
+		func(a App) tea.Msg {
+			return scanPaths(a.completion.paths.out, strings.ToLower(a.completion.paths.base))()
+		},
 		func(a App) tea.Msg { return indexPaths(a.completion.paths.indexing)() },
 	} {
 		m, _ := a.Update(land(a))
@@ -265,7 +267,7 @@ func TestTheCeilingIsWhatOneReadTakes(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	entries, cut := readDirBounded(dir)
+	entries, cut := readDirBounded(dir, "")
 	if len(entries) != pathScanMax || !cut {
 		t.Errorf("a read of %d entries kept %d and said cut=%v, want %d kept and cut", pathScanMax+5, len(entries), cut, pathScanMax)
 	}
@@ -275,14 +277,14 @@ func TestTheCeilingIsWhatOneReadTakes(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if entries, cut := readDirBounded(exact); len(entries) != pathScanMax || cut {
+	if entries, cut := readDirBounded(exact, ""); len(entries) != pathScanMax || cut {
 		t.Errorf("a directory of exactly %d entries read %d and said cut=%v, want all of them and not cut", pathScanMax, len(entries), cut)
 	}
 }
 
 // A directory cut at the bound says so: the entries nobody read are neither
-// offered nor counted, and the key line must not read as whole. It does not ask
-// for typing, which narrows what was read and never reads the rest.
+// offered nor counted, and the key line must not read as whole. It asks for
+// typing, which reads the directory again for the prefix typed (BUG-97).
 func TestACutListingSaysSo(t *testing.T) {
 	dir := workdir(t)
 	for i := range pathScanMax + 5 {
@@ -295,11 +297,8 @@ func TestACutListingSaysSo(t *testing.T) {
 		t.Fatalf("a cut directory holds %d offers, want %d", got, pathScanMax)
 	}
 	line := menuKeyLine(a)
-	if !strings.Contains(line, "cut at "+strconv.Itoa(pathScanMax)) {
-		t.Errorf("the key line %q does not say the directory was cut", line)
-	}
-	if strings.Contains(line, "keep typing") {
-		t.Errorf("the key line %q asks for typing, which does not read the rest of a cut directory", line)
+	if want := "listing cut at " + strconv.Itoa(pathScanMax) + " - keep typing"; !strings.Contains(line, want) {
+		t.Errorf("the key line %q does not say %q", line, want)
 	}
 }
 

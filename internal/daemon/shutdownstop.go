@@ -13,8 +13,13 @@ package daemon
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"os"
+	"sync"
 	"time"
+
+	"github.com/DilanDoshi/wake/internal/core"
 )
 
 // interruptThenStop is that order for one agent. It is run on its own goroutine
@@ -63,10 +68,25 @@ func (s *server) quitAgent(a *agent) error {
 	return nil
 }
 
-// endAfterGrace waits up to grace for each agent to end on its own, then notes
-// the world of those that have not, so a group started during the grace is
-// caught, and ends them by force. The wait is on the agent's real end, never a
-// poll.
+// killEndWait is how long a shutdown waits, past its kill, for the agents it killed to end: the
+// ones whose park it kept have their records in the book before the clients close, and a frozen
+// group is thawed only once its ending has been seen.
+const killEndWait = 500 * time.Millisecond
+
+// endAfterGrace waits up to grace for each agent to end on its own, then freezes
+// the groups of those that have not, notes their world, so a group started during
+// the grace is caught, and ends them by force. The wait is on the agent's real end,
+// never a poll.
+//
+// The freeze makes the listing the last word (BUG-123): a group an agent starts
+// between the listing and the kill is nobody's child once it is dead. **Every way
+// out thaws what it froze**: the thaw is deferred before the first signal, so a
+// failed listing, an agent that ended on its own, a kill that has not landed in
+// killEndWait and a panic all end in it (`TestEveryFreezeIsPrecededByADeferredThaw`).
+// It follows a wait on each ending, since the kill is core's, on its own goroutine,
+// and a thaw ahead of it would give the agent the window back. An agent that ended
+// on its own closes `gone` as retire begins, so its thaw can come just before
+// retire's own sweep.
 func (s *server) endAfterGrace(agents []*agent, grace time.Duration, parking bool) {
 	ctx, cancel := context.WithTimeout(context.Background(), grace)
 	defer cancel()
@@ -82,11 +102,55 @@ func (s *server) endAfterGrace(agents []*agent, grace time.Duration, parking boo
 			late = append(late, a)
 		}
 	}
+	if len(late) == 0 {
+		return
+	}
+	var held frozenGroups
+	defer held.thaw() // registered before the first signal, so no way out of the freeze below skips it
+	for _, a := range late {
+		held.freeze(a.id, a.sess.Pgid())
+	}
 	s.noteFleet(late)
 	for _, a := range late {
 		logf("wake: session %s did not end within %v of being stopped; ending its process group", a.id, grace)
 		a.endForShutdown(parking)
 	}
+	// A park kept past the kill is booked once the process is gone, and the book is
+	// read the moment the clients close: wait for those endings. A killed group ends
+	// in milliseconds, so this is short; one that does not is shutdownWait's to bound.
+	gone, cancelGone := context.WithTimeout(context.Background(), killEndWait)
+	defer cancelGone()
+	for _, a := range late {
+		select {
+		case <-a.gone:
+		case <-gone.Done():
+		}
+	}
+}
+
+// frozenGroups are the process groups a grace's end has stopped, so it can thaw
+// them. See endAfterGrace.
+type frozenGroups struct{ pgids []int }
+
+// freeze stops the process group pgid, of the session id, where it stands. A group
+// with nothing to stop (it is empty, or its leader is gone) is not recorded.
+func (f *frozenGroups) freeze(id string, pgid int) {
+	switch err := core.FreezeGroup(pgid); {
+	case err == nil:
+		f.pgids = append(f.pgids, pgid)
+	case !errors.Is(err, os.ErrProcessDone):
+		logf("wake: session %s could not be frozen for its ending: %v", id, err)
+	}
+}
+
+// thaw lets every group go that freeze stopped, and forgets them.
+func (f *frozenGroups) thaw() {
+	for _, pgid := range f.pgids {
+		if err := core.ThawGroup(pgid); err != nil && !errors.Is(err, os.ErrProcessDone) {
+			logf("wake: process group %d could not be thawed: %v", pgid, err)
+		}
+	}
+	f.pgids = nil
 }
 
 func stopLogged(a *agent) {
@@ -101,4 +165,19 @@ func (a *agent) inputOpen() bool {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	return !a.stopped && !a.ended && !a.parked
+}
+
+// waitFor waits on wg, reporting whether everything retired within d.
+func waitFor(wg *sync.WaitGroup, d time.Duration) bool {
+	done := make(chan struct{})
+	go func() {
+		wg.Wait()
+		close(done)
+	}()
+	select {
+	case <-done:
+		return true
+	case <-time.After(d):
+		return false
+	}
 }

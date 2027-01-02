@@ -12,7 +12,22 @@ import (
 	"regexp"
 	"strings"
 	"testing"
+	"time"
 )
+
+// awaitRegistered waits for a session's file in the registry, which its process writes as it
+// starts and the roster's row does not wait for; a send to one not there is echoed as words.
+func awaitRegistered(t *testing.T, config, name string) {
+	t.Helper()
+	for deadline := time.Now().Add(screenTimeout); ; time.Sleep(20 * time.Millisecond) {
+		if _, ok := registered(config, name); ok {
+			return
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("%s never registered as a session in %s", name, config)
+		}
+	}
+}
 
 func TestASendToAFleetAgentByItsAddressIsDrawnOnceUnderItsName(t *testing.T) {
 	config := t.TempDir()
@@ -22,6 +37,7 @@ func TestASendToAFleetAgentByItsAddressIsDrawnOnceUnderItsName(t *testing.T) {
 	if from == "robin" {
 		from = names[1]
 	}
+	awaitRegistered(t, config, "robin")
 	if err := registerSession(config, sessionRecord{PID: 1, ID: "0e5a1d3c-7d1e-4c3a-9a51-1f0c3b2a9d77",
 		Name: "outsider", Socket: filepath.Join(config, "socks", "1.sock")}); err != nil {
 		t.Fatalf("register a session outside the fleet: %v", err)

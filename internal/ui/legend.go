@@ -76,6 +76,7 @@ var legendEntries = []legendEntry{
 	{"End", "newest", "jump to the pane's newest line; an empty box only - with a draft it moves the caret"},
 	{"Home", "last sent", "jump to the last message you sent in this pane, and again to the one before; an empty box only - with a draft it moves the caret"},
 	{"⌃E", "expand", "open what the pane folded - tool results, long messages, card descriptions - and fold it again"},
+	{"⌃V", "paste image", "paste the clipboard's image as an [Image #N] chip; with no image on it, paste its text"},
 	{"⌃F", "jump to agent", "open the jump picker: type a few letters of an agent's name, ↵ opens it in a new pane, ⌃B below, ⌃D here"},
 	{"⌃Q", "quit & park all", "park every agent and quit; a second ⌃Q confirms"},
 	{"⌃T", "mention mode", "flip the mention mode: " + mentionDirectMeans + ", or " + mentionOpenMeans},

@@ -206,6 +206,8 @@ func decodeTranscript(line []byte, keepSidechain bool) ([]Event, error) {
 		// a line claude wrote (claudeOwnMarks) as the operator's turn. isApiErrorMessage
 		// is is_api_error_message on the stream.
 		APIError bool `json:"isApiErrorMessage"`
+		// A compaction's summary: claude's record of the context it dropped, never a typed turn.
+		CompactSummary bool `json:"isCompactSummary"`
 		claudeOwnMarks
 		Origin struct {
 			Kind string `json:"kind"`
@@ -215,8 +217,11 @@ func decodeTranscript(line []byte, keepSidechain bool) ([]Event, error) {
 	if err := json.Unmarshal(line, &f); err != nil {
 		return nil, fmt.Errorf("decode transcript line: %w", err)
 	}
-	if f.APIError || f.Origin.Kind == "task-notification" || (f.Sidechain && !keepSidechain) {
+	if f.APIError || (f.Sidechain && !keepSidechain) {
 		return nil, nil
+	}
+	if f.Origin.Kind == "task-notification" { // a background task's ending starts a turn of claude's own
+		return notificationStart(f.Type, f.UUID, f.Timestamp, f.Sidechain), nil
 	}
 	// The record's own uuid rides every event it decodes to: a fork copies it,
 	// and on a turn Wake sent it is the one Wake stamped. See Event.MessageID.
@@ -245,18 +250,20 @@ func decodeTranscript(line []byte, keepSidechain bool) ([]Event, error) {
 	at, tErr := time.Parse(time.RFC3339, f.Timestamp)
 	for i := range events {
 		events[i].MessageID, events[i].Absorbed = id, absorbed
+		// Not on a claimed record: its text becomes the turn claude started (claudesTurn), which keeps its effect.
+		events[i].Generated = events[i].Generated || (f.Type == "user" && f.CompactSummary && !f.claimed())
 		if tErr == nil {
 			events[i].At = at
 		}
 	}
 	if f.claimed() { // a line claude wrote is never the operator's turn unless a decoder claimed it (injected-meta.jsonl)
-		events = f.claudesTurn(events)
+		events = f.claudesTurn(events, f.Origin.Kind == "peer" && !f.Sidechain)
 	}
 	return events, nil
 }
 
 // DecodeTranscriptNode reads only the tree structure of one on-disk
-// transcript line - identity and rewind markers - for the active-branch
+// transcript line - identity, parentage, rewind markers - for the active-branch
 // reconstruction in daemon/history.go. It decodes no message content;
 // DecodeTranscriptLine still does that for the lines the walk keeps. ok is
 // false for a line that carries no uuid and is not a rewind marker - a
@@ -267,12 +274,13 @@ func decodeTranscript(line []byte, keepSidechain bool) ([]Event, error) {
 // subagent leaf as the active one.
 func DecodeTranscriptNode(line []byte) (TranscriptNode, bool) {
 	var f struct {
-		Type       string `json:"type"`
-		UUID       string `json:"uuid"`
-		ParentUUID string `json:"parentUuid"`
-		Rewound    bool   `json:"rewound"`
-		LeafUUID   string `json:"leafUuid"`
-		Sidechain  bool   `json:"isSidechain"`
+		Type              string `json:"type"`
+		UUID              string `json:"uuid"`
+		ParentUUID        string `json:"parentUuid"`
+		LogicalParentUUID string `json:"logicalParentUuid"`
+		Rewound           bool   `json:"rewound"`
+		LeafUUID          string `json:"leafUuid"`
+		Sidechain         bool   `json:"isSidechain"`
 		// any rather than string: only a queued_command's is read, and an
 		// attachment of another shape must not cost its node.
 		Attachment struct {
@@ -292,7 +300,7 @@ func DecodeTranscriptNode(line []byte) (TranscriptNode, bool) {
 		return TranscriptNode{}, false
 	}
 	source, _ := f.Attachment.SourceUUID.(string)
-	return TranscriptNode{UUID: f.UUID, ParentUUID: f.ParentUUID, Kind: f.Type, Source: source}, true
+	return TranscriptNode{UUID: f.UUID, ParentUUID: f.ParentUUID, LogicalParentUUID: f.LogicalParentUUID, Kind: f.Type, Source: source}, true
 }
 
 func one(ev Event) []Event { return []Event{ev} }
@@ -666,6 +674,7 @@ func messageEvents(f wireFrame, raw json.RawMessage) []Event {
 			return nil
 		}
 		base.Kind, base.Text, base.Notice = frameText(f.Type, text)
+		base.Generated = f.Type == "user" && isLocalCommandStdout(text)
 		return one(base)
 	}
 	// Decoded one block at a time rather than into []wireBlock, which is

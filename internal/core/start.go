@@ -97,7 +97,7 @@ func (s *Session) startAgent(ctx context.Context) (*agentProcess, error) {
 	if err != nil {
 		return nil, err
 	}
-	env := agentEnv(os.Environ(), s.cfg.NoEnvCredentials)
+	env := withSessionID(agentEnv(os.Environ(), s.cfg.NoEnvCredentials), s.cfg.SessionID)
 	cmd, launcher, err := agentCommand(ctx, s.cfg.Launcher, s.cfg.Dir, args, env)
 	if err != nil {
 		return nil, fmt.Errorf("prepare claude for session %s in %s: %w", s.cfg.SessionID, s.cfg.Dir, err)

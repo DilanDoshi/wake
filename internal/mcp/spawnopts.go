@@ -53,7 +53,7 @@ func spawnSchema() map[string]any {
 				"type":        "string",
 				"description": "Only with cloud: the cloud environment's id. Omit it for the account's default.",
 			},
-			teamArg: map[string]any{
+			briefTeamArg: map[string]any{
 				"type":        "string",
 				"description": "Only with cloud: the team whose instructions file the agent is given as its brief. Omit it for the default one.",
 			},
@@ -100,6 +100,9 @@ const (
 	cloudArg       = "cloud"
 	taskArg        = "task"
 	environmentArg = "environment"
+	// briefTeamArg is not teamArg (send_to_team's and set_team's): a spawn_agent handed a `team`
+	// for a local agent must not be refused or misread as a cloud choice.
+	briefTeamArg = "brief_team"
 )
 
 // withCloud reads the cloud arguments onto o. Any of the three that go with a
@@ -114,7 +117,7 @@ func withCloud(o SpawnOpts, args map[string]any) (SpawnOpts, error) {
 		}
 		o.Cloud = on
 	}
-	for _, key := range []string{taskArg, environmentArg, teamArg} {
+	for _, key := range []string{taskArg, environmentArg, briefTeamArg} {
 		v, err := optionalString(args, key, "only with cloud: true, or left out")
 		if err != nil {
 			return SpawnOpts{}, err
@@ -127,7 +130,7 @@ func withCloud(o SpawnOpts, args map[string]any) (SpawnOpts, error) {
 			o.Task = v
 		case environmentArg:
 			o.Environment = v
-		case teamArg:
+		case briefTeamArg:
 			o.Team = v
 		}
 	}

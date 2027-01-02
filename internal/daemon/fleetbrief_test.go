@@ -4,6 +4,7 @@ package daemon
 // its team, how to reach a teammate. Read-only - nothing here starts a turn.
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -24,9 +25,10 @@ func TestTheFleetNoteNamesTheSessionTheCommandsAndTheChannel(t *testing.T) {
 	}
 }
 
-// The exposure is the CLI an agent can already reach, and the note teaches the
-// one read-only verb. A second verb named here would be the note's doing.
-func TestTheFleetNoteNamesNoWakeVerbButStatus(t *testing.T) {
+// The exposure is the CLI an agent can already reach, and the note teaches two
+// verbs: `status`, which reads, and `pin` (the owner's 2026-12-30 ruling), which
+// writes one note. A third verb named here would be the note's doing.
+func TestTheFleetNoteNamesNoWakeVerbButStatusAndPin(t *testing.T) {
 	verb := regexp.MustCompile(`\bwake ([a-z][a-z-]*)`)
 	for _, brief := range []string{fleetBrief(idAlpha, nil), fleetBrief(idAlpha, []membership{{"backend", []string{"alex", "sam"}}})} {
 		matches := verb.FindAllStringSubmatch(brief, -1)
@@ -34,9 +36,21 @@ func TestTheFleetNoteNamesNoWakeVerbButStatus(t *testing.T) {
 			t.Fatalf("no `wake <verb>` in the note, so this asserted nothing:\n%s", brief)
 		}
 		for _, m := range matches {
-			if m[1] != "status" {
+			if m[1] != "status" && m[1] != "pin" {
 				t.Errorf("the fleet note names `wake %s`:\n%s", m[1], brief)
 			}
+		}
+	}
+}
+
+// The owner's 2026-12-30 ruling widens what the note teaches: a second verb,
+// `wake pin`, which writes one frame and starts no turn. Its limits are the
+// fence's own numbers, never a copy of them.
+func TestTheFleetNoteTeachesWakePin(t *testing.T) {
+	got := fleetBrief(idAlpha, nil)
+	for _, want := range []string{`wake pin "`, "wake pin --clear", fmt.Sprintf("cut to %d characters", rpc.MaxPinRunes), fmt.Sprintf("hold %d pins", rpc.MaxPinsPerAgent), "starts no turn"} {
+		if !strings.Contains(got, want) {
+			t.Errorf("the fleet note is missing %q:\n%s", want, got)
 		}
 	}
 }

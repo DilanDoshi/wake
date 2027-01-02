@@ -530,4 +530,4 @@ func (a App) advertising(sessionID string, names ...string) App {
 // completionPaneRows is a pane tall enough to draw every one of Wake's own commands at
 // once (completionRows, with the key line and the composer's chrome): a command added to
 // Wake's set grows it, and a test that reads the window's size needs the room for it.
-const completionPaneRows = 48
+const completionPaneRows = 50 // 48 → 50: /unpin (main) and /app, /home, /cloud (cloud agents) grew Wake's set to the window's 41 rows

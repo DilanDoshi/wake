@@ -216,6 +216,9 @@ var knownInfo = map[Emulator]Info{
 				"keyboard preferences remap menu shortcuts, not what gets sent to the shell. Ctrl+J " +
 				"already inserts a newline here with nothing to configure, or switch to iTerm2, " +
 				"Ghostty, Kitty or Alacritty, which all support this.",
+			"Option+Enter (a newline) and Option+Up/Down (your earlier prompts) reach Wake only if " +
+				"Option is sent as Meta: Terminal > Settings > Profiles > your profile > Keyboard > " +
+				"tick \"Use Option as Meta key\".",
 		},
 	},
 	VSCode: {
@@ -229,8 +232,13 @@ var knownInfo = map[Emulator]Info{
 				`"args": {"text": "` + unicodeHome + `"}, "when": "terminalFocus"},`),
 			snippet(`{"key": "cmd+right", "command": "workbench.action.terminal.sendSequence", ` +
 				`"args": {"text": "` + unicodeEnd + `"}, "when": "terminalFocus"}`),
+			"On a Mac, Option+Enter (a newline) and Option+Up/Down (your earlier prompts) reach Wake only if the " +
+				"terminal sends Option as Meta, which VS Code (and Cursor) leave off. Add to settings.json " +
+				"(Cmd/Ctrl+Shift+P -> \"Preferences: Open User Settings (JSON)\"), with a comma after it if other " +
+				"settings follow:",
+			snippet(`"terminal.integrated.macOptionIsMeta": true`),
 		},
-		ReloadHint: "Applies as soon as you save keybindings.json.",
+		ReloadHint: "Applies as soon as you save keybindings.json or settings.json.",
 	},
 	WezTerm: {
 		Clicks: weztermClicks,

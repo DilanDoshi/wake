@@ -333,7 +333,7 @@ func (h *historyRing) pastAnchor(ev core.Event) {
 func isProse(ev core.Event) bool {
 	switch ev.Kind {
 	case core.KindUserText:
-		return !ev.Shell
+		return !ev.Shell && !ev.Generated
 	case core.KindAssistantText, core.KindCrossSession:
 		return true
 	}

@@ -151,6 +151,9 @@ func roomBlock(ev core.Event, a, to Agent, width int, expanded bool) block {
 	if ev.Notice == core.NoticeManagerStarted {
 		return startBlock(ev.Text, w) // wrapped, never cut: the path is where the agent went
 	}
+	if ev.Notice == core.NoticeSendFailed {
+		return sendFailedBlock(ev.Text, a, to, w)
+	}
 	switch ev.Kind {
 	case core.KindAssistantText:
 		return block{text: agentSaid(ev.Text, a, w, expanded), copied: markdownRows, src: strings.TrimSpace(ev.Text)}
@@ -451,6 +454,8 @@ func resolvedLine(ev core.Event, a Agent, width int) string {
 		return mutedLine(resolvedLead+speaker(a)+resolvedSep+resolvedCancelled, width)
 	case noticeTakenBack:
 		return mutedLine(takenBackLead+a.Name, width)
+	case noticePinned:
+		return pinnedText(ev, a, width)
 	case noticePaused:
 		return HintStyle.Width(width).Render(ev.Text) // wrapped, never cut: the count is at the end
 	case core.NoticeAutoResumed:

@@ -420,11 +420,17 @@ var commands = map[string]func(App, string) (App, tea.Cmd){
 	appCommand:             App.openApp,
 	homeCommand:            App.cloudHome,
 	cloudCommand:           App.cloudSettings,
+	unpinCommand:           App.unpin,
 }
 
 const sinceCommand = "since" // since, away and sent catch the reader up (roomcatchup.go, awaypicker.go, lastsent.go);
 const awayCommand = "away"   // none is in a recorded slash_commands, so each is claimed on the corpus rule
 const sentCommand = "sent"
+
+// unpinCommand dismisses pinned notes (pinbarapp.go). No recorded slash_commands
+// carries it, so it is claimed on the corpus rule.
+const unpinCommand = "unpin"
+const unpinVerb = SlashPrefix + unpinCommand // the bar's own hint names it
 
 // clearCommand is the room's own /clear (roomclear.go). The word is claude's, so
 // it is Wake's only bare and only in the room - in a conversation, and as

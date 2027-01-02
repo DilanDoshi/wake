@@ -183,18 +183,13 @@ func (a App) openWorkflow(session, task string) App {
 	return a.askWorkflows(session)
 }
 
-// showWorkflow opens v, closing first the pane-scoped modal it would cover in
-// that pane: esc on the view would otherwise uncover it still open.
+// showWorkflow opens v, closing first the help view and every menu it would cover:
+// esc on the view would otherwise uncover one still open.
 func (a App) showWorkflow(v WorkflowView) App {
 	if a.helpIn(v.Pane) {
 		a = a.closeHelp()
 	}
-	if a.mcpUI.menu.Open() && a.mcpUI.menu.Pane == v.Pane {
-		a = a.closeMCP()
-	}
-	if a.rewind.Session != "" && a.rewind.Session == v.Pane {
-		a = a.closeRewind()
-	}
+	a = a.closeMenus()
 	a.workflow.view = v
 	return a
 }
@@ -529,7 +524,7 @@ func (v WorkflowView) agentsOf(s core.WorkflowSnapshot) []core.WorkflowAgent {
 
 // workflowPress is a press on the view's own pane: it takes the keys there and
 // makes the row under the pointer the cursor. Its text is copied by the
-// frame-wide screen selection press takes first, never a transcript one: the
+// screen selection the press takes first, never a transcript one: the
 // transcript under the view is not what is drawn, and the view is re-laid every
 // frame, so like the roster it is read off the cells at release. The pane is
 // measured with the regions the press landed in, before the keys move

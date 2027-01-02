@@ -101,6 +101,8 @@ var frameKinds = map[string]string{
 	"FrameCloudHome":          FrameCloudHome,
 	"FrameCloudWatch":         FrameCloudWatch,
 	"FrameCloudConfig":        FrameCloudConfig,
+	"FramePin":                FramePin,
+	"FrameUnpin":              FrameUnpin,
 }
 
 // The verbs must not collide with each other or with the existing kinds. A

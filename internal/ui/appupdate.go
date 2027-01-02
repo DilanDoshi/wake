@@ -104,6 +104,8 @@ func (a App) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 	case imageDropMsg:
 		return a.imageDropped(m)
+	case clipboardImageMsg:
+		return a.clipboardImagePasted(m)
 
 	case authResultMsg:
 		return a.authResult(m).autoWakeRecovered()

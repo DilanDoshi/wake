@@ -208,6 +208,8 @@ var claudeWireVocabulary = wordSet([]string{
 	// this package. They reach a reader as core.TranscriptNode's fields,
 	// which are Wake's words for them.
 	"uuid", "parentUuid", "leafUuid", "last-prompt",
+	// The record a compaction's boundary follows, which has no parent of its own.
+	"logicalParentUuid",
 
 	// A user line's provenance on disk, which DecodeTranscriptLine reads to drop
 	// the note claude injects when a background task ends ("task-notification",
@@ -305,6 +307,8 @@ var claudeWireVocabulary = wordSet([]string{
 	// The same wakeup on disk: its user record carries the loop's own command, and
 	// these two keys say claude, not the operator, started that turn.
 	"wakeupSource", "turnOrigin",
+	// A compaction's summary on disk: a user record claude wrote, not the operator's turn.
+	"isCompactSummary",
 
 	// control_request / control_response.
 	"can_use_tool", "cancel_queued", "still_queued",
@@ -594,6 +598,9 @@ var deliberatelyGeneric = wordSet([]string{
 	// turnOrigin's value for a turn claude started itself: plain English, and no
 	// route in without "turnOrigin", which is policed.
 	"scheduled",
+	// origin.kind's value for a record from another session (a peer's message, a subagent's hand-back):
+	// plain English, and no route in without "origin", which is policed.
+	"peer",
 
 	// init's subagent types. Generic for "model"'s reason: an agent is Wake's
 	// own subject, and core.SessionFacts.Agents keeps the spelling. Not a route
@@ -952,15 +959,21 @@ var notNamedByTheAirlock = map[string]string{
 // is answered with (2026-12-28). mcp-authenticate-2-1-358.jsonl.
 // 296 → 297: "menuDescription", an initialize reply's short menu line for a command, which
 // control.go reads for the `/` menu's second column (initialize-command-notes-2-1-358.jsonl).
-// 297 → 301: a cloud session's listing row and its start's output (core/cloudreply_test.go,
+// 297 → 298: "isCompactSummary", the on-disk mark of a compaction's summary record, which
+// DecodeTranscriptLine reads so a room restore never takes it for a turn (BUG-103).
+// compaction-summary.jsonl.
+// 298 → 299: "logicalParentUuid", the record a compaction's parentless boundary follows, which
+// DecodeTranscriptNode reads so a rewound session's walk reaches what came after the
+// compaction (BUG-125). rewind-then-compact.jsonl.
+// 299 → 303: a cloud session's listing row and its start's output (core/cloudreply_test.go,
 // testdata/stream/list-agents-cloud.jsonl; the start's lines excused in notInTheCorpus).
-// 301 → 302: "remote_control", the request that turns Remote Control on for a headless session
+// 303 → 304: "remote_control", the request that turns Remote Control on for a headless session
 // (EncodeRemoteControl; excused in notInTheCorpus: a request Wake writes, seen live on 2.1.358).
-// 302 → 303: "[Tool call result not in this copy", the stand-in a copied-down session carries for a call
+// 304 → 305: "[Tool call result not in this copy", the stand-in a copied-down session carries for a call
 // that had not finished (IsTeleportGap). cloud-teleport-question.jsonl.
-// 303 → 304: "from a checkout of ", what `claude --teleport` says of a session cloned from GitHub run
+// 305 → 306: "from a checkout of ", what `claude --teleport` says of a session cloned from GitHub run
 // anywhere but in a checkout of its repository (TeleportCheckoutRepo; excused in notInTheCorpus: stderr).
-const policedWordCount = 304
+const policedWordCount = 306
 
 // notWireVocabulary is every remaining string the airlock names: Wake's own
 // error text and the formatting constants. Import paths are skipped
@@ -1741,6 +1754,18 @@ func jsonTagName(s string) string {
 // files: the airlock's own tests have to name the wire to prove it decodes.
 func goFiles(t *testing.T) []string {
 	t.Helper()
+	return treeGoFiles(t, false)
+}
+
+// testGoFiles is goFiles' walk over the _test.go files instead, for a rule
+// about how tests are written (tempdirs_test.go).
+func testGoFiles(t *testing.T) []string {
+	t.Helper()
+	return treeGoFiles(t, true)
+}
+
+func treeGoFiles(t *testing.T, tests bool) []string {
+	t.Helper()
 	skipDir := map[string]bool{
 		".git": true, ".worktrees": true, "testdata": true,
 		"docs": true, "notes": true, "bin": true, "dist": true,
@@ -1795,7 +1820,7 @@ func goFiles(t *testing.T) []string {
 			}
 			return nil
 		}
-		if strings.HasSuffix(rel, ".go") && !strings.HasSuffix(rel, "_test.go") {
+		if strings.HasSuffix(rel, ".go") && strings.HasSuffix(rel, "_test.go") == tests {
 			files = append(files, filepath.ToSlash(rel))
 		}
 		return nil

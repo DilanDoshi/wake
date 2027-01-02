@@ -8,9 +8,7 @@
 package main
 
 import (
-	"errors"
 	"fmt"
-	"os"
 	"slices"
 	"strings"
 
@@ -19,7 +17,6 @@ import (
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/DilanDoshi/wake/internal/termsetup"
-	"github.com/DilanDoshi/wake/internal/ui"
 )
 
 // clickCheckFarewell is what the emergency exit leaves behind. It says nothing
@@ -148,12 +145,7 @@ func (m clickCheckModel) titleLine() string {
 }
 
 // noteLine is the row under the title: nothing, or what a multiplexer means.
-func (m clickCheckModel) noteLine() string {
-	if m.mux == termsetup.NoMultiplexer {
-		return ""
-	}
-	return fmt.Sprintf("inside %s: what arrives is what %s sends on", m.mux, m.mux)
-}
+func (m clickCheckModel) noteLine() string { return multiplexerNote(m.mux) }
 
 func (m clickCheckModel) boxLines() string {
 	pad := strings.Repeat(" ", boxX)
@@ -224,25 +216,8 @@ func orElse(s, fallback string) string {
 // kill switch, the alt screen, cell-motion mouse reporting, Shift-clicks asked
 // for and given back on every way out - runs the check and returns what it saw.
 func runClickCheckProgram(e termsetup.Emulator, mux termsetup.Multiplexer) (termsetup.Probe, error) {
-	kill, err := armKillSwitch("", clickCheckFarewell)
-	if err != nil {
-		return termsetup.Probe{}, err
-	}
-	if kill == nil {
-		return termsetup.Probe{}, errors.New("there is no terminal to check")
-	}
-	defer kill.restore()
-	kill.watchSignals()
-
-	out := &guardedOutput{File: os.Stdout}
-	// The title stack is pushed so handBack's pop (and the emergency exit's) is
-	// balanced; Shift-clicks are asked for in the same write, as converseModel does.
-	_, _ = out.WriteString(ui.TitleStackPush + shiftEscapeOn)
-	p := tea.NewProgram(newClickCheck(e, mux),
-		tea.WithAltScreen(), tea.WithMouseCellMotion(), tea.WithOutput(out), tea.WithInput(kill.Input()))
-	final, err := p.Run()
-	out.handBack()
-	kill.restore()
+	// Shift-clicks are asked for in the title stack's write, as converseModel does.
+	final, err := runCheck(newClickCheck(e, mux), clickCheckFarewell, shiftEscapeOn, tea.WithMouseCellMotion())
 	if err != nil {
 		return termsetup.Probe{}, err
 	}

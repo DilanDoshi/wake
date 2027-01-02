@@ -39,6 +39,21 @@ func TestMultiplexerWarningNamesTheMultiplexer(t *testing.T) {
 	}
 }
 
+// tmux takes its prefix before Wake sees it, and the default one, Ctrl+B, is Wake's
+// open-below key; its focus reports reach a program only with `focus-events on`. The
+// warning says both, and only for tmux: screen has other options and another prefix.
+func TestTheTmuxWarningNamesItsPrefixAndFocusEvents(t *testing.T) {
+	got := MultiplexerWarning(Tmux)
+	for _, want := range []string{"Ctrl+B", "send-prefix", "focus-events on"} {
+		if !strings.Contains(got, want) {
+			t.Errorf("the tmux warning does not say %q: %q", want, got)
+		}
+	}
+	if screen := MultiplexerWarning(Screen); strings.Contains(screen, "focus-events") || strings.Contains(screen, "Ctrl+B") {
+		t.Errorf("the screen warning carries tmux's advice: %q", screen)
+	}
+}
+
 // cmux is not a passthrough layer like tmux: it embeds Ghostty and reads the
 // same ~/.config/ghostty/config this package writes, but only loads a change
 // to it on `cmux reload-config`. So its warning must send the operator to that

@@ -160,13 +160,19 @@ func (a App) roomHistoryArrived(f rpc.Frame) App {
 		return a
 	}
 	a = a.roomHistoryAnswered(f.SessionID)
+	// A reply for a session a wake has since re-keyed is the new id's: its lines are
+	// filed there, as the lines already held were (roomrekey.go).
+	id, events := f.SessionID, f.Events
+	if to, moved := a.movedTo[id]; moved {
+		id, events = to, relabeled(events, to)
+	}
 	// Dropped whole if this session has said anything since the ask: its live
 	// copy is already on screen and the transcript holds the same turn. See
 	// askedAt.lines.
-	if a.room.linesFor(f.SessionID) != ask.lines {
+	if a.room.linesFor(id) != ask.lines {
 		return a
 	}
-	lines := a.withManagerSender(roomHistoryLines(a.managerStarts(f.SessionID, f.Events), ask.cutoff, a.agentFor))
+	lines := a.withSenders(roomHistoryLines(a.managerStarts(id, events), ask.cutoff, a.agentFor))
 	return a.eachRoom(func(r Room) Room { return r.Before(lines) })
 }
 
@@ -268,7 +274,9 @@ const (
 func roomHistoryLines(events []core.Event, cutoff time.Time, agentOf func(string) Agent) []roomLine {
 	kept := make([]core.Event, 0, len(events))
 	for _, ev := range events {
-		if ev.At.IsZero() || !ev.At.Before(cutoff) {
+		// A record claude wrote that nobody typed (a compaction's summary, a local command's
+		// output) is no turn: it would close the public one it lands in, or pass for a broadcast.
+		if ev.At.IsZero() || !ev.At.Before(cutoff) || ev.Generated {
 			continue
 		}
 		kept = append(kept, ev)
@@ -308,7 +316,7 @@ func roomHistoryLines(events []core.Event, cutoff time.Time, agentOf func(string
 			by, to := agentOf(ev.SessionID), Agent{}
 			switch {
 			case isManagerSend(e):
-				// Sent by the manager (App.withManagerSender names it), read by the
+				// Sent by the manager (App.withSenders names it), read by the
 				// session whose transcript this is.
 				e, to, by = asPeer(e), by, Agent{}
 			case e.Kind == core.KindCrossSession:
@@ -415,6 +423,8 @@ func collapseBroadcasts(lines []roomLine, nextID *uint64) []roomLine {
 	// a broadcast opens one: a session whose window starts mid-conversation has
 	// nothing saying its prose was ever public.
 	open := make(map[string]bool, len(lines))
+	spoke := make(map[string]bool, len(lines)) // the open turn has an agent's words in it, so a peer's message after them is a turn of its own
+	opens := func(session string, public bool) { open[session], spoke[session] = public, false }
 	out := make([]roomLine, 0, len(lines))
 	for i, l := range lines {
 		if l.ev.Shell {
@@ -422,7 +432,7 @@ func collapseBroadcasts(lines []roomLine, nextID *uint64) []roomLine {
 			// says the room aimed it, never by text - two runs of one command in
 			// two conversations are not a broadcast. One the room aimed is drawn.
 			_, _, aimed := roomSendOf(l.ev.MessageID)
-			open[l.ev.SessionID] = aimed
+			opens(l.ev.SessionID, aimed)
 			if _, fork := copied[i]; aimed && !fork {
 				out = append(out, restoredBang(l))
 			}
@@ -438,7 +448,7 @@ func collapseBroadcasts(lines []roomLine, nextID *uint64) []roomLine {
 			// A fork's copy of a record another transcript holds: drawn there. A
 			// user copy still stands for that turn in its own session.
 			if l.ev.Kind == core.KindUserText {
-				open[l.ev.SessionID] = public[keeper]
+				opens(l.ev.SessionID, public[keeper])
 			}
 			continue
 		}
@@ -453,14 +463,17 @@ func collapseBroadcasts(lines []roomLine, nextID *uint64) []roomLine {
 			// it comes back on any restore. Its speaker is the sender, set in
 			// roomHistoryLines, not the receiving session's open-turn state. The
 			// manager's is public too, and so is the reply it got: live both are drawn.
-			// One taken up mid-turn starts no turn: the turn it joined keeps its own.
-			if managerSent(l.ev.MessageID) && !l.ev.Absorbed {
-				open[l.ev.SessionID] = true
+			// One taken up mid-turn starts no turn: the turn it joined keeps its own, and so does one written
+			// before the agent had said anything, which claude read with the turn's prompt and answered once.
+			// One that found the agent idle starts a turn of claude's own (BUG-118).
+			if managers := rpc.ManagerSent(l.ev.MessageID); !l.ev.Absorbed && (managers || spoke[l.ev.SessionID]) {
+				opens(l.ev.SessionID, managers)
 			}
 			out = append(out, l)
 			continue
 		}
 		if l.ev.Kind != core.KindUserText {
+			spoke[l.ev.SessionID] = true
 			if open[l.ev.SessionID] {
 				out = append(out, l)
 			}
@@ -469,11 +482,11 @@ func collapseBroadcasts(lines []roomLine, nextID *uint64) []roomLine {
 		if l.ev.Notice == core.NoticeAutoResumed {
 			// Wake's resume, never the operator's: drawn as it was live, and its
 			// turn is no DM's, so the reply it got was public too.
-			open[l.ev.SessionID] = true
+			opens(l.ev.SessionID, true)
 			out = append(out, l)
 			continue
 		}
-		open[l.ev.SessionID] = public[i]
+		opens(l.ev.SessionID, public[i])
 		if firsts[i] {
 			// The chronological representative can change when an earlier
 			// transcript reply arrives late or the raw backstop evicts one member.

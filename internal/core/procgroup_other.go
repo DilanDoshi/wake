@@ -35,3 +35,8 @@ func processGroup(*exec.Cmd) int { return 0 }
 func KillGroup(int) error {
 	return errors.New("process groups are not available on this platform")
 }
+
+// FreezeGroup and ThawGroup have no group to signal here either.
+func FreezeGroup(int) error { return errors.New("process groups are not available on this platform") }
+
+func ThawGroup(int) error { return errors.New("process groups are not available on this platform") }

@@ -181,8 +181,8 @@ func TestACopiedSessionsStandInForAnUnfinishedResultIsTold(t *testing.T) {
 
 func TestARefusedCopyNamesTheRepositoryItNeedsACheckoutOf(t *testing.T) {
 	for in, want := range map[string]string{
-		"Run claude --teleport session_01A from a checkout of DilanDoshi/wake.": "DilanDoshi/wake",
-		"error: Run it from a checkout of acme/web-app and try again":           "acme/web-app",
+		"Run claude --teleport session_01A from a checkout of acme/web.": "acme/web",
+		"error: Run it from a checkout of acme/web-app and try again":    "acme/web-app",
 		"from a checkout of a/b": "a/b",
 	} {
 		if got, ok := TeleportCheckoutRepo(in); !ok || got != want {

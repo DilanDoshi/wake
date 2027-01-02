@@ -31,6 +31,7 @@ import (
 
 	"github.com/DilanDoshi/wake/internal/core"
 	"github.com/DilanDoshi/wake/internal/termsetup"
+	"github.com/DilanDoshi/wake/internal/testtmp"
 )
 
 // screenTimeout bounds every wait for something to appear on screen. Generous,
@@ -54,7 +55,7 @@ var homeAtStart, homeWasSet = os.LookupEnv("HOME")
 func wakeBinary(t *testing.T) string {
 	t.Helper()
 	buildOnce.Do(func() {
-		buildDir, buildErr = os.MkdirTemp("", "wake-screen")
+		buildDir, buildErr = testtmp.New(testtmp.Screen)
 		if buildErr != nil {
 			return
 		}
@@ -433,6 +434,15 @@ func (s *screen) awaitFrame(what string, ok func(rows []string) bool) []string {
 	_, whole := s.frame()
 	s.t.Fatalf("no whole frame showed %s (the newest read was whole: %v).\n%s", what, whole, s.dump())
 	return nil
+}
+
+// awaitAgentRow waits for a named agent's roster row on a whole frame. Not for its name:
+// "starting @robin…" is drawn on the keypress, before the daemon has started anything.
+func (s *screen) awaitAgentRow(name string) {
+	s.t.Helper()
+	s.awaitFrame(name+"'s roster row", func(rows []string) bool {
+		return slices.Contains(rosterNamesIn(rows), name)
+	})
 }
 
 // awaitManagerRow waits for the manager's row on a whole frame; before it,

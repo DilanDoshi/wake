@@ -101,6 +101,10 @@ const (
 	// that makes there be one.
 	cmdManager = "manager"
 
+	// cmdPin is for an agent, not a person: it pins one line above the operator's
+	// message box, as the session its environment names. See pin.go.
+	cmdPin = "pin"
+
 	// cmdMCP serves the manager's tools on this process's own stdin and
 	// stdout. Like `daemon` it is not a user command and is not in the usage
 	// text below: it is spawned by a claude session through --mcp-config and
@@ -142,6 +146,7 @@ var usage = `usage:
   wake import [<id>]      list the claude sessions on this machine, or adopt one
   wake manager            start the manager: the session that can see and operate the whole fleet
   wake status             what is running, and each agent's team
+  wake pin "<text>"       for an agent: pin one line above the operator's message box; --clear takes yours down
   wake stop               stop every session and the daemon
   wake fleets             the named fleets on this machine
   wake setup-terminal     Shift+Enter newline, Cmd+Left/Right line start/end, and which clicks reach Wake
@@ -178,7 +183,8 @@ flags, on wake status:
 flags, on wake setup-terminal:
   --yes, -y               skip the confirmation prompt
   --undo                  remove what wake setup-terminal added
-  --check-clicks          click, Shift-click, Ctrl-click and drag in a box, and say which reach Wake; changes nothing`
+  --check-clicks          click, Shift-click, Ctrl-click and drag in a box, and say which reach Wake; changes nothing
+  --check-paste           paste a copied image with ⌘V and press ⌃V, and say what each sends; changes nothing`
 
 func main() {
 	// Before any verb dispatch: a wake binary re-exec'd as an agent's supervisor
@@ -321,7 +327,7 @@ func run(args []string, out io.Writer) error {
 	// The other way round, `wake bogus arg` complains that "bogus" takes no
 	// arguments, which quietly asserts that bogus is a command.
 	switch args[0] {
-	case cmdDaemon, cmdStatus, cmdStop, cmdAttach, cmdNew, cmdFork, cmdImport, cmdMCP, cmdManager, cmdFleets:
+	case cmdDaemon, cmdStatus, cmdStop, cmdAttach, cmdNew, cmdFork, cmdImport, cmdMCP, cmdManager, cmdFleets, cmdPin:
 	default:
 		// Not attached-with-extra-words. An unrecognized verb that silently
 		// spawned a session would make every typo a new agent.
@@ -359,6 +365,8 @@ func run(args []string, out io.Writer) error {
 		return importSession(socket, args[1], out)
 	case cmdManager:
 		return startManager(socket, opts, out)
+	case cmdPin:
+		return pinNote(socket, args[1:], out)
 	default:
 		// Unreachable: the switch above admits nothing else. Stated rather
 		// than routed, because a `default` that runs a verb turns "I added a
@@ -405,6 +413,9 @@ func checkArity(args []string) error {
 		if len(args) > 2 {
 			return fmt.Errorf("`wake import` takes at most one session id\n\n%s", usage)
 		}
+	case cmdPin:
+		// The note's words, or --clear: pinNote says which is wrong, in words an
+		// agent reads.
 	default:
 		if len(args) > 1 {
 			return fmt.Errorf("%q takes no arguments\n\n%s", args[0], usage)

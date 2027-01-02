@@ -308,6 +308,13 @@ type Status struct {
 	// above the sections.
 	Teams []string `json:"teams,omitempty"`
 
+	// Pins is every note an agent has pinned and nobody has dismissed, oldest
+	// first. The daemon holds them in memory only (nothing on disk), so a fleet that
+	// was parked and reopened has none; a client scopes them to a pane. Agent-authored
+	// text, which is why it is a list of its own and not a SessionStatus field: the
+	// manager's tools read sessions, and none of them carries a pin.
+	Pins []Pin `json:"pins,omitempty"`
+
 	// ProbeIncomplete is a fail-closed signal owned SOLELY by FleetOnDisk: the
 	// roster/liveness half of this report is not authoritative, because the
 	// sweep hit its deadline before every record was verified. A consumer that
@@ -422,7 +429,8 @@ type SessionStatus struct {
 	Cwd string `json:"cwd,omitempty"`
 
 	// ParentID is the session this one was forked from, or empty for a session
-	// that is nobody's fork.
+	// that is nobody's fork. A parent a wake re-keyed onto its conversation is
+	// named by that id, where it is filed now, not the id the fork was cut from.
 	//
 	// Wake's own memory, and it has to be: **nothing on Claude's wire says a
 	// session was forked or from what.** A fork's `init` carries 23 top-level

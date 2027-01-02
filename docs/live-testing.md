@@ -49,7 +49,7 @@ pressing it on your machine produce anything at all?
 | `⇧⇥` | Cycle the permission mode (plan / auto / default) for the picked agent. The label moves when the daemon's *receipt* lands, not on the keystroke | Same — and `⇧⇥` is the more likely of the two to be intercepted. tmux swallows it by default |
 | `⌃X` | Jump to the next blocked agent | This moved off `⇧⇥` in PR #11; if your hands know the old one, that is the thing to watch for |
 | `⇧←` `⇧→` | Move the keys to the pane left or right of the focused one, among panes **already open**, a column the window has slid off screen included. It never opens one | **The row most likely to fail.** Terminal.app's default profile may send a bare arrow rather than `CSI 1;2C`/`1;2D`, which would move the roster cursor instead of the keys. iTerm2, Ghostty, kitty, WezTerm and Alacritty all send the CSI. If nothing happens, `cat -v` and press it: you want `^[[1;2C` |
-| `⇧↑` `⇧↓` | Move the roster cursor over agents and channel headers (there is no vertical pane key: the lower pane of a split column takes a click or `⌃F`) | Same question as the row above, on `CSI 1;2A`/`1;2B` |
+| `⇧↑` `⇧↓` | Move the roster cursor over agents and channel headers (there is no vertical pane key: the lower pane of a split column takes a click or `⌃B`) | Same question as the row above, on `CSI 1;2A`/`1;2B` |
 | `⌃D` | Open a DM with the agent the roster has selected | Check it is not being read as EOF |
 | `⌃Y` | Open that same agent in a new column beside main chat | It shadows nothing anywhere, so nothing arriving means the byte is being taken above Wake |
 | `⌃B` | Open it below the focused pane instead | Some readline setups claim `⌃B` for backward-char; in a one-line composer that is `←`, so losing it costs nothing and losing *open below* is the thing to notice |
@@ -1166,6 +1166,24 @@ For anything that fails, this is what makes it fixable:
 
 Anything here that turns out to be checkable by a test **is a bug in this document** — say so and
 it moves into the suite, because a manual check that could have been automatic will rot.
+
+## Pasting an image — what only a real terminal and clipboard show
+
+The suite drives `⌃V` with fake clipboard tools and never reads the machine's own; which byte a terminal sends for
+`⌘V` or `⌃V` with an image copied, and what a real pasteboard holds, only a real one tells.
+
+- [ ] **Terminal.app, with a screenshot copied (`⌃⌘⇧4`).** `⌃V` in main chat's box draws `[Image #1]` within about half a
+      second. Then `⌃V` with words copied pastes them. If nothing happens, run the probe in `deferred.md` (IMAGE PASTE)
+      and say what bytes `⌃V` and `⌘V` send.
+- [ ] **cmux, the same screenshot.** `⌘V` draws one `[Image #1]` (the terminal's path paste, as before); `⌃V` draws one
+      too, never `[Image #2]`. If `⌃V` draws a second, the terminal sends the byte as well as the path and
+      `pasteTwinWindow` was too short: say how long after the paste the second chip came.
+- [ ] **An image copied from a browser or Preview** (a TIFF-only pasteboard on some apps). `⌃V` draws a chip and the
+      agent describes it.
+- [ ] **Linux with `xclip` or `wl-clipboard` installed, and without.** With one, `⌃V` on a copied image draws a chip. With
+      neither, `⌃V` says `image paste needs wl-clipboard (Wayland) or xclip (X11)…` and words still paste.
+- [ ] **iTerm2 and Ghostty, `⌘V` with only an image copied.** Say whether anything arrives: the empty paste in `deferred.md`
+      is built only if a terminal sends one.
 
 ## A ping — what only a real terminal shows
 

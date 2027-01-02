@@ -53,11 +53,17 @@ type selection struct {
 	// the awareness strip, a card, a menu: every rendered surface that is not
 	// one of the two scrolling ones. Its point is an absolute (row, column) on
 	// screen, so nothing follows it and the highlight is drawn once over the
-	// whole frame. See screensel.go.
+	// frame. See screensel.go.
 	onScreen bool
 
+	// within is the surface an onScreen selection began in, which a drag never
+	// leaves: the head is clamped into it and each row is cut to its columns.
+	within rect
+
 	// span marks a selection a double- or triple-click took - a word or a row -
-	// which is a selection even when it is one cell wide. See multiclick.go.
+	// which is a selection even when it is one cell wide. A screen drag that left
+	// its surface and was clamped back onto the cell it began on is one too.
+	// See multiclick.go.
 	span bool
 }
 
@@ -65,7 +71,13 @@ type selection struct {
 //
 // Not "span": roster.go has one of those already, and it is the slice of
 // agents a column has room for rather than a range of text.
-type marked struct{ from, to point }
+//
+// hi above zero bounds every row to the columns [lo, hi): the surface a screen
+// selection began in. A transcript or query-box selection leaves both at zero.
+type marked struct {
+	from, to point
+	lo, hi   int
+}
 
 // lineEnd in a marked column means "to the end of this line", which is what
 // every line but the last one takes. Only a caller knows how wide its line is.
@@ -87,7 +99,11 @@ func (s selection) marked() marked {
 		from, to = to, from
 	}
 	to.col++
-	return marked{from: from, to: to}
+	m := marked{from: from, to: to}
+	if s.onScreen {
+		m.lo, m.hi = s.within.c0, s.within.c1
+	}
+	return m
 }
 
 // covers is the columns of one line inside the selection, and whether it is in
@@ -102,6 +118,12 @@ func (m marked) covers(line int) (c0, c1 int, ok bool) {
 	}
 	if line == m.to.line {
 		c1 = m.to.col
+	}
+	if m.hi > 0 {
+		c0 = max(c0, m.lo)
+		if c1 == lineEnd {
+			c1 = m.hi
+		}
 	}
 	return c0, c1, true
 }

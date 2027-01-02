@@ -13,7 +13,7 @@ func TestSpawnAgentCarriesACloudChoiceWithItsTaskEnvironmentAndTeam(t *testing.T
 	f := fakeFleet{status: occupied("/repo/api"), acts: acts}
 
 	got := call(t, f, "spawn_agent", map[string]any{
-		dirArg: "/repo/api", cloudArg: true, taskArg: "fix the login redirect", environmentArg: "env_01", teamArg: "ops",
+		dirArg: "/repo/api", cloudArg: true, taskArg: "fix the login redirect", environmentArg: "env_01", briefTeamArg: "ops",
 	})
 
 	if len(acts.spawned) != 1 {
@@ -29,7 +29,7 @@ func TestSpawnAgentCarriesACloudChoiceWithItsTaskEnvironmentAndTeam(t *testing.T
 }
 
 func TestSpawnAgentRefusesCloudWordsBesideALocalAgent(t *testing.T) {
-	for _, key := range []string{taskArg, environmentArg, teamArg} {
+	for _, key := range []string{taskArg, environmentArg, briefTeamArg} {
 		acts := &actions{}
 		f := fakeFleet{status: occupied("/repo/api"), acts: acts}
 		_, err := callErr(t, f, "spawn_agent", map[string]any{dirArg: "/repo/api", key: "x"})
@@ -58,7 +58,7 @@ func TestSpawnAgentAdvertisesCloudAndItsLimits(t *testing.T) {
 		}
 		found = true
 		props := tool.Schema["properties"].(map[string]any)
-		for _, key := range []string{cloudArg, taskArg, environmentArg, teamArg} {
+		for _, key := range []string{cloudArg, taskArg, environmentArg, briefTeamArg} {
 			if _, ok := props[key]; !ok {
 				t.Errorf("spawn_agent's schema has no %q", key)
 			}

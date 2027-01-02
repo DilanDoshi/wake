@@ -363,6 +363,7 @@ func (s *server) launch(c *client, cfg core.Config, parent string, replaces *age
 	}
 	settle(true)
 	s.carrySpend(a, replaces, cfg)
+	s.carryPins(replaces, cfg)
 	a.handshake() // before serveInput, so it is the session's first line
 	s.start(a.serveInput)
 	s.start(func() { s.fanOut(a) })
@@ -626,6 +627,7 @@ func (s *server) withdraw(a, replaces *agent, ending *rpc.SessionStatus) {
 		// only while nothing has taken that id since.
 		if _, taken := s.agents[replaces.id]; !taken {
 			s.agents[replaces.id] = replaces
+			replaces.filed.id = replaces.id
 		}
 		return
 	}
@@ -676,6 +678,7 @@ func (s *server) register(a *agent) bool {
 		return false
 	}
 	s.agents[a.id] = a
+	s.fileUnder(a)
 	s.forgetLocked(a.id)
 	return true
 }
@@ -741,8 +744,10 @@ func (s *server) retire(a *agent) {
 	// prefix.
 	s.names.release(a.name)
 	s.mu.Lock()
+	ended.ParentID = a.parentNow()
 	delete(s.agents, a.id)
 	s.spend.forget(a.id)
+	s.pins.forget(a.id)
 	// Remembered before it is announced. The announcement goes through the
 	// same fan-out as every other frame and is just as droppable, so the
 	// record is what makes the ending recoverable by a client that missed it.

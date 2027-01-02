@@ -1323,6 +1323,32 @@ func TestAgentEnvTurnsOnFileCheckpointingUnlessTheOperatorNamedIt(t *testing.T) 
 	}
 }
 
+// `wake pin` finds the agent that ran it by this variable, so an agent carries
+// the id its row is filed under - and only that one: an id inherited from a
+// parent shell (a daemon started from inside another agent) never survives, and
+// the caller's own slice is not written.
+func TestAnAgentsEnvironmentNamesItsOwnSessionAndNoOtherIdIsInherited(t *testing.T) {
+	in := []string{"PATH=/usr/bin", AgentSessionEnv + "=an-inherited-id", "HOME=/h"}
+	before := strings.Join(in, "\x00")
+	got := withSessionID(in, "1e5c1b8a-0000-4000-8000-000000000001")
+	if n := strings.Count(strings.Join(got, "\n"), AgentSessionEnv+"="); n != 1 {
+		t.Fatalf("withSessionID(%q) = %q, want exactly one %s", in, got, AgentSessionEnv)
+	}
+	if !slices.Contains(got, AgentSessionEnv+"=1e5c1b8a-0000-4000-8000-000000000001") {
+		t.Errorf("withSessionID(%q) = %q, want the session's own id", in, got)
+	}
+	if !slices.Contains(got, "PATH=/usr/bin") || !slices.Contains(got, "HOME=/h") {
+		t.Errorf("withSessionID(%q) = %q, want the rest of the environment kept", in, got)
+	}
+	if strings.Join(in, "\x00") != before {
+		t.Error("withSessionID modified the environment it was given")
+	}
+	// A session with no id is given none, and never the inherited one.
+	if got := withSessionID(in, ""); slices.ContainsFunc(got, func(kv string) bool { return strings.HasPrefix(kv, AgentSessionEnv+"=") }) {
+		t.Errorf("withSessionID(%q, \"\") = %q, want no %s at all", in, got, AgentSessionEnv)
+	}
+}
+
 // --- helpers ---------------------------------------------------------------
 
 // waitForKind reads events until one of kind arrives, and returns its text.

@@ -52,6 +52,7 @@ func (a App) applyStatus(st *rpc.Status) App {
 	// names that this client never saw arrived while it was detached. See
 	// Cards.Reconcile.
 	a.cards = a.cards.Reconcile(st)
+	a = a.foldPins(st)
 	// The room's announcement record is reconciled with it, so it retires an ask
 	// the same moment the card does and stays bounded. See pruneRoomAsked.
 	a.roomAsked = pruneRoomAsked(a.roomAsked, st)
@@ -60,7 +61,7 @@ func (a App) applyStatus(st *rpc.Status) App {
 	// picker over. See rewind.go's reconcileRewind, and the adversarial
 	// review CRITICAL finding it closes, 2026-08-26.
 	a = a.reconcileRewind().reconciledMCP()
-	return a.renamed(st).startArrived(st).parkArrived(st).rekeyed(st).wakeArrived(st).reconciledRecovery().reconciledPins().notedEnvReport(st).noteEnding(st).refreshedAgents().departedQuit().pruneCompacting().pruneRetrying().rechanneled().rechanneledChats().withRoomWorking().retarget().recompleted()
+	return a.startArrived(st).parkArrived(st).rekeyed(st).renamed(st).wakeArrived(st).reconciledRecovery().reconciledPins().notedEnvReport(st).noteEnding(st).refreshedAgents().departedQuit().pruneCompacting().pruneRetrying().rechanneled().rechanneledChats().withRoomWorking().retarget().recompleted()
 }
 
 // daemonFacts is what a report says about the daemon and the account rather
