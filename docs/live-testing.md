@@ -1101,8 +1101,8 @@ terminal *sends* them, and when, is the terminal's to say.
 - [ ] **`/mcp` → a server that needs sign-in.** The page is drawn inside Wake; switching windows while it
       waits prints no `^[[I`/`^[[O` anywhere, and the caret returns when the window does.
 - [ ] **Leave the window blurred during a long turn** (another app in front, an agent working): the
-      window draws no caret, and the working line's shimmer, the spinner, the friend and the clock step
-      once a second; reply or tool output still lands as it arrives. Come back (a click or a key): all
+      window draws no caret, and the working line's spinner keeps its speed while the shimmer, the friend and the clock step
+      coarser (about eight times a second); reply or tool output still lands as it arrives. Come back (a click or a key): all
       of it is at full speed at once, with no second of waiting.
 
 ## Signing in — what only a real login shows

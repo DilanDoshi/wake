@@ -26,6 +26,9 @@ func (s *screen) drawnIn(d time.Duration) int64 {
 	return s.raw.total.Load() - before
 }
 
+// It guards only that a blurred window draws less than a focused one; the period is
+// the unit tests' (beatblur_test.go).
+//
 // Mutation check: a tick that ignores the window's focus (the blurred period
 // left at the focused one) fails the blurred ratio (a step under 0.7 of the focused bytes); a refocus that waits out the
 // slow tick fails nothing here (a second is inside the span) and is the unit

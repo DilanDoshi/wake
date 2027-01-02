@@ -135,7 +135,7 @@ func (a App) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 	case heartbeatMsg:
 		if m.gen != a.beatGen {
-			return a, nil // a slow tick a refocus replaced
+			return a, nil // a blurred tick a refocus replaced
 		}
 		return a.beatArrived()
 
