@@ -158,6 +158,7 @@ func surfaces(t *testing.T, hostile string) map[string]string {
 	res := decoded(t, map[string]any{"type": "user", "session_id": "s1", "message": map[string]any{"role": "user",
 		"content": []map[string]any{{"type": "tool_result", "tool_use_id": "t1", "content": hostile}}}})
 	run, _ := pressKey(conversationWith(t, append(use, res...)...), tea.KeyMsg{Type: tea.KeyCtrlE})
+	run, _ = pressKey(run, tea.KeyMsg{Type: tea.KeyCtrlE}) // the first press opens peer messages, the second tool output
 	out["a tool's output"] = run.View()
 
 	ask := decoded(t, map[string]any{"type": "control_request", "request_id": "r1", "request": map[string]any{
