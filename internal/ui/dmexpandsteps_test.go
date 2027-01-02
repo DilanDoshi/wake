@@ -8,6 +8,8 @@ package ui
 import (
 	"strings"
 	"testing"
+
+	"github.com/DilanDoshi/wake/internal/core"
 )
 
 const (
@@ -78,4 +80,98 @@ func TestAConversationsPointersNameThePressThatOpensThem(t *testing.T) {
 	if out := visible(clicked, 80, 60); !strings.Contains(out, "lines ("+secondKey+" to expand)") {
 		t.Errorf("a folded tool result's pointer does not say the second press:\n%s", out)
 	}
+}
+
+// toolOutputEvents is a tool call and its 30-row result, forwarded by a subagent when
+// dispatch is set.
+func toolOutputEvents(id, dispatch string) []core.Event {
+	use, res := bashCall(id), result(id, strings.Join(repeatLines("out", 30), "\n"), false)
+	if dispatch != "" {
+		sub := &core.Subagent{Dispatch: dispatch, Type: "general-purpose", Task: "Count lines"}
+		use.Subagent, res.Subagent = sub, sub
+	}
+	return []core.Event{use, res}
+}
+
+// ownSend is this conversation's own SendMessage of six short rows: a peer message the agent wrote.
+func ownSend() core.Event {
+	return core.Event{Kind: core.KindToolUse, Tool: &core.ToolCall{ID: "send1", Name: "SendMessage",
+		Send: &core.PeerSend{To: "planner", Text: strings.Join(repeatLines("sent", peerFoldRows+3), "\n")}}}
+}
+
+// A conversation's own SendMessage is a message between agents: it opens on the first press with
+// the ones it received, and folds on the third.
+func TestAConversationsOwnSendOpensOnTheFirstCtrlEAndFoldsOnTheThird(t *testing.T) {
+	d := NewDM("s1", "sydney").SetSize(80, 60).Append(ownSend())
+	assertHides(t, d, 80, 60, "sent-05")
+
+	d = d.toggleExpanded()
+	assertShows(t, d, 80, 60, "sent-05")
+
+	d = d.toggleExpanded()
+	assertShows(t, d, 80, 60, "sent-05")
+
+	assertHides(t, d.toggleExpanded(), 80, 60, "sent-05")
+}
+
+// What arrives after a press draws as that step draws, on the live path as on a re-render: a run
+// arriving once tool output is open is drawn whole, one arriving before it is a rollup.
+func TestToolEventsArrivingAfterAPressDrawAsTheStepDoes(t *testing.T) {
+	arrive := func(d DM) DM {
+		for _, ev := range toolOutputEvents("t1", "") {
+			d = d.Append(ev)
+		}
+		return d
+	}
+
+	peers := arrive(NewDM("s1", "sydney").SetSize(80, 60).toggleExpanded())
+	assertShows(t, peers, 80, 60, "1 tool use")
+	assertHides(t, peers, 80, 60, dmToolTail)
+
+	tools := arrive(withToolOutputOpened(NewDM("s1", "sydney").SetSize(80, 60)))
+	assertShows(t, tools, 80, 60, dmToolTail)
+	assertHides(t, tools, 80, 60, "1 tool use")
+}
+
+// A click's opens outlive the first two presses and go with the one that folds: a result opened by
+// a click (DM.opened) and the run around it (DM.runOpen) both.
+func TestOnlyThePressThatFoldsDropsWhatAClickOpened(t *testing.T) {
+	d := withRunOpen(NewDM("s1", "sydney").SetSize(80, 60), "t1")
+	for _, ev := range toolOutputEvents("t1", "") {
+		d = d.Append(ev)
+	}
+	assertHides(t, d, 80, 60, dmToolTail)
+	at, _ := d.tr.headLine("t1")
+	d, hit := d.openTool(at)
+	if !hit {
+		t.Fatal("a click on the call opened nothing")
+	}
+	assertShows(t, d, 80, 60, dmToolTail)
+
+	d = d.toggleExpanded()
+	assertShows(t, d, 80, 60, dmToolTail) // the first press folds nothing, so the click's open stands
+
+	d = d.toggleExpanded().toggleExpanded()
+	assertHides(t, d, 80, 60, dmToolTail)
+	assertShows(t, d, 80, 60, "1 tool use")
+	if len(d.opened) != 0 || len(d.runOpen) != 0 {
+		t.Errorf("the press that folds left %d opened results and %d opened runs", len(d.opened), len(d.runOpen))
+	}
+}
+
+// A subagent's view is a pane of its own kind: it folds nothing but tool output, so its first
+// ⌃E opens that, and its pointer names the plain ⌃E.
+func TestInASubagentsViewTheFirstCtrlEOpensToolOutput(t *testing.T) {
+	d := NewDM("s1", "sydney").SetSize(80, 60)
+	for _, ev := range toolOutputEvents("t1", subDispatch) {
+		d = d.Append(ev)
+	}
+	d = d.Viewing(subDispatch)
+	assertShows(t, d, 80, 60, "+26 lines (⌃E to expand)") // a subagent's calls are not rolled up, its results fold
+	assertHides(t, d, 80, 60, dmToolTail)
+
+	opened := d.toggleExpanded()
+	assertShows(t, opened, 80, 60, dmToolTail)
+
+	assertHides(t, opened.toggleExpanded(), 80, 60, dmToolTail)
 }
