@@ -694,7 +694,10 @@ One line each; the full argument is in the named file or `docs/notes/decisions.m
   leaf. A marker's leaf is the last user or assistant record before the cut (`null` for a rewind to the first
   prompt), not the parent of the prompt sent next, so the walk first hops the attachment and system records claude
   chains between them (`startsFrom`). A compaction's boundary has no parent and names the record it follows
-  (`logicalParentUuid`): the walk forward crosses it, the walk back stops there (BUG-125). History, room restore
+  (`logicalParentUuid`): both walks cross it (BUG-125; the walk back since the owner's 2027-01-01 yes), so a reopened
+  conversation and the room's restore show what was said before a compaction, and `core.Branch` holds that path
+  as `Live` and the part before the newest boundary as `Summarized`, which the picker leaves out
+  (`Branch.Rewindable`: it offers the records from the boundary on, as before). History, room restore
   and `RewindTargets` share that one reconstruction. On `rewound:true` the pane re-reads itself (`noteRewind`) — the
   only mechanism, an emptied conversation included — and **the daemon holds that receipt until claude's marker is on
   disk** (`daemon/rewindmarker.go`: that agent's `fanOut` alone, a kqueue or inotify wait, bounded at 2 s, then

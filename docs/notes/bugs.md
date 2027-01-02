@@ -2832,7 +2832,7 @@ History, the room's reply and `RewindTargets` (its prompts and the tip a rewind 
 **Fixed:** the decoder reads `logicalParentUuid` into `TranscriptNode.LogicalParentUUID`, and a parentless node that names an earlier record is
 registered as that record's child for the walk forward only; `parent` is untouched, so the walk back still stops at the boundary exactly as it does
 with no rewind. A name that matches no earlier record changes nothing. **Not changed:** a compaction alone (and now a rewound one) reads back from its
-boundary, so the turns before it are not drawn on a reopen; the picker still lists the compaction's summary and its `Compacted` record (BUG-103's
+boundary, so the turns before it were not drawn on a reopen (they are now, on the owner's word: `decisions.md`, 2027-01-01); the picker still lists the compaction's summary and its `Compacted` record (BUG-103's
 deferral). **Not covered:** claude 2.1.278, .283 and .303 wrote a boundary naming a record written *after* it (50 of 971 boundaries in one machine's
 transcripts, none since), which is not a link the walk can follow, so a session from those versions that was rewound and then compacted still loses what
 follows; and a rewind directly followed by `/compact`, with no prompt between, is unprobed (which record claude names there is not recorded). Tests: `activebranchcompact_test.go` (the hand-built `rewind-then-compact.jsonl`, two compactions, a rewind after one, a rewind to the

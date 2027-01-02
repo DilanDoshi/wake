@@ -9571,3 +9571,36 @@ messages between agents, then tool output; a press past the last folds it all.
   The legend and `/wake-help` line says it per pane. The detach hint now says ⌃E expands what is folded, not a tool result.
 - **Unchanged.** A click opens one fold; a question card's description comes before all of this; the reader follows the newest line after a
   press; `/groupchat-fold off` still makes the room's ⌃E do nothing (a conversation has no such switch).
+
+## 2027-01-01 — a reopened compacted conversation, and main chat, show what was said before the compaction (the owner's yes via wake-orch; follows BUG-125)
+
+- **The ruling.** Asked whether a reopened agent should bring back what was said before a `/compact`, the owner said yes, for the conversation and for
+  main chat. Until then a reopen read back only from the compaction's boundary on: BUG-125 left that as it was (its "Not changed"), and no ruling held
+  it on purpose.
+- **One reconstruction, read two ways.** `core.ActiveBranch` follows a boundary's `logicalParentUuid` on the walk back as it does on the walk forward,
+  and returns a `core.Branch`: `Live` is the whole live path across every compaction on it, `Summarized` the part of it before the newest boundary.
+  History and the room's restore read `Live`; the rewind picker reads `Branch.Rewindable` (live and not summarized), which is exactly the set it had
+  before, so `RewindTargets` and the tip a rewind declares did not move. The boundary itself and the summary after it are not summarized, so the
+  picker still offers the summary and `Compacted` (BUG-103's deferral). No second walk, no new reader of the file.
+- **Order** is the file's: the turns before, the summary, `Compacted`, the turns after. A rewound-away turn stays out, before the compaction or after it.
+- **Bounds unchanged.** A reopen is still the newest 400 events under 4 MB, paged back by record cursor (`FrameHistory`'s `before`), so a long history
+  before a compaction comes in pages and is never loaded whole; the conversation's 3,000-event retention is untouched. The room still asks one
+  newest-400 tail per agent: for a compacted agent that tail can now hold turns from before the compaction where it held only the ones after, and a
+  session with many turns after it still restores its newest. The room's trim, its `/clear` watermark and `internal/ui` did not change. A fork's
+  copy of a compacted source is left out of the room as every copy is (`inheritedBy` reads every uuid of the source's file) and drawn in the fork's
+  own conversation.
+- **What it costs.** Memory and the reply stay bounded, but the work grows: a line before the boundary used to be off the branch and skipped without
+  being decoded, and is now decoded on every read and every page back (each starts at byte 0), as any line of an uncompacted conversation of that size
+  is. The code review measured a synthetic 99 MB transcript, 20,000 turns before the boundary, at 5.7-6.4 s and 880 MB allocated, against 1.5-1.7 s and
+  237 MB with no link; main chat asks once per live agent. A cheaper read (decoding only the lines that can land in the tail) is not done here.
+- **Not covered.** A boundary that names a record written after it (claude 2.1.278, .283 and .303) makes no link, as in BUG-125, so such a session reads
+  back from its boundary. Whether claude refuses a rewind to a message from before a compaction (QA's reading, `target not found`) is unprobed; the
+  picker keeps to the boundary either way, and offering those prompts would be a separate ask of the owner. Which leaf claude writes when a rewind is
+  to the compaction's own summary (the picker offers it) is not recorded either.
+- **Held by** `internal/daemon/historycompact_test.go` (the conversation and the room's reply, a compaction alone and a rewind then one; a rewind
+  after one; 837 turns paged back and tiled; the room's newest-400 tail; a fork; the picker's uuids and tip pinned) and
+  `internal/core/activebranchcompact_test.go` (the `Live`/`Summarized` split over two compactions, a rewind after one, a rewind to the first prompt, a
+  name that matches nothing, a name that is a sibling branch written later). Each arm was mutation-checked red: the link not followed, `Summarized`
+  left empty, a dead branch let in, the boundary counted as summarized, a later-naming boundary linked (on both walks, and on the walk back alone),
+  history reading the picker's set, the picker's prompt targets reading `Live`. One the tests cannot tell: `localCommandTip` reading `Live`, since the
+  summary is always a target and comes after any local command before the boundary.

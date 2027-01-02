@@ -22,8 +22,21 @@ type TranscriptNode struct {
 	LogicalParentUUID string // the record a compaction's parentless boundary follows
 }
 
-// ActiveBranch returns the uuids on the live path of a conversation's tree,
-// from the root down to the live leaf. The leaf is found by descending from
+// Branch is a conversation's live path, read once and held two ways. Live is every
+// uuid on it, from the root: what was said, a compaction's earlier turns included.
+// Summarized is the part of Live written before the newest compaction boundary on
+// it, which the compaction's summary stands in for. The rewind picker keeps to the
+// records from the boundary on, as it always has (QA read claude as refusing a rewind
+// to an earlier one; unprobed), so it reads Live without Summarized, and history reads Live.
+type Branch struct {
+	Live, Summarized map[string]bool
+}
+
+// Rewindable is whether a rewind can name the record: live, and not summarized away.
+func (b Branch) Rewindable(uuid string) bool { return b.Live[uuid] && !b.Summarized[uuid] }
+
+// ActiveBranch returns the live path of a conversation's tree, from the root down
+// to the live leaf, as a Branch. The leaf is found by descending from
 // the latest rewind marker whose leaf resolves to a node - or, with no
 // marker that resolves, from the last node written - taking the newest child
 // at each fork that was written *after* that marker ("newest branch wins");
@@ -54,16 +67,19 @@ type TranscriptNode struct {
 // A compaction's boundary has no parent and names the record it follows
 // (LogicalParentUUID), so the walk forward from a marker reaches it as that
 // record's child, and what came after the compaction stays on the branch. The
-// walk back still stops at it, as it does with no rewind: the compaction's
-// summary stands in for everything before. A name that matches no record written
-// before the boundary leaves it a parentless record, as it was: claude 2.1.278,
-// .283 and .303 name a record written after it, so a session from those versions
-// that was rewound and then compacted still loses what follows (BUG-125).
+// walk back follows the same link, so what was said before the compaction is on
+// the branch too (Live), and everything it reaches past the newest boundary is
+// marked Summarized: one walk, and the boundary itself is not of the part before
+// it. A name that matches no record written before the boundary leaves it a
+// parentless record, as it was, and the walk stops there: claude 2.1.278, .283
+// and .303 name a record written after it, so a session from those versions that
+// was rewound and then compacted still loses what follows (BUG-125).
 //
-// Pure: nodes in, uuid set out. It reads only tree structure - identity,
+// Pure: nodes in, branch out. It reads only tree structure - identity,
 // parentage and the rewind markers - never message content.
-func ActiveBranch(nodes []TranscriptNode) map[string]bool {
+func ActiveBranch(nodes []TranscriptNode) Branch {
 	parent := make(map[string]string, len(nodes))
+	link := map[string]string{} // a boundary's uuid to the record it follows
 	order := make(map[string]int, len(nodes))
 	children := map[string][]string{}
 	message := make(map[string]bool, len(nodes))
@@ -84,11 +100,12 @@ func ActiveBranch(nodes []TranscriptNode) map[string]bool {
 		if n.UUID == "" {
 			continue
 		}
-		// Only the walk forward is given a boundary's link; parent stays as written. The
-		// name is looked up before this node is recorded, so one naming itself is no link.
+		// A boundary's link is kept apart; parent stays as written. The name is looked up
+		// before this node is recorded, so one naming itself is no link.
 		from := n.ParentUUID
 		if _, written := order[n.LogicalParentUUID]; from == "" && written {
 			from = n.LogicalParentUUID
+			link[n.UUID] = from
 		}
 		parent[n.UUID] = n.ParentUUID
 		order[n.UUID] = i
@@ -111,14 +128,31 @@ func ActiveBranch(nodes []TranscriptNode) map[string]bool {
 	}
 	leaf := descendNewest(startsFrom(start, children, order, message, markerOrder), children, order, markerOrder)
 
-	set := make(map[string]bool, len(nodes))
-	for u := leaf; u != ""; u = parent[u] {
-		if set[u] {
+	return walkBack(leaf, parent, link, len(nodes))
+}
+
+// walkBack is the live leaf's path to the root: up each parent, and across a boundary's
+// link where a record has none. Everything reached after the first crossing - the newest
+// boundary on the path - is Summarized. A link is only ever made for a parentless record,
+// so the parent check matters for a malformed file that writes one uuid twice.
+func walkBack(leaf string, parent, link map[string]string, size int) Branch {
+	b := Branch{Live: make(map[string]bool, size), Summarized: map[string]bool{}}
+	crossed := false
+	for u := leaf; u != ""; {
+		if b.Live[u] {
 			break // a parent cycle in a malformed transcript ends the walk
 		}
-		set[u] = true
+		b.Live[u] = true
+		if crossed {
+			b.Summarized[u] = true
+		}
+		next := parent[u]
+		if l, ok := link[u]; ok && next == "" {
+			next, crossed = l, true
+		}
+		u = next
 	}
-	return set
+	return b
 }
 
 // lastWritten is the uuid with the greatest file order - the last node the

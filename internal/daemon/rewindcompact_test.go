@@ -136,7 +136,8 @@ func TestTheRewindTargetsOfARewoundThenCompactedSessionAreThePromptsAfterTheComp
 }
 
 // Held for the fix not to move: a compaction with no rewind reads back its turns after
-// the boundary and offers those prompts.
+// the boundary and offers those prompts. What was said before the boundary is read back
+// too (historycompact_test.go) but is no prompt to rewind to.
 func TestACompactionAloneReadsBackTheTurnsAfterItsBoundary(t *testing.T) {
 	plantTranscript(t, histID, withoutRewind(compactFixtureLines(t))...)
 	events, err := History(histID)
@@ -147,11 +148,6 @@ func TestACompactionAloneReadsBackTheTurnsAfterItsBoundary(t *testing.T) {
 	for _, want := range []string{afterCompactPrompt, afterCompactSecond, afterCompactAnswer} {
 		if !strings.Contains(got, want) {
 			t.Errorf("the control's conversation is missing %q:\n%s", want, got)
-		}
-	}
-	for _, gone := range []string{"first prompt", "replacement prompt"} {
-		if strings.Contains(got, gone) {
-			t.Errorf("the control's conversation holds %q, from before the compaction:\n%s", gone, got)
 		}
 	}
 	targets, tip, err := RewindTargets(histID)
