@@ -711,7 +711,7 @@ func CloudSendFromOutput(out []byte) (CloudSendReply, bool) {
 	if err := json.Unmarshal(bytes.TrimSpace(out), &w); err != nil || (!w.OK && w.Error == "") {
 		return CloudSendReply{}, false
 	}
-	return CloudSendReply{OK: w.OK, Error: w.Error}, true
+	return CloudSendReply(w), true
 }
 
 // teleportGap is the sentence a copied-down session carries in place of the result
