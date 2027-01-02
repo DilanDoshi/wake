@@ -31,7 +31,8 @@ proposed in the PR and not written into the spec.
   command, no emulator, nothing drawn, nothing forwarded; Windows has none and says to attach instead (`/new <name> --cloud
   <link>`). The two first-time questions claude may ask (trust this folder; upload this repository to Anthropic) are the
   operator's consent: **Wake never answers them and has no hand-over to give them** (#341 removed it): the start times out and
-  the refusal says to run `claude --cloud` once in that folder in a terminal. Smaller than re-adding a terminal lend.
+  the refusal says to run `claude --cloud` once in that folder in a terminal and answer it there - and that a yes goes on to start a real
+  cloud session on the plan, or uploads the repository. Smaller than re-adding a terminal lend.
 - **The first message** is the `--cloud` description (it arrives verbatim, 6.7 KB tried): the operator's instructions file, Wake's
   own rules (`daemon/cloudfirst.go`: no Claude attribution anywhere - a cloud agent adds a `Claude-Session` line and a "Generated
   with Claude Code" footer by default; never message or start a session on the operator's computer, which asks for an approval that,
