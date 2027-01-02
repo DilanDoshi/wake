@@ -9541,9 +9541,10 @@ folded them all.
   cycle, where "⌃E twice" is wrong after one press. Read after the first press it means one more press; the pointer does not know the step, and
   threading it down to the draw would make the words track the room (`⌃E again` at step one) at the cost of the step in every block's arguments.
   A reply's and a bang's pointer stay `⌃E or click to expand`; a conversation's peer message keeps `⌃E or click to expand`, since a conversation
-  is unchanged. `peerFoldFormat` takes the key as an argument, and every pointer's key comes from `foldOpensAt` through `foldKey`.
-- **A conversation is unchanged** for now: `DM.expanded` is still one flag over tool results and peer messages. The owner has not said
-  whether it takes the same two steps; if it does, it reuses `expandStep` and a table of its own.
+  was unchanged at first (it is not, below). `peerFoldFormat` takes the key as an argument, and every pointer's key comes from `foldOpensAt`
+  through `expandCycle.keyFor`.
+- **A conversation was left unchanged at first**, `DM.expanded` still one flag over tool results and peer messages, until the owner said
+  whether it takes the same steps; the addendum below is his answer and supersedes this line and the `Room.expandAll` wording above.
 
 ### Addendum, 2027-01-01: a conversation takes the same three presses, with tool output last (the owner, via wake-orch)
 
@@ -9559,8 +9560,11 @@ messages between agents, then tool output; a press past the last folds it all.
 - **What read `DM.expanded`, and what it does now.** `expandedTool` (a result's fold, and a peer message's, by click key) became
   `DM.opens(ev, key)`: the step reached the event's kind, or a click opened it. `expandedRun` (a folded run of tool calls, in
   `renderAll` and the live `drawFold`) reads the step through the run's own event. The one nil-call result path reads the step directly.
-  A board tile's DM has a step of its own that nothing presses, so tiles stay folded; a subagent's events are drawn in their agent's conversation
-  (behind an attribution gutter, `ev.Subagent`) under that conversation's step. The `/workflows` agent view keeps its own `Expanded` flag
+  A board tile's DM has a step of its own that nothing presses, so tiles stay folded. A subagent's frames are drawn only in its own view,
+  in the same pane and under the same `DM.step` (`appendForwarded`, `Viewing`); that view folds nothing but tool output - a subagent's send is
+  no peer fold (`sentOf`) and none of its frames is a peer message - so it walks `subagentCycle` (folded, tools) and its first ⌃E opens its
+  results, with the plain `⌃E` in their pointer. `expandCycle.next` is "the first step this pane walks past the current one", so a view opened
+  at the step its conversation took (peers, which it does not walk) goes on to tools rather than folding with nothing drawn. The `/workflows` agent view keeps its own `Expanded` flag
   and key and reads no step.
 - **Pointers follow the table.** A pane's first press is named `⌃E` and its second `2nd ⌃E` (`expandCycle.key`): in a conversation a peer
   message says `⌃E or click to expand` and a tool result's and a rollup's say `(2nd ⌃E to expand)`; in the room a peer message says `2nd ⌃E`.

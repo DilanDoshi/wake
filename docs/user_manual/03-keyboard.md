@@ -29,24 +29,27 @@ absent — and is not drawn from the bindings.
 | `⇞` `⇟` | Scroll the pane with the keys |
 | `End` | Jump to the pane's newest line and follow it again — on an **empty box**; with a draft it moves the caret to the end of the line |
 | `Home` | Jump to the last message **you sent** in this pane (main chat, a team's chat or a conversation); again, to the one before it — on an empty box; with a draft it moves the caret to the start of the line. `/sent` is the same jump as a command |
-| `⌃E` | Expand what the pane folded — a conversation's tool results, or main chat's folded responses — and collapse it again |
+| `⌃E` | Expand what the pane folded, in steps, and fold it again on the third press — in main chat, agents' replies then the messages between agents; in a conversation, the messages between agents then tool output |
 | `⌃V` | **Paste an image** from the system clipboard as an `[Image #N]` chip (a Mac, or Linux with `wl-paste` or `xclip` and a display); with no image on the clipboard it pastes the text. For a terminal that does not turn a copied image into a file path; `wake setup-terminal --check-paste` shows what yours does |
 
 A long tool result is cut to its first ten lines with a `… +N lines` footer, so an agent that read a
-300-line file shows you thirty of them. `⌃E` shows the whole of every result in that conversation,
-and a second press puts them back. It acts on the **pane with the keys** rather than the roster's
-pick, because expanding is about what you are reading.
-
-**In main chat** `⌃E` does the same for the responses main chat folds under a `⤷ +N lines · ⌃E or click to expand` pointer:
-it opens every folded response at once, and a second press folds them back. A long response is a
+300-line file shows you thirty of them. `⌃E` opens what a pane folded in three presses, always in the
+same order: what agents said to you, then the messages agents sent each other, then tool output; the
+third press folds it all back. A pane walks only the steps for what it can fold, so **in a conversation**
+the first press opens the messages between agents and the second shows the whole of every tool result
+and run (the pointer under a result says `2nd ⌃E`); **in main chat and team chats**, which draw no tool
+output, the first press opens the responses main chat folds under a `⤷ +N lines · ⌃E or click to expand`
+pointer and the second opens the messages between agents too. A press can open nothing when the pane
+folds nothing of that kind. `⌃E` acts on the **pane with the keys** rather than the roster's
+pick, because expanding is about what you are reading. A long response is a
 summary in main chat by design — main chat is a hub, not a place for deep reading — so the
 default stays folded and `⌃E` is the way to see them all in full without leaving main chat. To open
 just one, **click** its folded pointer.
 
 A message one Claude session sends another (`↪ sender → recipient`) folds too, in main chat and in a
 conversation, at its first three rows under a `⤷ +N lines · ⌃E or click to expand` pointer; a message of
-three rows or fewer is drawn whole. `⌃E` opens every fold in the pane and a click opens one, as for a
-tool result. A sender's Claude Code appends a paragraph to its messages once it has handled content
+three rows or fewer is drawn whole. In a conversation the first `⌃E` opens it, in main chat the second
+(its pointer says `2nd ⌃E or click to expand`); a click opens one, as for a tool result. A sender's Claude Code appends a paragraph to its messages once it has handled content
 others wrote; Wake takes that paragraph off, and a message you have opened carries a muted
 `· may relay others' content` after its head where the message is drawn whole: in main chat a fold you
 have opened, in a conversation any message short enough not to fold (a folded line is clean).
@@ -138,7 +141,7 @@ whose draft is taller than the box, it scrolls the draft's rows and leaves the c
 the next key brings the view back to the cursor. Clicking a pane gives it the keys. The divider between
 main chat and a conversation can be grabbed and dragged. Clicking a folded block opens just that one — a
 tool result or a run's rollup in a conversation, or a folded response in main chat — where `⌃E`
-opens all of them.
+opens them step by step.
 
 Wake selects text itself, anywhere on screen: drag across it and the release copies it.
 Double-click a word to select and copy it, and triple-click to take its whole row. The first click
@@ -221,7 +224,7 @@ hand in `claude-keymap.json` — one nobody has ruled on is a build failure rath
 | `⌃T` | Raise the todo panel | Flip the mention mode — a notice says which reading is live, and the same key puts it back |
 | `⌃R` | Search your prompt history | Toggle the activity sidebar. There is no search here; `↑↓` walks without one |
 | `⌃B` | Background the running task | Open the picked agent below the focused pane — `⌃W` closes it |
-| `⌃E` | Show the whole transcript / edit a custom theme / expand a confirmation's explanation | Expand this conversation's tool results. The first of those is the same meaning on both sides, reached by accident |
+| `⌃E` | Show the whole transcript / edit a custom theme / expand a confirmation's explanation | Expand what this pane folded, in steps. The first of those is the same meaning on both sides, reached by accident |
 | `⇧⇥` | Cycle the permission mode | Cycle the permission mode of the agent the roster has selected. The closest thing here to an alignment |
 | `⌃V` | Paste an image from the system clipboard | Paste an image from the system clipboard as an `[Image #N]` chip — **the same job on both sides.** With no image on it, the text pastes |
 | `⌃N` `⌃P` | Walk its own footer list | Walk the dispatch list, or the completion menu while one is open — **the same job on both sides.** Claude Code binds `up`/`⌃P` and `down`/`⌃N` for it; Wake can have the second pair and not the first, because `↑↓` are prompt history — recall on an empty draft, the query cursor in a multi-line one — and `⇧↑↓` are the roster's |
