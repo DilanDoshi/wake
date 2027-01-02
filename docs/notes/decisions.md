@@ -9544,3 +9544,26 @@ folded them all.
   is unchanged. `peerFoldFormat` takes the key as an argument, and every pointer's key comes from `foldOpensAt` through `foldKey`.
 - **A conversation is unchanged** for now: `DM.expanded` is still one flag over tool results and peer messages. The owner has not said
   whether it takes the same two steps; if it does, it reuses `expandStep` and a table of its own.
+
+### Addendum, 2027-01-01: a conversation takes the same three presses, with tool output last (the owner, via wake-orch)
+
+The owner's words: "it should be ctrl E (1) to expand agent messages to me. ctrl E (2) to open agent to agent message. and the another for
+also tool output i think. fix the broken test and everything in this pr". One order everywhere: what agents said to the operator, then
+messages between agents, then tool output; a press past the last folds it all.
+
+- **One type, one table, a cycle per pane.** `expandStep` (folded, replies, peers, tools) is `Room.step` and now `DM.step`, replacing
+  `DM.expanded`; `foldOpensAt` maps each kind to its step (a reply and a `!cmd`'s output to replies, a peer message and a conversation's own
+  `SendMessage` to peers, a tool result and a folded tool run to tools); a pane's `expandCycle` lists the steps it walks. Main chat and team
+  chats walk folded, replies, peers - they draw no tool output. A conversation walks folded, peers, tools - it folds no replies. The
+  cycle is chosen by pane type, never by scanning what a pane holds, so the strict three presses of the room hold in a conversation too.
+- **What read `DM.expanded`, and what it does now.** `expandedTool` (a result's fold, and a peer message's, by click key) became
+  `DM.opens(ev, key)`: the step reached the event's kind, or a click opened it. `expandedRun` (a folded run of tool calls, in
+  `renderAll` and the live `drawFold`) reads the step through the run's own event. The one nil-call result path reads the step directly.
+  A board tile's DM has a step of its own that nothing presses, so tiles stay folded; a subagent's events are drawn in their agent's conversation
+  (behind an attribution gutter, `ev.Subagent`) under that conversation's step. The `/workflows` agent view keeps its own `Expanded` flag
+  and key and reads no step.
+- **Pointers follow the table.** A pane's first press is named `⌃E` and its second `2nd ⌃E` (`expandCycle.key`): in a conversation a peer
+  message says `⌃E or click to expand` and a tool result's and a rollup's say `(2nd ⌃E to expand)`; in the room a peer message says `2nd ⌃E`.
+  The legend and `/wake-help` line says it per pane. The detach hint now says ⌃E expands what is folded, not a tool result.
+- **Unchanged.** A click opens one fold; a question card's description comes before all of this; the reader follows the newest line after a
+  press; `/groupchat-fold off` still makes the room's ⌃E do nothing (a conversation has no such switch).

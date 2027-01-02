@@ -154,9 +154,10 @@ KEY_GROUPS = [
                 ["⌃E"],
                 "Expand",
                 "Opens what the pane has folded away, such as tool results and long "
-                "messages, and folds it again. In main chat it takes three presses: "
-                "replies first, messages between agents on the second, everything "
-                "folded on the third.",
+                "messages. It takes three presses: in main chat, replies first, then "
+                "messages between agents too, then everything folds back; in a "
+                "conversation, messages between agents first, then tool output too, "
+                "then everything folds back.",
                 ("⌃E",),
             ),
         ],

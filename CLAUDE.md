@@ -96,7 +96,7 @@ screen-scrapes** — all state comes from structured JSON on stdout.
   not over main chat, which no key closes - and a surface with text being typed keeps `⌃W`, `ctrlw.go`) · `⌃R` show or hide the right
   sidebar · `⇞⇟` scroll a page · `End` newest line and `Home` the last message you sent in the pane (an empty box only; with a draft
   both are the caret's) · `⌃A` toggle the
-  lone-`@name`/`@team` narrowing · `⌃E` expand folded results / card descriptions · `⌃V` paste an image from the clipboard (with none on it, its text).
+  lone-`@name`/`@team` narrowing · `⌃E` expand folded results / card descriptions, in steps · `⌃V` paste an image from the clipboard (with none on it, its text).
 - **Wake's slash commands** (`internal/ui/slash.go`): `/resume`, `/new`, `/name`, `/task`, `/color`,
   `/team`, `/quit`, `/park`, `/pause`, `/usage`, `/adopt`, `/mcp`, `/login`, `/reauth`, `/manager`, `/manager-stop`, `/board`,
   `/workflows`, `/groupchat-filter`, `/groupchat-fold`, `/status`, `/prs`, `/wake-name`, `/wake-help`, `/jump`, `/search`, `/fork`, `/chat`, `/friends`, `/ping`, `/timestamps`, `/since`, `/away`, `/sent`, `/unpin`, plus bare `/effort`/`/model` menus (below), and in main chat or a team's chat alone a
@@ -355,7 +355,7 @@ screen-scrapes** — all state comes from structured JSON on stdout.
   report brings a pin it has not seen (live only, never restored). `internal/ui/pinbar.go`, `pinbardraw.go`, `pinbarapp.go`, `cmd/wake/pin.go`.
 - **Manager:** started by default by every verb that opens main chat. `/manager` toggles
   (absent→spawn, parked→wake, running→park); `/manager-stop` ends it.
-- **Rendering:** folded tool runs (`⌃E`/click opens), `Edit` diffs drawn whole, task board pinned
+- **Rendering:** folded tool runs (the second `⌃E` or a click opens), `Edit` diffs drawn whole, task board pinned
   above the composer, running subagents in the right sidebar (a subagent's own nested under it,
   `tasktree.go`), the streamed answer as the newest rows of the scrollback, DM done line
   (`✻ Cooked for 1m 59s · done 6:48 PM`), compacting line, loop line, question cards as a wizard
@@ -1122,12 +1122,16 @@ One line each; the full argument is in the named file or `docs/notes/decisions.m
   flips; default on) is this window's switch for every fold in main chat and every team chat, a peer's message and a
   `!cmd`'s output with them: off, nothing folds, a click and `⌃E` open nothing and no peer line wears the relays mark; either way, what `⌃E` or a click had opened
   is dropped. Never written (`roomfold.go`, `decisions.md` 2026-12-23).
-- **`⌃E` in main chat and every team chat takes three presses** (owner's 2027-01-01 ruling): the first opens what agents said to
-  the operator (a long reply, and a `!cmd`'s output, which is the operator's own), the second opens the messages agents sent each other too,
-  the third folds it all back and drops what a click opened. `Room.step` (`expandStep`, `roomexpand.go`) is the one state, and
-  `foldOpensAt` the one table that says which press opens a kind: `cycleExpand`, a line arriving under a step (`renderAll`,
-  `appendLine`) and a fold's pointer words all read it, so a peer message's pointer says `2nd ⌃E or click to expand`. Strictly three
-  presses, even with no peer fold held; `/groupchat-fold off` still makes `⌃E` do nothing. A conversation is unchanged (one press).
+- **`⌃E` takes three presses in every pane** (owner's 2027-01-01 ruling), in one order: what agents said to the operator (a long
+  reply, and a `!cmd`'s output, which is the operator's own), then the messages agents sent each other, then tool output - and a pane
+  walks only the steps for what it can fold, decided by what it draws and never by what it holds. **Main chat and team chats**: replies,
+  then messages between agents too, then everything folds back and what a click opened is dropped. **A conversation**: messages between
+  agents (received, and its own `SendMessage`), then tool results and folded runs, then everything folds back. `expandStep`
+  (`expandstep.go`) is the one state (`Room.step`, `DM.step`), `foldOpensAt` the one table that says which step opens an event's fold,
+  and `expandCycle` (`roomCycle`, `dmCycle`) the steps a pane walks: the press, a line arriving under a step and a pointer's words all
+  read them, so a pointer says `⌃E` for a pane's first press and `2nd ⌃E` for its second (`⤷ +N lines · 2nd ⌃E or click to expand` under
+  a room's peer message, `(2nd ⌃E to expand)` under a conversation's tool result). Strictly three presses, even with nothing held for the
+  middle one; a question card's description still comes first and `/groupchat-fold off` still makes the room's `⌃E` do nothing.
   `decisions.md` (2027-01-01).
 - **Peer cross-session messages** show in the room as `↪ sender → recipient`
   (`--replay-user-messages`; `core.KindCrossSession`). The envelope is recognised only on *string*
@@ -1137,7 +1141,7 @@ One line each; the full argument is in the named file or `docs/notes/decisions.m
   peer line's head carries a muted `· may relay others' content`, whole or not at all, only where the message is open
   (`decisions.md` 2026-12-16). DM replays of Wake's own sends are dropped. A message
   past three rows folds to them in the room and a conversation, under a pointer in the body's own
-  Muted; in a conversation `⌃E` or a click opens it, in the room the second `⌃E` or a click (`peerfold.go`). **A conversation draws its own agent's
+  Muted; in a conversation the first `⌃E` or a click opens it, in the room the second `⌃E` or a click (`peerfold.go`). **A conversation draws its own agent's
   `SendMessage` the same way**, `↪ <agent> → <recipient>` and the words, every pane (`dm_blocks.go`'s
   `sentBlock`; a delivered send's receipt is hidden, a failed one's error shows), and the room draws any
   agent's send to a session outside the fleet (`observe.go`'s `withSend`) **and says under it when its result is a refusal
