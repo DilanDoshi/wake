@@ -17,7 +17,7 @@ sys.path.insert(0, HERE)
 import keys  # noqa: E402
 import keycopy  # noqa: E402
 
-# legendEntries as of v0.1.18, in the order the legend draws them.
+# legendEntries in the order the legend draws them (⌃V, the image paste, was added after v0.1.18).
 LEGEND = [
     "↵",
     "⌃]",
@@ -39,6 +39,7 @@ LEGEND = [
     "End",
     "Home",
     "⌃E",
+    "⌃V",
     "⌃F",
     "⌃Q",
     "⌃T",
@@ -172,7 +173,7 @@ class TheKeyRows(unittest.TestCase):
     def test_the_groups_are_the_four_the_page_draws_in_order(self):
         self.assertEqual(
             [(title, len(group)) for title, group in keycopy.KEY_GROUPS],
-            [("Sending", 10), ("Finding and moving", 9), ("Panes", 4), ("Leaving", 4)],
+            [("Sending", 11), ("Finding and moving", 9), ("Panes", 4), ("Leaving", 4)],
         )
 
     @staticmethod

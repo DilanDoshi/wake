@@ -51,6 +51,13 @@ KEY_GROUPS = [
                 ("⌃J",),
             ),
             key(
+                ["⌃V"],
+                "Paste image",
+                "Pastes the image on your clipboard into your message as an [Image #N] "
+                "chip. With no image on the clipboard, it pastes the clipboard's text.",
+                ("⌃V",),
+            ),
+            key(
                 ["esc"],
                 "Interrupt",
                 "Stops the turn the agent is working on.",
