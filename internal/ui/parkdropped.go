@@ -18,10 +18,12 @@ type QueuedMessage struct {
 
 // QueueAtQuit is what ⌃Q found unread, and whether the daemon runs this build,
 // which interrupts every turn and cancels what is queued. One on another build
-// may let a turn run and then run what is queued.
+// may let a turn run and then run what is queued. Cloud is the names of the cloud
+// agents it cannot park, which go on running and using the plan.
 type QueueAtQuit struct {
 	Messages  []QueuedMessage
 	Cancelled bool
+	Cloud     []string
 }
 
 // queuedNow is every unread message, once per send and wording however many

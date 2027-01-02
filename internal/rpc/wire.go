@@ -639,6 +639,10 @@ type Frame struct {
 	// place of Text: the daemon writes it as claude's own bash-mode record. See
 	// core.EncodeShellRun.
 	Shell *ShellRun `json:"shell,omitempty"`
+
+	// Cloud is a cloud verb's own words: a spawn's attach or task, a FrameCloudConfig's
+	// setting. See cloud.go.
+	Cloud *CloudFrame `json:"cloud,omitempty"`
 }
 
 // ShellRun is one shell command and its output, already bounded and labelled.

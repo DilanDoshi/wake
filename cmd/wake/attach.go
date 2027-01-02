@@ -188,6 +188,7 @@ func requestSpawn(conn net.Conn, sessionID, requested, role string, opts spawnOp
 		Debug:         opts.Debug,
 		DebugFile:     opts.DebugFile,
 		AllowBypass:   opts.AllowBypass,
+		Cloud:         opts.cloudFrame(),
 	}); err != nil {
 		return fmt.Errorf("spawn a session: %w", err)
 	}
@@ -540,13 +541,22 @@ func parkAllLine(n, held int, fleet string, q ui.QueueAtQuit, err error) string 
 		return fmt.Sprintf("Could not confirm that ⌃Q parked the fleet (%s): %v. "+
 			"`%s` says what is still running; `%s` reopens main chat.",
 			agents(n), err, rpc.FleetCommand(fleet, cmdStatus), rpc.FleetCommand(fleet)) +
-			queuedLines("Queued when ⌃Q was pressed:", q.Messages)
+			cloudStays(q.Cloud) + queuedLines("Queued when ⌃Q was pressed:", q.Messages)
 	}
 	head := "Still queued when ⌃Q was pressed; the interrupt cancels these:"
 	if !q.Cancelled {
 		head = "Queued when ⌃Q was pressed; a daemon on another build may still run these:"
 	}
-	return "Parking " + ui.ParkingWords(n, held) + ui.WayBack(fleet, q.Cancelled) + queuedLines(head, q.Messages)
+	return "Parking " + ui.ParkingWords(n, held) + ui.WayBack(fleet, q.Cancelled) + ui.CloudRunningWords(q.Cloud) + queuedLines(head, q.Messages)
+}
+
+// cloudStays is the cloud agents' line under a ⌃Q that could not be confirmed: they run on
+// Claude's machines, so they are running whatever happened to the fleet here.
+func cloudStays(names []string) string {
+	if line := strings.TrimSpace(ui.CloudRunningWords(names)); line != "" {
+		return "\n" + line
+	}
+	return ""
 }
 
 // queuedLines lists each queued message under its agents, a line apiece and its
@@ -769,7 +779,7 @@ func detachLine(st rpc.Status, err error) string {
 func runningCount(st rpc.Status) int {
 	n := 0
 	for _, s := range st.Sessions {
-		if s.State != rpc.StateEnded && s.State != rpc.StateParked {
+		if s.State != rpc.StateEnded && s.State != rpc.StateParked && s.Cloud == nil { // a cloud agent holds no slot
 			n++
 		}
 	}

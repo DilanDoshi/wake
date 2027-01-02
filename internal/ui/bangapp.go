@@ -57,6 +57,9 @@ func (a App) bang(text string) (App, tea.Cmd, bool) {
 		return a, nil, false
 	}
 	id := a.conversationID()
+	if a.cloudRefused(id, cloudBang) { // before anything runs here: the draft stays to be fixed
+		return a, nil, true
+	}
 	a = a.clearDraft()
 	return a, runBang(id, id, "", a.bangDir(id), cmdline, bangTimeout), true
 }
@@ -75,6 +78,9 @@ func (a App) roomBang(r roomRoute, wire string) (tea.Model, tea.Cmd, bool) {
 		return a, nil, true
 	}
 	to := r.Targets[0]
+	if a.cloudRefused(to, cloudBang) {
+		return a, nil, true
+	}
 	a = a.clearDraft()
 	if _, gone := bangGone[a.bangState(to)]; !gone { // a parked one is not sent: no replies to place
 		a.noteOutside(to, r.Resolved)

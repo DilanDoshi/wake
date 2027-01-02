@@ -387,7 +387,7 @@ func TestARowWithADispatchOrAQuestionIsNeverKept(t *testing.T) {
 
 // What a key holds by reference is read through the reference, so every one is a decision:
 // the roster's two are cleared from the key and drawn from by the caller, and an agent's
-// three are copy-on-write sets, replaced when they change and never written in place. A new
+// four are copy-on-write sets, replaced when they change and never written in place. A new
 // one is neither, until somebody looks.
 func TestEveryReferenceAnAgentOrARosterHoldsIsAccountedForByTheRowKey(t *testing.T) {
 	refs := func(v any) []string {
@@ -404,7 +404,7 @@ func TestEveryReferenceAnAgentOrARosterHoldsIsAccountedForByTheRowKey(t *testing
 	if got, want := refs(Roster{}), []string{"retrying", "modes", "pinned", "asks"}; !slices.Equal(got, want) {
 		t.Errorf("Roster holds references %v, want %v: clear a new one in rowLinesKeyOf or key what it reads", got, want)
 	}
-	if got, want := refs(Agent{}), []string{"advertised", "subagentTypes", "prs"}; !slices.Equal(got, want) {
+	if got, want := refs(Agent{}), []string{"advertised", "subagentTypes", "prs", "cloud"}; !slices.Equal(got, want) {
 		t.Errorf("Agent holds references %v, want %v: a new one must be copy-on-write, or the row key must read through it", got, want)
 	}
 }

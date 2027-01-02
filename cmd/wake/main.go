@@ -170,6 +170,12 @@ flags, on the verbs that start a session (` + list(spawningVerbs) + `):
   --debug-file <name>     write this session's debug log there, under the fleet's own debug directory
   --debug <categories>    narrow that log, as api,hooks or !1p,!file; needs --debug-file
   --bypass-permissions    let ⇧⇥ reach bypass for this agent, with a confirm before plan and bypass; it still starts in auto; not for manager
+  --cloud [<link>]        run the agent on Claude's cloud, or take up the session a claude.ai/code address or id names; not for manager
+  --env <id>              with --cloud: the cloud environment (your default when left out; not with a <link>)
+  --instructions <path>   with --cloud: the file whose text opens this session's first message (not with a <link>)
+  --save <dir>            with --cloud: where this session's conversation is copied
+  --task <words>          with --cloud: what the session starts on, or its next message with a <link>; every word after it is one
+  --title <word>          with --cloud <link>: the title the attached session is found by
 
 flags, on wake status:
   --team <name>           only the agents on that team

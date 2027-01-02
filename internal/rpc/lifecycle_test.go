@@ -98,6 +98,9 @@ var frameKinds = map[string]string{
 	"FrameSubagentReply":      FrameSubagentReply,
 	"FrameSaveWorkflow":       FrameSaveWorkflow,
 	"FrameWorkflowSaved":      FrameWorkflowSaved,
+	"FrameCloudHome":          FrameCloudHome,
+	"FrameCloudWatch":         FrameCloudWatch,
+	"FrameCloudConfig":        FrameCloudConfig,
 	"FramePin":                FramePin,
 	"FrameUnpin":              FrameUnpin,
 }
@@ -308,6 +311,8 @@ func filledSessionStatus(t *testing.T) SessionStatus {
 				v.Field(i).Set(reflect.ValueOf(&GoalStatus{Condition: "value of " + f.Name, Active: true}))
 			case reflect.TypeOf((*LoopStatus)(nil)):
 				v.Field(i).Set(reflect.ValueOf(&LoopStatus{Active: true, SelfPaced: true, Cron: "value of " + f.Name, Iter: 4, Quiet: 2, NextFire: 1_700_000_300}))
+			case reflect.TypeOf((*CloudStatus)(nil)):
+				v.Field(i).Set(reflect.ValueOf(&CloudStatus{ID: "session_value", URL: "value of " + f.Name, Repo: "value of Repo", StateKnown: true, Waiting: true, ReadAt: 1_700_000_000_000, SaveDir: "value of SaveDir", Home: "value of Home"}))
 			default:
 				t.Fatalf("SessionStatus.%s is a pointer this filler does not know: teach it that type", f.Name)
 			}

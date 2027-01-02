@@ -291,9 +291,13 @@ func (a App) jumpRow(ag Agent, cursored bool, width int) string {
 
 func jumpDoing(ag Agent, room int) string {
 	switch {
+	case ag.cloudWaiting():
+		return warnStyle.Render("waiting in the Claude app")
+	case ag.cloudUnknown():
+		return HintStyle.Render(cloudStateUnknown)
 	case ag.State == rpc.StateBlocked:
 		return warnStyle.Render("waiting for you")
-	case ag.Tool != "":
+	case showsTool(ag):
 		return HintStyle.Render(render.ToolCall(render.Call{Name: ag.Tool, Display: shortArg(ag.ToolArg)}, render.ToolStyle{}, room))
 	}
 	return HintStyle.Render(ansi.Truncate(idleDetail(ag), room, ellipsis))

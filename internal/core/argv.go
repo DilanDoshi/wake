@@ -299,6 +299,31 @@ func usageArgv() []string {
 	}
 }
 
+// cloudHelperArgv is the one long-lived process that tells which cloud sessions
+// are idle, running or asking. Safe mode keeps the operator's hooks, plugins and
+// servers out and no tools in; nothing is persisted; a peer's message is refused
+// so it can never take a turn. Remote Control is asked for on its stdin, by name
+// (CloudHelperRequest), after it starts.
+func cloudHelperArgv() []string {
+	return []string{
+		"--print", "--safe-mode", "--tools", "", "--no-session-persistence",
+		"--name", CloudHelperName, "--settings", `{"crossSessionInbound":"refuse"}`,
+		"--input-format", "stream-json", "--output-format", "stream-json", "--verbose",
+	}
+}
+
+// teleportArgv copies a cloud session's conversation down as a local one, for as
+// long as the local command that follows it takes to answer. Safe mode keeps
+// the operator's hooks, plugins and MCP servers out: a copy needs none, and a session
+// that loaded them would run their hooks and start their processes.
+func teleportArgv(id string) []string {
+	return []string{
+		"--print", "--input-format", "stream-json", "--output-format", "stream-json", "--verbose",
+		"--safe-mode",
+		TeleportFlag, id,
+	}
+}
+
 // SessionArgvMarkers are the argv fragments that name a session on a command
 // line, for whoever has to answer "is anything holding this id" - through
 // HoldsSession, which reads them per process.

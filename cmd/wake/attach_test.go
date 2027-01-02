@@ -302,6 +302,27 @@ func TestTheExitLineSplitsWhatItParksFromWhatWasAlreadyParked(t *testing.T) {
 	}
 }
 
+// The cloud agents a ⌃Q cannot park are named, with the plan they go on using, in a sentence after the
+// way back: the interrupt that sentence may name is about the agents here, never about them.
+func TestTheExitLineNamesTheCloudAgentsThatKeepRunning(t *testing.T) {
+	for _, cancelled := range []bool{true, false} {
+		q := ui.QueueAtQuit{Cloud: []string{"nora", "luca"}, Cancelled: cancelled}
+		got := parkAllLine(5, 1, "", q, nil)
+		if !strings.Contains(got, "Parking 4 agents (1 already parked)") || !strings.HasSuffix(got, " 2 cloud agents keep running, using your plan: nora, luca.") {
+			t.Errorf("cancelled=%v: the exit line reads %q", cancelled, got)
+		}
+		if i, j := strings.Index(got, "interrupted"), strings.Index(got, "cloud agents"); cancelled && (i < 0 || j < i) {
+			t.Errorf("the cloud clause comes before the interrupt it must not read as part of: %q", got)
+		}
+	}
+	if got := parkAllLine(5, 1, "", ui.QueueAtQuit{Cloud: []string{"nora", "luca"}}, errors.New("the daemon did not answer")); !strings.Contains(got, "\n2 cloud agents keep running, using your plan: nora, luca.") {
+		t.Errorf("an unconfirmed ⌃Q does not say the cloud agents are running: %q", got)
+	}
+	if got := parkAllLine(5, 1, "", ui.QueueAtQuit{}, nil); strings.Contains(got, "cloud") {
+		t.Errorf("a fleet with no cloud agent hears of one: %q", got)
+	}
+}
+
 // The promise is made only where it was earned.
 //
 // **This is the surface outstanding bug 3 is actually read on.** The notice row

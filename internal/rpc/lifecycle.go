@@ -279,6 +279,9 @@ type Status struct {
 	// StateOrphaned.
 	Sessions []SessionStatus `json:"sessions,omitempty"`
 
+	// CloudSettings is the machine's cloud settings, nil on a daemon from before them.
+	CloudSettings *CloudSettings `json:"cloud_settings,omitempty"`
+
 	// Parked is the park book: sessions a previous daemon left behind, which
 	// this one is holding nothing for. **Disjoint from Sessions**, and that
 	// separation is the whole point - a daemon that restored these into the
@@ -639,6 +642,10 @@ type SessionStatus struct {
 	// WaitDelay turns a clean exit 0 into an error whenever something the
 	// agent spawned held stderr past the bound.
 	Error string `json:"error,omitempty"`
+
+	// Cloud is set for a session that runs on Claude's cloud, whose process none of this
+	// machine holds: its Tool, Model, Context and PID fields are empty. See cloud.go.
+	Cloud *CloudStatus `json:"cloud,omitempty"`
 
 	// PID is the process group the agent leads, recorded so a later daemon
 	// can find what a crashed one left behind. Zero where the platform has

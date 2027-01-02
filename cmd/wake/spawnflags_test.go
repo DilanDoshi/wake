@@ -234,6 +234,13 @@ func legalArgsFor(t *testing.T, flag spawnFlag) []string {
 		debugFlag:     {debugFlag, "api", debugFileFlag, "alex"},
 		debugFileFlag: {debugFileFlag, "alex"},
 		bypassFlag:    {bypassFlag},
+
+		cloudFlag:        {cloudFlag},
+		envFlag:          {envFlag, "env_01Abc"},
+		instructionsFlag: {instructionsFlag, "/tmp/harbor/in.md"},
+		saveFlag:         {saveFlag, "/tmp/harbor/out"},
+		taskFlag:         {taskFlag, "fix", "the", "test"},
+		titleFlag:        {titleFlag, "nora-fix"},
 	}
 	args, ok := legal[flag.name]
 	if !ok {
@@ -245,8 +252,21 @@ func legalArgsFor(t *testing.T, flag spawnFlag) []string {
 		}
 		return args
 	}
-	if args[0] != flag.name || !flag.valid(args[1]) {
+	value := args[1]
+	if flag.rest {
+		value = strings.Join(args[1:], " ") // --task's value is every word after it
+	}
+	if args[0] != flag.name || !flag.valid(value) {
 		t.Fatalf("legalArgsFor gives %s the invocation %v, which does not start with the flag and a value its own validator accepts", flag.name, args)
+	}
+	if slices.Contains(cloudWords, flag.name) {
+		// A cloud word is legal only after the --cloud it describes, and --task takes the
+		// rest of the line, so the switch goes first. --title names an attached session's
+		// title, so it goes with an address to attach.
+		if flag.name == titleFlag {
+			return append([]string{cloudFlag, "session_01AbCd"}, args...)
+		}
+		return append([]string{cloudFlag}, args...)
 	}
 	return args
 }

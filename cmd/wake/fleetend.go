@@ -45,6 +45,15 @@ func errLine(err error) string { return strings.ReplaceAll(err.Error(), "\n", ";
 func endLine(end daemon.FleetEnd, err error) string {
 	name, left := end.Name, end.Left
 	forgot := fmt.Sprintf("%s parked (%s)", agents(len(end.Forgot)), strings.Join(end.Forgot, ", "))
+	if len(end.ForgotCloud) > 0 {
+		cloud := fmt.Sprintf("%d cloud agents (%s), which keep running in Claude's cloud until stopped and archived in the Claude app", len(end.ForgotCloud), strings.Join(end.ForgotCloud, ", "))
+		if len(end.Forgot) > 0 {
+			forgot += " and " + cloud
+		} else {
+			forgot = cloud
+			end.Forgot = end.ForgotCloud
+		}
+	}
 	switch {
 	case name == "":
 		return ""

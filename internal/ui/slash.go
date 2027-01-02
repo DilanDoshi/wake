@@ -365,6 +365,15 @@ const parkVerb = SlashPrefix + parkCommand // for resumeVerb's reason
 const pauseCommand = "pause"
 const pauseVerb = SlashPrefix + pauseCommand // for resumeVerb's reason
 
+// appCommand opens a cloud agent in the Claude app, homeCommand brings one home and cloudCommand
+// shows or sets the machine's cloud settings; no recorded init advertises them. cloudcmd.go.
+const appCommand = "app"
+const appVerb = SlashPrefix + appCommand
+const homeCommand = "home"
+const homeVerb = SlashPrefix + homeCommand
+const cloudCommand = "cloud"
+const cloudVerb = SlashPrefix + cloudCommand
+
 const (
 	nameVerb = SlashPrefix + nameCommand
 	taskVerb = SlashPrefix + taskCommand
@@ -408,6 +417,9 @@ var commands = map[string]func(App, string) (App, tea.Cmd){
 	sinceCommand:           App.since,
 	sentCommand:            App.sent,
 	awayCommand:            App.away,
+	appCommand:             App.openApp,
+	homeCommand:            App.cloudHome,
+	cloudCommand:           App.cloudSettings,
 	unpinCommand:           App.unpin,
 }
 

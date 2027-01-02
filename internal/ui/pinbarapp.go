@@ -274,7 +274,7 @@ func (d DM) pinBlockAt(box int) pinBlock {
 	if d.pins.empty() {
 		return pinBlock{}
 	}
-	room := d.height - (box + d.beatBarRows() + d.checklistRows() + d.queuedRows()) - minTranscriptHeight
+	room := d.height - (box + d.beatBarRows() + d.checklistRows() + d.queuedRows() + d.cloudPinRows()) - minTranscriptHeight
 	return d.pins.block(d.width, d.height, room-menuNeeds(d.menu, room))
 }
 

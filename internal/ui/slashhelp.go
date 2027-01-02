@@ -61,7 +61,7 @@ func upperFirst(s string) string {
 
 var commandHelp = map[string]commandHelpLine{
 	resumeCommand:          {"[<name>|<team>|" + resumeAll + "]", "bring a parked session, or a team's parked ones, back; bare opens a picker: ⇥ ticks a row, ⌃A every row shown, ↵ brings them back", "Bring a parked session or a team's parked ones back; bare opens a picker"},
-	newCommand:             {"[<name>] [" + dirKeyword + " <dir>] [flags]", "start an agent without leaving this chat (in a team chat it joins that team); flags: " + strings.Join(newFlagNames(), " "), "Start an agent without leaving this chat; takes spawn flags"},
+	newCommand:             {"[<name>] [" + dirKeyword + " <dir>] [flags]", "start an agent without leaving this chat (in a team chat it joins that team); flags: " + strings.Join(newFlagNames(), " ") + "; a flag's value is one word, so a path with a space goes through `wake new`", "Start an agent without leaving this chat; takes spawn flags"},
 	nameCommand:            {"<new-name>", "rename a session", menuAsHelp},
 	taskCommand:            {"<what it is on>", "set the label beside a session's name", "Set the label beside a session's name"},
 	colorCommand:           {"<colour>", "an identity hue (" + strings.Join(rpc.ColorNames, " ") + "), or " + rpc.ColorNone + " to clear", "Give a session an identity colour, or clear it"},
@@ -95,6 +95,9 @@ var commandHelp = map[string]commandHelpLine{
 	sentCommand:            {"", "jump to the last message you sent in this pane - main chat, a team chat or a conversation - and again to the one before; Home does the same on an empty box", "Jump to the last message you sent, and the one before"},
 	unpinCommand:           {"[all]", "dismiss the newest pin this pane shows, or every one with `all`; the pin goes for every window, since the daemon holds it", "Dismiss the newest pin here, or all of them"},
 	awayCommand:            {"", "what happened while you were away: a row per agent with the first line of its last message, blocked ones first; offered on its own when the window comes back after " + awayAfter.String() + " out; l goes to the rule (" + helpRoomOnly + ")", "What happened in a chat while you were away, blocked agents first"},
+	appCommand:             {"", "open a cloud agent in the Claude app, where its waiting questions are answered; bare is the conversation you are in or, in main chat, the roster's pick", "Open a cloud agent in the Claude app"},
+	homeCommand:            {"", "bring a cloud agent home: its conversation is copied down and resumed here as a local agent in a clean checkout of its repository; the cloud session keeps running", "Bring a cloud agent home as a local agent"},
+	cloudCommand:           {"[instructions <path>|none [--team <team>]|save <dir>|off]", "the machine's cloud settings: bare shows them; instructions is the file whose text opens every cloud agent's first message, one per team with --team; save is where each cloud agent's conversation is copied when it goes idle", "Show or set the cloud agent settings"},
 	clearCommand:           {"", "empty main chat in this window (a team chat empties itself); no agent is touched", "Empty this chat in this window; no agent is touched"},
 	effortCommand:          {"", "pick a reasoning level in a box you can filter", "Pick a reasoning level in a box you can filter"},
 	modelCommand:           {"", "pick a model by version in a box you can filter, or type an id", "Pick a model by version, or type an id"},

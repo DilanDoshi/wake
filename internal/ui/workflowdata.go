@@ -48,7 +48,7 @@ func (a App) workflowScope(session string) []Agent {
 		}
 		return []Agent{ag}
 	}
-	agents := a.fleet.OnRoster()
+	agents := slices.DeleteFunc(a.fleet.OnRoster(), func(ag Agent) bool { return ag.IsCloud() }) // none runs a workflow here
 	slices.SortStableFunc(agents, func(x, y Agent) int { return strings.Compare(x.Name, y.Name) })
 	return agents
 }

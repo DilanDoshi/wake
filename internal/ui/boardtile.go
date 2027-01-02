@@ -190,7 +190,7 @@ func (a App) tile(ag Agent, width, height int, mark rowMark) string {
 // the eye triages by.
 func (a App) tileBody(ag Agent, width, rows int) string {
 	inner := max(width-boxFrameWidth, 1)
-	lines := []string{HintStyle.Render(ansi.Truncate(labelOf(ag.State), inner, ellipsis))}
+	lines := []string{HintStyle.Render(ansi.Truncate(labelOf(stateWordOf(ag)), inner, ellipsis))}
 
 	bottom := make([]string, 0, 2)
 	if rows >= 2 {

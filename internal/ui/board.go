@@ -512,7 +512,7 @@ func (a App) boardView(agents []Agent, width int) string {
 func boardColumns(agents []Agent) (name, state int) {
 	for _, ag := range agents {
 		name = max(name, ansi.StringWidth(ag.Name))
-		state = max(state, ansi.StringWidth(labelOf(ag.State)))
+		state = max(state, ansi.StringWidth(labelOf(stateWordOf(ag))))
 	}
 	return name, state
 }
@@ -536,7 +536,7 @@ func boardRow(ag Agent, done bool, nameW, stateW, width int, mark rowMark) strin
 	if mark == markCursor {
 		lead = cardCursor
 	}
-	head := fmt.Sprintf("%s%s %-*s  %-*s  ", lead, rowGlyph(ag, done), nameW, ag.Name, stateW, labelOf(ag.State))
+	head := fmt.Sprintf("%s%s %-*s  %-*s  ", lead, rowGlyph(ag, done), nameW, ag.Name, stateW, labelOf(stateWordOf(ag)))
 	// The roster's own precedence (identityRowStyle): blocked warns, the cursor
 	// bolds an identity hue or accents an uncoloured row, else the /color hue.
 	// The row is one rendered line, so the whole of it takes the style.
@@ -562,12 +562,15 @@ func boardDetail(ag Agent) string {
 	if d := loopLine(ag.Loop()); d != "" {
 		parts = append(parts, d)
 	}
+	if ag.IsCloud() {
+		parts = append(parts, cloudGlyph+" cloud")
+	}
 	switch {
-	case ag.State == rpc.StateBlocked && ag.Tool != "":
+	case ag.State == rpc.StateBlocked && showsTool(ag):
 		parts = append(parts, fmt.Sprintf(cardWantsFmt, ag.Tool))
 	case ag.Doing != "":
 		parts = append(parts, ag.Doing)
-	case ag.State == rpc.StateWorking && ag.Tool != "":
+	case ag.State == rpc.StateWorking && showsTool(ag):
 		parts = append(parts, ag.Tool)
 	}
 	if ag.LastLine != "" {

@@ -75,6 +75,8 @@ type daemonFacts struct {
 	rows  []string
 
 	maxAgents int // the fleet's cap, zero from a daemon that never said it; see resumeticks.go
+
+	cloud *rpc.CloudSettings // the machine's cloud settings, nil from a daemon from before them; see cloudcmd.go
 }
 
 // with takes what a seed or a report names; a nil seed - wait for the first
@@ -83,7 +85,7 @@ func (d daemonFacts) with(st *rpc.Status) daemonFacts {
 	if st == nil {
 		return d
 	}
-	d.build, d.usage, d.maxAgents = st.Build, st.SessionUsage, st.MaxAgents
+	d.build, d.usage, d.maxAgents, d.cloud = st.Build, st.SessionUsage, st.MaxAgents, st.CloudSettings
 	return d
 }
 

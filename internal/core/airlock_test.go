@@ -534,6 +534,11 @@ var claudeWireVocabulary = wordSet([]string{
 	"Other Claude sessions",
 	"No subagents, teammates or other Claude sessions", "Session renamed to: ",
 	"says it was ",
+	// cloud sessions: the row a listing gives one waiting on its operator, the title it
+	// withholds, and the two lines `claude --cloud` prints (cloudreply_test.go).
+	"waiting on a human", "(unnamed session)", "Created cloud session: ", "Resume with: claude ", "from a checkout of ",
+	// remote_control: the request that makes a headless session list the account's cloud sessions.
+	"remote_control", "[Tool call result not in this copy",
 
 	// Claude Code's /goal lifecycle, the rendered English wire.go's goalOp reads.
 	// "<synthetic>" (the announcement's model) and "No goal set" are whole values;
@@ -571,6 +576,8 @@ var claudeWireVocabulary = wordSet([]string{
 // failure rather than a silent narrowing.
 var deliberatelyGeneric = wordSet([]string{
 	"type", "subtype", "role", "content", "message", "result", "id", "name",
+	// `claude --cloud`'s send reply: whether it was taken.
+	"ok",
 	// A session registry record's process id: Wake's own roster spells it too.
 	"pid",
 	"input", "text", "description", "state", "request", "response",
@@ -958,7 +965,15 @@ var notNamedByTheAirlock = map[string]string{
 // 298 → 299: "logicalParentUuid", the record a compaction's parentless boundary follows, which
 // DecodeTranscriptNode reads so a rewound session's walk reaches what came after the
 // compaction (BUG-125). rewind-then-compact.jsonl.
-const policedWordCount = 299
+// 299 → 303: a cloud session's listing row and its start's output (core/cloudreply_test.go,
+// testdata/stream/list-agents-cloud.jsonl; the start's lines excused in notInTheCorpus).
+// 303 → 304: "remote_control", the request that turns Remote Control on for a headless session
+// (EncodeRemoteControl; excused in notInTheCorpus: a request Wake writes, seen live on 2.1.358).
+// 304 → 305: "[Tool call result not in this copy", the stand-in a copied-down session carries for a call
+// that had not finished (IsTeleportGap). cloud-teleport-question.jsonl.
+// 305 → 306: "from a checkout of ", what `claude --teleport` says of a session cloned from GitHub run
+// anywhere but in a checkout of its repository (TeleportCheckoutRepo; excused in notInTheCorpus: stderr).
+const policedWordCount = 306
 
 // notWireVocabulary is every remaining string the airlock names: Wake's own
 // error text and the formatting constants. Import paths are skipped
@@ -1061,6 +1076,13 @@ var notWireVocabulary = wordSet([]string{
 
 	// receiptSentence's test for a JSON object, before it tries to read one.
 	"{",
+
+	// cloudreply: the column that marks a cloud row, the start's link line and its
+	// address, the id's shape and Wake's own refusal.
+	"encode remote control", "%w: encode remote control: empty request id or name",
+	`^[A-Za-z0-9][A-Za-z0-9_.-]*/[A-Za-z0-9._-]+$`, "..", ".,;:)",
+	"cloud", "View: ", "claude.ai", "/code/", "claude ", "https", "…",
+	`^session_[A-Za-z0-9]+$`, "claude did not say which cloud session it made: ",
 
 	// The backticks a live /model reply wraps its model name in, which
 	// ModelFromModelReply trims. Punctuation Wake matches on.
@@ -1295,6 +1317,13 @@ func TestNoClaudeWireVocabularyOutsideTheAirlock(t *testing.T) {
 // keeps, and a lint whose word list is half invented would be enforcing
 // somebody's memory of Claude rather than Claude.
 var notInTheCorpus = map[string]string{
+	"from a checkout of ": "printed to stderr by `claude --teleport`, never in a stream",
+	"remote_control":      "a request Wake writes, seen live on 2.1.358 (undocumented); its reply is in no stream recording",
+	// What `claude --cloud` prints under a terminal: a pty's output, never a stream
+	// (testdata/cloud/start-output.txt).
+	"Created cloud session: ": "printed to a terminal by `claude --cloud`, never in its stream",
+	"Resume with: claude ":    "printed to a terminal by `claude --cloud`, never in its stream",
+
 	// Claude's config file, not its stream: no recording carries it, and the
 	// key names were read off a real one, values unread (decisions.md, 2026-10-17).
 	"oauthAccount":     "a key of Claude's config file, never of its stream",
@@ -1421,6 +1450,9 @@ var embeddedMarkers = map[string]bool{
 	"Stop hook feedback:": true,
 	// The /list-agents and /rename replies' phrases, inside a result value.
 	"Other Claude sessions":                            true,
+	"waiting on a human":                               true,
+	"[Tool call result not in this copy":               true,
+	"(unnamed session)":                                true,
 	"No subagents, teammates or other Claude sessions": true,
 	"Session renamed to: ":                             true,
 	"says it was ":                                     true,

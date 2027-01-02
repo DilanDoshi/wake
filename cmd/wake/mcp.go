@@ -111,6 +111,10 @@ func (f socketFleet) SetColor(_ context.Context, id, color string) error {
 func (f socketFleet) Spawn(_ context.Context, dir string, o mcp.SpawnOpts) (string, string, error) {
 	id := uuid.NewString()
 	spawn := rpc.Frame{Kind: rpc.FrameSpawn, SessionID: id, Dir: dir, Text: o.Name, Effort: o.Effort, Model: o.Model}
+	if o.Cloud {
+		spawn.Team = o.Team
+		spawn.Cloud = &rpc.CloudFrame{Task: o.Task, Environment: o.Environment}
+	}
 	st, err := f.actReport(spawn)
 	if err != nil {
 		return "", "", err

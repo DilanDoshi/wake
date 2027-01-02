@@ -127,14 +127,17 @@ func TestEveryNewFlagReachesTheSpawnFrame(t *testing.T) {
 		"AllowBypass":   "true", // a switch: the frame's own true bool is what carries it
 	}
 
+	// The cloud words cannot share this draft: --cloud refuses every flag above, being about a process
+	// on this machine. newcloud_test.go's TestNewCloudCarriesItsWordsToTheFrame holds them to the frame.
+	cloudFields := map[string]bool{"Cloud": true, "Words": true, "Title": true} // newcloud_test.go holds them to the frame
 	fields := reflect.TypeOf(newFlags{})
 	for i := range fields.NumField() {
-		if _, ok := want[fields.Field(i).Name]; !ok {
+		if _, ok := want[fields.Field(i).Name]; !ok && !cloudFields[fields.Field(i).Name] {
 			t.Fatalf("newFlags.%s has no expected value here, so this test would skip it silently", fields.Field(i).Name)
 		}
 	}
-	if fields.NumField() != len(want) {
-		t.Fatalf("newFlags has %d fields and %d are expected here", fields.NumField(), len(want))
+	if fields.NumField() != len(want)+len(cloudFields) {
+		t.Fatalf("newFlags has %d fields and %d are expected here", fields.NumField(), len(want)+len(cloudFields))
 	}
 
 	m, cmd := typeAndSubmit(newRoomApp(t).withSize(200, 40), draft)

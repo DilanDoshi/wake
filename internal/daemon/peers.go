@@ -249,6 +249,6 @@ func withoutUsageRun(peers []core.Peer, dir string) []core.Peer {
 		real = dir
 	}
 	return slices.DeleteFunc(slices.Clone(peers), func(p core.Peer) bool {
-		return p.Name == core.UsageOneShotName || p.Dir == dir || p.Dir == real
+		return p.Name == core.UsageOneShotName || p.Name == core.CloudHelperName || p.Dir == dir || p.Dir == real
 	})
 }

@@ -634,6 +634,9 @@ func (d DM) View(width, height int) string {
 	if pin := d.queuedPin(w); pin != "" {
 		rows = append(rows, pin)
 	}
+	if pin := d.cloudPin(w); pin != "" {
+		rows = append(rows, pin)
+	}
 	// Last before the composer: the card, picker or completion menu is answered
 	// by typing, so it belongs at the query bar. Clipped to the same count
 	// chromeHeight took out of the transcript, so the two cannot disagree.

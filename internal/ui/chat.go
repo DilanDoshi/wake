@@ -644,7 +644,7 @@ func (r Room) withBar(agent Agent, mode string, width int) Room {
 	key := barKey{
 		width: width, dir: agent.Cwd, model: agent.Model, mode: mode, optedIn: agent.BypassAvailable, state: agent.State,
 		used: agent.ContextTokens, window: agent.ContextWindow, prs: agent.prs,
-		goal: agent.goal, loop: agent.loop,
+		goal: agent.goal, loop: agent.loop, cloud: agent.cloud, read: cloudReadWords(agent),
 	}
 	if key == r.barFrom {
 		return r

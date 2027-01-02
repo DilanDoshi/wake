@@ -16,6 +16,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"sync"
 	"time"
 
 	"github.com/DilanDoshi/wake/internal/core"
@@ -164,4 +165,19 @@ func (a *agent) inputOpen() bool {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	return !a.stopped && !a.ended && !a.parked
+}
+
+// waitFor waits on wg, reporting whether everything retired within d.
+func waitFor(wg *sync.WaitGroup, d time.Duration) bool {
+	done := make(chan struct{})
+	go func() {
+		wg.Wait()
+		close(done)
+	}()
+	select {
+	case <-done:
+		return true
+	case <-time.After(d):
+		return false
+	}
 }

@@ -196,6 +196,9 @@ func (a App) cycleMode() (tea.Model, tea.Cmd, bool) {
 		// park make: nothing was lost and the roster already says so.
 		return a, nil, true
 	}
+	if a.cloudRefused(id, cloudMode) {
+		return a, nil, true
+	}
 	if a.askOutstanding(id) {
 		notice.Report(modeWouldRaceAnAsk, agentPrefix, a.agentName(id))
 		return a, nil, true

@@ -115,6 +115,8 @@ type barKey struct {
 	prs       *prSet    // a PR arrives mid-turn with no other bar fact moving, so the key must carry it; prSet.same keeps the pointer stable so it does not redraw per frame
 	goal      GoalState // the /goal moves mid-turn with no other bar fact changing, so the key carries it; a value struct, so it compares by content
 	loop      LoopState // the /loop moves mid-turn on its own, goal's reason; a value struct so it compares by content
+	cloud     *cloudSet // a cloud agent's repo and read time move on a report and nothing else on the bar does; cloudSet's pointer is replaced only when a field is
+	read      string    // how stale the conversation is, in steps: the one input here that moves with the clock (cloudbar.go)
 }
 
 // withBar re-renders the status bar if anything it is drawn from has moved, and
@@ -130,7 +132,7 @@ func (d DM) withBar(width int) DM {
 		width: width, dir: d.Agent.Cwd, model: d.Agent.Model, confModel: d.Agent.ConfirmedModel,
 		effort: d.Agent.Effort, mode: mode, optedIn: d.Agent.BypassAvailable, state: d.Agent.State,
 		used: d.Agent.ContextTokens, window: d.Agent.ContextWindow, prs: d.Agent.prs,
-		goal: d.Agent.goal, loop: d.Agent.loop,
+		goal: d.Agent.goal, loop: d.Agent.loop, cloud: d.Agent.cloud, read: cloudReadWords(d.Agent),
 	}
 	if key == d.barFrom {
 		return d
@@ -152,6 +154,9 @@ func (d DM) withBar(width int) DM {
 func statusBar(a Agent, mode string, width, rows int) string {
 	if width < 1 || rows < 1 {
 		return ""
+	}
+	if a.IsCloud() {
+		return cloudBar(a, width, rows)
 	}
 	segments := []string{
 		shortPath(a.Cwd),

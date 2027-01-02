@@ -154,14 +154,27 @@ func columns(live []rpc.SessionStatus) lineWidths {
 	for _, s := range live {
 		w.id = max(w.id, len(s.ID))
 		w.who = max(w.who, len(title(s)))
-		w.state = max(w.state, len(s.State))
+		w.state = max(w.state, len(stateWord(s)))
 	}
 	return w
 }
 
+// stateUnknown is the word for a cloud agent claude has said nothing of yet: the daemon reports it
+// idle on the wire (it has no better local state), and a manager acts on what it is told, so it is
+// never told idle.
+const stateUnknown = "unknown"
+
+// stateWord is the state a model is told of a session.
+func stateWord(s rpc.SessionStatus) string {
+	if s.Cloud != nil && !s.Cloud.StateKnown {
+		return stateUnknown
+	}
+	return s.State
+}
+
 func agentLine(s rpc.SessionStatus, w lineWidths) string {
 	return oneLine(fmt.Sprintf("%-*s  %-*s  %-*s  %s",
-		w.id, s.ID, w.who, title(s), w.state, s.State, activity(s)), agentLineMax)
+		w.id, s.ID, w.who, title(s), w.state, stateWord(s), activity(s)), agentLineMax)
 }
 
 // title is `peter <> api-v2`, or a bare name where the daemon could not name
@@ -274,7 +287,7 @@ func statusReport(s rpc.SessionStatus) string {
 		title(s),
 		"id: " + s.ID,
 		"directory: " + s.Dir,
-		"state: " + s.State,
+		"state: " + stateWord(s),
 		"quiet for: " + (time.Duration(s.QuietMS) * time.Millisecond).Round(time.Second).String(),
 	}
 	if s.Effort != "" {
@@ -420,6 +433,7 @@ func spawnAgent() Tool {
 			"Main chat tells the operator when you start one somewhere new. Wake makes no directory. " +
 			"Optionally give it a name to call it (e.g. \"x\"); omit the name to have one assigned. " +
 			"Give it an effort or a model only when the operator asked for one; omit both otherwise. " +
+			"Set cloud: true only when the operator asked for a cloud agent, one that runs on Claude's cloud and uses the plan with the computer shut: starting one takes a few seconds, list_agents shows it once it exists, and it can be sent messages but not interrupted, parked or answered from here. " +
 			"This costs a process and money for as long as it runs, and there is a fleet-wide cap: " +
 			"prefer sending work to an agent that already exists.",
 		Schema: spawnSchema(),
@@ -453,6 +467,9 @@ func spawnAgent() Tool {
 				return "", err
 			}
 			started := "Started " + id + " in " + oneLine(at, dirBytes) + o.chosen() + ". It has no work yet; send_to_agent gives it some."
+			if o.Cloud {
+				started = "Asked Claude's cloud for " + id + " in " + oneLine(at, dirBytes) + o.chosen() + ". Starting takes a few seconds: list_agents shows it once it exists, and main chat says if it could not start."
+			}
 			if inFleet {
 				return started, nil
 			}

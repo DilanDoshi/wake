@@ -217,6 +217,14 @@ var agentAuthored = map[string]bool{
 	// because every field needs one.
 	"ContextTokens": true,
 	"ContextWindow": true,
+
+	// Cloud marks a session that runs on Claude's cloud and carries its address, state and
+	// repository. Its id and address are claude's (never a model's to choose: a cloud
+	// agent's words reach Wake only through its conversation), its repository and save
+	// directory the operator's. It is a *CloudStatus, so the forge-a-line tests skip it by
+	// kind, and it is not on this MCP surface (notInTheStatusReport). The verdict is here
+	// because every field needs one.
+	"Cloud": false,
 }
 
 // Every field of the report has a provenance verdict.

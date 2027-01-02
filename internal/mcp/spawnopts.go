@@ -41,6 +41,22 @@ func spawnSchema() map[string]any {
 				"enum":        slices.Clone(core.EffortLevels),
 				"description": "Optional reasoning effort, weakest first. Set it only when the operator asked for one; omit it and the agent thinks at the operator's own default.",
 			},
+			cloudArg: map[string]any{
+				"type":        "boolean",
+				"description": "Start the agent on Claude's cloud instead of on this machine: it works on a copy of the directory's GitHub repository, keeps running with the computer shut, and uses the operator's plan. Set it only when the operator asked for a cloud agent. It can be told things later with send_to_agent; it cannot be interrupted, parked or answered from here.",
+			},
+			taskArg: map[string]any{
+				"type":        "string",
+				"description": "Only with cloud: the task, delivered after the operator's instructions as the cloud agent's first message. Omit it to start the agent waiting for its task.",
+			},
+			environmentArg: map[string]any{
+				"type":        "string",
+				"description": "Only with cloud: the cloud environment's id. Omit it for the account's default.",
+			},
+			briefTeamArg: map[string]any{
+				"type":        "string",
+				"description": "Only with cloud: the team whose instructions file the agent is given as its brief. Omit it for the default one.",
+			},
 			modelArg: map[string]any{
 				"type":        "string",
 				"description": "Optional model, e.g. " + modelExamples + ", or a full model ID. Set it only when the operator asked for one; omit it and the agent runs on the operator's own default model.",
@@ -75,7 +91,50 @@ func spawnOpts(args map[string]any) (SpawnOpts, error) {
 	if model == core.ModelDefault {
 		model = ""
 	}
-	return SpawnOpts{Name: name, Effort: effort, Model: model}, nil
+	o := SpawnOpts{Name: name, Effort: effort, Model: model}
+	return withCloud(o, args)
+}
+
+// The arguments only a cloud spawn takes.
+const (
+	cloudArg       = "cloud"
+	taskArg        = "task"
+	environmentArg = "environment"
+	// briefTeamArg is not teamArg (send_to_team's and set_team's): a spawn_agent handed a `team`
+	// for a local agent must not be refused or misread as a cloud choice.
+	briefTeamArg = "brief_team"
+)
+
+// withCloud reads the cloud arguments onto o. Any of the three that go with a
+// cloud agent, given without cloud: true, is refused rather than ignored: a manager that
+// asked for a task and got an agent on this machine with none believes in work
+// that is not being done.
+func withCloud(o SpawnOpts, args map[string]any) (SpawnOpts, error) {
+	if raw, present := args[cloudArg]; present {
+		on, ok := raw.(bool)
+		if !ok {
+			return SpawnOpts{}, fmt.Errorf("%s must be true or false, or left out for an agent on this machine", cloudArg)
+		}
+		o.Cloud = on
+	}
+	for _, key := range []string{taskArg, environmentArg, briefTeamArg} {
+		v, err := optionalString(args, key, "only with cloud: true, or left out")
+		if err != nil {
+			return SpawnOpts{}, err
+		}
+		if v != "" && !o.Cloud {
+			return SpawnOpts{}, fmt.Errorf("%s goes with %s: true, an agent on Claude's cloud; this one would run on this machine and have no use for it", key, cloudArg)
+		}
+		switch key {
+		case taskArg:
+			o.Task = v
+		case environmentArg:
+			o.Environment = v
+		case briefTeamArg:
+			o.Team = v
+		}
+	}
+	return o, nil
 }
 
 // optionalString reads one optional string argument; legal finishes the
@@ -102,6 +161,9 @@ func (o SpawnOpts) chosen() string {
 	}
 	if o.Model != "" {
 		s += " on model " + oneLine(o.Model, toolArgMax)
+	}
+	if o.Cloud {
+		s += " on Claude's cloud"
 	}
 	return s
 }

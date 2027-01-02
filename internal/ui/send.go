@@ -655,7 +655,7 @@ func (a App) interrupt() (tea.Model, tea.Cmd, bool) {
 		notice.Report("%s", noInterruptTarget)
 		return a, nil, true
 	}
-	if a.endedAgent(id) {
+	if a.endedAgent(id) || a.cloudRefused(id, cloudInterrupt) {
 		return a, nil, true
 	}
 	// A question is not withdrawn by an interrupt the way a permission is. The

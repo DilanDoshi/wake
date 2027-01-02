@@ -159,6 +159,9 @@ func (a App) openWorkflows(arg string) (App, tea.Cmd) {
 		}
 		session = agent.ID
 	}
+	if a.cloudRefused(session, cloudWorkflows) {
+		return a, nil
+	}
 	a = a.showWorkflow(WorkflowView{Up: true, Pane: a.focus, Session: session, Settling: true})
 	var ids []string
 	for _, ag := range a.workflowScope(session) {

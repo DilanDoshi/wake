@@ -130,6 +130,10 @@ func (a App) mcp(arg string) (App, tea.Cmd) {
 	if !ok {
 		return a, nil
 	}
+	if said := cloudRefusal(agent, cloudMCP); said != "" {
+		notice.Report("%s", said)
+		return a, nil
+	}
 	if agent.State == rpc.StateParked || agent.State == rpc.StateEnded {
 		notice.Report(mcpNotLive, agentPrefix, agent.Name, agent.State)
 		return a, nil
