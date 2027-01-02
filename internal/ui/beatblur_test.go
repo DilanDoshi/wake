@@ -113,10 +113,10 @@ func TestAWindowThatNeverReportsKeepsTheFastTick(t *testing.T) {
 }
 
 // Blur needs no code of its own: the fast tick already in flight lands, and the
-// next one it schedules is the slow one.
+// next one it schedules is the blurred one.
 //
 // Mutation check: choosing the period once, at the first beat, fails this.
-func TestABlurSlowsTheNextTickToLand(t *testing.T) {
+func TestABlurChangesTheNextTickToLand(t *testing.T) {
 	log := countTicks(t)
 	a := newRoomApp(t).withSize(120, 40).withWorkingAgent(t)
 	a, _ = windowBlur(a)
@@ -130,13 +130,13 @@ func TestABlurSlowsTheNextTickToLand(t *testing.T) {
 	}
 }
 
-// Refocus starts the fast tick that very Update, and the slow tick still asleep
+// Refocus starts the fast tick that very Update, and the blurred tick still asleep
 // is then stale: it lands and is dropped, so there is one ticker and not two.
 //
 // Mutation check: re-arming without a generation (or not at all) fails the
 // count; a generation that the message does not carry fails the stale drop; a
 // command Update drops instead of returning fails the delivery.
-func TestRefocusStartsTheFastTickAtOnceAndTheSlowOneIsDropped(t *testing.T) {
+func TestRefocusStartsTheFastTickAtOnceAndTheBlurredOneIsDropped(t *testing.T) {
 	log := countTicks(t)
 	a := newRoomApp(t).withSize(120, 40)
 	a, _ = windowBlur(a)
@@ -161,7 +161,7 @@ func TestRefocusStartsTheFastTickAtOnceAndTheSlowOneIsDropped(t *testing.T) {
 		t.Errorf("the command refocus returned delivers %v, want the fresh tick (gen %d)", got, a.beatGen)
 	}
 
-	// The slow tick lands a moment later: nothing to do, nothing scheduled.
+	// The blurred tick lands a moment later: nothing to do, nothing scheduled.
 	m, cmd = a.Update(slow)
 	if cmd != nil || log.n() != 2 {
 		t.Errorf("a stale tick scheduled again: %d ticks, cmd %v", log.n(), cmd != nil)
@@ -201,7 +201,7 @@ func TestATypedKeyThatHealsTheWindowRestoresTheFastTick(t *testing.T) {
 	}
 }
 
-func TestAPasteIntoABlurredWindowLeavesTheSlowTick(t *testing.T) {
+func TestAPasteIntoABlurredWindowLeavesTheBlurredTick(t *testing.T) {
 	log := countTicks(t)
 	a := newRoomApp(t).withSize(120, 40)
 	a, _ = windowBlur(a)
@@ -246,8 +246,8 @@ func TestAQuietFleetSchedulesNoTickAcrossABlurAndARefocus(t *testing.T) {
 }
 
 // The work a window is told of is drawn when it arrives, blurred or not: the
-// slow tick only decorates. The agent a status frame names is on screen the same
-// Update, and the turn it starts has its heartbeat at the slow rate. A guard on
+// blurred tick only decorates. The agent a status frame names is on screen the same
+// Update, and the turn it starts has its heartbeat at the blurred rate. A guard on
 // the design (nothing defers a frame to the tick), not on the new code: only the
 // period check goes red if the diff is reverted.
 func TestAFrameStillDrawsTheMomentItArrivesInABlurredWindow(t *testing.T) {
@@ -261,7 +261,7 @@ func TestAFrameStillDrawsTheMomentItArrivesInABlurredWindow(t *testing.T) {
 	}
 }
 
-// The turn's clock is the wall's, so a slow tick loses frames and never position:
+// The turn's clock is the wall's, so a blurred tick loses frames and never position:
 // the age on the line is the age at the instant it is drawn. A guard on the design
 // (a row cached at tick time would fail it), not on the new code.
 func TestABlurredHeartbeatReadsTheWallClockWhenItDraws(t *testing.T) {
@@ -277,7 +277,7 @@ func TestABlurredHeartbeatReadsTheWallClockWhenItDraws(t *testing.T) {
 	clock = func() time.Time { return start.Add(7 * time.Second) }
 	m, _ := a.Update(log.msgs[0])
 	if want := elapsedText(7 * time.Second); !containsPlain(m.(App).View(), want) {
-		t.Errorf("the working line after a slow tick does not read %q", want)
+		t.Errorf("the working line after a blurred tick does not read %q", want)
 	}
 }
 

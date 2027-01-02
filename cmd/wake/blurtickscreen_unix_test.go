@@ -30,9 +30,8 @@ func (s *screen) drawnIn(d time.Duration) int64 {
 // the unit tests' (beatblur_test.go).
 //
 // Mutation check: a tick that ignores the window's focus (the blurred period
-// left at the focused one) fails the blurred ratio (a step under 0.7 of the focused bytes); a refocus that waits out the
-// slow tick fails nothing here (a second is inside the span) and is the unit
-// test's.
+// left at the focused one) fails the blurred ratio (blurred bytes must stay under 0.7 of focused); a refocus that waits out the
+// blurred tick is the unit test's.
 func TestABlurredWindowsWorkingLineIsDrawnAtTheSpinnersStepAndRecoversOnFocus(t *testing.T) {
 	withScriptedAgent(t, scriptInterruptible)
 	t.Setenv("WAKE_SOCKET", tempSocket(t))
