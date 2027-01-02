@@ -175,3 +175,20 @@ func TestInASubagentsViewTheFirstCtrlEOpensToolOutput(t *testing.T) {
 
 	assertHides(t, opened.toggleExpanded(), 80, 60, dmToolTail)
 }
+
+// The step is the pane's, shared by a conversation and the view of a subagent in it: a view
+// opened at the step the conversation took (peer messages, which it does not walk) goes on to
+// its own next, tool output, rather than folding with nothing drawn.
+func TestASubagentsViewOpenedAtThePeersStepGoesOnToToolOutput(t *testing.T) {
+	d := NewDM("s1", "sydney").SetSize(80, 60)
+	for _, ev := range toolOutputEvents("t1", subDispatch) {
+		d = d.Append(ev)
+	}
+	d = d.toggleExpanded().Viewing(subDispatch)
+	if d.step != stepPeers {
+		t.Fatalf("setup: the conversation's first press took step %d, want peers", d.step)
+	}
+	assertHides(t, d, 80, 60, dmToolTail)
+
+	assertShows(t, d.toggleExpanded(), 80, 60, dmToolTail)
+}

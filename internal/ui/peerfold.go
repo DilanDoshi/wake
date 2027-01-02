@@ -2,8 +2,8 @@ package ui
 
 // A peer's cross-session message folds past peerFoldRows, in the room and in a
 // conversation, and the pointer under it is the body's own Muted so a fold reads
-// as one colour. A conversation's ⌃E opens every fold and the room's second ⌃E opens
-// this one; a click opens one - the room's by its line
+// as one colour. ⌃E opens it in steps (expandstep.go): a conversation's first press and the
+// room's second; a click opens one - the room's by its line
 // id (roomexpand.go), a conversation's by peerKey through openTool. An agent's long
 // reply folds the room's way too, to replyFoldRows under the same pointer.
 

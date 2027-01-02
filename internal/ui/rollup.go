@@ -224,7 +224,7 @@ func plural(n int, noun string) string {
 // rollupLine renders the dimmed summary a folded run stands in for, at the pane's
 // width. drawFold rewrites this one line in place as the run grows.
 func (d DM) rollupLine(t rollupTally) string {
-	return render.ToolRollup(rollupSummary(t), dmCycle.key(stepTools), toolStyle(ToolRunningStyle), d.blockWidth())
+	return render.ToolRollup(rollupSummary(t), d.cycle().key(stepTools), toolStyle(ToolRunningStyle), d.blockWidth())
 }
 
 // rollupBlock is the one line a folded run draws, marked with the run's key so a

@@ -102,7 +102,7 @@ func TestAMessageArrivingUnderAStepDrawsAsTheStepDoes(t *testing.T) {
 
 // A pointer names the press that opens its fold: the second ⌃E for a message agents sent each
 // other, whatever step the room is at, and plain ⌃E for what the first press opens - an
-// agent's reply, a `!cmd`'s output - and for a conversation, which keeps one press.
+// agent's reply, a `!cmd`'s output - and for a conversation's peer message, its first press.
 func TestEachFoldsPointerNamesThePressThatOpensIt(t *testing.T) {
 	bang := core.Event{Kind: core.KindUserText, Shell: true, Text: "@alex !cmd\n" + strings.Join(repeatLines("out", peerFoldRows+3), "\n")}
 	cases := []struct {

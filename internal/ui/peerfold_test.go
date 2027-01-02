@@ -84,7 +84,7 @@ func TestClickingAShortPeerMessageOpensNothing(t *testing.T) {
 	}
 }
 
-func TestCtrlEOpensEveryFoldedPeerMessageAndAgainFoldsThem(t *testing.T) {
+func TestCtrlEOpensEveryFoldedPeerMessageAndTheThirdFoldsThem(t *testing.T) {
 	d := peerDM(peerFoldRows + 3).Append(peerMessage(peerFoldRows + 4))
 	assertHides(t, d, 60, 40, "peer-05")
 

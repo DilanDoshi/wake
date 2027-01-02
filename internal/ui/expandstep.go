@@ -50,11 +50,20 @@ type expandCycle []expandStep
 var (
 	roomCycle = expandCycle{stepFolded, stepReplies, stepPeers}
 	dmCycle   = expandCycle{stepFolded, stepPeers, stepTools}
+
+	// subagentCycle is a conversation's view of one subagent, which draws that subagent's own
+	// frames: no peer messages, so only its tool output folds.
+	subagentCycle = expandCycle{stepFolded, stepTools}
 )
 
-// next is the step after s, and folded for a step this pane does not walk.
+// next is the first step this pane walks past s, and folded when there is none: a pane left at a
+// step it does not walk (a conversation's view of a subagent, at the step its conversation took)
+// goes on to its own next.
 func (c expandCycle) next(s expandStep) expandStep {
-	return c[(slices.Index(c, s)+1)%len(c)]
+	if i := slices.IndexFunc(c, func(at expandStep) bool { return at > s }); i >= 0 {
+		return c[i]
+	}
+	return c[0]
 }
 
 // key is how a pointer names the press that reaches a step in this pane: ⌃E for the first,

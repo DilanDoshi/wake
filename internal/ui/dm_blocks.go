@@ -390,9 +390,9 @@ func (d DM) kindBlock(ev core.Event, w int) string {
 		return toolUseBlock(ev.Tool, d.bulletFor(ev.Tool.ID), w)
 	case core.KindToolResult:
 		if ev.Tool == nil {
-			return toolResultBlock(ev, nil, d.step.opens(ev), dmCycle.keyFor(ev), w)
+			return toolResultBlock(ev, nil, d.step.opens(ev), d.cycle().keyFor(ev), w)
 		}
-		return toolResultBlock(ev, d.calls[ev.Tool.ID], d.opens(ev, ev.Tool.ID), dmCycle.keyFor(ev), w)
+		return toolResultBlock(ev, d.calls[ev.Tool.ID], d.opens(ev, ev.Tool.ID), d.cycle().keyFor(ev), w)
 	case core.KindPermissionRequest:
 		return permissionBlock(ev, w)
 	case core.KindRequestWithdrawn:

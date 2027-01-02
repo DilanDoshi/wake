@@ -4,7 +4,7 @@ package ui
 //
 // The Room-side half of the ⌃E feature whose App-level key handling lives in
 // expand.go. A long agent reply, peer message or bang's output draws as a pointer in the room
-// (agentSaid's and peerBody's boundaries); these methods open it - in steps with ⌃E (cycleExpand),
+// (agentSaid's and foldRows's boundaries); these methods open it - in steps with ⌃E (cycleExpand),
 // one line with a click (toggleLine, hit-tested by blockAt) - and keep the
 // expand set bounded as lines leave the room (forgotten, keptOn).
 // Split from chat.go to keep that file under the hard max; no logic changed.

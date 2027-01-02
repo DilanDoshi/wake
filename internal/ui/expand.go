@@ -18,11 +18,11 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 )
 
-// toggleExpanded is ⌃E on the pane with the keys: a conversation shows its tool
-// results whole, and the room opens the responses it had collapsed into a
-// pointer, in steps (roomexpand.go). Two surfaces fold different things, so ⌃E
-// expands what each one folded - the room learning the DM's affordance, spelled
-// as a key that needs no line cursor the room does not have and no mouse anchor
+// toggleExpanded is ⌃E on the pane with the keys: a conversation opens the messages
+// agents sent each other and then its tool results, and the room opens the responses it
+// had collapsed into a pointer, in steps (expandstep.go). Two surfaces fold different
+// things, so ⌃E expands what each one folded - the room learning the DM's affordance,
+// spelled as a key that needs no line cursor the room does not have and no mouse anchor
 // a keystroke would already have cleared.
 //
 // The focused pane and not the roster's pick, which is what ⌃D, ⌃Y and ⌃B read:
@@ -46,7 +46,7 @@ func (a App) toggleExpanded() (tea.Model, tea.Cmd, bool) {
 // toggleCardDetail flips the focused pane's question card between one truncated
 // description line and the whole thing, reporting whether it acted. False when
 // the focused pane draws no question card with a description to open, so ⌃E goes
-// on to the tool-result expansion it always did.
+// on to the pane's own steps.
 func (a App) toggleCardDetail() (App, bool) {
 	card, ok := a.cardOf(a.focus)
 	if !ok || !card.canExpandDetail() {
@@ -71,10 +71,19 @@ func (a App) toggleCardDetail() (App, bool) {
 // for the same reason - the lines a scroll offset points at have renumbered, so
 // restoring a stale offset is a worse lie than following the conversation.
 func (d DM) toggleExpanded() DM {
-	d.step = dmCycle.next(d.step)
+	d.step = d.cycle().next(d.step)
 	if d.step == stepFolded {
 		d.runOpen, d.opened = nil, nil
 	}
 	d.tr = d.rewrapped()
 	return d.followed()
+}
+
+// cycle is the steps ⌃E walks in this pane: a conversation's, or - while it views one subagent's
+// frames - that view's own (expandstep.go).
+func (d DM) cycle() expandCycle {
+	if d.viewing != "" {
+		return subagentCycle
+	}
+	return dmCycle
 }

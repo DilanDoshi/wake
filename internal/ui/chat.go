@@ -79,7 +79,7 @@ type Room struct {
 	raw []roomLine
 
 	// step is how far ⌃E has opened the room: nothing, the agents' replies, then
-	// every fold (roomexpand.go). Each kind of response opens at a step of its own
+	// every fold (expandstep.go). Each kind of response opens at a step of its own
 	// (foldOpensAt), and a third press folds the room back - which is why returning
 	// to nothing also drops the per-line opens below (see cycleExpand). A step
 	// rather than the DM's key, and it survives a Before rebuild because it is not
