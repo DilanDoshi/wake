@@ -17,8 +17,10 @@ package ui
 // tick rate decides only how smooth the line looks, never where the sweep is.
 // A dropped or late tick loses a frame; it never desynchronises anything.
 //
-// So a blurred window ticks once a second (owner's 2026-12-27 pick), on the same
-// one ticker; whatever a message brings still draws on arrival.
+// So a blurred window ticks once per spinner frame (glyphStep; owner's 2027-01-02
+// ask, replacing the 1/s of 2026-12-27), on the same one ticker, so the spinner
+// moves at its true speed and only the shimmer steps coarser; whatever a message
+// brings still draws on arrival.
 
 import (
 	"fmt"
@@ -34,11 +36,12 @@ import (
 )
 
 // blurredBeatStep is the tick's period while the terminal says the window lacks
-// the keyboard; shimmerStep is its period otherwise.
-const blurredBeatStep = time.Second
+// the keyboard, one spinner frame so the asterisk keeps its speed; shimmerStep is
+// its period otherwise.
+const blurredBeatStep = glyphStep
 
 // heartbeatMsg is one redraw of every working agent's line. gen is the tick's
-// generation: a refocus replaces a slow tick, which then lands stale.
+// generation: a refocus replaces a blurred tick, which then lands stale.
 type heartbeatMsg struct{ gen uint64 }
 
 // heartbeatTimer is the seam the tick is scheduled through, for the same
@@ -71,7 +74,7 @@ func (a App) beat() (App, tea.Cmd) {
 }
 
 // beatRegained starts the fast tick the moment a blurred window has the keyboard
-// again, and the slow one still asleep lands stale. A quiet fleet starts nothing.
+// again, and the blurred one still asleep lands stale. A quiet fleet starts nothing.
 func (a App) beatRegained(wasBlurred bool) (App, tea.Cmd) {
 	if !wasBlurred || a.windowBlurred {
 		return a, nil
