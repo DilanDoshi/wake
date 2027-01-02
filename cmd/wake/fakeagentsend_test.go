@@ -19,14 +19,22 @@ const scriptSends = "sends"
 // The words sendsTurn reads: `send <name> <word>` sends <name> a message by its
 // socket address, `sendref <name> <word>` by `name [ref]`, `hear <name> <word>`
 // replays one from <name> as received, `hearrows <name> <rows>` one of <rows> short
-// rows, and a bare `list` answers with the long ticket list (fakeagentlongreply_test.go).
+// rows, a bare `list` answers with the long ticket list (fakeagentlongreply_test.go) and a
+// bare `tools` with one Bash call whose thirty-row result folds.
 const (
 	sendWord     = "send"
 	sendRefWord  = "sendref"
 	hearWord     = "hear"
 	hearRowsWord = "hearrows"
 	listWord     = "list"
+	toolsWord    = "tools"
 )
+
+// toolOutputRows is how many rows the `tools` word's result has: past the ten a result shows folded.
+const toolOutputRows = 30
+
+// toolOutputRow is the nth row of that result.
+func toolOutputRow(n int) string { return fmt.Sprintf("out-%02d", n) }
 
 // sentPrefix heads a message's words, so the room's line is told apart from the
 // operator's own turn that asked for it.
@@ -101,6 +109,16 @@ func sendsTurn(sid, config, text string) {
 	}
 	if len(f) == 1 && f[0] == listWord {
 		sayText(sid, longReplyText())
+		return
+	}
+	if len(f) == 1 && f[0] == toolsWord {
+		rows := make([]string, toolOutputRows)
+		for n := range rows {
+			rows[n] = toolOutputRow(n)
+		}
+		saySidebarToolUse(sid, "toolu_out", "Bash", `{"command":"ls","description":"list files"}`)
+		sayToolResult(sid, "toolu_out", strings.Join(rows, "\n"))
+		sayText(sid, "listed")
 		return
 	}
 	if len(f) != 3 {

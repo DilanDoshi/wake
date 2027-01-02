@@ -53,3 +53,46 @@ func TestCtrlEOpensRepliesThenPeerMessagesThenFoldsBoth(t *testing.T) {
 	s.await("2nd ⌃E or click to expand")
 	t.Logf("SCREENSHOT third press:\n%s", s.dump())
 }
+
+// A conversation walks the same three presses in its own order (owner's 2027-01-01 ruling): the
+// first opens a message one agent sent another and leaves tool output folded, the second opens
+// the tool output too, the third folds both back.
+func TestCtrlEInAConversationOpensPeerMessagesThenToolOutputThenFoldsBoth(t *testing.T) {
+	s, names := scriptedGridScreen(t, scriptSends, 200, 70)
+	from := names[0]
+	if from == "robin" {
+		from = names[1]
+	}
+	s.openAgent("robin")
+
+	s.send(hearRowsWord + " " + from + " " + peerRowsFolded + "\r")
+	s.await("+3 lines · ⌃E or click to expand") // a peer message's pointer in a conversation is the first press
+	s.send(toolsWord + "\r")
+	s.await("(2nd ⌃E to expand)") // the run's rollup: tool output is the second press
+	s.settle()
+	if strings.Contains(s.text(), "note-05") || strings.Contains(s.text(), toolOutputRow(toolOutputRows-1)) {
+		t.Fatalf("the peer message or the tool output is not folded to begin with:\n%s", s.dump())
+	}
+	t.Logf("SCREENSHOT conversation folded:\n%s", s.dump())
+
+	s.send("\x05") // first press: the peer message opens, the tool run stays one line
+	s.await("note-05")
+	s.settle()
+	if strings.Contains(s.text(), toolOutputRow(toolOutputRows-1)) || !strings.Contains(s.text(), "(2nd ⌃E to expand)") {
+		t.Fatalf("the first ⌃E opened tool output:\n%s", s.dump())
+	}
+	t.Logf("SCREENSHOT conversation first press:\n%s", s.dump())
+
+	s.send("\x05") // second press: the tool output opens too
+	s.await(toolOutputRow(toolOutputRows - 1))
+	if !strings.Contains(s.text(), "note-05") {
+		t.Fatalf("the second ⌃E folded the peer message the first opened:\n%s", s.dump())
+	}
+	t.Logf("SCREENSHOT conversation second press:\n%s", s.dump())
+
+	s.send("\x05") // third press: both fold back
+	s.awaitGone(toolOutputRow(toolOutputRows - 1))
+	s.awaitGone("note-05")
+	s.await("(2nd ⌃E to expand)")
+	t.Logf("SCREENSHOT conversation third press:\n%s", s.dump())
+}
