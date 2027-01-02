@@ -75,7 +75,7 @@ var legendEntries = []legendEntry{
 	// Home and End are the caret's while there is a draft: an empty box has no use for them.
 	{"End", "newest", "jump to the pane's newest line; an empty box only - with a draft it moves the caret"},
 	{"Home", "last sent", "jump to the last message you sent in this pane, and again to the one before; an empty box only - with a draft it moves the caret"},
-	{"⌃E", "expand", "open what the pane folded - tool results, card descriptions; in a chat, replies and command output on the 1st press, peer messages too on the 2nd, all folded on the 3rd"},
+	{"⌃E", "expand", "open what the pane folded, in steps: in a chat the 1st press opens replies and command output, the 2nd peer messages too; in a conversation the 1st opens peer messages, the 2nd tool output too; the 3rd folds it all; a question card's description comes first"},
 	{"⌃V", "paste image", "paste the clipboard's image as an [Image #N] chip; with no image on it, paste its text"},
 	{"⌃F", "jump to agent", "open the jump picker: type a few letters of an agent's name, ↵ opens it in a new pane, ⌃B below, ⌃D here"},
 	{"⌃Q", "quit & park all", "park every agent and quit; a second ⌃Q confirms"},

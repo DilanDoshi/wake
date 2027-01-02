@@ -77,10 +77,10 @@ import (
 const detachArmPrefix = "↵ to detach"
 
 // detachArm is what the first ⌃O says. It names the key that finishes the
-// detach, the key that takes it back, and ⌃E - which expands a truncated tool
-// result, and is what the press was probably aimed at.
+// detach, the key that takes it back, and ⌃E - which expands what a pane folded,
+// tool results included, and is what the press was probably aimed at.
 const detachArm = detachArmPrefix + ": this window closes and the fleet keeps working. " +
-	"⌃O again cancels. ⌃E expands a tool result."
+	"⌃O again cancels. ⌃E expands what is folded."
 
 // armDetach takes ⌃O: it arms when nothing is, and cancels when something is.
 //
