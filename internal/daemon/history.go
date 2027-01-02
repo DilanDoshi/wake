@@ -109,14 +109,14 @@ func historyAt(path, id string, size int64, before string, around bool) (history
 	if size >= 0 {
 		r = io.NewSectionReader(f, 0, size)
 	}
-	active, err := activeBranchOf(r)
+	branch, err := activeBranchOf(r)
 	if err != nil {
 		return historyPage{}, err
 	}
 	if _, err := r.Seek(0, io.SeekStart); err != nil {
 		return historyPage{}, err
 	}
-	return liveHistory(r, id, active, before, around)
+	return liveHistory(r, id, branch.Live, before, around)
 }
 
 // transcriptSize is how long this session's transcript is now, 0 for none.
@@ -133,10 +133,11 @@ func transcriptSize(id string) int64 {
 }
 
 // activeBranchOf reads a transcript's tree - identity and rewind markers, no
-// content - and returns the uuids on its live branch. Memory is one small node
-// per line, never the line itself, which is the whole reason History reads the
-// file twice rather than once into events. See core.ActiveBranch.
-func activeBranchOf(r io.Reader) (map[string]bool, error) {
+// content - and returns its live branch: history reads all of it, a compaction's
+// earlier turns included, and the rewind picker the part a rewind can name. Memory
+// is one small node per line, never the line itself, which is the whole reason
+// History reads the file twice rather than once into events. See core.ActiveBranch.
+func activeBranchOf(r io.Reader) (core.Branch, error) {
 	br := bufio.NewReaderSize(r, 64*1024)
 	var nodes []core.TranscriptNode
 	for {
@@ -150,7 +151,7 @@ func activeBranchOf(r io.Reader) (map[string]bool, error) {
 			if errors.Is(err, io.EOF) {
 				return core.ActiveBranch(nodes), nil
 			}
-			return nil, err
+			return core.Branch{}, err
 		}
 	}
 }
