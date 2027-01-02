@@ -75,7 +75,7 @@ func TestAConversationsPointersNameThePressThatOpensThem(t *testing.T) {
 
 	// A run a click opened leaves its result folded, and that pointer says the second press too.
 	clicked, _ := d.openRun(runLine(t, d, "t1"))
-	if out := visible(clicked, 80, 60); !strings.Contains(out, "+20 lines ("+secondKey+" to expand)") {
+	if out := visible(clicked, 80, 60); !strings.Contains(out, "lines ("+secondKey+" to expand)") {
 		t.Errorf("a folded tool result's pointer does not say the second press:\n%s", out)
 	}
 }

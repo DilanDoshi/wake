@@ -361,7 +361,7 @@ func (d DM) kindBlock(ev core.Event, w int) string {
 		}
 		return renderMarkdown(ev.Text, w)
 	case core.KindCrossSession:
-		return crossSessionBlock(ev, w, d.expandedTool(peerKey(ev)))
+		return crossSessionBlock(ev, w, d.opens(ev, peerKey(ev)))
 	case core.KindUserText:
 		// A user frame the airlock recognised as something other than the user
 		// speaking - Claude's abort marker, which carries nothing else to tell
@@ -385,14 +385,14 @@ func (d DM) kindBlock(ev core.Event, w int) string {
 			return ""
 		}
 		if s := sentOf(ev); s != nil {
-			return sentBlock(cmp.Or(ev.FromName, d.Name), s, w, d.expandedTool(peerKey(ev)))
+			return sentBlock(cmp.Or(ev.FromName, d.Name), s, w, d.opens(ev, peerKey(ev)))
 		}
 		return toolUseBlock(ev.Tool, d.bulletFor(ev.Tool.ID), w)
 	case core.KindToolResult:
 		if ev.Tool == nil {
-			return toolResultBlock(ev, nil, d.expanded, expandKey, w)
+			return toolResultBlock(ev, nil, d.step.opens(ev), dmCycle.keyFor(ev), w)
 		}
-		return toolResultBlock(ev, d.calls[ev.Tool.ID], d.expandedTool(ev.Tool.ID), expandKey, w)
+		return toolResultBlock(ev, d.calls[ev.Tool.ID], d.opens(ev, ev.Tool.ID), dmCycle.keyFor(ev), w)
 	case core.KindPermissionRequest:
 		return permissionBlock(ev, w)
 	case core.KindRequestWithdrawn:
@@ -449,7 +449,7 @@ func crossSessionBlock(ev core.Event, width int, expanded bool) string {
 	body := crossSessionBody(ev.Text, width)
 	whole := expanded || !bodyFolds(body)
 	head := withRelaysMark(accentLine(crossSessionLead+ev.FromName, width), ev, whole, width)
-	return joinBlock(head, foldRows(body, width, expanded, expandKey))
+	return joinBlock(head, foldRows(body, width, expanded, dmCycle.keyFor(ev)))
 }
 
 // namedSend stamps the conversation's name on one of its own sends, so the block

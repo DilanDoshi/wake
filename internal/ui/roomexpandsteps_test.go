@@ -141,7 +141,7 @@ func TestCtrlEInEachChatCyclesThatChatAloneInThreePresses(t *testing.T) {
 				}
 				return b.room.step
 			}
-			for i, want := range []expandStep{stepReplies, stepAll, stepFolded} {
+			for i, want := range []expandStep{stepReplies, stepPeers, stepFolded} {
 				b, _ = pressKey(b, tea.KeyMsg{Type: tea.KeyCtrlE})
 				if got := b.roomAt(c.focus).step; got != want {
 					t.Errorf("press %d took the chat to step %d, want %d", i+1, got, want)
@@ -159,8 +159,8 @@ func TestCtrlEInEachChatCyclesThatChatAloneInThreePresses(t *testing.T) {
 func TestATeamChatSeededFromASteppedMainChatStartsFolded(t *testing.T) {
 	a := newRoomApp(t).withAgents("john")
 	a.room = a.room.cycleExpand().cycleExpand()
-	if a.room.step != stepAll {
-		t.Fatalf("setup: main chat is at step %d, want %d", a.room.step, stepAll)
+	if a.room.step != stepPeers {
+		t.Fatalf("setup: main chat is at step %d, want %d", a.room.step, stepPeers)
 	}
 	if got := a.seededChat("api", "key").step; got != stepFolded {
 		t.Errorf("a team chat seeded from main chat at step %d starts at step %d, want folded", a.room.step, got)

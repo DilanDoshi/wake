@@ -12,48 +12,7 @@ package ui
 import (
 	"maps"
 	"slices"
-
-	"github.com/DilanDoshi/wake/internal/core"
 )
-
-// expandStep is how far ⌃E has opened the room (owner's 2027-01-01 ruling): the first press
-// opens what agents said to the operator, the second the messages they sent each other too,
-// the third folds it all back.
-type expandStep uint8
-
-const (
-	stepFolded expandStep = iota
-	stepReplies
-	stepAll
-
-	// expandSteps is the presses in one cycle.
-	expandSteps
-
-	// secondKey is how a pointer names the second press of the cycle, whatever step the room
-	// is at; read after the first press, it means one more.
-	secondKey = "2nd " + expandKey
-)
-
-// foldOpensAt is the step that opens an event's fold: the one table ⌃E, a line arriving under
-// a step and a pointer's words all read. An agent's reply and a `!cmd`'s output, which is the
-// operator's own, open on the first press; a message agents sent each other on the second.
-func foldOpensAt(ev core.Event) expandStep {
-	if ev.Kind == core.KindAssistantText || ev.Kind == core.KindUserText && ev.Shell {
-		return stepReplies
-	}
-	return stepAll
-}
-
-// opens reports whether this step has opened the fold an event draws.
-func (s expandStep) opens(ev core.Event) bool { return s >= foldOpensAt(ev) }
-
-// foldKey is how the pointer under an event's fold names the press that opens it.
-func foldKey(ev core.Event) string {
-	if foldOpensAt(ev) == stepAll {
-		return secondKey
-	}
-	return expandKey
-}
 
 // blockAt is the room line whose rendered rows contain an absolute transcript
 // line, and whether one does. Built from roomSpans so it reads the same layout
@@ -150,7 +109,7 @@ func (r Room) cycleExpand() Room {
 	if r.foldOff {
 		return r // nothing is folded, so there is nothing to open or fold back
 	}
-	r.step = (r.step + 1) % expandSteps
+	r.step = roomCycle.next(r.step)
 	if r.step == stepFolded {
 		r.expanded = nil
 	}

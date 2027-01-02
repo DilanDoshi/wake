@@ -113,7 +113,7 @@ func TestARunOfToolCallsFoldsToOneRollupLineByDefault(t *testing.T) {
 
 	assertShows(t, d, 80, 30, "2 tool uses · 1 bash · 1 read")
 	assertShows(t, d, 80, 30, "working through the ticket") // the prose stays
-	assertShows(t, d, 80, 30, "(⌃E to expand)")
+	assertShows(t, d, 80, 30, "("+secondKey+" to expand)")
 	// None of the per-call detail is drawn.
 	assertHides(t, d, 80, 30, "⏺")
 	assertHides(t, d, 80, 30, "Listing files")
@@ -122,7 +122,7 @@ func TestARunOfToolCallsFoldsToOneRollupLineByDefault(t *testing.T) {
 
 // ⌃E opens the fold: every call draws as its own block again.
 func TestExpandingShowsEveryCallInARun(t *testing.T) {
-	d := withRun(NewDM("s1", "alex").SetSize(80, 30)).toggleExpanded()
+	d := withToolOutputOpened(withRun(NewDM("s1", "alex").SetSize(80, 30)))
 
 	assertShows(t, d, 80, 30, "⏺ Listing files")
 	assertShows(t, d, 80, 30, "auth.go")
@@ -131,7 +131,7 @@ func TestExpandingShowsEveryCallInARun(t *testing.T) {
 
 // And back, because a fold that only opens is a one-way door.
 func TestExpandingARunTogglesBothWays(t *testing.T) {
-	d := withRun(NewDM("s1", "alex").SetSize(80, 30)).toggleExpanded().toggleExpanded()
+	d := withToolOutputOpened(withRun(NewDM("s1", "alex").SetSize(80, 30))).toggleExpanded()
 
 	assertShows(t, d, 80, 30, "2 tool uses · 1 bash · 1 read")
 	assertHides(t, d, 80, 30, "⏺ Listing files")
@@ -178,7 +178,7 @@ func TestCollapsingEverythingFoldsAClickOpenedRun(t *testing.T) {
 	opened, _ := d.openRun(runLine(t, d, "t1"))
 	assertShows(t, opened, 80, 40, "⏺ Listing files")
 
-	reset := opened.toggleExpanded().toggleExpanded()
+	reset := withToolOutputOpened(opened).toggleExpanded()
 
 	assertHides(t, reset, 80, 40, "⏺ Listing files")
 	assertShows(t, reset, 80, 40, "2 tool uses")

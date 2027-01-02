@@ -57,12 +57,13 @@ func (a App) toggleCardDetail() (App, bool) {
 	return a, true
 }
 
-// toggleExpanded flips the flag and re-renders, which is the whole of it: the
-// transcript is memoized *lines*, so a flag nothing re-derived would change
+// toggleExpanded takes the next step and re-renders, which is the whole of it: the
+// transcript is memoized *lines*, so a step nothing re-derived would change
 // what the next event renders as and leave every line already on screen alone.
 //
-// Collapsing also clears the runs and results a click opened one at a time, so
-// ⌃E means show-everything then hide-everything. A click on a rollup expands one
+// The steps are the messages agents sent each other, then tool output, then
+// folded again (dmCycle); the step that folds also clears the runs and results a
+// click opened one at a time. A click on a rollup expands one
 // run and leaves no rollup line behind to re-fold it - see rollup.go's openRun -
 // so ⌃E is the way back, and it would not be if a click-opened run outlived it.
 //
@@ -70,8 +71,8 @@ func (a App) toggleCardDetail() (App, bool) {
 // for the same reason - the lines a scroll offset points at have renumbered, so
 // restoring a stale offset is a worse lie than following the conversation.
 func (d DM) toggleExpanded() DM {
-	d.expanded = !d.expanded
-	if !d.expanded {
+	d.step = dmCycle.next(d.step)
+	if d.step == stepFolded {
 		d.runOpen, d.opened = nil, nil
 	}
 	d.tr = d.rewrapped()

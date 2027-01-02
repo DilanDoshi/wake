@@ -276,7 +276,7 @@ func TestAToolOnlyStreamIsBoundedToo(t *testing.T) {
 // keeps their place, as far from the newest line as they were, and a highlight
 // on lines that all moved goes.
 func TestLayingOutAgainKeepsTheReadersPlace(t *testing.T) {
-	d := NewDM("s1", "alex").SetSize(80, 30).toggleExpanded().Append(prose("Starting the sweep."))
+	d := withToolOutputOpened(NewDM("s1", "alex").SetSize(80, 30)).Append(prose("Starting the sweep."))
 	for i := 0; d.events.count() < dmRetentionEvents+chunkSize-2; i++ {
 		id := fmt.Sprintf("b%d", i)
 		d = d.Append(bashCall(id)).Append(result(id, "ok", false))

@@ -108,7 +108,7 @@ func (d DM) renderAll() []block {
 			return
 		}
 		drawn := len(blocks)
-		if key := events[runStart].Tool.ID; d.expandedRun(key) {
+		if key := events[runStart].Tool.ID; d.expandedRun(events[runStart], key) {
 			blocks = d.appendPerCall(blocks, events[runStart:end])
 		} else {
 			blocks = append(blocks, d.rollupBlock(key, events[runStart:end]))
@@ -200,7 +200,7 @@ func (d DM) drawFold(ev core.Event) DM {
 		return d
 	}
 	switch {
-	case d.expandedRun(key):
+	case d.expandedRun(ev, key):
 		if b := d.renderEvent(ev); b.text != "" {
 			b.from = from
 			d.tr = d.tr.add(b)

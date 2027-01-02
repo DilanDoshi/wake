@@ -92,7 +92,9 @@ func TestCtrlEOpensEveryFoldedPeerMessageAndAgainFoldsThem(t *testing.T) {
 	assertShows(t, opened, 60, 40, "peer-05")
 	assertShows(t, opened, 60, 40, "peer-06")
 
-	assertHides(t, opened.toggleExpanded(), 60, 40, "peer-05")
+	// The second press opens tool output, of which there is none, and leaves the messages open.
+	assertShows(t, opened.toggleExpanded(), 60, 40, "peer-05")
+	assertHides(t, opened.toggleExpanded().toggleExpanded(), 60, 40, "peer-05")
 }
 
 // The same words twice are one message to read, so opening one opens both; what
@@ -144,9 +146,13 @@ func TestCtrlEOpensAFoldedPeerMessageThroughTheApp(t *testing.T) {
 	if !strings.Contains(shown(a), "peer-05") {
 		t.Errorf("⌃E did not open a folded peer message:\n%s", shown(a))
 	}
+	a, _ = pressKey(a, tea.KeyMsg{Type: tea.KeyCtrlE}) // tool output: none, and the message stays open
+	if !strings.Contains(shown(a), "peer-05") {
+		t.Errorf("a second ⌃E folded the message the first opened:\n%s", shown(a))
+	}
 	a, _ = pressKey(a, tea.KeyMsg{Type: tea.KeyCtrlE})
 	if strings.Contains(shown(a), "peer-05") {
-		t.Errorf("a second ⌃E did not fold it back:\n%s", shown(a))
+		t.Errorf("a third ⌃E did not fold it back:\n%s", shown(a))
 	}
 }
 

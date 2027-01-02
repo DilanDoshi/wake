@@ -33,7 +33,7 @@ const (
 	replyFoldTail = " · " + openDMHint
 
 	// peerFoldFormat is the pointer under a fold: the rows it hides, then the press
-	// that opens it (expandKey, or roomexpand.go's secondKey).
+	// that opens it (expandstep.go's expandCycle.key).
 	peerFoldFormat = "⤷ +%s · %s or click to expand"
 
 	// peerKeyPrefix keeps a peer message's click key apart from a tool_use id.
@@ -78,9 +78,9 @@ func bodyFolds(body string) bool { return renderedRows(body) > peerFoldRows }
 // peerFolds reports whether a peer's message draws as a pointer at this width.
 func peerFolds(text string, width int) bool { return bodyFolds(crossSessionBody(text, width)) }
 
-// peerBody is a peer's message as drawn: foldRows of its body.
+// peerBody is a peer's message as a conversation draws it: foldRows of its body.
 func peerBody(text string, width int, expanded bool) string {
-	return foldRows(crossSessionBody(text, width), width, expanded, expandKey)
+	return foldRows(crossSessionBody(text, width), width, expanded, dmCycle.key(stepPeers))
 }
 
 // foldRows is a drawn body whole when it fits peerFoldRows or is expanded, else its

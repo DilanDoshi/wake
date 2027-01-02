@@ -95,9 +95,9 @@ func foldExempt(tool *core.ToolCall) bool {
 	return len(tool.Todos) > 0 || tool.Checklist != nil || tool.Diff != nil || tool.Send != nil
 }
 
-// expandedRun reports whether a run is drawn as its per-call blocks: either the
-// whole conversation is expanded (⌃E), or this run was opened by a click.
-func (d DM) expandedRun(key string) bool { return d.expanded || d.runOpen[key] }
+// expandedRun reports whether a run is drawn as its per-call blocks: either ⌃E has
+// reached tool output (ev is one of the run's events), or this run was opened by a click.
+func (d DM) expandedRun(ev core.Event, key string) bool { return d.step.opens(ev) || d.runOpen[key] }
 
 // storable is the events restored history may keep: the ones the live Append
 // path would have stored. Append never stores an event that draws nothing and is
@@ -224,7 +224,7 @@ func plural(n int, noun string) string {
 // rollupLine renders the dimmed summary a folded run stands in for, at the pane's
 // width. drawFold rewrites this one line in place as the run grows.
 func (d DM) rollupLine(t rollupTally) string {
-	return render.ToolRollup(rollupSummary(t), expandKey, toolStyle(ToolRunningStyle), d.blockWidth())
+	return render.ToolRollup(rollupSummary(t), dmCycle.key(stepTools), toolStyle(ToolRunningStyle), d.blockWidth())
 }
 
 // rollupBlock is the one line a folded run draws, marked with the run's key so a

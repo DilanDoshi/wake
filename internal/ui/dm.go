@@ -167,12 +167,12 @@ type DM struct {
 	// dmwindow.go.
 	win dmWindow
 
-	// expanded is whether this conversation's tool results are drawn whole
-	// rather than collapsed to their first lines. Per conversation and not per
-	// App: thirty open DMs re-rendered on one keypress is thirty transcripts
-	// back through glamour, which holds one process-global mutex for the whole
-	// fleet. See expand.go.
-	expanded bool
+	// step is how far ⌃E has opened this conversation: the messages agents sent
+	// each other, then tool results and runs drawn whole rather than collapsed to
+	// their first lines (expandstep.go). Per conversation and not per App: thirty
+	// open DMs re-rendered on one keypress is thirty transcripts back through
+	// glamour, which holds one process-global mutex for the whole fleet. See expand.go.
+	step expandStep
 
 	// What is known about this conversation's tool calls, all keyed on a
 	// tool_use id: the invocation itself, whether its result landed and

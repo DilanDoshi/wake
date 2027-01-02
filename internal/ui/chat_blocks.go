@@ -156,12 +156,12 @@ func roomBlock(ev core.Event, a, to Agent, width int, expanded bool) block {
 	}
 	switch ev.Kind {
 	case core.KindAssistantText:
-		return block{text: agentSaid(ev.Text, a, w, expanded, foldKey(ev)), copied: markdownRows, src: strings.TrimSpace(ev.Text)}
+		return block{text: agentSaid(ev.Text, a, w, expanded, roomCycle.keyFor(ev)), copied: markdownRows, src: strings.TrimSpace(ev.Text)}
 	case core.KindCrossSession:
 		return block{text: crossSaid(ev, a, to, w, expanded)}
 	case core.KindUserText:
 		if ev.Shell {
-			return bangSaid(ev.Text, w, expanded, foldKey(ev))
+			return bangSaid(ev.Text, w, expanded, roomCycle.keyFor(ev))
 		}
 		return block{text: youSaid(ev.Text, w), copied: typedRows, src: ev.Text}
 	case core.KindTurnEnd:
@@ -232,7 +232,7 @@ func crossSaid(ev core.Event, a, to Agent, width int, expanded bool) string {
 	head := clip(speakerStyle(a).Render(name)+recipient, width)
 	// ⌃E opens a short line too, which has no fold to open: only a real fold is marked.
 	head = withRelaysMark(head, ev, expanded && bodyFolds(body), width)
-	return joinBlock(head, foldRows(body, width, expanded, foldKey(ev)))
+	return joinBlock(head, foldRows(body, width, expanded, roomCycle.keyFor(ev)))
 }
 
 // roomCollapsible reports whether an event draws as a pointer at this width -
